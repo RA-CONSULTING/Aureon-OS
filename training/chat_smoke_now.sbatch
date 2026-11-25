@@ -19,8 +19,9 @@ set -euo pipefail
 BASE=/projects/u6vs/hnc-organism
 SIF=$BASE/containers/pytorch-25.05-py3.sif
 VENV=$BASE/venvs/aureon-sft
-MODEL=${MODEL:-$BASE/runs/aureon-7b-v65k/hf-17k}
+MODEL=${MODEL:-$BASE/runs/aureon-7b-sft-label-fix/hf}
 PORT=${PORT:-8000}
+RECEIPT=${RECEIPT:-$BASE/runs/chat-smoke-${SLURM_JOB_ID}.json}
 
 test -f "$MODEL/config.json"
 
@@ -35,21 +36,32 @@ exec apptainer exec --nv --cleanenv \
     "$VENV/bin/python" -u "$BASE/training/aureon_chat_server.py" \
         --model "$MODEL" --port "$PORT" &
 SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
 # Wait until /v1/models answers (model load takes minutes on first cold start).
+READY=0
 for i in $(seq 1 60); do
-    if curl -s -m 2 "http://127.0.0.1:${PORT}/v1/models" | grep -q aureon; then
+    if curl -fsS -m 2 "http://127.0.0.1:${PORT}/v1/models" | grep -q aureon; then
+        READY=1
         break
+    fi
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "[smoke] model server exited before readiness" >&2
+        exit 1
     fi
     sleep 5
 done
+if [ "$READY" != 1 ]; then
+    echo "[smoke] timed out waiting for the pinned model" >&2
+    exit 1
+fi
 
 echo "[smoke] /v1/models:"
 curl -s "http://127.0.0.1:${PORT}/v1/models"
 echo
 
 echo "[smoke] chat round trip:"
-curl -s -X POST "http://127.0.0.1:${PORT}/v1/chat/completions" \
+curl -fsS -m 180 -X POST "http://127.0.0.1:${PORT}/v1/chat/completions" \
     -H "Content-Type: application/json" \
     -d '{
       "model": "aureon-7b-v65k",
@@ -59,7 +71,16 @@ curl -s -X POST "http://127.0.0.1:${PORT}/v1/chat/completions" \
       ],
       "max_tokens": 120,
       "temperature": 0.0
-    }'
+    }' | tee "$RECEIPT"
+python3 - "$RECEIPT" <<'PY'
+import json
+import sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body.get("model") == "aureon-7b-v65k", "wrong model identity"
+assert isinstance(body.get("choices"), list) and len(body["choices"]) == 1
+assert "hnc_gears" in body, "missing organism receipt"
+print(json.dumps(body, indent=2))
+PY
 echo
-echo "[smoke] done"
+echo "[smoke] done -> $RECEIPT"
 kill "$SERVER_PID" 2>/dev/null || true

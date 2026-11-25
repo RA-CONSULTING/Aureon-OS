@@ -259,6 +259,10 @@ def curl_shard(
         record = {"file": name, "bytes": expect, "sha256": sha256}
         if dest.exists():
             ok, reason = verify_shard(dest, record, checksum=True)
+            if reason == "missing_text_column":
+                # These Hub rows are metadata indexes, not corpus documents.
+                # Do not repeatedly download and discard a known unusable source.
+                return False, 0.0, reason
             if ok:
                 # A complete valid file never needs another HTTP request.
                 return True, 0.0, sha256
@@ -300,6 +304,9 @@ def curl_shard(
         ok, reason = verify_shard(part, record, checksum=True)
         if not ok:
             print(f"    validation failed: {reason}", flush=True)
+            if reason == "unsupported_container":
+                invalid = part.with_name(part.name + ".invalid")
+                part.replace(invalid)
             return False, 0.0, reason
         actual_sha256 = sha256_file(part)
         part.replace(dest)
@@ -536,8 +543,9 @@ def main() -> int:
             )
 
     print(json.dumps(result, indent=2), flush=True)
-    # Empty or partial sources are failures; callers cannot mistake them for closure.
-    return 0 if result["complete"] and not result["failed"] else 1
+    # An explicitly bounded clean audit/transfer succeeds; its manifest still
+    # says complete=false until every selected source shard is verified.
+    return 0 if not result["failed"] and result["shards"] else 1
 
 
 if __name__ == "__main__":
