@@ -555,7 +555,7 @@ def publish_space(
         if activate_l40s:
             api.request_space_hardware(
                 repo_id=SPACE_REPOSITORY,
-                hardware="l40s",
+                hardware="l40sx1",
                 sleep_time=-1,
             )
             # The API accepted a paid hardware request. Only a subsequent real

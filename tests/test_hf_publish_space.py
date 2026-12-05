@@ -428,11 +428,11 @@ def test_activation_uses_anonymous_exact_public_model_then_l40s_no_sleep(
     }]
     assert hub.authenticated.hardware_calls == [{
         "repo_id": "GaryLeckey/aureon-os",
-        "hardware": "l40s",
+        "hardware": "l40sx1",
         "sleep_time": -1,
     }]
     assert receipt["hardware"] == {
-        "requested": "l40s",
+        "requested": "l40sx1",
         "request_accepted": True,
         "activated": False,
         "running_verified": False,
