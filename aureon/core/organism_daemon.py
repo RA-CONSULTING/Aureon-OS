@@ -262,6 +262,22 @@ def breathe(organs: dict[str, Any]) -> None:
         publish_mesh_subfield(bus=organs.get("bus"))
     except Exception as exc:  # noqa: BLE001
         logger.debug("mesh subfield skipped: %s", exc)
+    # The HNC wave-computer swarm joins the field: its calibrated self-check
+    # (sentinel probes through the QueenGate) is published as a sub-field and a
+    # trace BEFORE the blend, so metacognition reads it this same breath.
+    # Cadence AUREON_WAVE_SWARM_EVERY (default every 4th breath); opt-out
+    # AUREON_WAVE_SWARM_BREATH=0. Guarded.
+    try:
+        from aureon.swarm.wave_metacognition import get_wave_swarm_organ
+
+        ws = get_wave_swarm_organ().breathe(bus=organs.get("bus"))
+        if ws is not None and ws.available and ws.breath == get_wave_swarm_organ()._breaths:
+            logger.info(
+                "🌊 wave swarm — state=%s gamma_min=%.3f helios_conf=%.3f recipe_intact=%s",
+                ws.state, ws.gamma_min or 0.0, ws.helios_confidence or 0.0, ws.recipe_intact,
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("wave swarm breath skipped: %s", exc)
     breathe_field(organs)
     # Metacognition: after fusing the whole-body field, the organism reads its
     # OWN signals and scores its self-coherence, then loops that assessment back

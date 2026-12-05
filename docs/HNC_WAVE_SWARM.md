@@ -56,6 +56,20 @@ Each configuration is the cheapest that beats Quantinuum Helios at its best Grov
 
 Bernstein–Vazirani uses 3 nodes per 2-bit block (12 at N = 8). Success was 0.999–1.000 at every N, against Helios's 0.995–0.999.
 
+## In the metacognitive loop (`aureon.swarm.wave_metacognition`)
+
+On every 4th organism breath (`AUREON_WAVE_SWARM_EVERY`), before the whole-body blend, the **wave-swarm organ** checks the calibrated patch and feeds the result into every thought process that reads the field.
+
+| Step | What happens | Who reads it |
+|---|---|---|
+| Sentinel check | Grover N = 6 (24 nodes) and BV N = 8 (12 nodes) are built from the shipped pool. Γ is warmed with probes, then 200 new query rounds run through the QueenGate. The Helios margin is taken over a rolling 2000-round window | n/a |
+| Local field | The organ's own LambdaEngine (`state/wave_swarm_lambda.json`) steps on four readings: wave_gamma_min, wave_gamma_mean, wave_helios_confidence and wave_recipe_integrity, plus the canonical field | n/a |
+| Sub-field `hnc_wave_swarm` | Published to `symbolic.life.subfield` | `blend_field` → every LambdaEngine producer and the MetacognitionMonitor's self-agreement |
+| Trace `hnc_wave_swarm_calibration` | One row per check, stamped `substrate: simulated`, `truth_status: real_derived` | MetacognitionMonitor signal `wave_swarm`; Queen metacognition `_deep_review` reading `meta_wave_swarm`; consciousness catalog surface `hnc_wave_swarm`; `GET /api/wave-swarm` |
+| Concern `hnc.wave_swarm.recalibrate` | Raised if a slice falls below Γ_crit, a sentinel is significantly below Helios (z < −2), or the recipe or pool differs from the calibrated patch (pool sha256 `77b4c37f…`) | ThoughtBus subscribers |
+
+Stale rows (older than 1 h) are `no_data`. `status()` and the API route only read. Opt out with `AUREON_WAVE_SWARM_BREATH=0`. Each check takes about 0.3 s.
+
 ## Boundary
 
 - **Simulation only:** every node is simulated or a replayed simulation.

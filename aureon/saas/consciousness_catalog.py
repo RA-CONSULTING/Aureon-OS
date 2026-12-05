@@ -104,6 +104,11 @@ _SURFACES: List[Dict[str, str]] = [
                 "part of itself (baton-linked → touched → woven coverage)",
      "module": "aureon.core.aureon_connectome", "accessor": "get_connectome",
      "live": "status", "route": "/api/organism", "safety_posture": "read_only_assess"},
+    {"key": "hnc_wave_swarm", "label": "HNC Wave Swarm", "category": "body",
+     "purpose": "the calibrated HNC wave-computer swarm checks itself through the QueenGate "
+                "and loops its coherence into the field (simulated substrate, stamped)",
+     "module": "aureon.swarm.wave_metacognition", "accessor": "get_wave_swarm_organ",
+     "live": "status", "route": "/api/wave-swarm", "safety_posture": "read_only_assess"},
 ]
 
 

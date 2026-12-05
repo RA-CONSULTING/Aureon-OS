@@ -6,7 +6,7 @@ Every prior cycle connected the organism's signals. This is the piece that makes
 the organism *self-aware of those signals*: it reads its own live self-state — the
 HNC field, the blended whole-body consensus (and its divergence), the miner
 brain's prediction accuracy, the Auris cosmic gate, the Lighthouse regime events,
-and its own local-action verdicts — assembles them as ``SubsystemReading``s, and
+its own local-action verdicts, and the calibrated HNC wave-computer swarm's self-check — assembles them as ``SubsystemReading``s, and
 runs them through the SAME Master-Formula machinery (:class:`LambdaEngine`) that
 computes the field itself. The result is a scalar **self-coherence** (Γ), a
 **self-life-score**, and a **ψ** — the system measuring how coherent its own
@@ -205,6 +205,27 @@ class MetacognitionMonitor:
                                           "blocker": "no fresh venue in shared market feed"}
         except Exception:  # noqa: BLE001
             signals["market_feed"] = {"truth_status": "no_data", "blocker": "feed read failed"}
+
+        # 8. the HNC wave-computer swarm — is my calibrated wave compute holding?
+        #    (cross-process via trace; substrate stamped; stale rows are no_data)
+        try:
+            from aureon.swarm.wave_metacognition import read_latest_calibration
+
+            row = read_latest_calibration()
+            if row and row.get("available") and row.get("health") is not None:
+                _add("wave_swarm", row["health"], 0.7, str(row.get("state", "wave")), "real_derived")
+                signals["wave_swarm"].update({
+                    "substrate": row.get("substrate", "simulated"),
+                    "recipe_version": row.get("recipe_version"),
+                    "recipe_intact": row.get("recipe_intact"),
+                    "gamma_min": row.get("gamma_min"),
+                    "concerns": list(row.get("concerns") or [])[:5],
+                })
+            else:
+                signals["wave_swarm"] = {"truth_status": "no_data",
+                                         "blocker": "no fresh hnc_wave_swarm_calibration"}
+        except Exception:  # noqa: BLE001
+            signals["wave_swarm"] = {"truth_status": "no_data", "blocker": "wave swarm read failed"}
 
         return readings, signals, divergence, contributors
 
