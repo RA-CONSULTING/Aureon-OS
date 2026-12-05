@@ -465,6 +465,7 @@ def publish_space(
     expected_source: str | None = None,
     publish: bool = False,
     reviewed_legacy_deletion: bool = False,
+    keep_legacy_files: bool = False,
     activate_l40s: bool = False,
     paid_l40s_acknowledged: bool = False,
     staging_dir: Path | None = None,
@@ -473,6 +474,8 @@ def publish_space(
 ) -> dict[str, Any]:
     """Return a sanitized receipt; perform Hub writes only with publish=True."""
 
+    if reviewed_legacy_deletion and keep_legacy_files:
+        raise PublishError("choose exactly one: keep legacy remote files or delete them")
     if activate_l40s and not paid_l40s_acknowledged:
         raise PublishError("L40S activation requires explicit acknowledgement of paid hardware billing")
     if paid_l40s_acknowledged and not activate_l40s:
@@ -521,9 +524,10 @@ def publish_space(
             raise PublishError("Hub returned a different Space repository; refusing publication")
         remote_files = api.list_repo_files(repo_id=SPACE_REPOSITORY, repo_type="space")
         unknown = _safe_unknown_remote(remote_files, {row["path"] for row in staged["files"]})
-        if unknown and not reviewed_legacy_deletion:
+        if unknown and not reviewed_legacy_deletion and not keep_legacy_files:
             raise PublishError(
-                "unknown remote Space files require explicit reviewed legacy deletion: "
+                "unknown remote Space files require explicit reviewed legacy deletion "
+                "(or --keep-legacy-files to retain them): "
                 + json.dumps(unknown)
             )
 
@@ -533,12 +537,13 @@ def publish_space(
             "repo_type": "space",
             "commit_message": f"Publish Aureon OS from source {staged['source_commit']}",
         }
-        if unknown:
+        if unknown and not keep_legacy_files:
             upload_arguments["delete_patterns"] = [_literal_glob(path) for path in unknown]
         uploaded = api.upload_folder(**upload_arguments)
         space_commit = getattr(uploaded, "oid", None) or getattr(uploaded, "sha", None)
         receipt["space_commit"] = require_commit(str(space_commit or ""), "published Space commit")
-        receipt["legacy_files_deleted"] = unknown
+        receipt["legacy_files_deleted"] = [] if keep_legacy_files else unknown
+        receipt["legacy_files_kept"] = unknown if keep_legacy_files else []
 
         # This is a nonsecret variable, never a Space secret or a logged value.
         api.add_space_variable(
@@ -595,6 +600,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--staging-dir", type=Path, help="fresh path to retain; otherwise a temp path is used")
     parser.add_argument("--publish", action="store_true", help="perform Hub writes; omitted means dry-run")
     parser.add_argument("--reviewed-legacy-deletion", action="store_true")
+    parser.add_argument(
+        "--keep-legacy-files",
+        action="store_true",
+        help="retain remote Space files that are not in the staged runtime payload",
+    )
     parser.add_argument("--activate-l40s", action="store_true")
     parser.add_argument("--acknowledge-paid-l40s", action="store_true")
     parser.add_argument("--receipt", type=Path)
@@ -610,6 +620,7 @@ def main(argv: list[str] | None = None) -> int:
             expected_source=arguments.source_revision,
             publish=arguments.publish,
             reviewed_legacy_deletion=arguments.reviewed_legacy_deletion,
+            keep_legacy_files=arguments.keep_legacy_files,
             activate_l40s=arguments.activate_l40s,
             paid_l40s_acknowledged=arguments.acknowledge_paid_l40s,
             staging_dir=arguments.staging_dir,

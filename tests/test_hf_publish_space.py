@@ -358,6 +358,38 @@ def test_reviewed_legacy_deletion_is_exact_and_preserves_gitattributes(
     assert receipt["space_commit"] == SPACE_COMMIT
 
 
+def test_keep_legacy_files_uploads_without_any_deletions(
+    checkout: FakeCheckout,
+) -> None:
+    hub = FakeHub()
+    hub.remote_files.extend(["legacy/old.py", "legacy/data?.txt"])
+
+    receipt = _publish(checkout, hub, keep_legacy_files=True)
+
+    upload = hub.authenticated.uploads[0]
+    assert upload["repo_id"] == "GaryLeckey/aureon-os"
+    assert "delete_patterns" not in upload
+    assert receipt["legacy_files_deleted"] == []
+    assert receipt["legacy_files_kept"] == ["legacy/data?.txt", "legacy/old.py"]
+    assert hub.authenticated.variables == [{
+        "repo_id": publisher.SPACE_REPOSITORY,
+        "key": "AUREON_MODEL_REVISION",
+        "value": MODEL_COMMIT,
+    }]
+
+
+def test_keep_and_delete_legacy_flags_are_mutually_exclusive(
+    checkout: FakeCheckout,
+) -> None:
+    hub = FakeHub()
+    hub.remote_files.append("legacy/old.py")
+
+    with pytest.raises(publisher.PublishError, match="exactly one"):
+        _publish(checkout, hub, keep_legacy_files=True, reviewed_legacy_deletion=True)
+
+    assert hub.apis == []
+
+
 def test_public_model_is_checked_without_paid_activation_by_default(checkout: FakeCheckout) -> None:
     hub = FakeHub()
 
