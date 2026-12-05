@@ -47,12 +47,12 @@ def test_wave_reading_from_status_file(tmp_path, monkeypatch):
     assert reading["wave_step"] == 42
     assert reading["wave_snr_db"] == 8.1
     assert reading["wave_gate_a"] is True
-    assert circulation._observed_loop("wave", reading) == "running"
+    assert circulation._observed_loop("wave", reading) == "heard"
 
     monkeypatch.setattr(circulation, "_WAVE_STATUS_FILE", tmp_path / "missing.json")
     missing = circulation._wave_reading()
     assert missing["wave_step"] is None
-    assert circulation._observed_loop("wave", missing) == "idle"
+    assert circulation._observed_loop("wave", missing) is None
 
 
 def test_registry_entry_and_master_inventory():

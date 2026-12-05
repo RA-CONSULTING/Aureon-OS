@@ -19,7 +19,7 @@ set -euo pipefail
 BASE=/projects/u6vs/hnc-organism
 SIF=$BASE/containers/pytorch-25.05-py3.sif
 VENV=$BASE/venvs/aureon-sft
-MODEL=${MODEL:-$BASE/runs/aureon-7b-sft-label-fix/hf}
+MODEL=${MODEL:-$BASE/runs/aureon-7b-v65k/hf-17k}
 PORT=${PORT:-8000}
 RECEIPT=${RECEIPT:-$BASE/runs/chat-smoke-${SLURM_JOB_ID}.json}
 

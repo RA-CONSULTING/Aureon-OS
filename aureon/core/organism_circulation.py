@@ -273,7 +273,7 @@ def _observed_loop(name: str, payload: dict[str, Any]) -> str | None:
     if name == "dwc":
         return "training" if payload.get("dwc_phase") else "idle"
     if name == "wave":
-        return "running" if payload.get("wave_step") is not None else "idle"
+        return "heard" if payload.get("wave_step") is not None else None
     with _LOCK:
         heard = int((_STATE.get("consume_count") or {}).get(name, 0))
     if heard > 0:

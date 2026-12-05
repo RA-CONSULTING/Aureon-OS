@@ -69,6 +69,7 @@ ARCHIVAL_PREFIXES = ("archive/", "imports/", "queen_backups/")
 
 LOCAL_ONLY_DIRECT_SURFACES = {
     "aureon/command_centers/aureon_warzone_dashboard.py",
+    "deploy/huggingface/demo_api.py",
     "aureon/integrations/wiring.py",
     "flameborn/script.js",
     "flameborn/scripts/aureon_cli.mjs",
