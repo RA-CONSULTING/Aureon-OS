@@ -85,6 +85,13 @@ def staged_substrates(tmp_path, monkeypatch):
     monkeypatch.setattr(substrates, "WAVE_STATUS_PATH", wave_status)
     monkeypatch.setattr(substrates, "DWC_STATUS_PATH", dwc_status)
     monkeypatch.setattr(substrates, "REPORTS_DIR", reports)
+    monkeypatch.setattr(substrates, "_swarm_calibration", lambda: {
+        "state": "calibrated", "substrate": "simulated", "recipe_intact": True, "gamma_min": 0.65,
+        "helios_confidence": 0.9, "composition": {"slice8": {"rig": 0, "device_built": 24, "shipped": 40,
+                                                              "physical": 0}},
+        "sentinels": [{"task": "grover", "N": 6, "nodes": 24, "success": 0.69, "helios": 0.66, "margin_se": 3.0}],
+        "realdata": None, "ts": time.time()})
+    monkeypatch.setattr(substrates, "_swarm_build", lambda: {"available": False})
     return substrates
 
 
@@ -101,6 +108,9 @@ def test_builder_consolidates_live_and_proofs(staged_substrates):
     assert payload["hnc"]["calibration"]["status"] == "hold"
     assert payload["hnc"]["calibration"]["calibration"]["holdout_r_squared"] == 0.999958
     assert payload["hnc"]["power"]["gates_status"] == "pass"
+    assert payload["swarm"]["calibration"]["sentinels"][0]["success"] == 0.69
+    assert payload["swarm"]["calibration"]["composition"]["slice8"]["device_built"] == 24
+    assert "device_build" not in payload["swarm"]
     json.dumps(payload)  # strict JSON safe
 
 
@@ -110,11 +120,14 @@ def test_builder_degrades_to_no_data_when_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(substrates, "WAVE_STATUS_PATH", tmp_path / "missing_wave.json")
     monkeypatch.setattr(substrates, "DWC_STATUS_PATH", tmp_path / "missing_dwc.json")
     monkeypatch.setattr(substrates, "REPORTS_DIR", tmp_path / "missing_reports")
+    monkeypatch.setattr(substrates, "_swarm_calibration", lambda: None)
+    monkeypatch.setattr(substrates, "_swarm_build", lambda: {"available": False})
     payload = substrates.build_substrates_payload()
     assert payload["available"] is False
     assert payload["truth_status"] == "no_data"
     assert payload["wave"]["available"] is False
     assert payload["dwc"]["proof"]["status"] == "unavailable"
+    assert payload["swarm"] == {"available": False, "truth_status": "no_data"}
     json.dumps(payload)
 
 
