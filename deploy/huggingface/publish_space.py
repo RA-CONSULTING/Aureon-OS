@@ -561,7 +561,7 @@ def publish_space(
             # The API accepted a paid hardware request. Only a subsequent real
             # runtime/readiness probe can establish that the L40S is running.
             receipt["hardware"] = {
-                "requested": "l40s",
+                "requested": "l40sx1",
                 "request_accepted": True,
                 "activated": False,
                 "running_verified": False,
