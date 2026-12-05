@@ -183,7 +183,7 @@ class HNCDWCSimBackend(_Trainable):
         self.dark = False
         root = sim_root or os.environ.get("AUREON_HNC_DWC_SIM", "")
         if root:                                   # legacy: the original study code on disk
-            self._d, self._start, self.sigma_det = self._external(Path(root), ph, g)
+            self._d, self._start, self.sigma_det = self._external(Path(root).resolve(), ph, g)
         else:
             from aureon.swarm import hnc_dwc_physics as PH
 

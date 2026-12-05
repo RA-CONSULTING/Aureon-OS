@@ -185,7 +185,7 @@ class WaveSwarmOrgan:
         try:
             from aureon.swarm.wave_bootstrap import load_device_pool, state_dir
 
-            d = state_dir()
+            d = state_dir(create=False)
             key = tuple((d / f).stat().st_mtime if (d / f).exists() else 0.0
                         for f in ("nodes_local.json", "rigs.json"))
             if self._pool is None or key != self._pool_key:

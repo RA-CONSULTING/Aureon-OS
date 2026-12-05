@@ -48,6 +48,22 @@ def _profile(**kw):
     return replace(base, **kw)
 
 
+# ── shipped physics = the official HNC-DWC package in aureon/wave/dwc/official ──
+_OFFICIAL = Path(__file__).resolve().parents[1] / "aureon" / "wave" / "dwc" / "official" / "stages"
+
+
+@pytest.mark.skipif(not _OFFICIAL.is_dir(), reason="official HNC-DWC package not vendored")
+def test_shipped_physics_is_bit_identical_to_official_package():
+    from aureon.swarm.wave_backends import HNCDWCSimBackend
+
+    for kind, seed in (("slice8", 3001), ("slice4", 4001), ("bv2", 5001)):
+        a, b = HNCDWCSimBackend(seed, kind), HNCDWCSimBackend(seed, kind, sim_root=_OFFICIAL)
+        th = np.random.default_rng(seed).uniform(-np.pi, np.pi, a.n_params)
+        assert np.array_equal(a._powers(th), b._powers(th))
+    assert np.array_equal(a.emitter_only_start(np.random.default_rng(1)),
+                          b.emitter_only_start(np.random.default_rng(1)))
+
+
 # ── device profile & plan ──────────────────────────────────────────────────────
 def test_profile_reads_this_device(state):
     p = WD.profile_device(state, benchmark=False)

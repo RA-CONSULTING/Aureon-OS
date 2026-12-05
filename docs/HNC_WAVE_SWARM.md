@@ -155,6 +155,11 @@ Every answer is checked against the classical truth. The result is published as 
 
 CLI: `python -m aureon.swarm.wave_bootstrap status|profile|build|train`. Read-only surfaces: `GET /api/wave-device` and catalog surface `wave_device`.
 
+### With the `aureon.wave` substrates
+
+- **Same physics as the official package.** The shipped physics (`aureon.swarm.hnc_dwc_physics`) is bit-identical to the official HNC-DWC package in `aureon/wave/dwc/official/stages`. `tests/test_wave_plugplay.py` checks this whenever that package is present. Setting `AUREON_HNC_DWC_SIM=aureon/wave/dwc/official/stages` makes `HNCDWCSimBackend` run the official code directly.
+- **In `GET /api/substrates`.** The consolidated payload (and `/api/organism`, `/api/pulse`) carries a `swarm` section next to the wave and DWC lanes. It holds the latest organ self-check (state, substrate, composition, sentinels, real-data check) and this device's build progress (built, admitted, training, skill status, rigs). It is read from the trace and `state/wave_swarm/` only, and never writes.
+
 ## Boundary
 
 - **Simulation unless a rig says otherwise:** shipped and device-built nodes are simulated. A rig's `physical` substrate is its own declaration, and Aureon checks only its measured behaviour.

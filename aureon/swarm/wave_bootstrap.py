@@ -62,15 +62,16 @@ _LOCK = threading.RLock()
 
 
 # ── state ──────────────────────────────────────────────────────────────────────
-def state_dir() -> Path:
+def state_dir(create: bool = True) -> Path:
     d = Path(os.environ.get("AUREON_WAVE_STATE_DIR") or (_REPO_ROOT / "state" / "wave_swarm"))
-    d.mkdir(parents=True, exist_ok=True)
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def _read(name: str, default: Any = None) -> Any:
     try:
-        return json.loads((state_dir() / name).read_text())
+        return json.loads((state_dir(create=False) / name).read_text())
     except Exception:  # noqa: BLE001
         return default
 
