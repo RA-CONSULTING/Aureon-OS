@@ -121,6 +121,8 @@ exclude = ["aureon_fusion*"]
 namespaces = false
 
 [tool.setuptools.package-data]
+# Calibrated HNC-DWC wave-computer node pool (simulated) for aureon.swarm.wave_computer.
+"aureon.swarm" = ["data/*.json"]
 # Ship the voice-first wearable PWA (served by the operator at /watch).
 "aureon.operator" = [
   "wearable/*",
