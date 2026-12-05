@@ -461,6 +461,13 @@ PRIMITIVE_NAMES: List[str] = [
     "json",
     # Helpers
     "time_now",
+    # HNC wave swarm — plug-and-play build on this device (aureon.swarm.wave_bootstrap)
+    "wave_profile_device",
+    "wave_discover_rigs",
+    "wave_admit_rigs",
+    "wave_train_nodes",
+    "wave_assemble_pool",
+    "wave_realdata_check",
 ]
 
 
@@ -503,6 +510,16 @@ def get_primitives(
     primitives["remember"] = _remember_factory(executor)
     primitives["recall"] = _recall_factory(executor)
     primitives["list_skills"] = _list_skills_factory(executor)
+
+    # HNC wave swarm primitives: profile this device, find rigs, admit them by
+    # calibration, train its own nodes, assemble the pool, run real-data checks.
+    # Each returns a dict with "ok"; guarded so a missing swarm never breaks skills.
+    try:
+        from aureon.swarm.wave_bootstrap import wave_primitives
+
+        primitives.update(wave_primitives())
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("wave primitives unavailable: %s", exc)
 
     # Standard-library-but-safe namespaces (read-only access)
     primitives["math"] = math

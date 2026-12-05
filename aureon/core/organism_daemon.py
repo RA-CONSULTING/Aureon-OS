@@ -55,6 +55,44 @@ def boot() -> dict[str, Any]:
     organs["bus"] = get_thought_bus()
     logger.info("🧠 ThoughtBus awake")
 
+    # Every thought travels the wave system: the wave relay taps the bus, tuned
+    # receiver nodes pick each carrier up, the baton relays it, and vital thoughts
+    # chirp on the shared-memory chirp bus, whose pump keeps the ring flowing.
+    # Additive (bus delivery unchanged); opt-out AUREON_WAVE_RELAY=0. Guarded.
+    try:
+        from aureon.swarm.wave_relay import install_wave_relay
+
+        relay = install_wave_relay(organs["bus"])
+        if relay is not None:
+            organs["wave_relay"] = relay
+            logger.info("🌊 wave relay awake — %d receivers, chirp bus %s",
+                        len(relay.receivers), relay.status()["chirp_bus"])
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("wave relay unavailable: %s", exc)
+
+    # Plug-and-play wave swarm: profile this device, have the Code Architect write
+    # and validate a device-specific build skill, find and admit AUREON-WAVE/1 rigs,
+    # start the ground-up node build in the background (low priority, resumable).
+    # Runs on its own thread so boot never waits; opt-out AUREON_WAVE_BOOTSTRAP=0.
+    # Skipped under pytest so test boots never launch a background build.
+    if os.environ.get("AUREON_WAVE_BOOTSTRAP", "1") != "0" and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            import threading
+
+            from aureon.swarm.wave_bootstrap import ensure_wave_swarm_built
+
+            def _wave_build() -> None:
+                try:
+                    out = ensure_wave_swarm_built(organs["bus"])
+                    logger.info("🌊 wave swarm build: %s, %s workers, path=%s",
+                                out.get("mode"), out.get("workers"), out.get("path"))
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("wave swarm build skipped: %s", exc)
+
+            threading.Thread(target=_wave_build, name="wave-bootstrap", daemon=True).start()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("wave swarm bootstrap unavailable: %s", exc)
+
     try:
         from aureon.core.aureon_consciousness_module import ConsciousnessModule
 
@@ -262,6 +300,29 @@ def breathe(organs: dict[str, Any]) -> None:
         publish_mesh_subfield(bus=organs.get("bus"))
     except Exception as exc:  # noqa: BLE001
         logger.debug("mesh subfield skipped: %s", exc)
+    # The HNC wave-computer swarm joins the field: its calibrated self-check
+    # (sentinel probes through the QueenGate) is published as a sub-field and a
+    # trace BEFORE the blend, so metacognition reads it this same breath.
+    # Cadence AUREON_WAVE_SWARM_EVERY (default every 4th breath); opt-out
+    # AUREON_WAVE_SWARM_BREATH=0. Guarded.
+    try:
+        from aureon.swarm.wave_metacognition import get_wave_swarm_organ
+
+        ws = get_wave_swarm_organ().breathe(bus=organs.get("bus"))
+        if ws is not None and ws.available and ws.breath == get_wave_swarm_organ()._breaths:
+            logger.info(
+                "🌊 wave swarm — state=%s gamma_min=%.3f helios_conf=%.3f recipe_intact=%s",
+                ws.state, ws.gamma_min or 0.0, ws.helios_confidence or 0.0, ws.recipe_intact,
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("wave swarm breath skipped: %s", exc)
+    # The wave relay's health (thoughts tapped, picked up, vital chirps delivered)
+    # goes to its cross-process trace each breath, for metacognition to read.
+    try:
+        if organs.get("wave_relay") is not None:
+            organs["wave_relay"].publish_status()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("wave relay status skipped: %s", exc)
     breathe_field(organs)
     # Metacognition: after fusing the whole-body field, the organism reads its
     # OWN signals and scores its self-coherence, then loops that assessment back

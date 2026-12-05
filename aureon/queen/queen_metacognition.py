@@ -802,6 +802,17 @@ class QueenMetacognition:
                 _cfr = canonical_field_reading()
                 if _cfr is not None:
                     readings.append(_cfr)
+                # The calibrated HNC wave-computer swarm's self-check enters the
+                # Queen's review as one more measured reading (fresh rows only).
+                try:
+                    from aureon.swarm.wave_metacognition import read_latest_calibration
+                    _wave = read_latest_calibration()
+                    if _wave and _wave.get("available") and _wave.get("health") is not None:
+                        readings.append(SubsystemReading(
+                            "meta_wave_swarm", max(0.0, min(1.0, float(_wave["health"]))), 0.7,
+                            str(_wave.get("state", "wave"))))
+                except Exception:
+                    pass
                 _ls = self._lambda_engine.step(readings, volatility=0.03)
                 from aureon.core.hnc_field import publish_subfield
                 publish_subfield("queen_metacognition", _ls)

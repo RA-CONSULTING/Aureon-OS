@@ -5,6 +5,8 @@ One payload for the SaaS surfaces, built strictly from files on disk:
     * obsidian-wave live lane      state/wave_live_status.json
     * HNC-DWC live organ           state/dwc_live_status.json
     * measured proofs              reports/measured/{wave,dwc,hnc_calibration,hnc_power}.json
+    * HNC wave swarm               trace hnc_wave_swarm_calibration (latest organ self-check)
+    * plug-and-play device build   state/wave_swarm/ (profile, plan, nodes, rigs, build skill)
 
 Never boots an engine, never writes state, never raises: a missing file degrades
 its section to ``available:false / truth_status:no_data`` and the consolidated
@@ -104,6 +106,52 @@ def _proof_section(name: str) -> dict[str, Any]:
     return section
 
 
+def _swarm_calibration() -> dict[str, Any] | None:
+    """Latest fresh wave-swarm organ row (read-only trace), else None."""
+    try:
+        from aureon.swarm.wave_metacognition import read_latest_calibration
+
+        return read_latest_calibration()
+    except Exception:
+        return None
+
+
+def _swarm_build() -> dict[str, Any]:
+    """This device's plug-and-play build (read-only state files)."""
+    try:
+        from aureon.swarm.wave_bootstrap import build_status
+
+        return build_status()
+    except Exception:
+        return {"available": False}
+
+
+def _swarm_section() -> dict[str, Any]:
+    row = _swarm_calibration()
+    build = _swarm_build()
+    out: dict[str, Any] = {"available": bool(row) or bool(build.get("available")),
+                           "truth_status": "real_derived" if (row or build.get("available")) else "no_data"}
+    if row:
+        out["calibration"] = {
+            "state": row.get("state"), "substrate": row.get("substrate"), "recipe_intact": row.get("recipe_intact"),
+            "gamma_min": row.get("gamma_min"), "helios_confidence": row.get("helios_confidence"),
+            "composition": row.get("composition"),
+            "sentinels": [{k: s.get(k) for k in ("task", "N", "nodes", "success", "helios", "margin_se")}
+                          for s in row.get("sentinels") or []],
+            "realdata": row.get("realdata"), "ts": row.get("ts"),
+        }
+    if build.get("available"):
+        rigs = build.get("rigs") or []
+        out["device_build"] = {
+            "mode": (build.get("plan") or {}).get("mode"), "workers": (build.get("plan") or {}).get("workers"),
+            "progress": build.get("progress"), "built": build.get("built"), "remaining": build.get("remaining"),
+            "training": build.get("training"), "eta_hours_remaining": build.get("eta_hours_remaining"),
+            "skill_status": (build.get("skill") or {}).get("status"),
+            "rigs_admitted": sum(bool(r.get("admitted")) for r in rigs), "rigs_seen": len(rigs),
+        }
+    return out
+
+
 def build_substrates_payload() -> dict[str, Any]:
     """Consolidated substrate status for GET /api/substrates, /api/organism and /api/pulse."""
     try:
@@ -117,7 +165,8 @@ def build_substrates_payload() -> dict[str, Any]:
             ("cell", "phase", "success", "energy_on_answer", "best_success", "total_cycles", "emitter_cycles", "plane_cycles"),
         )
         proofs = {name: _proof_section(name) for name in PROOF_FILES}
-        any_live = wave["available"] or dwc["available"]
+        swarm = _swarm_section()
+        any_live = wave["available"] or dwc["available"] or swarm["available"]
         any_proof = any(section["available"] for section in proofs.values())
         truth_status = "real_derived" if (any_live or any_proof) else "no_data"
         sources = [
@@ -126,6 +175,9 @@ def build_substrates_payload() -> dict[str, Any]:
         ] + [
             {"file": f"reports/measured/{PROOF_FILES[name]}", "available": section["available"]}
             for name, section in proofs.items()
+        ] + [
+            {"file": "trace:hnc_wave_swarm_calibration", "available": "calibration" in swarm},
+            {"file": "state/wave_swarm/", "available": "device_build" in swarm},
         ]
         return {
             "available": bool(any_live or any_proof),
@@ -137,10 +189,12 @@ def build_substrates_payload() -> dict[str, Any]:
                 "calibration": proofs["hnc_calibration"],
                 "power": proofs["hnc_power"],
             },
+            "swarm": swarm,
             "sources": sources,
             "claim_boundary": (
                 "Read-only substrate telemetry and cited receipts. Wave and DWC lanes are "
-                "measurement-only simulations; no orders. Missing files render no_data, never "
+                "measurement-only simulations; the wave swarm is simulated unless an admitted rig "
+                "declares physical; no orders. Missing files render no_data, never "
                 "a fabricated value."
             ),
         }

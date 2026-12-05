@@ -104,6 +104,21 @@ _SURFACES: List[Dict[str, str]] = [
                 "part of itself (baton-linked → touched → woven coverage)",
      "module": "aureon.core.aureon_connectome", "accessor": "get_connectome",
      "live": "status", "route": "/api/organism", "safety_posture": "read_only_assess"},
+    {"key": "hnc_wave_swarm", "label": "HNC Wave Swarm", "category": "body",
+     "purpose": "the calibrated HNC wave-computer swarm checks itself through the QueenGate "
+                "and loops its coherence into the field (substrate stamped: simulated, hybrid or physical)",
+     "module": "aureon.swarm.wave_metacognition", "accessor": "get_wave_swarm_organ",
+     "live": "status", "route": "/api/wave-swarm", "safety_posture": "read_only_assess"},
+    {"key": "wave_relay", "label": "Wave Relay", "category": "body",
+     "purpose": "every thought travels the wave system: tuned receiver nodes pick it up, the baton "
+                "relays it, vital thoughts chirp to every listener on the chirp bus",
+     "module": "aureon.swarm.wave_relay", "accessor": "get_wave_relay",
+     "live": "status", "route": "/api/wave-relay", "safety_posture": "read_only_assess"},
+    {"key": "wave_device", "label": "Wave Device Build", "category": "body",
+     "purpose": "plug-and-play: this device's profile, its self-written build skill, admitted "
+                "AUREON-WAVE/1 rigs and ground-up node build progress",
+     "module": "aureon.swarm.wave_bootstrap", "accessor": "get_wave_device",
+     "live": "status", "route": "/api/wave-device", "safety_posture": "read_only_assess"},
 ]
 
 
