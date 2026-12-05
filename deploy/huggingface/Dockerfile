@@ -43,7 +43,8 @@ RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
       httpx jsonschema waitress
 
 RUN mkdir -p /app/aureon-os/runtime /app/aureon-os/runtime/home \
- && chown -R aureon:aureon /app/aureon-os/runtime \
+      /app/aureon-os/logs /app/aureon-os/unified_logs /app/aureon-os/hnc_daemon_logs \
+ && chown -R aureon:aureon /app/aureon-os \
  && chmod +x \
       /app/aureon-os/deploy/huggingface/entrypoint.sh \
       /app/aureon-os/deploy/huggingface/model_service.sh
