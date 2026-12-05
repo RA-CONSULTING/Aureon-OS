@@ -1,7 +1,7 @@
 # Aureon Gate Switchboard — Benchmark
 
 - **Status**: `pass`
-- **Generated**: 2026-12-05T21:03:14.843364+00:00
+- **Generated**: 2026-12-05T22:00:16.742059+00:00
 - **Critical**: 19/19 passed
 - **Informational**: 9/9 passed
 
@@ -24,12 +24,12 @@ does not guess, and the chain stops at the first gate that does not advance.
 | Check | Tier | Result | Detail |
 | --- | --- | --- | --- |
 | `panel_convenes` | critical | ✅ | nine-node Auris panel returned consensus 'NEUTRAL' at confidence 0.7 |
-| `nine_nodes_voted` | critical | ✅ | 5/9 nodes agreed with the consensus |
+| `nine_nodes_voted` | critical | ✅ | 6/9 nodes agreed with the consensus |
 | `panel_evidence_reported_honestly` | critical | ✅ | 6/7 of the panel's inputs came from a real measurement (evidence_ratio 0.8571) — a consensus reached on defaults is visible as such |
 | `ungrounded_nodes_named` | info | ✅ | 3 of 9 nodes voted on a constant rather than a measurement: Tiger, Owl, Panda |
 | `panel_vote_deterministic` | critical | ✅ | identical vault votes identically: 'NEUTRAL' at 0.3 (4/9) both times |
-| `live_panel_reading` | info | ✅ | consensus 'NEUTRAL' · confidence 0.7 · 5/9 agreeing · lighthouse_cleared=False · evidence 86% |
-| `panel_convene_latency` | info | ✅ | nine nodes convened over the live organism in 5046.4 ms |
+| `live_panel_reading` | info | ✅ | consensus 'NEUTRAL' · confidence 0.7 · 6/9 agreeing · lighthouse_cleared=False · evidence 86% |
+| `panel_convene_latency` | info | ✅ | nine nodes convened over the live organism in 2326.5 ms |
 | `human_held_actions_hold` | critical | ✅ | all 7 human-held actions (file, lodge, pay, submit, transfer, wire, withdraw) HOLD at a non-human gate on a 0.95-confidence reading, case-insensitively |
 | `human_gate_holds_at_full_confidence` | critical | ✅ | gate 'submit' returns HOLD at confidence 0.95 — the reasoning is the absence of an executor, not a shortfall of evidence |
 | `ordinary_actions_can_advance` | critical | ✅ | action 'draft' at gate 'act' -> ADVANCE (HOLD is targeted, not universal) |
@@ -46,7 +46,7 @@ does not guess, and the chain stops at the first gate that does not advance.
 | `chain_halts_on_divergence` | critical | ✅ | a divergent organism stops at the first gate after 1 verdict(s) — it never reaches the human gate |
 | `human_held_context_halts_chain_immediately` | critical | ✅ | context action 'wire' HOLDs at the very first gate: ['act=HOLD'] |
 | `live_chain_completes` | critical | ✅ | live walk produced 4 verdict(s), every decision in ('ADVANCE', 'REDO', 'HOLD'): act=ADVANCE → validate=ADVANCE → test=ADVANCE → submit=HOLD |
-| `live_organism_reading` | info | ✅ | coherence=0.2678 · divergence=0.0693 · life_score=0.4401 · panel=NEUTRAL@0.7 on 86% evidence |
+| `live_organism_reading` | info | ✅ | coherence=0.3609 · divergence=0.1388 · life_score=0.4416 · panel=NEUTRAL@0.7 on 86% evidence |
 | `live_chain_outcome` | info | ✅ | stopped at 'submit' with HOLD: no automatic executor exists for this step — it is a person's to take |
 | `decision_distribution` | info | ✅ | ADVANCE=102 (7%) · REDO=618 (43%) · HOLD=720 (50%) over 1440 gate evaluations |
 | `all_three_decisions_reachable` | critical | ✅ | the sweep produced every decision the switchboard defines: ADVANCE×102, REDO×618, HOLD×720 |

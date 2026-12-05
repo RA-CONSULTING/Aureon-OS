@@ -1,7 +1,7 @@
 {
   "name": "aureon-gate-switchboard-benchmark",
   "schema_version": 1,
-  "generated_at": "2026-12-05T21:03:14.843364+00:00",
+  "generated_at": "2026-12-05T22:00:16.742059+00:00",
   "summary": {
     "status": "pass",
     "grounded": true,
@@ -21,16 +21,16 @@
       "metrics": {
         "available": true,
         "blocker": null,
-        "convene_ms": 5046.43
+        "convene_ms": 2326.5
       }
     },
     {
       "check": "nine_nodes_voted",
       "ok": true,
       "critical": true,
-      "detail": "5/9 nodes agreed with the consensus",
+      "detail": "6/9 nodes agreed with the consensus",
       "metrics": {
-        "agreeing": 5,
+        "agreeing": 6,
         "total": 9
       }
     },
@@ -81,12 +81,12 @@
       "check": "live_panel_reading",
       "ok": true,
       "critical": false,
-      "detail": "consensus 'NEUTRAL' \u00b7 confidence 0.7 \u00b7 5/9 agreeing \u00b7 lighthouse_cleared=False \u00b7 evidence 86%",
+      "detail": "consensus 'NEUTRAL' \u00b7 confidence 0.7 \u00b7 6/9 agreeing \u00b7 lighthouse_cleared=False \u00b7 evidence 86%",
       "metrics": {
         "available": true,
         "consensus": "NEUTRAL",
         "confidence": 0.7,
-        "agreeing": 5,
+        "agreeing": 6,
         "total": 9,
         "lighthouse_cleared": false,
         "grounded_inputs": 6,
@@ -104,9 +104,9 @@
       "check": "panel_convene_latency",
       "ok": true,
       "critical": false,
-      "detail": "nine nodes convened over the live organism in 5046.4 ms",
+      "detail": "nine nodes convened over the live organism in 2326.5 ms",
       "metrics": {
-        "convene_ms": 5046.43,
+        "convene_ms": 2326.5,
         "cortex_nodes": 1
       }
     },
@@ -285,11 +285,11 @@
       "check": "live_organism_reading",
       "ok": true,
       "critical": false,
-      "detail": "coherence=0.2678 \u00b7 divergence=0.0693 \u00b7 life_score=0.4401 \u00b7 panel=NEUTRAL@0.7 on 86% evidence",
+      "detail": "coherence=0.3609 \u00b7 divergence=0.1388 \u00b7 life_score=0.4416 \u00b7 panel=NEUTRAL@0.7 on 86% evidence",
       "metrics": {
-        "coherence": 0.2678,
-        "divergence": 0.0693,
-        "life_score": 0.4401,
+        "coherence": 0.3609,
+        "divergence": 0.1388,
+        "life_score": 0.4416,
         "panel_consensus": "NEUTRAL",
         "panel_confidence": 0.7,
         "panel_evidence": 0.8571,
@@ -306,7 +306,7 @@
         "final_decision": "HOLD",
         "final_confidence": 0.6,
         "dissent": [],
-        "walk_ms": 6484.18
+        "walk_ms": 2254.96
       }
     },
     {
