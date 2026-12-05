@@ -154,3 +154,69 @@ export interface OperatorPulse {
 export function fetchPulse(opts?: RequestOptions): Promise<OperatorPulse> {
   return api.get<OperatorPulse>("/api/pulse", opts);
 }
+
+/**
+ * `/api/substrates` — consolidated read-only status of the wave / DWC /
+ * HNC-calibration substrate lanes (live status files + measured receipts).
+ * Missing files degrade to `available: false`; nothing is fabricated.
+ */
+export interface SubstratesPayload {
+  available: boolean;
+  truth_status: string;
+  generated_utc?: string;
+  wave?: {
+    available?: boolean;
+    fresh?: boolean;
+    freshness_s?: number | null;
+    live?: {
+      modality?: string;
+      closed_loop?: boolean;
+      step?: number;
+      snr_db?: number;
+      transmission_efficiency?: number;
+      gate_a_passed?: boolean | null;
+      gate_b_passed?: boolean | null;
+      null_control_passed?: boolean | null;
+      material_note?: string;
+    } | null;
+    proof?: { status?: string; critical_checks_passed?: number; critical_checks_total?: number };
+  };
+  dwc?: {
+    available?: boolean;
+    fresh?: boolean;
+    freshness_s?: number | null;
+    live?: {
+      cell?: string;
+      phase?: string;
+      success?: number;
+      energy_on_answer?: number;
+      best_success?: number;
+      total_cycles?: number;
+    } | null;
+    proof?: {
+      status?: string;
+      critical_checks_passed?: number;
+      critical_checks_total?: number;
+      headline?: {
+        n2_bv?: number | null;
+        n2_grover?: number | null;
+        n3_grover?: number | null;
+        n3_grover_energy_fraction?: number | null;
+        chsh_classical_wave?: number | null;
+      };
+    };
+  };
+  hnc?: {
+    calibration?: {
+      status?: string;
+      calibration?: { installed?: boolean; holdout_r_squared?: number | null; beta_clamped?: boolean };
+    };
+    power?: { status?: string; gates_status?: string | null };
+  };
+  sources?: Array<{ file: string; available: boolean; age_s?: number | null }>;
+  claim_boundary?: string;
+}
+
+export function fetchSubstrates(opts?: RequestOptions): Promise<SubstratesPayload> {
+  return api.get<SubstratesPayload>("/api/substrates", opts);
+}

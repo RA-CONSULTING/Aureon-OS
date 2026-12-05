@@ -1,0 +1,2488 @@
+{
+  "schema_version": "aureon-memory-research-v1",
+  "protocol": {
+    "mode": "deterministic",
+    "profile": "pilot",
+    "seed": 20261128,
+    "logical_size_bytes": 4398046511104,
+    "read_bytes": 16777216,
+    "unit_size_bytes": 4096,
+    "windows": 20,
+    "blocks": 2,
+    "warmup_units": 32,
+    "sample_interval_s": 0.05,
+    "timeout_s": 240.0,
+    "minimum_available_bytes": 134217728,
+    "maximum_process_private_bytes": 268435456,
+    "minimum_disk_free_bytes": 1073741824,
+    "maximum_samples": 4096,
+    "minimum_complete_blocks": 10,
+    "throughput_noninferiority_fraction": 0.05,
+    "minimum_memory_improvement_fraction": 0.05,
+    "research_variant": "hnc_legacy_druid",
+    "tensor_horizon": 8,
+    "tensor_gain": 0.9,
+    "tensor_max_cache_entries": 32,
+    "tensor_max_chunk_bytes": 65536,
+    "tensor_max_workers": 2
+  },
+  "evidence_labels": [
+    "synthetic",
+    "measured_local",
+    "exploratory"
+  ],
+  "claim_boundary": "The namespace is sparse and synthetic. Measured local memory telemetry does not show that physical RAM increased or that a 4 TiB store was materialized.",
+  "integration_gate": "HOLD",
+  "preflight": {
+    "safe": true,
+    "reasons": [],
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.7",
+    "cpu_count": 4,
+    "ram_total_bytes": 4099391488,
+    "ram_available_bytes": 558436352,
+    "ram_percent": 86.4,
+    "commit_charge_bytes": 7002398720,
+    "swap": {
+      "total": 7046369280,
+      "used": 641744896,
+      "free": 6404624384,
+      "percent": 9.1,
+      "sin": 0,
+      "sout": 0
+    },
+    "disk_total_bytes": 126747668480,
+    "disk_free_bytes": 11868925952,
+    "ac_online": false,
+    "aureon_processes": [],
+    "firmware_memory": {
+      "attempted": false,
+      "available": false
+    },
+    "physical_ram_changed": false,
+    "bios_or_pagefile_changed": false
+  },
+  "runs": [
+    {
+      "run_id": "block-001-research",
+      "arm": "research",
+      "block_index": 1,
+      "sequence_position": 1,
+      "workload_seed": 20262137,
+      "block_randomization_id": "1d411faebfd27731",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16367616,
+      "cache_hits": 100,
+      "cache_misses": 3996,
+      "output_sha256": "086ee530fc7cab305a95970e3e7d5daa6bfae4f9435073e2b933fe3726287151",
+      "duration_s": 2.1814357999974163,
+      "throughput_bytes_per_second": 7690905.228574625,
+      "latency_p50_s": 0.00021739999647252262,
+      "latency_p95_s": 0.0003905500034306897,
+      "latency_p99_s": 0.0023788249964127317,
+      "peak_rss_bytes": 34545664,
+      "mean_rss_bytes": 34430293.333333336,
+      "peak_private_bytes": 23134208,
+      "mean_private_bytes": 23067306.666666668,
+      "minimum_system_available_bytes": 529899520,
+      "peak_commit_charge_bytes": 7028547584,
+      "hard_page_fault_delta": 18811,
+      "disk_free_start_bytes": 11868921856,
+      "disk_free_end_bytes": 11868921856,
+      "telemetry_samples": 12,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.004527299985056743,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8472230257893735,
+          "pressure": 0.8691133741262235,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.09678072139243743,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 1,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.09678072139243743
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.841944689167191,
+          "pressure": 0.8691133741262235,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.12931224327728832,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 2,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.12032075176946774
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8415194977405966,
+          "pressure": 0.8690953890178932,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.12310334550001797,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.12214198301033345
+        },
+        {
+          "action": {
+            "cache_entries": 3,
+            "chunk_size_bytes": 24576,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.852630087433082,
+          "pressure": 0.8691263633711287,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.04405876759504683,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 4,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.07283432752919253
+        },
+        {
+          "action": {
+            "cache_entries": 3,
+            "chunk_size_bytes": 24576,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.844156073234614,
+          "pressure": 0.8691263633711287,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.13328607502259465,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 5,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.11050182219807952
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8539077422178034,
+          "pressure": 0.8691213675077036,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.0405804397470749,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 6,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.06715340759897458
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8350105344870743,
+          "pressure": 0.8691263633711287,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.20348519434511553,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 7,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.15151115419720812
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8629767974824653,
+          "pressure": 0.8691223666803887,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.04971099203136019,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.02709265403684665
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8451652568436931,
+          "pressure": 0.8691173708169635,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.15467892167261377,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.10596152472361396
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8816899200942928,
+          "pressure": 0.8707010595227151,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.14379062964951866,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.04847030808644654
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8610043169183719,
+          "pressure": 0.8706511008884643,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.09880326009073342,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.04254295476686684
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8963752243662072,
+          "pressure": 0.870569168728293,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.21100877395486906,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.11423209134552571
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8832077189722907,
+          "pressure": 0.8704612580783111,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.020326143083187656,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.056238059653111426
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9212749814027831,
+          "pressure": 0.8703663366732346,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.3344029332679022,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.22825846156160323
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9124161175840303,
+          "pressure": 0.8702244541519621,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.1631870990812967,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.1881448749563298
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9431593062123373,
+          "pressure": 0.8701065517751302,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.42372635857736346,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.3338470232952881
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.937377324492774,
+          "pressure": 0.8700645865223595,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.28837738742476177,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.30586936975888895
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9614732706041716,
+          "pressure": 0.8700406063779191,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.5020285934750853,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.4272028013579139
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9599892410009486,
+          "pressure": 0.8699606725631177,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.4150507414798007,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.41983637692619674
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9723392096415642,
+          "pressure": 0.8699426874547874,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.5272909693453042,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.4863355770740282
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-001-fixed",
+      "arm": "fixed",
+      "block_index": 1,
+      "sequence_position": 2,
+      "workload_seed": 20262137,
+      "block_randomization_id": "1d411faebfd27731",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14721024,
+      "cache_hits": 502,
+      "cache_misses": 3594,
+      "output_sha256": "086ee530fc7cab305a95970e3e7d5daa6bfae4f9435073e2b933fe3726287151",
+      "duration_s": 1.8659477999972296,
+      "throughput_bytes_per_second": 8991256.882976528,
+      "latency_p50_s": 0.0022926000019651838,
+      "latency_p95_s": 0.0028185949962789888,
+      "latency_p99_s": 0.003064029000815936,
+      "peak_rss_bytes": 34095104,
+      "mean_rss_bytes": 33894400.0,
+      "peak_private_bytes": 22429696,
+      "mean_private_bytes": 22419163.42857143,
+      "minimum_system_available_bytes": 534355968,
+      "peak_commit_charge_bytes": 7028654080,
+      "hard_page_fault_delta": 14160,
+      "disk_free_start_bytes": 11868917760,
+      "disk_free_end_bytes": 11868946432,
+      "telemetry_samples": 7,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0008903000270947814,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-001-reactive",
+      "arm": "reactive",
+      "block_index": 1,
+      "sequence_position": 3,
+      "workload_seed": 20262137,
+      "block_randomization_id": "1d411faebfd27731",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16711680,
+      "cache_hits": 16,
+      "cache_misses": 4080,
+      "output_sha256": "086ee530fc7cab305a95970e3e7d5daa6bfae4f9435073e2b933fe3726287151",
+      "duration_s": 2.246155799999542,
+      "throughput_bytes_per_second": 7469301.995882663,
+      "latency_p50_s": 0.00021890000061830506,
+      "latency_p95_s": 0.0003378400044312,
+      "latency_p99_s": 0.0007363939978677075,
+      "peak_rss_bytes": 33955840,
+      "mean_rss_bytes": 33800192.0,
+      "peak_private_bytes": 22466560,
+      "mean_private_bytes": 22450491.076923076,
+      "minimum_system_available_bytes": 532336640,
+      "peak_commit_charge_bytes": 7030239232,
+      "hard_page_fault_delta": 18722,
+      "disk_free_start_bytes": 11868905472,
+      "disk_free_end_bytes": 11868905472,
+      "telemetry_samples": 13,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0013738999914494343,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 4,
+            "chunk_size_bytes": 32768,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690414336929022,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 2,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690624163192876,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690594188012326,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690594188012326,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690784030822479,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690774039095629,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8688405999832138,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8688615826095992,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8701704988269713,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.870091564184855,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8699926460890383,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8699496816635826,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.869857757776561,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8660139404573013,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8659629826503655,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8658480777915886,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8657791348763224,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8657471613504019,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.866050909846647,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8690704097007678,
+          "reason": "pressure_or_error"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-reactive",
+      "arm": "reactive",
+      "block_index": 2,
+      "sequence_position": 1,
+      "workload_seed": 20263146,
+      "block_randomization_id": "62b797cdf0f641da",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16678912,
+      "cache_hits": 24,
+      "cache_misses": 4072,
+      "output_sha256": "4c0d774591444eb6004cf8b34dc5daa527562f5d728ed41cd055b558c77ee932",
+      "duration_s": 2.26315419999446,
+      "throughput_bytes_per_second": 7413200.567615352,
+      "latency_p50_s": 0.00021769999875687063,
+      "latency_p95_s": 0.0003706949995830655,
+      "latency_p99_s": 0.000748368002969073,
+      "peak_rss_bytes": 34091008,
+      "mean_rss_bytes": 33972224.0,
+      "peak_private_bytes": 22491136,
+      "mean_private_bytes": 22476327.384615384,
+      "minimum_system_available_bytes": 517718016,
+      "peak_commit_charge_bytes": 7033602048,
+      "hard_page_fault_delta": 18256,
+      "disk_free_start_bytes": 11868901376,
+      "disk_free_end_bytes": 11868901376,
+      "telemetry_samples": 13,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0015310000017052516,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 4,
+            "chunk_size_bytes": 32768,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8697858173432398,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 2,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8697808214798147,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8697808214798147,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8698018041062001,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8698997230293317,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8700605898316194,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8700066345066285,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8700655856950446,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8701675013089162,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8702414400876075,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8702484342964025,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8702484342964025,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8702464359510326,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.870270416095473,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8737625246296067,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8736955800597106,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8736366288712946,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8735906669277838,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8735596925745482,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8734967446953922,
+          "reason": "pressure_or_error"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-fixed",
+      "arm": "fixed",
+      "block_index": 2,
+      "sequence_position": 2,
+      "workload_seed": 20263146,
+      "block_randomization_id": "62b797cdf0f641da",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14761984,
+      "cache_hits": 492,
+      "cache_misses": 3604,
+      "output_sha256": "4c0d774591444eb6004cf8b34dc5daa527562f5d728ed41cd055b558c77ee932",
+      "duration_s": 1.9386427000063122,
+      "throughput_bytes_per_second": 8654104.234857395,
+      "latency_p50_s": 0.0024616000009700656,
+      "latency_p95_s": 0.015031850000377744,
+      "latency_p99_s": 0.015542023998423249,
+      "peak_rss_bytes": 34463744,
+      "mean_rss_bytes": 34299448.88888889,
+      "peak_private_bytes": 23019520,
+      "mean_private_bytes": 22990848.0,
+      "minimum_system_available_bytes": 517758976,
+      "peak_commit_charge_bytes": 7031513088,
+      "hard_page_fault_delta": 16656,
+      "disk_free_start_bytes": 11868897280,
+      "disk_free_end_bytes": 11868897280,
+      "telemetry_samples": 9,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0008678000158397481,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-research",
+      "arm": "research",
+      "block_index": 2,
+      "sequence_position": 3,
+      "workload_seed": 20263146,
+      "block_randomization_id": "62b797cdf0f641da",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16654336,
+      "cache_hits": 30,
+      "cache_misses": 4066,
+      "output_sha256": "4c0d774591444eb6004cf8b34dc5daa527562f5d728ed41cd055b558c77ee932",
+      "duration_s": 2.2568380999946385,
+      "throughput_bytes_per_second": 7433947.521552324,
+      "latency_p50_s": 0.0002190000013797544,
+      "latency_p95_s": 0.00035898999776691194,
+      "latency_p99_s": 0.0006901710000238387,
+      "peak_rss_bytes": 34263040,
+      "mean_rss_bytes": 34165681.23076923,
+      "peak_private_bytes": 22740992,
+      "mean_private_bytes": 22725868.307692308,
+      "minimum_system_available_bytes": 517251072,
+      "peak_commit_charge_bytes": 7026073600,
+      "hard_page_fault_delta": 18846,
+      "disk_free_start_bytes": 11868893184,
+      "disk_free_end_bytes": 11868893184,
+      "telemetry_samples": 13,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.004437099974893499,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 3,
+            "chunk_size_bytes": 24576,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8509474822837227,
+          "pressure": 0.8724276299224243,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.09495613217221599,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 1,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.09495613217221599
+        },
+        {
+          "action": {
+            "cache_entries": 3,
+            "chunk_size_bytes": 24576,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8461565130892058,
+          "pressure": 0.8724286290951092,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.12447146254770435,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 2,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.11631362586975581
+        },
+        {
+          "action": {
+            "cache_entries": 3,
+            "chunk_size_bytes": 24576,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8454053227764574,
+          "pressure": 0.8724346241312193,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.12148378859072331,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.11969754130247094
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8567804316639179,
+          "pressure": 0.8724356233039043,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.03958532145927338,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 4,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.06910861876836545
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8479759033004144,
+          "pressure": 0.8724376216492744,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.1318991662508554,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 5,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.10823342012851352
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8582736543651965,
+          "pressure": 0.8724376216492744,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.03447735379870491,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 6,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.06250765741631344
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8393193159911517,
+          "pressure": 0.8724526092395497,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.1991918625996097,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 7,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.14708346926497495
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8675039298007399,
+          "pressure": 0.8724526092395497,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.055514455173955174,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.021814305970884216
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8496563251622433,
+          "pressure": 0.87247059434788,
+          "reason": "legacy_druid_hold",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.14974105155438167,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.10089273138336129
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8845601781816259,
+          "pressure": 0.87247059434788,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.14852798794926425,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.05333423433172101
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8640388483642316,
+          "pressure": 0.872473591865935,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": 0.09315392590022378,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.03719249073188857
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9009751895113617,
+          "pressure": 0.8738094857458025,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.21753116690680946,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.12030742131759886
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.8876426137163074,
+          "pressure": 0.8734517819245664,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.026905781780615173,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.06262652435621308
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9256693214266863,
+          "pressure": 0.8734038216356856,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.3406582810055228,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.23456469811330097
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9169691187888355,
+          "pressure": 0.8733308820296795,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.16998728760815998,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.19475709293979918
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9475790872976688,
+          "pressure": 0.8732289664158077,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.4299829669511427,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.3402395894066482
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9419103499643133,
+          "pressure": 0.8731710144000767,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.29560396577589837,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.3127780249871619
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.9655916603056152,
+          "pressure": 0.8730780913403702,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.5069827172852592,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.4329035504668611
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.964187251105852,
+          "pressure": 0.8729991566982538,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.4213651322929036,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.42591656378783843
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "druid_coherence_gate": 0.2521008403361345,
+          "effective_pressure": 0.976156842561577,
+          "pressure": 0.8729711798630734,
+          "reason": "legacy_druid_shrink",
+          "research_variant": "hnc_legacy_druid",
+          "signals": {
+            "druid_coherence_shutdown": 0.35,
+            "druid_coherence_target": 0.945,
+            "druid_source": "aureon_fusion/knowledge/whitepapers/EPAS_Unified_Architecture_v2.md",
+            "druid_source_sha256": "37d7cd46fcb3b92488691c09c422c47c10f698dece209eb44535eef7ef197bc1",
+            "hnc_alpha": 0.35,
+            "hnc_beta": 0.25,
+            "hnc_coherence": 0.5,
+            "hnc_g": 2.5,
+            "hnc_lambda": -0.5306156513068232,
+            "hnc_source": "aureon\\core\\aureon_lambda_engine.py",
+            "hnc_source_sha256": "a9d76cbdc02b43802849f0baec33f0969653e64b1dd2f18359dabfbe18344765",
+            "hnc_stability": 0.0,
+            "hnc_tau_samples": 10
+          },
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 8,
+          "tensor_horizon": 8,
+          "tensor_input": "hnc_lambda",
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": -0.4907118723788409
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    }
+  ],
+  "analysis": {
+    "decision": "inconclusive",
+    "complete_valid_blocks": 2,
+    "required_blocks": 10,
+    "primary_comparison": "research_minus_reactive",
+    "memory": {
+      "n": 2,
+      "mean": 458752.0,
+      "ci95": [
+        -2195523.3445679485,
+        3113027.3445679485
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 22937600.0,
+      "control_mean": 22478848.0,
+      "metric": "peak_private_bytes",
+      "source": "private_bytes"
+    },
+    "memory_metric": "peak_private_bytes",
+    "throughput_bytes_per_second": {
+      "n": 2,
+      "mean": 121175.09331446746,
+      "ci95": [
+        -1154885.4068890691,
+        1397235.593518004
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 7562426.375063475,
+      "control_mean": 7441251.281749007,
+      "metric": "throughput_bytes_per_second"
+    },
+    "latency_p95_s": {
+      "n": 2,
+      "mean": 2.0502498591668076e-05,
+      "ci95": [
+        -0.0003887325956305434,
+        0.0004297375928138796
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 0.0003747700005988008,
+      "control_mean": 0.0003542675020071327,
+      "metric": "latency_p95_s"
+    },
+    "correctness_errors": [],
+    "reasons": [
+      "pilot results cannot open the integration gate",
+      "insufficient complete valid blocks"
+    ],
+    "integration_gate": "HOLD",
+    "integration_review_eligible": false,
+    "physical_capacity_claim_allowed": false
+  }
+}

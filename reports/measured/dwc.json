@@ -1,0 +1,565 @@
+{
+  "schema": "aureon.dwc-proof.v1",
+  "generated_utc": "2026-12-03T14:08:39+00:00",
+  "status": "pass",
+  "provenance": {
+    "doi": "10.5281/zenodo.24781297",
+    "title": "Feedback-Trained Diffractive Wave Computing with the Harmonic Nexus Core",
+    "kind": "numerical_simulation",
+    "package": "hnc_dwc_code_zenodo.zip (vendored under aureon/wave/dwc/official)",
+    "sources": {
+      "quantum_table": "reproduced_in_process (official module functions, deterministic)",
+      "chsh": "reproduced_in_process",
+      "reduced_v2": "reproduced_in_process (reduced cycle budget on this machine)",
+      "table4_claims": "vendored_published (six-seed official package results, integrity-checked)"
+    }
+  },
+  "runs": {
+    "quantum_reproduced_in_process": true,
+    "reduced_v2_cells": [
+      "obsidian|BV|2",
+      "obsidian|Grover1|2",
+      "obsidian|Grover1|3"
+    ]
+  },
+  "fresh_quantum_paths": {
+    "published": "C:\\Users\\samle\\Aureon-OS\\aureon\\wave\\dwc\\official\\stages\\hnc-quantum-benchmark\\results.json",
+    "runtime": "C:\\Users\\samle\\.aureon\\dwc_runtime\\stages\\hnc-quantum-benchmark\\results.json"
+  },
+  "reproduction": {
+    "quantum_table_max_abs_diff": 2.220446049250313e-16,
+    "table4_max_abs_diff": 0.000424,
+    "reduced_v2": {
+      "obsidian|BV|2": {
+        "untrained_success": 0.1851,
+        "reduced_budget_success": 0.9718,
+        "energy_on_answer": 0.045911,
+        "emitter_cycles": 150,
+        "plane_cycles": 900,
+        "seed": 42
+      },
+      "obsidian|Grover1|2": {
+        "untrained_success": 0.1758,
+        "reduced_budget_success": 0.9544,
+        "energy_on_answer": 0.036572,
+        "emitter_cycles": 150,
+        "plane_cycles": 900,
+        "seed": 42
+      },
+      "obsidian|Grover1|3": {
+        "untrained_success": 0.0605,
+        "reduced_budget_success": 0.7968,
+        "energy_on_answer": 0.005752,
+        "emitter_cycles": 150,
+        "plane_cycles": 900,
+        "seed": 42
+      }
+    }
+  },
+  "headline": {
+    "n2_bv": 0.9940342873127238,
+    "n2_grover": 0.9929078495852365,
+    "willow_n2_bv": 0.9803689578614706,
+    "willow_n2_grover": 0.9733027306158036,
+    "n3_grover": 0.8913557488511296,
+    "n3_grover_energy_fraction": 0.006461019380983992,
+    "ideal_one_query_n3": 0.7812499999999988,
+    "best_processor_grover_n3": 0.7720372435265228,
+    "n4_bv": 0.5470208523766774,
+    "n4_grover": 0.23857550944649422,
+    "chsh_classical_wave": 1.4142119715245678,
+    "chsh_processors": [
+      2.821366786952731,
+      2.725142955687832,
+      2.7702433538681444
+    ],
+    "material_success_diffs": {
+      "BV|2": 0.000515,
+      "BV|3": 3.7e-05,
+      "Grover1|2": 0.00116,
+      "Grover1|3": 0.001859
+    }
+  },
+  "dwc_cells": {
+    "obsidian|BV|2|emitters_only_hnc": {
+      "success": 0.6372244748906675,
+      "sd": 0.012138883616604984,
+      "energy_on_answer": 0.03570883685218088,
+      "n": 6
+    },
+    "obsidian|BV|2|hnc_planes": {
+      "success": 0.9940342873127238,
+      "sd": 0.0010829727938552647,
+      "energy_on_answer": 0.04657840506381918,
+      "n": 6
+    },
+    "obsidian|BV|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.9309257092143451,
+      "sd": 0.02003346418439772,
+      "energy_on_answer": 0.0372303926780162,
+      "n": 6
+    },
+    "obsidian|BV|2|gradient_design_ref": {
+      "success": 0.9992730372072498,
+      "sd": 0.0002537217444690835,
+      "energy_on_answer": 0.018325122342246595,
+      "n": 6
+    },
+    "obsidian|BV|2|hnc_planes_plus_qim_loop": {
+      "success": 0.917526554535868,
+      "sd": 0.02161292696462208,
+      "energy_on_answer": 0.025083953320503376,
+      "n": 6
+    },
+    "obsidian|BV|3|emitters_only_hnc": {
+      "success": 0.3290812239258509,
+      "sd": 0.010978928875718188,
+      "energy_on_answer": 0.01530118402673993,
+      "n": 6
+    },
+    "obsidian|BV|3|hnc_planes": {
+      "success": 0.9043568828688929,
+      "sd": 0.012024000317396867,
+      "energy_on_answer": 0.01061544247999812,
+      "n": 6
+    },
+    "obsidian|BV|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.7919136793477434,
+      "sd": 0.015946710277116992,
+      "energy_on_answer": 0.008896506339815528,
+      "n": 6
+    },
+    "obsidian|BV|3|gradient_design_ref": {
+      "success": 0.7147636627491729,
+      "sd": 0.0686911352467405,
+      "energy_on_answer": 8.869803583284396e-05,
+      "n": 6
+    },
+    "obsidian|BV|3|hnc_planes_plus_qim_loop": {
+      "success": 0.6778709522143433,
+      "sd": 0.026557358411120002,
+      "energy_on_answer": 0.0067307357854277765,
+      "n": 6
+    },
+    "obsidian|BV|4|emitters_only_hnc": {
+      "success": 0.15951161809399492,
+      "sd": 0.0033274070815489734,
+      "energy_on_answer": 0.007824045740675627,
+      "n": 6
+    },
+    "obsidian|BV|4|hnc_planes": {
+      "success": 0.5470208523766774,
+      "sd": 0.017437288050188425,
+      "energy_on_answer": 0.001998548663719094,
+      "n": 6
+    },
+    "obsidian|BV|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.4331314035479048,
+      "sd": 0.03244257140530919,
+      "energy_on_answer": 0.0014716132946104917,
+      "n": 6
+    },
+    "obsidian|BV|4|gradient_design_ref": {
+      "success": 0.13059446167946706,
+      "sd": 0.034274760582295886,
+      "energy_on_answer": 1.012546239176986e-05,
+      "n": 6
+    },
+    "obsidian|BV|4|hnc_planes_plus_qim_loop": {
+      "success": 0.38419124948650824,
+      "sd": 0.029004651017233762,
+      "energy_on_answer": 0.0012927545553503429,
+      "n": 6
+    },
+    "obsidian|Grover1|2|emitters_only_hnc": {
+      "success": 0.5940872484956402,
+      "sd": 0.018179763667015163,
+      "energy_on_answer": 0.02742250754606811,
+      "n": 6
+    },
+    "obsidian|Grover1|2|hnc_planes": {
+      "success": 0.9929078495852365,
+      "sd": 0.0009860714188819886,
+      "energy_on_answer": 0.04915302660735509,
+      "n": 6
+    },
+    "obsidian|Grover1|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.934494293620146,
+      "sd": 0.013995818311085572,
+      "energy_on_answer": 0.04065547129848033,
+      "n": 6
+    },
+    "obsidian|Grover1|2|gradient_design_ref": {
+      "success": 0.999414567481418,
+      "sd": 0.000148692369029675,
+      "energy_on_answer": 0.02182715199931871,
+      "n": 6
+    },
+    "obsidian|Grover1|2|hnc_planes_plus_qim_loop": {
+      "success": 0.9267337674870432,
+      "sd": 0.023015990727223056,
+      "energy_on_answer": 0.02954387598605208,
+      "n": 6
+    },
+    "obsidian|Grover1|3|emitters_only_hnc": {
+      "success": 0.36856709831884027,
+      "sd": 0.0053586118513358,
+      "energy_on_answer": 0.012469180395198511,
+      "n": 6
+    },
+    "obsidian|Grover1|3|hnc_planes": {
+      "success": 0.8913557488511296,
+      "sd": 0.012291159331327496,
+      "energy_on_answer": 0.006461019380983992,
+      "n": 6
+    },
+    "obsidian|Grover1|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.7788731539852928,
+      "sd": 0.025012241708326367,
+      "energy_on_answer": 0.005488908578305495,
+      "n": 6
+    },
+    "obsidian|Grover1|3|gradient_design_ref": {
+      "success": 0.7835440966008168,
+      "sd": 0.07430680267100374,
+      "energy_on_answer": 0.00013560000810280273,
+      "n": 6
+    },
+    "obsidian|Grover1|3|hnc_planes_plus_qim_loop": {
+      "success": 0.7577877788416938,
+      "sd": 0.027005091596311228,
+      "energy_on_answer": 0.005264660928798789,
+      "n": 6
+    },
+    "obsidian|Grover1|4|emitters_only_hnc": {
+      "success": 0.1614101897926754,
+      "sd": 0.007240590210263922,
+      "energy_on_answer": 0.0038872229641481047,
+      "n": 6
+    },
+    "obsidian|Grover1|4|hnc_planes": {
+      "success": 0.23857550944649422,
+      "sd": 0.020797287086762123,
+      "energy_on_answer": 0.0002318807896629387,
+      "n": 6
+    },
+    "obsidian|Grover1|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.18814431025974207,
+      "sd": 0.029005881209385728,
+      "energy_on_answer": 0.00021674670248601597,
+      "n": 6
+    },
+    "obsidian|Grover1|4|gradient_design_ref": {
+      "success": 0.16364449813915002,
+      "sd": 0.0357858140508181,
+      "energy_on_answer": 1.2962945690598012e-05,
+      "n": 6
+    },
+    "obsidian|Grover1|4|hnc_planes_plus_qim_loop": {
+      "success": 0.23507352553939434,
+      "sd": 0.028077099380791698,
+      "energy_on_answer": 0.0001498195106451897,
+      "n": 6
+    },
+    "quartz|BV|2|emitters_only_hnc": {
+      "success": 0.6338127046617602,
+      "sd": 0.01539055904081238,
+      "energy_on_answer": 0.1668472259018294,
+      "n": 6
+    },
+    "quartz|BV|2|hnc_planes": {
+      "success": 0.993518889610206,
+      "sd": 0.002447407688909373,
+      "energy_on_answer": 0.16853462884650985,
+      "n": 6
+    },
+    "quartz|BV|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.9384100031313327,
+      "sd": 0.012798480090444719,
+      "energy_on_answer": 0.13613218509537403,
+      "n": 6
+    },
+    "quartz|BV|3|emitters_only_hnc": {
+      "success": 0.3293860279723378,
+      "sd": 0.01507248987856577,
+      "energy_on_answer": 0.06485787599318481,
+      "n": 6
+    },
+    "quartz|BV|3|hnc_planes": {
+      "success": 0.904319756845629,
+      "sd": 0.014148681507263181,
+      "energy_on_answer": 0.03552822128441766,
+      "n": 6
+    },
+    "quartz|BV|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.8013079748892817,
+      "sd": 0.03345583517202456,
+      "energy_on_answer": 0.028963803532664922,
+      "n": 6
+    },
+    "quartz|BV|4|emitters_only_hnc": {
+      "success": 0.15909496232163353,
+      "sd": 0.0020530578495100583,
+      "energy_on_answer": 0.03435364606871686,
+      "n": 6
+    },
+    "quartz|BV|4|hnc_planes": {
+      "success": 0.5543207286431463,
+      "sd": 0.016502477011066226,
+      "energy_on_answer": 0.007568525514379897,
+      "n": 6
+    },
+    "quartz|BV|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.4508130206417327,
+      "sd": 0.023416715432355156,
+      "energy_on_answer": 0.006213073367162348,
+      "n": 6
+    },
+    "quartz|Grover1|2|emitters_only_hnc": {
+      "success": 0.5813171749866962,
+      "sd": 0.010666576269733781,
+      "energy_on_answer": 0.12625554814792703,
+      "n": 6
+    },
+    "quartz|Grover1|2|hnc_planes": {
+      "success": 0.9917481533785727,
+      "sd": 0.0012498525837609856,
+      "energy_on_answer": 0.16573307904025306,
+      "n": 6
+    },
+    "quartz|Grover1|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.9371956271349203,
+      "sd": 0.00664825803987242,
+      "energy_on_answer": 0.12848144078086632,
+      "n": 6
+    },
+    "quartz|Grover1|3|emitters_only_hnc": {
+      "success": 0.37165068264840245,
+      "sd": 0.005431884095813151,
+      "energy_on_answer": 0.054135909224501205,
+      "n": 6
+    },
+    "quartz|Grover1|3|hnc_planes": {
+      "success": 0.8894971409143163,
+      "sd": 0.0054810251523728475,
+      "energy_on_answer": 0.02302918551721807,
+      "n": 6
+    },
+    "quartz|Grover1|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.78272161498528,
+      "sd": 0.011422446427818983,
+      "energy_on_answer": 0.018542233456421316,
+      "n": 6
+    },
+    "quartz|Grover1|4|emitters_only_hnc": {
+      "success": 0.1568498685248342,
+      "sd": 0.00992953566882681,
+      "energy_on_answer": 0.01625441207423272,
+      "n": 6
+    },
+    "quartz|Grover1|4|hnc_planes": {
+      "success": 0.2399100538627741,
+      "sd": 0.0368873535001155,
+      "energy_on_answer": 0.0005238120134366066,
+      "n": 6
+    },
+    "quartz|Grover1|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.18880073008217943,
+      "sd": 0.03340447632500036,
+      "energy_on_answer": 0.00047266498878793345,
+      "n": 6
+    },
+    "air|BV|2|emitters_only_hnc": {
+      "success": 0.6327699046813026,
+      "sd": 0.015351982105928662,
+      "energy_on_answer": 0.6072441961020353,
+      "n": 6
+    },
+    "air|BV|2|hnc_planes": {
+      "success": 0.993324713351969,
+      "sd": 0.0023138639403800054,
+      "energy_on_answer": 0.5091919417326575,
+      "n": 6
+    },
+    "air|BV|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.9397865622170056,
+      "sd": 0.011976131547106052,
+      "energy_on_answer": 0.42909367570242757,
+      "n": 6
+    },
+    "air|BV|3|emitters_only_hnc": {
+      "success": 0.34132141606961786,
+      "sd": 0.015077601214463979,
+      "energy_on_answer": 0.1967227760956194,
+      "n": 6
+    },
+    "air|BV|3|hnc_planes": {
+      "success": 0.9093473388574432,
+      "sd": 0.009545735604066624,
+      "energy_on_answer": 0.10698958621095585,
+      "n": 6
+    },
+    "air|BV|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.7942982538275497,
+      "sd": 0.01311614027054675,
+      "energy_on_answer": 0.08451952728358185,
+      "n": 6
+    },
+    "air|BV|4|emitters_only_hnc": {
+      "success": 0.1607241683855972,
+      "sd": 0.002758572562422374,
+      "energy_on_answer": 0.12223511066053407,
+      "n": 6
+    },
+    "air|BV|4|hnc_planes": {
+      "success": 0.547445632395819,
+      "sd": 0.02097858942949131,
+      "energy_on_answer": 0.022713650770345026,
+      "n": 6
+    },
+    "air|BV|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.44992545878102924,
+      "sd": 0.023702221714118538,
+      "energy_on_answer": 0.017708502285575918,
+      "n": 6
+    },
+    "air|Grover1|2|emitters_only_hnc": {
+      "success": 0.5800183694843423,
+      "sd": 0.008563809886899051,
+      "energy_on_answer": 0.44654472662318456,
+      "n": 6
+    },
+    "air|Grover1|2|hnc_planes": {
+      "success": 0.992157395706864,
+      "sd": 0.001691604892901798,
+      "energy_on_answer": 0.5141988062242038,
+      "n": 6
+    },
+    "air|Grover1|2|hnc_planes_3bit_drift1deg": {
+      "success": 0.9190326711417515,
+      "sd": 0.01750758597146294,
+      "energy_on_answer": 0.40840300263997653,
+      "n": 6
+    },
+    "air|Grover1|3|emitters_only_hnc": {
+      "success": 0.3668646292699142,
+      "sd": 0.002753344869686064,
+      "energy_on_answer": 0.1861506151370312,
+      "n": 6
+    },
+    "air|Grover1|3|hnc_planes": {
+      "success": 0.8895796060517261,
+      "sd": 0.005418683496675477,
+      "energy_on_answer": 0.07600310027658358,
+      "n": 6
+    },
+    "air|Grover1|3|hnc_planes_3bit_drift1deg": {
+      "success": 0.7549472949028081,
+      "sd": 0.028766938056935556,
+      "energy_on_answer": 0.06575884482016085,
+      "n": 6
+    },
+    "air|Grover1|4|emitters_only_hnc": {
+      "success": 0.15751443308679244,
+      "sd": 0.008046967207530746,
+      "energy_on_answer": 0.057446754240844757,
+      "n": 6
+    },
+    "air|Grover1|4|hnc_planes": {
+      "success": 0.25648229960923485,
+      "sd": 0.04184904248449317,
+      "energy_on_answer": 0.001687846816664358,
+      "n": 6
+    },
+    "air|Grover1|4|hnc_planes_3bit_drift1deg": {
+      "success": 0.21159929616682557,
+      "sd": 0.04497259326442852,
+      "energy_on_answer": 0.001392873265382396,
+      "n": 6
+    }
+  },
+  "quantum_table": {
+    "2": {
+      "Quantinuum Helios (98 ions)": {
+        "BV": 0.9986110865819366,
+        "Grover1": 0.997401013441427,
+        "GroverOpt": 0.997401013441427
+      },
+      "Google Willow (105 SC)": {
+        "BV": 0.9803689578614706,
+        "Grover1": 0.9733027306158036,
+        "GroverOpt": 0.9733027306158036
+      },
+      "IBM Heron r3 (156 SC)": {
+        "BV": 0.988712913834175,
+        "Grover1": 0.9829371430900394,
+        "GroverOpt": 0.9829371430900394
+      },
+      "ideal_QC": {
+        "BV": 0.9999999999999992,
+        "Grover1": 0.999999999999999,
+        "GroverOpt": 0.999999999999999
+      }
+    },
+    "3": {
+      "Quantinuum Helios (98 ions)": {
+        "BV": 0.9978641152051759,
+        "Grover1": 0.7720372435265228,
+        "GroverOpt": 0.923962549707429
+      },
+      "Google Willow (105 SC)": {
+        "BV": 0.9705975860416745,
+        "Grover1": 0.7228064495978703,
+        "GroverOpt": 0.8279215225067844
+      },
+      "IBM Heron r3 (156 SC)": {
+        "BV": 0.9830009242481075,
+        "Grover1": 0.7373914419468033,
+        "GroverOpt": 0.8521242000247822
+      },
+      "ideal_QC": {
+        "BV": 0.9999999999999989,
+        "Grover1": 0.7812499999999988,
+        "GroverOpt": 0.9453124999999976
+      }
+    },
+    "4": {
+      "Quantinuum Helios (98 ions)": {
+        "BV": 0.997104384292557,
+        "Grover1": 0.4607830054623525,
+        "GroverOpt": 0.8910336073232271
+      },
+      "Google Willow (105 SC)": {
+        "BV": 0.960898233967674,
+        "Grover1": 0.40933659211766393,
+        "GroverOpt": 0.6572783486719376
+      },
+      "IBM Heron r3 (156 SC)": {
+        "BV": 0.9772927378469627,
+        "Grover1": 0.42232616596039974,
+        "GroverOpt": 0.7022662345027495
+      },
+      "ideal_QC": {
+        "BV": 0.9999999999999986,
+        "Grover1": 0.4726562499999991,
+        "GroverOpt": 0.9613189697265578
+      }
+    }
+  },
+  "critical_checks": {
+    "quantum_table_reproduced_exactly": true,
+    "published_table4_matches_paper": true,
+    "reduced_budget_v2_training_improves_over_untrained": true,
+    "n2_bv_meets_willow": true,
+    "n2_grover_meets_willow": true,
+    "n3_grover_above_ideal_one_query_bound": true,
+    "n3_grover_beats_all_modelled_processors": true,
+    "n3_grover_energy_cost_under_2pct": true,
+    "n4_below_processors_bv": true,
+    "n4_below_processors_grover": true,
+    "chsh_classical_at_or_below_2": true,
+    "chsh_processors_exceed_2_4": true,
+    "material_independence_within_0p01": true
+  },
+  "claim_boundary": "All figures are numerical simulations. Quantum tables and CHSH are re-derived here from the official module (deterministic, exact match required). The six-seed Table 4 numbers are the seed-locked vendored package outputs (integrity-checked against the paper); this machine (4 cores, ~100x slower BLAS than the paper's reference) only re-runs a reduced-budget v2 training. Success is normalised to detected power: at N=3 Grover the paper's 0.89 costs 0.65% of emitted power on the answer detector. No hardware measurement, no entanglement, no scaling advantage beyond N=3."
+}

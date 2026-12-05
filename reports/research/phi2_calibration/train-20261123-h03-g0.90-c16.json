@@ -1,0 +1,1808 @@
+{
+  "schema_version": "aureon-memory-research-v1",
+  "protocol": {
+    "mode": "deterministic",
+    "profile": "pilot",
+    "seed": 20261123,
+    "logical_size_bytes": 4398046511104,
+    "read_bytes": 16777216,
+    "unit_size_bytes": 4096,
+    "windows": 20,
+    "blocks": 2,
+    "warmup_units": 32,
+    "sample_interval_s": 0.05,
+    "timeout_s": 240.0,
+    "minimum_available_bytes": 134217728,
+    "maximum_process_private_bytes": 268435456,
+    "minimum_disk_free_bytes": 1073741824,
+    "maximum_samples": 4096,
+    "minimum_complete_blocks": 10,
+    "throughput_noninferiority_fraction": 0.05,
+    "minimum_memory_improvement_fraction": 0.05,
+    "research_variant": "hnc_phi2_tensor",
+    "tensor_horizon": 3,
+    "tensor_gain": 0.9,
+    "tensor_max_cache_entries": 32,
+    "tensor_max_chunk_bytes": 16384,
+    "tensor_max_workers": 2
+  },
+  "evidence_labels": [
+    "synthetic",
+    "measured_local",
+    "exploratory"
+  ],
+  "claim_boundary": "The namespace is sparse and synthetic. Measured local memory telemetry does not show that physical RAM increased or that a 4 TiB store was materialized.",
+  "integration_gate": "HOLD",
+  "preflight": {
+    "safe": true,
+    "reasons": [],
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.7",
+    "cpu_count": 4,
+    "ram_total_bytes": 4099391488,
+    "ram_available_bytes": 533561344,
+    "ram_percent": 87.0,
+    "commit_charge_bytes": 6734327808,
+    "swap": {
+      "total": 7046369280,
+      "used": 720478208,
+      "free": 6325891072,
+      "percent": 10.2,
+      "sin": 0,
+      "sout": 0
+    },
+    "disk_total_bytes": 126747668480,
+    "disk_free_bytes": 11928363008,
+    "ac_online": false,
+    "aureon_processes": [],
+    "firmware_memory": {
+      "attempted": false,
+      "available": false
+    },
+    "physical_ram_changed": false,
+    "bios_or_pagefile_changed": false
+  },
+  "runs": [
+    {
+      "run_id": "block-001-fixed",
+      "arm": "fixed",
+      "block_index": 1,
+      "sequence_position": 1,
+      "workload_seed": 20262132,
+      "block_randomization_id": "218b820e370bb77d",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14741504,
+      "cache_hits": 497,
+      "cache_misses": 3599,
+      "output_sha256": "b602caea1fda4951f8a370c2c231a2363526a57afa887040ad04d29bc0799ee0",
+      "duration_s": 1.9482161999985692,
+      "throughput_bytes_per_second": 8611578.119518934,
+      "latency_p50_s": 0.00241354999889154,
+      "latency_p95_s": 0.0032525650058232705,
+      "latency_p99_s": 0.016727684996512858,
+      "peak_rss_bytes": 34267136,
+      "mean_rss_bytes": 34175488.0,
+      "peak_private_bytes": 22904832,
+      "mean_private_bytes": 22828544.0,
+      "minimum_system_available_bytes": 500744192,
+      "peak_commit_charge_bytes": 6779346944,
+      "hard_page_fault_delta": 15613,
+      "disk_free_start_bytes": 11928358912,
+      "disk_free_end_bytes": 11928358912,
+      "telemetry_samples": 8,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0010241000200039707,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-001-reactive",
+      "arm": "reactive",
+      "block_index": 1,
+      "sequence_position": 2,
+      "workload_seed": 20262132,
+      "block_randomization_id": "218b820e370bb77d",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16637952,
+      "cache_hits": 34,
+      "cache_misses": 4062,
+      "output_sha256": "b602caea1fda4951f8a370c2c231a2363526a57afa887040ad04d29bc0799ee0",
+      "duration_s": 2.2836594999971567,
+      "throughput_bytes_per_second": 7346636.396547248,
+      "latency_p50_s": 0.00021840000408701599,
+      "latency_p95_s": 0.00034680500029935467,
+      "latency_p99_s": 0.0007067290016129844,
+      "peak_rss_bytes": 34250752,
+      "mean_rss_bytes": 34078089.84615385,
+      "peak_private_bytes": 22679552,
+      "mean_private_bytes": 22659072.0,
+      "minimum_system_available_bytes": 521957376,
+      "peak_commit_charge_bytes": 6762516480,
+      "hard_page_fault_delta": 18503,
+      "disk_free_start_bytes": 11928354816,
+      "disk_free_end_bytes": 11928289280,
+      "telemetry_samples": 13,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0017423999743186869,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 4,
+            "chunk_size_bytes": 32768,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704752464959014,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 2,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704742473232163,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704662539417363,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704652547690512,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704652547690512,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704642555963662,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704652547690512,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704492680060909,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.870451266351461,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704502671787759,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704292845523907,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704292845523907,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704342804158157,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8705431902384826,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8705431902384826,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704862373954365,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8727293800732994,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8727163908283941,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8724086456414089,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8723237159631825,
+          "reason": "pressure_or_error"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-001-research",
+      "arm": "research",
+      "block_index": 1,
+      "sequence_position": 3,
+      "workload_seed": 20262132,
+      "block_randomization_id": "218b820e370bb77d",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14712832,
+      "cache_hits": 504,
+      "cache_misses": 3592,
+      "output_sha256": "b602caea1fda4951f8a370c2c231a2363526a57afa887040ad04d29bc0799ee0",
+      "duration_s": 2.210244599998987,
+      "throughput_bytes_per_second": 7590660.327824211,
+      "latency_p50_s": 0.0008754500013310462,
+      "latency_p95_s": 0.0012704999990091892,
+      "latency_p99_s": 0.013610389997484172,
+      "peak_rss_bytes": 34578432,
+      "mean_rss_bytes": 34490777.6,
+      "peak_private_bytes": 23068672,
+      "mean_private_bytes": 23016652.8,
+      "minimum_system_available_bytes": 530247680,
+      "peak_commit_charge_bytes": 6745722880,
+      "hard_page_fault_delta": 18021,
+      "disk_free_start_bytes": 11928281088,
+      "disk_free_end_bytes": 11928272896,
+      "telemetry_samples": 10,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0018663999871932901,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835500205829573,
+          "pressure": 0.8706111339810637,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 1,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706111339810637
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835506712902897,
+          "pressure": 0.8706121331537486,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 2,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706118569892107
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835531882483676,
+          "pressure": 0.8706161298444888,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706146536092974
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.783553584804724,
+          "pressure": 0.8706151306718037,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706150942274712
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835537034758745,
+          "pressure": 0.8706151306718037,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.870615226084305
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835589147374247,
+          "pressure": 0.8706241232259689,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706210163749163
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835603494918005,
+          "pressure": 0.8706231240532839,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706226105464451
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835608975192068,
+          "pressure": 0.8706231240532839,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706232194657852
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835608116479555,
+          "pressure": 0.8706231240532839,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706231240532839
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835708173432469,
+          "pressure": 0.8706401099889292,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706342414924965
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835746391787669,
+          "pressure": 0.8706401099889292,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706384879764076
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835831618337713,
+          "pressure": 0.8706521000611493,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706479575930792
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835758539047295,
+          "pressure": 0.8706351141255041,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706398376719217
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835630568289317,
+          "pressure": 0.8706181281898588,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706256186988129
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835412952134272,
+          "pressure": 0.8705901513546783,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8706014391260302
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7835217692080172,
+          "pressure": 0.870570167900978,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8705797435644635
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.783514868535903,
+          "pressure": 0.870570167900978,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8705720761510033
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7834937282906088,
+          "pressure": 0.8705371952023724,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8705485869895654
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7833479954102787,
+          "pressure": 0.8703023896213935,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8703866615669763
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.783292330403271,
+          "pressure": 0.8703023896213935,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.87032481155919
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-reactive",
+      "arm": "reactive",
+      "block_index": 2,
+      "sequence_position": 1,
+      "workload_seed": 20263141,
+      "block_randomization_id": "af78342de67232fa",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 16691200,
+      "cache_hits": 21,
+      "cache_misses": 4075,
+      "output_sha256": "58f20766f67357ff093738c2ce27af5ece95c3eb6bc993e066e4d78c25ce137e",
+      "duration_s": 2.3379925999979605,
+      "throughput_bytes_per_second": 7175906.373704791,
+      "latency_p50_s": 0.00021519999427255243,
+      "latency_p95_s": 0.00036137500137556333,
+      "latency_p99_s": 0.0007135999985621311,
+      "peak_rss_bytes": 34070528,
+      "mean_rss_bytes": 33909321.14285714,
+      "peak_private_bytes": 22802432,
+      "mean_private_bytes": 22783122.285714287,
+      "minimum_system_available_bytes": 526540800,
+      "peak_commit_charge_bytes": 6747275264,
+      "hard_page_fault_delta": 19776,
+      "disk_free_start_bytes": 11928268800,
+      "disk_free_end_bytes": 11928268800,
+      "telemetry_samples": 14,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0013508000192814507,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 4,
+            "chunk_size_bytes": 32768,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704322820704457,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 2,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8704312828977606,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 1,
+            "chunk_size_bytes": 8192,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8703993093718401,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8703993093718401,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8703643383278645,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8703143796936137,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8715903232123802,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8714944026346185,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8714794150443432,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8713715043943615,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8713115540332604,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8712565995355845,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8712336185638292,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8711976483471685,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8711516864036578,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8711356996406975,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8711177145323672,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.870868920533798,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8708649238430579,
+          "reason": "pressure_or_error"
+        },
+        {
+          "action": {
+            "cache_entries": 0,
+            "chunk_size_bytes": 4096,
+            "queue_capacity": 1,
+            "worker_count": 1
+          },
+          "pressure": 0.8708449403893577,
+          "reason": "pressure_or_error"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-research",
+      "arm": "research",
+      "block_index": 2,
+      "sequence_position": 2,
+      "workload_seed": 20263141,
+      "block_randomization_id": "af78342de67232fa",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14716928,
+      "cache_hits": 503,
+      "cache_misses": 3593,
+      "output_sha256": "58f20766f67357ff093738c2ce27af5ece95c3eb6bc993e066e4d78c25ce137e",
+      "duration_s": 2.0329383999996935,
+      "throughput_bytes_per_second": 8252692.7525214385,
+      "latency_p50_s": 0.0008707499982847366,
+      "latency_p95_s": 0.001278574996831594,
+      "latency_p99_s": 0.01396416499737825,
+      "peak_rss_bytes": 34054144,
+      "mean_rss_bytes": 33893990.4,
+      "peak_private_bytes": 22704128,
+      "mean_private_bytes": 22661120.0,
+      "minimum_system_available_bytes": 522719232,
+      "peak_commit_charge_bytes": 6748057600,
+      "hard_page_fault_delta": 16788,
+      "disk_free_start_bytes": 11928264704,
+      "disk_free_end_bytes": 11928264704,
+      "telemetry_samples": 10,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.002338099991902709,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838117039091632,
+          "pressure": 0.8709018932324035,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 1,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709018932324035
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838234166411447,
+          "pressure": 0.8709198783407339,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 2,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709149073790496
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.78382634482414,
+          "pressure": 0.8709198783407339,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709181609157112
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838284790769718,
+          "pressure": 0.870920877513419,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709205323077465
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838287038908258,
+          "pressure": 0.870920877513419,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709207821009176
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838282011917658,
+          "pressure": 0.8709198783407339,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709202235464064
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838279763779118,
+          "pressure": 0.8709198783407339,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8709199737532353
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7838061134051443,
+          "pressure": 0.8708829089513883,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708956815612714
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7837948524409852,
+          "pressure": 0.8708779130879631,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708831693788724
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7837870197135549,
+          "pressure": 0.870871918051853,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708744663483944
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7837852414741745,
+          "pressure": 0.870871918051853,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708724905268606
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7837847262466676,
+          "pressure": 0.870871918051853,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708719180518529
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7837847262466676,
+          "pressure": 0.870871918051853,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8708719180518529
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7841943711832985,
+          "pressure": 0.8715673422406247,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8713270790925538
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7844620814145985,
+          "pressure": 0.8717561858780929,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8716245349051094
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7850463767087337,
+          "pressure": 0.8725745083071217,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8722737518985929
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7852225975389684,
+          "pressure": 0.872533542227036,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.872469552821076
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7852201431320139,
+          "pressure": 0.8724256315770542,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8724668257022377
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7851658568504651,
+          "pressure": 0.8723806688062284,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8724065076116279
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 16384,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "effective_pressure": 0.7851005576476292,
+          "pressure": 0.8723027333367972,
+          "reason": "phi2_tensor_hold",
+          "research_variant": "hnc_phi2_tensor",
+          "tensor_gain": 0.9,
+          "tensor_history_samples": 3,
+          "tensor_horizon": 3,
+          "tensor_kernel": "normalized_phi_inverse_squared",
+          "tensor_theta": 0.8723339529418102
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    },
+    {
+      "run_id": "block-002-fixed",
+      "arm": "fixed",
+      "block_index": 2,
+      "sequence_position": 3,
+      "workload_seed": 20263141,
+      "block_randomization_id": "af78342de67232fa",
+      "cache_state": "warm",
+      "logical_size_bytes": 4398046511104,
+      "requested_read_bytes": 16777216,
+      "completed_read_bytes": 16777216,
+      "generated_bytes": 14692352,
+      "cache_hits": 509,
+      "cache_misses": 3587,
+      "output_sha256": "58f20766f67357ff093738c2ce27af5ece95c3eb6bc993e066e4d78c25ce137e",
+      "duration_s": 1.962114100002509,
+      "throughput_bytes_per_second": 8550581.232752237,
+      "latency_p50_s": 0.0023259499976120424,
+      "latency_p95_s": 0.002950814999348949,
+      "latency_p99_s": 0.0074850499979950535,
+      "peak_rss_bytes": 34463744,
+      "mean_rss_bytes": 34400548.571428575,
+      "peak_private_bytes": 23011328,
+      "mean_private_bytes": 22930578.285714287,
+      "minimum_system_available_bytes": 510050304,
+      "peak_commit_charge_bytes": 6754877440,
+      "hard_page_fault_delta": 14300,
+      "disk_free_start_bytes": 11928260608,
+      "disk_free_end_bytes": 11928260608,
+      "telemetry_samples": 7,
+      "telemetry_cap_reached": false,
+      "controller_cpu_s": 0.0009084000048460439,
+      "controller_trace": [
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        },
+        {
+          "action": {
+            "cache_entries": 8,
+            "chunk_size_bytes": 65536,
+            "queue_capacity": 2,
+            "worker_count": 2
+          },
+          "reason": "fixed"
+        }
+      ],
+      "errors": [],
+      "quality_valid": true,
+      "quality_errors": [],
+      "workload_context": {
+        "radio_condition": "not_applicable"
+      }
+    }
+  ],
+  "analysis": {
+    "decision": "inconclusive",
+    "complete_valid_blocks": 2,
+    "required_blocks": 10,
+    "primary_comparison": "research_minus_reactive",
+    "memory": {
+      "n": 2,
+      "mean": 145408.0,
+      "ci95": [
+        -2951246.5686626066,
+        3242062.5686626066
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 22886400.0,
+      "control_mean": 22740992.0,
+      "metric": "peak_private_bytes",
+      "source": "private_bytes"
+    },
+    "memory_metric": "peak_private_bytes",
+    "throughput_bytes_per_second": {
+      "n": 2,
+      "mean": 660405.1550468053,
+      "ci95": [
+        -4630219.9224717785,
+        5951030.23256539
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 7921676.540172825,
+      "control_mean": 7261271.385126019,
+      "metric": "throughput_bytes_per_second"
+    },
+    "latency_p95_s": {
+      "n": 2,
+      "mean": 0.0009204474970829326,
+      "ci95": [
+        0.0008791840765304564,
+        0.0009617109176354087
+      ],
+      "method": "student_t_exploratory",
+      "degrees_of_freedom": 1,
+      "candidate_mean": 0.0012745374979203916,
+      "control_mean": 0.000354090000837459,
+      "metric": "latency_p95_s"
+    },
+    "correctness_errors": [],
+    "reasons": [
+      "pilot results cannot open the integration gate",
+      "insufficient complete valid blocks"
+    ],
+    "integration_gate": "HOLD",
+    "integration_review_eligible": false,
+    "physical_capacity_claim_allowed": false
+  }
+}

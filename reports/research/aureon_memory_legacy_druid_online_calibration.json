@@ -1,0 +1,219 @@
+{
+  "schema_version": "aureon-memory-phi2-calibration-v1",
+  "created_utc": "2026-11-22T10:44:38.450789+00:00",
+  "claim_state": "HOLD",
+  "integration_gate": "HOLD",
+  "research_variant": "hnc_legacy_druid_online",
+  "temporal_protocol": {
+    "enabled": true,
+    "warmup_windows": 100,
+    "measurement_windows": 128,
+    "state_reset_between_phases": false
+  },
+  "online_calibration": {
+    "enabled": true,
+    "gain_offsets": [
+      -0.5,
+      -0.25,
+      0.0,
+      0.25,
+      0.5
+    ],
+    "throughput_floor": 0.95,
+    "freeze_at_measurement": true,
+    "selection_rule": "minimum mean memory among throughput-eligible gains"
+  },
+  "kernel": {
+    "equation": "Theta_n = sum_k w_k Phi_(n-k)",
+    "weights": "w_k = phi^(-2k), normalized over available history",
+    "phi_inverse_squared": 0.38196601125010515,
+    "provenance": "new bounded benchmark research choice; not supplied by the HNC paper"
+  },
+  "selection_rule": "maximize min(memory_improvement - 0.05, throughput_change + 0.05)",
+  "seeds": {
+    "training": 20261204,
+    "validation": 20261205,
+    "reserved_final": 20261206
+  },
+  "training": [
+    {
+      "name": "h08-d05-online",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 5
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\train-20261204-h08-d05-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23873536.0,
+      "memory_control_mean": 23953408.0,
+      "memory_change_fraction": -0.0033344733242134062,
+      "throughput_candidate_mean": 4055323.5064067743,
+      "throughput_control_mean": 3839366.0818582806,
+      "throughput_change_fraction": 0.05624819825567891,
+      "score": -0.0466655266757866
+    },
+    {
+      "name": "h08-d10-online",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 10
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\train-20261204-h08-d10-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23719936.0,
+      "memory_control_mean": 23937024.0,
+      "memory_change_fraction": -0.009069130732375086,
+      "throughput_candidate_mean": 3639384.9793369314,
+      "throughput_control_mean": 4042100.077999442,
+      "throughput_change_fraction": -0.09963016523376801,
+      "score": -0.04963016523376801
+    },
+    {
+      "name": "h21-d05-online",
+      "config": {
+        "tensor_horizon": 21,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 5
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\train-20261204-h21-d05-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 25411584.0,
+      "memory_control_mean": 23429120.0,
+      "memory_change_fraction": 0.08461538461538462,
+      "throughput_candidate_mean": 4006911.846249192,
+      "throughput_control_mean": 3821558.632471203,
+      "throughput_change_fraction": 0.04850199397781597,
+      "score": -0.13461538461538464
+    },
+    {
+      "name": "h21-d10-online",
+      "config": {
+        "tensor_horizon": 21,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 10
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\train-20261204-h21-d10-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23922688.0,
+      "memory_control_mean": 24156160.0,
+      "memory_change_fraction": -0.009665112335735481,
+      "throughput_candidate_mean": 2549390.4662528466,
+      "throughput_control_mean": 3841879.667047534,
+      "throughput_change_fraction": -0.33642105240322623,
+      "score": -0.28642105240322624
+    }
+  ],
+  "validation": [
+    {
+      "name": "h08-d05-online",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 5
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\validation-20261205-h08-d05-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23896064.0,
+      "memory_control_mean": 23703552.0,
+      "memory_change_fraction": 0.008121651978572663,
+      "throughput_candidate_mean": 4189701.3796147583,
+      "throughput_control_mean": 4239041.455750479,
+      "throughput_change_fraction": -0.011639441758416616,
+      "score": -0.058121651978572664
+    },
+    {
+      "name": "h08-d10-online",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2,
+        "online_calibration_dwell_windows": 10
+      },
+      "raw_report": "reports\\research\\legacy_druid_online_calibration\\validation-20261205-h08-d10-online.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23885824.0,
+      "memory_control_mean": 23543808.0,
+      "memory_change_fraction": 0.014526791927627,
+      "throughput_candidate_mean": 4460401.87853535,
+      "throughput_control_mean": 4111800.644853961,
+      "throughput_change_fraction": 0.08478067488939993,
+      "score": -0.064526791927627
+    }
+  ],
+  "shortlisted": [
+    "h08-d05-online",
+    "h08-d10-online"
+  ],
+  "selected": {
+    "name": "h08-d05-online",
+    "tensor_horizon": 8,
+    "tensor_gain": 1.0,
+    "tensor_max_cache_entries": 32,
+    "tensor_max_chunk_bytes": 65536,
+    "tensor_max_workers": 2,
+    "online_calibration_dwell_windows": 5
+  },
+  "selected_validation_score": -0.058121651978572664,
+  "reserved_final_protocol": {
+    "seed": 20261206,
+    "blocks": 10,
+    "read_bytes": 67108864,
+    "windows": 128,
+    "controller_warmup_windows": 100,
+    "controller_warmup_read_bytes": 16777216,
+    "online_calibration_dwell_windows": 5,
+    "logical_size_bytes": 4398046511104,
+    "fresh_processes": true,
+    "executed_by_this_script": false
+  },
+  "legacy_druid_mapping": {
+    "hnc_beta": 0.25,
+    "coherence_shutdown": 0.35,
+    "coherence_target": 0.945,
+    "tensor_input": "hnc_lambda",
+    "provenance": "new scheduler mapping using fixed EPAS/Druid HNC constants"
+  }
+}

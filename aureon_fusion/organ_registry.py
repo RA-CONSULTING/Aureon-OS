@@ -267,14 +267,22 @@ def ollama_available() -> bool:
         return False
 
 
-def mind_hub_port_available() -> bool:
-    """True when the mind hub's port is free to bind."""
+def port_available(port: int) -> bool:
+    """True when a loopback TCP port is free to bind."""
+
     try:
         import socket
+
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            return s.connect_ex(("127.0.0.1", 13002)) != 0
+            return s.connect_ex(("127.0.0.1", int(port))) != 0
     except Exception:
         return False
+
+
+def mind_hub_port_available() -> bool:
+    """True when the mind hub's port is free to bind."""
+
+    return port_available(13002)
 
 
 def _queen_mind_spec() -> dict:
@@ -536,6 +544,29 @@ ORGANS = {
         "mode": "continuous (60s Master-Equation step)",
         "log": str(LOGS / "organ_hnc_core.log"),
         "env": _launch_env(),
+    },
+    "dwc_worker": {
+        "module": "aureon.wave.dwc.worker",
+        "match": "aureon.wave.dwc.worker",
+        "args": ["run"],
+        "cwd": str(WORKSPACE),
+        "mode": "continuous (throttled HNC-DWC phase-plane training from noisy detector readings; simulation only, no orders)",
+        "log": str(LOGS / "organ_dwc_worker.log"),
+        "env": _launch_env({"AUREON_LIVE_TRADING": "0", "AUREON_DISABLE_REAL_ORDERS": "1"}),
+    },
+    "wave_dashboard": {
+        "module": "aureon.wave.dashboard",
+        "match": "aureon.wave.dashboard",
+        "args": ["--port", "13337"],
+        "cwd": str(WORKSPACE),
+        "mode": "continuous (obsidian-wave live dashboard on 127.0.0.1:13337; measurement only, no orders)",
+        "log": str(LOGS / "organ_wave_dashboard.log"),
+        "port": 13337,
+        "env": _launch_env({
+            "AUREON_THOUGHT_BUS_PATH": str(WORKSPACE / "thoughts.jsonl"),
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+        }),
     },
     "soul_protection_daemon": {
         "module": "aureon.launch.daemons.soul_protection_daemon",
@@ -1277,14 +1308,14 @@ def _start_locked(organ: str) -> dict:
                           f"live trading pinned HOLD by orchestrator"}
     if spec.get("requires_ollama") and not ollama_available():
         return {"ok": False, "organ": organ, "state": "blocked",
-                "reason": f"no Ollama answering {OLLAMA_PROBE_URL} — "
+                "reason": f"no Ollama answering {OLLAMA_PROBE_URL} - "
                           f"{organ} needs the loopback model plane"}
-    if spec.get("port") and not mind_hub_port_available():
-        return {"ok": False, "organ": organ, "state": "blocked",
-                "reason": f"port {spec['port']} already bound — refusing to "
-                          f"start a duplicate mind hub"}
     if entry.get("pid") and _pid_alive(entry["pid"], spec):
         return {"ok": True, "organ": organ, "pid": entry["pid"], "state": "already_running"}
+    if spec.get("port") and not port_available(int(spec["port"])):
+        return {"ok": False, "organ": organ, "state": "blocked",
+                "reason": f"port {spec['port']} already bound - refusing to "
+                          f"start a duplicate instance"}
 
     # Duplicate guard: if this script is already running ANYWHERE outside
     # the registry, refuse instead of spawning a second instance (on a live
@@ -1692,7 +1723,7 @@ def status_data() -> dict:
             out[name]["ollama"] = "live" if ollama_available() else "unreachable"
         if spec.get("port"):
             out[name]["port"] = spec["port"]
-            out[name]["port_state"] = "free" if mind_hub_port_available() else "bound"
+            out[name]["port_state"] = "free" if port_available(int(spec["port"])) else "bound"
     if stale:
         # One locked RMW for every stale entry found during the scan.
         with _registry_lock():

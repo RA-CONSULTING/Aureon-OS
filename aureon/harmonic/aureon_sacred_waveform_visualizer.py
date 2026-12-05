@@ -1008,7 +1008,21 @@ class LiveSacredWaveformVisualizer:
         return telemetry
         
     def generate_demo_data(self) -> Dict[str, Any]:
-        """Generate demo market data for visualization."""
+        """Generate demo market data for visualization.
+
+        Policy: simulated market visuals are a declared-fixture surface only. In a
+        production posture (aureon.observer.live_data_policy), the fallback is
+        refused loudly instead of rendering golden-ratio demo numbers.
+        """
+        from aureon.observer.live_data_policy import fallback_marker, log_blocked_fallback, simulation_fallback_allowed
+
+        if not simulation_fallback_allowed():
+            log_blocked_fallback("sacred_waveform_visualizer.demo_data", "no_live_wave_scanner_data")
+            raise RuntimeError(
+                "simulated_wave_data_refused: AUREON_ALLOW_SIM_FALLBACK off in this "
+                + (fallback_marker("sacred_waveform_visualizer.demo_data") or {}).get("profile", "production")
+                + " posture; no demo market numbers may be rendered"
+            )
         t = time.time()
         
         # Simulate price with golden ratio harmonics

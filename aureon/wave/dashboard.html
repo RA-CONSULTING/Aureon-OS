@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aureon Obsidian Wave — Live Substrate</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#11161f; --panel2:#0d1219; --border:#1e2836;
+    --text:#c9d4e3; --dim:#7d8b9e; --teal:#2dd4bf; --amber:#f59e0b;
+    --red:#ef4444; --green:#22c55e; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font:13px/1.45 "Cascadia Mono",Consolas,ui-monospace,monospace; padding:14px;}
+  header{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  h1{font-size:15px; letter-spacing:1px; color:var(--teal);}
+  h1 small{color:var(--dim); font-size:11px; display:block; letter-spacing:0;}
+  .chips{display:flex; gap:14px; flex-wrap:wrap;}
+  .chiprow{display:flex; border:1px solid var(--border); border-radius:6px; overflow:hidden;}
+  .chiprow button{background:transparent; color:var(--dim); border:0; padding:6px 12px; font:inherit; cursor:pointer; border-right:1px solid var(--border);}
+  .chiprow button:last-child{border-right:0;}
+  .chiprow button.active{background:#16202e; color:var(--teal);}
+  #meta{color:var(--dim); font-size:12px;}
+  #meta b{color:var(--text); font-weight:400;}
+  main{display:grid; grid-template-columns:1.15fr 0.95fr 1fr; gap:12px;}
+  @media (max-width:1100px){ main{grid-template-columns:1fr;} }
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px 12px 12px;}
+  .card h2{font-size:11px; letter-spacing:2px; color:var(--dim); text-transform:uppercase; margin-bottom:8px;}
+  canvas{display:block; width:100%; height:auto; image-rendering:auto;}
+  .big{font-size:26px; color:var(--teal);}
+  .big small{font-size:12px; color:var(--dim);}
+  .row{display:flex; justify-content:space-between; margin-top:6px; color:var(--dim); font-size:12px;}
+  .row b{color:var(--text); font-weight:400;}
+  .gatechips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;}
+  .gchip{padding:6px 10px; border-radius:6px; border:1px solid var(--border); font-size:12px;}
+  .gchip.pass{color:var(--green); border-color:#1d3b2a; background:#0d1a12;}
+  .gchip.fail{color:var(--red); border-color:#3b1d1d; background:#1a0d0d;}
+  .gchip.pending{color:var(--dim);}
+  table{width:100%; border-collapse:collapse; font-size:11.5px;}
+  th,td{padding:4px 6px; text-align:right; border-bottom:1px solid var(--border);}
+  th{color:var(--dim); font-weight:400; text-transform:uppercase; font-size:10px; letter-spacing:1px;}
+  td:first-child{text-align:left; color:var(--dim);}
+  #hnc .kv{display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #16202e; font-size:12px;}
+  #hnc .kv span:first-child{color:var(--dim);}
+  #errorBanner{display:none; margin:0 0 12px; padding:8px 12px; border:1px solid #3b1d1d; background:#1a0d0d; color:var(--red); border-radius:6px;}
+  footer{margin-top:12px; color:var(--dim); font-size:11px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+  footer .disclaimer{max-width:52ch;}
+</style>
+</head>
+<body>
+<div id="errorBanner"></div>
+<header>
+  <h1>OBSIDIAN WAVE · LIVE SUBSTRATE<small>measurement-only SPSA phase steering · detector-plane readout</small></h1>
+  <div class="chips">
+    <div class="chiprow" id="modalityRow">
+      <button data-set="modality" data-value="rf">RF 10&nbsp;GHz</button>
+      <button data-set="modality" data-value="acoustic">Acoustic 1&nbsp;MHz</button>
+    </div>
+    <div class="chiprow" id="loopRow">
+      <button data-set="closed_loop" data-value="true">Closed loop</button>
+      <button data-set="closed_loop" data-value="false">Open loop</button>
+    </div>
+    <div class="chiprow" id="nullRow">
+      <button data-set="shuffle_null" data-value="false">Real geometry</button>
+      <button data-set="shuffle_null" data-value="true">Shuffled (null)</button>
+    </div>
+    <div class="chiprow" id="targetRow">
+      <button data-set="target_ch" data-value="0">I0</button>
+      <button data-set="target_ch" data-value="1">I1</button>
+      <button data-set="target_ch" data-value="2">I2</button>
+      <button data-set="target_ch" data-value="3">I3</button>
+    </div>
+  </div>
+  <div id="meta">step <b id="step">—</b> · <b id="rate">—</b> steps/s · <span id="cfgTxt">—</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Plate stack × slit masks × surface roughness</h2>
+    <canvas id="plate" width="1040" height="330"></canvas>
+    <h2 style="margin-top:10px">Receiver-plane detector intensities I0…I3</h2>
+    <canvas id="dets" width="1040" height="220"></canvas>
+    <div class="row"><span>target channel</span><b id="tgtTxt">I2</b></div>
+  </section>
+
+  <section class="card">
+    <h2>Emitter phases (8) — measurement-only SPSA</h2>
+    <canvas id="dials" width="560" height="150"></canvas>
+    <h2 style="margin-top:12px">Routing SNR @ target (dB)</h2>
+    <canvas id="spark" width="560" height="150"></canvas>
+    <div class="row"><span>current SNR</span><b id="snrNow" class="big">—</b></div>
+    <div class="row"><span>transmission efficiency</span><b id="effNow">—</b></div>
+    <div class="row"><span>fringe (drift) random walk</span><b>σ = 0.04 rad/step</b></div>
+  </section>
+
+  <section class="card" id="auditCard">
+    <h2>Gate audit (background refresh)</h2>
+    <div class="gatechips" id="gateChips"></div>
+    <table id="armTable">
+      <thead><tr><th>arm</th><th>SNR dB</th><th>eff</th><th>xor</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h2 style="margin-top:12px">HNC telemetry lane (sealed)</h2>
+    <div id="hnc"></div>
+    <h2 style="margin-top:12px">HNC-DWC computing system (live organ)</h2>
+    <div id="dwc"><div class="kv"><span>status</span><span>waiting for organ…</span></div></div>
+  </section>
+</main>
+
+<footer>
+  <div id="prov">—</div>
+  <div class="disclaimer">All rendered figures are measured from live kernel runs and its falsification arms
+  (shuffled-geometry null). Comparisons are internal to this kernel stack — no claims vs external hardware.</div>
+</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+let lastStep = 0, lastTs = 0, lastState = null;
+
+function fmt(x, d=4){ return (x===undefined||x===null||isNaN(x)) ? "—" : Number(x).toFixed(d); }
+function fmtSci(x){ if(!isFinite(x)) return "—"; if(x===0) return "0"; const e=Math.floor(Math.log10(Math.abs(x))); return (x/Math.pow(10,e)).toFixed(2)+"e"+e; }
+
+async function poll(){
+  try{
+    const res = await fetch("/api/state", {cache:"no-store"});
+    const st = await res.json();
+    lastState = st;
+    if(lastTs){ const dt = st.ts - lastTs; const ds = st.step - lastStep; if(dt>0) $("rate").textContent = fmt(ds/dt,1); }
+    lastStep = st.step; lastTs = st.ts;
+    render(st);
+  }catch(err){ /* transient */ }
+}
+
+function setActive(cfg){
+  for(const row of [["modality","modalityRow"],["closed_loop","loopRow"],["shuffle_null","nullRow"],["target_ch","targetRow"]]){
+    const [key,rowId] = row;
+    for(const btn of $(rowId).querySelectorAll("button")){
+      const v = btn.dataset.value === "true" ? true : btn.dataset.value === "false" ? false : (isNaN(+btn.dataset.value)? btn.dataset.value : +btn.dataset.value);
+      btn.classList.toggle("active", cfg[key]===v);
+    }
+  }
+  $("cfgTxt").textContent = `${cfg.modality} · ${cfg.closed_loop?"closed":"open"} · ${cfg.shuffle_null?"shuffled(null)":"real geometry"} · target I${cfg.target_ch}`;
+  $("tgtTxt").textContent = "I"+cfg.target_ch;
+}
+
+function render(st){
+  $("errorBanner").style.display = st.error ? "block" : "none";
+  if(st.error) $("errorBanner").textContent = "live run error: " + st.error;
+  $("step").textContent = st.step.toLocaleString();
+  setActive(st.config);
+  drawPlate(st.plate, st.phases);
+  drawDetectors(st.intensities, st.config.target_ch);
+  drawDials(st.phases, st.config.target_ch);
+  drawSpark(st.snr_history, st.snr_db);
+  $("snrNow").innerHTML = fmt(st.snr_db,2)+' <small>dB</small>';
+  $("effNow").textContent = fmtSci(st.transmission_efficiency);
+  renderGateReport(st.gate_report);
+  renderHnc(st.hnc_telemetry);
+  $("prov").textContent = `${st.provenance.sample_id} · ${st.provenance.source_kind} · ${st.provenance.raw_format} · seed ${st.provenance.seed} · sha256 ${st.provenance.digest_sha256.slice(0,16)}… · material: ${st.material_note || "—"}`;
+}
+
+/* ---------- plate cross-section ---------- */
+function drawPlate(plate, phases){
+  if(!plate) return;
+  const ctx = $("plate").getContext("2d");
+  const W=$("plate").width, H=$("plate").height, pad=14;
+  const xToPx = (x)=> pad + (x + plate.width_m/2)/plate.width_m * (W-2*pad);
+  ctx.clearRect(0,0,W,H);
+  const layerH = 56, layerGap = 10;
+  const roughMax = Math.max(...plate.roughness_m.map(Math.abs), 1e-9);
+  for(let l=0; l<plate.num_layers; l++){
+    const y0 = 10 + l*(layerH+layerGap);
+    const mask = plate.masks[l];
+    // slab background
+    ctx.fillStyle = "#151d29"; ctx.fillRect(pad, y0, W-2*pad, layerH);
+    // slit runs
+    let run = null;
+    for(let i=0;i<=mask.length;i++){
+      const v = i<mask.length? mask[i] : -1;
+      if(run && run.v===v){ run.i2=i; continue; }
+      if(run){ flushRun(run, i); run={v, i1:i}; } else run={v, i1:0};
+      function flushRun(r, endI){
+        const x1 = xToPx(r.i1*(plate.width_m/mask.length) - plate.width_m/2);
+        const x2 = xToPx(endI*(plate.width_m/mask.length) - plate.width_m/2);
+        if(r.v===1){ ctx.fillStyle="#123a36"; ctx.fillRect(x1, y0, x2-x1, layerH);
+          ctx.strokeStyle="var(--teal)"; ctx.strokeStyle="#2dd4bf55"; ctx.strokeRect(x1+0.5, y0+0.5, x2-x1-1, layerH-1); }
+      }
+    }
+    // roughness trace
+    ctx.strokeStyle="#f59e0bcc"; ctx.beginPath();
+    for(let i=0;i<plate.roughness_m.length;i++){
+      const x = xToPx(i*(plate.width_m/mask.length) - plate.width_m/2);
+      const y = y0 + layerH/2 + (plate.roughness_m[i]/roughMax)*(layerH/2-4);
+      i===0? ctx.moveTo(x,y): ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.fillStyle="#7d8b9e"; ctx.font="16px monospace";
+    ctx.fillText("L"+l, pad-12+2, y0+18);
+  }
+  // emitters
+  const ey = 10 + plate.num_layers*(layerH+layerGap) + 24;
+  plate.emitter_x.forEach((ex,i)=>{
+    const px = xToPx(ex), hue = Math.round(((phases[i]+Math.PI)/TAU)*360);
+    ctx.fillStyle = `hsl(${hue} 70% 60%)`;
+    ctx.beginPath(); ctx.arc(px, ey, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle="#7d8b9e"; if(i%2===0) ctx.fillText("E"+i, px-16, ey-16);
+  });
+  // slit-period annotation
+  const p1 = xToPx(0), p2 = xToPx(plate.slit_period_m);
+  ctx.strokeStyle="#a78bfa88"; ctx.beginPath(); ctx.moveTo(p1, ey+14); ctx.lineTo(p2, ey+14); ctx.stroke();
+  ctx.fillStyle="#a78bfa"; ctx.fillText("slit period Λ = "+plate.slit_period_m.toFixed(3)+" m", p1, ey+34);
+}
+
+/* ---------- detector bars ---------- */
+function drawDetectors(ints, target){
+  const ctx = $("dets").getContext("2d");
+  const W=$("dets").width, H=$("dets").height;
+  ctx.clearRect(0,0,W,H);
+  const maxI = Math.max(...ints, 1e-30);
+  const bw = W/4;
+  for(let i=0;i<4;i++){
+    const frac = Math.sqrt(Math.max(ints[i],0)/maxI);
+    const bh = frac*(H-64);
+    const x = i*bw + bw*0.2, w = bw*0.6, y = H-24-bh;
+    ctx.fillStyle = i===target? "#2dd4bf" : "#f59e0b";
+    ctx.fillRect(x, y, w, bh);
+    ctx.strokeStyle = i===target? "#0e7d70" : "#7c5407"; ctx.strokeRect(x+0.5, y+0.5, w-1, bh-1);
+    ctx.fillStyle="#c9d4e3"; ctx.font="20px monospace";
+    ctx.fillText("I"+i, x+8, H-4);
+    ctx.fillStyle="#7d8b9e"; ctx.font="15px monospace";
+    ctx.fillText(fmtSci(ints[i]), x, y-8);
+  }
+}
+
+/* ---------- phase dials ---------- */
+function drawDials(phases, target){
+  const ctx = $("dials").getContext("2d");
+  const W=$("dials").width, H=$("dials").height;
+  ctx.clearRect(0,0,W,H);
+  const n = phases.length, r=22, cy=H/2+14;
+  for(let i=0;i<n;i++){
+    const cx = (i+0.5)*W/n;
+    const hue = Math.round(((phases[i]+Math.PI)/TAU)*360);
+    ctx.strokeStyle="#1e2836"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+    if(i===target){ ctx.strokeStyle="#2dd4bf"; ctx.beginPath(); ctx.arc(cx, cy, r+4, 0, TAU); ctx.stroke(); }
+    const ang = -Math.PI/2 + phases[i];
+    ctx.strokeStyle=`hsl(${hue} 70% 60%)`; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang)*r*0.92, cy + Math.sin(ang)*r*0.92); ctx.stroke();
+    ctx.fillStyle="#7d8b9e"; ctx.font="15px monospace";
+    ctx.fillText("E"+i, cx-12, cy+r+18);
+    ctx.fillText(fmt(phases[i],2), cx-24, cy+58);
+  }
+}
+
+/* ---------- SNR sparkline ---------- */
+function drawSpark(hist, current){
+  const ctx = $("spark").getContext("2d");
+  const W=$("spark").width, H=$("spark").height, pad=10;
+  ctx.clearRect(0,0,W,H);
+  if(!hist.length){ ctx.fillStyle="#7d8b9e"; ctx.fillText("collecting…", pad, pad+12); return; }
+  const lo = Math.min(...hist)-1, hi = Math.max(...hist)+1;
+  const y = (v)=> H-pad - (v-lo)/(hi-lo||1)*(H-2*pad);
+  ctx.strokeStyle="#1e2836"; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(pad, y(0)); ctx.lineTo(W-pad, y(0)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle="#2dd4bf"; ctx.lineWidth=2; ctx.beginPath();
+  hist.forEach((v,i)=>{ const x = pad + i/(Math.max(hist.length-1,1))*(W-2*pad); i? ctx.lineTo(x,y(v)) : ctx.moveTo(x,y(v)); });
+  ctx.stroke();
+  ctx.fillStyle="#c9d4e3"; ctx.font="16px monospace";
+  ctx.fillText(fmt(current,2)+" dB", W-120, pad+6);
+  ctx.fillStyle="#7d8b9e"; ctx.fillText(fmt(hi,1), pad, pad+6);
+  ctx.fillText(fmt(lo,1), pad, H-4);
+}
+
+/* ---------- gate report ---------- */
+function renderGateReport(rep){
+  const chips = $("gateChips"), tbody = $("armTable").querySelector("tbody");
+  if(!rep){ chips.innerHTML='<div class="gchip pending">first audit running in background…</div>'; tbody.innerHTML=""; return; }
+  const cl=rep.gate_a_closed_loop, ol=rep.gate_a_open_loop, qt=rep.gate_b_quartz_closed, nl=rep.null_shuffled_geometry;
+  const chip=(name,ok,margin)=>`<div class="gchip ${ok?'pass':'fail'}">${name} ${ok?'PASS':'FAIL'} · ${margin}</div>`;
+  chips.innerHTML =
+    chip("Gate A", rep.gate_a_passed, fmt(cl.mean_routing_snr_db-ol.mean_routing_snr_db,2)+" dB vs open") +
+    chip("Gate B", rep.gate_b_passed, fmt(qt.transmission_efficiency-cl.transmission_efficiency,4)+" Δeff") +
+    chip("Null ctrl", rep.null_control_passed, fmt(cl.mean_routing_snr_db-nl.mean_routing_snr_db,2)+" dB vs shuffled");
+  const rows=[[cl.arm_name,cl],[ol.arm_name,ol],[qt.arm_name,qt],[nl.arm_name,nl]];
+  tbody.innerHTML = rows.map(([name,m])=>`<tr><td>${name}</td><td>${fmt(m.mean_routing_snr_db,2)}</td><td>${fmt(m.transmission_efficiency,4)}</td><td>${fmt(m.xor_accuracy,2)}</td></tr>`).join("");
+}
+
+/* ---------- HNC telemetry ---------- */
+function renderHnc(h){
+  const el = $("hnc");
+  if(!h){ el.innerHTML='<div class="kv"><span>telemetry</span><span>computing…</span></div>'; return; }
+  let rows = `<div class="kv"><span>telemetry_source</span><span>${h.telemetry_source||"—"}</span></div>`;
+  let coherence = h.hnc_internal_coherence;
+  if(h.brain_proof && typeof h.brain_proof === "string"){
+    const m = h.brain_proof.match(/'coherence':\s*([0-9.]+)/);
+    if(m) coherence = parseFloat(m[1]);
+    rows += `<div class="kv"><span>brain_proof</span><span style="color:var(--green)">attached</span></div>`;
+  }
+  rows += `<div class="kv"><span>field coherence</span><span>${coherence===undefined?"—":fmt(coherence,4)}</span></div>`;
+  rows += `<div class="kv"><span>mode frequencies Hz</span><span>${(h.mode_frequencies_hz||[]).join(", ").slice(0,46)}…</span></div>`;
+  rows += `<div class="kv"><span>saturating gain</span><span>${fmt(h.saturating_nonlinearity_gain,4)}</span></div>`;
+  if(h.memory_delay_steps!==undefined) rows += `<div class="kv"><span>memory delay steps</span><span>${h.memory_delay_steps}</span></div>`;
+  el.innerHTML = rows;
+}
+
+/* ---------- config buttons ---------- */
+async function pollDwc(){
+  try{
+    const res = await fetch("/api/dwc/state", {cache:"no-store"});
+    if(!res.ok){ $("dwc").innerHTML = '<div class="kv"><span>status</span><span>organ not running</span></div>'; return; }
+    const d = await res.json();
+    const pct = (v) => (v === undefined || v === null) ? "—" : (Number(v)*100).toFixed(4)+"%";
+    $("dwc").innerHTML =
+      `<div class="kv"><span>cell</span><span>${d.cell || "—"} · seed ${d.seed ?? "—"}</span></div>` +
+      `<div class="kv"><span>phase</span><span>${d.phase || "—"} (${d.emitter_cycles ?? "—"} emitter / ${d.plane_cycles ?? "—"} plane cycles)</span></div>` +
+      `<div class="kv"><span>success J (detected-power)</span><span style="color:var(--teal)">${fmt(d.success,4)}</span></div>` +
+      `<div class="kv"><span>best J</span><span>${fmt(d.best_success,4)}</span></div>` +
+      `<div class="kv"><span>energy on answer etaE</span><span>${pct(d.energy_on_answer)}</span></div>` +
+      `<div class="kv"><span>last proof</span><span>${(d.daily_proof && d.daily_proof.last_status) || "not yet run"}</span></div>` +
+      `<div class="kv"><span>updated</span><span>${d.updated_utc || "—"}</span></div>`;
+  }catch(err){ /* transient */ }
+}
+
+document.querySelectorAll(".chiprow button").forEach(btn=>{
+  btn.addEventListener("click", async ()=>{
+    const key = btn.dataset.set;
+    let value = btn.dataset.value;
+    if(value==="true") value=true; else if(value==="false") value=false; else if(!isNaN(+value)) value=+value;
+    await fetch("/api/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({[key]:value})});
+    poll();
+  });
+});
+
+poll(); setInterval(poll, 250);
+pollDwc(); setInterval(pollDwc, 1500);
+</script>
+</body>
+</html>

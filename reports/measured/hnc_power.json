@@ -1,0 +1,99 @@
+{
+  "schema": "aureon.hnc-power.v1",
+  "generated_utc": "2026-12-03T17:13:27+00:00",
+  "status": "pass",
+  "changes": {
+    "launcher": "FullOnlyList now starts organ/real_time_data_feeder and organ/schumann_real_daemon",
+    "parameters_installed": false,
+    "calibration_status": "hold",
+    "calibration_note": "fit_full on the merged live trace passed holdout-vs-mean and beta-stability, but the fitted parameters predicted the unseen tail marginally worse than the shipped defaults (0.999958 vs 0.999987 R2), so the no-regression guard held them back. Defaults remain in effect."
+  },
+  "fusion_core": {
+    "before": {
+      "step": 1573,
+      "input_count": 0,
+      "coherence_gamma": 0.5,
+      "observer": 0.35,
+      "echo": 54.96297724918419,
+      "effective_gain": 1.35,
+      "regime": null,
+      "generated_at": null,
+      "lambda_t": 55.290342828698996
+    },
+    "after": {
+      "step": 1608,
+      "input_count": 5,
+      "coherence_gamma": 0.4959928847638737,
+      "observer": 0.35,
+      "echo": 56.53799527716211,
+      "effective_gain": 1.35,
+      "regime": null,
+      "generated_at": null,
+      "lambda_t": 56.99751465790677
+    }
+  },
+  "feeders": {
+    "before": {
+      "real_time_data.json": {
+        "exists": true,
+        "mtime": 1795033809.1504612,
+        "age_s": 1282051.6
+      },
+      "schumann_state.json": {
+        "exists": true,
+        "mtime": 1795033809.1545208,
+        "age_s": 1282051.6
+      }
+    },
+    "after": {
+      "real_time_data.json": {
+        "exists": true,
+        "mtime": 1796317956.5113137,
+        "age_s": 19.8
+      },
+      "schumann_state.json": {
+        "exists": true,
+        "mtime": 1796317925.7850716,
+        "age_s": 50.5
+      }
+    }
+  },
+  "metacognition": {
+    "before": {
+      "available": true,
+      "self_coherence": 0.7235,
+      "psi": 0.0333,
+      "divergence": 0.192,
+      "contributors": 2,
+      "truth_status": "real_derived"
+    },
+    "after": {
+      "available": true,
+      "self_coherence": 0.5784,
+      "psi": 0.0333,
+      "divergence": 0.0181,
+      "contributors": 2,
+      "truth_status": "real_derived"
+    },
+    "note": "single-snapshot comparison on a nonstationary live field; indicative, not a statistical claim"
+  },
+  "dwc_organ": {
+    "cell": "obsidian:BV:2",
+    "phase": "planes",
+    "success": 0.996047,
+    "energy_on_answer": 0.05271899,
+    "best_success": 0.996852
+  },
+  "gates": {
+    "status": "pass",
+    "grounded": true,
+    "panel_evidence_ratio": 0.8571,
+    "critical_passed": 19,
+    "critical_total": 19,
+    "informational_passed": 9,
+    "informational_total": 9,
+    "check_count": 28
+  },
+  "observer_benchmark_note": "The isolated observer benchmark cannot run beside the production live daemon: it correctly refuses with lambda_history_commit_failed_rollback (shared state lock), so its baseline zeros are an instrument artifact, not a field failure. Live-trace and fusion-core telemetry are the valid instruments here.",
+  "claim_boundary": "Measured operational state, no orders, no threshold tuning, simulation and live telemetry only. Calibration was measured and correctly held (no regression install)."
+}

@@ -42,7 +42,13 @@ from dataclasses import dataclass
 from typing import List, Dict, Tuple, Optional
 from datetime import datetime
 from collections import deque
-import curses
+
+# curses is unavailable on Windows — import optionally; the interactive
+# terminal UI refuses honestly at run time instead of breaking import.
+try:
+    import curses
+except ImportError:
+    curses = None
 
 # UTF-8 fix for Windows
 if sys.platform == 'win32':
@@ -76,9 +82,9 @@ class HarmonicVisualsState:
     fft_magnitudes: List[float] = None
     fft_frequencies: List[float] = None
     symbol_prices: Dict[str, float] = None
-    temporal_past: float = 0.0
-    temporal_present: float = 0.0
-    temporal_future: float = 0.0
+    temporal_past: float | None = None
+    temporal_present: float | None = None
+    temporal_future: float | None = None
     timestamp: float = 0.0
     market_trend: str = "STABLE"
     volatility: float = 0.0
@@ -184,15 +190,24 @@ class HarmonicVisualUI:
         return '\n'.join(bars)
     
     def render_temporal_river(self) -> str:
-        """Render past → present → future timeline."""
-        past_bar = int((self.state.temporal_past / (self.state.temporal_past + self.state.temporal_present + self.state.temporal_future + 0.01)) * 30)
-        pres_bar = int((self.state.temporal_present / (self.state.temporal_past + self.state.temporal_present + self.state.temporal_future + 0.01)) * 30)
-        futu_bar = int((self.state.temporal_future / (self.state.temporal_past + self.state.temporal_present + self.state.temporal_future + 0.01)) * 30)
-        
+        """Render past — present — future timeline. Values are rendered only
+        when actually measured; anything absent renders an explicit no-data label."""
+        def _share_bar(label: str, value) -> str:
+            if value is None or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                return f"{label} no data"
+            total = 0.0
+            for candidate in (self.state.temporal_past, self.state.temporal_present, self.state.temporal_future):
+                if isinstance(candidate, (int, float)) and math.isfinite(candidate) and candidate > 0:
+                    total += candidate
+            if total <= 0:
+                return f"{label} no data"
+            bar = int((value / total) * 30)
+            return f"{label} " + "·" * max(1, bar)
+
         timeline = (
-            f"   PAST " + "▓" * max(1,past_bar) + " " +
-            f"PRESENT " + "▒" * max(1,pres_bar) + " " +
-            f"FUTURE " + "░" * max(1,futu_bar)
+            "   " + _share_bar("PAST", self.state.temporal_past) + " " +
+            _share_bar("PRESENT", self.state.temporal_present) + " " +
+            _share_bar("FUTURE", self.state.temporal_future)
         )
         return timeline
     
@@ -249,9 +264,11 @@ class HarmonicVisualUI:
                 avg_price = sum(prices.values()) / len(prices)
                 self.state.temporal_present = avg_price
         
-        # Temporal dimensions (fake but smooth)
-        self.state.temporal_past = self.state.temporal_present * 0.95
-        self.state.temporal_future = self.state.temporal_present * 1.05
+        # Temporal dimensions: only the measured present exists in this visual
+        # state. Past/future must never be invented (aureon.observer.live_data_policy
+        # posture: refuse-to-fabricate; render "no data" instead).
+        self.state.temporal_past = None
+        self.state.temporal_future = None
         
         frame = []
         frame.append("═" * 100)

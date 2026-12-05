@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aureonzorzatechnologies.com/schemas/aureon-memory-research-v1.json",
+  "title": "Aureon isolated memory research report",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "protocol",
+    "evidence_labels",
+    "claim_boundary",
+    "integration_gate",
+    "preflight",
+    "runs",
+    "analysis"
+  ],
+  "properties": {
+    "schema_version": { "const": "aureon-memory-research-v1" },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "mode",
+        "profile",
+        "seed",
+        "logical_size_bytes",
+        "read_bytes",
+        "unit_size_bytes",
+        "windows",
+        "blocks",
+        "minimum_complete_blocks"
+      ],
+      "properties": {
+        "mode": { "enum": ["deterministic", "live-ble"] },
+        "profile": { "enum": ["pilot", "confirmation"] },
+        "seed": { "type": "integer", "minimum": 0 },
+        "logical_size_bytes": { "type": "integer", "minimum": 4096, "maximum": 4398046511104 },
+        "read_bytes": { "type": "integer", "minimum": 4096 },
+        "unit_size_bytes": { "type": "integer", "minimum": 4096 },
+        "windows": { "type": "integer", "minimum": 12 },
+        "blocks": { "type": "integer", "minimum": 1 },
+        "minimum_complete_blocks": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "evidence_labels": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["synthetic", "measured_local", "exploratory", "controlled_single_host", "replicated"] },
+      "uniqueItems": true
+    },
+    "claim_boundary": { "type": "string", "minLength": 1 },
+    "integration_gate": { "const": "HOLD" },
+    "preflight": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["safe", "ram_total_bytes", "ram_available_bytes", "disk_free_bytes", "physical_ram_changed", "bios_or_pagefile_changed"],
+      "properties": {
+        "safe": { "type": "boolean" },
+        "ram_total_bytes": { "type": "integer", "minimum": 0 },
+        "ram_available_bytes": { "type": "integer", "minimum": 0 },
+        "disk_free_bytes": { "type": "integer", "minimum": 0 },
+        "physical_ram_changed": { "const": false },
+        "bios_or_pagefile_changed": { "const": false }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["decision", "complete_valid_blocks", "required_blocks", "primary_comparison", "memory", "memory_metric", "integration_gate", "physical_capacity_claim_allowed"],
+      "properties": {
+        "decision": { "enum": ["inconclusive", "invalid", "no_demonstrated_benefit", "improvement_observed"] },
+        "complete_valid_blocks": { "type": "integer", "minimum": 0 },
+        "required_blocks": { "type": "integer", "minimum": 1 },
+        "primary_comparison": { "const": "research_minus_reactive" },
+        "memory": { "$ref": "#/$defs/effect" },
+        "memory_metric": { "enum": ["peak_private_bytes", "peak_rss_bytes"] },
+        "integration_gate": { "const": "HOLD" },
+        "physical_capacity_claim_allowed": { "const": false }
+      }
+    },
+    "radio_off_reference": { "$ref": "#/$defs/run" }
+  },
+  "$defs": {
+    "effect": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["n", "mean", "ci95", "metric"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 0 },
+        "mean": { "type": ["number", "null"] },
+        "ci95": {
+          "anyOf": [
+            { "type": "null" },
+            { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }
+          ]
+        },
+        "metric": { "type": "string" },
+        "source": { "enum": ["private_bytes", "rss_fallback"] }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "run_id",
+        "arm",
+        "block_index",
+        "workload_seed",
+        "logical_size_bytes",
+        "requested_read_bytes",
+        "completed_read_bytes",
+        "output_sha256",
+        "duration_s",
+        "throughput_bytes_per_second",
+        "peak_rss_bytes",
+        "peak_private_bytes",
+        "quality_valid",
+        "quality_errors",
+        "controller_trace"
+      ],
+      "properties": {
+        "run_id": { "type": "string", "minLength": 1 },
+        "arm": { "enum": ["fixed", "reactive", "research"] },
+        "block_index": { "type": "integer", "minimum": 0 },
+        "workload_seed": { "type": "integer", "minimum": 0 },
+        "logical_size_bytes": { "type": "integer", "minimum": 4096, "maximum": 4398046511104 },
+        "requested_read_bytes": { "type": "integer", "minimum": 0 },
+        "completed_read_bytes": { "type": "integer", "minimum": 0 },
+        "output_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+        "throughput_bytes_per_second": { "type": "number", "minimum": 0 },
+        "peak_rss_bytes": { "type": "integer", "minimum": 0 },
+        "peak_private_bytes": { "type": ["integer", "null"], "minimum": 0 },
+        "quality_valid": { "type": "boolean" },
+        "quality_errors": { "type": "array", "items": { "type": "string" } },
+        "controller_trace": { "type": "array" }
+      }
+    }
+  }
+}

@@ -145,6 +145,16 @@ def build_organism_payload() -> Dict[str, Any]:
             payload["unification"] = uni
         except Exception:  # noqa: BLE001
             payload["unification"] = {}
+        try:
+            from aureon.saas.substrates import build_substrates_payload
+
+            payload["substrates"] = build_substrates_payload()
+        except Exception as exc:  # noqa: BLE001 - a substrate read never sinks the organism payload
+            payload["substrates"] = {
+                "available": False,
+                "truth_status": "no_data",
+                "error": str(exc)[:200],
+            }
         # Queen children — only if the Queen singleton already exists; never boot
         # the (heavy) Queen from a status read.
         try:
@@ -535,6 +545,20 @@ def register_saas_routes(app: Any) -> Any:
     # links, mycelium mesh, connectome body-map, miner brain) surfaced as
     # read-only APIs, each response stamped with data provenance. Auto-metered
     # by the billing after_request hook + behind the same bearer/tenancy gates.
+    @app.get("/api/substrates")
+    @_guarded
+    def saas_substrates():
+        # Consolidated read-only view of the wave, DWC and HNC-calibration lanes.
+        try:
+            from aureon.saas.substrates import build_substrates_payload
+
+            payload = build_substrates_payload()
+            truth = payload.get("truth_status", "real_derived")
+        except Exception as exc:  # noqa: BLE001
+            payload = {"available": False, "truth_status": "no_data", "error": str(exc)[:200]}
+            truth = "no_data"
+        return jsonify(_stamp(payload, truth))
+
     from aureon.saas.cognitive import (
         brain_surface,
         build_cognitive_payload,
@@ -542,6 +566,7 @@ def register_saas_routes(app: Any) -> Any:
         connectome_surface,
         field_surface,
         mycelium_surface,
+        substrates_surface,
     )
 
     @app.get("/api/cognition")
@@ -574,6 +599,11 @@ def register_saas_routes(app: Any) -> Any:
     @_guarded
     def saas_cognition_brain():
         return jsonify(json_safe({"surface": "brain", "data": brain_surface()}))
+
+    @app.get("/api/cognition/substrates")
+    @_guarded
+    def saas_cognition_substrates():
+        return jsonify(json_safe({"surface": "substrates", "data": substrates_surface()}))
 
     @app.get("/api/manifests/<name>")
     @_guarded

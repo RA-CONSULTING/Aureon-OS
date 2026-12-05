@@ -410,12 +410,26 @@ def brain_surface() -> Dict[str, Any]:
 
 # ── the umbrella ──────────────────────────────────────────────────────────────
 
+def substrates_surface() -> Dict[str, Any]:
+    """Wave / DWC / HNC-calibration lanes as one read-only, file-backed surface."""
+    try:
+        from aureon.saas.substrates import build_substrates_payload
+
+        payload = build_substrates_payload()
+    except Exception as exc:  # noqa: BLE001 - degrade honestly
+        return {"truth_status": "no_data", "blocker": f"substrates failed: {str(exc)[:120]}"}
+    if not isinstance(payload, dict):
+        return {"truth_status": "no_data", "blocker": "substrates payload unavailable"}
+    return payload
+
+
 _SURFACE_BUILDERS: Dict[str, Callable[[], Dict[str, Any]]] = {
     "field": field_surface,
     "bus": bus_surface,
     "mycelium": mycelium_surface,
     "connectome": connectome_surface,
     "brain": brain_surface,
+    "substrates": substrates_surface,
 }
 
 
@@ -466,4 +480,5 @@ __all__ = [
     "mycelium_surface",
     "connectome_surface",
     "brain_surface",
+    "substrates_surface",
 ]

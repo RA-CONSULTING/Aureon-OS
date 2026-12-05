@@ -2,34 +2,11 @@
   "child_isolation": "child was not launched",
   "dataset_solution_smoke": {
     "counts_as_model_score": false,
-    "dataset": "data/research/open_benchmarks/humaneval.jsonl",
-    "limit": 5,
-    "passed": 5,
-    "reason": "the dataset's own solutions ran in the harness; this is not a model score",
-    "results": [
-      {
-        "dataset_solution_passed": true,
-        "task_id": "HumanEval/0"
-      },
-      {
-        "dataset_solution_passed": true,
-        "task_id": "HumanEval/1"
-      },
-      {
-        "dataset_solution_passed": true,
-        "task_id": "HumanEval/2"
-      },
-      {
-        "dataset_solution_passed": true,
-        "task_id": "HumanEval/3"
-      },
-      {
-        "dataset_solution_passed": true,
-        "task_id": "HumanEval/4"
-      }
-    ],
+    "passed": 0,
+    "reason": "model code was not run: sandbox is unavailable and AUREON_BENCH_ALLOW_UNSANDBOXED=1 is not set",
+    "results": [],
     "total": 5,
-    "verdict": "measured"
+    "verdict": "HOLD"
   },
   "endpoint": {
     "api_key_configured": false,

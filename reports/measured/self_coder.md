@@ -10,4 +10,4 @@ This run SWE-bench: `None`.
 This run LiveCodeBench: `None`.
 Published Kimi figures in `published_reference` are not this run. An unattempted HumanEval has no percent beside them.
 HumanEval rows on disk: `164`. Status `not_attempted`.
-Dataset-solution smoke (5/5): **measured**. the dataset's own solutions ran in the harness; this is not a model score
+Dataset-solution smoke (0/5): **HOLD**. model code was not run: sandbox is unavailable and AUREON_BENCH_ALLOW_UNSANDBOXED=1 is not set

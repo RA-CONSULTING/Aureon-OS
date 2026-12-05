@@ -10,11 +10,12 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Boxes, CircleCheck, TriangleAlert } from "lucide-react";
+import { Boxes, CircleCheck, Cpu, TriangleAlert, Waves } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LiveDataNotice } from "@/shell/Page";
+import { fetchSubstrates, type SubstratesPayload } from "@/services/apiClient";
 
 interface DomainHealth {
   system_count: number;
@@ -113,12 +114,32 @@ function DomainRow({ d }: { d: CoverageDomain }) {
 
 export default function SystemsCoveragePage() {
   const [data, setData] = useState<CoveragePayload | null | undefined>(undefined);
+  const [substrates, setSubstrates] = useState<SubstratesPayload | null | undefined>(undefined);
 
   useEffect(() => {
     fetch("/api/coverage")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setData)
       .catch(() => setData(null));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const poll = () => {
+      fetchSubstrates()
+        .then((payload) => {
+          if (!cancelled) setSubstrates(payload);
+        })
+        .catch(() => {
+          if (!cancelled) setSubstrates(null);
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, []);
 
   const domains = useMemo(
@@ -270,6 +291,85 @@ export default function SystemsCoveragePage() {
           </Card>
         </>
       )}
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Waves className="h-4 w-4 text-primary" />
+              Wave &amp; Substrates — live integration lanes
+            </CardTitle>
+            {substrates && (
+              <Badge variant={substrates.available ? "success" : "outline"}>{substrates.truth_status}</Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {substrates === undefined && <Skeleton className="h-24 w-full" />}
+          {substrates === null && (
+            <p className="text-sm text-muted-foreground">
+              Gateway offline — start the operator to load <span className="font-mono">/api/substrates</span>.
+            </p>
+          )}
+          {substrates && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatTile label="wave step" value={substrates.wave?.live?.step?.toLocaleString() ?? "—"} />
+                <StatTile
+                  label="wave SNR (dB)"
+                  value={substrates.wave?.live?.snr_db?.toFixed(2) ?? "—"}
+                  tone={substrates.wave?.live?.snr_db !== undefined && substrates.wave.live.snr_db > 3 ? "good" : undefined}
+                />
+                <StatTile
+                  label="DWC success J"
+                  value={substrates.dwc?.live?.success?.toFixed(4) ?? "—"}
+                  tone={(substrates.dwc?.live?.success ?? 0) > 0.9 ? "good" : undefined}
+                />
+                <StatTile label="DWC cycles" value={substrates.dwc?.live?.total_cycles?.toLocaleString() ?? "—"} />
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <StatTile
+                  label="wave proof"
+                  value={`${substrates.wave?.proof?.critical_checks_passed ?? 0}/${substrates.wave?.proof?.critical_checks_total ?? 0} · ${
+                    substrates.wave?.proof?.status ?? "—"
+                  }`}
+                />
+                <StatTile
+                  label="DWC proof"
+                  value={`${substrates.dwc?.proof?.critical_checks_passed ?? 0}/${substrates.dwc?.proof?.critical_checks_total ?? 0} · ${
+                    substrates.dwc?.proof?.status ?? "—"
+                  }`}
+                />
+                <StatTile
+                  label="HNC calibration"
+                  value={`${substrates.hnc?.calibration?.status ?? "—"}${
+                    substrates.hnc?.calibration?.calibration?.installed ? " · installed" : ""
+                  }`}
+                />
+                <StatTile
+                  label="HNC power"
+                  value={`${substrates.hnc?.power?.status ?? "—"} · gates ${substrates.hnc?.power?.gates_status ?? "—"}`}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                <Cpu className="h-3.5 w-3.5" />
+                {substrates.dwc?.live?.cell ?? "no live cell"} · phase {substrates.dwc?.live?.phase ?? "—"} · ηE{" "}
+                {substrates.dwc?.live?.energy_on_answer !== undefined
+                  ? `${(substrates.dwc.live.energy_on_answer * 100).toFixed(3)}%`
+                  : "—"}{" "}
+                · wave freshness{" "}
+                {substrates.wave?.freshness_s !== null && substrates.wave?.freshness_s !== undefined
+                  ? `${substrates.wave.freshness_s}s`
+                  : "—"}{" "}
+                · updated {substrates.generated_utc ?? "—"}
+              </div>
+              {substrates.claim_boundary && (
+                <p className="text-[11px] text-muted-foreground">{substrates.claim_boundary}</p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

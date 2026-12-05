@@ -72,6 +72,13 @@ def _load(path: Path) -> dict[str, Any]:
     return loaded
 
 
+def _optional_record(path: Path) -> dict[str, Any]:
+    try:
+        return _load(path)
+    except Exception:
+        return {}
+
+
 def _finite(value: object) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -803,5 +810,63 @@ def organism_catalog() -> str:
             "nodes": list_nodes(),
             "seats": list(circulation_seats()),
             "systems": list_systems(),
+        }
+    )
+
+
+@quiet
+def substrate_status() -> str:
+    """Read the committed substrate receipts and live status files. Read-only.
+
+    Wave proof, DWC proof plus live training status, HNC calibration and HNC power
+    receipts. A missing file renders unavailable; nothing is fabricated and no
+    organ is booted.
+
+    Args:
+        none: Label: cited from reports/measured and state; no organ was booted, no state was written.
+    """
+    wave = _optional_record(paths.wave_json())
+    dwc = _optional_record(paths.dwc_json())
+    dwc_live = _optional_record(paths.dwc_live_status())
+    calibration = _optional_record(paths.hnc_calibration_json())
+    power = _optional_record(paths.hnc_power_json())
+
+    def _proof(record: dict[str, Any]) -> dict[str, Any]:
+        checks = record.get("critical_checks") or {}
+        return {
+            "status": record.get("status") or "unavailable",
+            "generated_utc": record.get("generated_utc"),
+            "critical_checks_passed": sum(1 for value in checks.values() if value) if isinstance(checks, dict) else None,
+            "critical_checks_total": len(checks) if isinstance(checks, dict) else None,
+        }
+
+    headline = dwc.get("headline") or {}
+    return _dumps(
+        {
+            "wave": _proof(wave),
+            "dwc": {
+                **_proof(dwc),
+                "live": {
+                    "cell": dwc_live.get("cell"),
+                    "phase": dwc_live.get("phase"),
+                    "success": dwc_live.get("success"),
+                    "energy_on_answer": dwc_live.get("energy_on_answer"),
+                    "total_cycles": dwc_live.get("total_cycles"),
+                    "updated_utc": dwc_live.get("updated_utc"),
+                } if dwc_live else "unavailable",
+                "headline": {key: headline.get(key) for key in ("n2_bv", "n2_grover", "n3_grover")},
+            },
+            "hnc_calibration": {
+                "status": calibration.get("status") or "unavailable",
+                "installed": calibration.get("installed"),
+                "holdout_r_squared": (
+                    ((calibration.get("holdout") or {}).get("fitted_clamped_beta") or {}).get("r_squared")
+                ),
+            },
+            "hnc_power": {
+                "status": power.get("status") or "unavailable",
+                "gates_status": ((power.get("gates") or {}).get("status")),
+            },
+            "label": "cited from reports/measured and state/; no organ was booted, no state was written",
         }
     )

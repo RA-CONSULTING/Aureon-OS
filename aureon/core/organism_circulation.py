@@ -74,6 +74,8 @@ BUS_SEATS: tuple[dict[str, str], ...] = (
     {"name": "self_repair", "role": "self_repair", "module": "aureon.core.organism_circulation"},
     {"name": "http_seat", "role": "http_seat", "module": "aureon.core.organism_circulation"},
     {"name": "self_code", "role": "self_code", "module": "aureon.core.organism_circulation"},
+    {"name": "dwc", "role": "dwc", "module": "aureon.wave.dwc.worker"},
+    {"name": "wave", "role": "wave", "module": "aureon.wave.live_state"},
 )
 _SELF_MODEL = "organism.self_model"
 
@@ -108,6 +110,11 @@ _DEFAULT_CONNECTORS = {
     "deterministic_systems": True,
     "algorithmic_nodes": True,
     "self_code": True,
+    # HNC-DWC live training organ (simulation only, no orders). Publishes its
+    # measured J/etaE heartbeat into the circulation pulse while active.
+    "dwc": True,
+    # Obsidian-wave live substrate lane (measurement-only simulation).
+    "wave": True,
     # Hunting organs share the Queen's brain; each can be switched off live
     # with switch_connector(name, False), which also tells the thought bus.
     "orca_kill_chain": True,
@@ -263,6 +270,10 @@ def _observed_loop(name: str, payload: dict[str, Any]) -> str | None:
         return "bound" if bound else "unbound"
     if name == "self_repair" and payload.get("last_audit_event"):
         return "audit"
+    if name == "dwc":
+        return "training" if payload.get("dwc_phase") else "idle"
+    if name == "wave":
+        return "running" if payload.get("wave_step") is not None else "idle"
     with _LOCK:
         heard = int((_STATE.get("consume_count") or {}).get(name, 0))
     if heard > 0:
@@ -310,9 +321,55 @@ def _payload_for(organ: dict[str, str], tick: int) -> dict[str, Any]:
     elif name == "self_code":
         payload["applied"] = False
         payload["live_trading"] = False
+    elif name == "dwc":
+        payload.update(_dwc_reading())
+    elif name == "wave":
+        payload.update(_wave_reading())
     payload["loop"] = _observed_loop(name, payload)
     payload.update(_pulse_field())
     return payload
+
+
+def _dwc_reading() -> dict[str, Any]:
+    """Live HNC-DWC training metrics from the organ's status file (no engine import)."""
+    path = Path(__file__).resolve().parents[2] / "state" / "dwc_live_status.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"dwc_phase": None, "dwc_note": "status_file_unavailable"}
+    return {
+        "dwc_phase": payload.get("phase"),
+        "dwc_cell": payload.get("cell"),
+        "dwc_success": payload.get("success"),
+        "dwc_energy_on_answer": payload.get("energy_on_answer"),
+        "dwc_best_success": payload.get("best_success"),
+        "dwc_total_cycles": payload.get("total_cycles"),
+        "dwc_updated_utc": payload.get("updated_utc"),
+    }
+
+
+_WAVE_STATUS_FILE = Path(__file__).resolve().parents[2] / "state" / "wave_live_status.json"
+
+
+def _wave_reading() -> dict[str, Any]:
+    """Live obsidian-wave substrate metrics from the dashboard organ's status file."""
+    path = _WAVE_STATUS_FILE
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"wave_step": None, "wave_note": "status_file_unavailable"}
+    return {
+        "wave_step": payload.get("step"),
+        "wave_snr_db": payload.get("snr_db"),
+        "wave_transmission_efficiency": payload.get("transmission_efficiency"),
+        "wave_modality": payload.get("modality"),
+        "wave_closed_loop": payload.get("closed_loop"),
+        "wave_gate_a": payload.get("gate_a_passed"),
+        "wave_gate_b": payload.get("gate_b_passed"),
+        "wave_null": payload.get("null_control_passed"),
+        "wave_updated_utc": payload.get("updated_utc"),
+        "wave_error": payload.get("error"),
+    }
 
 
 def _metacognition_reading() -> dict[str, Any]:

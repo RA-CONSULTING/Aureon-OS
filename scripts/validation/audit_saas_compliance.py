@@ -80,7 +80,7 @@ def run_audit() -> list[dict]:
                           f"surfaces={sorted(surfaces)} all_stamped={all_stamped}"))
 
     # cognition parts each carry truth_status
-    for part in ("field", "bus", "mycelium", "connectome", "brain"):
+    for part in ("field", "bus", "mycelium", "connectome", "brain", "substrates"):
         d = (c.get(f"/api/cognition/{part}").get_json() or {}).get("data", {})
         results.append(_check(f"stamped:/api/cognition/{part}",
                               d.get("truth_status") in TRUTH_STATUSES,

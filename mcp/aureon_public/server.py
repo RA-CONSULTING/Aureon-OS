@@ -78,6 +78,7 @@ def build_server(host: str = "127.0.0.1", port: int = 8077) -> FastMCP:
         tools.qgita_analyze,
         tools.organism_replay_read,
         tools.organism_catalog,
+        tools.substrate_status,
         *layers.public_layer_tools(),
         body.body_call,
         body.body_surface,

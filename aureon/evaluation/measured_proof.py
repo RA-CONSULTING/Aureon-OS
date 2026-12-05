@@ -130,6 +130,18 @@ def write_bundle(root: Path, out: Path) -> dict[str, Any]:
     (out / "self_coder.md").write_text(render_self_coder_markdown(coder), encoding="utf-8")
     (out / "organism.json").write_text(_dump(organism), encoding="utf-8")
     (out / "organism.md").write_text(render_organism_markdown(organism), encoding="utf-8")
+
+    def _load_optional(name: str) -> dict[str, Any]:
+        try:
+            return json.loads((out / name).read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    wave_report = _load_optional("wave.json")
+    dwc_report = _load_optional("dwc.json")
+    hnc_calibration_report = _load_optional("hnc_calibration.json")
+    hnc_power_report = _load_optional("hnc_power.json")
+
     fault = organism["self_model"]["fault"]
     prediction = organism["self_model"]["prediction"]
     index = {
@@ -138,10 +150,14 @@ def write_bundle(root: Path, out: Path) -> dict[str, Any]:
         "files": [
             "auris_nodes.json",
             "brain.json",
+            "dwc.json",
+            "hnc_calibration.json",
+            "hnc_power.json",
             "market_series.json",
             "organism.json",
             "qgita_snr.json",
             "self_coder.json",
+            "wave.json",
         ],
         "auris_coherence": auris["coherence"],
         "auris_joined_to_lambda": brain["together"]["auris_joined_to_lambda"]["verdict"],
@@ -161,6 +177,25 @@ def write_bundle(root: Path, out: Path) -> dict[str, Any]:
         "market_series_symbol": (brain.get("market_series") or {}).get("symbol"),
         "market_series_verdict": (brain.get("market_series") or {}).get("verdict"),
         "release_boundary": "HOLD",
+        "wave_status": wave_report.get("status"),
+        "wave_critical_checks_passed": sum(
+            1 for value in ((wave_report.get("critical_checks") or {}).values()) if value
+        ),
+        "wave_critical_checks_total": len(wave_report.get("critical_checks") or {}),
+        "dwc_status": dwc_report.get("status"),
+        "dwc_critical_checks_passed": sum(
+            1 for value in ((dwc_report.get("critical_checks") or {}).values()) if value
+        ),
+        "dwc_critical_checks_total": len(dwc_report.get("critical_checks") or {}),
+        "dwc_n2_bv": ((dwc_report.get("headline") or {}).get("n2_bv")),
+        "dwc_n2_grover": ((dwc_report.get("headline") or {}).get("n2_grover")),
+        "hnc_calibration_status": hnc_calibration_report.get("status"),
+        "hnc_calibration_installed": hnc_calibration_report.get("installed"),
+        "hnc_calibration_holdout_r2": (
+            ((hnc_calibration_report.get("holdout") or {}).get("fitted_clamped_beta") or {}).get("r_squared")
+        ),
+        "hnc_power_status": hnc_power_report.get("status"),
+        "hnc_power_gates_status": ((hnc_power_report.get("gates") or {}).get("status")),
         "qgita_derived_evidence_tag": qgita["derived_series"].get("evidence_tag"),
         "qgita_derived_detection_rate": qgita["derived_series"]["detection_rate"],
         "qgita_derived_ftcp_count": qgita["derived_series"].get("ftcp_count"),

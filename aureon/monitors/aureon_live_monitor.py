@@ -15,12 +15,23 @@
 """
 # ── Windows UTF-8 Wrapper ──────────────────────────────────────────
 import sys, os, io
+import math
 if sys.platform == 'win32':
     os.environ.setdefault('PYTHONIOENCODING', 'utf-8')
     for _stream_name in ('stdout', 'stderr'):
         _stream = getattr(sys, _stream_name, None)
-        if _stream and hasattr(_stream, 'buffer'):
+        # Only re-wrap REAL console streams: pytest's capture streams carry no
+        # OS fileno, and re-binding them collapses the global capture manager.
+        if (
+            _stream
+            and hasattr(_stream, 'buffer')
+            and 'PYTEST_CURRENT_TEST' not in os.environ
+        ):
             try:
+                _fd = _stream.fileno()
+                if not isinstance(_fd, int) or _fd < 0:
+                    raise ValueError('no real fileno')
+                os.fstat(_fd)
                 _wrapped = io.TextIOWrapper(
                     _stream.buffer, encoding='utf-8',
                     errors='replace', line_buffering=True
@@ -72,9 +83,11 @@ def safe_load_json(path: Path, default=None):
 
 
 def format_usd(val):
-    """Format a number as USD string."""
+    """Format a measured number as a USD string; missing data renders an explicit no-data label."""
     try:
         v = float(val)
+        if not math.isfinite(v):
+            return "no data"
         if abs(v) >= 1:
             return f"${v:,.2f}"
         elif abs(v) >= 0.01:
@@ -82,15 +95,18 @@ def format_usd(val):
         else:
             return f"${v:.8f}"
     except (TypeError, ValueError):
-        return "$0.00"
+        return "no data"
 
 
 def format_pct(val):
-    """Format a number as percentage."""
+    """Format a measured number as a percentage; missing data renders an explicit no-data label."""
     try:
-        return f"{float(val):+.2f}%"
+        v = float(val)
+        if not math.isfinite(v):
+            return "no data"
+        return f"{v:+.2f}%"
     except (TypeError, ValueError):
-        return "0.00%"
+        return "no data"
 
 
 # ── Dashboard HTML ─────────────────────────────────────────────────

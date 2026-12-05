@@ -1,0 +1,9 @@
+{
+  "title": "HNC Diffractive Wave Computing: simulation code and results",
+  "upload_type": "software",
+  "description": "Simulation code, seeds and results for 'Feedback-Trained Diffractive Wave Computing with the Harmonic Nexus Core: Design, Simulation, and a Small-Scale Benchmark Against Noisy Quantum Processors'. Six staged simulations: obsidian stack and HNC lock, four-wave-mixing injection, quantum-processor benchmark, QIM loop calibration, Surge Window timing, and HNC-DWC v2 with programmable phase planes. All results are numerical.",
+  "creators": [{"name": "Leckey, Gary", "affiliation": "R&A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies)", "orcid": "0009-0004-2792-4649"}],
+  "keywords": ["diffractive computing", "wave computing", "stochastic parallel gradient descent", "Harmonic Nexus Core", "quantum benchmark", "Grover search", "Bernstein-Vazirani"],
+  "related_identifiers": [{"identifier": "https://github.com/RA-CONSULTING/Aureon-OS", "relation": "requires", "resource_type": "software"}],
+  "version": "1.0.0"
+}

@@ -1,0 +1,390 @@
+{
+  "schema_version": "aureon-memory-phi2-calibration-v1",
+  "created_utc": "2026-11-21T22:56:31.649312+00:00",
+  "claim_state": "HOLD",
+  "integration_gate": "HOLD",
+  "research_variant": "hnc_phi2_tensor",
+  "kernel": {
+    "equation": "Theta_n = sum_k w_k Phi_(n-k)",
+    "weights": "w_k = phi^(-2k), normalized over available history",
+    "phi_inverse_squared": 0.38196601125010515,
+    "provenance": "new bounded benchmark research choice; not supplied by the HNC paper"
+  },
+  "selection_rule": "maximize min(memory_improvement - 0.05, throughput_change + 0.05)",
+  "seeds": {
+    "training": 20261123,
+    "validation": 20261124,
+    "reserved_final": 20261126
+  },
+  "training": [
+    {
+      "name": "h03-g0.90-c16",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 0.9,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g0.90-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22886400.0,
+      "memory_control_mean": 22740992.0,
+      "memory_change_fraction": 0.006394092219020173,
+      "throughput_candidate_mean": 7921676.540172825,
+      "throughput_control_mean": 7261271.385126019,
+      "throughput_change_fraction": 0.09094897023124332,
+      "score": -0.05639409221902018
+    },
+    {
+      "name": "h03-g0.90-c64",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 0.9,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g0.90-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 24223744.0,
+      "memory_control_mean": 22958080.0,
+      "memory_change_fraction": 0.05512934879571811,
+      "throughput_candidate_mean": 8286321.781690196,
+      "throughput_control_mean": 6819007.626144739,
+      "throughput_change_fraction": 0.2151800138658934,
+      "score": -0.10512934879571811
+    },
+    {
+      "name": "h03-g1.00-c16",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g1.00-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22697984.0,
+      "memory_control_mean": 22947840.0,
+      "memory_change_fraction": -0.010887996430165105,
+      "throughput_candidate_mean": 7106051.139493081,
+      "throughput_control_mean": 7317527.13706325,
+      "throughput_change_fraction": -0.028899926656786062,
+      "score": -0.039112003569834894
+    },
+    {
+      "name": "h03-g1.00-c64",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g1.00-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22878208.0,
+      "memory_control_mean": 23926784.0,
+      "memory_change_fraction": -0.04382436018146024,
+      "throughput_candidate_mean": 7381204.815061384,
+      "throughput_control_mean": 7149934.180458933,
+      "throughput_change_fraction": 0.03234584106165936,
+      "score": -0.00617563981853976
+    },
+    {
+      "name": "h03-g1.10-c16",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.1,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g1.10-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22593536.0,
+      "memory_control_mean": 22464512.0,
+      "memory_change_fraction": 0.00574345883854499,
+      "throughput_candidate_mean": 7190777.642250538,
+      "throughput_control_mean": 7212566.190474711,
+      "throughput_change_fraction": -0.0030209148379045135,
+      "score": -0.05574345883854499
+    },
+    {
+      "name": "h03-g1.10-c64",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.1,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h03-g1.10-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22538240.0,
+      "memory_control_mean": 22544384.0,
+      "memory_change_fraction": -0.00027252906976744186,
+      "throughput_candidate_mean": 7313566.870072977,
+      "throughput_control_mean": 7216937.6958011575,
+      "throughput_change_fraction": 0.013389221071984305,
+      "score": -0.04972747093023256
+    },
+    {
+      "name": "h08-g0.90-c16",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 0.9,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g0.90-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22685696.0,
+      "memory_control_mean": 22568960.0,
+      "memory_change_fraction": 0.005172413793103448,
+      "throughput_candidate_mean": 8299066.218517801,
+      "throughput_control_mean": 7276143.927100854,
+      "throughput_change_fraction": 0.14058576928460045,
+      "score": -0.05517241379310345
+    },
+    {
+      "name": "h08-g0.90-c64",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 0.9,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g0.90-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 23199744.0,
+      "memory_control_mean": 22511616.0,
+      "memory_change_fraction": 0.03056768558951965,
+      "throughput_candidate_mean": 8831141.87882553,
+      "throughput_control_mean": 7422471.437814496,
+      "throughput_change_fraction": 0.1897845552944033,
+      "score": -0.08056768558951966
+    },
+    {
+      "name": "h08-g1.00-c16",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g1.00-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22601728.0,
+      "memory_control_mean": 22603776.0,
+      "memory_change_fraction": -9.06043308870164e-05,
+      "throughput_candidate_mean": 7107358.185533456,
+      "throughput_control_mean": 7123304.744745267,
+      "throughput_change_fraction": -0.0022386462159399456,
+      "score": -0.04990939566911299
+    },
+    {
+      "name": "h08-g1.00-c64",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g1.00-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22870016.0,
+      "memory_control_mean": 23005184.0,
+      "memory_change_fraction": -0.0058755452684055905,
+      "throughput_candidate_mean": 7195800.843527162,
+      "throughput_control_mean": 7091399.555607511,
+      "throughput_change_fraction": 0.014722240243408171,
+      "score": -0.04412445473159441
+    },
+    {
+      "name": "h08-g1.10-c16",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.1,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g1.10-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22700032.0,
+      "memory_control_mean": 22517760.0,
+      "memory_change_fraction": 0.008094588449295134,
+      "throughput_candidate_mean": 7249473.389886216,
+      "throughput_control_mean": 7422888.059959484,
+      "throughput_change_fraction": -0.023362156167853487,
+      "score": -0.05809458844929514
+    },
+    {
+      "name": "h08-g1.10-c64",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.1,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\train-20261123-h08-g1.10-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22765568.0,
+      "memory_control_mean": 22720512.0,
+      "memory_change_fraction": 0.0019830539030106366,
+      "throughput_candidate_mean": 7330082.911411959,
+      "throughput_control_mean": 7387759.72922531,
+      "throughput_change_fraction": -0.007807078184362991,
+      "score": -0.05198305390301064
+    }
+  ],
+  "validation": [
+    {
+      "name": "h03-g1.00-c64",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\validation-20261124-h03-g1.00-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22544384.0,
+      "memory_control_mean": 22953984.0,
+      "memory_change_fraction": -0.017844396859386154,
+      "throughput_candidate_mean": 7408877.663957508,
+      "throughput_control_mean": 7363890.829411694,
+      "throughput_change_fraction": 0.0061091120968462895,
+      "score": -0.032155603140613845
+    },
+    {
+      "name": "h03-g1.00-c16",
+      "config": {
+        "tensor_horizon": 3,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 16384,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\validation-20261124-h03-g1.00-c16.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22630400.0,
+      "memory_control_mean": 23429120.0,
+      "memory_change_fraction": -0.03409090909090909,
+      "throughput_candidate_mean": 7056566.773450833,
+      "throughput_control_mean": 7330805.519389596,
+      "throughput_change_fraction": -0.037409087611643146,
+      "score": -0.015909090909090914
+    },
+    {
+      "name": "h08-g1.00-c64",
+      "config": {
+        "tensor_horizon": 8,
+        "tensor_gain": 1.0,
+        "tensor_max_cache_entries": 32,
+        "tensor_max_chunk_bytes": 65536,
+        "tensor_max_workers": 2
+      },
+      "raw_report": "reports\\research\\phi2_calibration\\validation-20261124-h08-g1.00-c64.json",
+      "eligible": true,
+      "valid_blocks": 2,
+      "quality_valid_runs": 6,
+      "run_count": 6,
+      "correctness_errors": [],
+      "memory_candidate_mean": 22726656.0,
+      "memory_control_mean": 22814720.0,
+      "memory_change_fraction": -0.003859964093357271,
+      "throughput_candidate_mean": 7259346.002320191,
+      "throughput_control_mean": 7338804.163074326,
+      "throughput_change_fraction": -0.010827126462092133,
+      "score": -0.04614003590664273
+    }
+  ],
+  "shortlisted": [
+    "h03-g1.00-c16",
+    "h03-g1.00-c64",
+    "h08-g1.00-c64"
+  ],
+  "selected": {
+    "name": "h03-g1.00-c16",
+    "tensor_horizon": 3,
+    "tensor_gain": 1.0,
+    "tensor_max_cache_entries": 32,
+    "tensor_max_chunk_bytes": 16384,
+    "tensor_max_workers": 2
+  },
+  "selected_validation_score": -0.015909090909090914,
+  "reserved_final_protocol": {
+    "seed": 20261126,
+    "blocks": 10,
+    "read_bytes": 67108864,
+    "logical_size_bytes": 4398046511104,
+    "fresh_processes": true,
+    "executed_by_this_script": false
+  }
+}

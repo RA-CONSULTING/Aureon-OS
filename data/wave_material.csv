@@ -1,0 +1,20 @@
+# Aureon wave substrate — REAL MEASURED MATERIAL RECORD (fill before the live lane switches source).
+#
+# This file is the live substrate input for the obsidian-wave dashboards.
+# Fill every numeric field below with values MEASURED on the actual plate/sample.
+# The live lane reads this file only when:
+#   * every numeric field is a complete, finite number, AND
+#   * source_kind is one of: live, derived, cached  (physical-record provenance),
+# and then pushes the 8 numbers through the connector's physics validation ladder
+# (same as the CLI converter) before rendering. Anything incomplete/invalid keeps
+# the dashboards on the sealed reference fixture, clearly labeled `test-fixture`.
+# No placeholder value is ever rendered as data.
+#
+# Schema (10 columns, exactly the connector contract):
+# sample_id, source_kind, sio2_wt_pct, fe3o4_vol_frac, epsilon_r, tan_delta,
+# density_kg_m3, velocity_m_s, plate_thickness_m, roughness_std_m
+#
+# Units: weight %, volume fraction [0..0.25], permittivity (>1), loss tangent (>=0),
+# kg/m3, m/s, meters, meters (roughness std, [0..thickness/2)). Optional extra
+# rows: one row per measured sample; the FIRST complete row is used.
+sample_id,source_kind,sio2_wt_pct,fe3o4_vol_frac,epsilon_r,tan_delta,density_kg_m3,velocity_m_s,plate_thickness_m,roughness_std_m

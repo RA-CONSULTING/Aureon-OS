@@ -42,6 +42,26 @@ def auris_json() -> Path:
     return repo_root() / "huggingface" / "fixed-seed-reproducible-runs" / "auris_nodes.json"
 
 
+def wave_json() -> Path:
+    return repo_root() / "reports" / "measured" / "wave.json"
+
+
+def dwc_json() -> Path:
+    return repo_root() / "reports" / "measured" / "dwc.json"
+
+
+def dwc_live_status() -> Path:
+    return repo_root() / "state" / "dwc_live_status.json"
+
+
+def hnc_calibration_json() -> Path:
+    return repo_root() / "reports" / "measured" / "hnc_calibration.json"
+
+
+def hnc_power_json() -> Path:
+    return repo_root() / "reports" / "measured" / "hnc_power.json"
+
+
 def holds_readme() -> Path:
     return repo_root() / "huggingface" / "README.md"
 

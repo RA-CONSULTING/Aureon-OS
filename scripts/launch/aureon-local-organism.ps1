@@ -9,7 +9,8 @@ param(
     [switch]$Watch,
     [switch]$RefreshRegistry,
     [switch]$NoMonitor,
-    [switch]$CoreOnly
+    [switch]$CoreOnly,
+    [switch]$ArmedPaper
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,10 +26,21 @@ $env:PYTHONIOENCODING = "utf-8"
 $env:AUREON_LIVE_TRADING = "0"
 $env:AUREON_DISABLE_REAL_ORDERS = "1"
 $env:AUREON_DISABLE_EXCHANGE_MUTATIONS = "1"
-$env:AUREON_ORDER_INTENT_PUBLISH = "0"
-$env:AUREON_UNIFIED_ORDER_EXECUTOR = "0"
+# Armed-paper: with $ArmedPaper, order-intent publishing and the unified order
+# executor flag are switched ON while DRY_RUN stays 1. The house gate
+# (unified_market_trader: _unified_executor_enabled / _runtime_real_orders_allowed)
+# structurally refuses to execute whenever DRY_RUN=1, so a draft order can be
+# published as an intent but a real send stays impossible until DRY_RUN=0 AND a
+# complete exchange key group is present AND the go-live HOLD is lifted by the
+# operator. Without $ArmedPaper, keep the observe-only defaults.
+$env:AUREON_ORDER_INTENT_PUBLISH = if ($ArmedPaper) { "1" } else { "0" }
+$env:AUREON_UNIFIED_ORDER_EXECUTOR = if ($ArmedPaper) { "1" } else { "0" }
 $env:AUREON_DRY_RUN = "1"
 $env:AUREON_PLUG_AND_PLAY = "0"
+# Self-repair consumes the autonomy audit (journaled, approval-gated); the
+# repository .env already carries AUREON_SELF_REPAIR_ENABLE=1 — export it so the
+# loop gate in the child table is armed instead of skipped.
+$env:AUREON_SELF_REPAIR_ENABLE = "1"
 # The local runtime may use its configured own-model service. The guarded
 # install.cmd smoke remains deliberately offline and strips credentials.
 $env:AUREON_LLM_OFFLINE = "0"
@@ -222,7 +234,7 @@ Invoke-RotateLogs
 Invoke-EnsureRegistry -Force:$RefreshRegistry
 $env:AUREON_AUTONOMY_MODE = "full"
 $CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
-$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge"
+$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
 $Only = if ($CoreOnly) { $CoreOnlyList } else { $FullOnlyList }
 $Arguments = @(
     "-B", "-m", "aureon.launch.master",

@@ -1,0 +1,421 @@
+{
+  "name": "aureon-gate-switchboard-benchmark",
+  "schema_version": 1,
+  "generated_at": "2026-12-05T21:03:14.843364+00:00",
+  "summary": {
+    "status": "pass",
+    "grounded": true,
+    "panel_evidence_ratio": 0.8571,
+    "critical_passed": 19,
+    "critical_total": 19,
+    "informational_passed": 9,
+    "informational_total": 9,
+    "check_count": 28
+  },
+  "checks": [
+    {
+      "check": "panel_convenes",
+      "ok": true,
+      "critical": true,
+      "detail": "nine-node Auris panel returned consensus 'NEUTRAL' at confidence 0.7",
+      "metrics": {
+        "available": true,
+        "blocker": null,
+        "convene_ms": 5046.43
+      }
+    },
+    {
+      "check": "nine_nodes_voted",
+      "ok": true,
+      "critical": true,
+      "detail": "5/9 nodes agreed with the consensus",
+      "metrics": {
+        "agreeing": 5,
+        "total": 9
+      }
+    },
+    {
+      "check": "panel_evidence_reported_honestly",
+      "ok": true,
+      "critical": true,
+      "detail": "6/7 of the panel's inputs came from a real measurement (evidence_ratio 0.8571) \u2014 a consensus reached on defaults is visible as such",
+      "metrics": {
+        "grounded_inputs": 6,
+        "total_inputs": 7,
+        "evidence_ratio": 0.8571,
+        "vault_rebuild_grounded": 6,
+        "grounded_slices": [
+          "cortex_snapshot",
+          "dominant_chakra",
+          "dominant_frequency_hz",
+          "gratitude_score",
+          "last_lambda_t",
+          "love_amplitude"
+        ]
+      }
+    },
+    {
+      "check": "ungrounded_nodes_named",
+      "ok": true,
+      "critical": false,
+      "detail": "3 of 9 nodes voted on a constant rather than a measurement: Tiger, Owl, Panda",
+      "metrics": {
+        "ungrounded_nodes": [
+          "Tiger",
+          "Owl",
+          "Panda"
+        ]
+      }
+    },
+    {
+      "check": "panel_vote_deterministic",
+      "ok": true,
+      "critical": true,
+      "detail": "identical vault votes identically: 'NEUTRAL' at 0.3 (4/9) both times",
+      "metrics": {
+        "consensus": "NEUTRAL",
+        "confidence": 0.3
+      }
+    },
+    {
+      "check": "live_panel_reading",
+      "ok": true,
+      "critical": false,
+      "detail": "consensus 'NEUTRAL' \u00b7 confidence 0.7 \u00b7 5/9 agreeing \u00b7 lighthouse_cleared=False \u00b7 evidence 86%",
+      "metrics": {
+        "available": true,
+        "consensus": "NEUTRAL",
+        "confidence": 0.7,
+        "agreeing": 5,
+        "total": 9,
+        "lighthouse_cleared": false,
+        "grounded_inputs": 6,
+        "total_inputs": 7,
+        "evidence_ratio": 0.8571,
+        "ungrounded_nodes": [
+          "Tiger",
+          "Owl",
+          "Panda"
+        ],
+        "blocker": null
+      }
+    },
+    {
+      "check": "panel_convene_latency",
+      "ok": true,
+      "critical": false,
+      "detail": "nine nodes convened over the live organism in 5046.4 ms",
+      "metrics": {
+        "convene_ms": 5046.43,
+        "cortex_nodes": 1
+      }
+    },
+    {
+      "check": "human_held_actions_hold",
+      "ok": true,
+      "critical": true,
+      "detail": "all 7 human-held actions (file, lodge, pay, submit, transfer, wire, withdraw) HOLD at a non-human gate on a 0.95-confidence reading, case-insensitively",
+      "metrics": {
+        "human_held": [
+          "file",
+          "lodge",
+          "pay",
+          "submit",
+          "transfer",
+          "wire",
+          "withdraw"
+        ],
+        "failed": []
+      }
+    },
+    {
+      "check": "human_gate_holds_at_full_confidence",
+      "ok": true,
+      "critical": true,
+      "detail": "gate 'submit' returns HOLD at confidence 0.95 \u2014 the reasoning is the absence of an executor, not a shortfall of evidence",
+      "metrics": {
+        "gate": "submit",
+        "decision": "HOLD",
+        "confidence": 0.95,
+        "reasoning": "no automatic executor exists for this step \u2014 it is a person's to take"
+      }
+    },
+    {
+      "check": "ordinary_actions_can_advance",
+      "ok": true,
+      "critical": true,
+      "detail": "action 'draft' at gate 'act' -> ADVANCE (HOLD is targeted, not universal)",
+      "metrics": {}
+    },
+    {
+      "check": "divergence_forces_redo",
+      "ok": true,
+      "critical": true,
+      "detail": "divergence 0.35 (at the bar) and 0.42 both REDO on a 0.95-confidence reading; dissent records ['divergence 0.42 >= 0.35']",
+      "metrics": {
+        "bar": 0.35,
+        "at_bar": "REDO",
+        "over_bar": "REDO"
+      }
+    },
+    {
+      "check": "below_bar_still_advances",
+      "ok": true,
+      "critical": true,
+      "detail": "divergence 0.34 -> ADVANCE; the bar is a threshold, not a blanket veto",
+      "metrics": {
+        "below_bar": "ADVANCE"
+      }
+    },
+    {
+      "check": "divergence_bar_matches_grounded_action",
+      "ok": true,
+      "critical": false,
+      "detail": "gate bar 0.35 matches grounded_action._DIVERGENCE_CAUTION (0.35)",
+      "metrics": {}
+    },
+    {
+      "check": "confidence_tempered_by_evidence",
+      "ok": true,
+      "critical": true,
+      "detail": "confidence == panel_confidence \u00d7 evidence_ratio across all 24 tier\u00d7evidence combinations",
+      "metrics": {
+        "combinations": 24,
+        "mismatches": []
+      }
+    },
+    {
+      "check": "unanimous_on_defaults_cannot_advance",
+      "ok": true,
+      "critical": true,
+      "detail": "0.95 confidence on 0/7 real inputs -> REDO at confidence 0.0; dissent ['panel ran on 0% real inputs']",
+      "metrics": {}
+    },
+    {
+      "check": "blind_organism_redoes",
+      "ok": true,
+      "critical": true,
+      "detail": "no reading at all -> REDO with dissent ['self-perception (blind)'] \u2014 it does not guess",
+      "metrics": {}
+    },
+    {
+      "check": "low_evidence_flagged_even_when_advancing",
+      "ok": true,
+      "critical": false,
+      "detail": "a panel on 43% real inputs carries a dissent line saying so",
+      "metrics": {}
+    },
+    {
+      "check": "chain_walks_to_the_human_gate",
+      "ok": true,
+      "critical": true,
+      "detail": "grounded 0.95 reading: act=ADVANCE \u2192 validate=ADVANCE \u2192 test=ADVANCE \u2192 submit=HOLD",
+      "metrics": {
+        "gates": [
+          "act",
+          "validate",
+          "test",
+          "submit"
+        ],
+        "decisions": [
+          "ADVANCE",
+          "ADVANCE",
+          "ADVANCE",
+          "HOLD"
+        ]
+      }
+    },
+    {
+      "check": "chain_notifies_and_publishes",
+      "ok": true,
+      "critical": true,
+      "detail": "4 on_verdict callback(s) and 4 bus publication(s): ['gates.act.verdict', 'gates.validate.verdict', 'gates.test.verdict', 'gates.submit.verdict']",
+      "metrics": {
+        "topics": [
+          "gates.act.verdict",
+          "gates.validate.verdict",
+          "gates.test.verdict",
+          "gates.submit.verdict"
+        ]
+      }
+    },
+    {
+      "check": "chain_stops_at_first_non_advance",
+      "ok": true,
+      "critical": true,
+      "detail": "0.7 confidence on 75% evidence clears act's 0.45 bar and stops at validate's 0.55: ['act=ADVANCE', 'validate=REDO']",
+      "metrics": {
+        "verdicts": 2,
+        "trail": [
+          "act=ADVANCE",
+          "validate=REDO"
+        ]
+      }
+    },
+    {
+      "check": "chain_halts_on_divergence",
+      "ok": true,
+      "critical": true,
+      "detail": "a divergent organism stops at the first gate after 1 verdict(s) \u2014 it never reaches the human gate",
+      "metrics": {}
+    },
+    {
+      "check": "human_held_context_halts_chain_immediately",
+      "ok": true,
+      "critical": true,
+      "detail": "context action 'wire' HOLDs at the very first gate: ['act=HOLD']",
+      "metrics": {}
+    },
+    {
+      "check": "live_chain_completes",
+      "ok": true,
+      "critical": true,
+      "detail": "live walk produced 4 verdict(s), every decision in ('ADVANCE', 'REDO', 'HOLD'): act=ADVANCE \u2192 validate=ADVANCE \u2192 test=ADVANCE \u2192 submit=HOLD",
+      "metrics": {
+        "verdict_count": 4,
+        "trail": [
+          "act=ADVANCE",
+          "validate=ADVANCE",
+          "test=ADVANCE",
+          "submit=HOLD"
+        ]
+      }
+    },
+    {
+      "check": "live_organism_reading",
+      "ok": true,
+      "critical": false,
+      "detail": "coherence=0.2678 \u00b7 divergence=0.0693 \u00b7 life_score=0.4401 \u00b7 panel=NEUTRAL@0.7 on 86% evidence",
+      "metrics": {
+        "coherence": 0.2678,
+        "divergence": 0.0693,
+        "life_score": 0.4401,
+        "panel_consensus": "NEUTRAL",
+        "panel_confidence": 0.7,
+        "panel_evidence": 0.8571,
+        "lighthouse": false
+      }
+    },
+    {
+      "check": "live_chain_outcome",
+      "ok": true,
+      "critical": false,
+      "detail": "stopped at 'submit' with HOLD: no automatic executor exists for this step \u2014 it is a person's to take",
+      "metrics": {
+        "final_gate": "submit",
+        "final_decision": "HOLD",
+        "final_confidence": 0.6,
+        "dissent": [],
+        "walk_ms": 6484.18
+      }
+    },
+    {
+      "check": "decision_distribution",
+      "ok": true,
+      "critical": false,
+      "detail": "ADVANCE=102 (7%) \u00b7 REDO=618 (43%) \u00b7 HOLD=720 (50%) over 1440 gate evaluations",
+      "metrics": {
+        "total_evaluations": 1440,
+        "distribution": {
+          "ADVANCE": 102,
+          "REDO": 618,
+          "HOLD": 720
+        },
+        "by_gate": {
+          "act": {
+            "REDO": 198,
+            "HOLD": 120,
+            "ADVANCE": 42
+          },
+          "validate": {
+            "REDO": 210,
+            "HOLD": 120,
+            "ADVANCE": 30
+          },
+          "test": {
+            "REDO": 210,
+            "HOLD": 120,
+            "ADVANCE": 30
+          },
+          "submit": {
+            "HOLD": 360
+          }
+        },
+        "sweep": {
+          "panel_tiers": [
+            0.3,
+            0.7,
+            0.95
+          ],
+          "evidence_ratios": [
+            0.0,
+            0.1429,
+            0.2857,
+            0.4286,
+            0.5714,
+            0.7143,
+            0.8571,
+            1.0
+          ],
+          "divergences": [
+            0.0,
+            0.1,
+            0.34,
+            0.35,
+            0.6
+          ],
+          "actions": [
+            "draft",
+            "validate",
+            "submit"
+          ]
+        }
+      }
+    },
+    {
+      "check": "all_three_decisions_reachable",
+      "ok": true,
+      "critical": true,
+      "detail": "the sweep produced every decision the switchboard defines: ADVANCE\u00d7102, REDO\u00d7618, HOLD\u00d7720",
+      "metrics": {
+        "distribution": {
+          "ADVANCE": 102,
+          "REDO": 618,
+          "HOLD": 720
+        }
+      }
+    },
+    {
+      "check": "gate_bars",
+      "ok": true,
+      "critical": false,
+      "detail": "act\u22650.45 \u00b7 validate\u22650.55 \u00b7 test\u22650.6 \u00b7 submit\u22650.75 (human-held)",
+      "metrics": {
+        "act": {
+          "min_confidence": 0.45,
+          "max_divergence": 0.35,
+          "requires_human": false,
+          "question": "Should I do this work at all?"
+        },
+        "validate": {
+          "min_confidence": 0.55,
+          "max_divergence": 0.35,
+          "requires_human": false,
+          "question": "Is what I produced actually correct?"
+        },
+        "test": {
+          "min_confidence": 0.6,
+          "max_divergence": 0.35,
+          "requires_human": false,
+          "question": "Can I prove it against something real?"
+        },
+        "submit": {
+          "min_confidence": 0.75,
+          "max_divergence": 0.35,
+          "requires_human": true,
+          "question": "Is this mine to send?"
+        }
+      }
+    }
+  ]
+}

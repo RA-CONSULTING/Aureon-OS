@@ -72,6 +72,7 @@ DASHBOARD_ORGANS = (
     "orca_command_center",
     "mind_thought_action_hub",
     "unified_market_status",
+    "wave_dashboard",
 )
 
 FALLBACK_EXCHANGE_GROUPS = (
@@ -1812,6 +1813,7 @@ def _refresh_http(repo: Path, runner: Runner, rows: list[Row]) -> list[Row]:
         "organ/unified_market_status": f"http://127.0.0.1:{seat_port('AUREON_SEAT_MARKET_PORT', 8791)}/healthz",
         "organ/mind_thought_action_hub": "http://127.0.0.1:13002/",
         "organ/mind_neural_canvas": "http://127.0.0.1:13012/",
+        "organ/wave_dashboard": "http://127.0.0.1:13337/api/state",
         "organ/orca_command_center": "http://127.0.0.1:8888/health",
     }
     pending = {
