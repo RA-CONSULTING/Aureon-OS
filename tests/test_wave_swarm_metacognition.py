@@ -35,6 +35,8 @@ def organ(tmp_path, monkeypatch):
     monkeypatch.setenv("AUREON_BUS_TRACE_DIR", str(tmp_path))
     monkeypatch.setenv("AUREON_WAVE_SWARM_ROUNDS", "120")
     monkeypatch.setenv("AUREON_WAVE_SWARM_EVERY", "1")
+    monkeypatch.setenv("AUREON_WAVE_STATE_DIR", str(tmp_path / "wave_state"))   # no device build state
+    monkeypatch.setenv("AUREON_WAVE_REALDATA", "0")                            # no network in unit tests
     return WM.WaveSwarmOrgan(state_path=tmp_path / "wave_lambda.json")
 
 

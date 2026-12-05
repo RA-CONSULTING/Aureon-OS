@@ -41,7 +41,9 @@ train_casimir_group(group)            # 6000 HNC cycles with Casimir flow, then 
 | Backend | What it is | Trainable |
 |---|---|---|
 | `RecordedNodeBackend` | A calibrated node replayed from its measured output distribution (shipped pool `data/hnc_dwc_pool_v3.json`: 64 slice8, 64 slice4, 24 bv2) | No; retraining is refused by name |
-| `HNCDWCSimBackend` | The full v2 physics simulation | Yes; reports itself DARK if the code is absent |
+| `HNCDWCSimBackend` | The full v2 physics simulation, shipped in `aureon.swarm.hnc_dwc_physics` (bit-identical to the study code) | Yes |
+| `PhysicalNodeBackend` | A rig on USB serial or TCP speaking AUREON-WAVE/1; substrate is what the rig declares | No; it trains on its own hardware |
+| `RigEmulator` | Serves any backend over AUREON-WAVE/1 on a local TCP port, for tests and rig bring-up; always declares `simulated` | n/a |
 | `ToyLinearBackend` | A small random linear map for tests | Yes; not a hardware model |
 
 ## Validated recipe (through the QueenGate, 4000 rounds)
@@ -96,9 +98,68 @@ Before this, nothing read the chirp ring. It filled after 511 chirps, and every 
 
 Health is written to trace `wave_relay_status` each breath. MetacognitionMonitor reads it as signal `wave_relay`, scored as vital chirp delivery. It is also exposed in the catalog surface `wave_relay` and at `GET /api/wave-relay`. Opt out with `AUREON_WAVE_RELAY=0`.
 
+## Plug and play on any device (`wave_device`, `wave_bootstrap`, `wave_realdata`)
+
+At boot the organism daemon calls `ensure_wave_swarm_built` on its own thread, so boot never waits (about 1.5 s of work):
+
+1. **Profile.** `profile_device()` reads the OS, usable CPUs, RAM, free disk, load, NVIDIA GPUs, USB serial ports, USB SDRs and configured rig endpoints. It also times a node read on the shipped physics.
+2. **Plan.** `plan_build()` picks the worker count: CPUs − 1, capped at 0.4 GB of RAM per worker. It builds in the order bv2, then slice8, then slice4, up to the shipped composition (24 / 64 / 64). Stack seeds are unique to the device. Under 1.5 GB free RAM, it runs `replay_only` (shipped pool, nothing built).
+3. **Aureon writes the build as a skill.** The Code Architect writes `wave_build_<device>`, whose code calls the wave primitives with the plan's numbers. Aureon's SkillValidator checks it (static safety, Queen, harmonic alignment), the SkillLibrary stores it, and the SkillExecutor runs it. If the validator blocks it, the same steps run directly and `build_skill.json` records the block.
+4. **Rigs.** One `HELLO AUREON-WAVE/1` goes to every configured endpoint (`AUREON_WAVE_NODES`, `state/wave_swarm/wave_nodes.json`) and, if pyserial is installed, every USB serial port. Each instance is then probed with 1000 shots, and the rig is admitted by the rule below.
+5. **Ground-up training.** A background process (`nice 10`, resumable) trains fresh Casimir groups of 8 at the full recipe. Each node is measured and admitted or refused.
+6. **Pool.** Admitted rig nodes, then admitted device-built nodes, replace shipped nodes one for one. Every recipe size holds while the device takes over its own swarm. The organ reads this pool and stamps each check with `composition`, `build` progress and `substrate`: `simulated`, `hybrid` (some nodes declare physical) or `physical`.
+
+**Admission rule** (fixed before any node was built), applied to the node's measured P:
+- probe accuracy (mean of the diagonal) ≥ Γ_crit 0.5;
+- swarm score ≥ the 25th percentile of the shipped pool's nodes of the same kind.
+
+For rigs, the shipped scores are computed from P measured with the same number of shots.
+
+### AUREON-WAVE/1
+
+Each message is one ASCII line in each direction:
+
+| Host sends | Rig replies |
+|---|---|
+| `HELLO AUREON-WAVE/1` | `NODE <id> <slice8\|slice4\|bv2> <physical\|simulated> <windows>` |
+| `SHOT <instance>` | `DET <window>` |
+| `COUNTS <instance> <n>` (optional) | `COUNTS <c0> … <cW-1>`; or `ERR …`, after which the host falls back to single shots |
+
+Windows: slice8 = 9, slice4 = 5 (items plus "none"), bv2 = 4. A rig that misreports its windows or does not speak the protocol is refused. Aureon can verify a rig's behaviour, not its physics.
+
+### Real-data tasks
+
+`realdata_check` takes one live snapshot: Aureon's market feed if it has enough pairs, otherwise Kraken's public full ticker through the read-only HTTP guard. It runs two tasks:
+- **Grover N = 6:** which of the 64 most-traded USD pairs moved most since the open;
+- **BV N = 8:** the up/down pattern of the 8 most-traded pairs.
+
+Every answer is checked against the classical truth. The result is published as `wave.realdata.result` and added to each organ check (`AUREON_WAVE_REALDATA=0` turns it off). The oracle is built from data already read, so this is a real-input check, not a speedup.
+
+### Environment
+
+| Variable | Default | Effect |
+|---|---|---|
+| `AUREON_WAVE_BOOTSTRAP` | 1 | 0 skips the whole plug-and-play step |
+| `AUREON_WAVE_BUILD` | 1 | 0 = replay_only (no training) |
+| `AUREON_WAVE_BUILD_WORKERS` | CPUs − 1 | cap on training processes |
+| `AUREON_WAVE_BUILD_TARGET` | `bv2:24,slice8:64,slice4:64` | nodes to build per kind |
+| `AUREON_WAVE_BUILD_CYCLES` | 6000 | HNC cycles per node (lower only for tests) |
+| `AUREON_WAVE_BUILD_IN_TESTS` | 0 | under pytest, boot never builds and training never starts unless this is 1 |
+| `AUREON_WAVE_STATE_DIR` | `state/wave_swarm` | profile, plan, nodes, rigs, skill record, train log |
+| `AUREON_WAVE_NODES` | none | comma-separated rig endpoints: `tcp://host:port`, `serial:///dev/ttyUSB0?baud=115200`, `serial://COM3` |
+| `AUREON_WAVE_AUTOPROBE_SERIAL` | 1 | 0 = never probe USB serial ports |
+| `AUREON_WAVE_SERIAL_DENY` | none | ports never to touch |
+| `AUREON_WAVE_RIG_TIMEOUT` / `AUREON_WAVE_RIG_PROBE_SHOTS` | 1.0 s / 1000 | handshake timeout and calibration shots |
+| `AUREON_WAVE_DEVICE_POOL` | 1 | 0 = organ uses the shipped pool only |
+| `AUREON_WAVE_REALDATA` / `AUREON_WAVE_REALDATA_ROUNDS` | 1 / 20 | live real-data check per organ check |
+
+CLI: `python -m aureon.swarm.wave_bootstrap status|profile|build|train`. Read-only surfaces: `GET /api/wave-device` and catalog surface `wave_device`.
+
 ## Boundary
 
-- **Simulation only:** every node is simulated or a replayed simulation.
+- **Simulation unless a rig says otherwise:** shipped and device-built nodes are simulated. A rig's `physical` substrate is its own declaration, and Aureon checks only its measured behaviour.
 - **Per round, not per shot:** the claim is per parallel query round. Helios could also vote over shots, but sequentially.
 - **Grover node count grows as 2^N.**
 - **Pool reuse:** N = 8 needs 96 nodes but the pool holds 64 slice8 nodes, so 32 are reused copies.
+- **Real data:** the oracle marks an answer already computed classically; no speedup claim.
+- **A stock PC has no wave hardware:** on a device with no rig, "ground-up" means training simulated nodes on its own CPUs.

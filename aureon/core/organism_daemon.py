@@ -70,6 +70,29 @@ def boot() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         logger.warning("wave relay unavailable: %s", exc)
 
+    # Plug-and-play wave swarm: profile this device, have the Code Architect write
+    # and validate a device-specific build skill, find and admit AUREON-WAVE/1 rigs,
+    # start the ground-up node build in the background (low priority, resumable).
+    # Runs on its own thread so boot never waits; opt-out AUREON_WAVE_BOOTSTRAP=0.
+    # Skipped under pytest so test boots never launch a background build.
+    if os.environ.get("AUREON_WAVE_BOOTSTRAP", "1") != "0" and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            import threading
+
+            from aureon.swarm.wave_bootstrap import ensure_wave_swarm_built
+
+            def _wave_build() -> None:
+                try:
+                    out = ensure_wave_swarm_built(organs["bus"])
+                    logger.info("🌊 wave swarm build: %s, %s workers, path=%s",
+                                out.get("mode"), out.get("workers"), out.get("path"))
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("wave swarm build skipped: %s", exc)
+
+            threading.Thread(target=_wave_build, name="wave-bootstrap", daemon=True).start()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("wave swarm bootstrap unavailable: %s", exc)
+
     try:
         from aureon.core.aureon_consciousness_module import ConsciousnessModule
 

@@ -132,6 +132,9 @@ class WaveSwarmReading:
     state: str = "dormant"
     concerns: list[str] = field(default_factory=list)
     blocker: str | None = None
+    composition: dict[str, Any] = field(default_factory=dict)   # per kind: rig / device_built / shipped
+    build: dict[str, Any] | None = None                         # this device's ground-up build progress
+    realdata: dict[str, Any] | None = None                      # live market check (AUREON_WAVE_REALDATA)
     breath: int = 0
     ts: float = 0.0
 
@@ -152,6 +155,8 @@ class WaveSwarmOrgan:
         self._checks = 0
         self._last: WaveSwarmReading | None = None
         self._pool = None
+        self._pool_key: tuple | None = None
+        self._comp: dict[str, Any] = {}
         #: rolling per-round outcomes per sentinel — the Helios comparison sharpens
         #: across checks (fresh seeds each check) while each check stays cheap
         self._window: dict[tuple[str, int], deque[bool]] = {}
@@ -169,10 +174,31 @@ class WaveSwarmOrgan:
                 continue
         return out or [("grover", 6), ("bv", 8)]
 
+    def _device_pool(self) -> None:
+        """This device's pool (rigs + device-built + shipped), reloaded when its state changes."""
+        from aureon.swarm.wave_backends import load_pool
+
+        if os.environ.get("AUREON_WAVE_DEVICE_POOL", "1") == "0":
+            if self._pool is None:
+                self._pool, self._comp = load_pool(), {}
+            return
+        try:
+            from aureon.swarm.wave_bootstrap import load_device_pool, state_dir
+
+            d = state_dir()
+            key = tuple((d / f).stat().st_mtime if (d / f).exists() else 0.0
+                        for f in ("nodes_local.json", "rigs.json"))
+            if self._pool is None or key != self._pool_key:
+                self._pool, self._comp = load_device_pool()
+                self._pool_key = key
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("device pool unavailable, using shipped pool: %s", exc)
+            if self._pool is None:
+                self._pool, self._comp = load_pool(), {}
+
     # ── the self-check (pure measurement, no publishing) ─────────────────
     def check(self, rounds: int | None = None) -> WaveSwarmReading:
         """Probe + query every sentinel through the QueenGate. Never raises."""
-        from aureon.swarm.wave_backends import load_pool
         from aureon.swarm.wave_computer import (HELIOS_BV, HELIOS_GROVER_BEST, WAVE_GAMMA_CRIT,
                                                 build_bv_company, build_grover_company)
         self._checks += 1
@@ -182,8 +208,15 @@ class WaveSwarmOrgan:
             fp = recipe_fingerprint()
             r.recipe_intact = fp["intact"]
             r.concerns += [f"recipe drift — {d}" for d in fp["drift"]]
-            if self._pool is None:
-                self._pool = load_pool()
+            self._device_pool()
+            if self._comp:
+                from aureon.swarm.wave_bootstrap import build_status, pool_substrate
+
+                r.composition, r.substrate = self._comp, pool_substrate(self._comp)
+                bs = build_status()
+                if bs.get("available"):
+                    r.build = {k: bs[k] for k in ("progress", "built", "remaining", "eta_hours_remaining",
+                                                  "training")}
             gammas, confs = [], []
             for task, N in self._sentinels():
                 seed = f"wave-organ|check-{self._checks}"
@@ -222,6 +255,18 @@ class WaveSwarmOrgan:
             r.helios_confidence = round(min(confs), 4)
             integ = 1.0 if r.recipe_intact else 0.0
             r.health = round((r.gamma_min + r.gamma_mean + r.helios_confidence + integ) / 4.0, 4)
+            if os.environ.get("AUREON_WAVE_REALDATA", "1") != "0":
+                try:
+                    from aureon.swarm.wave_realdata import realdata_check
+
+                    rd = realdata_check(self._pool, rounds=_env_int("AUREON_WAVE_REALDATA_ROUNDS", 20))
+                    r.realdata = rd if not rd.get("ok") else {
+                        "ok": True, "source": rd["source"], "fetched_at": rd["fetched_at"],
+                        "grover": {k: rd["grover"][k] for k in ("truth_symbol", "truth_move_pct", "accuracy",
+                                                                "rounds", "refused")},
+                        "bv": {k: rd["bv"][k] for k in ("truth_bits", "accuracy", "rounds", "refused")}}
+                except Exception as exc:  # noqa: BLE001
+                    r.realdata = {"ok": False, "error": str(exc)[:160]}
             r.available, r.truth_status = True, "real_derived"
             r.state = "calibrated" if not r.concerns else "needs_recalibration"
         except Exception as exc:  # noqa: BLE001 — a failed check is no_data, never a crash

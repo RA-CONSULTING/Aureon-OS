@@ -21,7 +21,8 @@ from aureon.saas.consciousness_catalog import (
 )
 
 _EXPECTED_KEYS = {"metacognition", "affect", "soul", "inner_work", "pursuit",
-                  "approval_desk", "switchboard", "company", "connectome", "hnc_wave_swarm", "wave_relay"}
+                  "approval_desk", "switchboard", "company", "connectome", "hnc_wave_swarm", "wave_relay",
+                  "wave_device"}
 
 
 # ── the catalog categorizes every organ ──────────────────────────────────────
