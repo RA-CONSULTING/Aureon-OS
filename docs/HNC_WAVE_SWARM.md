@@ -70,6 +70,32 @@ On every 4th organism breath (`AUREON_WAVE_SWARM_EVERY`), before the whole-body 
 
 Stale rows (older than 1 h) are `no_data`. `status()` and the API route only read. Opt out with `AUREON_WAVE_SWARM_BREATH=0`. Each check takes about 0.3 s.
 
+## How every thought travels the wave system (`aureon.swarm.wave_relay`)
+
+The organism daemon installs the **wave relay** at boot. It taps every thought on the ThoughtBus through one `"*"` subscription. The bus's own topic delivery is unchanged; the relay runs alongside it.
+
+1. **Carrier.** Each thought becomes a wave carrier:
+   - **frequency:** its topic family's band on the Solfeggio plan from `aureon_lattice`, 396–963 Hz, plus a 0.6 Hz family channel;
+   - **amplitude:** vitality, 1.0 for vital, 0.5 for normal, 0.25 for low priority;
+   - **coherence:** the blended field Γ at that moment.
+2. **Receiver nodes.** Tuned receivers pick up by resonance, using `amplitude / (1 + ((f − f0)/bw)²) ≥ threshold`. There is one receiver per band and a broadband `vital_monitor`. Organs add their own with `add_receiver` or `tune_to(family)`.
+3. **Baton relay.** The baton passes from receiver to receiver, strongest first. Vital handoffs are written to `state/baton_relay.jsonl`, the file the baton monitor and viewer already read.
+4. **Chirp bus.** Vital thoughts become 8-byte chirps. The **chirp pump** hears every chirp from every process and frees the ring. A `ChirpListener` lets any process hear every chirp with its own cursor.
+
+| Band | Hz | Families |
+|---|---|---|
+| UT | 396 | risk, system, validation, alert, error |
+| RE | 417 | execution, orca, opportunity, miner, harvest |
+| MI | 528 | symbolic, hnc, harmonic, auris, love |
+| FA | 639 | mycelium, bridge, hive, chain, persona, mirror |
+| SOL | 741 | market, probability, timeline, intelligence, research |
+| LA | 852 | meta, metacognition, queen, goal, organism, skill, task |
+| SI | 963 | vault, accounting, memory, standing, runtime |
+
+Before this, nothing read the chirp ring. It filled after 511 chirps, and every later emit was undelivered.
+
+Health is written to trace `wave_relay_status` each breath. MetacognitionMonitor reads it as signal `wave_relay`, scored as vital chirp delivery. It is also exposed in the catalog surface `wave_relay` and at `GET /api/wave-relay`. Opt out with `AUREON_WAVE_RELAY=0`.
+
 ## Boundary
 
 - **Simulation only:** every node is simulated or a replayed simulation.

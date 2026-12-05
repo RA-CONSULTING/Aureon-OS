@@ -6,7 +6,8 @@ Every prior cycle connected the organism's signals. This is the piece that makes
 the organism *self-aware of those signals*: it reads its own live self-state — the
 HNC field, the blended whole-body consensus (and its divergence), the miner
 brain's prediction accuracy, the Auris cosmic gate, the Lighthouse regime events,
-its own local-action verdicts, and the calibrated HNC wave-computer swarm's self-check — assembles them as ``SubsystemReading``s, and
+its own local-action verdicts, the calibrated HNC wave-computer swarm's self-check,
+and the wave relay that carries every thought — assembles them as ``SubsystemReading``s, and
 runs them through the SAME Master-Formula machinery (:class:`LambdaEngine`) that
 computes the field itself. The result is a scalar **self-coherence** (Γ), a
 **self-life-score**, and a **ψ** — the system measuring how coherent its own
@@ -226,6 +227,25 @@ class MetacognitionMonitor:
                                          "blocker": "no fresh hnc_wave_swarm_calibration"}
         except Exception:  # noqa: BLE001
             signals["wave_swarm"] = {"truth_status": "no_data", "blocker": "wave swarm read failed"}
+
+        # 9. the wave relay — are my thoughts travelling the wave system, and do my
+        #    vital thoughts reach every listener on the chirp bus?
+        try:
+            from aureon.swarm.wave_relay import read_latest_relay_status
+
+            rel = read_latest_relay_status()
+            if rel and rel.get("vital_chirp_delivery") is not None:
+                _add("wave_relay", rel["vital_chirp_delivery"], 0.6, "relay", "real_derived")
+                signals["wave_relay"].update({
+                    "tapped": rel.get("tapped"), "picked_up": rel.get("picked_up"),
+                    "vital": rel.get("vital"), "chirp_undelivered": rel.get("chirp_undelivered"),
+                    "chirp_bus": rel.get("chirp_bus"), "pump_running": rel.get("pump_running"),
+                })
+            else:
+                signals["wave_relay"] = {"truth_status": "no_data",
+                                         "blocker": "no fresh wave_relay_status with vital traffic"}
+        except Exception:  # noqa: BLE001
+            signals["wave_relay"] = {"truth_status": "no_data", "blocker": "wave relay read failed"}
 
         return readings, signals, divergence, contributors
 

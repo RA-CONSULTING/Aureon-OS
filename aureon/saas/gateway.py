@@ -17,6 +17,7 @@ Routes:
   GET  /api/cognition/<part>   one cognitive surface: field·bus·mycelium·connectome·brain
   GET  /api/metacognition      the organism's self-assessment (reads its own signals)
   GET  /api/wave-swarm         the calibrated HNC wave-computer swarm's latest self-check
+  GET  /api/wave-relay         how every thought is travelling the wave system (receivers, baton, chirps)
   GET  /api/affect             how Aureon feels: victory·defeat·fear·resolve (real signals)
   GET  /api/soul               how Aureon reacts: thought+feeling+lineage → a determination
   GET  /api/inner-work         the soul's inner work: belief·love·determination·ego-death, the ascent
@@ -345,6 +346,18 @@ def register_saas_routes(app: Any) -> Any:
 
             body = get_wave_swarm_organ().status()
         except Exception as exc:  # noqa: BLE001 — degrade honestly, never 500
+            body = {"available": False, "truth_status": "no_data", "error": str(exc)[:200]}
+        return jsonify(_stamp(body, body.get("truth_status", "no_data")))
+
+    @app.get("/api/wave-relay")
+    @_guarded
+    def saas_wave_relay():
+        # How thoughts are travelling the wave system. Read-only status.
+        try:
+            from aureon.swarm.wave_relay import get_wave_relay
+
+            body = get_wave_relay().status()
+        except Exception as exc:  # noqa: BLE001
             body = {"available": False, "truth_status": "no_data", "error": str(exc)[:200]}
         return jsonify(_stamp(body, body.get("truth_status", "no_data")))
 

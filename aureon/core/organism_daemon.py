@@ -55,6 +55,21 @@ def boot() -> dict[str, Any]:
     organs["bus"] = get_thought_bus()
     logger.info("🧠 ThoughtBus awake")
 
+    # Every thought travels the wave system: the wave relay taps the bus, tuned
+    # receiver nodes pick each carrier up, the baton relays it, and vital thoughts
+    # chirp on the shared-memory chirp bus, whose pump keeps the ring flowing.
+    # Additive (bus delivery unchanged); opt-out AUREON_WAVE_RELAY=0. Guarded.
+    try:
+        from aureon.swarm.wave_relay import install_wave_relay
+
+        relay = install_wave_relay(organs["bus"])
+        if relay is not None:
+            organs["wave_relay"] = relay
+            logger.info("🌊 wave relay awake — %d receivers, chirp bus %s",
+                        len(relay.receivers), relay.status()["chirp_bus"])
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("wave relay unavailable: %s", exc)
+
     try:
         from aureon.core.aureon_consciousness_module import ConsciousnessModule
 
@@ -278,6 +293,13 @@ def breathe(organs: dict[str, Any]) -> None:
             )
     except Exception as exc:  # noqa: BLE001
         logger.debug("wave swarm breath skipped: %s", exc)
+    # The wave relay's health (thoughts tapped, picked up, vital chirps delivered)
+    # goes to its cross-process trace each breath, for metacognition to read.
+    try:
+        if organs.get("wave_relay") is not None:
+            organs["wave_relay"].publish_status()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("wave relay status skipped: %s", exc)
     breathe_field(organs)
     # Metacognition: after fusing the whole-body field, the organism reads its
     # OWN signals and scores its self-coherence, then loops that assessment back

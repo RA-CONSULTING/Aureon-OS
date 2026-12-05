@@ -109,6 +109,11 @@ _SURFACES: List[Dict[str, str]] = [
                 "and loops its coherence into the field (simulated substrate, stamped)",
      "module": "aureon.swarm.wave_metacognition", "accessor": "get_wave_swarm_organ",
      "live": "status", "route": "/api/wave-swarm", "safety_posture": "read_only_assess"},
+    {"key": "wave_relay", "label": "Wave Relay", "category": "body",
+     "purpose": "every thought travels the wave system: tuned receiver nodes pick it up, the baton "
+                "relays it, vital thoughts chirp to every listener on the chirp bus",
+     "module": "aureon.swarm.wave_relay", "accessor": "get_wave_relay",
+     "live": "status", "route": "/api/wave-relay", "safety_posture": "read_only_assess"},
 ]
 
 
