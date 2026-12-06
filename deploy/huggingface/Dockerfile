@@ -33,6 +33,10 @@ COPY --from=frontend-build --chown=aureon:aureon /build/frontend/dist /app/aureo
 # Do not reinstall or downgrade the NGC CUDA/Torch build. The remaining set is
 # the repository's headless-Linux runtime plus the exact model-loading versions
 # observed in the real Isambard validation container.
+# Supervisor programs and the model service exec /usr/local/bin/python; the NGC
+# image does not provide that exact name, so pin it to the image's own python3.
+RUN ln -sf "$(command -v python3)" /usr/local/bin/python
+
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
  && python -m pip install --no-cache-dir \
       -r requirements-linux.txt \

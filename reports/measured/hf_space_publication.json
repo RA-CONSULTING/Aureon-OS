@@ -14,8 +14,8 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "cda795d577c2ebc705ec806c9b72619d20fe457a86219a3d5fe3f51c4de442d2",
-      "size_bytes": 2413
+      "sha256": "5b479e52d183390a1622b9dd8a4225eeccad2124d26614f65bc4b024a947e00b",
+      "size_bytes": 2492
     },
     {
       "path": "LICENSE",
@@ -9924,8 +9924,8 @@
     },
     {
       "path": "deploy/huggingface/Dockerfile",
-      "sha256": "cda795d577c2ebc705ec806c9b72619d20fe457a86219a3d5fe3f51c4de442d2",
-      "size_bytes": 2413
+      "sha256": "5b479e52d183390a1622b9dd8a4225eeccad2124d26614f65bc4b024a947e00b",
+      "size_bytes": 2492
     },
     {
       "path": "deploy/huggingface/Dockerfile.dockerignore",
@@ -42787,7 +42787,7 @@
   "model_repository": "GaryLeckey/aureon-7b",
   "model_revision": "0757a7bdc36b190e9641a4cf421f89b9c66fab05",
   "schema_version": 1,
-  "source_commit": "22c27eba10a089b9268b9eb020efa58c054fbf9a",
-  "space_commit": "798faed26eba265d685e279ba6f277edf08e1879",
+  "source_commit": "14ff7a90968f0441eed3648dc7f69633aab45997",
+  "space_commit": "f7cea6621bdd8876ad5ab3fe4c472f8210e3bf6c",
   "space_repository": "GaryLeckey/aureon-os"
 }
