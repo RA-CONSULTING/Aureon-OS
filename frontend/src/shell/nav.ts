@@ -245,6 +245,14 @@ export const NAV_SECTIONS: NavSection[] = [
         Component: lazyNamed(() => import("@/components/NoaaSpaceWeatherDashboard"), "NoaaSpaceWeatherDashboard"),
         live: true,
       },
+      {
+        path: "/research/short-horizon",
+        label: "20s Probability",
+        description: "Multi-venue HNC forecast calibrated and validated 20 seconds ahead",
+        icon: Activity,
+        Component: lazy(() => import("./pages/ShortHorizonForecastPage")),
+        live: true,
+      },
     ],
   },
   {

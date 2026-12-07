@@ -33,7 +33,7 @@ import math
 import time
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from collections import defaultdict
 
 # Windows UTF-8 fix
@@ -251,9 +251,35 @@ def parse_kraken_tick(
 def parse_coinbase_tick(data: Dict[str, Any], *, received_at: Optional[float] = None) -> Optional[NormalizedTick]:
     return _build_tick(
         symbol=data.get("product_id"), exchange="coinbase", bid=data.get("best_bid"),
-        ask=data.get("best_ask"), last=data.get("price"), volume_24h=data.get("volume_24h"),
+        ask=data.get("best_ask"), last=data.get("price"),
+        volume_24h=data.get("volume_24h") or data.get("volume_24_h"),
+        change_24h=data.get("price_percent_chg_24_h"),
         source_timestamp=data.get("timestamp") or data.get("time"), received_at=received_at,
     )
+
+
+def parse_coinbase_ticks(
+    data: Dict[str, Any], *, received_at: Optional[float] = None
+) -> List[NormalizedTick]:
+    envelope_timestamp = data.get("timestamp") or data.get("time")
+    payloads: List[Dict[str, Any]] = []
+    events = data.get("events")
+    if isinstance(events, list):
+        for event in events:
+            tickers = event.get("tickers") if isinstance(event, dict) else None
+            if isinstance(tickers, list):
+                payloads.extend(ticker for ticker in tickers if isinstance(ticker, dict))
+    elif data.get("type") == "ticker":
+        payloads.append(data)
+    ticks = []
+    for payload in payloads:
+        merged = dict(payload)
+        if envelope_timestamp and not (merged.get("timestamp") or merged.get("time")):
+            merged["timestamp"] = envelope_timestamp
+        tick = parse_coinbase_tick(merged, received_at=received_at)
+        if tick is not None:
+            ticks.append(tick)
+    return ticks
 
 
 def parse_capital_tick(data: Dict[str, Any], *, received_at: Optional[float] = None) -> Optional[NormalizedTick]:
@@ -310,7 +336,7 @@ def normalize_symbol(raw: str, exchange: str) -> str:
     
     elif exchange == 'kraken':
         # XXBTZUSD -> BTC/USD, XETHZUSD -> ETH/USD
-        raw = raw.replace('XXBT', 'BTC').replace('XETH', 'ETH').replace('ZUSD', 'USD')
+        raw = raw.replace('XXBT', 'BTC').replace('XBT', 'BTC').replace('XETH', 'ETH').replace('ZUSD', 'USD')
         raw = raw.replace('ZEUR', 'EUR').replace('ZGBP', 'GBP').replace('ZJPY', 'JPY')
         if '/' in raw:
             return raw
@@ -337,22 +363,39 @@ def normalize_symbol(raw: str, exchange: str) -> str:
     return raw
 
 
+def binance_subscription_symbol(symbol: str) -> str:
+    """Map a unified symbol to a Binance stream symbol without inventing a pair."""
+    raw = symbol.upper().replace('/', '').strip()
+    if raw.endswith('USD') and not raw.endswith(('USDT', 'USDC')):
+        return f"{raw}T"
+    return raw
+
+
 def denormalize_symbol(symbol: str, exchange: str) -> str:
     """Convert unified symbol to exchange-specific format."""
-    symbol = symbol.upper().replace('/', '')
-    
+    raw = symbol.upper().replace('/', '').strip()
+    quote = ''
+    for candidate in ('USDT', 'USDC', 'BUSD', 'USD', 'EUR', 'GBP', 'BTC', 'ETH'):
+        if raw.endswith(candidate) and len(raw) > len(candidate):
+            quote = candidate
+            break
+    base = raw[:-len(quote)] if quote else raw
+
     if exchange == 'binance':
-        return symbol  # BTCUSDT
-    elif exchange == 'kraken':
-        # BTC/USD -> XXBTZUSD (Kraken uses X prefix for crypto, Z for fiat)
-        return symbol.replace('BTC', 'XBT')  # Kraken uses XBT
-    elif exchange == 'coinbase':
-        # BTC/USD -> BTC-USD
-        return symbol[:3] + '-' + symbol[3:] if len(symbol) >= 6 else symbol
-    elif exchange == 'capital':
-        return symbol
-    
-    return symbol
+        return raw
+    if exchange == 'kraken':
+        kraken_base = 'XBT' if base == 'BTC' else base
+        return f"{kraken_base}/{quote}" if quote else raw
+    if exchange == 'coinbase':
+        return f"{base}-{quote}" if quote else raw
+    if exchange == 'capital':
+        return raw
+
+    return raw
+
+
+def _chunked(values: List[str], size: int) -> List[List[str]]:
+    return [values[index:index + size] for index in range(0, len(values), size)]
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -387,7 +430,8 @@ class UnifiedWSFeed:
         self.status: Dict[str, ExchangeStatus] = {
             ex: ExchangeStatus(exchange=ex) for ex in WS_ENDPOINTS
         }
-        self.ticks: Dict[str, NormalizedTick] = {}  # symbol -> latest tick
+        self.ticks: Dict[str, NormalizedTick] = {}  # symbol -> latest tick (any venue)
+        self.ticks_by_exchange: Dict[Tuple[str, str], NormalizedTick] = {}
         self.callbacks: List[Callable[[NormalizedTick], None]] = []
         self._running = False
         self._tasks: List[asyncio.Task] = []
@@ -429,6 +473,11 @@ class UnifiedWSFeed:
     def _emit(self, tick: NormalizedTick):
         """Emit tick to all callbacks, ThoughtBus, HFT engine, and Harmonic Field."""
         self.ticks[tick.symbol] = tick
+        by_exchange = getattr(self, "ticks_by_exchange", None)
+        if by_exchange is None:
+            by_exchange = {}
+            self.ticks_by_exchange = by_exchange
+        by_exchange[(tick.exchange, tick.symbol)] = tick
 
         harmonic_ready = tick.is_source_fresh() and tick.volume_24h is not None
 
@@ -495,7 +544,7 @@ class UnifiedWSFeed:
             try:
                 async with websockets.connect(url, ping_interval=20) as ws:
                     status.connected = True
-                    status.subscribed_symbols = set(symbols)
+                    status.subscribed_symbols.update(symbols)
                     logger.info(f"🟡 Binance WS connected ({len(symbols)} symbols)")
                     
                     async for msg in ws:
@@ -552,7 +601,7 @@ class UnifiedWSFeed:
                         "subscription": {"name": "ticker"}
                     }
                     await ws.send(json.dumps(sub_msg))
-                    status.subscribed_symbols = set(symbols)
+                    status.subscribed_symbols.update(symbols)
                     logger.info(f"🐙 Kraken WS connected ({len(symbols)} symbols)")
                     
                     async for msg in ws:
@@ -616,7 +665,7 @@ class UnifiedWSFeed:
                         "channel": "ticker"
                     }
                     await ws.send(json.dumps(sub_msg))
-                    status.subscribed_symbols = set(symbols)
+                    status.subscribed_symbols.update(symbols)
                     logger.info(f"🪙 Coinbase WS connected ({len(symbols)} symbols)")
                     
                     async for msg in ws:
@@ -625,16 +674,19 @@ class UnifiedWSFeed:
                         
                         try:
                             data = json.loads(msg)
-                            
-                            if data.get('type') == 'ticker':
-                                received_at = time.time()
-                                tick = parse_coinbase_tick(data, received_at=received_at)
-                                if tick is None:
-                                    status.error_count += 1
-                                    logger.debug("Coinbase ticker omitted: missing or invalid symbol/bid/ask/last")
-                                    continue
-                                status.last_message = received_at
-                                status.message_count += 1
+                            if not isinstance(data, dict):
+                                continue
+                            if data.get('channel') != 'ticker' and data.get('type') != 'ticker':
+                                continue
+                            received_at = time.time()
+                            ticks = parse_coinbase_ticks(data, received_at=received_at)
+                            if not ticks:
+                                status.error_count += 1
+                                logger.debug("Coinbase ticker omitted: missing or invalid symbol/bid/ask/last")
+                                continue
+                            status.last_message = received_at
+                            status.message_count += len(ticks)
+                            for tick in ticks:
                                 self._emit(tick)
                         except Exception as e:
                             status.error_count += 1
@@ -689,7 +741,7 @@ class UnifiedWSFeed:
                         "epics": [denormalize_symbol(s, 'capital') for s in symbols[:20]]
                     }
                     await ws.send(json.dumps(sub_msg))
-                    status.subscribed_symbols = set(symbols)
+                    status.subscribed_symbols.update(symbols)
                     logger.info(f"🏛️ Capital.com WS connected ({len(symbols)} symbols)")
                     
                     async for msg in ws:
@@ -788,18 +840,22 @@ class UnifiedWSFeed:
         self._running = True
         
         if self.enable.get('binance'):
-            binance_symbols = [s.replace('/', '') for s in symbols]
-            self._tasks.append(asyncio.create_task(self._binance_stream(binance_symbols)))
-        
+            binance_symbols = [binance_subscription_symbol(s) for s in symbols]
+            for chunk in _chunked(binance_symbols, 20):
+                self._tasks.append(asyncio.create_task(self._binance_stream(chunk)))
+
         if self.enable.get('kraken'):
-            self._tasks.append(asyncio.create_task(self._kraken_stream(symbols)))
-        
+            for chunk in _chunked(list(symbols), 50):
+                self._tasks.append(asyncio.create_task(self._kraken_stream(chunk)))
+
         if self.enable.get('coinbase'):
-            self._tasks.append(asyncio.create_task(self._coinbase_stream(symbols)))
-        
+            for chunk in _chunked(list(symbols), 50):
+                self._tasks.append(asyncio.create_task(self._coinbase_stream(chunk)))
+
         if self.enable.get('capital'):
-            self._tasks.append(asyncio.create_task(self._capital_stream(symbols)))
-        
+            for chunk in _chunked(list(symbols), 50):
+                self._tasks.append(asyncio.create_task(self._capital_stream(chunk)))
+
         if self.enable.get('coingecko'):
             self._tasks.append(asyncio.create_task(self._coingecko_poll(coingecko_ids)))
         
@@ -829,16 +885,40 @@ class UnifiedWSFeed:
         symbol = symbol.upper()
         if '/' not in symbol:
             symbol = f"{symbol}/USD"
-        
+
         candidates = [
-            t for t in self.ticks.values()
+            t for t in getattr(self, "ticks_by_exchange", {}).values()
             if t.symbol == symbol and t.is_source_fresh()
         ]
         if not candidates:
+            candidates = [
+                t for t in self.ticks.values()
+                if t.symbol == symbol and t.is_source_fresh()
+            ]
+        if not candidates:
             return None
-        
-        # Return tick with tightest spread
+
         return min(candidates, key=lambda t: t.spread)
+
+    def get_fresh_ticks(
+        self,
+        symbol: str,
+        *,
+        max_age_seconds: float = 60.0,
+        now: Optional[float] = None,
+    ) -> List[NormalizedTick]:
+        """Return one fresh tick per venue for a unified symbol."""
+        symbol = symbol.upper()
+        if '/' not in symbol:
+            symbol = f"{symbol}/USD"
+        by_exchange = getattr(self, "ticks_by_exchange", {})
+        pool = by_exchange.values() if by_exchange else self.ticks.values()
+        fresh = [
+            t for t in pool
+            if t.symbol == symbol and t.is_source_fresh(max_age_seconds, now=now)
+        ]
+        fresh.sort(key=lambda t: (t.exchange, t.source_timestamp or 0.0))
+        return fresh
     
     def get_health(self) -> Dict[str, Any]:
         """Return health status of all exchange connections."""

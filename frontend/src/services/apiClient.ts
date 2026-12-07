@@ -220,3 +220,61 @@ export interface SubstratesPayload {
 export function fetchSubstrates(opts?: RequestOptions): Promise<SubstratesPayload> {
   return api.get<SubstratesPayload>("/api/substrates", opts);
 }
+
+export interface ShortHorizonForecast {
+  forecast_id: string;
+  status: "pending" | "matured" | "censored" | string;
+  symbol: string;
+  issued_at: number;
+  target_at: number;
+  horizon_seconds: number;
+  baseline_price: number;
+  sources: string[];
+  source_count: number;
+  raw_probability_up: number | null;
+  calibrated_probability_up: number | null;
+  probability_up: number | null;
+  direction: "UP" | "DOWN" | "FLAT" | string;
+  calibration_status: string;
+  expected_price: number | null;
+  expected_return_bps: number | null;
+  outcome_at?: number | null;
+  outcome_price?: number | null;
+  outcome_return_bps?: number | null;
+  outcome_direction?: string | null;
+  direction_correct?: boolean | null;
+  scored?: boolean;
+  censored_reason?: string | null;
+}
+
+export interface ShortHorizonItem {
+  symbol: string;
+  status: string;
+  forecast: ShortHorizonForecast | null;
+  calibration: {
+    status: string;
+    calibrated: boolean;
+    sample_count: number;
+    [key: string]: unknown;
+  };
+}
+
+export interface ShortHorizonPayload {
+  schema: string;
+  available?: boolean;
+  truth_status: string;
+  fresh?: boolean;
+  age_s?: number | null;
+  blocker?: string;
+  horizon_seconds?: number;
+  items?: ShortHorizonItem[];
+  counts?: Record<string, number>;
+  rejections?: Record<string, number>;
+  live_trading?: boolean;
+  orders_placed?: boolean;
+  [key: string]: unknown;
+}
+
+export function fetchShortHorizon(opts?: RequestOptions): Promise<ShortHorizonPayload> {
+  return api.get<ShortHorizonPayload>("/api/short-horizon", opts);
+}

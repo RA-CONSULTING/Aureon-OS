@@ -587,6 +587,14 @@ def register_saas_routes(app: Any) -> Any:
     # links, mycelium mesh, connectome body-map, miner brain) surfaced as
     # read-only APIs, each response stamped with data provenance. Auto-metered
     # by the billing after_request hook + behind the same bearer/tenancy gates.
+    @app.get("/api/short-horizon")
+    @_guarded
+    def saas_short_horizon():
+        from aureon.strategies.short_horizon_forecast import read_short_horizon_snapshot
+
+        payload = read_short_horizon_snapshot()
+        return jsonify(_stamp(payload, str(payload.get("truth_status") or "no_data")))
+
     @app.get("/api/substrates")
     @_guarded
     def saas_substrates():

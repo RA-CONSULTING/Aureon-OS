@@ -959,6 +959,7 @@ class HNCProbabilityIntegration:
         self.last_position_sync: float = 0.0  # Timestamp of last sync
         self.live_ticker_frames: Dict[str, deque] = {}  # symbol -> rolling live frames
         self.live_horizon_seconds: Tuple[int, int] = (30, 40)
+        self.primary_horizon_seconds: float = 20.0
         self.live_frame_ttl_seconds: int = 180
 
         # 💾 Persistence paths
@@ -979,6 +980,7 @@ class HNCProbabilityIntegration:
         planetary_alignment: float = 0.0,
         solar_risk: float = 0.0,
         timestamp: Optional[float] = None,
+        include_drag: bool = True,
     ) -> Dict[str, Any]:
         """
         Feed a normalized live tick into the probability matrix's short-horizon engine.
@@ -1009,7 +1011,7 @@ class HNCProbabilityIntegration:
         self.live_ticker_frames[symbol].append(frame)
         self._trim_live_ticker_frames(symbol, now_ts=ts)
 
-        return self.predict_short_horizon(symbol)
+        return self.predict_short_horizon(symbol, include_drag=include_drag)
 
     def _trim_live_ticker_frames(self, symbol: str, now_ts: Optional[float] = None) -> None:
         """Drop stale live frames outside TTL."""
@@ -1021,7 +1023,9 @@ class HNCProbabilityIntegration:
         while frames and frames[0].timestamp < cutoff:
             frames.popleft()
 
-    def predict_short_horizon(self, symbol: str) -> Dict[str, Any]:
+    def predict_short_horizon(
+        self, symbol: str, *, include_drag: bool = True
+    ) -> Dict[str, Any]:
         """
         Predict short-horizon direction for a symbol (30-40s) using:
         - tick momentum
@@ -1072,15 +1076,18 @@ class HNCProbabilityIntegration:
             np.tanh((avg_coherence - 0.5) * 3.0) * 0.20 +
             np.tanh(avg_planetary_alignment * 2.0) * 0.10
         )
-        # Spread and solar-risk are drag terms
-        drag = min(0.35, avg_spread_ratio * 250.0) + (avg_solar_risk * 0.10)
+        drag = 0.0
+        if include_drag:
+            drag = min(0.35, avg_spread_ratio * 250.0) + (avg_solar_risk * 0.10)
         directional_score = max(-1.0, min(1.0, directional_score - drag))
 
         up_prob = float(max(0.01, min(0.99, 0.5 + directional_score * 0.45)))
         down_prob = float(max(0.01, min(0.99, 1.0 - up_prob)))
 
         micro_drift = directional_score * 0.0008
+        primary_seconds = float(self.primary_horizon_seconds)
         seconds_30, seconds_40 = self.live_horizon_seconds
+        expected_price_20s = last.price * (1.0 + micro_drift * (primary_seconds / 30.0))
         expected_price_30s = last.price * (1.0 + micro_drift * (seconds_30 / 30.0))
         expected_price_40s = last.price * (1.0 + micro_drift * (seconds_40 / 30.0))
 
@@ -1098,15 +1105,22 @@ class HNCProbabilityIntegration:
             'symbol': symbol,
             'status': 'ok',
             'generated_at': datetime.utcnow().isoformat(),
-            'window_seconds': {'primary': seconds_30, 'secondary': seconds_40},
+            'window_seconds': {
+                'primary': primary_seconds,
+                'secondary': seconds_30,
+                'extended': seconds_40,
+            },
+            'primary_horizon_seconds': primary_seconds,
             'probability_up': up_prob,
             'probability_down': down_prob,
             'direction': 'UP' if up_prob >= down_prob else 'DOWN',
             'confidence': confidence,
+            'expected_price_20s': float(expected_price_20s),
             'expected_price_30s': float(expected_price_30s),
             'expected_price_40s': float(expected_price_40s),
             'diagnostics': {
                 'frames_used': len(recent),
+                'directional_score': float(directional_score),
                 'momentum_per_sec': float(momentum_per_sec),
                 'avg_orderbook_imbalance': avg_imbalance,
                 'avg_spread_ratio': avg_spread_ratio,

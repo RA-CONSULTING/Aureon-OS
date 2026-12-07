@@ -80,6 +80,18 @@ def test_status_route():
     assert s["status"] in {"healthy", "degraded", "critical"}
 
 
+def test_short_horizon_route_fails_closed_without_snapshot(tmp_path, monkeypatch):
+    missing = tmp_path / "missing.json"
+    monkeypatch.setenv("AUREON_SHORT_HORIZON_SNAPSHOT", str(missing))
+    c = _app(AUREON_LLM_OFFLINE="1")
+    body = c.get("/api/short-horizon").get_json()
+    assert body["available"] is False
+    assert body["truth_status"] == "no_data"
+    assert body["blocker"] == "snapshot_missing"
+    assert body["live_trading"] is False
+    assert body["orders_placed"] is False
+
+
 def test_manifests_refresh_route(tmp_path, monkeypatch):
     c = _app(AUREON_LLM_OFFLINE="1")
     r = c.post("/api/manifests/refresh").get_json()
