@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "src",
+    "server.ts",
+    "organismEngine.ts",
+    "metacognitionEngine.ts",
+    "hncGearTrainEngine.ts",
+    "grandUnifiedNexusEngine.ts",
+    "aureonCognitiveCouncilEngine.ts",
+    "networkIntegrityEngine.ts",
+    "neuralCognitiveEngine.ts",
+    "siliconEegEngine.ts",
+    "siliconGenomeEngine.ts",
+    "thermoFluidNexusEngine.ts",
+    "planetaryRadarEngine.ts",
+    "aureonNativeIntelligence.ts",
+    "btcHydroScannerEngine.ts",
+    "geminiRiskService.ts",
+    "vite.config.ts"
+  ]
+}

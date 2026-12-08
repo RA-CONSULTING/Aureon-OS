@@ -1,0 +1,472 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  Brain,
+  Building2,
+  CandlestickChart,
+  Cpu,
+  FolderKanban,
+  GitBranch,
+  Network,
+  Play,
+  Radar,
+  Rocket,
+  Square,
+  Waves,
+} from 'lucide-react';
+import type { OrganismSnapshot } from './types';
+import { COMPANY_METADATA } from './companyMetadata';
+import { OrganismPulseView } from './components/OrganismPulseView';
+import { GlobalEnergyRadarView } from './components/GlobalEnergyRadarView';
+import { ThermoFluidObservatoryView } from './components/ThermoFluidObservatoryView';
+import { GrandUnifiedMeshView } from './components/GrandUnifiedMeshView';
+import { MasterLauncherView } from './components/MasterLauncherView';
+import { TradingOrcaView } from './components/TradingOrcaView';
+import { QueenMindView } from './components/QueenMindView';
+import { NeuralBrainwaveObservatoryView } from './components/NeuralBrainwaveObservatoryView';
+import { SystemHubView } from './components/SystemHubView';
+import { OperationsDocsView } from './components/OperationsDocsView';
+import { CompanyCredentialsView } from './components/CompanyCredentialsView';
+
+type ViewId = 'radar' | 'thermo' | 'mesh' | 'neural' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company';
+
+const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity }> = [
+  { id: 'radar', label: 'Global Energy Radar', icon: Radar },
+  { id: 'thermo', label: 'Thermo-Fluid Observatory', icon: Waves },
+  { id: 'mesh', label: 'Grand Unified Mesh', icon: Cpu },
+  { id: 'neural', label: 'Neural & Brainwaves', icon: GitBranch },
+  { id: 'pulse', label: 'Organism Pulse', icon: Activity },
+  { id: 'launcher', label: 'Master Launcher', icon: Rocket },
+  { id: 'trading', label: 'Trading & Orca', icon: CandlestickChart },
+  { id: 'mind', label: 'Queen & HNC Mind', icon: Brain },
+  { id: 'hub', label: 'System Hub', icon: Network },
+  { id: 'ops', label: 'Operations & Docs', icon: FolderKanban },
+  { id: 'company', label: 'Company & Governance', icon: Building2 },
+];
+
+export default function App() {
+  const [view, setView] = useState<ViewId>('radar');
+  const [snapshot, setSnapshot] = useState<OrganismSnapshot | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuota = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
+
+  const fetchState = useCallback(async () => {
+    try {
+      const res = await fetch('/api/organism/state');
+      if (res.ok) {
+        setSnapshot(await res.json());
+      }
+    } catch {
+      // retry on next stream tick
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchState();
+    const es = new EventSource('/api/organism/stream');
+    es.onmessage = (event) => {
+      try {
+        const parsed: OrganismSnapshot = JSON.parse(event.data);
+        setSnapshot(parsed);
+      } catch {
+        // ignore malformed chunk
+      }
+    };
+    es.onerror = () => {
+      // EventSource automatically reconnects
+    };
+    return () => {
+      es.close();
+    };
+  }, [fetchState]);
+
+  async function handleLaunch(mode: 'full-paper' | 'guarded') {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/launcher/launch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+      if (res.ok) setSnapshot(await res.json());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStop() {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/launcher/stop', { method: 'POST' });
+      if (res.ok) setSnapshot(await res.json());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleComponent(name: string) {
+    const res = await fetch('/api/launcher/component/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  async function handleToggleMultiverse(enabled: boolean) {
+    const res = await fetch('/api/brain/multiverse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    if (res.ok) setSnapshot(await res.json());
+  }
+
+  async function handlePlacePaperOrder(payload: {
+    exchange: 'Kraken' | 'Binance' | 'Alpaca' | 'Capital';
+    symbol: string;
+    side: 'LONG' | 'SHORT';
+    qty: number;
+  }) {
+    const res = await fetch('/api/paper/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  async function handleClosePosition(id: string) {
+    const res = await fetch(`/api/paper/positions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  async function handleRefreshWhaleProofs() {
+    const res = await fetch('/api/orca/refresh-proof', { method: 'POST' });
+    if (res.ok) {
+      setSnapshot(await res.json());
+    }
+  }
+
+  async function handleRefreshRadar() {
+    const res = await fetch('/api/radar/refresh', { method: 'POST' });
+    if (res.ok) {
+      setSnapshot(await res.json());
+    }
+  }
+
+  async function handleRefreshThermoFluid() {
+    const res = await fetch('/api/thermo-fluid/refresh', { method: 'POST' });
+    if (res.ok) {
+      await fetchState();
+    }
+  }
+
+  async function handleRunMetacognitiveAudit() {
+    const res = await fetch('/api/metacognition/self-test', { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  async function handleToggleAdapter(id: string) {
+    const res = await fetch('/api/grand-unified/adapter/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  async function handleRefreshAllTelemetry() {
+    const res = await fetch('/api/telemetry/refresh-all', { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.snapshot) setSnapshot(data.snapshot);
+    }
+  }
+
+  const currentNav = NAV_ITEMS.find((n) => n.id === view) ?? NAV_ITEMS[0];
+
+  return (
+    <div className="flex min-h-screen bg-[#061119] text-[#edf4f7]">
+      {/* Fixed Workspace Sidebar */}
+      <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#1a2f40] bg-[#07131d] lg:flex">
+        <div className="flex h-16 items-center border-b border-[#1a2f40] px-6">
+          <span className="text-base font-bold tracking-tight text-[#edf4f7]">Aureon OS</span>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-4" aria-label="Primary Workspace">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition ${
+                  active
+                    ? 'bg-[#112433] text-[#edf4f7]'
+                    : 'text-[#8ea6b5] hover:bg-[#0c1c28] hover:text-[#edf4f7]'
+                }`}
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#e5be67]' : 'text-[#6f8a9c]'}`} />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#1a2f40] p-5 text-xs text-[#8ea6b5]">
+          <div className="flex items-center justify-between">
+            <span>Organism</span>
+            <span className={snapshot?.organismActive ? 'font-mono text-[#4fd1b5]' : 'font-mono text-amber-400'}>
+              {snapshot?.organismActive ? 'ACTIVE' : 'HALTED'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Components</span>
+            <span className="text-[#edf4f7]">
+              {snapshot ? `${snapshot.summary.running}/${snapshot.summary.totalComponents}` : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Coherence Γ</span>
+            <span className="text-[#4fd1b5]">
+              {snapshot ? snapshot.brain.coherence.toFixed(4) : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>HNC Gears</span>
+            <span className={snapshot?.hncGears.allGearsLocked ? 'text-[#4fd1b5]' : 'text-amber-400'}>
+              {snapshot
+                ? `${snapshot.hncGears.gears.filter((g) => g.status === 'ENGAGED_LOCKED').length}/8 LOCKED`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Adapters</span>
+            <span className="text-[#edf4f7]">
+              {snapshot
+                ? `${snapshot.grandUnified.wiringMatrix.onlineWiredCount}/${snapshot.grandUnified.wiringMatrix.totalModules}`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Brainwave</span>
+            <span className="text-[#e5be67]">
+              {snapshot
+                ? `${snapshot.neuralCognition.brainwaves.dominantBand} ${snapshot.neuralCognition.brainwaves.dominantFrequencyHz.toFixed(1)}Hz`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Council LLM</span>
+            <span className={snapshot?.cognitiveCouncil.ledgerChainIntact ? 'text-[#4fd1b5]' : 'text-amber-400'}>
+              {snapshot
+                ? `#${snapshot.cognitiveCouncil.deliberationCount} SHA-256`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Integrity</span>
+            <span className={snapshot?.metacognition.overallIntegrityPct === 100 ? 'text-[#4fd1b5]' : 'text-amber-400'}>
+              {snapshot ? `${snapshot.metacognition.overallIntegrityPct}% (12/12)` : '—'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setView('company')}
+            className="mt-3 block w-full border-t border-[#142635] pt-3 text-left transition hover:text-[#edf4f7]"
+          >
+            <div className="font-semibold text-[#e5be67]">{COMPANY_METADATA.tradingName}</div>
+            <div className="mt-0.5 text-[11px] text-[#8ea6b5]">
+              {COMPANY_METADATA.registeredName}
+            </div>
+            <div className="mt-0.5 font-mono text-[10px] text-[#6f8a9c]">
+              Co. {COMPANY_METADATA.companyNumber} · Belfast, UK · Innovate NI Silver
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {gmpQuotaExceeded && (
+          <div className="sticky top-0 z-50 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs text-amber-900 shadow-sm md:text-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-amber-950 underline hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
+        {/* Clean Top Bar Contract */}
+        <header className="flex h-16 items-center justify-between gap-8 border-b border-[#1a2f40] bg-[#07131d] px-6">
+          <div className="flex items-center gap-2 text-sm whitespace-nowrap shrink-0">
+            <span className="font-semibold text-[#edf4f7] lg:hidden">Aureon OS</span>
+            <span className="text-[#6f8a9c] lg:hidden">/</span>
+            <span className="hidden text-[#8ea6b5] lg:inline">Aureon OS</span>
+            <span className="hidden text-[#536c7d] lg:inline">/</span>
+            <span className="font-medium text-[#edf4f7]">{currentNav.label}</span>
+          </div>
+
+          <div className="flex items-center gap-4 shrink-0">
+            {snapshot && (
+              <span className="hidden font-mono text-xs tabular-nums text-[#8ea6b5] sm:inline whitespace-nowrap">
+                {snapshot.metacognition.overallIntegrityPct}% operational · {snapshot.summary.running}/{snapshot.summary.totalComponents} active + {snapshot.summary.blocked} safety-gated · Cycle #{snapshot.cycle}
+              </span>
+            )}
+            {snapshot?.organismActive ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleStop()}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md border border-[#2a4356] bg-[#0f202e] px-3.5 py-2 text-xs font-medium text-[#edf4f7] transition hover:border-rose-400/60 hover:text-rose-200 disabled:opacity-50"
+              >
+                <Square className="h-3.5 w-3.5" />
+                Stop Organism
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleLaunch('full-paper')}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[#e5be67] px-4 py-2 text-xs font-semibold text-[#061119] transition hover:bg-[#f0ce81] disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Launch Full Organism
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Mobile / Tablet Navigation Bar */}
+        <nav className="flex gap-1 overflow-x-auto border-b border-[#1a2f40] bg-[#07131d] px-4 py-2 lg:hidden">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setView(item.id)}
+              className={`whitespace-nowrap shrink-0 rounded px-3 py-1.5 text-xs font-medium ${
+                view === item.id ? 'bg-[#173042] text-[#edf4f7]' : 'text-[#8ea6b5]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <main className="mx-auto w-full max-w-[1380px] flex-1 p-5 sm:p-6 lg:p-8">
+          {!snapshot ? (
+            <div className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-8 text-sm text-[#8ea6b5]">
+              Connecting to Aureon OS Master Launcher stream...
+            </div>
+          ) : (
+            <>
+              {view === 'radar' && (
+                <GlobalEnergyRadarView
+                  snapshot={snapshot}
+                  onRefreshRadar={handleRefreshRadar}
+                />
+              )}
+              {view === 'thermo' && (
+                <ThermoFluidObservatoryView
+                  snapshot={snapshot}
+                  onRefreshThermoFluid={handleRefreshThermoFluid}
+                />
+              )}
+              {view === 'mesh' && (
+                <GrandUnifiedMeshView
+                  snapshot={snapshot}
+                  onToggleAdapter={handleToggleAdapter}
+                  onRunMetacognitiveAudit={handleRunMetacognitiveAudit}
+                  onRefreshAllTelemetry={handleRefreshAllTelemetry}
+                />
+              )}
+              {view === 'neural' && (
+                <NeuralBrainwaveObservatoryView
+                  snapshot={snapshot}
+                  onToggleComponent={handleToggleComponent}
+                  onSnapshotUpdate={setSnapshot}
+                />
+              )}
+              {view === 'pulse' && (
+                <OrganismPulseView
+                  snapshot={snapshot}
+                  busy={busy}
+                  onLaunch={handleLaunch}
+                  onStop={handleStop}
+                  onNavigate={setView}
+                />
+              )}
+              {view === 'launcher' && (
+                <MasterLauncherView
+                  snapshot={snapshot}
+                  busy={busy}
+                  onLaunch={handleLaunch}
+                  onStop={handleStop}
+                  onToggleComponent={handleToggleComponent}
+                />
+              )}
+              {view === 'trading' && (
+                <TradingOrcaView
+                  snapshot={snapshot}
+                  onPlacePaperOrder={handlePlacePaperOrder}
+                  onClosePosition={handleClosePosition}
+                  onRefreshWhaleProofs={handleRefreshWhaleProofs}
+                />
+              )}
+              {view === 'mind' && (
+                <QueenMindView
+                  snapshot={snapshot}
+                  onToggleMultiverse={handleToggleMultiverse}
+                  onRunMetacognitiveAudit={handleRunMetacognitiveAudit}
+                  onSnapshotUpdate={setSnapshot}
+                  onOpenNeuralObservatory={() => setView('neural')}
+                />
+              )}
+              {view === 'hub' && (
+                <SystemHubView
+                  snapshot={snapshot}
+                  onToggleComponent={handleToggleComponent}
+                  onRunMetacognitiveAudit={handleRunMetacognitiveAudit}
+                  onSnapshotUpdate={setSnapshot}
+                />
+              )}
+              {view === 'ops' && <OperationsDocsView />}
+              {view === 'company' && <CompanyCredentialsView />}
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Aureon OS",
+  "description": "Aureon OS by R&A Consulting and Brokerage Services Ltd (Companies House NI696693, Belfast, UK), trading as Aureon Zorza Technologies & Aureon Institute (Innovate NI Silver Level Innovator). Global Financial Energy & Geopolitical Radar, 64-component Master Launcher, Harmonic Nexus Core (HNC), Queen Hive Mind, and Multi-Exchange Trade ID Verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

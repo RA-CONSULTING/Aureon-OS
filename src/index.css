@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --aureon-bg: #061119;
+  --aureon-surface: #0b1823;
+  --aureon-surface-alt: #0f202e;
+  --aureon-border: #1a2f40;
+  --aureon-gold: #e5be67;
+  --aureon-mint: #4fd1b5;
+  --aureon-text: #edf4f7;
+  --aureon-muted: #8ea6b5;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--aureon-bg);
+  color: var(--aureon-text);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.005em;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1e374a #061119;
+}

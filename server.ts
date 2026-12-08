@@ -1,0 +1,1262 @@
+import express, { type Request, type Response } from 'express';
+import cors from 'cors';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { AureonOrganismEngine } from './organismEngine.ts';
+import { COMPANY_METADATA } from './src/companyMetadata.ts';
+import type {
+  AureonCouncilVoiceId,
+  CouncilLedgerEntry,
+  RepoDocMeta,
+  TaskItem,
+  TaskSummary,
+  ThoughtEntry,
+} from './src/types.ts';
+import { verifySiliconEegChain } from './siliconEegEngine.ts';
+import { verifySiliconGenomeChain } from './siliconGenomeEngine.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = __dirname;
+
+function resolvePort(): number {
+  const portArgIdx = process.argv.indexOf('--port');
+  if (portArgIdx !== -1 && process.argv[portArgIdx + 1]) {
+    const parsed = Number(process.argv[portArgIdx + 1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return Number(process.env.PORT || 3000);
+}
+
+const PORT = resolvePort();
+const sseClients = new Set<Response>();
+
+let organismInstance: AureonOrganismEngine | null = null;
+let organismPromise: Promise<AureonOrganismEngine> | null = null;
+
+function ensureOrganism(): Promise<AureonOrganismEngine> {
+  if (organismInstance) return Promise.resolve(organismInstance);
+  if (!organismPromise) {
+    organismPromise = import('./organismEngine.ts').then(({ AureonOrganismEngine: EngineCls }) => {
+      if (!organismInstance) {
+        organismInstance = new EngineCls();
+      }
+      return organismInstance;
+    });
+  }
+  return organismPromise;
+}
+
+function getOrganism(): AureonOrganismEngine {
+  if (!organismInstance) {
+    throw new Error('Organism engine accessed before ensureOrganism() resolved');
+  }
+  return organismInstance;
+}
+const organism: Pick<
+  AureonOrganismEngine,
+  | 'getSnapshot'
+  | 'subscribe'
+  | 'launchAll'
+  | 'stopAll'
+  | 'toggleComponent'
+  | 'setMultiverse'
+  | 'refreshVerifiedKrakenTradeProofs'
+  | 'refreshPlanetaryRadar'
+  | 'refreshBtcHydro'
+  | 'refreshThermoFluid'
+  | 'refreshAllLiveTelemetry'
+  | 'placePaperOrder'
+  | 'closePaperPosition'
+  | 'runSelfRepairSweep'
+  | 'toggleIntelligenceAdapter'
+  | 'conveneCouncilDeliberation'
+  | 'queryAureonLlm'
+  | 'probeNetworkIntegrity'
+  | 'runNeuralDreamCycle'
+  | 'verifyCognitivePipeline'
+  | 'runSiliconBaitTest'
+  | 'subscribeSiliconEegFrames'
+  | 'runSiliconGenomeFalsificationTest'
+> = {
+  getSnapshot: () => getOrganism().getSnapshot(),
+  subscribe: (fn) => getOrganism().subscribe(fn),
+  launchAll: (mode) => getOrganism().launchAll(mode),
+  stopAll: () => getOrganism().stopAll(),
+  toggleComponent: (name) => getOrganism().toggleComponent(name),
+  setMultiverse: (enabled) => getOrganism().setMultiverse(enabled),
+  refreshVerifiedKrakenTradeProofs: (force) => getOrganism().refreshVerifiedKrakenTradeProofs(force),
+  refreshPlanetaryRadar: (force) => getOrganism().refreshPlanetaryRadar(force),
+  refreshBtcHydro: (force) => getOrganism().refreshBtcHydro(force),
+  refreshThermoFluid: (force) => getOrganism().refreshThermoFluid(force),
+  refreshAllLiveTelemetry: () => getOrganism().refreshAllLiveTelemetry(),
+  placePaperOrder: (payload) => getOrganism().placePaperOrder(payload),
+  closePaperPosition: (id) => getOrganism().closePaperPosition(id),
+  runSelfRepairSweep: (manual) => getOrganism().runSelfRepairSweep(manual),
+  toggleIntelligenceAdapter: (id) => getOrganism().toggleIntelligenceAdapter(id),
+  conveneCouncilDeliberation: (voice) => getOrganism().conveneCouncilDeliberation(voice),
+  queryAureonLlm: (prompt, voice) => getOrganism().queryAureonLlm(prompt, voice),
+  probeNetworkIntegrity: () => getOrganism().probeNetworkIntegrity(),
+  runNeuralDreamCycle: () => getOrganism().runNeuralDreamCycle(),
+  verifyCognitivePipeline: (autoHeal) => getOrganism().verifyCognitivePipeline(autoHeal),
+  runSiliconBaitTest: () => getOrganism().runSiliconBaitTest(),
+  subscribeSiliconEegFrames: (fn) => getOrganism().subscribeSiliconEegFrames(fn),
+  runSiliconGenomeFalsificationTest: () => getOrganism().runSiliconGenomeFalsificationTest(),
+};
+
+// Operator work queue & Mind Hub state
+let taskCounter = 3;
+const tasks: TaskItem[] = [
+  {
+    id: 'task-001',
+    title: 'Synchronize 80-component Master Launcher dependency DAG & 48-adapter Mycelium mesh across 12 layers',
+    owner: 'Unity Supervisor',
+    status: 'ready',
+    created_at: new Date(Date.now() - 240000).toISOString(),
+  },
+  {
+    id: 'task-002',
+    title: 'Validate Queen 9-node Auris coherence against Λ(t)',
+    owner: 'HNC Core',
+    status: 'in_progress',
+    created_at: new Date(Date.now() - 160000).toISOString(),
+  },
+  {
+    id: 'task-003',
+    title: 'Monitor Orca whale sonar across Kraken and Binance feeds',
+    owner: 'Orca Command',
+    status: 'queued',
+    created_at: new Date(Date.now() - 90000).toISOString(),
+  },
+];
+
+let thoughtCounter = 0;
+const thoughts: ThoughtEntry[] = [];
+let thoughtsSeededFromLedger = false;
+
+function ledgerEntryToThoughtEntry(entry: CouncilLedgerEntry, routeOverride?: string): ThoughtEntry {
+  thoughtCounter += 1;
+  const verdict: ThoughtEntry['verdict'] =
+    entry.finalDecision === 'CONSCIENCE_VETO'
+      ? 'HOLD'
+      : entry.finalDecision === 'HOLD_OBSERVE'
+        ? 'ACTIVE'
+        : 'PAPER';
+  return {
+    id: `thought-${String(thoughtCounter).padStart(3, '0')}`,
+    author: 'aureon-brain',
+    route: routeOverride ?? `organ/cognitive_council_ledger · ${entry.voice}`,
+    voice: entry.voice,
+    message: entry.synthesizedThought,
+    verdict,
+    timestamp: entry.timestamp,
+    ledgerSha256: entry.entrySha256,
+    prevLedgerSha256: entry.prevHash,
+    councilDecision: entry.finalDecision,
+    matchedPattern: `${entry.matchedPatternId} (${(entry.matchedPatternSimilarity * 100).toFixed(1)}%)`,
+    posteriorProbs: entry.posteriorProbs,
+    wisdomScore: entry.wisdomScore,
+    reasoningSteps: entry.reasoningSteps,
+  };
+}
+
+function ensureThoughtsSeeded(): void {
+  if (thoughtsSeededFromLedger) return;
+  const snap = organism.getSnapshot();
+  thoughtsSeededFromLedger = true;
+  const recentLedger = [...snap.cognitiveCouncil.ledger].slice(0, 3).reverse();
+  for (const entry of recentLedger) {
+    thoughts.unshift(ledgerEntryToThoughtEntry(entry));
+  }
+}
+
+function summarizeTasks(): TaskSummary {
+  return {
+    total: tasks.length,
+    ready: tasks.filter((t) => t.status === 'ready').length,
+    in_progress: tasks.filter((t) => t.status === 'in_progress').length,
+    queued: tasks.filter((t) => t.status === 'queued').length,
+    done: tasks.filter((t) => t.status === 'done').length,
+  };
+}
+
+async function listRepoDocs(): Promise<RepoDocMeta[]> {
+  const docs: RepoDocMeta[] = [];
+  const rootEntries = await fs.readdir(ROOT_DIR, { withFileTypes: true });
+  for (const entry of rootEntries) {
+    if (entry.isFile() && entry.name.endsWith('.md')) {
+      const stat = await fs.stat(path.join(ROOT_DIR, entry.name));
+      docs.push({ path: entry.name, name: entry.name, category: 'Root', sizeBytes: stat.size });
+    }
+  }
+
+  const subDirs = [
+    { rel: 'docs/architecture', category: 'Architecture' },
+    { rel: 'aureon-trading/docs', category: 'Docs' },
+    { rel: 'aureon-trading/docs/architecture', category: 'Architecture' },
+    { rel: 'aureon-trading/docs/dashboards', category: 'Dashboards' },
+    { rel: 'aureon-trading/docs/guides', category: 'Guides' },
+    { rel: 'aureon-trading/docs/research', category: 'Research' },
+  ];
+
+  for (const dir of subDirs) {
+    try {
+      const entries = await fs.readdir(path.join(ROOT_DIR, dir.rel), { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isFile() && entry.name.endsWith('.md')) {
+          const stat = await fs.stat(path.join(ROOT_DIR, dir.rel, entry.name));
+          docs.push({
+            path: `${dir.rel}/${entry.name}`,
+            name: entry.name,
+            category: dir.category,
+            sizeBytes: stat.size,
+          });
+        }
+      }
+    } catch {
+      // ignore missing subdir
+    }
+  }
+
+  const priority = [
+    'docs/architecture/SILICON_GENOMICS.md',
+    'docs/architecture/SILICON_ELECTROPHYSIOLOGY.md',
+    'LAUNCHER_INVENTORY.md',
+    'SYSTEM_OVERVIEW.md',
+    'AUREON_OPERATING_CORE.md',
+    'README.md',
+    'CAPABILITIES.md',
+    'EVALUATE.md',
+  ];
+  docs.sort((a, b) => {
+    const ai = priority.indexOf(a.path);
+    const bi = priority.indexOf(b.path);
+    if (ai !== -1 || bi !== -1) return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    return a.path.localeCompare(b.path);
+  });
+  return docs;
+}
+
+function isSafeExternalUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function createApp() {
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: '1mb' }));
+
+  // Instant liveness probe for container readiness checks even before lazy engine finishes loading
+  app.get('/healthz', (_req: Request, res: Response) => {
+    if (!organismInstance) {
+      void ensureOrganism();
+      res.json({
+        ok: true,
+        service: 'aureon-master-launcher',
+        booting: true,
+      });
+      return;
+    }
+    const snap = organism.getSnapshot();
+    res.json({
+      ok: true,
+      service: 'aureon-master-launcher',
+      organism_active: snap.organismActive,
+      autonomy_mode: snap.autonomyMode,
+      trading_mode: snap.tradingMode,
+      release_boundary: snap.releaseBoundary,
+      components_running: snap.summary.running,
+      components_total: snap.summary.totalComponents,
+      cycle: snap.cycle,
+      uptime_seconds: snap.uptimeSeconds,
+    });
+  });
+
+  // Ensure lazy-loaded organism engine is ready before serving API/MCP/readiness routes
+  app.use(['/api', '/mcp', '/readyz'], async (_req, _res, next) => {
+    try {
+      await ensureOrganism();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Live Organism snapshot & SSE real-time stream
+  app.get('/api/organism/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot());
+  });
+
+  app.get('/api/organism/stream', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    sseClients.add(res);
+
+    const send = (payload: unknown) => {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
+    send(organism.getSnapshot());
+    const unsub = organism.subscribe((snap) => send(snap));
+    req.on('close', () => {
+      sseClients.delete(res);
+      unsub();
+    });
+  });
+
+  // Master Launcher controls
+  app.post('/api/launcher/launch', (req: Request, res: Response) => {
+    const mode = req.body?.mode === 'guarded' ? 'guarded' : 'full-paper';
+    organism.launchAll(mode);
+    res.json(organism.getSnapshot());
+  });
+
+  app.post('/api/launcher/stop', (_req: Request, res: Response) => {
+    organism.stopAll();
+    res.json(organism.getSnapshot());
+  });
+
+  app.post('/api/launcher/component/toggle', (req: Request, res: Response) => {
+    const name = String(req.body?.name ?? '').trim();
+    if (!name) {
+      res.status(400).json({ error: 'component_name_required' });
+      return;
+    }
+    const comp = organism.toggleComponent(name);
+    if (!comp) {
+      res.status(404).json({ error: 'component_not_found' });
+      return;
+    }
+    res.json({ component: comp, snapshot: organism.getSnapshot() });
+  });
+
+  app.post('/api/brain/multiverse', (req: Request, res: Response) => {
+    organism.setMultiverse(Boolean(req.body?.enabled));
+    res.json(organism.getSnapshot());
+  });
+
+  app.post('/api/orca/refresh-proof', async (_req: Request, res: Response) => {
+    await organism.refreshVerifiedKrakenTradeProofs(true);
+    res.json(organism.getSnapshot());
+  });
+
+  app.get('/api/radar', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().planetaryRadar);
+  });
+
+  app.post('/api/radar/refresh', async (_req: Request, res: Response) => {
+    const snap = await organism.refreshPlanetaryRadar(true);
+    res.json(snap);
+  });
+
+  app.get('/api/radar/native-intelligence', async (req: Request, res: Response) => {
+    const focusRegion = typeof req.query.region === 'string' ? req.query.region : 'Global';
+    const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+    try {
+      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const data = await computeNativeAureonIntelligence(organism.getSnapshot(), {
+        focusRegion,
+        forceRefresh,
+      });
+      res.json({ data });
+    } catch {
+      res.status(502).json({ error: 'Failed to compute native Aureon intelligence snapshot.' });
+    }
+  });
+
+  app.post('/api/radar/native-intelligence', async (req: Request, res: Response) => {
+    const focusRegion =
+      typeof req.body?.focusRegion === 'string' ? req.body.focusRegion : 'Global';
+    const forceRefresh = Boolean(req.body?.forceRefresh);
+    try {
+      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const data = await computeNativeAureonIntelligence(organism.getSnapshot(), {
+        focusRegion,
+        forceRefresh,
+      });
+      res.json({ data });
+    } catch {
+      res.status(502).json({ error: 'Failed to compute native Aureon intelligence snapshot.' });
+    }
+  });
+
+  app.get('/api/short-horizon', async (_req: Request, res: Response) => {
+    try {
+      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const data = await computeNativeAureonIntelligence(organism.getSnapshot());
+      res.json(data.shortHorizonForecast);
+    } catch {
+      res.status(502).json({ error: 'Failed to read 20-second HNC forecast ledger.' });
+    }
+  });
+
+  app.get('/api/hydro/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().btcHydro);
+  });
+
+  app.post('/api/hydro/refresh', async (_req: Request, res: Response) => {
+    const snap = await organism.refreshBtcHydro(true);
+    res.json(snap.btcHydro);
+  });
+
+  app.get('/api/thermo-fluid/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().thermoFluid);
+  });
+
+  app.post('/api/thermo-fluid/refresh', async (_req: Request, res: Response) => {
+    const snap = await organism.refreshThermoFluid(true);
+    res.json(snap.thermoFluid);
+  });
+
+  app.post('/api/hydro/execute-paper', (req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    const hydro = snap.btcHydro;
+    if (hydro.validation.calibrationStatus !== 'VALIDATED_LIVE') {
+      res.status(409).json({
+        error: 'calibration_not_validated',
+        message: `20s empirical calibration status is ${hydro.validation.calibrationStatus} (${hydro.gradedCount}/${hydro.warmupTarget} matured out-of-sample +20s receipts, Brier skill ${(hydro.signal.calibrationSkill * 100).toFixed(1)}%). Kelly remains auto-throttled at $0.`,
+      });
+      return;
+    }
+    if (hydro.signal.phantomVeto || hydro.kelly.recommendedBtcQty <= 0) {
+      res.status(409).json({
+        error: 'phantom_veto_active',
+        message: 'Obsidian/Phantom filter vetoed entry: 20s out-of-sample Brier skill below gate or Kelly size is 0.',
+      });
+      return;
+    }
+    const requestedSide = req.body?.side === 'SHORT' ? 'SHORT' : req.body?.side === 'LONG' ? 'LONG' : null;
+    const derivedSide: 'LONG' | 'SHORT' =
+      requestedSide ??
+      (hydro.unifiedMarginGate.verdict === 'ENTER_SHORT' || hydro.signal.pDown20s > hydro.signal.pUp20s
+        ? 'SHORT'
+        : 'LONG');
+    const qty = Number(hydro.kelly.recommendedBtcQty);
+    const position = organism.placePaperOrder({
+      exchange: 'Kraken',
+      symbol: 'BTC/USD',
+      side: derivedSide,
+      qty,
+    });
+    res.status(201).json({ position, snapshot: organism.getSnapshot() });
+  });
+
+  app.get('/api/radar/geopolitical-risk', async (req: Request, res: Response) => {
+    const focusRegion = typeof req.query.region === 'string' ? req.query.region : 'Global';
+    const { getCachedGeopoliticalRisk } = await import('./geminiRiskService.ts');
+    const cached = getCachedGeopoliticalRisk(focusRegion);
+    res.json({ data: cached });
+  });
+
+  app.post('/api/radar/geopolitical-risk', async (req: Request, res: Response) => {
+    const focusRegion =
+      typeof req.body?.focusRegion === 'string' ? req.body.focusRegion : 'Global';
+    const forceRefresh = Boolean(req.body?.forceRefresh);
+    const { GeminiRiskServiceError, runGeopoliticalRiskAnalysis } = await import(
+      './geminiRiskService.ts'
+    );
+    try {
+      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const snap = organism.getSnapshot();
+      const nativeContext = await computeNativeAureonIntelligence(snap, {
+        focusRegion,
+        forceRefresh: false,
+      }).catch(() => undefined);
+      const data = await runGeopoliticalRiskAnalysis(snap, {
+        focusRegion,
+        forceRefresh,
+        nativeContext,
+      });
+      res.json({ data });
+    } catch (err) {
+      if (err instanceof GeminiRiskServiceError) {
+        res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+        });
+        return;
+      }
+      res.status(502).json({
+        error: 'Failed to run search-grounded geopolitical risk analysis.',
+        code: 'UPSTREAM_GEMINI_ERROR',
+      });
+    }
+  });
+
+  app.get('/api/company', (_req: Request, res: Response) => {
+    res.json(COMPANY_METADATA);
+  });
+
+  // Live-priced paper order router (strictly paper — real exchange mutations disabled)
+  app.post('/api/paper/orders', (req: Request, res: Response) => {
+    const exchange = String(req.body?.exchange ?? 'Kraken');
+    const symbol = String(req.body?.symbol ?? 'BTC/USD');
+    const side = req.body?.side === 'SHORT' ? 'SHORT' : 'LONG';
+    const qty = Number(req.body?.qty ?? 0);
+
+    if (!['Kraken', 'Binance', 'Alpaca', 'Capital'].includes(exchange)) {
+      res.status(400).json({ error: 'invalid_exchange' });
+      return;
+    }
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 100000) {
+      res.status(400).json({ error: 'invalid_quantity' });
+      return;
+    }
+    const snap = organism.getSnapshot();
+    const ticker = snap.portfolio.tickers.find((t) => t.symbol === symbol);
+    if (!ticker || ticker.price <= 0) {
+      res.status(503).json({ error: 'live_quote_unavailable', message: `Waiting for live exchange quote for ${symbol}.` });
+      return;
+    }
+
+    const position = organism.placePaperOrder({
+      exchange: exchange as 'Kraken' | 'Binance' | 'Alpaca' | 'Capital',
+      symbol,
+      side,
+      qty,
+    });
+    res.status(201).json({ position, snapshot: organism.getSnapshot() });
+  });
+
+  app.delete('/api/paper/positions/:id', (req: Request, res: Response) => {
+    const closed = organism.closePaperPosition(req.params.id);
+    if (!closed) {
+      res.status(404).json({ error: 'position_not_found' });
+      return;
+    }
+    res.json({ ok: true, snapshot: organism.getSnapshot() });
+  });
+
+  // Standard health / readiness / terminal / cognition endpoints
+  app.get('/api/health', (_req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    res.json({
+      ok: true,
+      service: 'aureon-master-launcher',
+      organism_active: snap.organismActive,
+      autonomy_mode: snap.autonomyMode,
+      trading_mode: snap.tradingMode,
+      release_boundary: snap.releaseBoundary,
+      components_running: snap.summary.running,
+      components_total: snap.summary.totalComponents,
+      cycle: snap.cycle,
+      uptime_seconds: snap.uptimeSeconds,
+    });
+  });
+
+  app.get('/readyz', (_req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    res.json({
+      ready: snap.organismActive,
+      running_components: snap.summary.running,
+      total_components: snap.summary.totalComponents,
+      providers: ['AureonBrain-Offline'],
+    });
+  });
+
+  app.get('/api/cognition', (_req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    res.json({
+      schema: 'aureon.brain-proof.v4',
+      organism_active: snap.organismActive,
+      inhouse_llm: snap.cognitiveCouncil.engineId,
+      external_llm_dependency: snap.cognitiveCouncil.externalApiDependency,
+      hnc: snap.brain,
+      cognitive_council: snap.cognitiveCouncil,
+      neural_cognition: snap.neuralCognition,
+      silicon_electrophysiology: snap.siliconElectrophysiology,
+      silicon_genome: snap.siliconGenome,
+      metacognition: snap.metacognition,
+      release_boundary: snap.releaseBoundary,
+    });
+  });
+
+  // Silicon Electrophysiology & Phasic ERP Hash-Chained Emitter endpoints
+  app.get('/api/eeg/latest', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().siliconElectrophysiology.latestFrame);
+  });
+
+  app.get('/api/eeg/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().siliconElectrophysiology);
+  });
+
+  app.get('/api/eeg/verify-chain', (_req: Request, res: Response) => {
+    const eeg = organism.getSnapshot().siliconElectrophysiology;
+    const verification = verifySiliconEegChain(eeg.recentFrames);
+    res.json({
+      ok: verification.verified,
+      ...verification,
+      chainLength: eeg.chainLength,
+      governanceHoldLocked: eeg.governanceHoldLocked,
+    });
+  });
+
+  app.post('/api/eeg/bait-test', (_req: Request, res: Response) => {
+    const { report, snapshot } = organism.runSiliconBaitTest();
+    res.json({
+      ok: report.passed,
+      report,
+      siliconElectrophysiology: snapshot.siliconElectrophysiology,
+      snapshot,
+    });
+  });
+
+  app.get('/api/eeg/stream', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    sseClients.add(res);
+
+    const sendFrame = (frame: unknown) => {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify(frame)}\n\n`);
+      }
+    };
+
+    sendFrame(organism.getSnapshot().siliconElectrophysiology.latestFrame);
+    const unsub = organism.subscribeSiliconEegFrames((frame) => sendFrame(frame));
+    req.on('close', () => {
+      sseClients.delete(res);
+      unsub();
+    });
+  });
+
+  // Silicon Molecular Genomics, Epigenetics & mRNA Ribosomal Bridge endpoints
+  app.get('/api/genome/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().siliconGenome);
+  });
+
+  app.get('/api/genome/karyotype', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().siliconGenome.latestPacket);
+  });
+
+  app.get('/api/genome/verify-chain', (_req: Request, res: Response) => {
+    const genome = organism.getSnapshot().siliconGenome;
+    const verification = verifySiliconGenomeChain(genome.recentPackets);
+    res.json({
+      ok:
+        verification.verified &&
+        genome.latestPacket.p53_checkpoint_passed &&
+        !genome.latestPacket.frameshift_detected,
+      ...verification,
+      chainLength: genome.chainLength,
+      karyotypeMerkleRoot: genome.latestPacket.karyotype_merkle_root,
+      codonParitySha256: genome.codonParitySha256,
+      p53CheckpointPassed: genome.latestPacket.p53_checkpoint_passed,
+      frameshiftDetected: genome.latestPacket.frameshift_detected,
+      immuneStatus: genome.latestPacket.immune_status,
+    });
+  });
+
+  app.post('/api/genome/falsify-test', (_req: Request, res: Response) => {
+    const { report, snapshot } = organism.runSiliconGenomeFalsificationTest();
+    res.json({
+      ok: report.passed,
+      report,
+      siliconGenome: snapshot.siliconGenome,
+      snapshot,
+    });
+  });
+
+  app.get('/api/neural/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().neuralCognition);
+  });
+
+  app.post('/api/neural/dream-cycle', (_req: Request, res: Response) => {
+    const result = organism.runNeuralDreamCycle();
+    res.json({
+      ok: true,
+      dreamResult: result.dreamResult,
+      neuralCognition: result.snapshot.neuralCognition,
+      snapshot: result.snapshot,
+    });
+  });
+
+  app.post('/api/neural/verify', (req: Request, res: Response) => {
+    const autoHeal = Boolean(req.body?.autoHeal);
+    const snapshot = organism.verifyCognitivePipeline(autoHeal);
+    res.json({
+      ok: snapshot.neuralCognition.cognitiveActivityVerified,
+      neuralCognition: snapshot.neuralCognition,
+      snapshot,
+    });
+  });
+
+  app.get('/api/council/state', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().cognitiveCouncil);
+  });
+
+  app.get('/api/council/ledger', (_req: Request, res: Response) => {
+    const cc = organism.getSnapshot().cognitiveCouncil;
+    res.json({
+      engineId: cc.engineId,
+      externalApiDependency: cc.externalApiDependency,
+      ledgerChainIntact: cc.ledgerChainIntact,
+      ledgerHeadSha256: cc.ledgerHeadSha256,
+      deliberationCount: cc.deliberationCount,
+      ledger: cc.ledger,
+    });
+  });
+
+  app.post('/api/council/deliberate', (req: Request, res: Response) => {
+    const validVoices: AureonCouncilVoiceId[] = [
+      'queen',
+      'council',
+      'architect',
+      'vault',
+      'miner',
+      'scout',
+      'lover',
+    ];
+    const rawVoice = String(req.body?.voice ?? 'council');
+    const voice: AureonCouncilVoiceId = validVoices.includes(rawVoice as AureonCouncilVoiceId)
+      ? (rawVoice as AureonCouncilVoiceId)
+      : 'council';
+    const result = organism.conveneCouncilDeliberation(voice);
+    ensureThoughtsSeeded();
+    const thought = ledgerEntryToThoughtEntry(result.entry);
+    thoughts.unshift(thought);
+    if (thoughts.length > 40) thoughts.length = 40;
+    res.status(201).json(result);
+  });
+
+  app.post('/api/council/llm', (req: Request, res: Response) => {
+    const prompt = String(req.body?.prompt ?? req.body?.message ?? '').trim();
+    if (!prompt) {
+      res.status(400).json({ error: 'prompt_required' });
+      return;
+    }
+    const validVoices: AureonCouncilVoiceId[] = [
+      'queen',
+      'council',
+      'architect',
+      'vault',
+      'miner',
+      'scout',
+      'lover',
+    ];
+    const rawVoice = String(req.body?.voice ?? '');
+    const voice: AureonCouncilVoiceId | undefined = validVoices.includes(
+      rawVoice as AureonCouncilVoiceId
+    )
+      ? (rawVoice as AureonCouncilVoiceId)
+      : undefined;
+
+    const result = organism.queryAureonLlm(prompt, voice);
+    ensureThoughtsSeeded();
+    thoughtCounter += 1;
+    const userEntry: ThoughtEntry = {
+      id: `thought-${String(thoughtCounter).padStart(3, '0')}`,
+      author: 'operator',
+      route: 'operator-query',
+      voice,
+      message: prompt,
+      verdict: 'QUEUED',
+      timestamp: new Date().toISOString(),
+    };
+    const brainEntry = ledgerEntryToThoughtEntry(result.entry);
+    thoughts.unshift(brainEntry, userEntry);
+    if (thoughts.length > 40) thoughts.length = 40;
+    res.status(201).json({
+      ...result,
+      thoughts: [brainEntry, userEntry],
+    });
+  });
+
+  app.get('/api/metacognition', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().metacognition);
+  });
+
+  app.post('/api/metacognition/self-test', (_req: Request, res: Response) => {
+    const repair = organism.runSelfRepairSweep(true);
+    const snapshot = organism.getSnapshot();
+    res.json({
+      ok: snapshot.metacognition.overallIntegrityPct === 100,
+      repair,
+      metacognition: snapshot.metacognition,
+      snapshot,
+    });
+  });
+
+  app.get('/api/grand-unified', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().grandUnified);
+  });
+
+  app.post('/api/grand-unified/adapter/toggle', (req: Request, res: Response) => {
+    const id = String(req.body?.id ?? '').trim();
+    if (!id) {
+      res.status(400).json({ error: 'adapter_id_required' });
+      return;
+    }
+    const adapter = organism.toggleIntelligenceAdapter(id);
+    if (!adapter) {
+      res.status(404).json({ error: 'adapter_not_found' });
+      return;
+    }
+    res.json({ adapter, snapshot: organism.getSnapshot() });
+  });
+
+  app.get('/api/hnc/gears', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().hncGears);
+  });
+
+  app.get('/api/telemetry/freshness', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().telemetryFreshness);
+  });
+
+  app.post('/api/telemetry/refresh-all', async (_req: Request, res: Response) => {
+    const snapshot = await organism.refreshAllLiveTelemetry();
+    res.json({
+      ok: true,
+      telemetryFreshness: snapshot.telemetryFreshness,
+      snapshot,
+    });
+  });
+
+  app.get('/api/network/integrity', (_req: Request, res: Response) => {
+    res.json(organism.getSnapshot().networkIntegrity);
+  });
+
+  app.post('/api/network/probe', async (_req: Request, res: Response) => {
+    const snapshot = await organism.probeNetworkIntegrity();
+    res.json({
+      ok: true,
+      networkIntegrity: snapshot.networkIntegrity,
+      snapshot,
+    });
+  });
+
+  app.get('/api/flight-test', (_req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    res.json({
+      ok: snap.metacognition.operationalStatus === 'FULLY_OPERATIONAL_100',
+      integrity_pct: snap.metacognition.overallIntegrityPct,
+      interconnectivity_pct: snap.grandUnified.interconnectivityScorePct,
+      adapters_online: snap.grandUnified.wiringMatrix.onlineWiredCount,
+      adapters_total: snap.grandUnified.wiringMatrix.totalModules,
+      ws_streams_connected: snap.grandUnified.wsMesh.connectedStreams,
+      hnc_gears_locked: snap.hncGears.gears.filter((g) => g.status === 'ENGAGED_LOCKED').length,
+      hnc_gears_total: snap.hncGears.gears.length,
+      hnc_beta_stability: snap.hncGears.observer.withinIslandOfStability,
+      telemetry_fresh_feeds: snap.telemetryFreshness.freshLiveCount,
+      telemetry_total_feeds: snap.telemetryFreshness.totalFeeds,
+      telemetry_stale_feeds: snap.telemetryFreshness.staleCount,
+      zero_fake_data_verified: snap.telemetryFreshness.zeroFakeDataVerified,
+      inhouse_llm_engine: snap.cognitiveCouncil.engineId,
+      external_llm_dependency: snap.cognitiveCouncil.externalApiDependency,
+      council_ledger_intact: snap.cognitiveCouncil.ledgerChainIntact,
+      council_deliberations: snap.cognitiveCouncil.deliberationCount,
+      probability_matrix_stochastic: snap.cognitiveCouncil.probabilityMatrix.markov.rowSums.every(
+        (s) => Math.abs(s - 1) < 0.005
+      ),
+      wisdom_civilizations_online: snap.cognitiveCouncil.wisdom.civilizations.length,
+      cognitive_verification_pct: snap.neuralCognition.overallCognitiveScorePct,
+      ingestion_stages_verified: snap.neuralCognition.ingestionSpine.verifiedStagesCount,
+      ingestion_stages_total: snap.neuralCognition.ingestionSpine.totalStagesCount,
+      dominant_brainwave: snap.neuralCognition.brainwaves.dominantBand,
+      awakening_index_pct: snap.neuralCognition.consciousness.awakeningIndexPct,
+      deep_neurons_active: snap.neuralCognition.deepIntelligence.activeNeurons,
+      deep_neurons_total: snap.neuralCognition.deepIntelligence.totalNeurons,
+      mycelium_hyphae_active: snap.neuralCognition.myceliumNetwork.activeHyphae,
+      mycelium_reachability_pct: snap.neuralCognition.myceliumNetwork.crossHiveReachabilityPct,
+      silicon_eeg_chain_intact: snap.siliconElectrophysiology.chainIntact,
+      silicon_eeg_chain_length: snap.siliconElectrophysiology.chainLength,
+      silicon_eeg_hold_locked: snap.siliconElectrophysiology.governanceHoldLocked,
+      silicon_genome_chain_intact: snap.siliconGenome.chainIntact,
+      silicon_genome_genes_indexed: snap.siliconGenome.latestPacket.total_genes_indexed,
+      silicon_genome_p53_passed: snap.siliconGenome.latestPacket.p53_checkpoint_passed,
+      silicon_genome_frameshift_detected: snap.siliconGenome.latestPacket.frameshift_detected,
+      epistemic_hypotheses_verified: snap.metacognition.hypotheses.filter((h) => h.verdict === 'VERIFIED').length,
+      epistemic_hypotheses_total: snap.metacognition.hypotheses.length,
+      layers_operational: snap.metacognition.layerMatrix.filter((l) => l.status === 'OPERATIONAL_100').length,
+      layers_total: snap.metacognition.layerMatrix.length,
+      dag_valid: snap.metacognition.dependencyDagValid,
+      soul_protection: snap.metacognition.soulProtection,
+      faculty_ledgers_verified: snap.metacognition.facultyLedgers.filter((f) => f.integrityStatus === 'VERIFIED').length,
+      receipt_sha256: snap.metacognition.diagnosticReceiptSha256,
+    });
+  });
+
+  app.get('/api/terminal-state', (_req: Request, res: Response) => {
+    const snap = organism.getSnapshot();
+    res.json({
+      organism_active: snap.organismActive,
+      trading_mode: snap.tradingMode,
+      release_boundary: snap.releaseBoundary,
+      portfolio: snap.portfolio,
+      cycle: snap.cycle,
+    });
+  });
+
+  // Work queue CRUD
+  app.get('/api/items', (_req: Request, res: Response) => {
+    res.json({ items: tasks, summary: summarizeTasks() });
+  });
+
+  app.post('/api/items', (req: Request, res: Response) => {
+    const title = String(req.body?.title ?? '').trim();
+    const owner = String(req.body?.owner ?? '').trim();
+    const statusRaw = String(req.body?.status ?? 'queued');
+    const status = (['ready', 'in_progress', 'queued', 'done'].includes(statusRaw)
+      ? statusRaw
+      : 'queued') as TaskItem['status'];
+    if (!title || !owner) {
+      res.status(400).json({ error: 'title_and_owner_required' });
+      return;
+    }
+    taskCounter += 1;
+    const item: TaskItem = {
+      id: `task-${String(taskCounter).padStart(3, '0')}`,
+      title,
+      owner,
+      status,
+      created_at: new Date().toISOString(),
+    };
+    tasks.unshift(item);
+    res.status(201).json({ item, summary: summarizeTasks() });
+  });
+
+  app.patch('/api/items/:id', (req: Request, res: Response) => {
+    const item = tasks.find((t) => t.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    const statusRaw = String(req.body?.status ?? '');
+    if (['ready', 'in_progress', 'queued', 'done'].includes(statusRaw)) {
+      item.status = statusRaw as TaskItem['status'];
+    }
+    res.json({ item, summary: summarizeTasks() });
+  });
+
+  app.delete('/api/items/:id', (req: Request, res: Response) => {
+    const idx = tasks.findIndex((t) => t.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    tasks.splice(idx, 1);
+    res.json({ ok: true, summary: summarizeTasks() });
+  });
+
+  // Mind Hub / In-House AureonLLM & Cognitive Council prompt router
+  app.get('/api/thoughts', (_req: Request, res: Response) => {
+    ensureThoughtsSeeded();
+    res.json({ thoughts });
+  });
+
+  app.post('/api/thoughts', (req: Request, res: Response) => {
+    const prompt = String(req.body?.message ?? '').trim();
+    if (!prompt) {
+      res.status(400).json({ error: 'message_required' });
+      return;
+    }
+    ensureThoughtsSeeded();
+
+    const validVoices: AureonCouncilVoiceId[] = [
+      'queen',
+      'council',
+      'architect',
+      'vault',
+      'miner',
+      'scout',
+      'lover',
+    ];
+    const rawVoice = String(req.body?.voice ?? '');
+    const requestedVoice: AureonCouncilVoiceId | undefined = validVoices.includes(
+      rawVoice as AureonCouncilVoiceId
+    )
+      ? (rawVoice as AureonCouncilVoiceId)
+      : undefined;
+
+    thoughtCounter += 1;
+    const userEntry: ThoughtEntry = {
+      id: `thought-${String(thoughtCounter).padStart(3, '0')}`,
+      author: 'operator',
+      route: 'operator-command',
+      voice: requestedVoice,
+      message: prompt,
+      verdict: 'QUEUED',
+      timestamp: new Date().toISOString(),
+    };
+
+    const lower = prompt.toLowerCase();
+    let routeOverride: string | undefined;
+    let actionPrefix = '';
+
+    // Preserve real organism control commands first, then reason over resulting live state via In-House AureonLLM
+    if (lower === 'launch' || lower.startsWith('launch ') || lower.startsWith('wake ')) {
+      organism.launchAll('full-paper');
+      routeOverride = 'master-launcher -> AureonLLM';
+      actionPrefix = 'Master Launcher verified all runnable organs active across 12 layers. ';
+    } else if (lower === 'stop' || lower === 'halt' || lower.startsWith('stop organism')) {
+      organism.stopAll();
+      routeOverride = 'master-launcher -> AureonLLM';
+      actionPrefix = 'Master Launcher halted active organism loops on operator command. ';
+    } else if (
+      lower.includes('audit') ||
+      lower.includes('repair') ||
+      lower.includes('self-test')
+    ) {
+      const repair = organism.runSelfRepairSweep(true);
+      routeOverride = 'organ/self_questioning_ai -> AureonLLM';
+      actionPrefix = `Metacognitive sweep #${repair.sweeps} completed (${repair.healedThisSweep.length} healed). `;
+    } else if (lower.includes('dream') || lower.includes('consolidate')) {
+      const { dreamResult } = organism.runNeuralDreamCycle();
+      routeOverride = 'organ/queen_neuron_v2 -> AureonLLM';
+      actionPrefix = `Dream Cycle #${dreamResult.dreamCyclesCompleted} consolidated ${dreamResult.replayedSamples} telemetry engrams (MSE ${dreamResult.lossBefore.toFixed(4)} -> ${dreamResult.lossAfter.toFixed(4)}). `;
+    } else if (
+      lower.includes('brainwave') ||
+      lower.includes('mycelium') ||
+      lower.includes('neural') ||
+      lower.includes('pathway')
+    ) {
+      const snap = organism.verifyCognitivePipeline(false);
+      routeOverride = 'organ/queen_mind -> AureonLLM';
+      actionPrefix = `Verified ${snap.neuralCognition.ingestionSpine.verifiedStagesCount}/9 ingestion-to-cognition stages, EEG ${snap.neuralCognition.brainwaves.dominantBand} (${snap.neuralCognition.brainwaves.dominantFrequencyHz.toFixed(2)} Hz), and ${snap.neuralCognition.myceliumNetwork.activeHyphae}/24 Hebbian Mycelium hyphae. `;
+    }
+
+    const llmResult = organism.queryAureonLlm(prompt, requestedVoice);
+    const brainEntry = ledgerEntryToThoughtEntry(llmResult.entry, routeOverride);
+    if (actionPrefix) {
+      brainEntry.message = `${actionPrefix}${brainEntry.message}`;
+    }
+
+    thoughts.unshift(brainEntry, userEntry);
+    if (thoughts.length > 40) thoughts.length = 40;
+    res.status(201).json({
+      thoughts: [brainEntry, userEntry],
+      ledgerEntry: llmResult.entry,
+      snapshot: llmResult.snapshot,
+    });
+  });
+
+  // Guarded Public MCP JSON-RPC endpoint
+  app.all('/mcp', (req: Request, res: Response) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method Not Allowed — use POST JSON-RPC 2.0' });
+      return;
+    }
+    const snap = organism.getSnapshot();
+    const { id = 1, method, params = {} } = req.body ?? {};
+    if (method === 'initialize') {
+      res.json({
+        jsonrpc: '2.0',
+        id,
+        result: { serverInfo: { name: 'aureon-public', version: '1.30.0' }, open_plan_through: 2 },
+      });
+      return;
+    }
+    if (method === 'tools/list') {
+      res.json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          tools: [
+            { name: 'hnc_reality_step', stage: 1 },
+            { name: 'qgita_analyze', stage: 2 },
+            { name: 'auris_coherence', stage: 2 },
+          ],
+        },
+      });
+      return;
+    }
+    if (method === 'tools/call') {
+      const name = String(params?.name ?? '');
+      if (name === 'hnc_reality_step') {
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            coherence: snap.brain.coherence,
+            lambda_last: snap.brain.lambda,
+            state: snap.brain.fieldState,
+            enable_multiverse: snap.brain.multiverseEnabled,
+          },
+        });
+        return;
+      }
+      if (name === 'qgita_analyze') {
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: { ftcp_count: snap.brain.qgitaFtcpCount, detection_rate: 'HOLD', status: 'complete' },
+        });
+        return;
+      }
+      if (name === 'auris_coherence') {
+        res.json({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            nodes: snap.brain.aurisNodes.map((n) => ({ name: n.name, coherence: n.coherence, state: n.state })),
+            trade_readiness: 'PAPER_ONLY',
+          },
+        });
+        return;
+      }
+    }
+    res.status(400).json({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Unsupported MCP method' } });
+  });
+
+  // Repo Docs Explorer
+  app.get('/api/repo/docs', async (_req: Request, res: Response) => {
+    try {
+      res.json({ docs: await listRepoDocs() });
+    } catch {
+      res.status(500).json({ error: 'failed_to_index_docs' });
+    }
+  });
+
+  app.get('/api/repo/doc', async (req: Request, res: Response) => {
+    const requested = String(req.query.path ?? '').trim();
+    const docs = await listRepoDocs();
+    const matched = docs.find((d) => d.path === requested);
+    if (!matched) {
+      res.status(404).json({ error: 'doc_not_found' });
+      return;
+    }
+    const resolved = path.resolve(ROOT_DIR, matched.path);
+    if (!resolved.startsWith(ROOT_DIR)) {
+      res.status(403).json({ error: 'forbidden_path' });
+      return;
+    }
+    try {
+      const content = await fs.readFile(resolved, 'utf-8');
+      res.json({ path: matched.path, name: matched.name, content: content.slice(0, 60000) });
+    } catch {
+      res.status(500).json({ error: 'failed_to_read_doc' });
+    }
+  });
+
+  // RSS Proxy
+  app.get('/api/rss', async (req: Request, res: Response) => {
+    const url = String(req.query.url ?? '').trim();
+    if (!url || !isSafeExternalUrl(url)) {
+      res.status(400).json({ error: 'Invalid url' });
+      return;
+    }
+    try {
+      const upstream = await fetch(url, { headers: { 'user-agent': 'NewsProxy/1.0' }, signal: AbortSignal.timeout(8000) });
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: 'Upstream error' });
+        return;
+      }
+      const xml = await upstream.text();
+      const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 25).map((m) => {
+        const b = m[1];
+        const pick = (tag: string) => (b.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i')) || [])[1]?.trim();
+        return { title: pick('title'), link: pick('link'), pubDate: pick('pubDate') };
+      });
+      res.json({ items });
+    } catch {
+      res.status(500).json({ error: 'Fetch failed' });
+    }
+  });
+
+  let viteClose: (() => Promise<void>) | null = null;
+  let viteReadyPromise: Promise<unknown> = Promise.resolve();
+
+  if (process.env.NODE_ENV !== 'production') {
+    app.head('/', (_req: Request, res: Response) => {
+      res.status(200).end();
+    });
+
+    // Initialize Vite asynchronously with ws: false & hmr: false so port 3000 binds immediately and port 24678 is never opened
+    const viteReady = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true, hmr: false, ws: false },
+        appType: 'spa',
+      });
+      viteClose = () => vite.close();
+      return vite.middlewares;
+    })();
+    viteReadyPromise = viteReady;
+
+    app.use(async (req, res, next) => {
+      try {
+        const middlewares = await viteReady;
+        middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
+  } else {
+    const distDir = path.join(ROOT_DIR, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Aureon OS Unified Autonomous Organism listening on http://0.0.0.0:${PORT}`);
+    // Warm up organism engine only after Vite middleware has initialized so cold-start HTTP probes never contend for CPU
+    void viteReadyPromise.finally(() => {
+      setTimeout(() => {
+        void ensureOrganism();
+      }, 100);
+    });
+  });
+
+  let shuttingDown = false;
+  const shutdownGracefully = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    const forceExitTimer = setTimeout(() => {
+      process.exit(0);
+    }, 250);
+    forceExitTimer.unref();
+
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {
+        // ignore closed socket
+      }
+    }
+    sseClients.clear();
+
+    organismInstance?.shutdown();
+    void viteClose?.();
+    httpServer.closeAllConnections?.();
+    httpServer.close(() => {
+      process.exit(0);
+    });
+  };
+
+  process.once('SIGTERM', shutdownGracefully);
+  process.once('SIGINT', shutdownGracefully);
+}
+
+createApp().catch((err) => {
+  console.error('Failed to start Aureon OS:', err);
+  process.exit(1);
+});

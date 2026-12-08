@@ -297,6 +297,3 @@ queen_shield_stats.json
 # restored sero_space_weather runtime state
 /sero_space_weather/
 thoughts.jsonl.*
-# 20-second forecast runtime ledger, snapshots and calibration
-/state/short_horizon/
-ws_feed_thoughts.jsonl
