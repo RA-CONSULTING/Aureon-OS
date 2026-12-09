@@ -76,6 +76,12 @@ except Exception:
     websockets = None
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+try:
+    from dotenv import load_dotenv as _load_dotenv
+
+    _load_dotenv(REPO_ROOT / ".env", override=False)
+except Exception:
+    pass
 STATE_DIR = REPO_ROOT / "state"
 PUBLIC_DIR = REPO_ROOT / "frontend" / "public"
 LIVE_WAVEFORM_RECORDER_STATE_PATH = STATE_DIR / "aureon_live_waveform_recorder.json"

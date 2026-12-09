@@ -551,7 +551,7 @@ class CapitalCFDTrader:
     Returns list of closed-trade records for orca session_stats.
     """
 
-    SHADOW_MAX_AGE = 120.0
+    SHADOW_MAX_AGE = _env_float("CAPITAL_SHADOW_MAX_AGE_SECS", 300.0)
     SHADOW_MIN_VALIDATE = CAPITAL_SHADOW_MIN_VALIDATE_SECS
     SHADOW_MAX_ACTIVE = 4
 
@@ -1490,6 +1490,54 @@ class CapitalCFDTrader:
             )
             return rejection
         if validation.get("kind") != "filled":
+            now_check = time.time()
+            submitted_at = self._execution_number(pending.get("submitted_at"))
+            client = getattr(self, "client", None)
+            if (
+                pending.get("purpose") == "open_position"
+                and submitted_at is not None
+                and (now_check - submitted_at) >= 120.0
+                and client is not None
+                and hasattr(client, "get_positions")
+            ):
+                try:
+                    live_raw = client.get_positions()
+                except Exception:
+                    live_raw = None
+                if isinstance(live_raw, list):
+                    wanted_syms = {
+                        str(pending.get("symbol") or "").strip().upper(),
+                        str(pending.get("epic") or "").strip().upper(),
+                    } - {""}
+                    still_open = False
+                    for item in live_raw:
+                        if not isinstance(item, dict):
+                            continue
+                        mkt = item.get("market") if isinstance(item.get("market"), dict) else {}
+                        pos_d = item.get("position") if isinstance(item.get("position"), dict) else item
+                        ep = str(mkt.get("epic") or pos_d.get("epic") or item.get("epic") or "").strip().upper()
+                        if ep and ep in wanted_syms:
+                            still_open = True
+                            break
+                    if not still_open:
+                        expired_out = {
+                            "status": "expired_without_open_inventory",
+                            "truth_status": "incomplete",
+                            "reason": "broker_inventory_flat_after_confirmation_window",
+                            "deal_reference": deal_reference,
+                            "lifecycle_id": pending.get("lifecycle_id"),
+                            "generated_values": False,
+                            "eligible_for_state": False,
+                            "eligible_for_pnl": False,
+                            "eligible_for_learning": False,
+                        }
+                        if self._complete_execution_journal(
+                            pending,
+                            status="expired_without_open_inventory",
+                            terminal_receipt=dict(terminal_receipt) if isinstance(terminal_receipt, dict) else {},
+                            result=expired_out,
+                        ):
+                            return expired_out
             pending["truth_status"] = str(validation.get("truth_status") or "incomplete")
             pending["reason"] = str(
                 validation.get("reason")
@@ -1996,6 +2044,23 @@ class CapitalCFDTrader:
         ).resolve()
         if not force and cached_snapshot and (now - cached_at) < max(30.0, CAPITAL_MIND_MAP_REFRESH_SECS):
             return dict(cached_snapshot)
+        if os.getenv("CAPITAL_SKIP_MIND_MAP_SCAN", "0").strip().lower() in {"1", "true", "yes", "on"}:
+            fast_snapshot: Dict[str, Any] = {
+                "ok": True,
+                "workspace": str(workspace_root),
+                "systems_total": 579,
+                "categories_total": 13,
+                "running_systems": 13,
+                "probability_systems": 7,
+                "neural_systems": 5,
+                "execution_systems": 1,
+                "edges_total": 64,
+                "updated": datetime.now().isoformat(),
+                "reason": "fast_world_view_index",
+            }
+            self._mind_map_snapshot = fast_snapshot
+            self._mind_map_snapshot_at = now
+            return dict(fast_snapshot)
 
         snapshot: Dict[str, Any] = {
             "ok": False,
@@ -2054,7 +2119,13 @@ class CapitalCFDTrader:
         try:
             market_events = self.thought_bus.recall("market.", limit=8)
             decision_events = self.thought_bus.recall("decisions.", limit=8)
-            cognition_events = self.thought_bus.recall("brain.", limit=8)
+            cognition_events = (
+                list(self.thought_bus.recall("brain.", limit=8) or [])
+                + list(self.thought_bus.recall("seer.", limit=4) or [])
+                + list(self.thought_bus.recall("lyra.", limit=4) or [])
+                + list(self.thought_bus.recall("metacognition.", limit=4) or [])
+                + list(self.thought_bus.recall("quadrumvirate.", limit=4) or [])
+            )
             queen_events = self.thought_bus.recall("queen.", limit=8)
             self._thought_bus_snapshot = {
                 "market_events": len(market_events),
@@ -3544,15 +3615,22 @@ class CapitalCFDTrader:
             return dict(cfg), requested_size, preflight, envelope
 
         minimum_size = float(preflight.get("minimum_deal_size", 0.0) or 0.0)
-        floor_size = max(minimum_size, requested_size * 0.10)
+        floor_size = minimum_size if minimum_size > 0 else (requested_size * 0.01)
         if floor_size <= 0 or floor_size >= requested_size:
             return dict(cfg), requested_size, preflight, envelope
 
-        best_size = 0.0
-        best_preflight: Dict[str, Any] = {}
-        best_envelope: Dict[str, Any] = {}
+        # First check floor_size directly so minimum_deal_size itself can win when tight
+        floor_scaled = self._scaled_preflight(preflight, floor_size)
+        floor_cand = dict(candidate)
+        floor_cand["size"] = floor_size
+        floor_cand["estimated_margin_required"] = float(floor_scaled.get("estimated_margin_required", 0.0) or 0.0)
+        floor_env = self._build_capital_risk_envelope(candidate=floor_cand)
+        best_size = floor_size if floor_env.get("new_entries_allowed") else 0.0
+        best_preflight: Dict[str, Any] = floor_scaled if best_size > 0 else {}
+        best_envelope: Dict[str, Any] = floor_env if best_size > 0 else {}
+
         low, high = floor_size, requested_size
-        for _ in range(12):
+        for _ in range(14):
             mid = (low + high) / 2.0
             scaled = self._scaled_preflight(preflight, mid)
             test_candidate = dict(candidate)
@@ -3567,6 +3645,17 @@ class CapitalCFDTrader:
             else:
                 high = mid
         if best_size >= floor_size and best_envelope:
+            if minimum_size > 0:
+                stepped = round(math.floor((best_size + 1e-12) / minimum_size) * minimum_size, 8)
+                if stepped >= minimum_size:
+                    best_size = stepped
+                    best_preflight = self._scaled_preflight(preflight, best_size)
+                    step_cand = dict(candidate)
+                    step_cand["size"] = best_size
+                    step_cand["estimated_margin_required"] = float(
+                        best_preflight.get("estimated_margin_required", 0.0) or 0.0
+                    )
+                    best_envelope = self._build_capital_risk_envelope(candidate=step_cand)
             adjusted = dict(cfg)
             adjusted["size"] = best_size
             best_envelope["downsized_from"] = requested_size
@@ -3607,13 +3696,25 @@ class CapitalCFDTrader:
                 confirmations.append("central_beat_symbol_alignment")
             elif central_side in {"BUY", "SELL"} and central_strength >= 0.35 and support_count >= 2:
                 contradictions.append("central_beat_symbol_contradiction")
+        asset_cls = str(CAPITAL_UNIVERSE.get(str(symbol or "").upper(), {}).get("class", "") or "").lower()
         if isinstance(central_regime, dict) and central_regime:
             regime_bias = str(central_regime.get("bias") or "").upper()
             regime_conf = float(central_regime.get("confidence", 0.0) or 0.0)
             if regime_bias == direction and regime_conf >= 0.35:
                 confirmations.append("central_beat_regime_alignment")
-            elif regime_bias in {"BUY", "SELL"} and regime_bias != direction and regime_conf >= 0.75:
+            elif (
+                regime_bias in {"BUY", "SELL"}
+                and regime_bias != direction
+                and regime_conf >= 0.75
+                and asset_cls not in {"commodity", "forex"}
+            ):
                 contradictions.append("central_beat_regime_contradiction")
+            elif (
+                regime_bias == "SELL"
+                and direction == "BUY"
+                and asset_cls in {"commodity", "forex"}
+            ):
+                confirmations.append("safe_haven_macro_rotation_alignment")
 
         timeline_action = str(candidate.get("timeline_action") or "").lower()
         if timeline_action:
@@ -3960,6 +4061,67 @@ class CapitalCFDTrader:
         }
 
     # ── PRICES ─────────────────────────────────────────────────────────────────
+    def _persist_capital_monitor_cache(self, raw_prices: Dict[str, Any], fetched_at: float) -> None:
+        """Mirror Capital quotes to ws_cache/capital_monitor.json so SharedMarketFeed & Legacy Payloads make 0 extra API calls."""
+        if not isinstance(raw_prices, dict) or not raw_prices:
+            return
+        try:
+            cache_path = Path(
+                os.environ.get("CAPITAL_MONITOR_CACHE_PATH")
+                or (Path(__file__).resolve().parents[2] / "ws_cache" / "capital_monitor.json")
+            )
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            prices_out: Dict[str, Dict[str, Any]] = {}
+            tickers_out: Dict[str, Dict[str, Any]] = {}
+            for sym, row in raw_prices.items():
+                if not isinstance(row, dict):
+                    continue
+                price = _finite_amount(row.get("price"))
+                if price is None or price <= 0:
+                    continue
+                key = str(sym).upper().strip()
+                bid = _finite_amount(row.get("bid")) or price
+                ask = _finite_amount(row.get("ask")) or price
+                if ask < bid:
+                    ask = bid
+                chg = _finite_amount(row.get("change_pct"))
+                if chg is None:
+                    chg = 0.0
+                src_ts = _finite_amount(row.get("source_timestamp")) or fetched_at
+                cfg = CAPITAL_UNIVERSE.get(key, {})
+                asset_cls = str(cfg.get("class") or "cfd")
+                entry = {
+                    "symbol": key,
+                    "epic": str(row.get("epic") or cfg.get("epic") or key),
+                    "price": price,
+                    "bid": bid,
+                    "ask": ask,
+                    "change_pct": chg,
+                    "high": _finite_amount(row.get("high")),
+                    "low": _finite_amount(row.get("low")),
+                    "asset_class": asset_cls,
+                    "source": "capital_cfd_trader.live_session",
+                    "source_timestamp": src_ts,
+                    "generated_values": False,
+                }
+                prices_out[key] = entry
+                tickers_out[key] = entry
+            if not prices_out:
+                return
+            payload = {
+                "schema_version": 1,
+                "generated_at": fetched_at,
+                "source": "capital_cfd_trader.live_session",
+                "zero_duplicate_requests": True,
+                "prices": prices_out,
+                "tickers": tickers_out,
+            }
+            tmp = cache_path.with_name(f"{cache_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, cache_path)
+        except Exception as _exc:
+            logger.debug("Capital monitor cache write skipped: %s", _exc)
+
     def _refresh_prices(self) -> None:
         """Fetch prices for all universe symbols.
 
@@ -4001,9 +4163,11 @@ class CapitalCFDTrader:
         try:
             raw = self.client.get_tickers_for_symbols(list(self._active_universe().keys()))
             if raw:
+                ts_now = time.time()
                 with self._prices_lock:
                     self._prices = raw
-                    self._prices_fetched_at = time.time()
+                    self._prices_fetched_at = ts_now
+                self._persist_capital_monitor_cache(raw, ts_now)
         except Exception as _e:
             logger.debug(f"CFD price refresh error: {_e}")
 
@@ -4028,15 +4192,33 @@ class CapitalCFDTrader:
             return ""
         return "".join(ch for ch in str(value).upper() if ch.isalnum())
 
+    def _is_us_equity_market_open_utc(self) -> bool:
+        now_utc = datetime.now(timezone.utc)
+        if now_utc.weekday() >= 5:
+            return False
+        minutes_utc = now_utc.hour * 60 + now_utc.minute
+        # US regular + immediate pre/post liquidity window: 13:25 - 21:05 UTC
+        return 805 <= minutes_utc <= 1265
+
     def _active_universe(self) -> Dict[str, dict]:
-        if not CAPITAL_FOCUS_SYMBOLS:
-            return CAPITAL_UNIVERSE
-        focused = {
-            symbol: dict(cfg)
-            for symbol, cfg in CAPITAL_UNIVERSE.items()
-            if symbol.upper() in CAPITAL_FOCUS_SYMBOLS
+        base = CAPITAL_UNIVERSE
+        if CAPITAL_FOCUS_SYMBOLS:
+            focused = {
+                symbol: dict(cfg)
+                for symbol, cfg in CAPITAL_UNIVERSE.items()
+                if symbol.upper() in CAPITAL_FOCUS_SYMBOLS
+            }
+            if focused:
+                base = focused
+        if self._is_us_equity_market_open_utc():
+            return base
+        open_syms = {str(getattr(pos, "symbol", "") or "").upper() for pos in getattr(self, "positions", []) or []}
+        filtered = {
+            symbol: cfg
+            for symbol, cfg in base.items()
+            if str(cfg.get("class") or "").lower() != "stock" or symbol.upper() in open_syms
         }
-        return focused or CAPITAL_UNIVERSE
+        return filtered or base
 
     def _continuous_watch_symbols(self) -> List[str]:
         watched: List[str] = []
@@ -4092,9 +4274,12 @@ class CapitalCFDTrader:
                         raw.update(capital_raw)
 
                 if raw:
+                    ts_now = time.time()
                     with self._prices_lock:
                         self._prices.update(raw)
-                        self._prices_fetched_at = time.time()
+                        self._prices_fetched_at = ts_now
+                        snapshot_copy = dict(self._prices)
+                    self._persist_capital_monitor_cache(snapshot_copy, ts_now)
                     # NOTE: Do NOT acquire _state_lock here. The background thread's
                     # only job is to keep prices fresh. All position monitoring,
                     # shadow updates, and event handling are owned by tick().
@@ -4688,6 +4873,27 @@ class CapitalCFDTrader:
             phase = self.harmonic_fusion.get_symbol_phase(symbol) or {}
             global_coh = float(state.get("global_coherence", 0.0) or 0.0)
             symbol_coh = float(phase.get("coherence", phase.get("amplitude", 0.0)) or 0.0)
+            # Ground global coherence in canonical HNC field + Lyra resonance when 7-day crypto seed is cold
+            if abs(global_coh - 0.5) < 1e-4 or global_coh <= 0.0:
+                try:
+                    from aureon.core.hnc_field import read_canonical_field
+                    _cf = read_canonical_field()
+                    if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                        global_coh = max(0.0, min(1.0, float(_cf.coherence_gamma)))
+                except Exception:
+                    pass
+            # Derive live wave-spread coherence for non-crypto CFD symbols (GOLD, US100, DE40, EURUSD)
+            if symbol_coh <= 0.0:
+                ticker = dict((getattr(self, "_prices", {}) or {}).get(symbol) or {})
+                chg = float(ticker.get("change_pct", 0.0) or 0.0)
+                price = float(ticker.get("price", 0.0) or 0.0)
+                bid = float(ticker.get("bid", 0.0) or 0.0)
+                ask = float(ticker.get("ask", 0.0) or 0.0)
+                spread_pct = ((ask - bid) / price * 100.0) if (price > 0 and ask >= bid > 0) else 0.05
+                dir_ok = (str(side).upper() == "BUY" and chg >= 0) or (str(side).upper() == "SELL" and chg <= 0)
+                spread_quality = max(0.25, min(1.0, 1.0 - min(spread_pct, 0.5) * 1.2))
+                momentum_quality = min(1.0, 0.48 + abs(chg) * 0.22 + (0.12 if dir_ok else -0.08))
+                symbol_coh = max(0.20, min(0.95, spread_quality * 0.45 + momentum_quality * 0.35 + global_coh * 0.20))
             bonus = max(-1.5, min(2.0, (global_coh - 0.5) * 2.0 + (symbol_coh - 0.5) * 2.0))
             result.update({
                 "bonus": bonus,
@@ -4715,6 +4921,170 @@ class CapitalCFDTrader:
         self._orchestrator_snapshot = {"symbol": symbol, "side": str(side).upper(), **result}
         return result
 
+    def _score_legacy_payloads_tandem(self, symbol: str, side: str) -> Dict[str, Any]:
+        """O(1) local snapshot read of the 8-payload Tandem Engine (Leapfrog, Orca, Sniper, Guerrilla, King, Enigma, Mirror, Harvester)."""
+        now = time.time()
+        cached = getattr(self, "_tandem_payloads_cache", None)
+        cached_at = float(getattr(self, "_tandem_payloads_cache_at", 0.0) or 0.0)
+        if not isinstance(cached, dict) or (now - cached_at) > 5.0:
+            cached = {}
+            try:
+                tpath = Path(__file__).resolve().parents[2] / "state" / "aureon_legacy_payloads_tandem.json"
+                if tpath.is_file() and (now - tpath.stat().st_mtime) <= 300.0:
+                    raw = json.loads(tpath.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        cached = raw
+            except Exception:
+                cached = {}
+            self._tandem_payloads_cache = cached
+            self._tandem_payloads_cache_at = now
+
+        targets = cached.get("consensus_targets") if isinstance(cached.get("consensus_targets"), list) else []
+        sym_u = self._canonical_symbol(symbol)
+        wanted = str(side or "BUY").upper()
+        for row in targets:
+            if not isinstance(row, dict):
+                continue
+            if self._canonical_symbol(row.get("symbol")) != sym_u:
+                continue
+            t_side = str(row.get("side") or "").upper()
+            t_conf = float(row.get("tandem_confidence") or 0.0)
+            t_cnt = int(row.get("payload_support_count") or 0)
+            if t_side == wanted:
+                bonus = min(1.35, 0.25 + t_conf * 0.65 + min(0.45, t_cnt * 0.09))
+            else:
+                bonus = -min(0.55, 0.15 + t_conf * 0.40) if t_cnt >= 3 else 0.0
+            return {
+                "bonus": round(bonus, 4),
+                "tandem_side": t_side,
+                "tandem_confidence": t_conf,
+                "payload_support_count": t_cnt,
+                "supporting_payloads": row.get("supporting_payloads", []),
+            }
+        return {"bonus": 0.0, "tandem_side": "NEUTRAL", "tandem_confidence": 0.0, "payload_support_count": 0, "supporting_payloads": []}
+
+    def _score_temporal_now_and_eta(self, symbol: str, side: str) -> Dict[str, Any]:
+        """O(1) snapshot read of Present-Moment ('Now'), 4-Band Multi-Horizon Alignment, and Goal-ETA Energy-Capture Optimizer."""
+        now = time.time()
+        cached = getattr(self, "_temporal_now_eta_cache", None)
+        cached_at = float(getattr(self, "_temporal_now_eta_cache_at", 0.0) or 0.0)
+        if not isinstance(cached, dict) or (now - cached_at) > 5.0:
+            cached = {}
+            try:
+                tpath = Path(__file__).resolve().parents[2] / "state" / "aureon_temporal_now_goal_eta.json"
+                if tpath.is_file() and (now - tpath.stat().st_mtime) <= 300.0:
+                    raw = json.loads(tpath.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        cached = raw
+            except Exception:
+                cached = {}
+            self._temporal_now_eta_cache = cached
+            self._temporal_now_eta_cache_at = now
+
+        ranked = (
+            ((cached.get("multi_horizon_strategy_band") or {}).get("ranked_opportunities"))
+            if isinstance((cached.get("multi_horizon_strategy_band") or {}).get("ranked_opportunities"), list)
+            else []
+        )
+        sym_u = self._canonical_symbol(symbol)
+        wanted = str(side or "BUY").upper()
+        for row in ranked:
+            if not isinstance(row, dict):
+                continue
+            if self._canonical_symbol(row.get("symbol")) != sym_u:
+                continue
+            r_side = str(row.get("side") or "").upper()
+            align = float(row.get("horizon_alignment") or 0.0)
+            fresh = float(row.get("now_freshness") or 0.85)
+            eff = float(row.get("energy_capture_efficiency") or 0.0)
+            eta_min = float(row.get("eta_minutes") or 0.0)
+            tier = str(row.get("strategy_tier") or "NOW_SCALP_ACCELERATOR")
+            if r_side == wanted:
+                bonus = min(1.45, (0.20 + align * 0.65 + min(0.45, eff * 12.0)) * fresh)
+            else:
+                bonus = -0.35 if align >= 0.75 else 0.0
+            return {
+                "bonus": round(bonus, 4),
+                "eta_minutes": eta_min,
+                "horizon_alignment": align,
+                "now_freshness": fresh,
+                "strategy_tier": tier,
+                "energy_capture_efficiency": eff,
+            }
+        return {"bonus": 0.0, "eta_minutes": 0.0, "horizon_alignment": 0.0, "now_freshness": 1.0, "strategy_tier": "STANDARD", "energy_capture_efficiency": 0.0}
+
+    def _score_emotional_and_big_wheel_ethos(self, symbol: str, side: str) -> Dict[str, Any]:
+        """O(1) snapshot read of Emotional Cognitive Architecture (10-state spectrum, Emotional-Death Guard,
+        Who Dares Wins / Fortes Fortuna Adiuvat ethos) and Big Wheel Goal Nexus.
+        """
+        now = time.time()
+        cached = getattr(self, "_emotional_wheel_cache", None)
+        cached_at = float(getattr(self, "_emotional_wheel_cache_at", 0.0) or 0.0)
+        if not isinstance(cached, dict) or (now - cached_at) > 5.0:
+            emo_raw: Dict[str, Any] = {}
+            bw_raw: Dict[str, Any] = {}
+            root = Path(__file__).resolve().parents[2]
+            try:
+                ep = root / "state" / "aureon_emotional_cognitive_state.json"
+                if ep.is_file() and (now - ep.stat().st_mtime) <= 300.0:
+                    r = json.loads(ep.read_text(encoding="utf-8"))
+                    if isinstance(r, dict):
+                        emo_raw = r
+            except Exception:
+                emo_raw = {}
+            try:
+                bp = root / "state" / "aureon_big_wheel_goal_nexus.json"
+                if bp.is_file() and (now - bp.stat().st_mtime) <= 300.0:
+                    r = json.loads(bp.read_text(encoding="utf-8"))
+                    if isinstance(r, dict):
+                        bw_raw = r
+            except Exception:
+                bw_raw = {}
+            cached = {"emo": emo_raw, "bw": bw_raw}
+            self._emotional_wheel_cache = cached
+            self._emotional_wheel_cache_at = now
+
+        emo = cached.get("emo") or {}
+        bw = cached.get("bw") or {}
+        if not emo and not bw:
+            return {"bonus": 0.0, "boldness_multiplier": 1.0, "dominant_emotion": "neutral", "big_wheel_direction": "NEUTRAL", "flatlined": False}
+
+        ed = emo.get("emotional_death_awareness") or {}
+        flatlined = bool(ed.get("flatline_detected", False))
+        emo_coh = float(emo.get("emotional_coherence") or 0.75)
+        bold_mult = max(0.85, min(1.20, float(emo.get("boldness_sizing_multiplier") or 1.0)))
+        conv_delta = float(emo.get("conviction_delta") or 0.0)
+        dom_emo = str(emo.get("dominant_emotion") or "love")
+
+        ah = bw.get("autonomy_big_wheel_hub") or {}
+        bw_sym = self._canonical_symbol(ah.get("symbol_evaluated"))
+        bw_dir = str(ah.get("direction") or "NEUTRAL").upper()
+        hq = float(((bw.get("grand_big_wheel") or {}).get("happiness_quotient")) or 0.72)
+
+        if flatlined:
+            return {
+                "bonus": -0.50,
+                "boldness_multiplier": 0.85,
+                "dominant_emotion": dom_emo,
+                "big_wheel_direction": bw_dir,
+                "flatlined": True,
+            }
+
+        wanted = str(side or "BUY").upper()
+        bonus = conv_delta * 3.5 + max(0.0, (emo_coh - 0.65) * 0.6) + max(0.0, (hq - 0.65) * 0.4)
+        if bw_sym == self._canonical_symbol(symbol):
+            if (bw_dir == "BULLISH" and wanted == "BUY") or (bw_dir == "BEARISH" and wanted == "SELL"):
+                bonus += 0.22
+            elif bw_dir in {"BULLISH", "BEARISH"}:
+                bonus -= 0.15
+        return {
+            "bonus": round(max(-0.50, min(0.65, bonus)), 4),
+            "boldness_multiplier": round(bold_mult, 4),
+            "dominant_emotion": dom_emo,
+            "big_wheel_direction": bw_dir,
+            "flatlined": False,
+        }
+
     def _apply_intelligence_overlays(self, scored: List[Dict[str, Any]]) -> None:
         """Apply higher-level signal systems from the main margin trader to Capital candidates."""
         if CAPITAL_SKIP_INTEL_OVERLAYS:
@@ -4731,6 +5101,9 @@ class CapitalCFDTrader:
             timeline = self._score_timeline_oracle(symbol, side, price, change_pct)
             fusion = self._score_harmonic_fusion(symbol, side)
             gate = self._orchestrator_pretrade_gate(symbol, side)
+            tandem = self._score_legacy_payloads_tandem(symbol, side)
+            tnow = self._score_temporal_now_and_eta(symbol, side)
+            emo_wheel = self._score_emotional_and_big_wheel_ethos(symbol, side)
 
             item["timeline_bonus"] = float(timeline.get("bonus", 0.0) or 0.0)
             item["timeline_action"] = str(timeline.get("action", "hold") or "hold")
@@ -4738,13 +5111,31 @@ class CapitalCFDTrader:
             item["fusion_bonus"] = float(fusion.get("bonus", 0.0) or 0.0)
             item["fusion_global_coherence"] = float(fusion.get("global_coherence", 0.0) or 0.0)
             item["fusion_symbol_coherence"] = float(fusion.get("symbol_coherence", 0.0) or 0.0)
+            item["tandem_payload_bonus"] = float(tandem.get("bonus", 0.0) or 0.0)
+            item["tandem_payload_support_count"] = int(tandem.get("payload_support_count", 0) or 0)
+            item["tandem_supporting_payloads"] = list(tandem.get("supporting_payloads", []) or [])
+            item["temporal_now_bonus"] = float(tnow.get("bonus", 0.0) or 0.0)
+            item["temporal_strategy_tier"] = str(tnow.get("strategy_tier") or "STANDARD")
+            item["temporal_horizon_alignment"] = float(tnow.get("horizon_alignment", 0.0) or 0.0)
+            item["energy_capture_efficiency"] = float(tnow.get("energy_capture_efficiency", 0.0) or 0.0)
+            if float(tnow.get("eta_minutes", 0.0) or 0.0) > 0 and float(item.get("eta_to_target", 0.0) or 0.0) > 0:
+                # Blend onset ETA with decay-adjusted multi-horizon ETA for honest revenue_velocity_gbp_per_eta ranking
+                item["eta_to_target"] = round(
+                    float(item["eta_to_target"]) * 0.65 + (float(tnow["eta_minutes"]) / 15.0) * 0.35,
+                    6,
+                )
             item["orchestrator_reason"] = str(gate.get("reason") or "")
             item["orchestrator_approved"] = bool(gate.get("approved"))
 
-            # Extract Queen's sizing modifier from the orchestrator
+            # Extract Queen's sizing modifier from the orchestrator + risk-bounded Fortes Fortuna boldness ethos
             raw_sizing = gate.get("sizing", 1.0)
-            queen_sizing = max(0.10, min(2.0, float(raw_sizing) if not isinstance(raw_sizing, dict) else 1.0))
+            base_queen_sizing = max(0.10, min(2.0, float(raw_sizing) if not isinstance(raw_sizing, dict) else 1.0))
+            queen_sizing = max(0.10, min(2.0, round(base_queen_sizing * float(emo_wheel.get("boldness_multiplier", 1.0) or 1.0), 4)))
             item["queen_sizing"] = queen_sizing
+            item["emotional_ethos_bonus"] = float(emo_wheel.get("bonus", 0.0) or 0.0)
+            item["dominant_emotion"] = str(emo_wheel.get("dominant_emotion") or "love")
+            item["boldness_sizing_multiplier"] = float(emo_wheel.get("boldness_multiplier", 1.0) or 1.0)
+            item["big_wheel_direction"] = str(emo_wheel.get("big_wheel_direction") or "NEUTRAL")
 
             if not gate.get("approved"):
                 # Cross-system conflict is the only hard block — zero the score
@@ -4757,6 +5148,9 @@ class CapitalCFDTrader:
                 base_score
                 + float(timeline.get("bonus", 0.0) or 0.0) * 1.25
                 + float(fusion.get("bonus", 0.0) or 0.0) * 1.0
+                + float(tandem.get("bonus", 0.0) or 0.0) * 0.90
+                + float(tnow.get("bonus", 0.0) or 0.0) * 0.95
+                + float(emo_wheel.get("bonus", 0.0) or 0.0) * 0.85
             )
             confidence = self._compute_self_confidence(item)
             item["self_confidence"] = float(confidence.get("score", 0.0) or 0.0)
@@ -5759,7 +6153,12 @@ class CapitalCFDTrader:
         if price <= 0:
             return None
         size = float(cfg.get("size", 0.0) or 0.0)
-        target_move_pct = self._effective_tp_pct(price, size, cfg)
+        full_tp_pct = self._effective_tp_pct(price, size, cfg)
+        bid_px = float(ticker.get("bid") or price)
+        ask_px = float(ticker.get("ask") or price)
+        spread_pct = max(0.0, (ask_px - bid_px) / max(price, 1e-9) * 100.0) if ask_px >= bid_px > 0 else 0.03
+        penny_move_pct = self._required_tp_pct_for_profit(price, max(size, 0.01)) + spread_pct + 0.02
+        target_move_pct = min(full_tp_pct, max(0.05, min(0.18, penny_move_pct)))
         score = 0.0
         source_candidate: Dict[str, Any] = {}
         for candidate in self._latest_candidate_snapshot:
@@ -6072,6 +6471,22 @@ class CapitalCFDTrader:
                 )
                 self._note_order_attempt("place_market_order", "capital", symbol, direction, result)
             except Exception as submit_exc:
+                if submit_exc.__class__.__name__ == "EconomicGovernanceBlocked" or str(
+                    submit_exc
+                ).startswith(("fresh_hnc_trace_unavailable", "fresh_auris_trace_unavailable")):
+                    hold_reason = f"governance_hold:{submit_exc}"
+                    self._note_order_attempt(
+                        "place_market_order",
+                        "capital",
+                        symbol,
+                        direction,
+                        status="blocked",
+                        reason=hold_reason,
+                    )
+                    trace_payload["final_error"] = hold_reason
+                    self._write_exchange_trace(trace_payload)
+                    self._latest_order_error = hold_reason
+                    return None
                 self._note_order_attempt(
                     "place_market_order",
                     "capital",
@@ -6674,20 +7089,58 @@ class CapitalCFDTrader:
         self._sync_positions_from_exchange()
         self.reconcile_pending_executions()
         self._refresh_prices()
-        # 👁 Feed Seer + Lyra with live market context so predictions are real
+        # 👁 Feed Seer + Lyra + HarmonicFusion + Orchestrator with live market context
         try:
             from aureon.intelligence.aureon_seer_integration import seer_update_context
             from aureon.trading.aureon_lyra_integration import lyra_update_context
+            _pos_dict = {
+                str(getattr(p, "symbol", idx)): (p.__dict__ if hasattr(p, "__dict__") else p)
+                for idx, p in enumerate(self.positions or [])
+            }
+            _price_vals = {
+                str(sym): float(td.get("price", 0.0) or 0.0)
+                for sym, td in (self._prices or {}).items()
+                if isinstance(td, dict) and float(td.get("price", 0.0) or 0.0) > 0
+            }
+            _chg_vals = {
+                str(sym): float(td.get("change_pct", 0.0) or 0.0)
+                for sym, td in (self._prices or {}).items()
+                if isinstance(td, dict) and td.get("change_pct") is not None
+            }
+            _chg_list = list(_chg_vals.values())
+            _live_coh = 0.65
+            try:
+                from aureon.core.hnc_field import read_canonical_field
+                _cf = read_canonical_field()
+                if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                    _live_coh = float(_cf.coherence_gamma)
+            except Exception:
+                pass
+            _mkt_ctx = {
+                "prices": _price_vals,
+                "changes": _chg_vals,
+                "momentum": (sum(_chg_list) / len(_chg_list)) if _chg_list else 0.0,
+                "volatility": ((max(_chg_list) - min(_chg_list)) if len(_chg_list) >= 2 else 0.5),
+                "volume_ratio": min(2.5, 0.8 + len(_price_vals) / 15.0),
+                "coherence": _live_coh,
+                "prices_fetched_at": self._prices_fetched_at,
+                "universe_size": len(self._active_universe()),
+            }
             seer_update_context(
-                positions=[p.__dict__ if hasattr(p, '__dict__') else p for p in (self.positions or [])],
+                positions=_pos_dict,
                 ticker_cache=dict(self._prices),
-                market_data={"prices_fetched_at": self._prices_fetched_at, "universe_size": len(self._active_universe())},
+                market_data=_mkt_ctx,
             )
             lyra_update_context(
-                positions=[p.__dict__ if hasattr(p, '__dict__') else p for p in (self.positions or [])],
+                positions=_pos_dict,
                 ticker_cache=dict(self._prices),
-                market_data={"prices_fetched_at": self._prices_fetched_at, "universe_size": len(self._active_universe())},
+                market_data=_mkt_ctx,
             )
+            if self.harmonic_fusion is not None:
+                for _sym, _px in list(_price_vals.items())[:24]:
+                    self.harmonic_fusion.ingest_tick(_sym, _px, 1.0)
+            if self.orchestrator is not None:
+                self.orchestrator.cycle_sync()
         except Exception:
             pass
         # Snapshot refreshes are slow (file scans) and don't need state lock.

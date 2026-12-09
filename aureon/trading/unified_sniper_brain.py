@@ -67,110 +67,186 @@ load_trained_model()
 # =============================================================================
 
 class TrainedSniperParams:
-    """Parameters from 1 million trade training - PROVEN 100% WIN RATE"""
+    """Parameters from 1 million trade training - calibrated per venue for fee-cleared penny kills."""
     
-    # Default values (will be overridden by trained model)
-    POSITION_SIZE = 10.0
-    COMBINED_RATE = 0.007  # 0.70% (fee + slippage + spread)
-    REQUIRED_R = 0.015162532490778702  # Required price move
+    # Micro-capital calibrated defaults ($4.00 / £2.60 micro-lot scale, +$0.01 / +£0.01 net floor)
+    POSITION_SIZE = float(os.getenv("AUREON_SNIPER_POSITION_SIZE_USD", "4.0"))
+    COMBINED_RATE = 0.007  # 0.70% (Kraken crypto fee + slippage + spread baseline)
+    VENUE_COMBINED_RATES = {
+        "capital": 0.00075,  # 0.075% 0%-commission Spreadbet CFD spread + slippage
+        "alpaca": 0.00120,   # 0.12% US Equities spread + SEC/TAF
+        "binance": 0.00320,  # 0.32% Spot roundtrip + spread
+        "kraken": 0.00700,   # 0.70% Kraken roundtrip + spread
+    }
+    REQUIRED_R = 0.015162532490778702  # Crypto default required price move
     WIN_GTE = 0.15162532490778702  # Gross P&L threshold
-    TARGET_NET = 0.0001  # Global epsilon profit policy: accept any net-positive edge after costs.
+    TARGET_NET = float(os.getenv("AUREON_PENNY_MIN_NET_USD", "0.01"))
     AVG_HOLD_BARS = 40.945536  # Average hold time in bars
     
     @classmethod
     def load_from_model(cls):
-        """Load parameters from trained model."""
+        """Load parameters from trained model while preserving micro-capital sizing override."""
         if TRAINED_MODEL and 'parameters' in TRAINED_MODEL:
             params = TRAINED_MODEL['parameters']
-            cls.POSITION_SIZE = params.get('position_size', cls.POSITION_SIZE)
+            if "AUREON_SNIPER_POSITION_SIZE_USD" not in os.environ:
+                cls.POSITION_SIZE = min(4.0, float(params.get('position_size', cls.POSITION_SIZE) or 4.0))
             cls.COMBINED_RATE = params.get('combined_rate', cls.COMBINED_RATE)
             cls.REQUIRED_R = params.get('required_r', cls.REQUIRED_R)
             cls.WIN_GTE = params.get('win_gte', cls.WIN_GTE)
-            cls.TARGET_NET = params.get('target_net', cls.TARGET_NET)
+            cls.TARGET_NET = max(0.01, float(params.get('target_net', cls.TARGET_NET) or 0.01))
             if 'avg_hold_bars' in TRAINED_MODEL:
                 cls.AVG_HOLD_BARS = TRAINED_MODEL['avg_hold_bars']
-            logger.info(f"🎯 Sniper params loaded: r={cls.REQUIRED_R*100:.4f}%, win_gte=${cls.WIN_GTE:.6f}")
+            logger.info(f"🎯 Sniper params loaded: size=${cls.POSITION_SIZE:.2f}, target_net=${cls.TARGET_NET:.2f}")
     
     @classmethod
-    def get_win_threshold(cls, position_size: float = None) -> float:
-        """Get win threshold for any position size."""
-        size = position_size or cls.POSITION_SIZE
-        # Scale threshold based on position size
-        return size * cls.REQUIRED_R
+    def get_win_threshold(cls, position_size: float = None, exchange: Optional[str] = None) -> float:
+        """Get venue-aware fee-cleared net-penny win threshold for any position size."""
+        size = float(position_size or cls.POSITION_SIZE or 4.0)
+        ex = str(exchange or "").strip().lower()
+        if ex in cls.VENUE_COMBINED_RATES:
+            return round(size * cls.VENUE_COMBINED_RATES[ex] + max(0.01, cls.TARGET_NET), 6)
+        return max(round(size * cls.COMBINED_RATE + 0.01, 6), size * cls.REQUIRED_R)
     
     @classmethod
-    def is_confirmed_kill(cls, gross_pnl: float, position_size: float = None) -> bool:
-        """Check if this is a confirmed kill (guaranteed net profit)."""
-        threshold = cls.get_win_threshold(position_size)
+    def is_confirmed_kill(cls, gross_pnl: float, position_size: float = None, exchange: Optional[str] = None) -> bool:
+        """Check if this is a confirmed kill (guaranteed net profit >= $0.01 / £0.01 after real venue costs)."""
+        threshold = cls.get_win_threshold(position_size, exchange=exchange)
         return gross_pnl >= threshold
 
 # Load params from model
 TrainedSniperParams.load_from_model()
 
 # =============================================================================
-# IMPORT ALL THE WEAPONS
+# IMPORT ALL THE WEAPONS (LAZY-LOADED TO PREVENT CIRCULAR IMPORTS)
 # =============================================================================
 
-# 🎯 Sniper Mode
-try:
-    from aureon.scanners.ira_sniper_mode import (
-        SNIPER_CONFIG, 
-        check_sniper_exit, 
-        celebrate_sniper_kill,
-        get_sniper_config
+SNIPER_AVAILABLE = False
+SNIPER_CONFIG = {}
+check_sniper_exit = None
+celebrate_sniper_kill = None
+get_sniper_config = None
+
+PENNY_AVAILABLE = False
+_penny_engine = None
+check_penny_exit = None
+get_penny_engine = None
+PennyProfitEngine = None
+
+QUANTUM_AVAILABLE = False
+generate_quantum_signal = None
+calculate_penny_threshold = None
+detect_market_phase = None
+MarketPhase = None
+TimeframeSignal = None
+
+WISDOM_AVAILABLE = False
+WisdomCognitionEngine = None
+
+BHOYS_AVAILABLE = False
+get_victory_quote = None
+get_patience_wisdom = None
+get_resilience_message = None
+get_contextual_wisdom = None
+
+PROBABILITY_AVAILABLE = False
+ProbabilityNexus = None
+
+_WEAPONS_INITIALIZED = False
+
+
+def _ensure_weapons_loaded() -> None:
+    """Lazy-load subsystem integrations after UnifiedSniperBrain is defined."""
+    global _WEAPONS_INITIALIZED
+    global SNIPER_AVAILABLE, SNIPER_CONFIG, check_sniper_exit, celebrate_sniper_kill, get_sniper_config
+    global PENNY_AVAILABLE, _penny_engine, check_penny_exit, get_penny_engine, PennyProfitEngine
+    global QUANTUM_AVAILABLE, generate_quantum_signal, calculate_penny_threshold, detect_market_phase, MarketPhase, TimeframeSignal
+    global WISDOM_AVAILABLE, WisdomCognitionEngine
+    global BHOYS_AVAILABLE, get_victory_quote, get_patience_wisdom, get_resilience_message, get_contextual_wisdom
+    global PROBABILITY_AVAILABLE, ProbabilityNexus
+
+    if _WEAPONS_INITIALIZED:
+        return
+
+    try:
+        from aureon.scanners.ira_sniper_mode import (
+            SNIPER_CONFIG as _SC,
+            check_sniper_exit as _cse,
+            celebrate_sniper_kill as _csk,
+            get_sniper_config as _gsc,
+        )
+        SNIPER_CONFIG = _SC
+        check_sniper_exit = _cse
+        celebrate_sniper_kill = _csk
+        get_sniper_config = _gsc
+        SNIPER_AVAILABLE = True
+    except ImportError:
+        SNIPER_AVAILABLE = False
+        SNIPER_CONFIG = {}
+
+    try:
+        from aureon.trading.penny_profit_engine import (
+            check_penny_exit as _cpe,
+            get_penny_engine as _gpe,
+            PennyProfitEngine as _PPE,
+        )
+        check_penny_exit = _cpe
+        get_penny_engine = _gpe
+        PennyProfitEngine = _PPE
+        PENNY_AVAILABLE = True
+        _penny_engine = get_penny_engine()
+    except ImportError:
+        PENNY_AVAILABLE = False
+        _penny_engine = None
+
+    try:
+        from aureon.strategies.quantum_signals import (
+            generate_quantum_signal as _gqs,
+            calculate_penny_threshold as _cpt,
+            detect_market_phase as _dmp,
+            MarketPhase as _MP,
+            TimeframeSignal as _TFS,
+        )
+        generate_quantum_signal = _gqs
+        calculate_penny_threshold = _cpt
+        detect_market_phase = _dmp
+        MarketPhase = _MP
+        TimeframeSignal = _TFS
+        QUANTUM_AVAILABLE = True
+    except ImportError:
+        QUANTUM_AVAILABLE = False
+
+    try:
+        from aureon.utils.aureon_miner_brain import WisdomCognitionEngine as _WCE
+        WisdomCognitionEngine = _WCE
+        WISDOM_AVAILABLE = True
+    except ImportError:
+        WISDOM_AVAILABLE = False
+
+    try:
+        from aureon.wisdom.bhoys_wisdom import (
+            get_victory_quote as _gvq,
+            get_patience_wisdom as _gpw,
+            get_resilience_message as _grm,
+            get_contextual_wisdom as _gcw,
+        )
+        get_victory_quote = _gvq
+        get_patience_wisdom = _gpw
+        get_resilience_message = _grm
+        get_contextual_wisdom = _gcw
+        BHOYS_AVAILABLE = True
+    except ImportError:
+        BHOYS_AVAILABLE = False
+
+    try:
+        from aureon.bridges.aureon_probability_nexus import ProbabilityNexus as _PN
+        ProbabilityNexus = _PN
+        PROBABILITY_AVAILABLE = True
+    except ImportError:
+        PROBABILITY_AVAILABLE = False
+
+    _WEAPONS_INITIALIZED = bool(
+        SNIPER_AVAILABLE and PENNY_AVAILABLE and QUANTUM_AVAILABLE and PROBABILITY_AVAILABLE
     )
-    SNIPER_AVAILABLE = True
-except ImportError:
-    SNIPER_AVAILABLE = False
-    SNIPER_CONFIG = {}
-
-# 💰 Penny Profit Engine
-try:
-    from aureon.trading.penny_profit_engine import check_penny_exit, get_penny_engine, PennyProfitEngine
-    PENNY_AVAILABLE = True
-    _penny_engine = get_penny_engine()
-except ImportError:
-    PENNY_AVAILABLE = False
-    _penny_engine = None
-
-# 🦆 Quantum Signals
-try:
-    from aureon.strategies.quantum_signals import (
-        generate_quantum_signal,
-        calculate_penny_threshold,
-        detect_market_phase,
-        MarketPhase,
-        TimeframeSignal
-    )
-    QUANTUM_AVAILABLE = True
-except ImportError:
-    QUANTUM_AVAILABLE = False
-
-# 🧠 Wisdom Engine
-try:
-    from aureon.utils.aureon_miner_brain import WisdomCognitionEngine
-    WISDOM_AVAILABLE = True
-except ImportError:
-    WISDOM_AVAILABLE = False
-
-# 🇮🇪 Bhoy's Wisdom
-try:
-    from aureon.wisdom.bhoys_wisdom import (
-        get_victory_quote,
-        get_patience_wisdom,
-        get_resilience_message,
-        get_contextual_wisdom
-    )
-    BHOYS_AVAILABLE = True
-except ImportError:
-    BHOYS_AVAILABLE = False
-
-# 🔮 Probability Nexus
-try:
-    from aureon.bridges.aureon_probability_nexus import ProbabilityNexus
-    PROBABILITY_AVAILABLE = True
-except ImportError:
-    PROBABILITY_AVAILABLE = False
 
 
 # =============================================================================
@@ -232,6 +308,7 @@ class UnifiedSniperBrain:
     """
     
     def __init__(self, exchange: str = 'kraken', position_size: float = 10.0):
+        _ensure_weapons_loaded()
         self.exchange = exchange.lower()
         self.position_size = position_size
         self.kills_today = 0
@@ -383,6 +460,38 @@ class UnifiedSniperBrain:
                 pass
         
         # =================================================================
+        # 4.5 HNC + SEER + LYRA + QUADRUMVIRATE COGNITIVE OVERLAY
+        # =================================================================
+        cog_boost = 0.5
+        try:
+            root = Path(__file__).resolve().parents[2]
+            seer_p = root / "state" / "seer_vision_snapshot.json"
+            lyra_p = root / "state" / "lyra_resonance_snapshot.json"
+            quad_p = root / "state" / "quadrumvirate_consensus_snapshot.json"
+            scores = []
+            if seer_p.is_file() and (time.time() - seer_p.stat().st_mtime) <= 300:
+                sv = json.loads(seer_p.read_text(encoding="utf-8"))
+                scores.append(float(sv.get("unified_score") or 0.5))
+            if lyra_p.is_file() and (time.time() - lyra_p.stat().st_mtime) <= 300:
+                lr = json.loads(lyra_p.read_text(encoding="utf-8"))
+                scores.append(float(lr.get("unified_score") or 0.5))
+            if quad_p.is_file() and (time.time() - quad_p.stat().st_mtime) <= 300:
+                qd = json.loads(quad_p.read_text(encoding="utf-8"))
+                scores.append(float(qd.get("alignment_score") or 0.5))
+                if phase == "UNKNOWN" and qd.get("consensus_action"):
+                    q_act = str(qd.get("consensus_action")).upper()
+                    if "BUY" in q_act:
+                        phase = "BULLISH"
+                    elif "SELL" in q_act:
+                        phase = "BEARISH"
+            if scores:
+                cog_boost = sum(scores) / len(scores)
+                wisdom_score = wisdom_score * 0.5 + cog_boost * 0.5
+                reasoning_parts.append(f"Cognition: {cog_boost:.2f}")
+        except Exception:
+            pass
+
+        # =================================================================
         # 5. COMBINE SIGNALS - The unified decision
         # =================================================================
         
@@ -443,25 +552,22 @@ class UnifiedSniperBrain:
         now = datetime.now()
         gross_pnl = current_value - entry_value
         
-        # 🏆 Use TRAINED parameters first
-        penny_threshold = self.trained_params.get_win_threshold(entry_value)
+        # 🏆 Use venue-calibrated TRAINED parameters first
+        penny_threshold = self.trained_params.get_win_threshold(entry_value, exchange=self.exchange)
         
         # Fallback to penny engine if available
         if PENNY_AVAILABLE and _penny_engine:
             try:
                 thresh = _penny_engine.get_threshold(self.exchange, entry_value)
-                # Use the more conservative (higher) threshold
                 penny_threshold = max(penny_threshold, thresh.win_gte)
-            except:
+            except Exception:
                 pass
         
         # 🎯 ZERO LOSS MODE - ONLY EXIT ON CONFIRMED PROFIT
-        # PROVEN ON 1 MILLION TRADES
         is_win = False
         action = 'HOLD'
         
-        # The ONLY exit: confirmed net profit (using trained threshold)
-        if self.trained_params.is_confirmed_kill(gross_pnl, entry_value):
+        if self.trained_params.is_confirmed_kill(gross_pnl, entry_value, exchange=self.exchange):
             action = 'EXIT_WIN'
             is_win = True
             reasoning = f"🇮🇪🎯 CONFIRMED KILL! ${gross_pnl:.4f} >= ${penny_threshold:.4f} (TRAINED)"

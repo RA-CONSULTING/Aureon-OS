@@ -933,7 +933,15 @@ class TimelineOracle:
         Get confidence scores for each exchange for this symbol.
         """
         confidences = {}
-        
+        sym_up = str(symbol or "").upper().replace("/", "")
+        capital_cfd_symbols = {
+            "GOLD", "SILVER", "OIL_CRUDE", "NATURALGAS", "XAUUSD", "XAGUSD",
+            "US100", "USTECH", "US30", "US500", "UK100", "DE40",
+            "EURUSD", "GBPUSD", "USDJPY", "AUDUSD",
+        }
+        if sym_up in capital_cfd_symbols:
+            return {"capital": 0.94}
+
         # Kraken
         if self.kraken:
             try:
@@ -1269,6 +1277,72 @@ class TimelineOracle:
                     branch.quantum_vision['ultimate'] = prediction.get('confidence', 0.5) if isinstance(prediction, dict) else 0.5
             except Exception as e:
                 logger.debug(f"Ultimate intel error: {e}")
+
+        # 🔮 Seer + Lyra + Canonical HNC Field directional quantum alignment
+        try:
+            _hnc_gamma = 0.5
+            try:
+                from aureon.core.hnc_field import read_canonical_field
+                _cf = read_canonical_field()
+                if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                    _hnc_gamma = max(0.0, min(1.0, float(_cf.coherence_gamma)))
+            except Exception:
+                pass
+            _seer_score = 0.5
+            _seer_action = "HOLD"
+            try:
+                from aureon.intelligence.aureon_seer_integration import seer_get_vision
+                _sv = seer_get_vision() or {}
+                _seer_score = float(_sv.get("unified_score", 0.5) or 0.5)
+                _seer_action = str(_sv.get("action", "HOLD") or "HOLD").upper()
+            except Exception:
+                pass
+            _lyra_score = 0.5
+            _lyra_action = "HOLD"
+            try:
+                from aureon.trading.aureon_lyra_integration import lyra_get_resonance
+                _lr = lyra_get_resonance() or {}
+                _lyra_score = float(_lr.get("unified_score", 0.5) or 0.5)
+                _lyra_action = str(_lr.get("action", "HOLD") or "HOLD").upper()
+            except Exception:
+                pass
+
+            _chg = float(change_pct or 0.0)
+            _dir_mag = min(0.32, abs(_chg) * 0.18)
+            _pillar_coh = (_hnc_gamma * 0.40) + (_seer_score * 0.35) + (_lyra_score * 0.25)
+
+            if branch.action == TimelineAction.BUY:
+                _align = 0.52 + (_dir_mag if _chg > 0.03 else (-_dir_mag * 0.6 if _chg < -0.05 else 0.0))
+                if "BUY" in _seer_action:
+                    _align += 0.08
+                if "BUY" in _lyra_action:
+                    _align += 0.06
+                _align = max(0.20, min(0.95, _align * 0.65 + _pillar_coh * 0.35))
+            elif branch.action == TimelineAction.SELL:
+                _align = 0.52 + (_dir_mag if _chg < -0.03 else (-_dir_mag * 0.6 if _chg > 0.05 else 0.0))
+                if "SELL" in _seer_action or "DEFEND" in _seer_action:
+                    _align += 0.08
+                if "SELL" in _lyra_action or "DEFEND" in _lyra_action:
+                    _align += 0.06
+                _align = max(0.20, min(0.95, _align * 0.65 + _pillar_coh * 0.35))
+            elif branch.action == TimelineAction.HOLD:
+                _align = 0.56 if abs(_chg) <= 0.05 else max(0.35, 0.52 - _dir_mag * 0.5)
+            else:
+                _align = 0.38
+
+            if abs(branch.harmonic_alignment - 0.5) < 1e-4:
+                branch.harmonic_alignment = _align
+            else:
+                branch.harmonic_alignment = branch.harmonic_alignment * 0.6 + _align * 0.4
+            if abs(branch.miner_speculation - 0.5) < 1e-4:
+                branch.miner_speculation = _align
+            if abs(branch.multiverse_vote - 0.5) < 1e-4:
+                branch.multiverse_vote = max(0.25, min(0.92, (_align * 0.7 + _pillar_coh * 0.3)))
+            branch.quantum_vision["seer_score"] = round(_seer_score, 4)
+            branch.quantum_vision["lyra_score"] = round(_lyra_score, 4)
+            branch.quantum_vision["hnc_gamma"] = round(_hnc_gamma, 4)
+        except Exception as e:
+            logger.debug(f"Seer/Lyra quantum vision enrichment skipped: {e}")
     
     def _calculate_branch_confidence(self, branch: TimelineBranch) -> float:
         """
@@ -1336,7 +1410,7 @@ class TimelineOracle:
         # Publish to thought bus
         if self.thought_bus:
             try:
-                self.thought_bus.publish('timeline.selected', {
+                _payload = {
                     'branch_id': best_branch.branch_id,
                     'symbol': symbol,
                     'action': best_branch.action.value,
@@ -1345,7 +1419,11 @@ class TimelineOracle:
                     'multiverse_vote': best_branch.multiverse_vote,
                     'target_time': best_branch.target_time,
                     'timestamp': time.time()
-                })
+                }
+                if THOUGHT_BUS_AVAILABLE and Thought is not None:
+                    self.thought_bus.publish(Thought(source='TIMELINE_ORACLE', topic='timeline.selected', payload=_payload))
+                else:
+                    self.thought_bus.publish('timeline.selected', _payload)
             except Exception:
                 pass
         
@@ -1468,20 +1546,20 @@ class TimelineOracle:
         try:
             # 1. ThoughtBus
             if self.thought_bus:
-                # ThoughtBus expects a topic + payload (or a Thought dataclass). Keep this
-                # compatible with the core ThoughtBus implementation in aureon.core.
-                self.thought_bus.publish(
-                    "timeline.prediction",
-                    {
-                        "symbol": branch.symbol,
-                        "action": branch.action.value,
-                        "confidence": branch.branch_confidence,
-                        "branch_id": branch.branch_id,
-                        "entry": branch.entry_price,
-                        "target_time": branch.target_time,
-                    },
-                    source="TIMELINE_ORACLE",
-                )
+                _payload = {
+                    "symbol": branch.symbol,
+                    "action": branch.action.value,
+                    "confidence": branch.branch_confidence,
+                    "branch_id": branch.branch_id,
+                    "entry": branch.entry_price,
+                    "target_time": branch.target_time,
+                }
+                if THOUGHT_BUS_AVAILABLE and Thought is not None:
+                    self.thought_bus.publish(
+                        Thought(source="TIMELINE_ORACLE", topic="timeline.prediction", payload=_payload)
+                    )
+                else:
+                    self.thought_bus.publish("timeline.prediction", _payload, source="TIMELINE_ORACLE")
 
             # 2. ChirpBus
             if self.chirp_bus:
@@ -1498,11 +1576,12 @@ class TimelineOracle:
         try:
             # 1. ThoughtBus
             if self.thought_bus:
-                self.thought_bus.publish(
-                    "timeline.validation",
-                    asdict(validation),
-                    source="TIMELINE_ORACLE",
-                )
+                if THOUGHT_BUS_AVAILABLE and Thought is not None:
+                    self.thought_bus.publish(
+                        Thought(source="TIMELINE_ORACLE", topic="timeline.validation", payload=asdict(validation))
+                    )
+                else:
+                    self.thought_bus.publish("timeline.validation", asdict(validation), source="TIMELINE_ORACLE")
 
             # 2. ChirpBus
             if self.chirp_bus:

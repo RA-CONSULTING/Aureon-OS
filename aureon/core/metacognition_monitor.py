@@ -195,7 +195,12 @@ class MetacognitionMonitor:
         try:
             from aureon.data_feeds.shared_market_feed import read_snapshot
 
-            snap = read_snapshot()
+            _feed_override = (
+                (self._engine._state_path.parent / "shared_market_feed.json")
+                if (os.environ.get("AUREON_METACOG_LAMBDA_PATH") and not os.environ.get("AUREON_SHARED_MARKET_FEED_PATH"))
+                else None
+            )
+            snap = read_snapshot(_feed_override)
             states = {v: view.get("state") for v, view in snap["venues"].items()}
             fresh = sum(1 for st in states.values() if st == "fresh")
             if snap.get("file_present") and fresh:
@@ -246,6 +251,145 @@ class MetacognitionMonitor:
                                          "blocker": "no fresh wave_relay_status with vital traffic"}
         except Exception:  # noqa: BLE001
             signals["wave_relay"] = {"truth_status": "no_data", "blocker": "wave relay read failed"}
+
+        _state_dir = self._engine._state_path.parent
+
+        # 10. Aureon the Seer — 9-Oracle cosmic/runic/sentiment coherence
+        try:
+            import json as _json
+            _seer_path = _state_dir / "seer_vision_snapshot.json"
+            if _seer_path.is_file() and (time.time() - _seer_path.stat().st_mtime) <= 300:
+                _sv = _json.loads(_seer_path.read_text(encoding="utf-8"))
+                if isinstance(_sv, dict) and isinstance(_sv.get("unified_score"), (int, float)):
+                    _add("seer_vision", float(_sv["unified_score"]), 0.85,
+                         str(_sv.get("grade") or "SEER"), "real_derived")
+                else:
+                    signals["seer_vision"] = {"truth_status": "no_data", "blocker": "seer snapshot incomplete"}
+            else:
+                signals["seer_vision"] = {"truth_status": "no_data", "blocker": "no fresh seer_vision_snapshot"}
+        except Exception:  # noqa: BLE001
+            signals["seer_vision"] = {"truth_status": "no_data", "blocker": "seer read failed"}
+
+        # 11. Aureon Lyra — 6-Chamber emotional frequency & harmonic resonance
+        try:
+            import json as _json
+            _lyra_path = _state_dir / "lyra_resonance_snapshot.json"
+            if _lyra_path.is_file() and (time.time() - _lyra_path.stat().st_mtime) <= 300:
+                _lr = _json.loads(_lyra_path.read_text(encoding="utf-8"))
+                if isinstance(_lr, dict) and isinstance(_lr.get("unified_score"), (int, float)):
+                    _add("lyra_resonance", float(_lr["unified_score"]), 0.85,
+                         str(_lr.get("grade") or "LYRA"), "real_derived")
+                else:
+                    signals["lyra_resonance"] = {"truth_status": "no_data", "blocker": "lyra snapshot incomplete"}
+            else:
+                signals["lyra_resonance"] = {"truth_status": "no_data", "blocker": "no fresh lyra_resonance_snapshot"}
+        except Exception:  # noqa: BLE001
+            signals["lyra_resonance"] = {"truth_status": "no_data", "blocker": "lyra read failed"}
+
+        # 12. Four-Pillar Quadrumvirate Consensus (Queen + King + Seer + Lyra)
+        try:
+            import json as _json
+            _quad_path = _state_dir / "quadrumvirate_consensus_snapshot.json"
+            if _quad_path.is_file() and (time.time() - _quad_path.stat().st_mtime) <= 300:
+                _qd = _json.loads(_quad_path.read_text(encoding="utf-8"))
+                if isinstance(_qd, dict) and isinstance(_qd.get("alignment_score"), (int, float)):
+                    _add("quadrumvirate", float(_qd["alignment_score"]), 0.85,
+                         str(_qd.get("consensus_action") or "CONSENSUS"), "real_derived")
+                else:
+                    signals["quadrumvirate"] = {"truth_status": "no_data", "blocker": "quadrumvirate snapshot incomplete"}
+            else:
+                signals["quadrumvirate"] = {"truth_status": "no_data", "blocker": "no fresh quadrumvirate_consensus_snapshot"}
+        except Exception:  # noqa: BLE001
+            signals["quadrumvirate"] = {"truth_status": "no_data", "blocker": "quadrumvirate read failed"}
+
+        # 13. Tandem Legacy Payloads (Leapfrog, Orca, Sniper, Guerrilla, King, Enigma, Mirror, Harvester)
+        try:
+            import json as _json
+            _tandem_path = _state_dir / "aureon_legacy_payloads_tandem.json"
+            if _tandem_path.is_file() and (time.time() - _tandem_path.stat().st_mtime) <= 300:
+                _td = _json.loads(_tandem_path.read_text(encoding="utf-8"))
+                if isinstance(_td, dict) and isinstance(_td.get("tandem_coherence"), (int, float)):
+                    _act = int(_td.get("active_payload_count") or 0)
+                    _tot = int(_td.get("total_payload_count") or 8)
+                    _add("legacy_payloads_tandem", float(_td["tandem_coherence"]), 0.85,
+                         f"{_act}_of_{_tot}_payloads", "real_derived")
+                else:
+                    signals["legacy_payloads_tandem"] = {"truth_status": "no_data", "blocker": "tandem snapshot incomplete"}
+            else:
+                signals["legacy_payloads_tandem"] = {"truth_status": "no_data", "blocker": "no fresh aureon_legacy_payloads_tandem"}
+        except Exception:  # noqa: BLE001
+            signals["legacy_payloads_tandem"] = {"truth_status": "no_data", "blocker": "tandem payloads read failed"}
+
+        # 14. Present-Moment ("Living in the Now") & Multi-Horizon Goal-ETA Optimizer
+        try:
+            import json as _json
+            _tnow_path = _state_dir / "aureon_temporal_now_goal_eta.json"
+            if _tnow_path.is_file() and (time.time() - _tnow_path.stat().st_mtime) <= 300:
+                _tn = _json.loads(_tnow_path.read_text(encoding="utf-8"))
+                if isinstance(_tn, dict) and isinstance(_tn.get("temporal_now_coherence"), (int, float)):
+                    _sess = str((((_tn.get("living_in_the_now") or {}).get("active_global_session") or {}).get("session_band")) or "NOW")
+                    _gov = str((((_tn.get("living_in_the_now") or {}).get("temporal_ground") or {}).get("governor_status")) or "GROUNDED")
+                    _add("temporal_now_eta", float(_tn["temporal_now_coherence"]), 0.90,
+                         f"{_sess}:{_gov}", "real_derived")
+                else:
+                    signals["temporal_now_eta"] = {"truth_status": "no_data", "blocker": "temporal_now snapshot incomplete"}
+            else:
+                signals["temporal_now_eta"] = {"truth_status": "no_data", "blocker": "no fresh aureon_temporal_now_goal_eta"}
+        except Exception:  # noqa: BLE001
+            signals["temporal_now_eta"] = {"truth_status": "no_data", "blocker": "temporal_now read failed"}
+
+        # 15. Emotional Cognitive Architecture (10-state spectrum + emotional-death vitality + silicon ethos)
+        try:
+            import json as _json
+            _emo_path = _state_dir / "aureon_emotional_cognitive_state.json"
+            if _emo_path.is_file() and (time.time() - _emo_path.stat().st_mtime) <= 300:
+                _em = _json.loads(_emo_path.read_text(encoding="utf-8"))
+                if isinstance(_em, dict) and isinstance(_em.get("emotional_coherence"), (int, float)):
+                    _dom = str(_em.get("dominant_emotion") or "love")
+                    _eds = str(((_em.get("emotional_death_awareness") or {}).get("status")) or "ALIVE_RESONANT")
+                    _add("emotional_cognitive_arch", float(_em["emotional_coherence"]), 0.90,
+                         f"{_dom}:{_eds}", "real_derived")
+                else:
+                    signals["emotional_cognitive_arch"] = {"truth_status": "no_data", "blocker": "emotional snapshot incomplete"}
+            else:
+                signals["emotional_cognitive_arch"] = {"truth_status": "no_data", "blocker": "no fresh aureon_emotional_cognitive_state"}
+        except Exception:  # noqa: BLE001
+            signals["emotional_cognitive_arch"] = {"truth_status": "no_data", "blocker": "emotional_cognitive_arch read failed"}
+
+        # 16. Big Wheel & Sovereign Goal Engine Nexus (GrandWheel + AutonomyHub + GoalsWill)
+        try:
+            import json as _json
+            _bw_path = _state_dir / "aureon_big_wheel_goal_nexus.json"
+            if _bw_path.is_file() and (time.time() - _bw_path.stat().st_mtime) <= 300:
+                _bw = _json.loads(_bw_path.read_text(encoding="utf-8"))
+                if isinstance(_bw, dict) and isinstance(_bw.get("wheel_goal_coherence"), (int, float)):
+                    _bdir = str(((_bw.get("autonomy_big_wheel_hub") or {}).get("direction")) or "NEUTRAL")
+                    _hq = float(((_bw.get("grand_big_wheel") or {}).get("happiness_quotient")) or 0.0)
+                    _add("big_wheel_goal_nexus", float(_bw["wheel_goal_coherence"]), 0.88,
+                         f"HQ={_hq:.2f}:{_bdir}", "real_derived")
+                else:
+                    signals["big_wheel_goal_nexus"] = {"truth_status": "no_data", "blocker": "big_wheel snapshot incomplete"}
+            else:
+                signals["big_wheel_goal_nexus"] = {"truth_status": "no_data", "blocker": "no fresh aureon_big_wheel_goal_nexus"}
+        except Exception:  # noqa: BLE001
+            signals["big_wheel_goal_nexus"] = {"truth_status": "no_data", "blocker": "big_wheel_goal_nexus read failed"}
+
+        # 17. Autonomous Wikipedia & Public Web Deep-Reasoning Research Skill
+        try:
+            import json as _json
+            _wk_path = _state_dir / "aureon_deep_reasoning_research.json"
+            if _wk_path.is_file() and (time.time() - _wk_path.stat().st_mtime) <= 600:
+                _wk = _json.loads(_wk_path.read_text(encoding="utf-8"))
+                if isinstance(_wk, dict) and isinstance(_wk.get("research_coherence"), (int, float)) and int(_wk.get("total_concepts_mastered") or 0) > 0:
+                    _mcnt = int(_wk.get("total_concepts_mastered") or 0)
+                    _add("wiki_deep_research", float(_wk["research_coherence"]), 0.85,
+                         f"{_mcnt}_concepts_mastered", "real_observed")
+                else:
+                    signals["wiki_deep_research"] = {"truth_status": "no_data", "blocker": "wiki research corpus empty"}
+            else:
+                signals["wiki_deep_research"] = {"truth_status": "no_data", "blocker": "no fresh aureon_deep_reasoning_research"}
+        except Exception:  # noqa: BLE001
+            signals["wiki_deep_research"] = {"truth_status": "no_data", "blocker": "wiki_deep_research read failed"}
 
         return readings, signals, divergence, contributors
 

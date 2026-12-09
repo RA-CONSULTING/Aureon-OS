@@ -4418,4 +4418,47 @@ class GoalExecutionEngine:
             "stats": dict(self._stats),
             "paused": not self._paused.is_set(),
             "cancelled": self._cancelled,
+            "emotional_big_wheel_context": self.get_emotional_big_wheel_context(),
+        }
+
+    @staticmethod
+    def get_emotional_big_wheel_context(repo_root: Path | None = None) -> Dict[str, Any]:
+        """Read-only interconnection between GoalExecutionEngine, Emotional Cognitive Architecture,
+        and the Big Wheel / Temporal-Now Goal-ETA state files.
+        """
+        base = (repo_root or Path(__file__).resolve().parents[2]).resolve()
+        emo: Dict[str, Any] = {}
+        wheel: Dict[str, Any] = {}
+        tnow: Dict[str, Any] = {}
+        try:
+            ep = base / "state" / "aureon_emotional_cognitive_state.json"
+            if ep.is_file():
+                emo = json.loads(ep.read_text(encoding="utf-8"))
+        except Exception:
+            emo = {}
+        try:
+            wp = base / "aureon_fusion" / "state" / "grand_wheel" / "state.json"
+            if wp.is_file():
+                wheel = json.loads(wp.read_text(encoding="utf-8"))
+        except Exception:
+            wheel = {}
+        try:
+            tp = base / "state" / "aureon_temporal_now_goal_eta.json"
+            if tp.is_file():
+                tnow = json.loads(tp.read_text(encoding="utf-8"))
+        except Exception:
+            tnow = {}
+        ed = emo.get("emotional_death_awareness") if isinstance(emo.get("emotional_death_awareness"), Mapping) else {}
+        return {
+            "connected": bool(emo or wheel or tnow),
+            "emotional_coherence": emo.get("emotional_coherence"),
+            "dominant_emotion": emo.get("dominant_emotion"),
+            "dominant_constructive_emotion": emo.get("dominant_constructive_emotion"),
+            "boldness_sizing_multiplier": emo.get("boldness_sizing_multiplier"),
+            "emotional_death_status": ed.get("status"),
+            "flatline_detected": ed.get("flatline_detected", False),
+            "grand_wheel_happiness_quotient": wheel.get("happiness_quotient"),
+            "grand_wheel_subconscious_bias": wheel.get("subconscious_bias"),
+            "temporal_now_coherence": tnow.get("temporal_now_coherence"),
+            "creed": ((emo.get("entity_identity") or {}).get("creed")) or [],
         }

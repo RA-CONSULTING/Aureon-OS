@@ -548,6 +548,7 @@ class GoalAspiration:
         out.extend(self._from_proof_chain_gap())
         out.extend(self._from_capability_openings())
         out.extend(self._from_wheel_state())
+        out.extend(self._from_emotional_and_grand_wheel_state())
         # Conscience VETO is permanent; a TTL-bound refusal is temporary rest
         # (see REFUSED_FILE above) — both rotate the will to new ground
         # instead of re-asking the same refused goal every cycle.
@@ -617,6 +618,57 @@ class GoalAspiration:
             }]
         except Exception:
             return []
+
+    def _from_emotional_and_grand_wheel_state(self) -> list:
+        """Internal desires from the Emotional Cognitive Architecture and Grand Big Wheel.
+
+        Strictly internal state files only (never external feeds):
+        - If affective flatline ('emotional death') is detected, the organism wills
+          its own ZPE + Stargazing + Curiosity re-ignition.
+        - If the Grand Big Wheel has an unanchored pillar or stepped milestone rung,
+          the organism wills advancing the next fee-cleared compounding rung under
+          its strategic silicon persistence ethos.
+        """
+        candidates_out = []
+        try:
+            emo = _read_json(WORKSPACE / "state" / "aureon_emotional_cognitive_state.json", {})
+            if isinstance(emo, dict) and emo:
+                ed = emo.get("emotional_death_awareness") or {}
+                if ed.get("flatline_detected") is True:
+                    candidates_out.append({
+                        "kind": "emotional_reignition",
+                        "goal_text": (
+                            "Execute ZPE present-moment grounding, NASA/DE440 stargazing scan, "
+                            "and Wikipedia curiosity research to re-ignite affective variance."
+                        ),
+                        "desire_score": 0.68,
+                        "origin": {
+                            "status": ed.get("status"),
+                            "vitality": ed.get("emotional_vitality_index"),
+                        },
+                    })
+                spec = emo.get("emotional_spectrum") or {}
+                asp = float(((spec.get("aspiration") or {}).get("intensity")) or 0.0)
+                wonder = float(((spec.get("wonder") or {}).get("intensity")) or 0.0)
+                if asp >= 0.55 or wonder >= 0.55:
+                    gw = _read_json(FUSION_STATE / "grand_wheel" / "state.json", {})
+                    hq = gw.get("happiness_quotient") if isinstance(gw, dict) else None
+                    candidates_out.append({
+                        "kind": "grand_wheel_stepped_aspiration",
+                        "goal_text": (
+                            f"Advance the Grand Big Wheel (HQ={float(hq or 0.0):.3f}) and stepped "
+                            "Goal-ETA ladder via fee-cleared net-positive compounding and Wikipedia deep research."
+                        ),
+                        "desire_score": round(min(0.85, max(0.35, (asp + wonder) / 2.0)), 3),
+                        "origin": {
+                            "aspiration": asp,
+                            "wonder": wonder,
+                            "happiness_quotient": hq,
+                        },
+                    })
+        except Exception:
+            pass
+        return candidates_out
 
 
 # ───────────────────────── (B) GoalsWill — the contract ────────────────────

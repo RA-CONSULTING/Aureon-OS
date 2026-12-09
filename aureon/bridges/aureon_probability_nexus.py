@@ -192,9 +192,29 @@ class AureonProbabilityNexus:
         if isinstance(candle, dict) and candle.get('close') is not None:
             self.history.append(candle)
 
-    def predict(self) -> NexusPrediction:
-        closes = [float(c.get('close') or 0) for c in self.history]
-        closes = [c for c in closes if c > 0]
+    def predict(self, prices: Optional[List] = None, volumes: Optional[List] = None) -> NexusPrediction:
+        if prices is not None:
+            closes = []
+            for idx, item in enumerate(prices):
+                if isinstance(item, dict):
+                    val = float(item.get('close') or 0)
+                else:
+                    try:
+                        val = float(item or 0)
+                    except (TypeError, ValueError):
+                        val = 0.0
+                if val > 0:
+                    closes.append(val)
+                    vol = 0.0
+                    if volumes and idx < len(volumes):
+                        try:
+                            vol = float(volumes[idx] or 0)
+                        except (TypeError, ValueError):
+                            vol = 0.0
+                    self.history.append({'close': val, 'volume': vol})
+        else:
+            closes = [float(c.get('close') or 0) for c in self.history]
+            closes = [c for c in closes if c > 0]
         if len(closes) < 6:
             return NexusPrediction(reason=f'insufficient history ({len(closes)} candles)')
 
@@ -263,6 +283,9 @@ class AureonProbabilityNexus:
 
     def should_trade(self, prediction: NexusPrediction) -> bool:
         return prediction.direction != 'NEUTRAL' and prediction.confidence >= MIN_CONFIDENCE
+
+
+ProbabilityNexus = AureonProbabilityNexus
 
 
 # Tracked pair universe: majors quoted in USD, GBP, and EUR (Binance listings).
@@ -799,23 +822,30 @@ def _log_unified_intelligence(intel: dict, conf_mult: float) -> None:
 
     # Translate internal codes into viewer-friendly descriptions
     _seer_labels = {
-        'CLEAR':   '✅ CLEAR (sharp vision)',
-        'FOG':     '🌫️ FOG (reading carefully)',
-        'BLIND':   '🚫 BLIND (no-trade mode)',
-        'UNKNOWN': '❓ SCANNING...',
+        'DIVINE_CLARITY': '✨ DIVINE CLARITY (all 9 oracles aligned)',
+        'CLEAR_SIGHT':    '✅ CLEAR SIGHT (sharp cosmic vision)',
+        'CLEAR':          '✅ CLEAR (sharp vision)',
+        'PARTIAL_VISION': '🌤️ PARTIAL VISION (balanced flow)',
+        'FOG':            '🌫️ FOG (reading carefully)',
+        'BLIND':          '🚫 BLIND (no-trade mode)',
+        'UNKNOWN':        '❓ SCANNING...',
     }
     _war_labels = {
-        'FLYING_COLUMN':    '⚡ RAPID STRIKE MODE',
-        'GUERRILLA':        '🌿 GUERRILLA TACTICS',
-        'FULL_ASSAULT':     '💥 FULL ASSAULT',
-        'STANDARD':         '🛡️ STANDARD OPS',
-        'DEFENSIVE':        '🛡️ HOLDING DEFENCE',
-        'SIEGE':            '🏰 SIEGE TACTICS',
+        'COORDINATED_STRIKE': '💥 COORDINATED STRIKE',
+        'AMBUSH':             '🎯 TACTICAL AMBUSH',
+        'FLYING_COLUMN':      '⚡ RAPID STRIKE MODE',
+        'GUERRILLA':          '🌿 GUERRILLA TACTICS',
+        'FULL_ASSAULT':       '💥 FULL ASSAULT',
+        'STANDARD':           '🛡️ STANDARD OPS',
+        'DEFENSIVE':          '🛡️ HOLDING DEFENCE',
+        'SIEGE':              '🏰 SIEGE TACTICS',
+        'RETREAT':            '🏳️ TACTICAL RETREAT',
     }
     _lyra_labels = {
         'BUY_BIAS':         '📈 BULLISH SIGNAL',
         'SELL_BIAS':        '📉 BEARISH SIGNAL',
-        'HOLD':             '⏸️ NEUTRAL',
+        'HOLD':             '⏸️ HARMONIC EQUILIBRIUM',
+        'DEFEND':           '🛡️ DEFEND CAPITAL',
         'STRONG_BUY':       '🚀 STRONG BUY',
         'STRONG_SELL':      '🔴 STRONG SELL',
     }

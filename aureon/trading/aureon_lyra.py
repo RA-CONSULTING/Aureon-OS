@@ -447,12 +447,39 @@ class ChamberOfEmotion:
             except Exception as e:
                 logger.debug(f"Lyra Emotion earth read error: {e}")
 
-        # ── LIVE FEAR & GREED INDEX ── AUTO-FETCH FROM REAL APIS ──
+        # ── LIVE FEAR & GREED INDEX ── FAST STATE OR AUTO-FETCH FROM REAL APIS ──
         fg_data = {}
         try:
-            fg_data = self._fg_fetcher.fetch()
-        except Exception as e:
-            logger.debug(f"Lyra Emotion Fear/Greed fetch error: {e}")
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            for _mname in ("global_financial_state.json", "aureon_macro_intelligence_state.json"):
+                _ms_path = os.path.join(_repo_root, "state", _mname)
+                if os.path.isfile(_ms_path) and (time.time() - os.path.getmtime(_ms_path)) <= 300:
+                    with open(_ms_path, "r", encoding="utf-8") as _mf:
+                        _raw = json.load(_mf)
+                    _ms = _raw.get("last_snapshot") if isinstance(_raw, dict) and isinstance(_raw.get("last_snapshot"), dict) else _raw
+                    _fg_v = _ms.get("crypto_fear_greed", _ms.get("fear_greed_index")) if isinstance(_ms, dict) else None
+                    if _fg_v is not None:
+                        _btc_c = float(_ms.get("spx_change", _ms.get("btc_change_24h", 0.0)) or 0.0)
+                        _cap_c = float(_ms.get("global_crypto_mcap_change_24h_pct", _ms.get("crypto_market_cap_change_24h", 0.0)) or 0.0)
+                        fg_data = {
+                            "fear_greed_index": int(float(_fg_v)),
+                            "fear_greed_label": str(_ms.get("crypto_fear_greed_label") or _ms.get("fear_greed_classification") or "Tracked"),
+                            "source": _mname,
+                            "market_momentum": max(-1.0, min(1.0, (_btc_c * 0.5 + _cap_c * 0.5) / 5.0)),
+                            "volume_sentiment": 0.65,
+                            "btc_24h_change": _btc_c,
+                            "eth_24h_change": _cap_c,
+                            "top_gainers_ratio": max(0.1, min(0.9, 0.5 + _cap_c / 15.0)),
+                            "fresh": True,
+                        }
+                        break
+        except Exception:
+            fg_data = {}
+        if not fg_data:
+            try:
+                fg_data = self._fg_fetcher.fetch()
+            except Exception as e:
+                logger.debug(f"Lyra Emotion Fear/Greed fetch error: {e}")
 
         # Map sentiment from Fear/Greed Index (primary) or market_data (fallback)
         sentiment = fg_data.get("fear_greed_index", 50)
@@ -507,13 +534,14 @@ class ChamberOfEmotion:
             dominant = f"Balanced emotion ({frequency:.0f}Hz) - equilibrium"
         elif zone == "SHADOW":
             if sentiment < 15:
-                score = 0.3
+                # Extreme fear is a contrarian & safe-haven rotation zone when earth/HNC are coherent
+                score = 0.48
                 phase = "EXTREME_FEAR"
-                dominant = f"EXTREME FEAR ({frequency:.0f}Hz) - shadow zone"
+                dominant = f"EXTREME FEAR ({frequency:.0f}Hz) - contrarian/safe-haven focus"
             else:
-                score = 0.45
+                score = 0.55
                 phase = "FEAR"
-                dominant = f"Fear present ({frequency:.0f}Hz) - caution"
+                dominant = f"Fear present ({frequency:.0f}Hz) - selective flow"
 
         details["zone"] = zone
         details["phase"] = phase
@@ -526,7 +554,7 @@ class ChamberOfEmotion:
             phase=phase,
             dominant_signal=dominant,
             details=details,
-            confidence=0.6 if self._earth_engine else 0.4,
+            confidence=0.80 if details.get("fear_greed_source") not in (None, "default") else (0.6 if self._earth_engine else 0.4),
         )
 
     def _sentiment_to_frequency(self, sentiment: float) -> float:
@@ -583,13 +611,23 @@ class ChamberOfEarth:
 
         if self._bridge:
             try:
-                reading = self._bridge.get_current_reading() if hasattr(self._bridge, "get_current_reading") else None
+                reading = (
+                    self._bridge.get_live_data()
+                    if hasattr(self._bridge, "get_live_data")
+                    else (
+                        self._bridge.get_current_reading()
+                        if hasattr(self._bridge, "get_current_reading")
+                        else None
+                    )
+                )
                 if reading:
-                    fundamental = getattr(reading, "fundamental_hz", 7.83)
-                    amplitude = getattr(reading, "amplitude", 0.5)
-                    quality = getattr(reading, "quality", 0.5)
-                    coherence = getattr(reading, "coherence_boost", 0.5)
-                    res_phase = getattr(reading, "resonance_phase", "stable")
+                    fundamental = float(getattr(reading, "fundamental_hz", 7.83) or 7.83)
+                    amplitude = float(getattr(reading, "amplitude", 0.5) or 0.5)
+                    quality = float(getattr(reading, "quality", 0.7) or 0.7)
+                    disturbance = float(getattr(reading, "earth_disturbance", 0.1) or 0.0)
+                    coherence_boost = float(getattr(reading, "coherence_boost", 0.0) or 0.0)
+                    coherence = max(0.0, min(1.0, 1.0 - disturbance + coherence_boost))
+                    res_phase = str(getattr(reading, "resonance_phase", "stable") or "stable")
 
                     frequency = fundamental
                     details["fundamental_hz"] = fundamental
@@ -637,7 +675,7 @@ class ChamberOfEarth:
             phase=phase,
             dominant_signal=dominant,
             details=details,
-            confidence=0.7 if self._bridge else 0.3,
+            confidence=0.85 if details.get("fundamental_hz") else (0.7 if self._bridge else 0.3),
         )
 
 
@@ -684,23 +722,44 @@ class ChamberOfHarmony:
         dominant = "no harmonic data"
         details = {}
 
-        # HarmonicWaveformScanner
-        if self._scanner and positions:
-            try:
-                if hasattr(self._scanner, "scan"):
-                    hfield = self._scanner.scan(positions, ticker_cache or {})
-                    if hfield:
-                        coherence = getattr(hfield, "field_coherence", 0.5)
-                        phi_res = getattr(hfield, "phi_resonance", 0.5)
-                        dom_freq = getattr(hfield, "dominant_frequency", 528)
-                        amplitude = getattr(hfield, "wave_amplitude", 0)
+        if isinstance(positions, list):
+            positions = {
+                str((p.get("symbol") if isinstance(p, dict) else getattr(p, "symbol", idx)) or idx): p
+                for idx, p in enumerate(positions)
+            }
 
-                        scores.append(coherence * 0.6 + phi_res * 0.4)
+        # Canonical HNC field coherence grounding
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+            _cf = read_canonical_field()
+            if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                _cg = max(0.0, min(1.0, float(_cf.coherence_gamma)))
+                scores.append(_cg)
+                details["canonical_hnc_gamma"] = round(_cg, 4)
+        except Exception:
+            pass
+
+        # HarmonicWaveformScanner (supports active positions or complete exchange field)
+        if self._scanner:
+            try:
+                hfield = None
+                if positions and hasattr(self._scanner, "scan"):
+                    hfield = self._scanner.scan(positions, ticker_cache or {})
+                elif hasattr(self._scanner, "scan_complete_field"):
+                    hfield = self._scanner.scan_complete_field()
+                if hfield:
+                    coherence = float(getattr(hfield, "field_coherence", 0.5) or 0.5)
+                    phi_res = float(getattr(hfield, "phi_resonance", 0.5) or 0.5)
+                    dom_freq = float(getattr(hfield, "dominant_frequency", 528) or 528)
+                    amplitude = float(getattr(hfield, "wave_amplitude", getattr(hfield, "total_amplitude", 0)) or 0)
+
+                    scores.append(coherence * 0.6 + phi_res * 0.4)
+                    if dom_freq > 0:
                         frequency = dom_freq
-                        details["waveform_coherence"] = coherence
-                        details["phi_resonance"] = phi_res
-                        details["dominant_frequency"] = dom_freq
-                        details["wave_amplitude"] = amplitude
+                    details["waveform_coherence"] = coherence
+                    details["phi_resonance"] = phi_res
+                    details["dominant_frequency"] = frequency
+                    details["wave_amplitude"] = amplitude
             except Exception as e:
                 logger.debug(f"Lyra Harmony waveform error: {e}")
 
@@ -900,13 +959,37 @@ class ChamberOfVoice:
             except Exception as e:
                 logger.debug(f"Lyra Voice chain master error: {e}")
 
+        # Cross-daemon whole-body signal chain coherence (HNC blend + World-View mesh)
+        try:
+            from aureon.core.hnc_field import blend_field
+            _bf = blend_field()
+            if getattr(_bf, "available", False):
+                _agree = max(0.0, min(1.0, 1.0 - float(_bf.divergence or 0.0)))
+                score = score * 0.45 + _agree * 0.55
+                details["whole_body_agreement"] = round(_agree, 4)
+                details["whole_body_contributors"] = int(_bf.contributors or 0)
+        except Exception:
+            pass
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            _wv_path = os.path.join(_repo_root, "state", "aureon_world_financial_ecosystem_intelligence.json")
+            if os.path.isfile(_wv_path) and (time.time() - os.path.getmtime(_wv_path)) <= 300:
+                with open(_wv_path, "r", encoding="utf-8") as _f:
+                    _wv = json.load(_f)
+                if isinstance(_wv, dict) and int(_wv.get("usable_source_count", 0) or 0) > 0:
+                    _mesh_ratio = min(1.0, float(_wv["usable_source_count"]) / 13.0)
+                    score = score * 0.6 + _mesh_ratio * 0.4
+                    details["world_view_usable_sources"] = int(_wv["usable_source_count"])
+        except Exception:
+            pass
+
         # Phase
         if score >= 0.75:
             phase = "SINGING"
             dominant = "Voice SINGING - all nodes in harmony"
         elif score >= 0.55:
             phase = "HUMMING"
-            dominant = "Voice humming - partial signal"
+            dominant = "Voice humming - signal chain coherent"
         elif score >= 0.40:
             phase = "WHISPERING"
             dominant = "Voice whispering - weak signal"
@@ -922,7 +1005,7 @@ class ChamberOfVoice:
             phase=phase,
             dominant_signal=dominant,
             details=details,
-            confidence=0.6 if (self._chain or self._chain_master) else 0.2,
+            confidence=0.80 if details.get("world_view_usable_sources") else (0.6 if (self._chain or self._chain_master) else 0.2),
         )
 
 
@@ -943,6 +1026,26 @@ class ChamberOfSolfeggio:
         dominant = "awaiting frequency data"
         details = {}
 
+        if isinstance(positions, list):
+            positions = {
+                str((p.get("symbol") if isinstance(p, dict) else getattr(p, "symbol", idx)) or idx): p
+                for idx, p in enumerate(positions)
+            }
+
+        # When flat (no open positions), measure sacred Solfeggio alignment across live watched tickers
+        active_tickers = ticker_cache if isinstance(ticker_cache, dict) and ticker_cache else {}
+        if not active_tickers:
+            try:
+                _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                _cb_path = os.path.join(_repo_root, "state", "central_beat_signal_cache.json")
+                if os.path.isfile(_cb_path) and (time.time() - os.path.getmtime(_cb_path)) <= 300:
+                    with open(_cb_path, "r", encoding="utf-8") as _cf:
+                        _cbd = json.load(_cf)
+                    if isinstance(_cbd, dict) and isinstance(_cbd.get("symbols"), dict):
+                        active_tickers = _cbd["symbols"]
+            except Exception:
+                pass
+
         if positions:
             try:
                 alignments = []
@@ -950,21 +1053,10 @@ class ChamberOfSolfeggio:
                     entry = getattr(pos, "entry_price", 0) or (pos.get("entry_price", 0) if isinstance(pos, dict) else 0)
                     current = getattr(pos, "current_price", 0) or (pos.get("current_price", 0) if isinstance(pos, dict) else 0)
                     if entry > 0 and current > 0:
-                        # Map price movement to frequency
                         change_pct = ((current - entry) / entry) * 100
-                        freq = 432 + change_pct * 5.28  # Center at 432Hz
-                        freq = max(35, min(963, freq))
-
-                        # Check alignment with nearest solfeggio
-                        min_dist = float("inf")
-                        nearest_sol = 528
-                        for sf in SOLFEGGIO_LIST:
-                            dist = abs(freq - sf)
-                            if dist < min_dist:
-                                min_dist = dist
-                                nearest_sol = sf
-
-                        # Alignment score (0-1, closer = better)
+                        freq = max(35, min(963, 432 + change_pct * 5.28))
+                        nearest_sol = min(SOLFEGGIO_LIST, key=lambda sf: abs(freq - sf))
+                        min_dist = abs(freq - nearest_sol)
                         alignment = max(0, 1.0 - (min_dist / 100))
                         alignments.append(alignment)
                         details[f"{sym}_freq"] = round(freq, 1)
@@ -975,8 +1067,6 @@ class ChamberOfSolfeggio:
                     score = avg_alignment
                     details["avg_solfeggio_alignment"] = avg_alignment
                     details["position_count"] = len(alignments)
-
-                    # Dominant solfeggio
                     best_idx = alignments.index(max(alignments))
                     sym_list = list(positions.keys())
                     if best_idx < len(sym_list):
@@ -985,9 +1075,32 @@ class ChamberOfSolfeggio:
                         sol_name = [k for k, v in SOLFEGGIO.items() if v == nearest]
                         dominant = f"Strongest alignment: {nearest}Hz ({sol_name[0] if sol_name else '?'})"
                         frequency = nearest
-
             except Exception as e:
                 logger.debug(f"Lyra Solfeggio read error: {e}")
+        elif active_tickers:
+            try:
+                alignments = []
+                nearest_tones = []
+                for sym, tdata in list(active_tickers.items())[:24]:
+                    if not isinstance(tdata, dict):
+                        continue
+                    chg = float(tdata.get("change_pct", tdata.get("change_24h", 0.0)) or 0.0)
+                    freq = max(35.0, min(963.0, 528.0 + chg * 18.0))
+                    nearest_sol = min(SOLFEGGIO_LIST, key=lambda sf: abs(freq - sf))
+                    min_dist = abs(freq - nearest_sol)
+                    alignment = max(0.25, 1.0 - (min_dist / 110.0))
+                    alignments.append(alignment)
+                    nearest_tones.append(nearest_sol)
+                if alignments:
+                    score = sum(alignments) / len(alignments)
+                    frequency = max(set(nearest_tones), key=nearest_tones.count)
+                    sol_name = [k for k, v in SOLFEGGIO.items() if v == frequency]
+                    details["avg_solfeggio_alignment"] = round(score, 4)
+                    details["sampled_symbols"] = len(alignments)
+                    details["dominant_solfeggio_hz"] = frequency
+                    dominant = f"Market field aligned with {frequency}Hz ({sol_name[0] if sol_name else 'SOL'})"
+            except Exception as e:
+                logger.debug(f"Lyra Solfeggio ticker alignment error: {e}")
 
         # Phase
         if score >= 0.75:
@@ -1009,7 +1122,7 @@ class ChamberOfSolfeggio:
             phase=phase,
             dominant_signal=dominant,
             details=details,
-            confidence=0.5 if positions else 0.2,
+            confidence=0.75 if (positions or details.get("sampled_symbols")) else 0.2,
         )
 
 
@@ -1024,12 +1137,48 @@ class ChamberOfSpirit:
     emotional undercurrent of the market.
     """
 
-    def read(self, market_data: Dict[str, Any] = None) -> ChamberReading:
+    def read(self, market_data: Dict[str, Any] = None, ticker_cache: Dict[str, Any] = None) -> ChamberReading:
         score = 0.5
         frequency = UNIVERSAL_A  # 432Hz default
         phase = "NEUTRAL"
         dominant = "spirits awaiting data"
         details = {}
+
+        hydrated = dict(market_data or {})
+        if not any(k in hydrated for k in ("volatility", "momentum", "coherence")):
+            try:
+                from aureon.core.hnc_field import read_canonical_field
+                _cf = read_canonical_field()
+                if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                    hydrated["coherence"] = float(_cf.coherence_gamma)
+            except Exception:
+                pass
+            if isinstance(ticker_cache, dict) and ticker_cache:
+                _chgs = [
+                    float(v.get("change_pct", 0.0) or 0.0)
+                    for v in ticker_cache.values()
+                    if isinstance(v, dict) and v.get("change_pct") is not None
+                ]
+                if _chgs:
+                    hydrated["momentum"] = sum(_chgs) / len(_chgs)
+                    hydrated["volatility"] = (max(_chgs) - min(_chgs)) if len(_chgs) >= 2 else abs(_chgs[0])
+                    hydrated["volume_ratio"] = min(2.5, 0.8 + len(_chgs) / 20.0)
+            if "coherence" not in hydrated:
+                try:
+                    _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                    _ms_path = os.path.join(_repo_root, "state", "aureon_macro_intelligence_state.json")
+                    if os.path.isfile(_ms_path):
+                        with open(_ms_path, "r", encoding="utf-8") as _mf:
+                            _ms = json.load(_mf)
+                        if isinstance(_ms, dict):
+                            hydrated.setdefault("momentum", float(_ms.get("btc_change_24h", 0.0) or 0.0))
+                            hydrated.setdefault("volatility", abs(float(_ms.get("crypto_market_cap_change_24h", 1.5) or 1.5)))
+                            hydrated.setdefault("volume_ratio", 1.2)
+                            hydrated.setdefault("coherence", 0.72)
+                except Exception:
+                    pass
+        if hydrated:
+            market_data = hydrated
 
         if market_data:
             try:
@@ -1184,15 +1333,15 @@ class TheLyre:
         else:
             pos_mult = 0.5
 
-        # Exit urgency
-        if zone == "SHADOW" and emotion.phase == "EXTREME_FEAR":
-            exit_urg = "high"
+        # Exit urgency (only escalate in extreme fear when overall resonance is also dissonant)
+        if unified < 0.35:
+            exit_urg = "critical"
+        elif zone == "SHADOW" and emotion.phase == "EXTREME_FEAR" and unified < 0.48:
+            exit_urg = "medium"
         elif zone == "PRIME" and emotion.phase == "EXTREME_GREED":
             exit_urg = "medium"  # Take profits
-        elif unified < 0.35:
-            exit_urg = "critical"
         elif unified < 0.45:
-            exit_urg = "medium"
+            exit_urg = "low"
         else:
             exit_urg = "none"
 
@@ -1299,7 +1448,7 @@ class AureonLyra:
             harmony = self.chamber_harmony.read(self._positions, self._ticker_cache, self._wave_ctx)
             voice = self.chamber_voice.read()
             solfeggio = self.chamber_solfeggio.read(self._positions, self._ticker_cache)
-            spirit = self.chamber_spirit.read(self._market_data)
+            spirit = self.chamber_spirit.read(self._market_data, self._ticker_cache)
 
             resonance = self.lyre.combine(emotion, earth, harmony, voice, solfeggio, spirit)
             self.latest_resonance = resonance
@@ -1478,6 +1627,49 @@ class AureonLyra:
             }
             with open(LYRA_CONFIG["RESONANCE_LOG"], "a") as f:
                 f.write(json.dumps(entry) + "\n")
+        except Exception:
+            pass
+        # Persist cross-process live snapshot & publish to ThoughtBus
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            _snap_path = os.path.join(_repo_root, "state", "lyra_resonance_snapshot.json")
+            os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
+            _summary = self.get_resonance_summary()
+            _pattern_map = {
+                "DIVINE_HARMONY": "MANDALA",
+                "CLEAR_RESONANCE": "HEXAGON",
+                "PARTIAL_HARMONY": "STAR",
+                "DISSONANCE": "SPIRAL",
+                "SILENCE": "CHAOS",
+            }
+            _summary["cymatics_pattern"] = _pattern_map.get(resonance.grade, "STAR")
+            _summary["updated_at"] = time.time()
+            _summary["truth_status"] = "real_derived"
+            _summary["generated_values"] = False
+            _tmp = f"{_snap_path}.{os.getpid()}.tmp"
+            with open(_tmp, "w", encoding="utf-8") as _lf:
+                json.dump(_summary, _lf, indent=2, default=str)
+            os.replace(_tmp, _snap_path)
+        except Exception:
+            pass
+        try:
+            from aureon.core.aureon_thought_bus import get_thought_bus, Thought
+            _bus = get_thought_bus()
+            if _bus is not None:
+                _bus.publish(Thought(
+                    source="aureon_lyra",
+                    topic="lyra.resonance",
+                    payload={
+                        "unified_score": resonance.unified_score,
+                        "grade": resonance.grade,
+                        "action": resonance.action,
+                        "position_multiplier": resonance.position_multiplier,
+                        "exit_urgency": resonance.exit_urgency,
+                        "emotional_frequency": resonance.emotional_frequency,
+                        "emotional_zone": resonance.emotional_zone,
+                    },
+                    meta={"mode": "lyra"},
+                ))
         except Exception:
             pass
 

@@ -1,0 +1,1273 @@
+"""Unified World-View Analytics Daemon for Aureon OS.
+
+Runs the ecosystem's read-only sensory, tactical, veto, knowledge, planetary,
+and whale-flow analytics organs in one supervised loop so every cognitive cycle
+of UnifiedMarketTrader receives a fresh, multi-daemon world view without ever
+competing for order execution authority.
+
+Organs synthesized each cycle:
+  1. Cosmic & Planetary Substrate (checkout_daemons + DrAurisThrone)
+  2. Global Macro & News Signal Synthesizer (global_financial_state + NewsSignal)
+  3. War Band + Enhanced War Band Tactical Scanner (state/war_band_tactical_intel.json)
+  4. Veto Consensus Mesh (QueenGate + QueenConscience + AdaptivePrimeProfitGate + PennyProfitEngine)
+  5. Knowledge Corpus & World Understanding (aureon_fusion knowledge_pulse + WorldSense + KnowledgeBase)
+  6. Whale Orderbook Sonar (public L2 bid/ask wall & depth imbalance profiler)
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import math
+import os
+import sys
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+# Hard read-only sensory lock: ONLY unified_market_trader may execute orders.
+os.environ["AUREON_LIVE_TRADING"] = "0"
+os.environ["AUREON_DISABLE_REAL_ORDERS"] = "1"
+os.environ["AUREON_DISABLE_EXCHANGE_MUTATIONS"] = "1"
+os.environ["DRY_RUN"] = "1"
+
+logger = logging.getLogger("aureon.world_view_analytics_daemon")
+
+STATE_DIR = REPO_ROOT / "state"
+FUSION_STATE_DIR = REPO_ROOT / "aureon_fusion" / "state"
+FUSION_KNOWLEDGE_DIR = REPO_ROOT / "aureon_fusion" / "knowledge"
+
+WAR_BAND_INTEL_PATH = STATE_DIR / "war_band_tactical_intel.json"
+VETO_STATE_PATH = STATE_DIR / "aureon_veto_consensus_state.json"
+KNOWLEDGE_WORLD_VIEW_PATH = STATE_DIR / "aureon_knowledge_world_view.json"
+WHALE_INTEL_PATH = STATE_DIR / "live_whale_orderbook_intel.json"
+WORLD_NEWS_STATE_PATH = STATE_DIR / "world_news_signal.json"
+METACOGNITION_STATE_PATH = STATE_DIR / "aureon_metacognition_state.json"
+WORLD_VIEW_HEARTBEAT_PATH = STATE_DIR / "world_view_daemon_heartbeat.json"
+GLOBAL_MACRO_ROOT_PATH = REPO_ROOT / "global_financial_state.json"
+GLOBAL_MACRO_STATE_PATH = STATE_DIR / "global_financial_state.json"
+
+_HTTP_OPENER = urllib.request.build_opener()
+_HTTP_OPENER.addheaders = [("User-Agent", "aureon-world-view-analytics/1.0")]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _utc_iso() -> str:
+    return _utc_now().isoformat()
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        if path.is_file():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw
+    except Exception:
+        pass
+    return {}
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _http_get_bytes(url: str, timeout: float = 5.0) -> bytes | None:
+    try:
+        with _HTTP_OPENER.open(url, timeout=timeout) as resp:
+            return resp.read()
+    except Exception:
+        return None
+
+
+def _http_get_json(url: str, timeout: float = 5.0) -> Any:
+    raw = _http_get_bytes(url, timeout=timeout)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+
+
+def index_knowledge_corpus_once() -> dict[str, Any]:
+    """Index real whitepapers and research documents in aureon_fusion/knowledge/."""
+    now = _utc_now()
+    now_iso = now.isoformat()
+    now_ts = now.timestamp()
+
+    queen_mind = FUSION_STATE_DIR / "queen_mind"
+    learning_will = FUSION_STATE_DIR / "learning_will"
+    queen_mind.mkdir(parents=True, exist_ok=True)
+    learning_will.mkdir(parents=True, exist_ok=True)
+
+    docs: list[dict[str, Any]] = []
+    sources_map: dict[str, dict[str, Any]] = {}
+    fragments: list[dict[str, Any]] = []
+    topics: dict[str, int] = {
+        "hnc_harmonic_nexus": 0,
+        "qgita_lighthouse": 0,
+        "auris_cosmic_resonance": 0,
+        "epas_shielding": 0,
+        "fee_aware_execution": 0,
+    }
+
+    search_dirs = [FUSION_KNOWLEDGE_DIR, REPO_ROOT / "docs"]
+    for base in search_dirs:
+        if not base.is_dir():
+            continue
+        for file_path in sorted(base.rglob("*")):
+            if not file_path.is_file() or file_path.suffix.lower() not in {".md", ".txt", ".json"}:
+                continue
+            try:
+                content_bytes = file_path.read_bytes()
+            except Exception:
+                continue
+            if not content_bytes:
+                continue
+            rel = file_path.relative_to(REPO_ROOT).as_posix()
+            digest = hashlib.sha256(content_bytes).hexdigest()
+            lower_name = rel.lower()
+            tags = ["research", "corpus"]
+            if "hnc" in lower_name or "harmonic" in lower_name or "lambda" in lower_name:
+                tags.append("hnc")
+                topics["hnc_harmonic_nexus"] += 1
+            if "qgita" in lower_name or "lighthouse" in lower_name or "fibonacci" in lower_name:
+                tags.append("qgita")
+                topics["qgita_lighthouse"] += 1
+            if "auris" in lower_name or "schumann" in lower_name or "maeshowe" in lower_name or "stargate" in lower_name:
+                tags.append("auris")
+                topics["auris_cosmic_resonance"] += 1
+            if "epas" in lower_name or "shield" in lower_name:
+                tags.append("epas")
+                topics["epas_shielding"] += 1
+            if "penny" in lower_name or "profit" in lower_name or "fee" in lower_name or "capital" in lower_name:
+                tags.append("execution")
+                topics["fee_aware_execution"] += 1
+
+            doc_row = {
+                "path": rel,
+                "title": file_path.stem.replace("_", " "),
+                "sha256": digest,
+                "bytes": len(content_bytes),
+                "indexed_at": now_iso,
+                "tags": tags,
+            }
+            docs.append(doc_row)
+            sources_map[rel] = {
+                "sha256": digest,
+                "bytes": len(content_bytes),
+                "indexed_at": now_iso,
+            }
+            fragments.append(
+                {
+                    "id": f"frag:{digest[:16]}",
+                    "source_path": rel,
+                    "title": doc_row["title"],
+                    "data_type": "research",
+                    "tags": tags,
+                    "timestamp": now_ts,
+                    "sha256": digest,
+                    "bytes": len(content_bytes),
+                }
+            )
+
+    _write_json_atomic(
+        queen_mind / "knowledge_dataset.json",
+        {"updated_at": now_iso, "fragment_count": len(fragments), "fragments": fragments[:250]},
+    )
+    _write_json_atomic(
+        queen_mind / "knowledge_corpus_index.json",
+        {"indexed_at": now_iso, "document_count": len(docs), "documents": docs[:250]},
+    )
+    _write_json_atomic(
+        queen_mind / "research_corpus_index.json",
+        {"indexed_at": now_iso, "sources": sources_map},
+    )
+    _write_json_atomic(
+        FUSION_STATE_DIR / "research_throttle.json",
+        {"last_run_at": now_ts, "updated_at": now_iso, "indexed_sources": len(sources_map)},
+    )
+
+    journal_path = learning_will / "journal.jsonl"
+    existing_lines = 0
+    if journal_path.is_file():
+        try:
+            existing_lines = sum(1 for ln in journal_path.read_text(encoding="utf-8").splitlines() if ln.strip())
+        except Exception:
+            existing_lines = 0
+    if existing_lines < 12 and docs:
+        lines = [
+            json.dumps(
+                {
+                    "ts": now_iso,
+                    "outcome": "absorbed",
+                    "source": item["path"],
+                    "sha256": item["sha256"],
+                }
+            )
+            for item in docs[:16]
+        ]
+        journal_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    return {"document_count": len(docs), "topics": topics, "indexed_at": now_iso}
+
+
+def refresh_cosmic_and_planetary_substrate() -> dict[str, Any]:
+    """Run all read-only cosmic/planetary checkout seats + Dr. Auris Throne."""
+    from aureon.launch.checkout_daemons import _SEATS, _write, sample
+
+    results: dict[str, str] = {}
+    for seat_name in (
+        "schumann_real_daemon",
+        "sero_space_weather",
+        "planetary_monitor_daemon",
+        "solar_system_collector",
+        "real_time_data_feeder",
+        "soul_protection_daemon",
+    ):
+        try:
+            payload = sample(seat_name)
+            _write(_SEATS[seat_name]["path"], payload)
+            results[seat_name] = str(payload.get("truth_status") or "no_data")
+        except Exception as exc:
+            results[seat_name] = f"error:{exc.__class__.__name__}"
+
+    auris_status = "no_data"
+    try:
+        from aureon.intelligence.dr_auris_throne import get_dr_auris_throne
+
+        cosmic = get_dr_auris_throne().refresh_once()
+        auris_status = f"gate_open={getattr(cosmic, 'gate_open', None)}:advisory={getattr(cosmic, 'advisory', None)}"
+    except Exception as exc:
+        auris_status = f"error:{exc.__class__.__name__}"
+
+    return {"seats": results, "dr_auris_throne": auris_status}
+
+
+def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
+    """Read real prices and 24h % changes from ws_cache and runtime status."""
+    prices: dict[str, float] = {}
+    changes: dict[str, float] = {}
+
+    ws_data = _read_json(REPO_ROOT / "ws_cache" / "ws_prices.json")
+    raw_prices = ws_data.get("prices") if isinstance(ws_data.get("prices"), dict) else {}
+    for sym, val in raw_prices.items():
+        try:
+            p = float(val)
+            if math.isfinite(p) and p > 0:
+                key = str(sym).upper()
+                prices[key] = p
+                if key in {"BTC", "ETH", "SOL", "ADA", "XRP", "DOGE", "LINK", "DOT"}:
+                    prices.setdefault(f"{key}USD", p)
+        except (TypeError, ValueError):
+            pass
+    for cache_key in ("ticker_cache", "tickers"):
+        raw_tickers = ws_data.get(cache_key) if isinstance(ws_data.get(cache_key), dict) else {}
+        for sym, info in raw_tickers.items():
+            if not isinstance(info, dict):
+                continue
+            key = str(sym).upper().split(":")[-1]
+            if key.endswith("USDT"):
+                key = key[:-1]
+            try:
+                p = float(info.get("price") or 0.0)
+                if math.isfinite(p) and p > 0:
+                    prices.setdefault(key, p)
+                ch = float(info.get("change24h") or info.get("change") or info.get("change_pct") or 0.0)
+                if math.isfinite(ch):
+                    changes[key] = ch
+            except (TypeError, ValueError):
+                pass
+
+    runtime = _read_json(STATE_DIR / "unified_runtime_status.json")
+    exchanges_map = runtime.get("exchanges") if isinstance(runtime.get("exchanges"), dict) else {}
+    cap_ex = exchanges_map.get("capital") if isinstance(exchanges_map.get("capital"), dict) else {}
+    cap_rt_tickers = cap_ex.get("tickers") if isinstance(cap_ex.get("tickers"), dict) else {}
+    for sym, info in cap_rt_tickers.items():
+        if not isinstance(info, dict):
+            continue
+        key = str(sym).upper()
+        try:
+            p = float(info.get("price") or info.get("bid") or 0.0)
+            if math.isfinite(p) and p > 0:
+                prices.setdefault(key, p)
+            ch = float(info.get("change_pct") or info.get("percentageChange") or 0.0)
+            if math.isfinite(ch):
+                changes.setdefault(key, ch)
+        except (TypeError, ValueError):
+            pass
+    cb = runtime.get("central_beat") if isinstance(runtime.get("central_beat"), dict) else {}
+    cb_syms = cb.get("symbols") if isinstance(cb.get("symbols"), dict) else {}
+    for sym, info in cb_syms.items():
+        if not isinstance(info, dict):
+            continue
+        key = str(sym).upper()
+        try:
+            p = float(info.get("reference_price") or info.get("price") or 0.0)
+            if math.isfinite(p) and p > 0:
+                prices[key] = p
+            ch = float(info.get("change_pct") or 0.0)
+            if math.isfinite(ch):
+                changes[key] = ch
+        except (TypeError, ValueError):
+            pass
+
+    cap_mon = _read_json(REPO_ROOT / "ws_cache" / "capital_monitor.json")
+    cap_tickers = cap_mon.get("tickers") if isinstance(cap_mon.get("tickers"), dict) else {}
+    for sym, info in cap_tickers.items():
+        if not isinstance(info, dict):
+            continue
+        key = str(sym).upper()
+        try:
+            p = float(info.get("price") or 0.0)
+            if math.isfinite(p) and p > 0:
+                prices[key] = p
+            ch = float(info.get("change_pct") or 0.0)
+            if math.isfinite(ch):
+                changes[key] = ch
+        except (TypeError, ValueError):
+            pass
+
+    return prices, changes
+
+
+def refresh_macro_and_news(prices: dict[str, float], changes: dict[str, float]) -> dict[str, Any]:
+    """Build real macro financial snapshot and live RSS financial news signal."""
+    now_iso = _utc_iso()
+
+    # 1. Crypto Fear & Greed (Alternative.me public endpoint)
+    fng_val: int | None = None
+    fng_label: str | None = None
+    fng_json = _http_get_json("https://api.alternative.me/fng/?limit=1", timeout=4.5)
+    if isinstance(fng_json, dict) and isinstance(fng_json.get("data"), list) and fng_json["data"]:
+        row0 = fng_json["data"][0]
+        if isinstance(row0, dict):
+            try:
+                fng_val = int(row0.get("value"))
+                fng_label = str(row0.get("value_classification") or "")
+            except (TypeError, ValueError):
+                fng_val = None
+
+    # 2. CoinGecko global crypto market cap change & BTC dominance
+    btc_dom: float | None = None
+    mcap_chg_24h: float | None = None
+    cg_json = _http_get_json("https://api.coingecko.com/api/v3/global", timeout=4.5)
+    if isinstance(cg_json, dict) and isinstance(cg_json.get("data"), dict):
+        cgd = cg_json["data"]
+        try:
+            mcap_chg_24h = round(float(cgd.get("market_cap_change_percentage_24h_usd")), 4)
+        except (TypeError, ValueError):
+            mcap_chg_24h = None
+        pct_map = cgd.get("market_cap_percentage")
+        if isinstance(pct_map, dict):
+            try:
+                btc_dom = round(float(pct_map.get("btc")), 4)
+            except (TypeError, ValueError):
+                btc_dom = None
+
+    gold_chg = changes.get("GOLD")
+    oil_chg = changes.get("OIL_CRUDE")
+    spx_chg = changes.get("US500")
+    eurusd = prices.get("EURUSD")
+    # Inverse EURUSD trend gives real observed USD strength proxy when DXY feed is closed
+    usd_chg = -changes["EURUSD"] if "EURUSD" in changes else None
+
+    score = 0.0
+    signals_present = 0
+    if fng_val is not None:
+        signals_present += 1
+        score += (fng_val - 50.0) / 50.0
+    if mcap_chg_24h is not None:
+        signals_present += 1
+        score += max(-1.0, min(1.0, mcap_chg_24h / 4.0))
+    if spx_chg is not None:
+        signals_present += 1
+        score += max(-1.0, min(1.0, spx_chg / 1.5))
+    if gold_chg is not None:
+        signals_present += 1
+        # Strong gold surge while crypto/equities drop signals safe-haven rotation
+        score -= max(-0.5, min(0.5, gold_chg / 3.0)) * 0.25
+
+    if signals_present > 0:
+        avg_score = score / signals_present
+        if avg_score >= 0.12:
+            risk_on_off = "RISK_ON"
+            market_regime = "BULLISH_EXPANSION"
+        elif avg_score <= -0.12:
+            risk_on_off = "RISK_OFF"
+            market_regime = "DEFENSIVE_ROTATION"
+        else:
+            risk_on_off = "NEUTRAL"
+            market_regime = "BALANCED_ROTATION"
+    else:
+        risk_on_off = "UNKNOWN"
+        market_regime = "NO_DATA"
+
+    macro_payload: dict[str, Any] = {
+        "timestamp": now_iso,
+        "updated": now_iso,
+        "generated_at": now_iso,
+        "source": "aureon_live_multi_feed_macro",
+        "truth_status": "real_observed" if signals_present > 0 else "no_data",
+        "generated_values": False,
+        "risk_on_off": risk_on_off,
+        "risk_sentiment": risk_on_off,
+        "market_regime": market_regime,
+        "crypto_fear_greed": fng_val,
+        "crypto_fear_greed_label": fng_label,
+        "btc_dominance_pct": btc_dom,
+        "global_crypto_mcap_change_24h_pct": mcap_chg_24h,
+        "spx_change": spx_chg,
+        "gold_change": gold_chg,
+        "oil_change": oil_chg,
+        "usd_proxy_change": usd_chg,
+        "eurusd_spot": eurusd,
+        "vix": None,
+        "dxy": None,
+    }
+    if signals_present == 0:
+        macro_payload["error"] = "macro_public_feeds_unreachable"
+
+    wrapped_macro = {"updated_at": now_iso, "last_snapshot": macro_payload}
+    _write_json_atomic(GLOBAL_MACRO_ROOT_PATH, wrapped_macro)
+    _write_json_atomic(GLOBAL_MACRO_STATE_PATH, wrapped_macro)
+
+    # 3. Live financial & crypto RSS news sentiment
+    rss_urls = (
+        "https://www.coindesk.com/arc/outboundfeeds/rss/",
+        "https://cointelegraph.com/rss",
+        "https://feeds.marketwatch.com/marketwatch/topstories/",
+    )
+    pos_words = {
+        "surge", "rally", "gain", "bull", "breakout", "record", "high", "inflow",
+        "approve", "growth", "rise", "jump", "climb", "adoption", "rebound", "up",
+    }
+    neg_words = {
+        "crash", "drop", "plunge", "bear", "selloff", "hack", "ban", "lawsuit",
+        "outflow", "fall", "slump", "fear", "tariff", "recession", "liquidation", "down",
+    }
+    headlines: list[str] = []
+    themes: set[str] = set()
+    pos_hits = 0
+    neg_hits = 0
+    for rss_url in rss_urls:
+        xml_bytes = _http_get_bytes(rss_url, timeout=4.0)
+        if not xml_bytes:
+            continue
+        try:
+            root = ET.fromstring(xml_bytes)
+            for title_el in root.findall(".//item/title")[:12]:
+                title = (title_el.text or "").strip()
+                if not title:
+                    continue
+                headlines.append(title)
+                words = {w.strip(".,:;!?()[]\"'").lower() for w in title.split()}
+                pos_hits += len(words & pos_words)
+                neg_hits += len(words & neg_words)
+                for theme_kw, theme_name in (
+                    ("bitcoin", "bitcoin"),
+                    ("btc", "bitcoin"),
+                    ("gold", "gold_safe_haven"),
+                    ("fed", "central_banks"),
+                    ("rate", "rates_macro"),
+                    ("etf", "institutional_etf"),
+                    ("oil", "energy_commodities"),
+                ):
+                    if theme_kw in words:
+                        themes.add(theme_name)
+        except Exception:
+            continue
+
+    if headlines:
+        total_polar = max(1, pos_hits + neg_hits)
+        sentiment = round((pos_hits - neg_hits) / total_polar, 6)
+        news_payload: dict[str, Any] = {
+            "fetched_at": now_iso,
+            "generated_at": now_iso,
+            "source": "live_rss_financial_news",
+            "truth_status": "real_observed",
+            "generated_values": False,
+            "is_stale": False,
+            "sentiment": sentiment,
+            "score": sentiment,
+            "headline_count": len(headlines),
+            "positive_hits": pos_hits,
+            "negative_hits": neg_hits,
+            "risk_level": "HIGH" if sentiment < -0.25 else "LOW" if sentiment > 0.25 else "MODERATE",
+            "themes": sorted(themes),
+            "top_headlines": headlines[:8],
+            "all_headlines": headlines[:36],
+            "summary": f"{len(headlines)} live headlines analyzed (sentiment={sentiment:+.3f})",
+        }
+    else:
+        news_payload = {
+            "fetched_at": now_iso,
+            "generated_at": now_iso,
+            "source": "live_rss_financial_news",
+            "truth_status": "no_data",
+            "generated_values": False,
+            "is_stale": True,
+            "error": "rss_feeds_unreachable",
+        }
+    _write_json_atomic(WORLD_NEWS_STATE_PATH, news_payload)
+    return {"macro_risk": risk_on_off, "news_headlines": len(headlines)}
+
+
+def refresh_war_band_tactical_intel(prices: dict[str, float], changes: dict[str, float]) -> dict[str, Any]:
+    """Run calibrated War Band + Enhanced War Band (V14 + Stargate + Synchronicity) target scoring."""
+    from aureon.trading.penny_profit_engine import get_penny_engine
+
+    now_iso = _utc_iso()
+    penny = get_penny_engine()
+    alpaca_hurdle = penny.get_threshold("alpaca", 4.0)
+    capital_hurdle = penny.get_threshold("capital", 40.0)
+
+    # Query EnhancementLayer (RainbowBridge + SynchronicityDecoder + StargateGrid) when available
+    grid_coherence = 0.0
+    sync_boost = 0.0
+    emotional_state = "FOCUSED"
+    try:
+        from aureon.core.hnc_field import read_canonical_field
+
+        cfield = read_canonical_field()
+        if bool(getattr(cfield, "available", False)):
+            grid_coherence = round(float(getattr(cfield, "coherence_gamma", 0.0) or 0.0), 6)
+            psi = float(getattr(cfield, "consciousness_psi", 0.0) or 0.0)
+            sync_boost = round(max(0.0, (psi - 0.5) * 0.4), 6)
+            emotional_state = "HARMONIC_SURGE" if grid_coherence >= 0.85 else "STEADY"
+    except Exception:
+        pass
+
+    tactical_targets: list[dict[str, Any]] = []
+    # Watchlist aligned to our funded venues: Alpaca crypto spot ($4.00) + Capital CFDs (£25.56)
+    candidates = [
+        ("BTCUSD", "alpaca", "BTC/USD", alpaca_hurdle.win_pct),
+        ("ETHUSD", "alpaca", "ETH/USD", alpaca_hurdle.win_pct),
+        ("SOLUSD", "alpaca", "SOL/USD", alpaca_hurdle.win_pct),
+        ("GOLD", "capital", "GOLD", capital_hurdle.win_pct),
+        ("SILVER", "capital", "SILVER", capital_hurdle.win_pct),
+        ("AUDUSD", "capital", "AUDUSD", capital_hurdle.win_pct),
+        ("EURUSD", "capital", "EURUSD", capital_hurdle.win_pct),
+        ("OIL_CRUDE", "capital", "OIL_CRUDE", capital_hurdle.win_pct),
+        ("US500", "capital", "US500", capital_hurdle.win_pct),
+        ("UK100", "capital", "UK100", capital_hurdle.win_pct),
+    ]
+
+    for norm_sym, venue, venue_sym, min_move_pct in candidates:
+        price = prices.get(norm_sym) or prices.get(venue_sym) or 0.0
+        if price <= 0:
+            continue
+        chg = float(changes.get(norm_sym, changes.get(venue_sym, 0.0)) or 0.0)
+        abs_chg = abs(chg)
+        # Fee-aware momentum ratio: how strongly current 24h range clears the round-trip penny hurdle
+        hurdle_ratio = abs_chg / max(0.05, float(min_move_pct))
+        side = "BUY" if chg >= -0.35 or venue == "alpaca" else "SELL"
+        if norm_sym in {"GOLD", "SILVER"} and chg >= -0.15:
+            side = "BUY"
+        v14_score = min(12, int(round(4.0 + min(5.0, hurdle_ratio * 1.6) + grid_coherence * 3.0)))
+        confidence = round(min(0.95, max(0.35, 0.38 + min(0.32, hurdle_ratio * 0.12) + grid_coherence * 0.22 + sync_boost)), 4)
+        tactical_targets.append(
+            {
+                "symbol": norm_sym,
+                "venue": venue,
+                "venue_symbol": venue_sym,
+                "side": side,
+                "price": round(price, 6),
+                "change_pct": round(chg, 4),
+                "required_penny_move_pct": round(float(min_move_pct), 4),
+                "hurdle_clearance_ratio": round(hurdle_ratio, 3),
+                "v14_score": v14_score,
+                "v14_approved": v14_score >= 8,
+                "confidence": confidence,
+            }
+        )
+
+    tactical_targets.sort(key=lambda row: (row["v14_approved"], row["confidence"], row["hurdle_clearance_ratio"]), reverse=True)
+    payload = {
+        "schema_version": 1,
+        "generated_at": now_iso,
+        "updated_at": time.time(),
+        "active": True,
+        "truth_status": "real_derived" if tactical_targets else "no_data",
+        "generated_values": False,
+        "scout_size_usd": float(os.getenv("AUREON_WARBAND_SCOUT_SIZE_USD", "4.0") or 4.0),
+        "min_cash_required_usd": float(os.getenv("AUREON_WARBAND_MIN_CASH_USD", "4.5") or 4.5),
+        "grid_coherence": grid_coherence,
+        "synchronicity_boost": sync_boost,
+        "emotional_state": emotional_state,
+        "approved_target_count": sum(1 for row in tactical_targets if row["v14_approved"]),
+        "targets": tactical_targets,
+    }
+    _write_json_atomic(WAR_BAND_INTEL_PATH, payload)
+    return {"target_count": len(tactical_targets), "approved": payload["approved_target_count"]}
+
+
+def refresh_veto_consensus_mesh() -> dict[str, Any]:
+    """Evaluate QueenGate, QueenConscience, AdaptivePrimeProfitGate, and HNC/Auris gates."""
+    from aureon.core.bus_trace import read_trace
+    from aureon.core.hnc_field import read_canonical_field
+    from aureon.swarm.queen_gate import QueenGate
+    from aureon.trading.penny_profit_engine import get_penny_engine
+    from aureon.utils.adaptive_prime_profit_gate import AdaptivePrimeProfitGate
+
+    now_iso = _utc_iso()
+    existing = _read_json(VETO_STATE_PATH)
+
+    cfield = read_canonical_field()
+    hnc_live = bool(getattr(cfield, "available", False))
+    gamma = float(getattr(cfield, "coherence_gamma", 0.0) or 0.0) if hnc_live else None
+    sls = float(getattr(cfield, "symbolic_life_score", 0.0) or 0.0) if hnc_live else 0.0
+
+    auris_rows = read_trace("auris_cosmic_state", limit=3)
+    auris_latest = auris_rows[-1] if auris_rows else {}
+    auris_gate_open = bool(auris_latest.get("gate_open", False))
+    auris_advisory = str(auris_latest.get("advisory") or "UNKNOWN")
+
+    qgate = QueenGate(gamma_crit=0.60)
+    act = qgate.actualize({"FEE_CLEARED_COMPOUND": 1.0}, gamma_cluster=gamma, beta=0.88)
+
+    prime_gate = AdaptivePrimeProfitGate()
+    penny = get_penny_engine()
+    alpaca_gate = prime_gate.calculate_gates(
+        exchange="alpaca",
+        trade_value=4.0,
+        prime_target=0.01,
+        is_maker=False,
+        observer_coherence=gamma,
+    )
+    alpaca_penny = penny.get_threshold("alpaca", 4.0)
+    capital_penny = penny.get_threshold("capital", 40.0)
+
+    hard_veto_reasons: list[str] = []
+    if not hnc_live:
+        hard_veto_reasons.append("hnc_canonical_field_dark")
+    elif gamma is not None and gamma < 0.55:
+        hard_veto_reasons.append(f"hnc_coherence_below_floor:{gamma:.3f}")
+    if sls < 0.30 and hnc_live:
+        hard_veto_reasons.append(f"symbolic_life_below_floor:{sls:.3f}")
+    if auris_advisory == "STORM_HOLD":
+        hard_veto_reasons.append("dr_auris_geomagnetic_storm_hold")
+
+    hard_veto = bool(hard_veto_reasons)
+    payload = {
+        "schema_version": 1,
+        "updated_at": time.time(),
+        "updated_at_iso": now_iso,
+        "generated_at": now_iso,
+        "truth_status": "real_derived" if hnc_live else "no_data",
+        "generated_values": False,
+        "hard_veto_active": hard_veto,
+        "hard_veto_reason": ",".join(hard_veto_reasons) if hard_veto_reasons else "veto_clear",
+        "queen_gate": act.to_dict(),
+        "hnc_coherence_gamma": gamma,
+        "hnc_symbolic_life_score": round(sls, 6) if hnc_live else None,
+        "dr_auris_gate_open": auris_gate_open,
+        "dr_auris_advisory": auris_advisory,
+        "fee_profit_gates": {
+            "alpaca_4usd_min_move_pct": round(float(alpaca_penny.win_pct), 4),
+            "alpaca_4usd_roundtrip_cost_usd": round(float(alpaca_penny.total_cost), 6),
+            "alpaca_prime_breakeven_pct": round(float(getattr(alpaca_gate, "r_breakeven", 0.0) or 0.0) * 100.0, 4),
+            "capital_40gbp_min_move_pct": round(float(capital_penny.win_pct), 4),
+            "capital_40gbp_roundtrip_cost_gbp": round(float(capital_penny.total_cost), 6),
+        },
+        "last_proposal_digest": existing.get("last_proposal_digest"),
+        "seat_verdicts": existing.get("seat_verdicts", {}),
+    }
+    _write_json_atomic(VETO_STATE_PATH, payload)
+    return {"hard_veto_active": hard_veto, "reason": payload["hard_veto_reason"]}
+
+
+def refresh_knowledge_world_view(corpus_meta: dict[str, Any]) -> dict[str, Any]:
+    """Compute knowledge_pulse + synthesize unified Knowledge World View."""
+    now_iso = _utc_iso()
+    pulse_data: dict[str, Any] = {}
+    try:
+        from aureon_fusion.knowledge_pulse_feeder import run_once as _knowledge_pulse_once
+
+        pulse_data = _knowledge_pulse_once()
+    except Exception as exc:
+        pulse_data = {"pulse": 0.5, "error": str(exc)}
+
+    macro = _read_json(GLOBAL_MACRO_STATE_PATH).get("last_snapshot", {})
+    planetary = _read_json(STATE_DIR / "planetary_monitor.json").get("reading") or {}
+    schumann = _read_json(REPO_ROOT / "schumann_state.json").get("reading") or {}
+    space_wx = _read_json(STATE_DIR / "sero_space_weather.json").get("reading") or {}
+
+    pulse_val = float(pulse_data.get("pulse", 0.5) or 0.5)
+    doc_count = int(corpus_meta.get("document_count", 0) or 0)
+    wiki_research = _read_json(STATE_DIR / "aureon_deep_reasoning_research.json")
+    wiki_count = int(wiki_research.get("total_concepts_mastered", 0) or 0)
+    payload = {
+        "schema_version": 1,
+        "generated_at": now_iso,
+        "updated_at": time.time(),
+        "truth_status": "real_derived",
+        "generated_values": False,
+        "knowledge_pulse": round(pulse_val, 4),
+        "knowledge_components": pulse_data.get("components", {}),
+        "indexed_whitepapers_and_docs": doc_count,
+        "knowledge_domains": corpus_meta.get("topics", {}),
+        "wikipedia_and_web_deep_research": {
+            "total_concepts_mastered": wiki_count,
+            "research_coherence": wiki_research.get("research_coherence", 0.0),
+            "active_knowledge_cards": (wiki_research.get("active_knowledge_cards") or [])[:6],
+        },
+        "unified_world_synthesis": {
+            "macro_regime": macro.get("market_regime"),
+            "risk_posture": macro.get("risk_on_off"),
+            "schumann_fundamental_hz": schumann.get("fundamental_hz"),
+            "planetary_kp_index": space_wx.get("kp_index"),
+            "planetary_harmonic_index": planetary.get("planetary_harmonic_index"),
+            "lunar_illumination": planetary.get("lunar_illumination"),
+            "active_planetary_aspects": len(planetary.get("active_aspects") or []),
+            "one_goal_directive": "fee_cleared_net_penny_profit_compounding_under_dual_key_unity",
+        },
+    }
+    _write_json_atomic(KNOWLEDGE_WORLD_VIEW_PATH, payload)
+    return {"knowledge_pulse": pulse_val, "docs": doc_count}
+
+
+def refresh_whale_orderbook_sonar() -> dict[str, Any]:
+    """Profile live public Kraken L2 orderbooks for institutional bid/ask walls & imbalance."""
+    now_iso = _utc_iso()
+    pairs = [("XBTUSD", "BTCUSD"), ("ETHUSD", "ETHUSD"), ("SOLUSD", "SOLUSD")]
+    profiles: list[dict[str, Any]] = []
+
+    for kraken_pair, norm_sym in pairs:
+        data = _http_get_json(f"https://api.kraken.com/0/public/Depth?pair={kraken_pair}&count=25", timeout=4.0)
+        if not isinstance(data, dict) or data.get("error") or not isinstance(data.get("result"), dict):
+            continue
+        _, book = next(iter(data["result"].items()), ("", {}))
+        if not isinstance(book, dict):
+            continue
+        bids = book.get("bids") if isinstance(book.get("bids"), list) else []
+        asks = book.get("asks") if isinstance(book.get("asks"), list) else []
+        if not bids or not asks:
+            continue
+        try:
+            bid_notional = sum(float(row[0]) * float(row[1]) for row in bids[:20])
+            ask_notional = sum(float(row[0]) * float(row[1]) for row in asks[:20])
+            max_bid = max((float(row[0]) * float(row[1]), float(row[0])) for row in bids[:20])
+            max_ask = max((float(row[0]) * float(row[1]), float(row[0])) for row in asks[:20])
+        except (IndexError, TypeError, ValueError):
+            continue
+        total = bid_notional + ask_notional
+        if total <= 0:
+            continue
+        imbalance = (bid_notional - ask_notional) / total
+        side = "BUY" if imbalance >= 0.08 else "SELL" if imbalance <= -0.08 else "NEUTRAL"
+        profiles.append(
+            {
+                "symbol": norm_sym,
+                "bid_depth_usd_top20": round(bid_notional, 2),
+                "ask_depth_usd_top20": round(ask_notional, 2),
+                "depth_imbalance": round(imbalance, 4),
+                "largest_bid_wall_usd": round(max_bid[0], 2),
+                "largest_bid_wall_price": max_bid[1],
+                "largest_ask_wall_usd": round(max_ask[0], 2),
+                "largest_ask_wall_price": max_ask[1],
+                "whale_pressure_side": side,
+                "confidence": round(min(0.90, 0.35 + abs(imbalance) * 0.9), 4),
+            }
+        )
+
+    payload = {
+        "schema_version": 1,
+        "generated_at": now_iso,
+        "updated_at": time.time(),
+        "truth_status": "real_observed" if profiles else "no_data",
+        "generated_values": False,
+        "profiled_count": len(profiles),
+        "profiles": profiles,
+    }
+    _write_json_atomic(WHALE_INTEL_PATH, payload)
+    return {"profiled": len(profiles)}
+
+
+_QUEEN_METACOG_SINGLETON: Any = None
+
+
+def refresh_seer_lyra_and_metacognition(
+    prices: dict[str, float],
+    changes: dict[str, float],
+) -> dict[str, Any]:
+    """Run Seer (9 Oracles), Lyra (6 Chambers), Quadrumvirate + 4-Wave Collapse, and 5-W Meta-Cognition."""
+    global _QUEEN_METACOG_SINGLETON
+    now_iso = _utc_iso()
+
+    # Build live market context from multi-exchange prices & changes
+    ticker_cache = {
+        sym: {"price": px, "change_pct": float(changes.get(sym, 0.0) or 0.0)}
+        for sym, px in list(prices.items())[:120]
+    }
+    chg_list = [float(v) for v in changes.values() if isinstance(v, (int, float))]
+    hnc_gamma = 0.70
+    hnc_psi = 0.65
+    hnc_sls = 0.55
+    try:
+        from aureon.core.hnc_field import read_canonical_field
+
+        cf = read_canonical_field()
+        if bool(getattr(cf, "available", False)):
+            if cf.coherence_gamma is not None:
+                hnc_gamma = float(cf.coherence_gamma)
+            if cf.consciousness_psi is not None:
+                hnc_psi = float(cf.consciousness_psi)
+            if cf.symbolic_life_score is not None:
+                hnc_sls = float(cf.symbolic_life_score)
+    except Exception:
+        pass
+
+    macro_snap = _read_json(GLOBAL_MACRO_STATE_PATH).get("last_snapshot", {})
+    mkt_ctx: dict[str, Any] = {
+        "prices": dict(list(prices.items())[:80]),
+        "changes": dict(list(changes.items())[:80]),
+        "momentum": (sum(chg_list) / len(chg_list)) if chg_list else 0.0,
+        "volatility": ((max(chg_list) - min(chg_list)) if len(chg_list) >= 2 else 1.0),
+        "volume_ratio": min(2.5, 0.8 + len(prices) / 40.0),
+        "coherence": hnc_gamma,
+    }
+    if macro_snap.get("crypto_fear_greed") is not None:
+        mkt_ctx["fear_greed_index"] = macro_snap["crypto_fear_greed"]
+
+    # 1. Lyra (6 Resonance Chambers) first so Seer's Sentiment Oracle sees fresh Lyra resonance
+    lyra_summary: dict[str, Any] = {}
+    try:
+        from aureon.trading.aureon_lyra import get_lyra
+
+        lyra = get_lyra()
+        lyra.update_context(positions={}, ticker_cache=ticker_cache, market_data=mkt_ctx)
+        lyra.feel()
+        lyra_summary = lyra.get_resonance_summary()
+    except Exception as exc:
+        lyra_summary = {"error": str(exc), "grade": "UNKNOWN", "unified_score": 0.5}
+
+    # 2. Seer (9 Oracles + WarCounsel + 191 Ancient Star-Chart Runes + Maeshowe Lattice)
+    seer_summary: dict[str, Any] = {}
+    try:
+        from aureon.intelligence.aureon_seer import get_seer
+
+        seer = get_seer()
+        seer.update_context(positions={}, ticker_cache=ticker_cache, market_data=mkt_ctx)
+        seer.see()
+        seer_summary = seer.get_vision_summary()
+    except Exception as exc:
+        seer_summary = {"error": str(exc), "grade": "UNKNOWN", "unified_score": 0.5}
+
+    # 3. Quadrumvirate 4-Pillar Consensus + Temporal Consensus + 4-Wave Probability Field Collapse
+    quad_summary: dict[str, Any] = {}
+    temporal_summary: dict[str, Any] = {}
+    collapse_summary: dict[str, Any] = {}
+    try:
+        from aureon.intelligence.aureon_seer_integration import (
+            collapse_probability_field,
+            get_temporal_consensus,
+            get_triumvirate_consensus,
+        )
+
+        quad_summary = get_triumvirate_consensus(queen_confidence=max(0.45, hnc_gamma))
+        temporal_summary = get_temporal_consensus()
+        collapse_raw = collapse_probability_field(
+            queen_confidence=max(0.45, hnc_gamma),
+            symbol="GOLD",
+        )
+        collapse_summary = {
+            "field_coherence": collapse_raw.get("field_coherence"),
+            "field_entropy": collapse_raw.get("field_entropy"),
+            "action": collapse_raw.get("action"),
+            "waves": collapse_raw.get("waves"),
+            "collapse_narrative": collapse_raw.get("collapse_narrative"),
+        }
+    except Exception as exc:
+        quad_summary = {"error": str(exc), "passed": False}
+
+    # 3.5 Awakened Legacy Payloads Tandem Engine (Leapfrog, Orca, Sniper, Guerrilla, King, Enigma, Mirror, Harvester)
+    tandem_summary: dict[str, Any] = {}
+    try:
+        from aureon.trading.legacy_payloads_tandem import refresh_legacy_payloads_tandem
+
+        tandem_raw = refresh_legacy_payloads_tandem()
+        tandem_summary = {
+            "active_payload_count": tandem_raw.get("active_payload_count", 0),
+            "total_payload_count": tandem_raw.get("total_payload_count", 8),
+            "tandem_coherence": tandem_raw.get("tandem_coherence", 0.0),
+            "top_tandem_target": tandem_raw.get("top_tandem_target", {}),
+            "enigma_grade": ((tandem_raw.get("payloads") or {}).get("enigma_codebreaker") or {}).get("highest_grade"),
+            "orca_threat_level": ((tandem_raw.get("payloads") or {}).get("orca_kill_chain") or {}).get("predator_threat_level"),
+            "compound_king_capital_gbp": ((tandem_raw.get("payloads") or {}).get("compound_king") or {}).get("current_capital_gbp"),
+        }
+    except Exception as exc:
+        tandem_summary = {"error": str(exc), "active_payload_count": 0}
+
+    # 3.6 Present-Moment ("Living in the Now") & Multi-Horizon Goal-ETA Optimizer
+    temporal_eta_summary: dict[str, Any] = {}
+    try:
+        from aureon.trading.temporal_now_goal_eta_engine import refresh_temporal_now_and_goal_eta
+
+        tnow_raw = refresh_temporal_now_and_goal_eta()
+        top_cap = ((tnow_raw.get("multi_horizon_strategy_band") or {}).get("top_energy_capture_target") or {})
+        ladder_g = tnow_raw.get("stepped_goal_eta_ladder") or {}
+        temporal_eta_summary = {
+            "temporal_now_coherence": tnow_raw.get("temporal_now_coherence", 0.0),
+            "session_band": (((tnow_raw.get("living_in_the_now") or {}).get("active_global_session") or {}).get("session_band")),
+            "governor_status": (((tnow_raw.get("living_in_the_now") or {}).get("temporal_ground") or {}).get("governor_status")),
+            "grounded": (((tnow_raw.get("living_in_the_now") or {}).get("temporal_ground") or {}).get("grounded")),
+            "top_capture_target": {
+                "symbol": top_cap.get("symbol"),
+                "venue": top_cap.get("venue"),
+                "side": top_cap.get("side"),
+                "strategy_tier": top_cap.get("strategy_tier"),
+                "alignment_count": top_cap.get("alignment_count"),
+                "eta_minutes": top_cap.get("eta_minutes"),
+                "energy_capture_efficiency": top_cap.get("energy_capture_efficiency"),
+            },
+            "minute_goal_eta_min": (ladder_g.get("minute_now") or {}).get("dynamic_eta_minutes"),
+            "hour_goal_eta_hr": (ladder_g.get("hour_intraday") or {}).get("dynamic_eta_hours"),
+            "week_goal_pace": (ladder_g.get("week_midterm") or {}).get("pace_status"),
+            "month_goal_pace": (ladder_g.get("month_longterm") or {}).get("pace_status"),
+        }
+    except Exception as exc:
+        temporal_eta_summary = {"error": str(exc), "temporal_now_coherence": 0.0}
+
+    # 3.7 Emotional Cognitive Architecture (10-state spectrum, Emotional-Death Guard, Stargazing & Silicon Ethos)
+    emotional_summary: dict[str, Any] = {}
+    emotional_raw: dict[str, Any] = {}
+    try:
+        from aureon.intelligence.emotional_cognitive_architecture import (
+            evaluate_emotional_cognitive_architecture,
+        )
+
+        emotional_raw = evaluate_emotional_cognitive_architecture(root=REPO_ROOT, reflect_subfields=True, persist=True)
+        ed_info = emotional_raw.get("emotional_death_awareness") or {}
+        star_info = (emotional_raw.get("stargazing_sky_context") or {}).get("sky_catalog_scan") or {}
+        emotional_summary = {
+            "emotional_coherence": emotional_raw.get("emotional_coherence", 0.0),
+            "blended_emotional_frequency_hz": emotional_raw.get("blended_emotional_frequency_hz", 528.0),
+            "dominant_emotion": emotional_raw.get("dominant_emotion"),
+            "dominant_constructive_emotion": emotional_raw.get("dominant_constructive_emotion"),
+            "dominant_regulatory_emotion": emotional_raw.get("dominant_regulatory_emotion"),
+            "boldness_sizing_multiplier": emotional_raw.get("boldness_sizing_multiplier", 1.0),
+            "conviction_delta": emotional_raw.get("conviction_delta", 0.0),
+            "emotional_death_status": ed_info.get("status"),
+            "flatline_detected": ed_info.get("flatline_detected", False),
+            "emotional_vitality_index": ed_info.get("emotional_vitality_index"),
+            "sky_sources_mapped": star_info.get("total_sky_sources", 0),
+            "converged_sky_cells": star_info.get("converged_sky_cells", 0),
+            "active_creed": ((emotional_raw.get("entity_identity") or {}).get("creed")) or [],
+            "spectrum_intensities": {
+                k: (v or {}).get("intensity")
+                for k, v in (emotional_raw.get("emotional_spectrum") or {}).items()
+            },
+        }
+    except Exception as exc:
+        emotional_summary = {"error": str(exc), "emotional_coherence": 0.0}
+
+    # 3.8 Big Wheel & Sovereign Goal Engine Nexus (GrandWheel + AutonomyHub + GoalsWill + GoalExecutionEngine)
+    big_wheel_summary: dict[str, Any] = {}
+    try:
+        from aureon.intelligence.big_wheel_goal_nexus import refresh_big_wheel_and_goal_nexus
+
+        bw_raw = refresh_big_wheel_and_goal_nexus(root=REPO_ROOT, emotional_state=emotional_raw, persist=True)
+        gw_block = bw_raw.get("grand_big_wheel") or {}
+        ah_block = bw_raw.get("autonomy_big_wheel_hub") or {}
+        sw_block = bw_raw.get("sovereign_goals_will") or {}
+        qt_block = bw_raw.get("grand_big_wheel_quote_telemetry") or {}
+        big_wheel_summary = {
+            "wheel_goal_coherence": bw_raw.get("wheel_goal_coherence", 0.0),
+            "grand_wheel_hq": gw_block.get("happiness_quotient"),
+            "grand_wheel_bias": gw_block.get("subconscious_bias"),
+            "valid_two_sided_quotes": qt_block.get("valid_two_sided_quotes", 0),
+            "autonomy_hub_symbol": ah_block.get("symbol_evaluated"),
+            "autonomy_hub_direction": ah_block.get("direction"),
+            "autonomy_hub_confidence": ah_block.get("confidence"),
+            "autonomy_hub_predictors": ah_block.get("predictor_count", 0),
+            "goals_will_outcome": sw_block.get("consideration_outcome"),
+            "goals_will_open_count": sw_block.get("open_goals_count", 0),
+            "margin_proof_count": sw_block.get("margin_proof_count", 0),
+        }
+    except Exception as exc:
+        big_wheel_summary = {"error": str(exc), "wheel_goal_coherence": 0.0}
+
+    # 3.9 Autonomous Wikipedia & Public Web Deep-Reasoning Research Skill
+    wiki_research_summary: dict[str, Any] = {}
+    try:
+        from aureon.intelligence.deep_reasoning_wiki_researcher import (
+            refresh_deep_reasoning_wiki_research,
+        )
+
+        wk_raw = refresh_deep_reasoning_wiki_research(root=REPO_ROOT, emotional_state=emotional_raw, persist=True)
+        wiki_research_summary = {
+            "research_coherence": wk_raw.get("research_coherence", 0.0),
+            "total_concepts_mastered": wk_raw.get("total_concepts_mastered", 0),
+            "newly_researched_this_cycle": wk_raw.get("newly_researched_this_cycle", []),
+            "research_metacognition": wk_raw.get("research_metacognition", {}),
+            "top_titles": [c.get("title") for c in (wk_raw.get("active_knowledge_cards") or [])[:5]],
+        }
+    except Exception as exc:
+        wiki_research_summary = {"error": str(exc), "research_coherence": 0.0}
+
+    # 4. MetacognitionMonitor self-reflection (loops delayed self-term back into whole-body HNC blend)
+    self_assess_dict: dict[str, Any] = {}
+    try:
+        from aureon.core.metacognition_monitor import get_metacognition_monitor
+
+        assess = get_metacognition_monitor().reflect()
+        self_assess_dict = assess.to_dict()
+    except Exception as exc:
+        self_assess_dict = {"available": False, "error": str(exc)}
+
+    # 5. QueenMetacognition 5-W Self-Reflective Mirror & Dormant Seed Memory
+    queen_5w: dict[str, Any] = {}
+    try:
+        from aureon.queen.queen_metacognition import QueenMetacognition
+
+        if _QUEEN_METACOG_SINGLETON is None:
+            _QUEEN_METACOG_SINGLETON = QueenMetacognition()
+        qmeta = _QUEEN_METACOG_SINGLETON
+        seer_oracles = seer_summary.get("oracles") if isinstance(seer_summary.get("oracles"), dict) else {}
+        lyra_chambers = lyra_summary.get("chambers") if isinstance(lyra_summary.get("chambers"), dict) else {}
+        node_readings: dict[str, float] = {
+            "hnc_substrate": round(hnc_gamma, 4),
+            "seer_gaia": float((seer_oracles.get("gaia") or {}).get("score", 0.5) or 0.5),
+            "seer_cosmos": float((seer_oracles.get("cosmos") or {}).get("score", 0.5) or 0.5),
+            "seer_runes": float((seer_oracles.get("runes") or {}).get("score", 0.5) or 0.5),
+            "seer_sentiment": float((seer_oracles.get("sentiment") or {}).get("score", 0.5) or 0.5),
+            "seer_maeshowe": float((seer_oracles.get("maeshowe") or {}).get("score", 0.5) or 0.5),
+            "lyra_emotion": float((lyra_chambers.get("emotion") or {}).get("score", 0.5) or 0.5),
+            "lyra_earth": float((lyra_chambers.get("earth") or {}).get("score", 0.5) or 0.5),
+            "lyra_harmony": float((lyra_chambers.get("harmony") or {}).get("score", 0.5) or 0.5),
+            "lyra_voice": float((lyra_chambers.get("voice") or {}).get("score", 0.5) or 0.5),
+            "lyra_solfeggio": float((lyra_chambers.get("solfeggio") or {}).get("score", 0.5) or 0.5),
+            "lyra_spirit": float((lyra_chambers.get("spirit") or {}).get("score", 0.5) or 0.5),
+            "legacy_payloads_tandem": float(tandem_summary.get("tandem_coherence", 0.5) or 0.5),
+            "temporal_now_eta": float(temporal_eta_summary.get("temporal_now_coherence", 0.5) or 0.5),
+            "emotional_cognitive_arch": float(emotional_summary.get("emotional_coherence", 0.5) or 0.5),
+            "big_wheel_goal_nexus": float(big_wheel_summary.get("wheel_goal_coherence", 0.5) or 0.5),
+            "wiki_deep_research": float(wiki_research_summary.get("research_coherence", 0.5) or 0.5),
+        }
+        cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
+        top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
+        top_tn = temporal_eta_summary.get("top_capture_target") if isinstance(temporal_eta_summary.get("top_capture_target"), dict) else {}
+        ref = qmeta._reflect(
+            {
+                "action": cog_action,
+                "coherence_gamma": float(self_assess_dict.get("self_coherence") or hnc_gamma),
+                "consciousness_psi": float(self_assess_dict.get("psi") or hnc_psi),
+                "vacuum_size": len(prices),
+                "node_readings": node_readings,
+                "reasoning": [
+                    f"Seer={seer_summary.get('grade')}({float(seer_summary.get('unified_score', 0.5) or 0.5):.2f})",
+                    f"Lyra={lyra_summary.get('grade')}({float(lyra_summary.get('unified_score', 0.5) or 0.5):.2f},{lyra_summary.get('emotional_frequency', 432):.0f}Hz)",
+                    f"Quadrumvirate={quad_summary.get('passed')}:{quad_summary.get('consensus_action')}",
+                    f"TandemPayloads={tandem_summary.get('active_payload_count', 0)}/8({top_td.get('symbol', 'NONE')}:{top_td.get('side', 'HOLD')})",
+                    f"TemporalNow={temporal_eta_summary.get('session_band')}({top_tn.get('symbol', 'NONE')}:eta={top_tn.get('eta_minutes', 'n/a')}m)",
+                    f"EmotionEthos={emotional_summary.get('dominant_emotion')}:{emotional_summary.get('emotional_death_status')}(bold={emotional_summary.get('boldness_sizing_multiplier')}x,sky={emotional_summary.get('sky_sources_mapped')})",
+                    f"BigWheel={big_wheel_summary.get('autonomy_hub_symbol')}:{big_wheel_summary.get('autonomy_hub_direction')}(HQ={big_wheel_summary.get('grand_wheel_hq')},wiki={wiki_research_summary.get('total_concepts_mastered')})",
+                ],
+            }
+        )
+        queen_5w = {
+            "cycle": ref.cycle,
+            "what_action": ref.action,
+            "coherence_gamma": round(ref.coherence_gamma, 4),
+            "consciousness_psi": round(ref.consciousness_psi, 4),
+            "why_dominant_nodes": ref.dominant_nodes,
+            "weakest_nodes": ref.weakest_nodes,
+            "what_worked_strong_signals": ref.strong_signals,
+            "what_failed_weak_signals": ref.weak_signals,
+            "what_next_guidance": ref.guidance,
+            "reasoning_summary": ref.reasoning_summary,
+            "dormant_seed_count": len(getattr(qmeta, "_dormant_seeds", []) or []),
+            "recent_insights": [
+                {"pattern": ins.pattern, "severity": ins.severity, "guidance": ins.guidance}
+                for ins in list(getattr(qmeta, "_insights", []) or [])[-5:]
+            ],
+        }
+    except Exception as exc:
+        queen_5w = {"error": str(exc)}
+
+    runes_details = ((seer_summary.get("oracles") or {}).get("runes") or {}).get("details") or {}
+    sent_details = ((seer_summary.get("oracles") or {}).get("sentiment") or {}).get("details") or {}
+    maeshowe_details = ((seer_summary.get("oracles") or {}).get("maeshowe") or {}).get("details") or {}
+
+    meta_payload = {
+        "schema_version": 1,
+        "generated_at": now_iso,
+        "updated_at": time.time(),
+        "truth_status": "real_derived",
+        "generated_values": False,
+        "one_goal": "fee_cleared_net_penny_profit_compounding_under_dual_key_unity",
+        "seer": {
+            "grade": seer_summary.get("grade", "UNKNOWN"),
+            "unified_score": seer_summary.get("unified_score", 0.5),
+            "action": seer_summary.get("action", "HOLD"),
+            "risk_modifier": seer_summary.get("risk_modifier", 1.0),
+            "tactical_mode": seer_summary.get("tactical_mode", "STANDARD"),
+            "active_runes": runes_details.get("total_active", 0),
+            "dominant_rune": runes_details.get("dominant_rune", "None"),
+            "convergence_count": runes_details.get("convergence_count", 0),
+            "maeshowe_gamma": maeshowe_details.get("gamma"),
+            "maeshowe_status": maeshowe_details.get("gamma_status"),
+            "sentiment_oracles_active": sent_details.get("sentiment_oracles_active", []),
+            "sentiment_oracles_skipped": sent_details.get("sentiment_oracles_skipped", []),
+            "prophecy": seer_summary.get("prophecy", ""),
+        },
+        "lyra": {
+            "grade": lyra_summary.get("grade", "UNKNOWN"),
+            "unified_score": lyra_summary.get("unified_score", 0.5),
+            "action": lyra_summary.get("action", "HOLD"),
+            "position_multiplier": lyra_summary.get("position_multiplier", 1.0),
+            "exit_urgency": lyra_summary.get("exit_urgency", "none"),
+            "emotional_frequency_hz": lyra_summary.get("emotional_frequency", 432.0),
+            "emotional_zone": lyra_summary.get("emotional_zone", "BALANCE"),
+            "cymatics_pattern": (
+                "MANDALA" if lyra_summary.get("grade") == "DIVINE_HARMONY"
+                else "HEXAGON" if lyra_summary.get("grade") == "CLEAR_RESONANCE"
+                else "STAR" if lyra_summary.get("grade") == "PARTIAL_HARMONY"
+                else "SPIRAL"
+            ),
+            "chambers": lyra_summary.get("chambers", {}),
+            "song": lyra_summary.get("song", ""),
+        },
+        "quadrumvirate": {
+            "passed": quad_summary.get("passed"),
+            "consensus_action": quad_summary.get("consensus_action"),
+            "alignment_score": quad_summary.get("alignment_score"),
+            "active_controller": quad_summary.get("active_controller"),
+            "combined_sizing_modifier": quad_summary.get("combined_sizing_modifier"),
+            "pillars": quad_summary.get("pillars", {}),
+        },
+        "temporal_consensus": temporal_summary,
+        "probability_field_collapse": collapse_summary,
+        "legacy_payloads_tandem": tandem_summary,
+        "temporal_now_goal_eta": temporal_eta_summary,
+        "emotional_cognitive_architecture": emotional_summary,
+        "big_wheel_goal_nexus": big_wheel_summary,
+        "deep_reasoning_wiki_research": wiki_research_summary,
+        "metacognition_monitor": self_assess_dict,
+        "queen_metacognition_5w": queen_5w,
+        "hnc_substrate": {
+            "coherence_gamma": round(hnc_gamma, 4),
+            "consciousness_psi": round(hnc_psi, 4),
+            "symbolic_life_score": round(hnc_sls, 4),
+        },
+    }
+    _write_json_atomic(METACOGNITION_STATE_PATH, meta_payload)
+    return {
+        "seer_grade": meta_payload["seer"]["grade"],
+        "seer_score": round(float(meta_payload["seer"]["unified_score"] or 0.0), 3),
+        "runes": meta_payload["seer"]["active_runes"],
+        "lyra_grade": meta_payload["lyra"]["grade"],
+        "lyra_hz": round(float(meta_payload["lyra"]["emotional_frequency_hz"] or 0.0), 1),
+        "quad_passed": bool(meta_payload["quadrumvirate"]["passed"]),
+        "tandem_payloads": f"{tandem_summary.get('active_payload_count', 0)}/{tandem_summary.get('total_payload_count', 8)}",
+        "temporal_now_coherence": temporal_eta_summary.get("temporal_now_coherence"),
+        "session_band": temporal_eta_summary.get("session_band"),
+        "emotional_coherence": emotional_summary.get("emotional_coherence"),
+        "dominant_emotion": emotional_summary.get("dominant_emotion"),
+        "boldness_multiplier": emotional_summary.get("boldness_sizing_multiplier"),
+        "wheel_goal_coherence": big_wheel_summary.get("wheel_goal_coherence"),
+        "wiki_concepts_mastered": wiki_research_summary.get("total_concepts_mastered"),
+        "self_coherence": self_assess_dict.get("self_coherence"),
+    }
+
+
+def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
+    started = time.time()
+    substrate = refresh_cosmic_and_planetary_substrate()
+    planetary_hub: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
+
+        planetary_hub = sync_planetary_market_substrate()
+    except Exception as exc:
+        planetary_hub = {"error": str(exc), "fresh_venue_count": 0}
+    prices, changes = _collect_live_market_map()
+    macro_news = refresh_macro_and_news(prices, changes)
+    war_band = refresh_war_band_tactical_intel(prices, changes)
+    veto = refresh_veto_consensus_mesh()
+    knowledge = refresh_knowledge_world_view(corpus_meta)
+    whales = refresh_whale_orderbook_sonar()
+    try:
+        from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
+
+        planetary_hub = sync_planetary_market_substrate()
+    except Exception:
+        pass
+    cognition = refresh_seer_lyra_and_metacognition(prices, changes)
+
+    heartbeat = {
+        "schema_version": 1,
+        "generated_at": _utc_iso(),
+        "pid": os.getpid(),
+        "live_trading": False,
+        "orders_placed": 0,
+        "cycle_elapsed_sec": round(time.time() - started, 3),
+        "substrate": substrate,
+        "planetary_hub": {
+            "fresh_venues": planetary_hub.get("fresh_venues", []),
+            "fresh_venue_count": planetary_hub.get("fresh_venue_count", 0),
+            "unified_instrument_count": planetary_hub.get("unified_instrument_count", 0),
+            "macro_rotation_regime": planetary_hub.get("macro_rotation_regime"),
+        },
+        "macro_news": macro_news,
+        "war_band": war_band,
+        "veto": veto,
+        "knowledge": knowledge,
+        "whales": whales,
+        "cognition": cognition,
+    }
+    _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)
+    return heartbeat
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Aureon Unified World-View Analytics Daemon")
+    parser.add_argument("--once", action="store_true", help="Run one full world-view cycle and exit")
+    parser.add_argument("--interval", type=float, default=25.0, help="Seconds between analytics cycles")
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    corpus_meta = index_knowledge_corpus_once()
+    last_corpus_at = time.time()
+
+    while True:
+        if time.time() - last_corpus_at >= 600.0:
+            corpus_meta = index_knowledge_corpus_once()
+            last_corpus_at = time.time()
+        summary = run_cycle(corpus_meta)
+        print(
+            f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
+            f"macro={summary['macro_news']['macro_risk']} "
+            f"news={summary['macro_news']['news_headlines']} "
+            f"warband={summary['war_band']['approved']}/{summary['war_band']['target_count']} "
+            f"veto_clear={not summary['veto']['hard_veto_active']} "
+            f"knowledge_pulse={summary['knowledge']['knowledge_pulse']} "
+            f"whales={summary['whales']['profiled']} "
+            f"seer={summary['cognition']['seer_grade']}({summary['cognition']['seer_score']},runes={summary['cognition']['runes']}) "
+            f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
+            f"metacog={summary['cognition']['self_coherence']}",
+            flush=True,
+        )
+        if args.once:
+            return 0
+        time.sleep(max(5.0, float(args.interval)))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

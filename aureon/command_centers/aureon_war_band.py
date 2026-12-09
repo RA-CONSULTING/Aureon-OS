@@ -263,9 +263,9 @@ class WarBand:
         # Mycelium reference (set by ecosystem wiring)
         self._mycelium = None
         
-        # Configuration
-        self.scout_size_usd = 12.0
-        self.min_cash_required = 15.0
+        # Configuration (calibrated to micro-capital penny-profit compounding)
+        self.scout_size_usd = float(os.getenv("AUREON_WARBAND_SCOUT_SIZE_USD", "4.0") or 4.0)
+        self.min_cash_required = float(os.getenv("AUREON_WARBAND_MIN_CASH_USD", "4.5") or 4.5)
         self.scan_interval = 45
         self.last_scan_time = 0
         
@@ -273,7 +273,8 @@ class WarBand:
         self.fallback_targets = {
             'kraken': ['SOLUSD', 'ADAUSD', 'DOTUSD', 'LINKUSD', 'XRPUSD', 'XXBTZUSD', 'XETHZUSD', 'MATICUSD', 'DOGEUSD'],
             'binance': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'ADAUSDT', 'XRPUSDT'],
-            'alpaca': ['BTC/USD', 'ETH/USD']
+            'alpaca': ['BTC/USD', 'ETH/USD', 'SOL/USD'],
+            'capital': ['GOLD', 'SILVER', 'AUDUSD', 'EURUSD', 'OIL_CRUDE', 'UK100', 'US500'],
         }
         
 

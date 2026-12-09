@@ -163,10 +163,10 @@ class AvalancheHarvester:
     
     def __init__(
         self,
-        min_profit_pct: float = 0.5,
+        min_profit_pct: float = 0.095,
         harvest_pct: float = 30.0,
         scan_interval: float = 30.0,
-        reinvestment_threshold: float = 10.0,
+        reinvestment_threshold: float = 2.5,
         state_dir: str = "state"
     ):
         """
@@ -198,6 +198,7 @@ class AvalancheHarvester:
         
         # Treasury state
         self.treasury = self._load_treasury()
+        self.shared_substrate_only = os.getenv("AUREON_SHARED_SUBSTRATE_ONLY", "1").strip() != "0"
         
         # ThoughtBus integration (optional)
         self._thought_bus = None

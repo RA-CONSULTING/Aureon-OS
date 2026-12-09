@@ -193,9 +193,9 @@ GUERRILLA_CONFIG = {
     # ═══════════════════════════════════════════════════════════════════════
     # ⚔️ FLYING COLUMN CONFIGURATION
     # ═══════════════════════════════════════════════════════════════════════
-    'MAX_COLUMNS_PER_EXCHANGE': 3,         # 3 flying columns per battlefront
-    'MAX_TOTAL_COLUMNS': 10,               # 10 total across all fronts
-    'COLUMN_SIZE_USD': 10.0,               # $10 per column (small and nimble)
+    'MAX_COLUMNS_PER_EXCHANGE': 2,         # 2 flying columns per battlefront protecting micro margin
+    'MAX_TOTAL_COLUMNS': 4,                # 4 total across active fronts
+    'COLUMN_SIZE_USD': float(os.getenv('AUREON_GUERRILLA_COLUMN_USD', '4.0')),
     'COLUMN_SPACING_SEC': 2.0,             # Minimum 2 sec between column deployments
     
     # ═══════════════════════════════════════════════════════════════════════
@@ -230,8 +230,8 @@ GUERRILLA_CONFIG = {
     # ═══════════════════════════════════════════════════════════════════════
     # 🎖️ VICTORY CONDITIONS - 🚀 COMPOUND MODE!
     # ═══════════════════════════════════════════════════════════════════════
-    'PENNY_PROFIT_TARGET': 0.0,            # 🚀 COMPOUND MODE: $0 minimum - take ANY profit!
-    'INSTANT_VICTORY_EXIT': True,          # Exit immediately on ANY profit
+    'PENNY_PROFIT_TARGET': float(os.getenv('AUREON_PENNY_MIN_NET_USD', '0.01')),
+    'INSTANT_VICTORY_EXIT': True,          # Exit immediately on fee-cleared penny profit
     'CELEBRATE_KILLS': True,               # Log kills with celebration
     'TRACK_ALL_KILLS': True,               # Keep detailed kill records
 }
@@ -323,6 +323,35 @@ class IntelligenceNetwork:
         self.last_update[key] = now
         
         return report
+
+    def ingest_shared_substrate(self) -> List[IntelligenceReport]:
+        """Ingest all fresh planetary venues from shared_market_feed with ZERO outbound HTTP calls."""
+        reports: List[IntelligenceReport] = []
+        try:
+            from aureon.data_feeds.shared_market_feed import fresh_quotes
+
+            for q in fresh_quotes():
+                venue = str(q.get("venue") or "capital").lower()
+                sym = str(q.get("base") or "").upper()
+                price = float(q.get("price") or 0.0)
+                vol = float(q.get("volume_24h_quote") or 0.0)
+                chg = float(q.get("change_24h_pct") or 0.0)
+                if not sym or price <= 0:
+                    continue
+                key = f"{venue}:{sym}"
+                # Seed synthetic bar delta from real observed 24h change when cold so ambush_score is immediately live
+                if len(self.price_history[key]) < 6 and abs(chg) > 0:
+                    anchor = price / (1.0 + (chg / 100.0) * 0.15)
+                    for step_idx in range(6):
+                        interp = anchor + (price - anchor) * (step_idx / 6.0)
+                        self.price_history[key].append(interp)
+                        self.volume_history[key].append(max(1.0, vol * 0.9))
+                rep = self.update_price_feed(venue, sym, price, vol)
+                reports.append(rep)
+        except Exception:
+            pass
+        reports.sort(key=lambda r: r.ambush_score, reverse=True)
+        return reports
     
     def _analyze_conditions(self, exchange: str, symbol: str, 
                            current_price: float, timestamp: float) -> IntelligenceReport:

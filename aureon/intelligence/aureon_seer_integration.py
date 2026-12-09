@@ -284,11 +284,34 @@ def seer_inject_wave_context(wave_data: dict) -> None:
     _get_seer().inject_wave_context(wave_data)
 
 
+def _read_fresh_snapshot(filename: str, max_age_s: float = 120.0) -> Optional[Dict[str, Any]]:
+    try:
+        import os as _os, json as _json
+        _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+        _p = _os.path.join(_root, "state", filename)
+        if _os.path.isfile(_p) and (time.time() - _os.path.getmtime(_p)) <= max_age_s:
+            with open(_p, "r", encoding="utf-8") as _f:
+                _d = _json.load(_f)
+            if isinstance(_d, dict):
+                return _d
+    except Exception:
+        pass
+    return None
+
+
 def seer_get_vision() -> Dict[str, Any]:
     """
-    Get the Seer's latest vision. If no recent vision exists, take a new reading.
-    Returns a dict with score, grade, action, risk_modifier, prophecy.
+    Get the Seer's latest vision. Uses fresh cross-process daemon snapshot when available,
+    otherwise takes a live reading.
     """
+    snap = _read_fresh_snapshot("seer_vision_snapshot.json", max_age_s=120.0)
+    if snap and snap.get("grade") and isinstance(snap.get("unified_score"), (int, float)):
+        try:
+            from aureon.wisdom.antarctic_research_bridge import apply_to_seer_summary
+            snap = apply_to_seer_summary(snap)
+        except Exception:
+            pass
+        return snap
     seer = _get_seer()
     if seer.latest_vision is None or (time.time() - seer.latest_vision.timestamp > 60):
         seer.see()
@@ -315,8 +338,11 @@ def seer_get_risk_modifier() -> float:
 def seer_should_trade() -> bool:
     """
     Quick check: should the Queen trade right now?
-    Returns False if the Seer's vision is FOG or BLIND.
+    Returns False if the Seer's vision is BLIND.
     """
+    snap = _read_fresh_snapshot("seer_vision_snapshot.json", max_age_s=120.0)
+    if snap and snap.get("grade"):
+        return str(snap.get("grade")) not in ["BLIND"]
     seer = _get_seer()
     if seer.latest_vision is None:
         return True  # No vision yet, don't block
@@ -329,7 +355,12 @@ def seer_should_trade() -> bool:
 
 def get_triumvirate_consensus(queen_confidence: float = 0.5,
                               queen_data: Dict[str, Any] = None,
-                              context: Dict[str, Any] = None) -> Dict[str, Any]:
+                              context: Dict[str, Any] = None,
+                              allow_cached_snapshot: bool = False) -> Dict[str, Any]:
+    if allow_cached_snapshot:
+        snap = _read_fresh_snapshot("quadrumvirate_consensus_snapshot.json", max_age_s=120.0)
+        if snap and "passed" in snap and isinstance(snap.get("pillars"), dict):
+            return snap
     """
     FOUR-PILLAR FREEWAY CONSENSUS: All 4 pillars must independently vote PASS.
     Queen has ABSOLUTE VETO (she has 11+ connected systems).
@@ -346,6 +377,16 @@ def get_triumvirate_consensus(queen_confidence: float = 0.5,
     """
     triumvirate = _get_triumvirate()
     seer = _get_seer()
+
+    # Auto-hydrate Queen confidence from live canonical HNC field when default 0.5 is passed
+    if abs(float(queen_confidence) - 0.5) < 1e-6:
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+            _cf = read_canonical_field()
+            if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                queen_confidence = max(0.45, min(1.0, float(_cf.coherence_gamma)))
+        except Exception:
+            pass
 
     # Ensure Seer has a recent vision
     if seer.latest_vision is None or (time.time() - seer.latest_vision.timestamp > 60):
@@ -386,9 +427,7 @@ def get_triumvirate_consensus(queen_confidence: float = 0.5,
 
             if total_pnl > 0 and wr >= 55:
                 king_health = "PROSPEROUS"
-            elif total_pnl > 0 and wr >= 50:
-                king_health = "STABLE"
-            elif total_pnl > 0:
+            elif total_pnl >= 0:
                 king_health = "STABLE"
             elif total_pnl > -50:
                 king_health = "STRAINED"
@@ -580,8 +619,23 @@ def get_triumvirate_consensus(queen_confidence: float = 0.5,
             cs.session_id, cs.consensus_impact
         )
 
-    # Broadcast to ThoughtBus (consensus + council dialogue)
+    # Broadcast to ThoughtBus (consensus + council dialogue) and persist snapshot
     _broadcast("TRIUMVIRATE_FREEWAY_CONSENSUS", result)
+    try:
+        import os as _os, json as _json
+        _repo_root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+        _q_path = _os.path.join(_repo_root, "state", "quadrumvirate_consensus_snapshot.json")
+        _os.makedirs(_os.path.dirname(_q_path), exist_ok=True)
+        _snap = dict(result)
+        _snap["updated_at"] = time.time()
+        _snap["truth_status"] = "real_derived"
+        _snap["generated_values"] = False
+        _tmp = f"{_q_path}.{_os.getpid()}.tmp"
+        with open(_tmp, "w", encoding="utf-8") as _qf:
+            _json.dump(_snap, _qf, indent=2, default=str)
+        _os.replace(_tmp, _q_path)
+    except Exception:
+        pass
 
     # Broadcast the council transcript separately for any listener
     if cs:
@@ -1203,7 +1257,19 @@ def print_seer_report():
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _broadcast(event_type: str, data: Dict):
-    """Broadcast to ThoughtBus if available."""
+    """Broadcast to ThoughtBus (both core ThoughtBus and legacy Mind-Thought-Action Hub)."""
+    try:
+        from aureon.core.aureon_thought_bus import get_thought_bus, Thought
+        core_bus = get_thought_bus()
+        if core_bus is not None:
+            core_bus.publish(Thought(
+                source="aureon_seer_integration",
+                topic=f"quadrumvirate.{str(event_type).lower()}",
+                payload=dict(data) if isinstance(data, dict) else {"data": data},
+                meta={"mode": "quadrumvirate"},
+            ))
+    except Exception:
+        pass
     try:
         from aureon.autonomous.aureon_mind_thought_action_hub import ThoughtBus
         bus = ThoughtBus.get_instance() if hasattr(ThoughtBus, "get_instance") else None

@@ -244,8 +244,8 @@ class OrcaOpportunity:
     entry_price: float = 0.0
     entry_timestamp: float = 0.0
     
-    # Risk management - ENHANCED FOR CLEAN KILLS
-    target_pnl_usd: float = 0.10  # $0.10 minimum profit target
+    # Risk management - CALIBRATED FOR MICRO-CAPITAL FEE-CLEARED PENNY KILLS
+    target_pnl_usd: float = 0.01  # $0.01 / £0.01 fee-cleared net penny floor
     max_hold_seconds: int = 300  # 5 minutes max hold
     stop_loss_pct: float = 0.005  # 0.5% stop loss
     
@@ -292,8 +292,8 @@ class OrcaOpportunity:
         """
         if not self.entry_price:
             return False, "No entry price set"
-        
-        time_held = time.time() - self.entry_price
+
+        time_held = (time.time() - self.entry_timestamp) if self.entry_timestamp > 0 else 0.0
         price_change_pct = (current_price - self.entry_price) / self.entry_price
         
         # 1. TIME-BASED EXITS
@@ -408,13 +408,13 @@ class OrcaKillerWhaleIntelligence:
     QUEEN_CONSULT_CONFIDENCE = 0.7      # Consult if confidence < 70%
     QUEEN_VETO_OVERRIDE = False         # Queen veto CANNOT be overridden
     
-    # Risk/quality gates
+    # Risk/quality gates (calibrated for micro-capital fee-cleared penny kills)
     MIN_OPPORTUNITY_CONFIDENCE = 0.30
-    MIN_TARGET_PNL_USD = 0.10
-    MAX_POSITION_SIZE_PCT = 0.03
-    MAX_TOTAL_EXPOSURE_PCT = 0.06
-    MAX_SYMBOL_EXPOSURE_PCT = 0.03
-    STALE_PRICE_SECONDS = 15
+    MIN_TARGET_PNL_USD = 0.01
+    MAX_POSITION_SIZE_PCT = 0.12
+    MAX_TOTAL_EXPOSURE_PCT = 0.25
+    MAX_SYMBOL_EXPOSURE_PCT = 0.12
+    STALE_PRICE_SECONDS = 120
     BANNED_SYMBOL_TOKENS = ("PUMP", "MOON", "INU", "PEPE")
     DEFAULT_ALLOWED_QUOTES = ("USD", "USDT", "USDC")
     
@@ -510,7 +510,11 @@ class OrcaKillerWhaleIntelligence:
         logger.info(f"   Mode: {self.mode} | Max Hunts: {self.max_concurrent_hunts}")
     
     def _init_market_connections(self):
-        """Initialize connections to all global market feeds."""
+        """Initialize connections using the single shared planetary substrate (zero duplicate API sessions)."""
+        self.shared_substrate_only = os.getenv("AUREON_SHARED_SUBSTRATE_ONLY", "1").strip() != "0"
+        if self.shared_substrate_only:
+            logger.info("🌐 ORCA SHARED SUBSTRATE MODE: consuming shared_market_feed + live_whale_orderbook_intel (0 duplicate API calls)")
+            return
         market_count = 0
         
         # Kraken (crypto spot)
@@ -601,17 +605,147 @@ class OrcaKillerWhaleIntelligence:
         else:
             logger.info(f"🌐 GLOBAL MARKET VISIBILITY: {market_count} data sources connected")
     
+    def hydrate_harmonics_from_cognition(self) -> HarmonicTiming:
+        """Hydrate Orca HarmonicTiming from live HNC Γ, Seer Schumann Gaia, and Lyra 528Hz Solfeggio."""
+        gamma = 0.65
+        schumann = 0.65
+        love_solfeggio = 0.65
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+
+            cf = read_canonical_field()
+            if getattr(cf, "available", False) and cf.coherence_gamma is not None:
+                gamma = float(cf.coherence_gamma)
+        except Exception:
+            pass
+        try:
+            root = Path(__file__).resolve().parents[2]
+            seer_p = root / "state" / "seer_vision_snapshot.json"
+            if seer_p.is_file() and (time.time() - seer_p.stat().st_mtime) <= 300:
+                sv = json.loads(seer_p.read_text(encoding="utf-8"))
+                gaia_d = (((sv.get("oracles") or {}).get("gaia") or {}).get("details") or {})
+                harm_d = (((sv.get("oracles") or {}).get("harmony") or {}).get("details") or {})
+                schumann = float(gaia_d.get("schumann_coherence") or ((sv.get("oracles") or {}).get("gaia") or {}).get("score") or schumann)
+                phi_res = float(harm_d.get("phi_resonance") or gamma)
+            else:
+                phi_res = gamma
+            lyra_p = root / "state" / "lyra_resonance_snapshot.json"
+            if lyra_p.is_file() and (time.time() - lyra_p.stat().st_mtime) <= 300:
+                lr = json.loads(lyra_p.read_text(encoding="utf-8"))
+                solf = (((lr.get("chambers") or {}).get("solfeggio") or {}).get("score"))
+                if isinstance(solf, (int, float)):
+                    love_solfeggio = float(solf)
+        except Exception:
+            phi_res = gamma
+        coherence = max(0.0, min(1.0, gamma * 0.40 + schumann * 0.25 + phi_res * 0.15 + love_solfeggio * 0.20))
+        self.harmonic_data = HarmonicTiming(
+            schumann_alignment=round(schumann, 4),
+            phi_alignment=round(phi_res, 4),
+            love_alignment=round(love_solfeggio, 4),
+            coherence=round(coherence, 4),
+        )
+        return self.harmonic_data
+
+    def scan_shared_substrate(self) -> List[WhaleSignal]:
+        """Scan the single shared planetary market substrate + L2 whale walls with ZERO outbound HTTP calls."""
+        signals: List[WhaleSignal] = []
+        now = time.time()
+        self.hydrate_harmonics_from_cognition()
+        harmonic_mult = self.harmonic_data.timing_multiplier() if self.harmonic_data else 0.75
+
+        root = Path(__file__).resolve().parents[2]
+        # 1. Read L2 orderbook whale walls from world_view_analytics_daemon
+        whale_path = root / "state" / "live_whale_orderbook_intel.json"
+        if whale_path.is_file() and (now - whale_path.stat().st_mtime) <= 300:
+            try:
+                wdata = json.loads(whale_path.read_text(encoding="utf-8"))
+                for prof in wdata.get("profiles", []) if isinstance(wdata.get("profiles"), list) else []:
+                    if not isinstance(prof, dict):
+                        continue
+                    sym = str(prof.get("symbol") or "").upper()
+                    imb = float(prof.get("depth_imbalance") or 0.0)
+                    bid_d = float(prof.get("bid_depth_usd_top20") or 0.0)
+                    ask_d = float(prof.get("ask_depth_usd_top20") or 0.0)
+                    total_d = bid_d + ask_d
+                    if not sym or total_d <= 0 or abs(imb) < 0.06:
+                        continue
+                    side = "buy" if imb > 0 else "sell"
+                    conf = min(0.96, (0.42 + abs(imb) * 0.85) * harmonic_mult)
+                    wsig = WhaleSignal(
+                        timestamp=now,
+                        symbol=sym,
+                        side=side,
+                        volume_usd=round(total_d, 2),
+                        firm="L2_ORDERBOOK_WHALE_WALL",
+                        firm_confidence=round(abs(imb), 4),
+                        exchange="kraken",
+                        momentum_direction="bullish" if side == "buy" else "bearish",
+                        ride_confidence=round(conf, 4),
+                        suggested_action=side,
+                        target_pnl_pct=0.0065,
+                    )
+                    self.symbol_momentum[sym] = round(imb, 4)
+                    self.whale_signals.append(wsig)
+                    signals.append(wsig)
+            except Exception as exc:
+                logger.debug(f"Shared L2 whale scan skipped: {exc}")
+
+        # 2. Read fresh quotes across all 4 venues & 5 planetary substrates from shared_market_feed
+        try:
+            from aureon.data_feeds.shared_market_feed import fresh_quotes
+
+            venue_targets = {"capital": 0.00095, "alpaca": 0.0015, "kraken": 0.0065, "binance": 0.0035}
+            for q in fresh_quotes():
+                venue = str(q.get("venue") or "").lower()
+                sym = str(q.get("base") or "").upper()
+                price = float(q.get("price") or 0.0)
+                chg = float(q.get("change_24h_pct") or 0.0)
+                vol = float(q.get("volume_24h_quote") or 0.0)
+                ts = float(q.get("ts") or now)
+                if not sym or price <= 0:
+                    continue
+                self.latest_prices[sym] = price
+                self.price_timestamps[sym] = ts
+                # Detect institutional wave wakes across Indices, Commodities, Forex, Equities, and Crypto
+                min_move = 0.25 if venue in {"capital", "alpaca"} else 1.25
+                if abs(chg) < min_move:
+                    continue
+                side = "buy" if chg > 0 else "sell"
+                conf = min(0.95, (0.45 + min(0.45, abs(chg) / 6.0)) * harmonic_mult)
+                wsig = WhaleSignal(
+                    timestamp=ts,
+                    symbol=sym,
+                    side=side,
+                    volume_usd=round(vol, 2),
+                    firm=f"{venue.upper()}_INSTITUTIONAL_FLOW",
+                    firm_confidence=round(min(1.0, abs(chg) / 4.0), 4),
+                    exchange=venue,
+                    momentum_direction="bullish" if side == "buy" else "bearish",
+                    ride_confidence=round(conf, 4),
+                    suggested_action=side,
+                    target_pnl_pct=venue_targets.get(venue, 0.002),
+                )
+                self.symbol_momentum[sym] = round(max(-1.0, min(1.0, chg / 4.0)), 4)
+                self.hot_symbols[sym] = round(conf, 4)
+                self.whale_signals.append(wsig)
+                signals.append(wsig)
+        except Exception as exc:
+            logger.debug(f"Shared substrate quote scan skipped: {exc}")
+
+        signals.sort(key=lambda s: (s.exchange == "capital", s.ride_confidence), reverse=True)
+        return signals
+
     def scan_global_markets(self, symbols: Optional[List[str]] = None) -> List[WhaleSignal]:
         """
         Actively scan all connected markets for whale activity.
-        This gives Orca proactive hunting capability across exchanges.
-        
-        Args:
-            symbols: Optional list of symbols to scan. If None, scans all hot symbols.
-        
-        Returns:
-            List of detected whale signals
+        Uses the single shared planetary market substrate by default (zero duplicate REST calls).
         """
+        if getattr(self, "shared_substrate_only", True):
+            found = self.scan_shared_substrate()
+            if symbols:
+                allow = {str(s).upper().replace("/", "") for s in symbols}
+                return [s for s in found if s.symbol.upper().replace("/", "") in allow]
+            return found
         whale_signals = []
         
         # Define symbol universe if not provided

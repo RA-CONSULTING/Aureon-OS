@@ -1204,7 +1204,17 @@ def adapt_probability_ultimate(data_signals: Dict[str, UnifiedSignal],
                 market_state = sig.payload
                 break
 
-        prediction = _ultimate_instance.predict(symbol=symbol, market_data=market_state)
+        chg = float(market_state.get('change_pct', 0.0) or 0.0) if isinstance(market_state, dict) else 0.0
+        mom = max(-1.0, min(1.0, chg / 3.0))
+        now_t = time.time()
+        prediction = _ultimate_instance.predict(
+            current_pnl=0.0,
+            target_pnl=0.01,
+            pnl_history=[(now_t - 60.0, 0.0), (now_t, chg * 0.004)],
+            momentum_score=mom,
+            market_state=None,
+            symbol=symbol,
+        )
         if not prediction:
             return None
 
@@ -1495,6 +1505,57 @@ def adapt_harmonic_field(data_signals: Dict[str, UnifiedSignal],
         return None
 
 
+def adapt_emotional_ethos(data_signals: Dict[str, UnifiedSignal],
+                          symbol: str) -> Optional[UnifiedSignal]:
+    """Adapter: Emotional Cognitive Architecture + Temporal-Now Goal-ETA -> UnifiedSignal.
+
+    Couples the 10-emotion spectrum, stargazing awe, and strategic silicon ethos
+    (Who dares wins / Fortes fortuna adiuvat) into the Big Wheel PredictionBus.
+    """
+    try:
+        emo_sig = data_signals.get("emotional_cognitive_architecture:EMOTION")
+        if not emo_sig:
+            return None
+        flatlined = bool(emo_sig.payload.get("flatline_detected", False))
+        emo_coh = float(emo_sig.payload.get("emotional_coherence") or 0.5)
+        bold_mult = float(emo_sig.payload.get("boldness_sizing_multiplier") or 1.0)
+        if flatlined:
+            return UnifiedSignal(
+                source="predictor:emotional_ethos",
+                signal_type="prediction",
+                symbol=symbol,
+                direction="NEUTRAL",
+                confidence=0.25,
+                strength=0.0,
+                payload={"status": "emotional_death_reignition_hold", **emo_sig.payload},
+            )
+
+        # Align direction with symbol's active market momentum when constructive ethos leads
+        sym_change = 0.0
+        for _k, sig in data_signals.items():
+            if sig.source.startswith("market_") and sig.symbol.upper() == symbol.upper():
+                sym_change = float(sig.payload.get("change_pct") or 0.0)
+                break
+        if bold_mult >= 1.0 and abs(sym_change) >= 0.05:
+            direction = "BULLISH" if sym_change > 0 else "BEARISH"
+            strength = max(-1.0, min(1.0, (sym_change / 3.0) * bold_mult))
+        else:
+            direction = "NEUTRAL"
+            strength = 0.0
+        return UnifiedSignal(
+            source="predictor:emotional_ethos",
+            signal_type="prediction",
+            symbol=symbol,
+            direction=direction,
+            confidence=min(1.0, emo_coh * min(1.1, bold_mult)),
+            strength=strength,
+            payload=dict(emo_sig.payload),
+        )
+    except Exception as e:
+        logger.debug(f"Emotional ethos adapter error: {e}")
+        return None
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 7. THE BIG WHEEL - AUTONOMY HUB
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1520,6 +1581,7 @@ class AutonomyHub:
         self._last_cycle_time = 0.0
         self._thought_bus = None
         self._lock = threading.Lock()
+        self._spin_tls = threading.local()
 
         # Register ALL predictor adapters - every prediction engine wired in
         self.prediction_bus.register_predictor('nexus_predictor', adapt_nexus_predictor)
@@ -1533,6 +1595,7 @@ class AutonomyHub:
         self.prediction_bus.register_predictor('war_planner', adapt_war_planner)
         self.prediction_bus.register_predictor('qgita', adapt_qgita)
         self.prediction_bus.register_predictor('harmonic_field', adapt_harmonic_field)
+        self.prediction_bus.register_predictor('emotional_ethos', adapt_emotional_ethos)
 
         # Apply learned weights from feedback loop
         self._apply_learned_weights()
@@ -1624,55 +1687,73 @@ class AutonomyHub:
                 - zpe_grounded: bool
                 - auris_lighthouse_cleared: bool
         """
-        self._cycle_count += 1
-        cycle_start = time.time()
+        if not hasattr(self, "_spin_tls"):
+            self._spin_tls = threading.local()
+        if getattr(self._spin_tls, "in_spin", False):
+            # Break mutual recursion when a child predictor (e.g. StrategicWarPlanner._observe)
+            # queries AutonomyHub.spin_cycle() during an active Big Wheel turn.
+            return UnifiedSignal(
+                source="autonomy_hub_reentrant_guard",
+                signal_type="decision",
+                symbol=symbol,
+                direction="NEUTRAL",
+                confidence=0.0,
+                strength=0.0,
+            )
 
-        # STEP 1: Gather all data signals
-        data_signals = self.data_bridge.get_all_data_signals()
+        self._spin_tls.in_spin = True
+        try:
+            self._cycle_count += 1
+            cycle_start = time.time()
 
-        # STEP 2: Also pull from GlobalFinancialFeed if available
-        self._pull_macro_data()
-        data_signals = self.data_bridge.get_all_data_signals()  # Refresh after macro pull
+            # STEP 1: Gather all data signals
+            data_signals = self.data_bridge.get_all_data_signals()
 
-        # STEP 3: Run ALL predictors
-        predictions = self.prediction_bus.run_predictions(data_signals, symbol)
+            # STEP 2: Also pull from GlobalFinancialFeed if available
+            self._pull_macro_data()
+            data_signals = self.data_bridge.get_all_data_signals()  # Refresh after macro pull
 
-        # STEP 4: Get consensus from all predictions
-        consensus = self.prediction_bus.get_consensus(predictions)
+            # STEP 3: Run ALL predictors
+            predictions = self.prediction_bus.run_predictions(data_signals, symbol)
 
-        # STEP 5: Apply feedback-learned weights if available
-        learned_weights = self.feedback_loop.get_predictor_weights()
-        if learned_weights:
-            # Re-run consensus with learned weights
-            consensus = self._weighted_consensus(predictions, learned_weights)
+            # STEP 4: Get consensus from all predictions
+            consensus = self.prediction_bus.get_consensus(predictions)
 
-        # STEP 6: Decision gate evaluates everything (including external cognitive gates)
-        decision = self.decision_gate.evaluate(consensus, data_signals, predictions, external_checks)
+            # STEP 5: Apply feedback-learned weights if available
+            learned_weights = self.feedback_loop.get_predictor_weights()
+            if learned_weights:
+                # Re-run consensus with learned weights
+                consensus = self._weighted_consensus(predictions, learned_weights)
 
-        # STEP 7: Publish decision to ThoughtBus
-        if self._thought_bus:
-            try:
-                from aureon.core.aureon_thought_bus import Thought
-                self._thought_bus.publish(Thought(
-                    source="autonomy_hub",
-                    topic="autonomy.decision",
-                    payload={
-                        'cycle': self._cycle_count,
-                        'symbol': symbol,
-                        'action': decision.direction,
-                        'confidence': decision.confidence,
-                        'strength': decision.strength,
-                        'reasons': decision.payload.get('reasons', []),
-                        'num_predictors': len(predictions),
-                        'rolling_win_rate': self.feedback_loop.get_rolling_win_rate(),
-                    }
-                ))
-            except Exception:
-                pass
+            # STEP 6: Decision gate evaluates everything (including external cognitive gates)
+            decision = self.decision_gate.evaluate(consensus, data_signals, predictions, external_checks)
 
-        self._last_cycle_time = time.time() - cycle_start
+            # STEP 7: Publish decision to ThoughtBus
+            if self._thought_bus:
+                try:
+                    from aureon.core.aureon_thought_bus import Thought
+                    self._thought_bus.publish(Thought(
+                        source="autonomy_hub",
+                        topic="autonomy.decision",
+                        payload={
+                            'cycle': self._cycle_count,
+                            'symbol': symbol,
+                            'action': decision.direction,
+                            'confidence': decision.confidence,
+                            'strength': decision.strength,
+                            'reasons': decision.payload.get('reasons', []),
+                            'num_predictors': len(predictions),
+                            'rolling_win_rate': self.feedback_loop.get_rolling_win_rate(),
+                        }
+                    ))
+                except Exception:
+                    pass
 
-        return decision
+            self._last_cycle_time = time.time() - cycle_start
+
+            return decision
+        finally:
+            self._spin_tls.in_spin = False
 
     def record_trade_outcome(self, trade_result: Dict) -> Dict:
         """Record a trade outcome and close the feedback loop."""
@@ -1745,6 +1826,63 @@ class AutonomyHub:
                     with open(uni_path, 'r') as f:
                         cache = json.load(f)
                     self.data_bridge.ingest_price_cache(cache, "unified_cache")
+        except Exception:
+            pass
+
+        # 5. Single-Flow Planetary Market Substrate (Capital, Alpaca, Kraken, Binance — 0 extra API calls)
+        try:
+            smf_path = "state/shared_market_feed.json"
+            if os.path.exists(smf_path) and (time.time() - os.path.getmtime(smf_path)) < 180:
+                with open(smf_path, 'r', encoding='utf-8') as f:
+                    smf = json.load(f)
+                venues = smf.get("venues") if isinstance(smf.get("venues"), dict) else {}
+                for vname, vdata in venues.items():
+                    if not isinstance(vdata, dict) or not (vdata.get("state") == "fresh" or vdata.get("status") == "ok"):
+                        continue
+                    tickers = (
+                        vdata.get("tickers")
+                        if isinstance(vdata.get("tickers"), dict) and vdata.get("tickers")
+                        else (vdata.get("quotes") if isinstance(vdata.get("quotes"), dict) else {})
+                    )
+                    for sym, info in tickers.items():
+                        if not isinstance(info, dict):
+                            continue
+                        p = float(info.get("price") or 0.0)
+                        ch = float(info.get("change_pct", info.get("change_24h_pct")) or 0.0)
+                        vol = float(info.get("volume", info.get("volume_24h_base")) or 0.0)
+                        if p > 0:
+                            self.data_bridge.ingest_market_tick(str(sym).upper(), p, ch, vol, vname)
+        except Exception:
+            pass
+
+        # 6. Emotional Cognitive Architecture & Temporal-Now Goal-ETA signals
+        try:
+            emo_path = "state/aureon_emotional_cognitive_state.json"
+            if os.path.exists(emo_path) and (time.time() - os.path.getmtime(emo_path)) < 300:
+                with open(emo_path, 'r', encoding='utf-8') as f:
+                    emo = json.load(f)
+                emo_coh = float(emo.get("emotional_coherence") or 0.5)
+                conv_delta = float(emo.get("conviction_delta") or 0.0)
+                bold_mult = float(emo.get("boldness_sizing_multiplier") or 1.0)
+                ed_flat = bool((emo.get("emotional_death_awareness") or {}).get("flatline_detected", False))
+                emo_dir = "NEUTRAL" if ed_flat else ("BULLISH" if conv_delta > 0.01 else ("BEARISH" if conv_delta < -0.01 else "NEUTRAL"))
+                self.data_bridge._store_signal(
+                    UnifiedSignal(
+                        source="emotional_cognitive_architecture",
+                        signal_type="data",
+                        symbol="EMOTION",
+                        direction=emo_dir,
+                        confidence=min(1.0, max(0.0, emo_coh)),
+                        strength=max(-1.0, min(1.0, (bold_mult - 1.0) * 3.0)),
+                        payload={
+                            "dominant_emotion": emo.get("dominant_emotion"),
+                            "emotional_coherence": emo_coh,
+                            "boldness_sizing_multiplier": bold_mult,
+                            "conviction_delta": conv_delta,
+                            "flatline_detected": ed_flat,
+                        },
+                    )
+                )
         except Exception:
             pass
 

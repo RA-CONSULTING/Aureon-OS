@@ -56,8 +56,8 @@ class ConversionLadder:
         self.enabled = (os.getenv("AUREON_LADDER_ENABLED", "0") or "0").strip() in ("1", "true", "yes", "on")
 
         self.fraction = self._safe_float(os.getenv("AUREON_LADDER_FRACTION", "0.25"), 0.25, lo=0.01, hi=0.95)
-        self.min_value_usd = self._safe_float(os.getenv("AUREON_LADDER_MIN_VALUE_USD", "8"), 8.0, lo=0.0, hi=1e9)
-        self.cooldown_s = self._safe_float(os.getenv("AUREON_LADDER_COOLDOWN_S", "60"), 60.0, lo=0.0, hi=1e9)
+        self.min_value_usd = self._safe_float(os.getenv("AUREON_LADDER_MIN_VALUE_USD", "2.5"), 2.5, lo=0.0, hi=1e9)
+        self.cooldown_s = self._safe_float(os.getenv("AUREON_LADDER_COOLDOWN_S", "45"), 45.0, lo=0.0, hi=1e9)
 
         # Net-profit gate: follow the ecosystem rule that we prefer confirmed net profit.
         # If net profit is negative, the ladder will only de-risk (DOWN) and will not rotate out of stables.
@@ -75,11 +75,10 @@ class ConversionLadder:
         # Optional dynamic scaling: require net_profit >= max(penny, equity * pct).
         self.net_profit_pct = self._safe_float(os.getenv("AUREON_LADDER_NET_PROFIT_PCT", "0"), 0.0, lo=0.0, hi=1.0)
 
-        # Exchange selection: prefer certain venues first (e.g., "binance,kraken").
-        # Default is Binance-first to match the intended ladder flow.
-        prio_raw = (os.getenv("AUREON_LADDER_EXCHANGE_PRIORITY", "binance") or "binance").strip()
+        # Exchange selection: prefer active UK-cleared venues first ("capital,alpaca,kraken,binance").
+        prio_raw = (os.getenv("AUREON_LADDER_EXCHANGE_PRIORITY", "capital,alpaca,kraken,binance") or "capital,alpaca,kraken,binance").strip()
         prio = [p.strip().lower() for p in prio_raw.replace(";", ",").split(",") if p.strip()]
-        self.exchange_priority: List[str] = prio or ["binance"]
+        self.exchange_priority: List[str] = prio or ["capital", "alpaca", "kraken", "binance"]
 
         self._last_action_ts: float = 0.0
         self._last_decision: Optional[LadderDecision] = None
@@ -159,6 +158,32 @@ class ConversionLadder:
                 coherence = float(self.mycelium.get_network_coherence())
         except Exception:
             coherence = 0.5
+
+        # Enrich with canonical HNC Γ, Seer 9-Oracle vision, Lyra 6-Chamber resonance, and Quadrumvirate
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+
+            cf = read_canonical_field()
+            if getattr(cf, "available", False) and cf.coherence_gamma is not None:
+                coherence = max(coherence, float(cf.coherence_gamma))
+        except Exception:
+            pass
+        try:
+            import json
+            from pathlib import Path
+
+            root = Path(__file__).resolve().parents[2]
+            quad_path = root / "state" / "quadrumvirate_consensus_snapshot.json"
+            if quad_path.is_file() and (time.time() - quad_path.stat().st_mtime) <= 300:
+                qd = json.loads(quad_path.read_text(encoding="utf-8"))
+                q_act = str(qd.get("consensus_action") or "").upper()
+                q_align = float(qd.get("alignment_score") or 0.5)
+                if "BUY" in q_act and qd.get("passed"):
+                    queen = max(queen, q_align * 0.65)
+                elif "SELL" in q_act:
+                    queen = min(queen, -q_align * 0.65)
+        except Exception:
+            pass
 
         # Clear intent mapping:
         # - Strong bullish queen or high coherence => climb (UP)
@@ -664,3 +689,58 @@ class ConversionLadder:
 
     def last_decision(self) -> Optional[LadderDecision]:
         return self._last_decision
+
+    def suggest_leapfrog_from_shared_substrate(self) -> Dict[str, Any]:
+        """Zero-HTTP Leapfrog & Conversion Ladder evaluation across the shared planetary substrate."""
+        from aureon.data_feeds.shared_market_feed import fresh_quotes
+
+        quotes = fresh_quotes()
+        direction = self._resolve_direction()
+        venue_hurdles = {"capital": 0.095, "alpaca": 0.12, "kraken": 0.64, "binance": 0.32}
+        leap_candidates: List[Dict[str, Any]] = []
+        laggards: List[Dict[str, Any]] = []
+
+        for q in quotes:
+            venue = str(q.get("venue") or "capital").lower()
+            sym = str(q.get("base") or "").upper()
+            price = float(q.get("price") or 0.0)
+            bid = float(q.get("bid") or price)
+            ask = float(q.get("ask") or price)
+            chg = float(q.get("change_24h_pct") or 0.0)
+            if not sym or price <= 0:
+                continue
+            spread_pct = ((ask - bid) / price * 100.0) if ask >= bid > 0 else 0.02
+            hurdle_pct = venue_hurdles.get(venue, 0.35) + spread_pct
+            net_edge_pct = abs(chg) - hurdle_pct
+            row = {
+                "symbol": sym,
+                "venue": venue,
+                "asset_class": str(q.get("asset_class") or "unknown"),
+                "price": price,
+                "change_24h_pct": round(chg, 4),
+                "spread_pct": round(spread_pct, 4),
+                "hurdle_pct": round(hurdle_pct, 4),
+                "net_edge_pct": round(net_edge_pct, 4),
+                "leap_side": "BUY" if chg >= 0 else "SELL",
+            }
+            if net_edge_pct > 0.02:
+                leap_candidates.append(row)
+            if chg <= -0.35:
+                laggards.append(row)
+
+        leap_candidates.sort(key=lambda r: (r["venue"] == "capital", r["net_edge_pct"]), reverse=True)
+        laggards.sort(key=lambda r: r["change_24h_pct"])
+        top_leap = leap_candidates[0] if leap_candidates else None
+        dip_rebound = laggards[0] if laggards else None
+        return {
+            "enabled": True,
+            "mode": "suggest",
+            "zero_http_calls": True,
+            "ladder_direction": direction,
+            "min_value_usd": self.min_value_usd,
+            "penny_min_net_usd": self.penny_min_net,
+            "qualified_leap_count": len(leap_candidates),
+            "top_leapfrog_target": top_leap,
+            "quantum_frog_dip_watch": dip_rebound,
+            "top_candidates": leap_candidates[:6],
+        }

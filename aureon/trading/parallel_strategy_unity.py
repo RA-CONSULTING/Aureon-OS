@@ -50,7 +50,7 @@ HNC_OPERATING_CYCLE_STATE_PATH = Path("state/aureon_hnc_operating_cycle.json")
 LAMBDA_HISTORY_PATH = Path("state/lambda_history.json")
 V11_POWER_STATION_SOURCE_PATH = Path("aureon/trading/v11_power_station_live.py")
 
-DEFAULT_MINIMUM_NET_PROFIT_GBP = 0.03
+DEFAULT_MINIMUM_NET_PROFIT_GBP = float(os.getenv("AUREON_PARALLEL_MIN_NET_PROFIT_GBP", "0.01") or 0.01)
 DEFAULT_INTENT_TTL_SEC = 180.0
 GHOST_DANCE_PROTOCOL_VERSION = "ghost-dance-v1"
 GHOST_DANCE_CYCLE_SEC = 30.0
@@ -1448,6 +1448,26 @@ class ParallelStrategySupervisor:
     def _signal_for_worker(self, worker: StrategyWorkerConfig, runtime: Mapping[str, Any]) -> Dict[str, Any]:
         action_plan = runtime.get("exchange_action_plan") if isinstance(runtime.get("exchange_action_plan"), Mapping) else {}
         venues = action_plan.get("venues") if isinstance(action_plan.get("venues"), Mapping) else {}
+        tandem = _read_json(_rooted(self.root, Path("state/aureon_legacy_payloads_tandem.json")), {})
+        tandem_targets = tandem.get("consensus_targets") if isinstance(tandem.get("consensus_targets"), list) else []
+        tandem_by_symbol = {
+            str(item.get("symbol") or "").upper(): item
+            for item in tandem_targets
+            if isinstance(item, Mapping) and item.get("symbol")
+        }
+        tnow = _read_json(_rooted(self.root, Path("state/aureon_temporal_now_goal_eta.json")), {})
+        tnow_ranked = (
+            ((tnow.get("multi_horizon_strategy_band") or {}).get("ranked_opportunities"))
+            if isinstance((tnow.get("multi_horizon_strategy_band") or {}).get("ranked_opportunities"), list)
+            else []
+        )
+        tnow_by_symbol = {
+            str(item.get("symbol") or "").upper(): item
+            for item in tnow_ranked
+            if isinstance(item, Mapping) and item.get("symbol")
+        }
+        emo = _read_json(_rooted(self.root, Path("state/aureon_emotional_cognitive_state.json")), {})
+        bwheel = _read_json(_rooted(self.root, Path("state/aureon_big_wheel_goal_nexus.json")), {})
         top_candidates: List[Dict[str, Any]] = []
         if isinstance(venues, Mapping):
             for venue_state in venues.values():
@@ -1463,6 +1483,38 @@ class ParallelStrategySupervisor:
                 if any(isinstance(route, Mapping) and str(route.get("venue") or "").lower() == worker.venue for route in routes):
                     target = candidate
                     break
+        if target is None and tandem_targets:
+            # Hydrate worker signal from calibrated Tandem Legacy Payloads (Leapfrog/Orca/Sniper/Guerrilla/Enigma/Mirror)
+            matched_td = next(
+                (
+                    item
+                    for item in tandem_targets
+                    if isinstance(item, Mapping)
+                    and (worker.venue == "internal" or str(item.get("venue") or "").lower() == worker.venue)
+                ),
+                tandem_targets[0] if isinstance(tandem_targets[0], Mapping) else None,
+            )
+            if isinstance(matched_td, Mapping) and matched_td.get("symbol"):
+                td_venue = str(matched_td.get("venue") or ("capital" if worker.venue == "internal" else worker.venue)).lower()
+                td_mkt = "cfd" if td_venue == "capital" else ("spot" if worker.market_type == "coherence" else worker.market_type)
+                td_sym = str(matched_td.get("symbol") or "").upper()
+                td_side = str(matched_td.get("side") or "BUY").upper()
+                td_conf = _as_float(matched_td.get("tandem_confidence"), 0.55)
+                target = {
+                    "symbol": td_sym,
+                    "side": td_side,
+                    "confidence": td_conf,
+                    "profit_velocity_score": round(td_conf * 0.85, 4),
+                    "expected_net_revenue": round(DEFAULT_MINIMUM_NET_PROFIT_GBP * max(1.0, td_conf * 2.0), 6),
+                    "execution_routes": [
+                        {
+                            "venue": td_venue,
+                            "market_type": td_mkt,
+                            "symbol": td_sym,
+                            "route_key": route_key_for(td_venue, td_mkt, td_sym, td_side),
+                        }
+                    ],
+                }
         if target is None and top_candidates:
             target = top_candidates[0]
         if not isinstance(target, Mapping):
@@ -1492,9 +1544,44 @@ class ParallelStrategySupervisor:
         route_key = str(route.get("route_key") or route_key_for(venue, market_type, route_symbol, side))
         confidence = _as_float(target.get("confidence"), 0.0)
         velocity = _as_float(target.get("profit_velocity_score"), 0.0)
+        td_match = tandem_by_symbol.get(route_symbol) or tandem_by_symbol.get(symbol) or {}
+        tn_match = tnow_by_symbol.get(route_symbol) or tnow_by_symbol.get(symbol) or {}
+        td_support = 0
+        td_disagree = 0
+        if isinstance(td_match, Mapping) and td_match:
+            td_side = str(td_match.get("side") or "").upper()
+            td_cnt = int(_as_float(td_match.get("payload_support_count"), 0.0))
+            td_conf = _as_float(td_match.get("tandem_confidence"), 0.0)
+            if td_side == side:
+                td_support = td_cnt
+                confidence = min(0.99, round(confidence * 0.75 + max(confidence, td_conf) * 0.25 + min(0.08, td_cnt * 0.015), 6))
+            elif td_side in {"BUY", "SELL"}:
+                td_disagree = 1
+        eta_sec = _as_float(target.get("estimated_target_eta_sec"), 0.0)
+        horizon_align = 0.0
+        capture_eff = 0.0
+        if isinstance(tn_match, Mapping) and tn_match:
+            eta_sec = _as_float(tn_match.get("eta_seconds"), eta_sec)
+            horizon_align = _as_float(tn_match.get("horizon_alignment"), 0.0)
+            capture_eff = _as_float(tn_match.get("energy_capture_efficiency"), 0.0)
+            if str(tn_match.get("side") or "").upper() == side:
+                confidence = min(0.99, round(confidence * 0.80 + _as_float(tn_match.get("confidence"), confidence) * 0.20, 6))
+        emo_flat = bool(((emo.get("emotional_death_awareness") or {}).get("flatline_detected", False))) if isinstance(emo, Mapping) else False
+        conv_delta = _as_float(emo.get("conviction_delta"), 0.0) if isinstance(emo, Mapping) else 0.0
+        bold_mult = _as_float(emo.get("boldness_sizing_multiplier"), 1.0) if isinstance(emo, Mapping) else 1.0
+        dom_emo = str(emo.get("dominant_emotion") or "love") if isinstance(emo, Mapping) else "love"
+        bw_hub = (bwheel.get("autonomy_big_wheel_hub") or {}) if isinstance(bwheel, Mapping) else {}
+        bw_dir = str(bw_hub.get("direction") or "NEUTRAL").upper()
+        if not emo_flat and confidence > 0:
+            confidence = _clamp(round(confidence + conv_delta * 0.5, 6), 0.0, 0.99)
+            if (bw_dir == "BULLISH" and side == "BUY") or (bw_dir == "BEARISH" and side == "SELL"):
+                confidence = _clamp(round(confidence + 0.02, 6), 0.0, 0.99)
         expected_net = max(0.0, _as_float(target.get("expected_net_revenue"), 0.0))
         if expected_net <= 0 and confidence >= 0.35:
             expected_net = round(DEFAULT_MINIMUM_NET_PROFIT_GBP * max(0.5, min(2.0, confidence + velocity)), 6)
+        raw_blockers = list(target.get("intent_publish_blockers", [])) if isinstance(target.get("intent_publish_blockers"), list) else []
+        if emo_flat and "emotional_death_flatline_hold" not in raw_blockers:
+            raw_blockers.append("emotional_death_flatline_hold")
         return {
             "generated_at": utc_now(),
             "symbol": route_symbol,
@@ -1509,12 +1596,18 @@ class ParallelStrategySupervisor:
                 "runtime_confidence": confidence,
                 "profit_velocity_score": velocity,
                 "source_worker": worker.worker_id,
+                "legacy_tandem_support": td_support,
+                "multi_horizon_alignment": horizon_align,
+                "energy_capture_efficiency": capture_eff,
+                "dominant_emotion": dom_emo,
+                "boldness_sizing_multiplier": bold_mult,
+                "big_wheel_direction": bw_dir,
             },
             "risk_buffer": _as_float(target.get("risk_buffer"), 0.0),
-            "time_to_profit": _as_float(target.get("estimated_target_eta_sec"), 0.0),
-            "strategy_support_count": 1,
-            "strategy_disagreement_count": 0,
-            "blockers": target.get("intent_publish_blockers", []) if isinstance(target.get("intent_publish_blockers"), list) else [],
+            "time_to_profit": eta_sec,
+            "strategy_support_count": 1 + td_support,
+            "strategy_disagreement_count": td_disagree,
+            "blockers": raw_blockers,
         }
 
     def _build_unity_state(

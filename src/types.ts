@@ -106,10 +106,10 @@ export interface MarketTicker {
 export interface ExchangeStatus {
   exchange: 'Kraken' | 'Binance' | 'Alpaca' | 'Capital';
   role: string;
-  mode: 'PAPER_PUBLIC_DATA' | 'READ_ONLY_ENV_VERIFIED';
+  mode: 'PAPER_PUBLIC_DATA' | 'READ_ONLY_ENV_VERIFIED' | 'LIVE_REAL_ORDERS';
   credentials: 'unset' | 'configured_env';
   feedHealth: 'CONNECTED' | 'STANDBY';
-  orderGate: 'PAPER_ONLY';
+  orderGate: 'PAPER_ONLY' | 'LIVE_ARMED';
   channels: string[];
   rateBudget: string;
   readOnlyBalanceSummary?: string;

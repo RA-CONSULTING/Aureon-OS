@@ -45,22 +45,28 @@ logger = logging.getLogger(__name__)
 # ═══════════════════════════════════════════════════════════════════════════════════
 
 SNOWBALL_CONFIG = {
-    # Fees (Kraken)
-    'taker_fee': 0.0026,        # 0.26%
-    'maker_fee': 0.0016,        # 0.16% - we'll use maker when possible
+    # Fees (Venue-aware; calibrated to micro-capital penny-profit discipline)
+    'taker_fee': 0.0026,        # 0.26% Kraken default
+    'maker_fee': 0.0016,        # 0.16% - maker when possible
     'slippage': 0.0005,         # 0.05% estimated slippage
     'spread_buffer': 0.0002,    # 0.02% extra safety buffer
-    
-    # Minimum profitable conversion
-    'min_net_gain_usd': 0.001,  # Even $0.001 profit = CONVERT
-    'min_net_gain_pct': 0.0001, # 0.01% minimum gain
-    
-    # Speed settings
-    'scan_interval_ms': 100,    # Scan every 100ms
-    'max_conversions_per_min': 60,  # Up to 60 conversions per minute
-    
-    # Portfolio
-    'min_hold_usd': 5.0,        # Minimum USD value to convert
+    'venue_roundtrip_hurdles': {
+        'capital': 0.00095,     # 0.095% Spreadbet CFD 0%-commission spread+penny floor
+        'alpaca': 0.0012,       # 0.12% US Equities SEC/TAF + spread + $0.01 floor
+        'kraken': 0.0064,       # 0.64% Crypto roundtrip + spread
+        'binance': 0.0032,      # 0.32% Spot roundtrip + spread
+    },
+
+    # Minimum fee-cleared profitable conversion (net penny floor)
+    'min_net_gain_usd': float(os.getenv('AUREON_PENNY_MIN_NET_USD', '0.01')),
+    'min_net_gain_pct': 0.00025,
+
+    # Speed settings (aligned with shared substrate cadence — zero duplicate HTTP)
+    'scan_interval_ms': 1000,
+    'max_conversions_per_min': 12,
+
+    # Micro-capital portfolio calibration ($6.85 Alpaca / £25.58 Capital / £2.60-$4.00 lots)
+    'min_hold_usd': float(os.getenv('AUREON_SNOWBALL_MIN_HOLD_USD', '2.50')),
 }
 
 
@@ -117,8 +123,79 @@ class PriceCache:
         self.pairs: Dict[str, Dict] = {}     # Pair -> {bid, ask, last}
         self.last_update: float = 0
         
+    def hydrate_from_shared_substrate(self) -> int:
+        """Consume single shared planetary substrate (zero outbound exchange HTTP calls)."""
+        loaded = 0
+        try:
+            from aureon.data_feeds.shared_market_feed import fresh_quotes
+
+            for q in fresh_quotes():
+                base = str(q.get('base') or '').upper().strip()
+                pair = str(q.get('pair') or base).upper().strip()
+                price = float(q.get('price') or 0.0)
+                if not base or price <= 0:
+                    continue
+                bid = float(q.get('bid') or (price * 0.9998))
+                ask = float(q.get('ask') or (price * 1.0002))
+                self.prices[base] = price
+                self.pairs[pair] = {
+                    'bid': bid,
+                    'ask': ask,
+                    'last': price,
+                    'venue': q.get('venue', 'shared'),
+                    'change_24h_pct': float(q.get('change_24h_pct') or 0.0),
+                }
+                self.pairs[f"{base}/USD"] = self.pairs[pair]
+                loaded += 1
+        except Exception as exc:
+            logger.debug(f"Shared substrate feed read skipped: {exc}")
+
+        # Also fold UnifiedMarketCache disk snapshot if present (still 0 HTTP calls)
+        try:
+            root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+            for rel in ('ws_cache/unified_prices.json', 'ws_cache/ws_prices.json'):
+                cpath = os.path.join(root, rel)
+                if not os.path.isfile(cpath):
+                    continue
+                with open(cpath, 'r', encoding='utf-8') as fh:
+                    payload = json.load(fh)
+                tc = payload.get('ticker_cache') if isinstance(payload, dict) else None
+                if not isinstance(tc, dict):
+                    continue
+                for k, info in list(tc.items())[:450]:
+                    if not isinstance(info, dict):
+                        continue
+                    price = float(info.get('price') or 0.0)
+                    base = str(info.get('base') or '').upper().strip()
+                    if not base or price <= 0:
+                        continue
+                    bid = float(info.get('bid') or (price * 0.9998))
+                    ask = float(info.get('ask') or (price * 1.0002))
+                    pair = str(info.get('pair') or k).upper().strip()
+                    self.prices.setdefault(base, price)
+                    self.pairs.setdefault(pair, {
+                        'bid': bid,
+                        'ask': ask,
+                        'last': price,
+                        'venue': info.get('exchange', 'unified'),
+                        'change_24h_pct': float(info.get('change24h') or 0.0),
+                    })
+                    loaded += 1
+                if loaded > 0:
+                    break
+        except Exception as exc:
+            logger.debug(f"Unified cache hydrate skipped: {exc}")
+
+        if loaded > 0:
+            self.last_update = time.time()
+        return loaded
+
     async def update_all_prices(self):
-        """Fetch ALL prices from multiple sources"""
+        """Populate prices from the single shared market substrate (zero duplicate REST calls)."""
+        loaded = self.hydrate_from_shared_substrate()
+        if loaded > 0 or os.getenv('AUREON_ALLOW_LEGACY_DIRECT_HTTP', '0') != '1':
+            self.last_update = time.time()
+            return
         tasks = [
             self._fetch_binance_prices(),
             self._fetch_kraken_prices(),

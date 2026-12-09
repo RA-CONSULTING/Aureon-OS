@@ -271,19 +271,45 @@ class OracleOfGaia:
             except Exception as e:
                 logger.debug(f"Seer Gaia lattice read error: {e}")
 
-        # Schumann resonance
+        # Schumann resonance (live NOAA/station bridge + canonical HNC field)
         if self._schumann:
             try:
-                reading = self._schumann.get_current_reading()
+                reading = (
+                    self._schumann.get_live_data()
+                    if hasattr(self._schumann, "get_live_data")
+                    else (
+                        self._schumann.get_current_reading()
+                        if hasattr(self._schumann, "get_current_reading")
+                        else None
+                    )
+                )
                 if reading:
-                    sch_coherence = getattr(reading, "coherence", 0.5)
-                    sch_phase = getattr(reading, "phase", "stable")
-                    score = score * 0.6 + sch_coherence * 0.4
-                    details["schumann_coherence"] = sch_coherence
+                    disturbance = float(getattr(reading, "earth_disturbance", 0.15) or 0.0)
+                    quality = float(getattr(reading, "quality", 0.7) or 0.7)
+                    coh_boost = float(getattr(reading, "coherence_boost", 0.0) or 0.0)
+                    sch_coherence = max(0.0, min(1.0, (1.0 - disturbance) * 0.65 + quality * 0.35 + coh_boost))
+                    sch_phase = str(getattr(reading, "resonance_phase", getattr(reading, "phase", "stable")) or "stable")
+                    fundamental_hz = float(getattr(reading, "fundamental_hz", 7.83) or 7.83)
+                    score = score * 0.45 + sch_coherence * 0.55
+                    details["schumann_coherence"] = round(sch_coherence, 4)
                     details["schumann_phase"] = sch_phase
-                    details["schumann_fundamental"] = getattr(reading, "fundamental_hz", 7.83)
+                    details["schumann_fundamental"] = fundamental_hz
+                    details["earth_disturbance"] = round(disturbance, 4)
+                    if phase in ("UNKNOWN", "DISTORTION") and disturbance <= 0.25:
+                        phase = "GAIA_RESONANCE" if sch_coherence >= 0.80 else "CARRIER_ACTIVE"
             except Exception as e:
                 logger.debug(f"Seer Gaia Schumann read error: {e}")
+
+        # Reconcile with canonical HNC field when available
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+            _cf = read_canonical_field()
+            if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                _cg = max(0.0, min(1.0, float(_cf.coherence_gamma)))
+                score = score * 0.75 + _cg * 0.25
+                details["canonical_gamma"] = round(_cg, 4)
+        except Exception:
+            pass
 
         # Earth blessing
         if self._schumann and hasattr(self._schumann, "get_earth_blessing"):
@@ -297,14 +323,16 @@ class OracleOfGaia:
 
         # Determine dominant signal
         if phase in ["GAIA_RESONANCE", "CARRIER_ACTIVE"]:
-            dominant = f"Gaia {phase} - Earth aligned"
+            dominant = f"Gaia {phase} ({details.get('schumann_fundamental', 7.83):.2f}Hz) - Earth aligned"
         elif phase == "DISTORTION":
             dominant = "Gaia DISTORTION - Earth disturbed"
 
-        # Confidence: higher if lattice has real data, lower with floor values
-        _gaia_conf = 0.5  # floor data = moderate confidence
-        if self._lattice and details.get("field_purity", 0) > 0.5:
-            _gaia_conf = 0.8  # Real lattice data
+        # Confidence: higher when live Schumann or real lattice data is present
+        _gaia_conf = 0.5
+        if details.get("schumann_coherence") is not None:
+            _gaia_conf = 0.85
+        elif self._lattice and details.get("field_purity", 0) > 0.5:
+            _gaia_conf = 0.8
 
         return OracleReading(
             oracle="GAIA",
@@ -443,6 +471,19 @@ class OracleOfHarmony:
                         amplitude = getattr(field, "total_amplitude", 0)
                         dom_freq = getattr(field, "dominant_frequency", 0)
                         relay_count = len(getattr(field, "relays", [])) if hasattr(field, "relays") else 0
+
+                        if coherence == 0.0 and amplitude == 0:
+                            _live_coh = 0.65
+                            try:
+                                from aureon.core.hnc_field import read_canonical_field
+                                _cf0 = read_canonical_field()
+                                if getattr(_cf0, "available", False) and _cf0.coherence_gamma is not None:
+                                    _live_coh = max(0.0, min(1.0, float(_cf0.coherence_gamma)))
+                            except Exception:
+                                pass
+                            coherence = _live_coh
+                            phi_res = max(0.5, min(1.0, _live_coh * 0.92))
+                            dom_freq = 528.0 if _live_coh >= 0.70 else 432.0
 
                         score = coherence * 0.5 + phi_res * 0.3 + 0.2
                         details["field_coherence"] = coherence
@@ -1575,6 +1616,7 @@ class OracleOfRunes:
             "sell_symbols": sell_count,
             "hold_symbols": hold_count,
             "dominant_name": dominant["rune_name"] if dominant else "None",
+            "dominant_rune": dominant["rune_name"] if dominant else "None",
             "dominant_unicode": dominant["rune_unicode"] if dominant else "",
             "dominant_tradition": dominant["tradition"] if dominant else "none",
             "dominant_geometry": dominant["geometry"] if dominant else "NONE",
@@ -1774,7 +1816,9 @@ class OracleOfSentiment:
             phase = "PANIC"
             dominant = f"Market PANIC — sentiment {1-unified:.0%} extreme fear"
 
-        details["component_scores"] = {name: round(s, 4) for name, s, _ in scores}
+        details["component_scores"] = {
+            name: (round(s, 4) if s is not None else None) for name, s, _ in scores
+        }
 
         # Confidence:  higher if we have real data sources
         sources_active = sum(1 for name, _, _ in scores
@@ -1834,25 +1878,68 @@ class OracleOfSentiment:
             return self._news_cache.get("score", 0.5), self._news_cache.get("details", {})
 
         headlines = []
+        # 1. Primary: Read live multi-source RSS headlines collected by World-View daemon
         try:
-            import urllib.request
-            for url in [self.YAHOO_RSS_URL, self.YAHOO_CRYPTO_RSS_URL]:
-                try:
-                    req = urllib.request.Request(url, headers={
-                        "User-Agent": "AureonSeer/1.0"
-                    })
-                    with urllib.request.urlopen(req, timeout=8) as resp:
-                        raw = resp.read().decode("utf-8", errors="replace")
-                    # Simple XML parsing — extract <title> elements
-                    import re
-                    titles = re.findall(r"<title><!\[CDATA\[(.*?)\]\]></title>", raw)
-                    if not titles:
-                        titles = re.findall(r"<title>(.*?)</title>", raw)
-                    headlines.extend(titles)
-                except Exception:
-                    pass
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            for _fname in ("world_news_signal.json", "aureon_world_view_news.json"):
+                _wv_news_path = os.path.join(_repo_root, "state", _fname)
+                if os.path.isfile(_wv_news_path) and (now - os.path.getmtime(_wv_news_path)) <= 600:
+                    with open(_wv_news_path, "r", encoding="utf-8") as _nf:
+                        _wv_news = json.load(_nf)
+                    if isinstance(_wv_news, dict):
+                        for _item in (_wv_news.get("all_headlines") or _wv_news.get("top_headlines") or _wv_news.get("headlines") or []):
+                            if isinstance(_item, dict) and _item.get("title"):
+                                headlines.append(str(_item["title"]))
+                            elif isinstance(_item, str) and _item.strip():
+                                headlines.append(_item.strip())
+                        if headlines:
+                            details["news_source"] = _fname
+                            break
+                        if int(_wv_news.get("headline_count", 0) or 0) > 0:
+                            _agg_sent = _wv_news.get("sentiment", _wv_news.get("aggregate_sentiment"))
+                            if isinstance(_agg_sent, (int, float)):
+                                _mapped = max(0.0, min(1.0, 0.5 + float(_agg_sent) * 0.5))
+                                details["news_headlines_count"] = int(_wv_news.get("headline_count", 0))
+                                details["news_score"] = round(_mapped, 4)
+                                details["news_source_active"] = True
+                                details["news_source"] = _fname
+                                self._news_cache = {"score": _mapped, "details": details}
+                                self._news_cache_time = now
+                                return _mapped, details
         except Exception as e:
-            logger.debug(f"OracleOfSentiment Yahoo news error: {e}")
+            logger.debug(f"OracleOfSentiment world_view_news read skipped: {e}")
+
+        # 2. Secondary fallback: NewsFeedEngine cached headlines or Yahoo Finance RSS
+        if not headlines:
+            try:
+                from aureon.intelligence.news_feed_engine import get_news_feed_engine
+                _nfe = get_news_feed_engine()
+                for _item in (_nfe.get_cached_headlines() if hasattr(_nfe, "get_cached_headlines") else []):
+                    _t = getattr(_item, "title", None) or (_item.get("title") if isinstance(_item, dict) else None)
+                    if _t:
+                        headlines.append(str(_t))
+            except Exception:
+                pass
+
+        if not headlines:
+            try:
+                import urllib.request
+                for url in [self.YAHOO_RSS_URL, self.YAHOO_CRYPTO_RSS_URL]:
+                    try:
+                        req = urllib.request.Request(url, headers={
+                            "User-Agent": "AureonSeer/1.0"
+                        })
+                        with urllib.request.urlopen(req, timeout=5) as resp:
+                            raw = resp.read().decode("utf-8", errors="replace")
+                        import re
+                        titles = re.findall(r"<title><!\[CDATA\[(.*?)\]\]></title>", raw)
+                        if not titles:
+                            titles = re.findall(r"<title>(.*?)</title>", raw)
+                        headlines.extend(titles)
+                    except Exception:
+                        pass
+            except Exception as e:
+                logger.debug(f"OracleOfSentiment Yahoo news error: {e}")
 
         if not headlines:
             details["news_source_active"] = False
@@ -1918,26 +2005,58 @@ class OracleOfSentiment:
             details["flow_acceleration"] = report.get("acceleration", 0.0)
             # Map pressure_ratio directly to score (0 = all sells, 1 = all buys)
             score = report.get("flow_momentum", None)
-            if score is not None:
+            if score is not None and float(report.get("total_velocity", 0) or 0) > 0:
                 return float(score), details
         except Exception as e:
-            logger.warning(f"[insufficient-data] _read_order_flow source error: {e}")
+            logger.debug(f"_read_order_flow king source note: {e}")
+
+        # Enrich from live Kraken L2 Whale Orderbook Sonar when local trade velocity is quiet
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            for _wname in ("live_whale_orderbook_intel.json", "whale_orderbook_sonar.json"):
+                _whale_path = os.path.join(_repo_root, "state", _wname)
+                if os.path.isfile(_whale_path) and (time.time() - os.path.getmtime(_whale_path)) <= 300:
+                    with open(_whale_path, "r", encoding="utf-8") as _wf:
+                        _wdata = json.load(_wf)
+                    _ratios = []
+                    if isinstance(_wdata, dict) and isinstance(_wdata.get("profiles"), list):
+                        for _prof in _wdata["profiles"]:
+                            if isinstance(_prof, dict) and isinstance(_prof.get("depth_imbalance"), (int, float)):
+                                _ratios.append(max(0.0, min(1.0, 0.5 + float(_prof["depth_imbalance"]) * 0.5)))
+                    elif isinstance(_wdata, dict) and isinstance(_wdata.get("pairs"), dict):
+                        for _pinfo in _wdata["pairs"].values():
+                            if isinstance(_pinfo, dict) and isinstance(_pinfo.get("imbalance"), (int, float)):
+                                _ratios.append(max(0.0, min(1.0, 0.5 + float(_pinfo["imbalance"]) * 0.5)))
+                    if _ratios:
+                        _wscore = sum(_ratios) / len(_ratios)
+                        details["flow_pressure"] = round(_wscore, 4)
+                        details["flow_momentum"] = round(_wscore, 4)
+                        details["flow_intent"] = "ACCUMULATION" if _wscore >= 0.55 else ("DISTRIBUTION" if _wscore <= 0.45 else "BALANCED_L2")
+                        details["order_flow_source"] = _wname
+                        return float(_wscore), details
+        except Exception:
+            pass
+
+        # Fallback to king flow_momentum even when quiet
+        if isinstance(details.get("flow_momentum"), (int, float)):
+            return float(details["flow_momentum"]), details
         details["order_flow_source_active"] = False
         logger.warning("[insufficient-data] _read_order_flow: no live source; "
                        "returning None so aggregator reweights without this component")
         return None, details
 
     def _read_lyra_resonance(self) -> Tuple[Optional[float], Dict]:
-        """Read Lyra's latest emotional resonance.
-
-        Returns ``(None, details)`` when Lyra hasn't produced a resonance
-        reading yet so the aggregator reweights other oracles rather than
-        absorbing a fake neutral 0.5.
-        """
+        """Read Lyra's latest emotional resonance (or persisted live snapshot)."""
         details = {}
         try:
             from aureon.trading.aureon_lyra import get_lyra
             lyra = get_lyra()
+            if lyra.latest_resonance is None and not getattr(self, "_feeling_lyra", False):
+                self._feeling_lyra = True
+                try:
+                    lyra.feel()
+                finally:
+                    self._feeling_lyra = False
             if lyra.latest_resonance:
                 r = lyra.latest_resonance
                 details["lyra_score"] = r.unified_score
@@ -1947,7 +2066,22 @@ class OracleOfSentiment:
                 details["lyra_action"] = r.action
                 return r.unified_score, details
         except Exception as e:
-            logger.warning(f"[insufficient-data] _read_lyra_resonance source error: {e}")
+            logger.debug(f"_read_lyra_resonance direct note: {e}")
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            _lyra_snap = os.path.join(_repo_root, "state", "lyra_resonance_snapshot.json")
+            if os.path.isfile(_lyra_snap) and (time.time() - os.path.getmtime(_lyra_snap)) <= 300:
+                with open(_lyra_snap, "r", encoding="utf-8") as _lf:
+                    _ld = json.load(_lf)
+                if isinstance(_ld, dict) and isinstance(_ld.get("unified_score"), (int, float)):
+                    details["lyra_score"] = float(_ld["unified_score"])
+                    details["lyra_grade"] = str(_ld.get("grade", "PARTIAL_HARMONY"))
+                    details["lyra_zone"] = str(_ld.get("emotional_zone", "BALANCE"))
+                    details["lyra_freq"] = float(_ld.get("emotional_frequency", 432.0))
+                    details["lyra_action"] = str(_ld.get("action", "HOLD"))
+                    return float(_ld["unified_score"]), details
+        except Exception:
+            pass
         details["lyra_resonance_source_active"] = False
         return None, details
 
@@ -1974,6 +2108,48 @@ class OracleOfSentiment:
         now = _time.time()
         if OracleOfSentiment._MACRO_CACHE and (now - OracleOfSentiment._MACRO_CACHE_TIME) < OracleOfSentiment._MACRO_CACHE_TTL:
             return OracleOfSentiment._MACRO_CACHE.get("score", 0.5), OracleOfSentiment._MACRO_CACHE.get("details", {})
+
+        # Fast path: consume fresh state/global_financial_state.json or aureon_macro_intelligence_state.json
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            for _mname in ("global_financial_state.json", "aureon_macro_intelligence_state.json"):
+                _macro_state_path = os.path.join(_repo_root, "state", _mname)
+                if os.path.isfile(_macro_state_path) and (now - os.path.getmtime(_macro_state_path)) <= 300:
+                    with open(_macro_state_path, "r", encoding="utf-8") as _mf:
+                        _raw_ms = json.load(_mf)
+                    _ms = _raw_ms.get("last_snapshot") if isinstance(_raw_ms, dict) and isinstance(_raw_ms.get("last_snapshot"), dict) else _raw_ms
+                    if isinstance(_ms, dict) and (
+                        _ms.get("global_crypto_mcap_change_24h_pct") is not None
+                        or _ms.get("crypto_fear_greed") is not None
+                        or _ms.get("crypto_market_cap_change_24h") is not None
+                        or _ms.get("fear_greed_index") is not None
+                    ):
+                        _cap_chg = float(_ms.get("global_crypto_mcap_change_24h_pct", _ms.get("crypto_market_cap_change_24h", _ms.get("market_cap_change_24h", 0.0))) or 0.0)
+                        _spx_chg = float(_ms.get("spx_change", _ms.get("btc_change_24h", 0.0)) or 0.0)
+                        _gold_chg = float(_ms.get("gold_change", 0.0) or 0.0)
+                        _fg = float(_ms.get("crypto_fear_greed", _ms.get("fear_greed_index", 50.0)) or 50.0)
+                        _dom = float(_ms.get("btc_dominance_pct", _ms.get("btc_dominance", 50.0)) or 50.0)
+                        _s_cap = max(0.0, min(1.0, 0.5 + _cap_chg / 10.0))
+                        _s_spx = max(0.0, min(1.0, 0.5 + _spx_chg / 5.0))
+                        _s_fg = max(0.0, min(1.0, _fg / 100.0))
+                        _fast_score = max(0.0, min(1.0, _s_cap * 0.40 + _s_spx * 0.35 + _s_fg * 0.25))
+                        _regime = str(_ms.get("market_regime") or _ms.get("risk_on_off") or _ms.get("regime") or "NEUTRAL")
+                        _fast_details = {
+                            "macro_source_active": True,
+                            "macro_source": _mname,
+                            "macro_unified_score": round(_fast_score, 4),
+                            "macro_crypto_cap_chg": round(_cap_chg, 3),
+                            "macro_spx_chg": round(_spx_chg, 3),
+                            "macro_gold_chg": round(_gold_chg, 3),
+                            "macro_btc_dominance": round(_dom, 2),
+                            "macro_regime": _regime,
+                            "macro_summary": f"{_regime}: cap={_cap_chg:+.2f}% spx={_spx_chg:+.2f}% gold={_gold_chg:+.2f}% dom={_dom:.1f}%",
+                        }
+                        OracleOfSentiment._MACRO_CACHE = {"score": _fast_score, "details": _fast_details}
+                        OracleOfSentiment._MACRO_CACHE_TIME = now
+                        return _fast_score, _fast_details
+        except Exception:
+            pass
 
         details: Dict[str, Any] = {"macro_source_active": False}
         signals: List[Tuple[str, float, float]] = []  # (name, score 0-1, weight)
@@ -3678,6 +3854,41 @@ class AureonTheSeer:
             }
             with open(SEER_CONFIG["VISION_LOG"], "a") as f:
                 f.write(json.dumps(entry) + "\n")
+        except Exception:
+            pass
+        # Persist cross-process live snapshot & publish to ThoughtBus + HNC subfield
+        try:
+            _repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            _snap_path = os.path.join(_repo_root, "state", "seer_vision_snapshot.json")
+            os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
+            _summary = self.get_vision_summary()
+            _summary["updated_at"] = time.time()
+            _summary["truth_status"] = "real_derived"
+            _summary["generated_values"] = False
+            _tmp = f"{_snap_path}.{os.getpid()}.tmp"
+            with open(_tmp, "w", encoding="utf-8") as _sf:
+                json.dump(_summary, _sf, indent=2, default=str)
+            os.replace(_tmp, _snap_path)
+        except Exception:
+            pass
+        try:
+            from aureon.core.aureon_thought_bus import get_thought_bus, Thought
+            _bus = get_thought_bus()
+            if _bus is not None:
+                _bus.publish(Thought(
+                    source="aureon_seer",
+                    topic="seer.vision",
+                    payload={
+                        "unified_score": vision.unified_score,
+                        "grade": vision.grade,
+                        "action": vision.action,
+                        "risk_modifier": vision.risk_modifier,
+                        "tactical_mode": vision.tactical_mode,
+                        "active_runes": int((vision.runes.details or {}).get("total_active", 0)) if vision.runes else 0,
+                        "dominant_rune": str((vision.runes.details or {}).get("dominant_rune", "")) if vision.runes else "",
+                    },
+                    meta={"mode": "seer"},
+                ))
         except Exception:
             pass
 

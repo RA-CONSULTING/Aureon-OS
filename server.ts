@@ -1,6 +1,8 @@
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AureonOrganismEngine } from './organismEngine.ts';
@@ -19,6 +21,41 @@ import { verifySiliconGenomeChain } from './siliconGenomeEngine.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = __dirname;
+
+function loadLocalEnvFiles(): void {
+  const candidates = [path.join(ROOT_DIR, '.env'), path.join(os.homedir(), '.aureon', '.env')];
+  for (const envPath of candidates) {
+    if (!fsSync.existsSync(envPath)) continue;
+    try {
+      const content = fsSync.readFileSync(envPath, 'utf8');
+      for (const rawLine of content.split(/\r?\n/)) {
+        let line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        if (line.startsWith('export ')) line = line.slice(7).trim();
+        const eqIdx = line.indexOf('=');
+        if (eqIdx <= 0) continue;
+        const key = line.slice(0, eqIdx).trim();
+        let val = line.slice(eqIdx + 1).trim();
+        if (
+          val.length >= 2 &&
+          ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))
+        ) {
+          val = val.slice(1, -1);
+        } else {
+          const hashIdx = val.indexOf(' #');
+          if (hashIdx !== -1) val = val.slice(0, hashIdx).trim();
+        }
+        if (!(key in process.env) || process.env[key] === '') {
+          process.env[key] = val;
+        }
+      }
+    } catch {
+      // Ignore unreadable optional .env file
+    }
+  }
+}
+
+loadLocalEnvFiles();
 
 function resolvePort(): number {
   const portArgIdx = process.argv.indexOf('--port');
@@ -1215,8 +1252,8 @@ async function createApp() {
     });
   }
 
-  const httpServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Aureon OS Unified Autonomous Organism listening on http://0.0.0.0:${PORT}`);
+  const httpServer = app.listen(PORT, () => {
+    console.log(`Aureon OS Unified Autonomous Organism listening on http://localhost:${PORT}`);
     // Warm up organism engine only after Vite middleware has initialized so cold-start HTTP probes never contend for CPU
     void viteReadyPromise.finally(() => {
       setTimeout(() => {

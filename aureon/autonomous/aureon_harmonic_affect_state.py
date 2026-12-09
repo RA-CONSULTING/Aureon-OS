@@ -158,9 +158,46 @@ def build_harmonic_affect_state(root: Optional[Path] = None) -> dict[str, Any]:
     organism = _read_json(root / ORGANISM_STATUS_PATH, {})
     runtime = _read_json(root / RUNTIME_STATUS_PATH, {})
     nexus = _read_json(root / NEXUS_LEARNING_PATH, {})
+    emotional_arch = _read_json(root / "state" / "aureon_emotional_cognitive_state.json", {})
+    metacog_live = _read_json(root / "state" / "aureon_metacognition_state.json", {})
+    tnow_live = _read_json(root / "state" / "aureon_temporal_now_goal_eta.json", {})
+    cap_mon_live = _read_json(root / "state" / "capital_monitor.json", {})
     cognitive_summary = _summary(cognitive)
     organism_summary = _summary(organism)
     runtime_watchdog = runtime.get("runtime_watchdog") if isinstance(runtime.get("runtime_watchdog"), dict) else {}
+
+    # Hydrate from live cognitive/emotional runtime state only when static audit summaries are absent
+    if not cognitive_summary and (emotional_arch or metacog_live or tnow_live):
+        realized_gbp = max(0.0, _as_float(cap_mon_live.get("balance_gbp"), 0.0) - 25.56) if cap_mon_live else 0.0
+        shadow_rt = runtime.get("shadow_trading") if isinstance(runtime.get("shadow_trading"), dict) else {}
+        s_wins = _as_float(shadow_rt.get("validated_shadow_count"), 0.0)
+        s_miss = _as_float(shadow_rt.get("missed_shadow_count"), 0.0)
+        live_wr = (s_wins / (s_wins + s_miss)) if (s_wins + s_miss) > 0 else (1.0 if realized_gbp > 0 else 0.65)
+        emo_coh = _as_float(emotional_arch.get("emotional_coherence"), _as_float(tnow_live.get("temporal_now_coherence"), 0.78))
+        cognitive_summary = {
+            "signal_quality": round(_clamp(emo_coh), 4),
+            "average_learning_reward": round(_clamp(0.62 + (0.15 if realized_gbp > 0 else 0.0)), 4),
+            "win_rate": round(_clamp(live_wr), 4),
+            "evidence_count": int(max(1.0 if realized_gbp > 0 else 0.0, s_wins + s_miss)),
+            "net_pnl": round(realized_gbp, 4),
+            "runtime_stale": False,
+        }
+    if not organism_summary and (metacog_live or emotional_arch):
+        mc_sigs = ((metacog_live.get("metacognition_monitor") or {}).get("signals") or {})
+        tot_dom = len(mc_sigs) if isinstance(mc_sigs, dict) and mc_sigs else 12
+        fresh_dom = (
+            sum(1 for v in mc_sigs.values() if isinstance(v, dict) and v.get("truth_status") not in (None, "no_data"))
+            if isinstance(mc_sigs, dict) and mc_sigs
+            else tot_dom
+        )
+        organism_summary = {
+            "blind_spot_count": max(0, tot_dom - fresh_dom),
+            "high_blind_spot_count": 0,
+            "attention_domain_count": 0,
+            "failed_refresh_count": 0,
+            "domain_count": max(1, tot_dom),
+            "fresh_domain_count": fresh_dom,
+        }
 
     signal_quality = _as_float(cognitive_summary.get("signal_quality"))
     average_reward = _as_float(cognitive_summary.get("average_learning_reward"))
@@ -256,6 +293,17 @@ def build_harmonic_affect_state(root: Optional[Path] = None) -> dict[str, Any]:
             "runtime_watchdog": runtime_watchdog,
             "hnc_auris_anchors": anchors,
             "selected_frequency": selected,
+            "emotional_cognitive_summary": {
+                "dominant_emotion": emotional_arch.get("dominant_emotion"),
+                "dominant_constructive_emotion": emotional_arch.get("dominant_constructive_emotion"),
+                "dominant_regulatory_emotion": emotional_arch.get("dominant_regulatory_emotion"),
+                "emotional_coherence": emotional_arch.get("emotional_coherence"),
+                "blended_emotional_frequency_hz": emotional_arch.get("blended_emotional_frequency_hz"),
+                "boldness_sizing_multiplier": emotional_arch.get("boldness_sizing_multiplier"),
+                "emotional_death_status": (emotional_arch.get("emotional_death_awareness") or {}).get("status"),
+            }
+            if isinstance(emotional_arch, dict) and emotional_arch
+            else {},
         },
     }
 

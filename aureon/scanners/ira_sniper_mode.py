@@ -69,11 +69,12 @@ SNIPER_CONFIG = {
     'ZERO_LOSS_MODE': True,          # ✅ ABSOLUTE ZERO LOSS MODE
     
     # ═══════════════════════════════════════════════════════════════════════
-    # POSITION SIZING - SMALL AND PRECISE
+    # POSITION SIZING - MICRO-CAPITAL CALIBRATED (£2.60 / $4.00 FEE-CLEARED)
     # ═══════════════════════════════════════════════════════════════════════
-    'POSITION_SIZE_USD': 10.0,       # $10 positions for quick fills
-    'MAX_POSITIONS': 5,              # 5 simultaneous snipers
-    'POSITION_SCALING': False,       # Fixed size - no scaling
+    'POSITION_SIZE_USD': float(os.getenv('AUREON_SNIPER_POSITION_SIZE_USD', '4.0')),
+    'PENNY_PROFIT_FLOOR_USD': float(os.getenv('AUREON_PENNY_MIN_NET_USD', '0.01')),
+    'MAX_POSITIONS': 3,              # 3 simultaneous snipers protecting margin reserve
+    'POSITION_SCALING': False,       # Fixed micro size - no over-leverage scaling
     
     # ═══════════════════════════════════════════════════════════════════════
     # ENTRIES - SMART AND SELECTIVE
@@ -235,171 +236,6 @@ class IRAKillScanner:
             'win_rate': 1.0 if self.kills > 0 else 0.0,  # 100% in zero-loss mode
             'dry_run': self.dry_run
         }
-
-# =============================================================================
-# 🎯⏱️ ETA VERIFICATION SYSTEM WIRING
-# =============================================================================
-
-try:
-    from aureon.analytics.eta_verification_system import (
-        get_eta_verifier, register_eta, verify_kill as eta_verify_kill,
-        check_expired, get_corrected_eta, ETAOutcome
-    )
-    ETA_VERIFICATION_ENABLED = True
-    logging.debug("🎯⏱️ ETA Verification System WIRED!")
-except ImportError:
-    ETA_VERIFICATION_ENABLED = False
-    logging.debug("⚠️ ETA Verification System not available")
-
-# =============================================================================
-# 🔬 IMPROVED ETA CALCULATOR - Fixes Naive Velocity Assumptions
-# =============================================================================
-
-try:
-    from aureon.analytics.improved_eta_calculator import ImprovedETACalculator, ImprovedETA
-    IMPROVED_ETA_ENABLED = True
-    IMPROVED_ETA_CALC = ImprovedETACalculator()
-    logging.debug("🔬 Improved ETA Calculator WIRED! (velocity decay model)")
-except ImportError:
-    IMPROVED_ETA_ENABLED = False
-    IMPROVED_ETA_CALC = None
-    logging.debug("⚠️ Improved ETA Calculator not available - using naive ETA")
-
-# =============================================================================
-# 🧠 PROBABILITY INTELLIGENCE MATRIX - Stops Mistakes Before They Happen
-# =============================================================================
-
-try:
-    from aureon.strategies.probability_intelligence_matrix import (
-        get_probability_matrix, calculate_intelligent_probability,
-        record_outcome, ProbabilityIntelligence
-    )
-    PROBABILITY_MATRIX_ENABLED = True
-    PROB_MATRIX = get_probability_matrix()
-    logging.debug("🧠 Probability Intelligence Matrix WIRED! (prevents bad trades)")
-except ImportError:
-    PROBABILITY_MATRIX_ENABLED = False
-    PROB_MATRIX = None
-    logging.debug("⚠️ Probability Intelligence Matrix not available")
-
-# =============================================================================
-# 💎 PROBABILITY ULTIMATE INTELLIGENCE - Pattern Learning
-# =============================================================================
-
-try:
-    from aureon.strategies.probability_ultimate_intelligence import (
-        get_ultimate_intelligence, ultimate_predict, record_ultimate_outcome,
-        UltimatePrediction
-    )
-    ULTIMATE_INTELLIGENCE_ENABLED = True
-    ULTIMATE_INTEL = get_ultimate_intelligence()
-    logging.debug("💎 Probability Ultimate Intelligence WIRED!")
-except ImportError:
-    ULTIMATE_INTELLIGENCE_ENABLED = False
-    ULTIMATE_INTEL = None
-    logging.debug("⚠️ Ultimate Intelligence not available")
-
-# =============================================================================
-# 🌍🍄 AUREON ULTIMATE ECOSYSTEM - Full Integration (Lazy Loading)
-# =============================================================================
-
-# Lazy loading to avoid circular imports during module initialization
-ECOSYSTEM_WIRED = None  # Will be set on first use
-
-def _check_ecosystem_available():
-    """Check if ecosystem is available (lazy initialization)."""
-    global ECOSYSTEM_WIRED
-    if ECOSYSTEM_WIRED is None:
-        try:
-            from aureon.trading.aureon_ultimate_ecosystem_wiring import get_ultimate_ecosystem
-            get_ultimate_ecosystem()  # Test that it works
-            ECOSYSTEM_WIRED = True
-        except ImportError:
-            ECOSYSTEM_WIRED = False
-    return ECOSYSTEM_WIRED
-
-def _get_ecosystem_functions():
-    """Get ecosystem functions lazily."""
-    try:
-        from aureon.trading.aureon_ultimate_ecosystem_wiring import (
-            get_ultimate_ecosystem, ecosystem_predict, ecosystem_record_outcome,
-            EcosystemPrediction, AureonUltimateEcosystem
-        )
-        return {
-            'get_ultimate_ecosystem': get_ultimate_ecosystem,
-            'ecosystem_predict': ecosystem_predict,
-            'ecosystem_record_outcome': ecosystem_record_outcome,
-            'EcosystemPrediction': EcosystemPrediction,
-            'AureonUltimateEcosystem': AureonUltimateEcosystem
-        }
-    except ImportError:
-        return None
-
-# =============================================================================
-# ☘️ CELTIC WARFARE INTELLIGENCE WIRING
-# =============================================================================
-
-# Wire Guerrilla Warfare Engine
-try:
-    from aureon.wisdom.guerrilla_warfare_engine import (
-        IntelligenceNetwork, FlyingColumn, BattlefrontStatus,
-        TacticalMode, IntelligenceReport, GUERRILLA_CONFIG, get_celtic_wisdom
-    )
-    GUERRILLA_WIRED = True
-except ImportError:
-    GUERRILLA_WIRED = False
-    IntelligenceNetwork = None
-
-# Wire Preemptive Strike Engine
-try:
-    from aureon.wisdom.celtic_preemptive_strike import (
-        PreemptiveExitEngine, DawnRaidDetector,
-        PreemptiveSignal, PreemptiveSignalType
-    )
-    PREEMPTIVE_WIRED = True
-except ImportError:
-    PREEMPTIVE_WIRED = False
-    PreemptiveExitEngine = None
-
-# Wire Multi-Battlefront Coordinator
-try:
-    from aureon.wisdom.multi_battlefront_coordinator import (
-        MultiBattlefrontWarRoom, CampaignPhase, ArbitrageOpportunity
-    )
-    COORDINATOR_WIRED = True
-except ImportError:
-    COORDINATOR_WIRED = False
-    MultiBattlefrontWarRoom = None
-
-# Wire War Strategy
-try:
-    from aureon.command_centers.war_strategy import WarStrategy
-    WAR_STRATEGY_WIRED = True
-except ImportError:
-    WAR_STRATEGY_WIRED = False
-    WarStrategy = None
-
-# Wire Irish Patriot Scouts
-try:
-    from aureon.wisdom.irish_patriot_scouts import PatriotScoutNetwork, PatriotScout, PATRIOT_CONFIG
-    PATRIOTS_WIRED = True
-    logging.debug("☘️ Irish Patriot Scouts import successful!")
-except ImportError as e:
-    PATRIOTS_WIRED = False
-    PatriotScoutNetwork = None
-    logging.debug("Irish Patriot Scouts import failed: %s", e)
-except Exception as e:
-    PATRIOTS_WIRED = False
-    PatriotScoutNetwork = None
-    logging.debug("Irish Patriot Scouts error: %s", e)
-
-# Wire Mycelium Network
-try:
-    from aureon.core.aureon_mycelium import MyceliumNetwork, Synapse, Neuron
-    MYCELIUM_WIRED = True
-except ImportError:
-    MYCELIUM_WIRED = False
-    MyceliumNetwork = None
 
 
 # =============================================================================
@@ -1367,6 +1203,79 @@ def sniper_override_active() -> bool:
     """
     config = get_sniper_config()
     return config.get('ZERO_LOSS_MODE', True) and not config.get('ALLOW_LOSS_EXIT', False)
+
+
+# =============================================================================
+# 🎯⏱️ ETA VERIFICATION & CELTIC WARFARE SUBSYSTEM DEFAULTS
+# (Wired at end of module after all exports are defined to prevent circular imports)
+# =============================================================================
+ETA_VERIFICATION_ENABLED = False
+IMPROVED_ETA_ENABLED = False
+IMPROVED_ETA_CALC = None
+PROBABILITY_MATRIX_ENABLED = False
+PROB_MATRIX = None
+ULTIMATE_INTELLIGENCE_ENABLED = False
+ULTIMATE_INTEL = None
+ECOSYSTEM_WIRED = None
+GUERRILLA_WIRED = False
+IntelligenceNetwork = None
+PREEMPTIVE_WIRED = False
+PreemptiveExitEngine = None
+COORDINATOR_WIRED = False
+MultiBattlefrontWarRoom = None
+WAR_STRATEGY_WIRED = False
+WarStrategy = None
+PATRIOTS_WIRED = False
+PatriotScoutNetwork = None
+MYCELIUM_WIRED = False
+MyceliumNetwork = None
+Synapse = None
+Neuron = None
+
+def _check_ecosystem_available():
+    """Check if ecosystem is available (lazy initialization)."""
+    global ECOSYSTEM_WIRED
+    if ECOSYSTEM_WIRED is None:
+        try:
+            from aureon.trading.aureon_ultimate_ecosystem_wiring import get_ultimate_ecosystem
+            get_ultimate_ecosystem()
+            ECOSYSTEM_WIRED = True
+        except ImportError:
+            ECOSYSTEM_WIRED = False
+    return ECOSYSTEM_WIRED
+
+def _get_ecosystem_functions():
+    """Get ecosystem functions lazily."""
+    try:
+        from aureon.trading.aureon_ultimate_ecosystem_wiring import (
+            get_ultimate_ecosystem, ecosystem_predict, ecosystem_record_outcome,
+            EcosystemPrediction, AureonUltimateEcosystem
+        )
+        return {
+            'get_ultimate_ecosystem': get_ultimate_ecosystem,
+            'ecosystem_predict': ecosystem_predict,
+            'ecosystem_record_outcome': ecosystem_record_outcome,
+            'EcosystemPrediction': EcosystemPrediction,
+            'AureonUltimateEcosystem': AureonUltimateEcosystem
+        }
+    except ImportError:
+        return None
+
+def _lazy_load_mycelium_network():
+    global MYCELIUM_WIRED, MyceliumNetwork, Synapse, Neuron
+    if MyceliumNetwork is not None:
+        return MYCELIUM_WIRED
+    try:
+        from aureon.core.aureon_mycelium import (
+            MyceliumNetwork as _MN,
+            Synapse as _Syn,
+            Neuron as _Neu,
+        )
+        MyceliumNetwork, Synapse, Neuron = _MN, _Syn, _Neu
+        MYCELIUM_WIRED = True
+    except ImportError:
+        MYCELIUM_WIRED = False
+    return MYCELIUM_WIRED
 
 
 # =============================================================================
@@ -3517,3 +3426,87 @@ def get_celtic_sniper(dry_run: bool = False) -> IraCelticSniper:
 
 
 # =============================================================================
+# POST-EXPORT SUBSYSTEM WIRING (runs after all module exports exist)
+# =============================================================================
+try:
+    from aureon.analytics.eta_verification_system import (
+        get_eta_verifier, register_eta, verify_kill as eta_verify_kill,
+        check_expired, get_corrected_eta, ETAOutcome
+    )
+    ETA_VERIFICATION_ENABLED = True
+except ImportError:
+    ETA_VERIFICATION_ENABLED = False
+
+try:
+    from aureon.analytics.improved_eta_calculator import ImprovedETACalculator, ImprovedETA
+    IMPROVED_ETA_ENABLED = True
+    IMPROVED_ETA_CALC = ImprovedETACalculator()
+except ImportError:
+    IMPROVED_ETA_ENABLED = False
+    IMPROVED_ETA_CALC = None
+
+try:
+    from aureon.strategies.probability_intelligence_matrix import (
+        get_probability_matrix, calculate_intelligent_probability,
+        record_outcome, ProbabilityIntelligence
+    )
+    PROBABILITY_MATRIX_ENABLED = True
+    PROB_MATRIX = get_probability_matrix()
+except ImportError:
+    PROBABILITY_MATRIX_ENABLED = False
+    PROB_MATRIX = None
+
+try:
+    from aureon.strategies.probability_ultimate_intelligence import (
+        get_ultimate_intelligence, ultimate_predict, record_ultimate_outcome,
+        UltimatePrediction
+    )
+    ULTIMATE_INTELLIGENCE_ENABLED = True
+    ULTIMATE_INTEL = get_ultimate_intelligence()
+except ImportError:
+    ULTIMATE_INTELLIGENCE_ENABLED = False
+    ULTIMATE_INTEL = None
+
+try:
+    from aureon.wisdom.guerrilla_warfare_engine import (
+        IntelligenceNetwork, FlyingColumn, BattlefrontStatus,
+        TacticalMode, IntelligenceReport, GUERRILLA_CONFIG, get_celtic_wisdom
+    )
+    GUERRILLA_WIRED = True
+except ImportError:
+    GUERRILLA_WIRED = False
+    IntelligenceNetwork = None
+
+try:
+    from aureon.wisdom.celtic_preemptive_strike import (
+        PreemptiveExitEngine, DawnRaidDetector,
+        PreemptiveSignal, PreemptiveSignalType
+    )
+    PREEMPTIVE_WIRED = True
+except ImportError:
+    PREEMPTIVE_WIRED = False
+    PreemptiveExitEngine = None
+
+try:
+    from aureon.wisdom.multi_battlefront_coordinator import (
+        MultiBattlefrontWarRoom, CampaignPhase, ArbitrageOpportunity
+    )
+    COORDINATOR_WIRED = True
+except ImportError:
+    COORDINATOR_WIRED = False
+    MultiBattlefrontWarRoom = None
+
+try:
+    from aureon.command_centers.war_strategy import WarStrategy
+    WAR_STRATEGY_WIRED = True
+except ImportError:
+    WAR_STRATEGY_WIRED = False
+    WarStrategy = None
+
+try:
+    from aureon.wisdom.irish_patriot_scouts import PatriotScoutNetwork, PatriotScout, PATRIOT_CONFIG
+    PATRIOTS_WIRED = True
+except Exception:
+    PATRIOTS_WIRED = False
+    PatriotScoutNetwork = None
+

@@ -31,6 +31,12 @@ HORIZONS: Dict[str, int] = {
     "1y": 365 * 24 * 60 * 60,
 }
 
+SUB_HOUR_NOW_HORIZONS: Dict[str, int] = {
+    "1min": 60,
+    "5min": 5 * 60,
+    "15min": 15 * 60,
+}
+
 
 @dataclass(frozen=True)
 class WaveformObservation:
@@ -289,11 +295,58 @@ def _horizon_model(label: str, horizon_sec: int, observations: Sequence[Waveform
     }
 
 
+def _band_summary(band_name: str, rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    usable_rows = [r for r in rows if isinstance(r, dict) and r.get("usable")]
+    if not usable_rows:
+        return {
+            "band": band_name,
+            "usable": False,
+            "direction": "NEUTRAL",
+            "avg_return_pct": 0.0,
+            "quality_score": 0.0,
+            "usable_count": 0,
+        }
+    avg_ret = sum(_safe_float(r.get("open_close_return_pct"), 0.0) for r in usable_rows) / len(usable_rows)
+    avg_q = sum(_safe_float(r.get("quality_score"), 0.0) for r in usable_rows) / len(usable_rows)
+    direction = "BUY" if avg_ret > 0.005 else "SELL" if avg_ret < -0.005 else "NEUTRAL"
+    return {
+        "band": band_name,
+        "usable": True,
+        "direction": direction,
+        "avg_return_pct": round(avg_ret, 6),
+        "quality_score": round(avg_q, 6),
+        "usable_count": len(usable_rows),
+        "wave_phase": str(usable_rows[0].get("wave_phase") or "flat"),
+    }
+
+
 def _symbol_model(symbol: str, observations: Sequence[WaveformObservation], now_ms: int) -> Dict[str, Any]:
     observations = _dedupe_sort(observations)
     horizons = {
         label: _horizon_model(label, seconds, observations, now_ms)
         for label, seconds in HORIZONS.items()
+    }
+    sub_hour_horizons = {
+        label: _horizon_model(label, seconds, observations, now_ms)
+        for label, seconds in SUB_HOUR_NOW_HORIZONS.items()
+    }
+    temporal_bands = {
+        "minute_now": _band_summary(
+            "minute_now",
+            [sub_hour_horizons["1min"], sub_hour_horizons["5min"], sub_hour_horizons["15min"]],
+        ),
+        "hour_intraday": _band_summary(
+            "hour_intraday",
+            [horizons["1h"], horizons["4h"], horizons["12h"]],
+        ),
+        "week_midterm": _band_summary(
+            "week_midterm",
+            [horizons["1d"], horizons["3d"], horizons["1w"]],
+        ),
+        "month_longterm": _band_summary(
+            "month_longterm",
+            [horizons["1m"], horizons["3m"], horizons["6m"], horizons["1y"]],
+        ),
     }
     usable = [row for row in horizons.values() if row.get("usable")]
     weighted_return = 0.0
@@ -346,6 +399,13 @@ def _symbol_model(symbol: str, observations: Sequence[WaveformObservation], now_
         "usable_for_decision": bool(usable),
         "blockers": blockers,
         "horizons": horizons,
+        "sub_hour_horizons": sub_hour_horizons,
+        "now_memory_ready": bool(
+            sub_hour_horizons.get("1min", {}).get("usable")
+            or sub_hour_horizons.get("5min", {}).get("usable")
+            or sub_hour_horizons.get("15min", {}).get("usable")
+        ),
+        "temporal_bands": temporal_bands,
     }
 
 
@@ -410,6 +470,8 @@ def build_multi_horizon_waveform_report(
         "mode": "multi_horizon_asset_waveform_models",
         "horizon_labels": list(HORIZONS.keys()),
         "horizon_seconds": dict(HORIZONS),
+        "sub_hour_horizon_labels": list(SUB_HOUR_NOW_HORIZONS.keys()),
+        "sub_hour_horizon_seconds": dict(SUB_HOUR_NOW_HORIZONS),
         "symbol_count": len(symbol_models),
         "usable_symbol_count": usable_symbols,
         "long_memory_ready_count": long_ready,

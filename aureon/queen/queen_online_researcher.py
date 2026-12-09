@@ -107,6 +107,9 @@ class QueenOnlineResearcher:
             'kraken_api': 'https://api.kraken.com/0/public',
             'github_raw': 'https://raw.githubusercontent.com',
             'pypi': 'https://pypi.org/pypi',
+            'wikipedia_rest': 'https://en.wikipedia.org/api/rest_v1/page/summary',
+            'wikipedia_opensearch': 'https://en.wikipedia.org/w/api.php',
+            'duckduckgo_instant': 'https://api.duckduckgo.com/',
         }
         
         # Pre-loaded trading knowledge patterns the Queen knows to search for
@@ -172,6 +175,33 @@ class QueenOnlineResearcher:
     async def _research_market_patterns(self) -> List[ResearchFinding]:
         """Research market patterns from CoinGecko"""
         findings = []
+        if str(os.environ.get("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip() in {"1", "true", "yes"}:
+            smf_path = self.repo_path / "state" / "shared_market_feed.json"
+            if smf_path.is_file():
+                try:
+                    smf = json.loads(smf_path.read_text(encoding="utf-8"))
+                    tickers = (((smf.get("venues") or {}).get("binance") or {}).get("tickers") or {})
+                    if isinstance(tickers, dict) and tickers:
+                        ranked = sorted(
+                            tickers.items(),
+                            key=lambda kv: float((kv[1] or {}).get("change_pct") or 0.0),
+                            reverse=True,
+                        )[:5]
+                        syms = [k for k, _ in ranked]
+                        chgs = [float((v or {}).get("change_pct") or 0.0) for _, v in ranked]
+                        findings.append(
+                            ResearchFinding(
+                                topic="momentum_leaders",
+                                source="shared_market_feed.binance",
+                                title="Top Momentum Leaders (Shared Planetary Substrate)",
+                                content=f"Top gainers: {dict(zip(syms, chgs))}",
+                                code_snippet=self._generate_momentum_code(syms, chgs),
+                                relevance_score=0.85,
+                            )
+                        )
+                        return findings
+                except Exception:
+                    pass
         ssl_context = ssl.create_default_context(cafile=certifi.where())
         
         try:
@@ -222,6 +252,33 @@ class QueenOnlineResearcher:
     async def _research_binance_patterns(self) -> List[ResearchFinding]:
         """Research trading patterns from Binance"""
         findings = []
+        if str(os.environ.get("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip() in {"1", "true", "yes"}:
+            smf_path = self.repo_path / "state" / "shared_market_feed.json"
+            if smf_path.is_file():
+                try:
+                    smf = json.loads(smf_path.read_text(encoding="utf-8"))
+                    tickers = (((smf.get("venues") or {}).get("binance") or {}).get("tickers") or {})
+                    if isinstance(tickers, dict) and tickers:
+                        ranked = sorted(
+                            tickers.items(),
+                            key=lambda kv: float((kv[1] or {}).get("change_pct") or 0.0),
+                            reverse=True,
+                        )[:5]
+                        syms = [k for k, _ in ranked]
+                        chgs = [float((v or {}).get("change_pct") or 0.0) for _, v in ranked]
+                        findings.append(
+                            ResearchFinding(
+                                topic="momentum_leaders",
+                                source="shared_market_feed.binance",
+                                title="Top Momentum Leaders (Shared Planetary Substrate)",
+                                content=f"Top gainers: {dict(zip(syms, chgs))}",
+                                code_snippet=self._generate_momentum_code(syms, chgs),
+                                relevance_score=0.85,
+                            )
+                        )
+                        return findings
+                except Exception:
+                    pass
         ssl_context = ssl.create_default_context(cafile=certifi.where())
         
         try:
@@ -281,6 +338,33 @@ class QueenOnlineResearcher:
     async def _research_kraken_patterns(self) -> List[ResearchFinding]:
         """Research from Kraken market data"""
         findings = []
+        if str(os.environ.get("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip() in {"1", "true", "yes"}:
+            smf_path = self.repo_path / "state" / "shared_market_feed.json"
+            if smf_path.is_file():
+                try:
+                    smf = json.loads(smf_path.read_text(encoding="utf-8"))
+                    tickers = (((smf.get("venues") or {}).get("binance") or {}).get("tickers") or {})
+                    if isinstance(tickers, dict) and tickers:
+                        ranked = sorted(
+                            tickers.items(),
+                            key=lambda kv: float((kv[1] or {}).get("change_pct") or 0.0),
+                            reverse=True,
+                        )[:5]
+                        syms = [k for k, _ in ranked]
+                        chgs = [float((v or {}).get("change_pct") or 0.0) for _, v in ranked]
+                        findings.append(
+                            ResearchFinding(
+                                topic="momentum_leaders",
+                                source="shared_market_feed.binance",
+                                title="Top Momentum Leaders (Shared Planetary Substrate)",
+                                content=f"Top gainers: {dict(zip(syms, chgs))}",
+                                code_snippet=self._generate_momentum_code(syms, chgs),
+                                relevance_score=0.85,
+                            )
+                        )
+                        return findings
+                except Exception:
+                    pass
         ssl_context = ssl.create_default_context(cafile=certifi.where())
         
         try:
@@ -765,6 +849,88 @@ QUEEN_RESEARCH_VERSION = "1.0"
             'applied_enhancements': sum(1 for e in self.enhancements if e.applied),
             'total_revenue_generated': self.total_revenue_generated,
             'knowledge_sources': list(self.knowledge_sources.keys())
+        }
+
+    def research_concept_wikipedia_and_web(
+        self,
+        concept: str,
+        *,
+        reason: str = "deep_reasoning",
+        emotion_driver: str = "wonder",
+    ) -> Optional[Dict[str, Any]]:
+        """Look up any concept, trading strategy, astronomical phenomenon, or philosophical
+        axiom via Wikipedia (opensearch + REST summary) and DuckDuckGo Instant Answer,
+        routed through `aureon_fusion.open_sources` (`api_communion` cached & rate-limited).
+        """
+        query = (concept or "").strip()
+        if not query:
+            return None
+        try:
+            from aureon_fusion import open_sources
+        except Exception as exc:
+            logger.debug("open_sources unavailable for wiki lookup: %s", exc)
+            return None
+
+        titles = open_sources.wiki_opensearch(query, limit=4)
+        canonical_title = titles[0] if titles else query
+        summary_card = open_sources.wiki_summary(canonical_title)
+        if (not isinstance(summary_card, dict) or not summary_card.get("extract")) and titles and len(titles) > 1:
+            canonical_title = titles[1]
+            summary_card = open_sources.wiki_summary(canonical_title)
+
+        ddg_card = open_sources.ddg_instant_answer(query)
+
+        extract = ""
+        wiki_url = ""
+        description = ""
+        resolved_title = canonical_title
+        if isinstance(summary_card, dict):
+            resolved_title = str(summary_card.get("title") or canonical_title)
+            extract = str(summary_card.get("extract") or "").strip()
+            description = str(summary_card.get("description") or "").strip()
+            content_urls = summary_card.get("content_urls") if isinstance(summary_card.get("content_urls"), dict) else {}
+            desktop = content_urls.get("desktop") if isinstance(content_urls.get("desktop"), dict) else {}
+            wiki_url = str(desktop.get("page") or "")
+
+        ddg_abstract = ""
+        ddg_url = ""
+        if isinstance(ddg_card, dict):
+            ddg_abstract = str(ddg_card.get("abstract") or "").strip()
+            ddg_url = str(ddg_card.get("abstract_url") or "").strip()
+
+        combined_text = extract or ddg_abstract
+        primary_url = wiki_url or ddg_url
+        if not combined_text:
+            return None
+
+        corroborated = bool(extract and (ddg_abstract or ddg_url or len(titles) >= 2))
+        finding = ResearchFinding(
+            topic=f"wiki_concept:{query.lower()}",
+            source="wikipedia_and_web" if ddg_url else "wikipedia_rest",
+            title=resolved_title,
+            content=combined_text[:1200],
+            relevance_score=0.92 if corroborated else 0.82,
+        )
+        self.findings.append(finding)
+        try:
+            self._save_research_history()
+        except Exception:
+            pass
+
+        return {
+            "query": query,
+            "resolved_title": resolved_title,
+            "description": description,
+            "extract": combined_text[:1400],
+            "url": primary_url,
+            "ddg_corroboration_url": ddg_url,
+            "candidate_titles": titles[:4],
+            "corroborated": corroborated,
+            "reason": reason,
+            "emotion_driver": emotion_driver,
+            "fetched_at": datetime.now().isoformat(),
+            "generated_values": False,
+            "truth_status": "real_observed",
         }
 
 

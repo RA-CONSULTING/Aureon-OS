@@ -60,8 +60,8 @@ SPREAD_PCT = 0.0005       # 0.05% spread cost
 # Target net profit
 TARGET_NET_PROFIT = 0.01  # 1 penny = $0.01
 
-# Trade sizes to simulate
-TRADE_SIZES = [5.0, 7.50, 10.0, 15.0, 20.0, 25.0, 50.0]
+# Trade sizes to simulate (including $4.00 micro-account slice)
+TRADE_SIZES = [4.0, 5.0, 6.85, 7.50, 10.0, 15.0, 20.0, 25.0, 50.0]
 
 
 def calculate_penny_profit_threshold(

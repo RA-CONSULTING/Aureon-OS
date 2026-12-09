@@ -62,8 +62,31 @@ def lyra_inject_wave_context(wave_data: dict) -> None:
     _get_lyra().inject_wave_context(wave_data)
 
 
+def _read_fresh_lyra_snapshot(max_age_s: float = 120.0) -> Optional[Dict[str, Any]]:
+    try:
+        import os as _os, json as _json
+        _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+        _p = _os.path.join(_root, "state", "lyra_resonance_snapshot.json")
+        if _os.path.isfile(_p) and (time.time() - _os.path.getmtime(_p)) <= max_age_s:
+            with open(_p, "r", encoding="utf-8") as _f:
+                _d = _json.load(_f)
+            if isinstance(_d, dict):
+                return _d
+    except Exception:
+        pass
+    return None
+
+
 def lyra_get_resonance() -> Dict[str, Any]:
-    """Get Lyra's latest resonance. Takes new reading if stale."""
+    """Get Lyra's latest resonance (fast daemon snapshot when fresh, else live feel())."""
+    snap = _read_fresh_lyra_snapshot(max_age_s=120.0)
+    if snap and snap.get("grade") and isinstance(snap.get("unified_score"), (int, float)):
+        try:
+            from aureon.wisdom.antarctic_research_bridge import apply_to_lyra_summary
+            snap = apply_to_lyra_summary(snap)
+        except Exception:
+            pass
+        return snap
     lyra = _get_lyra()
     if lyra.latest_resonance is None or (time.time() - lyra.latest_resonance.timestamp > 60):
         lyra.feel()
@@ -94,6 +117,9 @@ def lyra_get_exit_urgency() -> str:
 
 def lyra_should_trade() -> bool:
     """Quick check: should trading proceed based on resonance?"""
+    snap = _read_fresh_lyra_snapshot(max_age_s=120.0)
+    if snap and snap.get("grade"):
+        return str(snap.get("grade")) not in ["SILENCE"]
     lyra = _get_lyra()
     if lyra.latest_resonance is None:
         return True
@@ -131,7 +157,19 @@ def print_lyra_report():
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _broadcast(event_type: str, data: Dict):
-    """Broadcast to ThoughtBus if available."""
+    """Broadcast to ThoughtBus (both core ThoughtBus and legacy hub)."""
+    try:
+        from aureon.core.aureon_thought_bus import get_thought_bus, Thought
+        core_bus = get_thought_bus()
+        if core_bus is not None:
+            core_bus.publish(Thought(
+                source="aureon_lyra_integration",
+                topic=f"lyra.{str(event_type).lower()}",
+                payload=dict(data) if isinstance(data, dict) else {"data": data},
+                meta={"mode": "lyra"},
+            ))
+    except Exception:
+        pass
     try:
         from aureon.autonomous.aureon_mind_thought_action_hub import ThoughtBus
         bus = ThoughtBus.get_instance() if hasattr(ThoughtBus, "get_instance") else None

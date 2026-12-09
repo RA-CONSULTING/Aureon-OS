@@ -364,19 +364,24 @@ def _tail_jsonl(path: Path, limit: int = 500) -> List[Dict[str, Any]]:
         return []
     rows: List[Dict[str, Any]] = []
     try:
-        with path.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    item = json.loads(line)
-                except Exception:
-                    continue
-                if isinstance(item, dict):
-                    rows.append(item)
-                    if len(rows) > limit:
-                        rows = rows[-limit:]
+        file_size = path.stat().st_size
+        chunk_bytes = min(file_size, max(262_144, int(limit) * 1536))
+        with path.open("rb") as handle:
+            if file_size > chunk_bytes:
+                handle.seek(file_size - chunk_bytes)
+                raw_lines = handle.read().splitlines()[1:]
+            else:
+                raw_lines = handle.read().splitlines()
+        for raw in raw_lines[-max(1, int(limit) * 2):]:
+            line = raw.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except Exception:
+                continue
+            if isinstance(item, dict):
+                rows.append(item)
     except Exception:
         return rows[-limit:]
     return rows[-limit:]

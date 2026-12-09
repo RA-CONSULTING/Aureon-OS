@@ -376,13 +376,22 @@ class LegacyEconomicUnityGateway:
         try:
             permit = self._boundary.prepare_mutation(invocation.intent)
             body = json.loads(invocation.intent.body_json)
-            result = self._boundary.consume_and_call(
-                permit,
-                method=invocation.intent.method,
-                path=invocation.intent.path,
-                body=body,
-                transport=transport,
-            )
+            if invocation.intent.body_requires_json_numbers:
+                result = self._boundary.consume_capital_and_call(
+                    permit,
+                    method=invocation.intent.method,
+                    path=invocation.intent.path,
+                    body=body,
+                    transport=transport,
+                )
+            else:
+                result = self._boundary.consume_and_call(
+                    permit,
+                    method=invocation.intent.method,
+                    path=invocation.intent.path,
+                    body=body,
+                    transport=transport,
+                )
         except EconomicGovernanceBlocked as exc:
             receipt = _receipt(
                 status="HOLD",

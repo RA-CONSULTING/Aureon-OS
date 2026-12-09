@@ -15,6 +15,18 @@ export default defineConfig({
     ws: false,
     watch: {
       ignored: [
+        '**/.venv/**',
+        '**/.pytest_cache/**',
+        '**/.mypy_cache/**',
+        '**/.ruff_cache/**',
+        '**/.aureon_runtime/**',
+        '**/frontend/**',
+        '**/sources/**',
+        '**/imports/**',
+        '**/data/**',
+        '**/reports/**',
+        '**/evidence/**',
+        '**/measured/**',
         '**/aureon/**',
         '**/aureon-trading/**',
         '**/archive/**',

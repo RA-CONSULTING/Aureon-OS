@@ -71,6 +71,40 @@ def _json_value(value: Any, path: str) -> Any:
     raise ValueError(f"{path}_must_be_exact_json_without_floats")
 
 
+def _transport_json_value(value: Any, path: str) -> Any:
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{path}_must_be_finite")
+        return value
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, Mapping):
+        normalized: dict[str, Any] = {}
+        for key, nested in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"{path}_keys_must_be_strings")
+            normalized[key] = _transport_json_value(nested, f"{path}.{key}")
+        return normalized
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        return [_transport_json_value(item, f"{path}[]") for item in value]
+    raise ValueError(f"{path}_must_be_exact_json")
+
+
+def _canonical_transport_json(value: Mapping[str, Any]) -> str:
+    normalized = _transport_json_value(value, "request_body")
+    if not isinstance(normalized, dict):
+        raise ValueError("request_body_must_be_an_object")
+    return json.dumps(
+        normalized,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+
+
 def _canonical_json(value: Mapping[str, Any]) -> str:
     normalized = _json_value(value, "request_body")
     if not isinstance(normalized, dict):
@@ -146,6 +180,7 @@ class LegacyUnityIntentPlan:
     entry_receipt_id: str | None = None
     position_side: str | None = None
     observed_exposure_quantity: str | None = None
+    body_requires_json_numbers: bool = False
 
     def __post_init__(self) -> None:
         if not _nonblank(self.capability_id, "capability_id").startswith("legacy-capability:"):
@@ -179,7 +214,14 @@ class LegacyUnityIntentPlan:
             body = json.loads(self.body_json)
         except (TypeError, json.JSONDecodeError) as exc:
             raise ValueError("canonical_request_body_required") from exc
-        if not isinstance(body, Mapping) or _canonical_json(body) != self.body_json:
+        if type(self.body_requires_json_numbers) is not bool:
+            raise ValueError("body_requires_json_numbers_must_be_boolean")
+        serializer = (
+            _canonical_transport_json
+            if self.body_requires_json_numbers
+            else _canonical_json
+        )
+        if not isinstance(body, Mapping) or serializer(body) != self.body_json:
             raise ValueError("canonical_request_body_required")
         if self.body_bindings != tuple(sorted(self.body_bindings)):
             raise ValueError("body_bindings_must_be_sorted")
@@ -220,7 +262,13 @@ class LegacyUnityIntentPlan:
         entry_receipt_id: str | None = None,
         position_side: str | None = None,
         observed_exposure_quantity: str | None = None,
+        body_requires_json_numbers: bool = False,
     ) -> LegacyUnityIntentPlan:
+        serializer = (
+            _canonical_transport_json
+            if body_requires_json_numbers
+            else _canonical_json
+        )
         return cls(
             capability_id=capability_id,
             venue=venue,
@@ -243,12 +291,13 @@ class LegacyUnityIntentPlan:
             authorization_receipt_id=authorization_receipt_id,
             cycle_id=cycle_id,
             position_receipt_id=position_receipt_id,
-            body_json=_canonical_json(body),
+            body_json=serializer(body),
             body_bindings=tuple(sorted((body_bindings or {}).items())),
             parent_intent_digest=parent_intent_digest,
             entry_receipt_id=entry_receipt_id,
             position_side=position_side,
             observed_exposure_quantity=observed_exposure_quantity,
+            body_requires_json_numbers=body_requires_json_numbers,
         )
 
     def payload(self) -> dict[str, Any]:
@@ -399,6 +448,7 @@ class HncAurisLegacyInvocationSupplier:
                 provider_source_timestamp=_source_timestamp_text(moment.source_timestamp),
                 body=json.loads(plan.body_json),
                 body_bindings=dict(plan.body_bindings),
+                body_requires_json_numbers=plan.body_requires_json_numbers,
             )
         except LegacyUnityCompositionHold:
             raise

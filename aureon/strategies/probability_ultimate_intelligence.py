@@ -67,9 +67,22 @@ QUEEN_AVAILABLE = False
 def _lazy_load_queen():
     global QUEEN_AVAILABLE
     try:
-        from aureon.utils.aureon_queen_hive_mind import QueenHiveMind, get_queen
+        from aureon.utils import aureon_queen_hive_mind as _qhm
+
+        existing = getattr(_qhm, "_QUEEN", None)
+        if existing is not None:
+            QUEEN_AVAILABLE = True
+            return existing
+        if (
+            str(os.environ.get("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip().lower() in {"1", "true", "yes"}
+            or os.environ.get("PYTEST_CURRENT_TEST")
+            or str(os.environ.get("AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS", "")).strip().lower() in {"1", "true", "yes"}
+        ):
+            # Honour single-flow substrate & test isolation: never cold-boot QueenHiveMind REST pagination
+            QUEEN_AVAILABLE = False
+            return None
         QUEEN_AVAILABLE = True
-        return get_queen()
+        return _qhm.get_queen()
     except ImportError:
         QUEEN_AVAILABLE = False
         return None

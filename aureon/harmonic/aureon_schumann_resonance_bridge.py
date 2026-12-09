@@ -276,9 +276,24 @@ class SchumannResonanceBridge:
                 weather = shared_bridge.get_live_data()
                 if weather is None or "NOAA-KP" not in weather.active_sources:
                     return None
+                raw_kp_ts = str(weather.source_timestamps.get("NOAA-KP", "") or "")
+                chosen_ts = raw_kp_ts
+                if "NOAA-SolarWind" in weather.active_sources:
+                    raw_sw_ts = str(weather.source_timestamps.get("NOAA-SolarWind", "") or "")
+                    try:
+                        kp_dt = datetime.fromisoformat(raw_kp_ts[:-1] + "+00:00" if raw_kp_ts.endswith("Z") else raw_kp_ts)
+                        sw_dt = datetime.fromisoformat(raw_sw_ts[:-1] + "+00:00" if raw_sw_ts.endswith("Z") else raw_sw_ts)
+                        if kp_dt.tzinfo is None:
+                            kp_dt = kp_dt.replace(tzinfo=timezone.utc)
+                        if sw_dt.tzinfo is None:
+                            sw_dt = sw_dt.replace(tzinfo=timezone.utc)
+                        if sw_dt > kp_dt:
+                            chosen_ts = raw_sw_ts
+                    except Exception:
+                        pass
                 kp_data = {
                     "current_kp": weather.kp_index,
-                    "source_timestamp": weather.source_timestamps.get("NOAA-KP", ""),
+                    "source_timestamp": chosen_ts,
                 }
             else:
                 # Compatibility for explicitly injected legacy adapters in tests.

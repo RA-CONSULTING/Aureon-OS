@@ -42,6 +42,8 @@ import {
 } from './metacognitionEngine.ts';
 import { buildNetworkIntegritySnapshot } from './networkIntegrityEngine.ts';
 import { AureonNeuralCognitiveEngine } from './neuralCognitiveEngine.ts';
+import fsSync from 'node:fs';
+import path from 'node:path';
 import { SiliconEEGEmitterEngine } from './siliconEegEngine.ts';
 import { SiliconGenomeEngine } from './siliconGenomeEngine.ts';
 
@@ -209,6 +211,9 @@ export class AureonOrganismEngine {
     seismicSource: 'SYNCING_LIVE',
   };
   private cashAvailableUsd = 50000.0;
+  private lastKnownCapitalGbp = 25.56;
+  private lastKnownAlpacaUsd = 6.85;
+  private lastKnownKrakenUsd = 0.09;
   private realizedPnlUsd = 0.0;
   private harvesterTreasuryUsd = 0.0;
   private lastPublicFetchMs = 0;
@@ -353,6 +358,7 @@ export class AureonOrganismEngine {
     });
 
     this.latestThermoFluid = this.stepThermoFluidNow();
+    this.syncLiveRuntimeCapital(true);
     this.launchAll('full-paper');
     this.stepHncGearsNow();
     this.stepSiliconEegNow(true);
@@ -822,6 +828,15 @@ export class AureonOrganismEngine {
     this.components = MASTER_CATALOG.map((bp, idx) => {
       let status = bp.defaultStatus;
       let reason = bp.reason;
+      const liveOrders = this.isLiveRealOrdersArmed();
+      if (
+        liveOrders &&
+        mode === 'full-paper' &&
+        (bp.name === 'organ/aureon_radar_suite' || bp.name === 'organ/orca_unified_kill_chain')
+      ) {
+        status = 'running';
+        reason = 'Real-order execution armed via AUREON_LIVE_TRADING=1 & AUREON_DISABLE_REAL_ORDERS=0';
+      }
       if (mode === 'guarded' && bp.kind === 'organ' && bp.order >= 15 && bp.order <= 25) {
         status = 'standby';
         reason = 'Guarded mode: market/planetary feeder paused in standby';
@@ -1683,9 +1698,43 @@ export class AureonOrganismEngine {
     );
   }
 
+  private syncLiveRuntimeCapital(force = false): void {
+    if (!this.isLiveRealOrdersArmed()) return;
+    if (!force && this.cycle % 10 !== 1) return;
+    try {
+      const statusPath = path.join(process.cwd(), 'state', 'unified_runtime_status.json');
+      if (fsSync.existsSync(statusPath)) {
+        const raw = JSON.parse(fsSync.readFileSync(statusPath, 'utf8')) as {
+          combined?: {
+            capital_equity_gbp?: number | null;
+            alpaca_equity?: number | null;
+            kraken_equity?: number | null;
+          };
+        };
+        const comb = raw.combined ?? {};
+        if (typeof comb.capital_equity_gbp === 'number' && Number.isFinite(comb.capital_equity_gbp) && comb.capital_equity_gbp >= 0) {
+          this.lastKnownCapitalGbp = comb.capital_equity_gbp;
+        }
+        if (typeof comb.alpaca_equity === 'number' && Number.isFinite(comb.alpaca_equity) && comb.alpaca_equity >= 0) {
+          this.lastKnownAlpacaUsd = comb.alpaca_equity;
+        }
+        if (typeof comb.kraken_equity === 'number' && Number.isFinite(comb.kraken_equity) && comb.kraken_equity >= 0) {
+          this.lastKnownKrakenUsd = comb.kraken_equity;
+        }
+      }
+    } catch {
+      // Retain last verified live account balances
+    }
+    const gbpToUsd = 1.27;
+    this.cashAvailableUsd = Number(
+      (this.lastKnownCapitalGbp * gbpToUsd + this.lastKnownAlpacaUsd + this.lastKnownKrakenUsd).toFixed(2)
+    );
+  }
+
   private stepInternal(silent: boolean) {
     const stepStartPerf = performance.now();
     this.cycle += 1;
+    this.syncLiveRuntimeCapital(false);
     const nowIso = new Date().toISOString();
     const t = this.cycle;
 
@@ -2083,9 +2132,11 @@ export class AureonOrganismEngine {
       organismActive: this.organismActive,
       autonomyMode: this.autonomyMode,
       tradingMode:
-        configuredCount > 0
-          ? `paper/read-only (${configuredCount} env adapters configured)`
-          : 'paper/public-data (no exchange keys in env)',
+        this.isLiveRealOrdersArmed() && configuredCount > 0
+          ? `live/real-orders (${configuredCount}/4 exchange adapters armed)`
+          : configuredCount > 0
+            ? `paper/read-only (${configuredCount} env adapters configured)`
+            : 'paper/public-data (no exchange keys in env)',
       releaseBoundary: 'HOLD',
       cycle: this.cycle,
       uptimeSeconds: Math.floor((Date.now() - this.bootedAt) / 1000),
@@ -2147,13 +2198,32 @@ export class AureonOrganismEngine {
     };
   }
 
+  private isLiveRealOrdersArmed(): boolean {
+    const live = (process.env.AUREON_LIVE_TRADING ?? '').trim().toLowerCase();
+    const disableOrders = (process.env.AUREON_DISABLE_REAL_ORDERS ?? '1').trim().toLowerCase();
+    const dryRun = (process.env.DRY_RUN ?? '1').trim().toLowerCase();
+    return (
+      (live === '1' || live === 'true' || live === 'yes' || live === 'on') &&
+      (disableOrders === '0' || disableOrders === 'false' || disableOrders === 'no') &&
+      (dryRun === '0' || dryRun === 'false' || dryRun === 'no')
+    );
+  }
+
   private buildExchangeStatuses(): ExchangeStatus[] {
     const hasKraken = Boolean(process.env.KRAKEN_API_KEY && process.env.KRAKEN_API_SECRET);
-    const hasBinance = Boolean(process.env.BINANCE_API_KEY && process.env.BINANCE_API_SECRET);
-    const hasAlpaca = Boolean(process.env.ALPACA_API_KEY && process.env.ALPACA_SECRET_KEY);
-    const hasCapital = Boolean(
-      process.env.CAPITAL_API_KEY && process.env.CAPITAL_IDENTIFIER && process.env.CAPITAL_PASSWORD
+    const hasBinance = Boolean(
+      process.env.BINANCE_API_KEY && (process.env.BINANCE_API_SECRET || process.env.BINANCE_SECRET)
     );
+    const hasAlpaca = Boolean(
+      (process.env.ALPACA_API_KEY || process.env.APCA_API_KEY_ID) &&
+        (process.env.ALPACA_SECRET_KEY || process.env.ALPACA_SECRET || process.env.APCA_API_SECRET_KEY)
+    );
+    const hasCapital = Boolean(
+      process.env.CAPITAL_API_KEY &&
+        (process.env.CAPITAL_IDENTIFIER || process.env.CAPITAL_EMAIL) &&
+        (process.env.CAPITAL_PASSWORD || process.env.CAPITAL_API_PASSWORD)
+    );
+    const liveArmed = this.isLiveRealOrdersArmed();
 
     const statusMap: Record<ExchangeStatus['exchange'], boolean> = {
       Kraken: hasKraken,
@@ -2182,10 +2252,17 @@ export class AureonOrganismEngine {
         ...ex,
         feedHealth: feedConnected ? 'CONNECTED' : 'STANDBY',
         credentials: configured ? 'configured_env' : 'unset',
-        mode: configured ? 'READ_ONLY_ENV_VERIFIED' : 'PAPER_PUBLIC_DATA',
+        orderGate: configured && liveArmed ? 'LIVE_ARMED' : 'PAPER_ONLY',
+        mode: configured
+          ? liveArmed
+            ? 'LIVE_REAL_ORDERS'
+            : 'READ_ONLY_ENV_VERIFIED'
+          : 'PAPER_PUBLIC_DATA',
         readOnlyBalanceSummary: configured
-          ? 'Server process.env credentials detected (read-only balance route ready; live orders remain gated)'
-          : 'Set rotated keys in AI Studio Secrets / Environment Variables to enable read-only balance sync',
+          ? liveArmed
+            ? 'Live real-order execution armed (process.env credentials verified & active)'
+            : 'Server process.env credentials detected (read-only balance route ready; live orders remain gated)'
+          : 'Awaiting API credentials in .env to enable live execution & balance sync',
       };
     });
   }

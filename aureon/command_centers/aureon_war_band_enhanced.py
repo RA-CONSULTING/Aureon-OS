@@ -50,7 +50,7 @@ try:
 except ImportError:
     V14DanceEnhancer = None
     V14ScoringEngine = None
-    V14_CONFIG = {'entry_score_threshold': 8, 'profit_target_pct': 1.52}
+    V14_CONFIG = {'entry_score_threshold': 8, 'profit_target_pct': 0.88}
 
 try:
     from aureon.autonomous.aureon_7day_planner import Aureon7DayPlanner

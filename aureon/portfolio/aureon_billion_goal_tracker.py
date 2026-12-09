@@ -58,10 +58,16 @@ DEADLINE_DATE = datetime(2026, 2, 20, 23, 59, 59)  # THE DATE OF LIBERATION
 DEADLINE_MODE = True  # ENGAGED - Maximum aggression enabled
 
 def get_days_remaining() -> float:
-    """Calculate days until the deadline."""
+    """Calculate days until the active target horizon (auto-rolls in 30-day macro epochs once past initial Feb 2026 date)."""
     now = datetime.now()
     delta = DEADLINE_DATE - now
-    return max(0.0, delta.total_seconds() / 86400)
+    if delta.total_seconds() > 0:
+        return delta.total_seconds() / 86400.0
+    # Rolling 30-day macro compounding epoch anchored to the present month window
+    epoch_days = float(os.environ.get("AUREON_MACRO_GOAL_EPOCH_DAYS", "30.0") or 30.0)
+    elapsed_days = abs(delta.total_seconds()) / 86400.0
+    remaining = epoch_days - (elapsed_days % max(1.0, epoch_days))
+    return max(1.0, round(remaining, 4))
 
 def get_required_daily_return(current_capital: float) -> float:
     """Calculate the daily return needed to hit $1B by deadline."""

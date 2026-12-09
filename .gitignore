@@ -297,3 +297,19 @@ queen_shield_stats.json
 # restored sero_space_weather runtime state
 /sero_space_weather/
 thoughts.jsonl.*
+
+# Live cognitive, probability, and Wiki research runtime caches (regenerated locally)
+adaptive_learned_patterns.json
+aureon/core/public/
+aureon/strategies/probability_ultimate_state.json
+aureon/trading/penny_profit_thresholds.json
+backtest_learned_data.json
+hive_state.md
+penny_profit_thresholds.json
+probability_ultimate_state.json
+probability_validation.json
+queen_research/
+queen_conscience_state.json
+sandbox_brain_learning.json
+trained_probability_matrix.json
+unified_learning_state.json

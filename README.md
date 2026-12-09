@@ -193,6 +193,101 @@ That command does not upload anything. Public PyPI is refused. The console scrip
 
 ---
 
+## Developer plug-and-play & dependencies guide
+
+This section maps every runtime prerequisite, Python/Node dependency profile, environment variable group, and daemon entrypoint so a developer can clone `main` and work productively on Linux, macOS, or Windows. Supported go-live stays **HOLD**.
+
+### 1 · System prerequisites
+
+| Requirement | Minimum version | Purpose & notes |
+|---|---|---|
+| **Python** | `3.11+` (`3.11` or `3.12`) | Core HNC, cognitive, stargazing, Big Wheel, operator, and venue modules. On Debian/Ubuntu install `python3-venv` (`sudo apt-get install -y python3-venv`). Build virtualenvs with `--copies` on Linux/macOS (`python3 -m venv --copies .venv`) so `sys.executable` is a real binary inside `.venv`. |
+| **Node.js & npm** | `Node 20+`, `npm 10+` | Unified React + TypeScript + Vite console in [`frontend/`](frontend/) (`npm ci --ignore-scripts --prefix frontend`). |
+| **Git** | `2.35+` | Use a full `git clone https://github.com/RA-CONSULTING/Aureon-OS.git` (avoid `--depth 1` or GitHub ZIP downloads so local commit history is present for MCP pin checks). |
+| **Optional OS packages** | `portaudio19-dev`, `tesseract-ocr`, `ffmpeg` | Needed **only** if installing local microphone/desktop-vision packages from full `requirements.txt` on Linux. Headless Linux installs use `requirements-linux.txt`, which omits X11/audio-only hooks. |
+| **Optional Docker** | Docker Engine `24+` & Compose v2 | Optional container evaluation via `deploy/docker-compose.saas.yml` or `docker-compose.yml`. Not required for native `.venv` development. |
+
+### 2 · Python & frontend dependency profiles
+
+Choose the dependency manifest that matches the subsystem you are working on:
+
+| Profile | Manifest / command | Key packages installed | Best for |
+|---|---|---|---|
+| **A. Guarded Plug-and-Play Smoke** | `./install.sh --smoke` (Linux/macOS) or `install.cmd --smoke` (Windows) → uses [`requirements-plug.lock`](requirements-plug.lock) + [`frontend/package-lock.json`](frontend/package-lock.json) | `Flask`, `waitress`, `prometheus_client`, `psutil`, `python-dotenv`, `filelock`, `requests`, `rich`, `numpy`, `cryptography`, `mcp==1.30.0`, plus Vite/React frontend | Zero-config first run; binds `:8790`, `:8077`, `:5173`, `:8787` with `.env` unread and stops cleanly. |
+| **B. Core + Operator + CI Tooling** | `python -m pip install -e ".[operator,plumber,dev]"` (from [`pyproject.toml`](pyproject.toml)) | Editable `aureon` package + `ruff`, `mypy`, `black`, `pytest`, `pytest-timeout`, `pytest-xdist`, `aiohttp`, `websockets`, `httpx`, `scipy`, `matplotlib`, `pillow`, `imageio`, `jsonschema`, `mcp==1.30.0` | Contributor development, type-checking, linting, and running the offline `pytest` suites. |
+| **C. Full Cognitive, Astronomy & Multi-Venue Stack (Headless / Linux-safe)** | `python -m pip install -r requirements-linux.txt` ([`requirements-linux.txt`](requirements-linux.txt)) | Profile B packages + `pandas`, `alpaca-py`, `python-binance`, `krakenex`, `yfinance`, `fredapi`, `skyfield`, `ephem`, `astropy`, `astroquery`, `beautifulsoup4`, `wikipedia`, `wikipedia-api==0.6.0`, `websocket-client`, `redis`, `supervisor` | Running the full HNC, Seer, Lyra, Stargazing Sky Map, Big Wheel, Temporal-Now Goal-ETA, Wikipedia deep-research, and multi-venue market daemons on Linux/macOS/WSL. |
+| **D. Full Windows / Desktop Workstation** | `python -m pip install -r requirements.txt` ([`requirements.txt`](requirements.txt)) | Profile C packages + `PyAudio`, `sounddevice`, `SpeechRecognition`, `pyttsx3`, `opencv-python`, `pytesseract`, `pyautogui`, `screeninfo`, `keyboard`, `mouse`, `pycaw` | Full Windows workstation development including local voice/OCR/desktop-control adapters. |
+
+### 3 · Step-by-step developer setup (Linux, macOS & Windows)
+
+**Linux / macOS:**
+
+```bash
+git clone https://github.com/RA-CONSULTING/Aureon-OS.git
+cd Aureon-OS
+python3 -m venv --copies .venv
+. .venv/bin/activate
+python -m pip install -U pip
+python -m pip install -e ".[operator,plumber,dev]" -r requirements-linux.txt
+npm ci --ignore-scripts --prefix frontend
+```
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/RA-CONSULTING/Aureon-OS.git
+Set-Location Aureon-OS
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -U pip
+python -m pip install -e ".[operator,plumber,dev]" -r requirements.txt
+npm ci --ignore-scripts --prefix frontend
+```
+
+### 4 · Environment configuration (`.env`)
+
+- **No `.env` is needed** for `./install.sh --smoke`, `install.cmd --smoke`, offline `pytest` runs, NASA/DE440 stargazing scans (`data/sky/nasa_exoplanet_hosts.csv`, `data/de440_ephemeris.csv`), NOAA/Schumann public telemetry, or keyless Wikipedia/open-web research (`aureon_fusion.open_sources`).
+- If you copy [`.env.example`](.env.example) to `.env`, keep `.env` local and untracked (`.gitignore` ignores `.env*`). Review [`docs/PUBLIC_ENV.md`](docs/PUBLIC_ENV.md) before adding venue keys:
+  - **Venue groups (optional, local `.env` only)**:
+    - *Capital.com*: `CAPITAL_API_KEY`, `CAPITAL_IDENTIFIER`, `CAPITAL_PASSWORD`, `CAPITAL_DEMO=1`, `CAPITAL_DEMO_MODE=true`
+    - *Alpaca*: `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `ALPACA_PAPER=true`
+    - *Kraken*: `KRAKEN_API_KEY`, `KRAKEN_API_SECRET`
+    - *Binance*: `BINANCE_API_KEY`, `BINANCE_API_SECRET`
+  - **Optional macro, planetary & LLM keys**: `FRED_API_KEY`, `WORLD_NEWS_API_KEY`, `NASA_API_KEY`, `NOAA_API_KEY`, `COINGECKO_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (leave `AUREON_LLM_OFFLINE=1` for deterministic in-house offline reasoning).
+
+### 5 · Running the modular cognitive & market daemons for development
+
+The cognitive architecture separates **single-flow market ingestion** and **read-only deep reasoning** from the **sole dual-key governed execution router**, so sensory, emotional, Big Wheel, and legacy strategy modules never fire duplicate exchange REST loops or direct order mutations:
+
+| Layer | Module entrypoint | Role & output state |
+|---|---|---|
+| **1. Canonical HNC Field** | `python -m aureon.core.hnc_live_daemon` | Computes continuous $\Lambda(t)$, coherence $\Gamma$, $\psi$, and `symbolic_life_score` pulses on the ThoughtBus. |
+| **2. Single-Flow Market Feeder** | `AUREON_LIVE_TRADING=0 AUREON_DISABLE_REAL_ORDERS=1 python -m aureon.data_feeds.ws_market_data_feeder --kraken --alpaca --history-recording` | Consolidates venue quotes into `state/shared_market_feed.json` and `ws_cache/` (`orders=0`). |
+| **3. World-View & Deep-Reasoning Mesh** | `AUREON_LIVE_TRADING=0 AUREON_DISABLE_REAL_ORDERS=1 AUREON_SHARED_SUBSTRATE_ONLY=1 python -m aureon.launch.world_view_analytics_daemon --once` (or `--interval 25`) | Synthesizes the 5-substrate Planetary Hub, Seer (`9` Oracles + `190` star-chart runes), Lyra (`6` Chambers), `8` Tandem Legacy Payloads, 4-Band Temporal-Now Goal-ETA Engine, 10-State Emotional Cognitive Architecture & Stargazing Sky Map, Big Wheel Goal Nexus (`GrandWheel` + `AutonomyHub` + `GoalsWill`), Wikipedia/Web Deep-Reasoning Researcher, and `MetacognitionMonitor` (`orders=0`). |
+| **4. Parallel Strategy Unity** | `AUREON_LIVE_TRADING=0 AUREON_DISABLE_REAL_ORDERS=1 python -m aureon.trading.parallel_strategy_unity --watch --interval 15` | Runs side-by-side strategy workers, Harmonic API Piano pacing, and Ghost Dance intent staging (`orders=0`). |
+| **5. Unified Console UI** | `npm --prefix frontend run dev` | Serves the React inspection console on `http://127.0.0.1:5173/`. |
+
+### 6 · Running the developer contract tests
+
+```bash
+# Core operator, connectome, and brain-proof checks
+AUREON_LLM_OFFLINE=1 AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS=1 pytest \
+  tests/test_operator_server.py \
+  tests/test_connectome.py \
+  tests/test_quickstart_brain_proof.py
+
+# Cognitive, Temporal-Now Goal-ETA, Tandem Legacy Payloads, Emotional Spectrum, Big Wheel, Wiki & Dual-Key Governance checks
+AUREON_LLM_OFFLINE=1 AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS=1 pytest \
+  tests/test_emotional_big_wheel_wiki_cognition.py \
+  tests/test_temporal_now_goal_eta_engine.py \
+  tests/test_legacy_payloads_tandem.py \
+  tests/test_harmonic_affect_state.py \
+  tests/test_unified_market_trader_unity_sensation.py \
+  tests/test_legacy_unity_composition.py
+```
+
+---
+
 ## What Aureon OS is
 
 Aureon OS is a **local-first operating layer** — powered by the Harmonic Nexus Core — that

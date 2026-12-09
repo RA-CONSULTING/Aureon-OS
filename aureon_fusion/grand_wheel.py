@@ -159,6 +159,10 @@ def _read_gaia(now: datetime) -> dict:
         return {"value": None, "fresh": False, "source": src}
     activity = data.get("activity_index")
     if not isinstance(activity, (int, float)):
+        reading = data.get("reading") if isinstance(data.get("reading"), dict) else {}
+        if reading.get("generated_values") is False and isinstance(reading.get("amplitude"), (int, float)):
+            activity = float(reading["amplitude"]) * 100.0
+    if not isinstance(activity, (int, float)):
         return {"value": None, "fresh": False, "source": src}
     # schumann daemon documents activity_index on a 0-100 scale
     return {"value": _clamp01(activity / 100.0), "fresh": True, "source": src}

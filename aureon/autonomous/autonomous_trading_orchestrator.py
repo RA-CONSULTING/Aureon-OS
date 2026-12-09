@@ -453,6 +453,16 @@ class AutonomousOrchestrator:
                     f"${trade_val:.2f}({','.join(systems)})"
                 )
 
+        # Ensure quick gates (Seer + Lyra) are warm even if caller skipped cycle_sync()
+        _now_gate = time.time()
+        if (
+            self._seer_grade in ("UNKNOWN", "UNAVAILABLE")
+            or self._lyra_grade in ("UNKNOWN", "UNAVAILABLE")
+            or (_now_gate - self._quick_gate_time) >= QUICK_GATE_INTERVAL
+        ):
+            self._refresh_quick_gates()
+            self._quick_gate_time = _now_gate
+
         # ── 1. Seer dynamic door ─────────────────────────────────────────
         # Grade → sizing factor (never blocks, just adjusts weight)
         _SEER_SIZING = {
@@ -739,8 +749,16 @@ class AutonomousOrchestrator:
 
         try:
             from aureon.intelligence.aureon_seer_integration import get_triumvirate_consensus
+            _q_conf = 0.65
+            try:
+                from aureon.core.hnc_field import read_canonical_field
+                _cf = read_canonical_field()
+                if getattr(_cf, "available", False) and _cf.coherence_gamma is not None:
+                    _q_conf = max(0.45, min(1.0, float(_cf.coherence_gamma)))
+            except Exception:
+                pass
             logger.info("[Orchestrator] Running full Quadrumvirate consensus...")
-            result = get_triumvirate_consensus()
+            result = get_triumvirate_consensus(queen_confidence=_q_conf, allow_cached_snapshot=True)
             if result:
                 self._consensus      = result
                 self._consensus_time = now

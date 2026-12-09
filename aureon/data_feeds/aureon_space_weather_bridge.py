@@ -37,7 +37,7 @@ NASA_DONKI_FLARE_URL = 'https://api.nasa.gov/DONKI/FLR'
 NASA_DONKI_CME_URL = 'https://api.nasa.gov/DONKI/CME'
 
 # Cache settings
-CACHE_LIFETIME_SECONDS = 300  # Refresh every 5 minutes
+CACHE_LIFETIME_SECONDS = 60  # Refresh every 60s so 300s DrAurisThrone receipts never expire in cache
 SOURCE_MAX_AGE_SECONDS = 20 * 60
 
 

@@ -861,19 +861,21 @@ class CapitalClient:
             return self.market_cache or []
 
         # Try disk cache — avoids re-downloading 6799 markets on every process restart.
+        stale_disk_markets: List[Dict[str, Any]] = []
         if not force_refresh:
             try:
                 disk_path = CAPITAL_MARKET_DISK_CACHE_PATH
                 if os.path.exists(disk_path):
                     stat = os.stat(disk_path)
                     age = time.time() - stat.st_mtime
-                    if age < self.market_cache_ttl:
-                        with open(disk_path, "r", encoding="utf-8") as _f:
-                            disk_data = json.load(_f)
-                        markets = disk_data.get("markets", [])
-                        if markets:
+                    with open(disk_path, "r", encoding="utf-8") as _f:
+                        disk_data = json.load(_f)
+                    markets = disk_data.get("markets", [])
+                    if markets:
+                        stale_disk_markets = markets
+                        if age < max(self.market_cache_ttl, 86400.0):
                             self.market_cache = markets
-                            self.market_cache_time = time.time() - age
+                            self.market_cache_time = time.time()
                             self._update_market_index(markets)
                             _SHARED_MARKET_CACHE["markets"] = list(markets)
                             _SHARED_MARKET_CACHE["market_index"] = dict(self.market_index)
@@ -932,8 +934,11 @@ class CapitalClient:
                 "Capital.com market catalogue walk incomplete or empty (%d markets); not caching",
                 len(markets),
             )
-            self._market_walk_retry_at = time.time() + 60.0
-            return self.market_cache or markets
+            self._market_walk_retry_at = time.time() + 300.0
+            fallback = self.market_cache or stale_disk_markets or markets
+            if fallback and not self.market_index:
+                self._update_market_index(fallback)
+            return fallback
 
         self.market_cache = markets
         self.market_cache_time = time.time()
@@ -1605,9 +1610,10 @@ class CapitalClient:
             return results
         max_workers = max(1, int(max_workers))
 
-        # Pre-warm market catalogue once serially — prevents N concurrent
+        # Pre-warm market catalogue once serially if index is empty — prevents N concurrent
         # get_all_markets() calls each downloading 6799 markets → 429 ban.
-        self.get_all_markets()
+        if not self.market_index:
+            self.get_all_markets()
 
         def _fetch(sym: str) -> Dict[str, Any]:
             return self.get_ticker(sym)

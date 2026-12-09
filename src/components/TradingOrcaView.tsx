@@ -111,11 +111,19 @@ export function TradingOrcaView({
       {/* Portfolio KPIs */}
       <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 lg:grid-cols-4">
         <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Paper Portfolio Equity</div>
+          <div className="text-xs text-[#8ea6b5]">
+            {snapshot.tradingMode.startsWith('live/real-orders')
+              ? 'Live Multi-Exchange Equity'
+              : 'Paper Portfolio Equity'}
+          </div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             ${portfolio.totalEquityUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div className="mt-1 text-xs text-[#8ea6b5]">Paper mode · Live public quotes</div>
+          <div className="mt-1 text-xs text-[#8ea6b5]">
+            {snapshot.tradingMode.startsWith('live/real-orders')
+              ? 'Live real-orders · Capital £25.56 + Alpaca $6.85'
+              : 'Paper mode · Live public quotes'}
+          </div>
         </div>
 
         <div className="bg-[#0b1823] p-5">
@@ -123,7 +131,11 @@ export function TradingOrcaView({
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             ${portfolio.cashAvailableUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div className="mt-1 text-xs text-[#8ea6b5]">Margin stress buffer nominal</div>
+          <div className="mt-1 text-xs text-[#8ea6b5]">
+            {snapshot.tradingMode.startsWith('live/real-orders')
+              ? '45% Capital reserve + $2 Alpaca reserve armed'
+              : 'Margin stress buffer nominal'}
+          </div>
         </div>
 
         <div className="bg-[#0b1823] p-5">
@@ -561,10 +573,18 @@ export function TradingOrcaView({
       <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
         <div className="flex items-center justify-between border-b border-[#1a2f40] pb-3">
           <h3 className="text-sm font-semibold text-[#edf4f7]">Exchange Adapter Readiness</h3>
-          <span className="font-mono text-xs text-amber-400">
-            {portfolio.exchanges.some((e) => e.credentials === 'configured_env')
-              ? 'ENV KEYS DETECTED · READ-ONLY / PAPER GATE'
-              : 'ENV KEYS UNSET · PAPER ONLY'}
+          <span
+            className={`font-mono text-xs ${
+              portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED')
+                ? 'text-[#4fd1b5]'
+                : 'text-amber-400'
+            }`}
+          >
+            {portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED')
+              ? `REAL ORDERS ARMED · ${portfolio.exchanges.filter((e) => e.orderGate === 'LIVE_ARMED').length}/4 EXCHANGES LIVE`
+              : portfolio.exchanges.some((e) => e.credentials === 'configured_env')
+                ? 'ENV KEYS DETECTED · READ-ONLY / PAPER GATE'
+                : 'ENV KEYS UNSET · PAPER ONLY'}
           </span>
         </div>
         <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">

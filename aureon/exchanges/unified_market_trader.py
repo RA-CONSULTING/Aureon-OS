@@ -1098,6 +1098,8 @@ class UnifiedMarketTrader:
         self._queen_exchange_brains = brains
         self._queen_governed_exchange_client = governed
         self._queen_exchange_governance_status = status
+        self._unity_composition_ref = unity_composition
+        self._unity_plan_supplier_ref = unity_plan_supplier
 
     def _governed_client_for(self, exchange: str):
         """Return the canonical mutation brain, never a raw provider client."""
@@ -2191,6 +2193,7 @@ class UnifiedMarketTrader:
             account = client.get_account() if hasattr(client, "get_account") else {}
             if not isinstance(account, dict):
                 account = {}
+            self._alpaca_crypto_status = str(account.get("crypto_status") or "").strip().upper()
             equity = account.get("equity", account.get("portfolio_value"))
             error = str(getattr(client, "init_error", "") or self.alpaca_error or "")
             if equity is None and not account:
@@ -2292,6 +2295,17 @@ class UnifiedMarketTrader:
         self._last_capital_init_attempt = now
         try:
             self.capital = CapitalCFDTrader(external_price_feed=self._shared_market_feed)
+            unity_comp = getattr(self, "_unity_composition_ref", None)
+            unity_plan = getattr(self, "_unity_plan_supplier_ref", None)
+            cap_client = getattr(self.capital, "client", None)
+            if unity_comp is not None and unity_plan is not None and cap_client is not None:
+                from aureon.governance.live_runtime_unity import GovernedCapitalClientAdapter
+
+                self.capital.client = GovernedCapitalClientAdapter(
+                    raw_client=cap_client,
+                    boundary=unity_comp.economic_boundary,
+                    plan_supplier=unity_plan,
+                )
             self.capital_ready = bool(getattr(self.capital, "enabled", False))
             self.capital_error = ""
             if not self.capital_ready:
@@ -4856,6 +4870,18 @@ class UnifiedMarketTrader:
             return dict(cached)
 
         state_snapshot = self._read_global_financial_state()
+        state_ts = state_snapshot.get("timestamp") or state_snapshot.get("updated") or state_snapshot.get("generated_at")
+        state_age = self._timestamp_age_seconds(state_ts) if state_snapshot else None
+        if (
+            state_snapshot
+            and not state_snapshot.get("error")
+            and state_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= state_age <= WORLD_ECOSYSTEM_FRESH_SEC
+        ):
+            self._world_macro_snapshot_cache = dict(state_snapshot)
+            self._world_macro_snapshot_at = now
+            return dict(state_snapshot)
+
         if _SUPPRESS_IMPORT_SIDE_EFFECTS or not WORLD_ECOSYSTEM_MACRO_FETCH_ENABLED:
             self._world_macro_snapshot_cache = dict(state_snapshot)
             self._world_macro_snapshot_at = now
@@ -4884,6 +4910,16 @@ class UnifiedMarketTrader:
                 return {"error": str(e), "source": "world_news_provider"}
         if not WORLD_ECOSYSTEM_NEWS_ENABLED:
             return {}
+        try:
+            news_state_path = REPO_ROOT / "state" / "world_news_signal.json"
+            if news_state_path.is_file():
+                disk_news = json.loads(news_state_path.read_text(encoding="utf-8"))
+                if isinstance(disk_news, dict) and not disk_news.get("error") and not disk_news.get("is_stale"):
+                    disk_age = self._timestamp_age_seconds(disk_news.get("fetched_at") or disk_news.get("generated_at"))
+                    if disk_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= disk_age <= WORLD_ECOSYSTEM_FRESH_SEC:
+                        return disk_news
+        except Exception:
+            pass
         try:
             from aureon.data_feeds.news_signal import get_news_signal
 
@@ -5331,6 +5367,130 @@ class UnifiedMarketTrader:
             )
         )
 
+        qgita_report: Dict[str, Any] = {"present": False, "active_this_cycle": False, "signals": []}
+        try:
+            from aureon.wisdom.aureon_qgita_framework import QGITAMarketAnalyzer
+
+            analyzers = getattr(self, "_qgita_analyzers", None)
+            if not isinstance(analyzers, dict):
+                analyzers = {}
+                self._qgita_analyzers = analyzers
+            now_epoch = time.time()
+            qgita_signals: List[Dict[str, Any]] = []
+            evaluated_count = 0
+            for sym, live_price in list(symbol_to_price.items())[:24]:
+                if not live_price or float(live_price) <= 0:
+                    continue
+                analyzer = analyzers.get(sym)
+                if analyzer is None:
+                    analyzer = QGITAMarketAnalyzer()
+                    analyzers[sym] = analyzer
+                analyzer.feed_price(float(live_price), now_epoch)
+                if len(analyzer.price_buffer) >= 10:
+                    evaluated_count += 1
+                    res = analyzer.analyze()
+                    if isinstance(res, dict) and res.get("status") == "complete":
+                        sig = res.get("signals", {}) if isinstance(res.get("signals"), dict) else {}
+                        direction = str(sig.get("direction") or "NEUTRAL").upper()
+                        conf = self._clamp01(sig.get("confidence", 0.5))
+                        coh = res.get("coherence", {}) if isinstance(res.get("coherence"), dict) else {}
+                        global_r = float(coh.get("global_R", 0.0) or 0.0)
+                        st1 = res.get("stage1", {}) if isinstance(res.get("stage1"), dict) else {}
+                        st2 = res.get("stage2", {}) if isinstance(res.get("stage2"), dict) else {}
+                        ftcp_cnt = int(st1.get("ftcp_count", 0) or 0)
+                        lhe_cnt = int(st2.get("lhe_count", 0) or 0)
+                        lh_int = float(st2.get("current_lighthouse_intensity", 0.0) or 0.0)
+                        qgita_row = {
+                            "symbol": sym,
+                            "direction": direction,
+                            "confidence": round(conf, 6),
+                            "global_R": round(global_r, 6),
+                            "ftcp_count": ftcp_cnt,
+                            "lhe_count": lhe_cnt,
+                            "lighthouse_intensity": round(lh_int, 6),
+                        }
+                        qgita_signals.append(qgita_row)
+                        if direction in {"BULLISH", "BEARISH"} and conf >= 0.52:
+                            side = "BUY" if direction == "BULLISH" else "SELL"
+                            candidate = self._world_decision_symbol(
+                                symbol=sym,
+                                confidence=conf,
+                                side=side,
+                                reason="qgita_lighthouse_ftcp",
+                                downstream_stage="hnc_proof",
+                                existing_symbols=normalized_symbols,
+                                price=float(live_price),
+                                change_pct=symbol_to_change.get(sym, 0.0),
+                                extra=qgita_row,
+                            )
+                            if candidate:
+                                decision_symbols.setdefault(sym, candidate)
+            qgita_usable = evaluated_count > 0
+            qgita_report = {
+                "present": True,
+                "active_this_cycle": bool(symbol_to_price),
+                "fresh": bool(symbol_to_price),
+                "usable_for_decision": qgita_usable,
+                "tracked_symbols": len(analyzers),
+                "evaluated_symbols": evaluated_count,
+                "signals": qgita_signals[:8],
+            }
+        except Exception as e:
+            qgita_report = {"present": False, "active_this_cycle": False, "error": str(e), "usable_for_decision": False}
+        rows.append(
+            self._world_source_row(
+                system="QGITAMarketAnalyzer",
+                facet="qgita_fibonacci_lighthouse",
+                wire_path="central_beat.world_financial_ecosystem.qgita",
+                evidence_source="aureon/wisdom/aureon_qgita_framework.py",
+                present=bool(qgita_report.get("present")),
+                active_this_cycle=bool(qgita_report.get("active_this_cycle")),
+                fresh=bool(qgita_report.get("fresh")),
+                usable_for_decision=bool(qgita_report.get("usable_for_decision")),
+                fed_to_decision_logic=any(item.get("reason") == "qgita_lighthouse_ftcp" for item in decision_symbols.values()),
+                downstream_stage="hnc_proof",
+                last_timestamp=now_iso,
+                blocker="" if qgita_report.get("usable_for_decision") else qgita_report.get("error", "warming_up_10_ticks"),
+            )
+        )
+
+        hnc_live_field: Dict[str, Any] = {"present": False, "available": False}
+        try:
+            from aureon.core.hnc_field import read_canonical_field
+
+            cfield = read_canonical_field()
+            c_avail = bool(getattr(cfield, "available", False))
+            hnc_live_field = {
+                "present": True,
+                "available": c_avail,
+                "active_this_cycle": c_avail,
+                "fresh": c_avail,
+                "usable_for_decision": c_avail,
+                "coherence_gamma": getattr(cfield, "coherence_gamma", None) if c_avail else None,
+                "lambda_t": getattr(cfield, "lambda_t", None) if c_avail else None,
+                "consciousness_psi": getattr(cfield, "consciousness_psi", None) if c_avail else None,
+                "symbolic_life_score": getattr(cfield, "symbolic_life_score", None) if c_avail else None,
+                "receipt_id": getattr(cfield, "receipt_id", None) if c_avail else None,
+            }
+        except Exception as e:
+            hnc_live_field = {"present": False, "available": False, "error": str(e), "usable_for_decision": False}
+        rows.append(
+            self._world_source_row(
+                system="HNCLiveDaemonField",
+                facet="canonical_symbolic_life_pulse",
+                wire_path="central_beat.world_financial_ecosystem.hnc_live_field",
+                evidence_source="state/hnc_live_trace.jsonl",
+                present=bool(hnc_live_field.get("present")),
+                active_this_cycle=bool(hnc_live_field.get("active_this_cycle")),
+                fresh=bool(hnc_live_field.get("fresh")),
+                usable_for_decision=bool(hnc_live_field.get("usable_for_decision")),
+                fed_to_decision_logic=bool(hnc_live_field.get("usable_for_decision")),
+                downstream_stage="hnc_proof",
+                last_timestamp=now_iso if hnc_live_field.get("available") else None,
+                blocker="" if hnc_live_field.get("usable_for_decision") else hnc_live_field.get("error", "awaiting_hnc_live_daemon_pulse"),
+            )
+        )
+
         macro_snapshot = self._load_world_macro_snapshot()
         macro_timestamp = macro_snapshot.get("timestamp") or macro_snapshot.get("updated") or macro_snapshot.get("generated_at")
         macro_age = self._timestamp_age_seconds(macro_timestamp)
@@ -5420,7 +5580,7 @@ class UnifiedMarketTrader:
                 system="NewsSignalBridge",
                 facet="news_sentiment",
                 wire_path="central_beat.world_financial_ecosystem.news_signal",
-                evidence_source="aureon/data_feeds/news_signal.py",
+                evidence_source=str(news_signal.get("source") or "aureon/data_feeds/news_signal.py"),
                 present=bool(news_signal),
                 active_this_cycle=bool(news_signal),
                 fresh=news_fresh,
@@ -5429,6 +5589,540 @@ class UnifiedMarketTrader:
                 downstream_stage="shadow_validation",
                 last_timestamp=news_signal.get("fetched_at") or news_signal.get("generated_at"),
                 blocker="" if news_fresh else news_signal.get("error", "news_signal_missing_or_stale"),
+            )
+        )
+
+        # ── Multi-Daemon World View Facets (Auris, WarBand, Veto, Knowledge, Planetary, Whales, ParallelUnity) ──
+        def _load_daemon_json(rel_path: str) -> Dict[str, Any]:
+            try:
+                p = REPO_ROOT / rel_path
+                if p.is_file():
+                    raw = json.loads(p.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        return raw
+            except Exception:
+                pass
+            return {}
+
+        # 1. Dr. Auris Throne Cosmic Gate
+        auris_report: Dict[str, Any] = {"present": False, "usable_for_decision": False}
+        try:
+            from aureon.core.bus_trace import read_trace as _read_bus_trace
+
+            auris_rows = _read_bus_trace("auris_cosmic_state", limit=2)
+            if auris_rows:
+                alatest = auris_rows[-1]
+                a_age = self._timestamp_age_seconds(
+                    alatest.get("received_at") or alatest.get("ts") or alatest.get("source_timestamp")
+                )
+                a_fresh = bool(alatest.get("data_status") == "live" and a_age is not None and a_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 300.0))
+                auris_report = {
+                    "present": True,
+                    "active_this_cycle": a_fresh,
+                    "fresh": a_fresh,
+                    "usable_for_decision": a_fresh,
+                    "gate_open": alatest.get("gate_open"),
+                    "advisory": alatest.get("advisory"),
+                    "cosmic_score": alatest.get("cosmic_score"),
+                    "kp_index": alatest.get("kp_index"),
+                    "schumann_hz": alatest.get("schumann_hz"),
+                    "receipt_id": alatest.get("receipt_id"),
+                }
+        except Exception as exc:
+            auris_report = {"present": False, "usable_for_decision": False, "error": str(exc)}
+        rows.append(
+            self._world_source_row(
+                system="DrAurisThrone",
+                facet="auris_cosmic_resonance_gate",
+                wire_path="central_beat.world_financial_ecosystem.dr_auris_throne",
+                evidence_source="state/auris_cosmic_state.jsonl",
+                present=bool(auris_report.get("present")),
+                active_this_cycle=bool(auris_report.get("active_this_cycle")),
+                fresh=bool(auris_report.get("fresh")),
+                usable_for_decision=bool(auris_report.get("usable_for_decision")),
+                fed_to_decision_logic=bool(auris_report.get("usable_for_decision")),
+                downstream_stage="hnc_proof",
+                last_timestamp=now_iso if auris_report.get("fresh") else None,
+                blocker="" if auris_report.get("usable_for_decision") else auris_report.get("error", "auris_trace_stale"),
+            )
+        )
+
+        # 2. Apache War Band + Enhanced War Band Tactical Scanner
+        warband_raw = _load_daemon_json("state/war_band_tactical_intel.json")
+        wb_ts = warband_raw.get("generated_at")
+        wb_age = self._timestamp_age_seconds(wb_ts)
+        wb_targets = warband_raw.get("targets") if isinstance(warband_raw.get("targets"), list) else []
+        wb_fresh = bool(warband_raw and wb_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= wb_age <= WORLD_ECOSYSTEM_FRESH_SEC and wb_targets)
+        if wb_fresh:
+            for wb_row in wb_targets[:6]:
+                if not isinstance(wb_row, dict) or not wb_row.get("v14_approved"):
+                    continue
+                wb_sym = str(wb_row.get("symbol") or "").upper()
+                cand = self._world_decision_symbol(
+                    symbol=wb_sym,
+                    confidence=self._clamp01(wb_row.get("confidence", 0.55)),
+                    side=str(wb_row.get("side") or "BUY").upper(),
+                    reason="war_band_v14_tactical_scout",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=float(wb_row.get("price", 0.0) or 0.0),
+                    change_pct=float(wb_row.get("change_pct", 0.0) or 0.0),
+                    extra={"v14_score": wb_row.get("v14_score"), "hurdle_clearance_ratio": wb_row.get("hurdle_clearance_ratio")},
+                )
+                if cand and cand.get("symbol"):
+                    decision_symbols.setdefault(cand["symbol"], cand)
+        rows.append(
+            self._world_source_row(
+                system="ApacheWarBandEnhanced",
+                facet="v14_stargate_tactical_targets",
+                wire_path="central_beat.world_financial_ecosystem.war_band",
+                evidence_source="state/war_band_tactical_intel.json",
+                present=bool(warband_raw),
+                active_this_cycle=wb_fresh,
+                fresh=wb_fresh,
+                usable_for_decision=wb_fresh,
+                fed_to_decision_logic=any(item.get("reason") == "war_band_v14_tactical_scout" for item in decision_symbols.values()),
+                downstream_stage="exchange_action_plan",
+                last_timestamp=wb_ts,
+                blocker="" if wb_fresh else "war_band_intel_missing_or_stale",
+            )
+        )
+
+        # 3. Unified Veto Consensus Mesh (QueenGate + QueenConscience + AdaptivePrimeProfitGate + DruidicCouncil)
+        veto_raw = _load_daemon_json("state/aureon_veto_consensus_state.json")
+        veto_ts = veto_raw.get("updated_at_iso") or veto_raw.get("generated_at")
+        veto_age = self._timestamp_age_seconds(veto_ts)
+        veto_fresh = bool(veto_raw and veto_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= veto_age <= WORLD_ECOSYSTEM_FRESH_SEC)
+        rows.append(
+            self._world_source_row(
+                system="VetoConsensusMesh",
+                facet="queen_gate_conscience_prime_profit_veto",
+                wire_path="central_beat.world_financial_ecosystem.veto_consensus",
+                evidence_source="state/aureon_veto_consensus_state.json",
+                present=bool(veto_raw),
+                active_this_cycle=veto_fresh,
+                fresh=veto_fresh,
+                usable_for_decision=veto_fresh,
+                fed_to_decision_logic=veto_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=veto_ts,
+                blocker="" if veto_fresh else "veto_state_missing_or_stale",
+            )
+        )
+
+        # 4. Knowledge Corpus & World Understanding
+        know_raw = _load_daemon_json("state/aureon_knowledge_world_view.json")
+        know_ts = know_raw.get("generated_at")
+        know_age = self._timestamp_age_seconds(know_ts)
+        know_fresh = bool(know_raw and know_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= know_age <= WORLD_ECOSYSTEM_FRESH_SEC)
+        rows.append(
+            self._world_source_row(
+                system="KnowledgeWorldView",
+                facet="whitepaper_corpus_pulse_and_world_sense",
+                wire_path="central_beat.world_financial_ecosystem.knowledge_world_view",
+                evidence_source="state/aureon_knowledge_world_view.json",
+                present=bool(know_raw),
+                active_this_cycle=know_fresh,
+                fresh=know_fresh,
+                usable_for_decision=know_fresh,
+                fed_to_decision_logic=know_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=know_ts,
+                blocker="" if know_fresh else "knowledge_world_view_missing_or_stale",
+            )
+        )
+
+        # 5. Planetary, Heliospheric & Schumann Substrate
+        plan_raw = _load_daemon_json("state/planetary_monitor.json")
+        plan_ts = plan_raw.get("timestamp")
+        plan_age = self._timestamp_age_seconds(plan_ts)
+        plan_fresh = bool(plan_raw.get("truth_status") in {"live", "real_derived"} and plan_age is not None and plan_age <= WORLD_ECOSYSTEM_FRESH_SEC)
+        rows.append(
+            self._world_source_row(
+                system="PlanetarySolarSubstrate",
+                facet="j2000_ephemeris_noaa_kp_schumann",
+                wire_path="central_beat.world_financial_ecosystem.planetary_substrate",
+                evidence_source="state/planetary_monitor.json",
+                present=bool(plan_raw),
+                active_this_cycle=plan_fresh,
+                fresh=plan_fresh,
+                usable_for_decision=plan_fresh,
+                fed_to_decision_logic=plan_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=plan_ts,
+                blocker="" if plan_fresh else "planetary_substrate_missing_or_stale",
+            )
+        )
+
+        # 6. Whale Orderbook Sonar
+        whale_raw = _load_daemon_json("state/live_whale_orderbook_intel.json")
+        whale_ts = whale_raw.get("generated_at")
+        whale_age = self._timestamp_age_seconds(whale_ts)
+        whale_profiles = whale_raw.get("profiles") if isinstance(whale_raw.get("profiles"), list) else []
+        whale_fresh = bool(whale_raw and whale_age is not None and whale_age <= WORLD_ECOSYSTEM_FRESH_SEC and whale_profiles)
+        if whale_fresh:
+            for wrow in whale_profiles:
+                if not isinstance(wrow, dict):
+                    continue
+                wside = str(wrow.get("whale_pressure_side") or "NEUTRAL").upper()
+                if wside not in {"BUY", "SELL"}:
+                    continue
+                wsym = str(wrow.get("symbol") or "").upper()
+                cand = self._world_decision_symbol(
+                    symbol=wsym,
+                    confidence=self._clamp01(wrow.get("confidence", 0.45)),
+                    side=wside,
+                    reason="whale_orderbook_l2_imbalance",
+                    downstream_stage="profit_velocity",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(wsym, 0.0),
+                    change_pct=symbol_to_change.get(wsym, 0.0),
+                    extra={"depth_imbalance": wrow.get("depth_imbalance"), "largest_bid_wall_usd": wrow.get("largest_bid_wall_usd")},
+                )
+                if cand and cand.get("symbol"):
+                    decision_symbols.setdefault(cand["symbol"], cand)
+        rows.append(
+            self._world_source_row(
+                system="WhaleOrderbookSonar",
+                facet="l2_institutional_wall_imbalance",
+                wire_path="central_beat.world_financial_ecosystem.whale_sonar",
+                evidence_source="state/live_whale_orderbook_intel.json",
+                present=bool(whale_raw),
+                active_this_cycle=whale_fresh,
+                fresh=whale_fresh,
+                usable_for_decision=whale_fresh,
+                fed_to_decision_logic=any(item.get("reason") == "whale_orderbook_l2_imbalance" for item in decision_symbols.values()),
+                downstream_stage="profit_velocity",
+                last_timestamp=whale_ts,
+                blocker="" if whale_fresh else "whale_sonar_missing_or_stale",
+            )
+        )
+
+        # 7. Parallel Strategy Unity Supervisor (7 parallel repo strategy workers)
+        punity_raw = _load_daemon_json("state/aureon_parallel_strategy_unity.json")
+        punity_ts = punity_raw.get("generated_at") or punity_raw.get("updated_at")
+        punity_age = self._timestamp_age_seconds(punity_ts)
+        punity_fresh = bool(punity_raw and punity_age is not None and punity_age <= WORLD_ECOSYSTEM_FRESH_SEC)
+        rows.append(
+            self._world_source_row(
+                system="ParallelStrategyUnity",
+                facet="seven_worker_fee_cleared_strategy_consensus",
+                wire_path="central_beat.world_financial_ecosystem.parallel_strategy_unity",
+                evidence_source="state/aureon_parallel_strategy_unity.json",
+                present=bool(punity_raw),
+                active_this_cycle=punity_fresh,
+                fresh=punity_fresh,
+                usable_for_decision=punity_fresh,
+                fed_to_decision_logic=punity_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=punity_ts,
+                blocker="" if punity_fresh else "parallel_strategy_unity_missing_or_stale",
+            )
+        )
+
+        # 8. Aureon The Seer (9 Oracles: Gaia, Cosmos, Harmony, Spirits, Time, 191 Runes, Sentiment, Margin, Maeshowe)
+        seer_raw = _load_daemon_json("state/seer_vision_snapshot.json")
+        seer_ts = seer_raw.get("updated_at") or seer_raw.get("timestamp")
+        seer_age = self._timestamp_age_seconds(seer_ts)
+        seer_fresh = bool(seer_raw and seer_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= seer_age <= WORLD_ECOSYSTEM_FRESH_SEC and seer_raw.get("grade"))
+        rows.append(
+            self._world_source_row(
+                system="AureonTheSeer",
+                facet="nine_oracle_cosmic_runic_sentiment_vision",
+                wire_path="central_beat.world_financial_ecosystem.seer_vision",
+                evidence_source="state/seer_vision_snapshot.json",
+                present=bool(seer_raw),
+                active_this_cycle=seer_fresh,
+                fresh=seer_fresh,
+                usable_for_decision=seer_fresh,
+                fed_to_decision_logic=seer_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=seer_ts,
+                blocker="" if seer_fresh else "seer_vision_missing_or_stale",
+            )
+        )
+
+        # 9. Aureon Lyra (6 Resonance Chambers: Emotion, Earth, Harmony, Voice, Solfeggio, Spirit + Cymatics)
+        lyra_raw = _load_daemon_json("state/lyra_resonance_snapshot.json")
+        lyra_ts = lyra_raw.get("updated_at") or lyra_raw.get("timestamp")
+        lyra_age = self._timestamp_age_seconds(lyra_ts)
+        lyra_fresh = bool(lyra_raw and lyra_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= lyra_age <= WORLD_ECOSYSTEM_FRESH_SEC and lyra_raw.get("grade"))
+        rows.append(
+            self._world_source_row(
+                system="AureonLyra",
+                facet="six_chamber_emotional_frequency_and_solfeggio_resonance",
+                wire_path="central_beat.world_financial_ecosystem.lyra_resonance",
+                evidence_source="state/lyra_resonance_snapshot.json",
+                present=bool(lyra_raw),
+                active_this_cycle=lyra_fresh,
+                fresh=lyra_fresh,
+                usable_for_decision=lyra_fresh,
+                fed_to_decision_logic=lyra_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=lyra_ts,
+                blocker="" if lyra_fresh else "lyra_resonance_missing_or_stale",
+            )
+        )
+
+        # 10. Deep Reasoning & 5-W Meta-Cognitive Mirror (MetacognitionMonitor + QueenMetacognition + Quadrumvirate 4-Wave Collapse)
+        metacog_raw = _load_daemon_json("state/aureon_metacognition_state.json")
+        metacog_ts = metacog_raw.get("generated_at") or metacog_raw.get("updated_at")
+        metacog_age = self._timestamp_age_seconds(metacog_ts)
+        metacog_fresh = bool(metacog_raw and metacog_age is not None and -PROVIDER_CLOCK_SKEW_SEC <= metacog_age <= WORLD_ECOSYSTEM_FRESH_SEC)
+        rows.append(
+            self._world_source_row(
+                system="DeepMetacognitionLoop",
+                facet="self_coherence_5w_reflection_and_4wave_probability_collapse",
+                wire_path="central_beat.world_financial_ecosystem.metacognition_loop",
+                evidence_source="state/aureon_metacognition_state.json",
+                present=bool(metacog_raw),
+                active_this_cycle=metacog_fresh,
+                fresh=metacog_fresh,
+                usable_for_decision=metacog_fresh,
+                fed_to_decision_logic=metacog_fresh,
+                downstream_stage="hnc_proof",
+                last_timestamp=metacog_ts,
+                blocker="" if metacog_fresh else "metacognition_state_missing_or_stale",
+            )
+        )
+
+        # 11. Planetary Financial Substrate Hub (Single Zero-Duplicate-API Flow across Crypto, Indices, Commodities, Forex, Equities)
+        planet_raw = _load_daemon_json("state/planetary_financial_substrate.json")
+        planet_ts = planet_raw.get("generated_at") or planet_raw.get("updated_at")
+        planet_age = self._timestamp_age_seconds(planet_ts)
+        planet_fresh = bool(
+            planet_raw
+            and planet_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= planet_age <= WORLD_ECOSYSTEM_FRESH_SEC
+            and int(planet_raw.get("fresh_venue_count") or 0) > 0
+        )
+        if planet_fresh:
+            subs = planet_raw.get("substrates") if isinstance(planet_raw.get("substrates"), dict) else {}
+            for cls_name, cls_info in subs.items():
+                if isinstance(cls_info, dict) and int(cls_info.get("count") or 0) > 0:
+                    remember_asset_class(cls_name)
+        rows.append(
+            self._world_source_row(
+                system="PlanetaryFinancialSubstrateHub",
+                facet="single_flow_zero_duplicate_api_planetary_market_substrate",
+                wire_path="central_beat.world_financial_ecosystem.planetary_financial_substrate",
+                evidence_source="state/planetary_financial_substrate.json",
+                present=bool(planet_raw),
+                active_this_cycle=planet_fresh,
+                fresh=planet_fresh,
+                usable_for_decision=planet_fresh,
+                fed_to_decision_logic=planet_fresh,
+                downstream_stage="profit_velocity",
+                last_timestamp=planet_ts,
+                blocker="" if planet_fresh else "planetary_substrate_missing_or_stale",
+            )
+        )
+
+        # 12. Awakened Legacy Payloads Tandem Engine (Leapfrog, Orca, Sniper, Guerrilla, CompoundKing, Enigma, Mirror, Harvester)
+        tandem_raw = _load_daemon_json("state/aureon_legacy_payloads_tandem.json")
+        tandem_ts = tandem_raw.get("generated_at") or tandem_raw.get("updated_at")
+        tandem_age = self._timestamp_age_seconds(tandem_ts)
+        tandem_fresh = bool(
+            tandem_raw
+            and tandem_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= tandem_age <= WORLD_ECOSYSTEM_FRESH_SEC
+            and int(tandem_raw.get("active_payload_count") or 0) > 0
+        )
+        if tandem_fresh:
+            for td_item in (tandem_raw.get("consensus_targets") or [])[:4]:
+                if not isinstance(td_item, dict):
+                    continue
+                td_sym = self._world_route_symbol(str(td_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(td_item.get("symbol"))
+                td_side = str(td_item.get("side") or "BUY").upper()
+                td_conf = self._clamp01(float(td_item.get("tandem_confidence") or 0.0))
+                if not td_sym or td_side not in {"BUY", "SELL"} or td_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=td_sym,
+                    confidence=td_conf,
+                    side=td_side,
+                    reason="legacy_payloads_tandem_consensus",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(td_sym, 0.0),
+                    change_pct=symbol_to_change.get(td_sym, 0.0),
+                    extra={
+                        "payload_support_count": td_item.get("payload_support_count"),
+                        "supporting_payloads": td_item.get("supporting_payloads", []),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(td_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="LegacyPayloadsTandemEngine",
+                facet="leapfrog_orca_sniper_guerrilla_king_enigma_mirror_harvester_tandem",
+                wire_path="central_beat.world_financial_ecosystem.legacy_payloads_tandem",
+                evidence_source="state/aureon_legacy_payloads_tandem.json",
+                present=bool(tandem_raw),
+                active_this_cycle=tandem_fresh,
+                fresh=tandem_fresh,
+                usable_for_decision=tandem_fresh,
+                fed_to_decision_logic=tandem_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=tandem_ts,
+                blocker="" if tandem_fresh else "legacy_payloads_tandem_missing_or_stale",
+            )
+        )
+
+        # 13. Temporal Present-Moment ("Now"), 4-Band Strategy Horizons & Goal-ETA Energy-Capture Optimizer
+        tnow_raw = _load_daemon_json("state/aureon_temporal_now_goal_eta.json")
+        tnow_ts = tnow_raw.get("generated_at") or tnow_raw.get("updated_at")
+        tnow_age = self._timestamp_age_seconds(tnow_ts)
+        tnow_fresh = bool(
+            tnow_raw
+            and tnow_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= tnow_age <= WORLD_ECOSYSTEM_FRESH_SEC
+        )
+        if tnow_fresh:
+            ranked_ops = ((tnow_raw.get("multi_horizon_strategy_band") or {}).get("ranked_opportunities") or [])
+            for op in ranked_ops[:4]:
+                if not isinstance(op, dict):
+                    continue
+                op_sym = self._world_route_symbol(str(op.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(op.get("symbol"))
+                op_side = str(op.get("side") or "BUY").upper()
+                op_conf = self._clamp01(float(op.get("confidence") or 0.0))
+                if not op_sym or op_side not in {"BUY", "SELL"} or op_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=op_sym,
+                    confidence=op_conf,
+                    side=op_side,
+                    reason="temporal_now_multi_horizon_eta_optimizer",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(op_sym, 0.0),
+                    change_pct=symbol_to_change.get(op_sym, 0.0),
+                    extra={
+                        "strategy_tier": op.get("strategy_tier"),
+                        "alignment_count": op.get("alignment_count"),
+                        "eta_minutes": op.get("eta_minutes"),
+                        "energy_capture_efficiency": op.get("energy_capture_efficiency"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(op_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="TemporalNowGoalETAEngine",
+                facet="present_moment_grounding_4band_horizons_and_goal_eta_optimizer",
+                wire_path="central_beat.world_financial_ecosystem.temporal_now_goal_eta",
+                evidence_source="state/aureon_temporal_now_goal_eta.json",
+                present=bool(tnow_raw),
+                active_this_cycle=tnow_fresh,
+                fresh=tnow_fresh,
+                usable_for_decision=tnow_fresh,
+                fed_to_decision_logic=tnow_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=tnow_ts,
+                blocker="" if tnow_fresh else "temporal_now_goal_eta_missing_or_stale",
+            )
+        )
+
+        # 14. Emotional Cognitive Architecture (10-State Spectrum, Emotional-Death Guard, Stargazing & Silicon Ethos)
+        emo_raw = _load_daemon_json("state/aureon_emotional_cognitive_state.json")
+        emo_ts = emo_raw.get("generated_at") or emo_raw.get("updated_at")
+        emo_age = self._timestamp_age_seconds(emo_ts)
+        emo_fresh = bool(
+            emo_raw
+            and emo_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= emo_age <= WORLD_ECOSYSTEM_FRESH_SEC
+        )
+        rows.append(
+            self._world_source_row(
+                system="EmotionalCognitiveArchitecture",
+                facet="emotional_spectrum_stargazing_identity_and_fortes_fortuna_ethos",
+                wire_path="central_beat.world_financial_ecosystem.emotional_cognitive_architecture",
+                evidence_source="state/aureon_emotional_cognitive_state.json",
+                present=bool(emo_raw),
+                active_this_cycle=emo_fresh,
+                fresh=emo_fresh,
+                usable_for_decision=emo_fresh,
+                fed_to_decision_logic=emo_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=emo_ts,
+                blocker="" if emo_fresh else "emotional_cognitive_state_missing_or_stale",
+            )
+        )
+
+        # 15. Big Wheel & Sovereign Goal Engine Nexus (GrandWheel + AutonomyHub + GoalsWill)
+        bwheel_raw = _load_daemon_json("state/aureon_big_wheel_goal_nexus.json")
+        bwheel_ts = bwheel_raw.get("generated_at") or bwheel_raw.get("updated_at")
+        bwheel_age = self._timestamp_age_seconds(bwheel_ts)
+        bwheel_fresh = bool(
+            bwheel_raw
+            and bwheel_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= bwheel_age <= WORLD_ECOSYSTEM_FRESH_SEC
+        )
+        if bwheel_fresh:
+            ah_hub = bwheel_raw.get("autonomy_big_wheel_hub") if isinstance(bwheel_raw.get("autonomy_big_wheel_hub"), dict) else {}
+            bw_sym = self._world_route_symbol(str(ah_hub.get("symbol_evaluated") or ""), normalized_symbols) or self._normalize_symbol(ah_hub.get("symbol_evaluated"))
+            bw_dir = str(ah_hub.get("direction") or "NEUTRAL").upper()
+            bw_side = "BUY" if bw_dir == "BULLISH" else ("SELL" if bw_dir == "BEARISH" else "")
+            bw_conf = self._clamp01(float(ah_hub.get("confidence") or 0.0))
+            if bw_sym and bw_side in {"BUY", "SELL"} and bw_conf > 0:
+                candidate = self._world_decision_symbol(
+                    symbol=bw_sym,
+                    confidence=bw_conf,
+                    side=bw_side,
+                    reason="big_wheel_autonomy_hub_and_grand_wheel_consensus",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(bw_sym, 0.0),
+                    change_pct=symbol_to_change.get(bw_sym, 0.0),
+                    extra={
+                        "grand_wheel_hq": ((bwheel_raw.get("grand_big_wheel") or {}).get("happiness_quotient")),
+                        "dominant_emotion": emo_raw.get("dominant_emotion"),
+                        "boldness_sizing_multiplier": emo_raw.get("boldness_sizing_multiplier"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(bw_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="BigWheelGoalNexus",
+                facet="grand_wheel_autonomy_hub_and_sovereign_goals_will",
+                wire_path="central_beat.world_financial_ecosystem.big_wheel_goal_nexus",
+                evidence_source="state/aureon_big_wheel_goal_nexus.json",
+                present=bool(bwheel_raw),
+                active_this_cycle=bwheel_fresh,
+                fresh=bwheel_fresh,
+                usable_for_decision=bwheel_fresh,
+                fed_to_decision_logic=bwheel_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=bwheel_ts,
+                blocker="" if bwheel_fresh else "big_wheel_goal_nexus_missing_or_stale",
+            )
+        )
+
+        # 16. Deep-Reasoning Wikipedia & Public Web Research Skill
+        wiki_raw = _load_daemon_json("state/aureon_deep_reasoning_research.json")
+        wiki_ts = wiki_raw.get("generated_at") or wiki_raw.get("updated_at")
+        wiki_age = self._timestamp_age_seconds(wiki_ts)
+        wiki_fresh = bool(
+            wiki_raw
+            and wiki_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= wiki_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+        )
+        rows.append(
+            self._world_source_row(
+                system="DeepReasoningWikiResearcher",
+                facet="wikipedia_and_open_web_concept_mastery",
+                wire_path="central_beat.world_financial_ecosystem.deep_reasoning_wiki_research",
+                evidence_source="state/aureon_deep_reasoning_research.json",
+                present=bool(wiki_raw),
+                active_this_cycle=wiki_fresh,
+                fresh=wiki_fresh,
+                usable_for_decision=wiki_fresh,
+                fed_to_decision_logic=wiki_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=wiki_ts,
+                blocker="" if wiki_fresh else "deep_reasoning_wiki_research_missing_or_stale",
             )
         )
 
@@ -5456,6 +6150,8 @@ class UnifiedMarketTrader:
             "decision_symbols": decision_symbols,
             "market_harp": market_harp,
             "cross_asset": cross_asset,
+            "qgita": qgita_report,
+            "hnc_live_field": hnc_live_field,
             "macro_snapshot": {
                 "present": bool(macro_snapshot),
                 "fresh": macro_fresh,
@@ -5483,6 +6179,40 @@ class UnifiedMarketTrader:
                 "themes": news_signal.get("themes", []),
                 "summary": news_signal.get("summary", ""),
                 "error": news_signal.get("error", ""),
+            },
+            "dr_auris_throne": auris_report,
+            "war_band": {
+                "present": bool(warband_raw),
+                "fresh": wb_fresh,
+                "approved_target_count": warband_raw.get("approved_target_count", 0),
+                "scout_size_usd": warband_raw.get("scout_size_usd"),
+                "top_targets": wb_targets[:4],
+            },
+            "veto_consensus": {
+                "present": bool(veto_raw),
+                "fresh": veto_fresh,
+                "hard_veto_active": veto_raw.get("hard_veto_active"),
+                "hard_veto_reason": veto_raw.get("hard_veto_reason"),
+                "fee_profit_gates": veto_raw.get("fee_profit_gates", {}),
+            },
+            "knowledge_world_view": {
+                "present": bool(know_raw),
+                "fresh": know_fresh,
+                "knowledge_pulse": know_raw.get("knowledge_pulse"),
+                "indexed_whitepapers_and_docs": know_raw.get("indexed_whitepapers_and_docs"),
+                "unified_world_synthesis": know_raw.get("unified_world_synthesis", {}),
+            },
+            "planetary_substrate": plan_raw.get("reading") or {},
+            "whale_sonar": {
+                "present": bool(whale_raw),
+                "fresh": whale_fresh,
+                "profiled_count": whale_raw.get("profiled_count", 0),
+                "profiles": whale_profiles,
+            },
+            "parallel_strategy_unity": {
+                "present": bool(punity_raw),
+                "fresh": punity_fresh,
+                "worker_count": len(punity_raw.get("workers") or []) if isinstance(punity_raw.get("workers"), list) else None,
             },
             "sources": rows,
         }
@@ -6978,6 +7708,119 @@ class UnifiedMarketTrader:
             "result": result,
         }
 
+    def _is_alpaca_crypto_symbol(self, symbol: str, asset_class: str = "") -> bool:
+        ac = str(asset_class or "").strip().lower()
+        if ac in {"crypto", "cryptocurrency"}:
+            return True
+        if ac in {"us_equity", "equity", "stock"}:
+            return False
+        sym = str(symbol or "").upper().replace("/", "").replace("-", "").strip()
+        if sym.endswith(("USD", "USDT", "USDC")) and len(sym) >= 6:
+            return True
+        return sym in {"BTC", "ETH", "SOL", "DOGE", "XRP", "ADA", "AVAX", "LTC", "LINK", "DOT", "UNI", "SHIB", "BCH"}
+
+    def _alpaca_spot_cost_profile(
+        self, side: str, symbol: str, quote_usd: float, price: float, asset_class: str = ""
+    ) -> Dict[str, Any]:
+        quote_value = max(0.0, float(quote_usd or 0.0))
+        is_crypto = self._is_alpaca_crypto_symbol(symbol, asset_class)
+        # Alpaca Crypto Tier 1: 0.25% taker per side + 0.08% spread + 0.05% slippage.
+        # Alpaca US Equities: $0 commission + 0.05% spread + 0.03% slippage + $0.01 FINRA/SEC TAF buffer.
+        taker_fee_rate = 0.0025 if is_crypto else 0.0
+        spread_slippage_rate = 0.0013 if is_crypto else 0.0008
+        regulatory_exit_usd = 0.0 if is_crypto else 0.01
+        entry_fee = quote_value * taker_fee_rate
+        exit_fee = (quote_value * taker_fee_rate) + regulatory_exit_usd
+        spread_slippage_usd = quote_value * spread_slippage_rate
+        round_trip_cost = entry_fee + exit_fee + spread_slippage_usd
+        min_profit = max(0.01, _env_float("ALPACA_SPOT_FAST_PROFIT_MIN_USD", 0.01))
+        required_move_usd = round_trip_cost + min_profit
+        required_move_pct = (required_move_usd / quote_value * 100.0) if quote_value > 0 else 0.0
+        return {
+            "schema_version": 1,
+            "venue": "alpaca",
+            "market_type": "spot",
+            "asset_class": "crypto" if is_crypto else "us_equity",
+            "symbol": symbol,
+            "side": str(side or "").lower(),
+            "price": round(float(price or 0.0), 8),
+            "quote_usd": round(quote_value, 8),
+            "taker_fee_rate": round(taker_fee_rate, 6),
+            "spread_slippage_rate": round(spread_slippage_rate, 6),
+            "estimated_entry_fee_usd": round(entry_fee, 8),
+            "estimated_exit_fee_usd": round(exit_fee, 8),
+            "estimated_spread_slippage_usd": round(spread_slippage_usd, 8),
+            "estimated_round_trip_cost_usd": round(round_trip_cost, 8),
+            "min_true_profit_usd": round(min_profit, 8),
+            "required_move_usd": round(required_move_usd, 8),
+            "required_move_pct": round(required_move_pct, 6),
+            "cost_basis": "entry_fee_plus_exit_fee_plus_spread_slippage_plus_min_true_profit",
+        }
+
+    def _monitor_alpaca_spot_fast_profit(self) -> List[Dict[str, Any]]:
+        if not self._runtime_real_orders_allowed() or self.alpaca is None or not hasattr(self.alpaca, "get_positions"):
+            return []
+        if not self._governor().should_run_cycle("alpaca", "positions", "alpaca.fast_profit", 5.0):
+            return []
+        try:
+            positions = self.alpaca.get_positions()
+        except Exception as exc:
+            self._governor().record_error("alpaca", exc)
+            return []
+        if not isinstance(positions, list) or not positions:
+            return []
+        min_profit_usd = max(0.01, _env_float("ALPACA_SPOT_FAST_PROFIT_MIN_USD", 0.01))
+        closed: List[Dict[str, Any]] = []
+        for pos in positions:
+            if not isinstance(pos, dict):
+                continue
+            symbol = str(pos.get("symbol") or "").upper().strip()
+            side = str(pos.get("side") or "long").lower().strip()
+            if not symbol or side != "long":
+                continue
+            qty = self._finite_number(pos.get("qty_available") or pos.get("qty"), positive=True)
+            cost_basis = self._finite_number(pos.get("cost_basis"), positive=True)
+            market_value = self._finite_number(pos.get("market_value"), positive=True)
+            current_price = self._finite_number(pos.get("current_price"), positive=True)
+            if qty is None or cost_basis is None or market_value is None:
+                continue
+            asset_class = str(pos.get("asset_class") or "")
+            is_crypto = self._is_alpaca_crypto_symbol(symbol, asset_class)
+            entry_fee_buffer = cost_basis * (0.0025 if is_crypto else 0.0)
+            exit_fee_usd = market_value * (0.0025 if is_crypto else 0.0) + (0.0 if is_crypto else 0.01)
+            slippage_usd = market_value * 0.0005
+            gross_pnl = market_value - cost_basis
+            true_net = gross_pnl - entry_fee_buffer - exit_fee_usd - slippage_usd
+            if true_net < min_profit_usd:
+                continue
+            try:
+                route_out = self._execute_alpaca_spot_route("SELL", symbol, market_value)
+                result = route_out.get("result") if isinstance(route_out, dict) else None
+            except Exception as exc:
+                self._governor().record_error("alpaca", exc)
+                continue
+            receipt_state = self._submission_receipt_state(result)
+            if receipt_state.get("ok"):
+                closed.append(
+                    {
+                        "symbol": symbol,
+                        "pair": symbol,
+                        "exchange": "alpaca_spot",
+                        "quantity": qty,
+                        "exit_price": current_price,
+                        "gross_pnl": round(gross_pnl, 6),
+                        "net_pnl": round(true_net, 6),
+                        "round_trip_cost_usd": round(entry_fee_buffer + exit_fee_usd + slippage_usd, 6),
+                        "reason": "ALPACA_SPOT_FAST_PROFIT_CAPTURE",
+                        "data_status": "live",
+                        "truth_status": "real_observed_and_derived",
+                        "fill_receipt_complete": bool(receipt_state.get("fill")),
+                        "eligible_for_learning": True,
+                        "result": result,
+                    }
+                )
+        return closed
+
     def _execute_alpaca_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "alpaca", "market_type": "spot", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
@@ -6993,7 +7836,29 @@ class UnifiedMarketTrader:
         price = self._finite_number(price_receipt.get("price"), positive=True)
         if price_receipt.get("status") != "live" or price is None:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "alpaca", "market_type": "spot", "symbol": symbol, "side": side_norm, "reason": str(price_receipt.get("reason") or "fresh_price_receipt_required"), "price_evidence": price_receipt}
+        cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
         if side_norm == "buy":
+            cash_reserve_usd = max(0.0, _env_float("ALPACA_SPOT_CASH_RESERVE_USD", 2.00))
+            try:
+                acct = self.alpaca.get_account() if hasattr(self.alpaca, "get_account") else {}
+                avail_cash = self._finite_number((acct or {}).get("cash"), nonnegative=True)
+            except Exception:
+                avail_cash = None
+            required_cash = quote_usd + cost_profile["estimated_entry_fee_usd"] + cash_reserve_usd
+            if avail_cash is not None and avail_cash < required_cash:
+                return {
+                    "ok": False,
+                    "submitted": False,
+                    "status": "held",
+                    "venue": "alpaca",
+                    "market_type": "spot",
+                    "symbol": symbol,
+                    "side": side_norm,
+                    "available_cash_usd": avail_cash,
+                    "required_cash_with_reserve_usd": round(required_cash, 4),
+                    "cost_profile": cost_profile,
+                    "reason": "alpaca_cash_reserve_protection",
+                }
             try:
                 result = self._governed_client_for("alpaca").place_market_order(
                     symbol, side_norm, quote_qty=quote_usd
@@ -7028,8 +7893,39 @@ class UnifiedMarketTrader:
             "market_type": "spot",
             "symbol": symbol,
             "side": side_norm,
+            "cost_profile": cost_profile,
             "price_evidence": price_receipt,
             "result": result,
+        }
+
+    def _binance_spot_cost_profile(self, side: str, symbol: str, quote_usd: float, price: float) -> Dict[str, Any]:
+        quote_value = max(0.0, float(quote_usd or 0.0))
+        fee_rate = 0.0010  # 0.10% Binance Spot maker/taker
+        spread_slippage_rate = 0.0008  # 0.05% spread + 0.03% slippage
+        entry_fee = quote_value * fee_rate
+        exit_fee = quote_value * fee_rate
+        spread_slippage_usd = quote_value * spread_slippage_rate
+        round_trip_cost = entry_fee + exit_fee + spread_slippage_usd
+        min_profit = 0.01
+        required_move_usd = round_trip_cost + min_profit
+        required_move_pct = (required_move_usd / quote_value * 100.0) if quote_value > 0 else 0.0
+        return {
+            "schema_version": 1,
+            "venue": "binance",
+            "market_type": "spot",
+            "symbol": symbol,
+            "side": str(side or "").lower(),
+            "price": round(float(price or 0.0), 8),
+            "quote_usd": round(quote_value, 8),
+            "fee_rate": fee_rate,
+            "estimated_entry_fee_usd": round(entry_fee, 8),
+            "estimated_exit_fee_usd": round(exit_fee, 8),
+            "estimated_spread_slippage_usd": round(spread_slippage_usd, 8),
+            "estimated_round_trip_cost_usd": round(round_trip_cost, 8),
+            "min_true_profit_usd": min_profit,
+            "required_move_usd": round(required_move_usd, 8),
+            "required_move_pct": round(required_move_pct, 6),
+            "cost_basis": "entry_fee_plus_exit_fee_plus_spread_slippage_plus_min_true_profit",
         }
 
     def _execute_binance_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
@@ -7047,6 +7943,7 @@ class UnifiedMarketTrader:
         price = self._finite_number(price_receipt.get("price"), positive=True)
         if price_receipt.get("status") != "live" or price is None:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "binance", "market_type": "spot", "symbol": symbol, "side": side_norm, "reason": str(price_receipt.get("reason") or "fresh_price_receipt_required"), "price_evidence": price_receipt}
+        cost_profile = self._binance_spot_cost_profile(side_norm, symbol, quote_usd, price)
         if side_norm == "BUY":
             try:
                 result = self._governed_client_for("binance").place_market_order(
@@ -7082,6 +7979,7 @@ class UnifiedMarketTrader:
             "market_type": "spot",
             "symbol": symbol,
             "side": side_norm,
+            "cost_profile": cost_profile,
             "price_evidence": price_receipt,
             "result": result,
         }
@@ -7895,7 +8793,11 @@ class UnifiedMarketTrader:
         return ""
 
     def _capital_tradable_symbols(self) -> Dict[str, str]:
-        tradables = {self._normalize_symbol(symbol): symbol for symbol in CAPITAL_UNIVERSE.keys()}
+        tradables = {
+            self._normalize_symbol(symbol): symbol
+            for symbol, cfg in CAPITAL_UNIVERSE.items()
+            if not isinstance(cfg, dict) or str(cfg.get("class") or "").lower() != "crypto"
+        }
         tradables.setdefault("XAUUSD", "GOLD")
         return tradables
 
@@ -8201,12 +9103,19 @@ class UnifiedMarketTrader:
             )
         )
         binance_diag = getattr(self, "_binance_diag", {}) or {}
-        alpaca_ok = self.alpaca is not None and not bool(getattr(self.alpaca, "init_error", "") or self.alpaca_error)
-        binance_network_ok = self.binance is not None and bool(binance_diag.get("network_ok", False))
-        binance_account_ok = bool(binance_diag.get("account_ok", False))
-        binance_margin_ok = bool(binance_diag.get("margin_available", False)) and not bool(
+        alpaca_crypto_inactive = str(getattr(self, "_alpaca_crypto_status", "") or "").upper() == "INACTIVE"
+        alpaca_ok = (
+            self.alpaca is not None
+            and not bool(getattr(self.alpaca, "init_error", "") or self.alpaca_error)
+            and not alpaca_crypto_inactive
+        )
+        binance_uk_restricted = bool(
             binance_diag.get("uk_mode", getattr(self.binance, "uk_mode", False) if self.binance is not None else False)
         )
+        binance_network_ok = self.binance is not None and bool(binance_diag.get("network_ok", False))
+        binance_spot_ok = bool(binance_network_ok and not binance_uk_restricted)
+        binance_account_ok = bool(binance_diag.get("account_ok", False))
+        binance_margin_ok = bool(binance_diag.get("margin_available", False)) and not binance_uk_restricted
 
         shadow_index = self._shadow_validation_index()
         intelligence_mesh = self._build_intelligence_mesh(central_beat=central_beat)
@@ -8331,7 +9240,13 @@ class UnifiedMarketTrader:
                         "spot",
                         alpaca_tradables.get(normalized, normalized),
                         alpaca_ok,
-                        [] if alpaca_ok else [self.alpaca_error or "alpaca_not_ready"],
+                        []
+                        if alpaca_ok
+                        else (
+                            ["alpaca_account_crypto_inactive_uk_equities_only"]
+                            if alpaca_crypto_inactive
+                            else [self.alpaca_error or "alpaca_not_ready"]
+                        ),
                         side=route_side,
                     )
                 )
@@ -8341,8 +9256,14 @@ class UnifiedMarketTrader:
                         "binance",
                         "spot",
                         binance_tradables.get(normalized, normalized),
-                        binance_network_ok,
-                        [] if binance_network_ok else [self.binance_error or "binance_network_not_ready"],
+                        binance_spot_ok,
+                        []
+                        if binance_spot_ok
+                        else (
+                            ["binance_spot_uk_restricted"]
+                            if binance_uk_restricted
+                            else [self.binance_error or "binance_network_not_ready"]
+                        ),
                         side=route_side,
                     )
                 )
@@ -8636,13 +9557,18 @@ class UnifiedMarketTrader:
                     )
                 except Exception as exc:
                     logger.debug("Signal fabric publish failed for %s: %s", symbol, exc)
-            for trader in self._central_feed_targets():
-                if trader is None or not hasattr(trader, "_feed_unified_decision_engine"):
-                    continue
-                try:
-                    trader._feed_unified_decision_engine(symbol=symbol, side=side, score=decision_score, metadata=metadata)  # type: ignore[attr-defined]
-                except Exception as e:
-                    logger.debug("Shared decision feed failed for %s: %s", symbol, e)
+            if item is active[0]:
+                for trader in self._central_feed_targets():
+                    if trader is None or not hasattr(trader, "_feed_unified_decision_engine"):
+                        continue
+                    if trader is getattr(self, "capital", None) and symbol not in self._capital_tradable_symbols():
+                        continue
+                    if trader is getattr(self, "kraken", None) and not bool(getattr(self, "kraken_ready", False)):
+                        continue
+                    try:
+                        trader._feed_unified_decision_engine(symbol=symbol, side=side, score=decision_score, metadata=metadata)  # type: ignore[attr-defined]
+                    except Exception as err:
+                        logger.debug("Shared decision feed failed for %s: %s", symbol, err)
 
     def _shadow_trade_enabled(self) -> bool:
         return os.getenv("UNIFIED_SHADOW_TRADE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
@@ -10786,15 +11712,48 @@ class UnifiedMarketTrader:
         top_confidence = self._clamp01(top.get("confidence", metrics.get("avg_confidence", 0.0)))
         top_symbol = str(top.get("symbol") or top.get("route_symbol") or "")
         top_side = str(top.get("side") or "NEUTRAL").upper()
+        _seer_live = {}
+        _lyra_live = {}
+        try:
+            _sp = REPO_ROOT / "state" / "seer_vision_snapshot.json"
+            if _sp.is_file() and (time.time() - _sp.stat().st_mtime) <= 300:
+                _seer_live = json.loads(_sp.read_text(encoding="utf-8")) or {}
+            _lp = REPO_ROOT / "state" / "lyra_resonance_snapshot.json"
+            if _lp.is_file() and (time.time() - _lp.stat().st_mtime) <= 300:
+                _lyra_live = json.loads(_lp.read_text(encoding="utf-8")) or {}
+        except Exception:
+            pass
+        _seer_live_grade = str(_seer_live.get("grade") or "")
+        _seer_live_score = self._optional_unit(_seer_live.get("unified_score"))
+        _seer_live_action = str(_seer_live.get("action") or "").upper()
+        _seer_runes_cnt = int((((_seer_live.get("runes") or {}).get("details") or {}).get("total_active", 0)) or 0)
         seer_runtime = {
-            "evaluated": bool(top_symbol),
+            "evaluated": bool(top_symbol or _seer_live_grade),
             "symbol": top_symbol,
-            "signal": top_side if top_side in {"BUY", "SELL"} else "NEUTRAL",
-            "confidence": round(top_confidence, 6),
-            "vision_grade": "clear" if top_confidence >= 0.7 else "forming" if top_confidence >= 0.35 else "quiet",
+            "signal": (
+                top_side if top_side in {"BUY", "SELL"}
+                else ("BUY" if "BUY" in _seer_live_action else "SELL" if "SELL" in _seer_live_action else "NEUTRAL")
+            ),
+            "confidence": round(_seer_live_score if _seer_live_score is not None else top_confidence, 6),
+            "vision_grade": _seer_live_grade or ("clear" if top_confidence >= 0.7 else "forming" if top_confidence >= 0.35 else "quiet"),
+            "active_runes": _seer_runes_cnt,
+            "tactical_mode": _seer_live.get("tactical_mode", "STANDARD"),
             "timestamp": generated_at,
         }
-        if auris_coherence is None:
+        _lyra_live_score = self._optional_unit(_lyra_live.get("unified_score"))
+        _lyra_live_grade = str(_lyra_live.get("grade") or "")
+        _lyra_live_hz = _lyra_live.get("emotional_frequency")
+        if _lyra_live_score is not None and _lyra_live_grade:
+            lyra_runtime = {
+                "evaluated": True,
+                "resonance_score": round(float(_lyra_live_score), 6),
+                "resonance_frequency_hz": round(float(_lyra_live_hz or 432.0), 3),
+                "resonance_grade": _lyra_live_grade,
+                "emotional_zone": _lyra_live.get("emotional_zone", "BALANCE"),
+                "cymatics_pattern": _lyra_live.get("cymatics_pattern", "STAR"),
+                "timestamp": generated_at,
+            }
+        elif auris_coherence is None:
             lyra_runtime = {
                 "evaluated": False,
                 "resonance_score": None,
@@ -12047,6 +13006,7 @@ class UnifiedMarketTrader:
         self._ensure_exchanges()
         kraken_closed: List[dict] = []
         kraken_spot_closed: List[dict] = []
+        alpaca_spot_closed: List[dict] = []
         capital_closed: List[dict] = []
         if self.kraken_ready and self.kraken is not None:
             if self._governor().should_run_cycle(
@@ -12080,6 +13040,13 @@ class UnifiedMarketTrader:
                 self._governor().record_error("kraken", e)
                 self._last_tick_error = str(e)
                 logger.debug("Kraken spot fast-profit monitor failed: %s", e)
+        if self.alpaca is not None and not self.alpaca_error:
+            self._set_tick_phase("alpaca_spot_fast_profit")
+            try:
+                alpaca_spot_closed = self._monitor_alpaca_spot_fast_profit()
+            except Exception as e:
+                self._governor().record_error("alpaca", e)
+                logger.debug("Alpaca spot fast-profit monitor failed: %s", e)
         if self.capital_ready and self.capital is not None:
             if self._governor().should_run_cycle(
                 "capital",
@@ -12127,6 +13094,14 @@ class UnifiedMarketTrader:
                 "reason": str(trade.get("reason") or "?"),
                 "exchange": "kraken_spot",
             })
+        for trade in alpaca_spot_closed:
+            self._publish_thought("execution.trade.closed", {
+                "pair": str(trade.get("symbol") or trade.get("pair") or "?"),
+                "net_pnl": float(trade.get("net_pnl", 0) or 0),
+                "reason": str(trade.get("reason") or "?"),
+                "exchange": "alpaca_spot",
+            })
+            self._record_trade_profit(trade)
         for trade in capital_closed:
             if not self._verified_trade_fill_for_learning(trade):
                 continue
@@ -12222,7 +13197,25 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    trader = UnifiedMarketTrader(dry_run=args.dry_run, setup_kraken_cli=args.setup_kraken_cli)
+    unity_comp = None
+    unity_plan_sup = None
+    trusted_plan_ids = ()
+    if not args.dry_run and os.getenv("AUREON_LIVE_TRADING", "").strip().lower() in {"1", "true", "yes", "on"}:
+        try:
+            from aureon.governance.live_runtime_unity import build_live_runtime_unity
+
+            unity_comp, unity_plan_sup, trusted_plan_ids = build_live_runtime_unity()
+            logger.info("Live 10-9-1 HNC/Auris + Druidic Council + Queen Conscience unity governance composed.")
+        except Exception as exc:
+            logger.error("Live unity composition failed (mutations will fail-closed to HOLD): %s", exc)
+
+    trader = UnifiedMarketTrader(
+        dry_run=args.dry_run,
+        setup_kraken_cli=args.setup_kraken_cli,
+        unity_composition=unity_comp,
+        unity_plan_supplier=unity_plan_sup,
+        trusted_unity_plan_supplier_ids=trusted_plan_ids,
+    )
     trader.run(interval_sec=max(0.5, float(args.interval)))
 
 

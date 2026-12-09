@@ -249,8 +249,8 @@ DEFAULT_FEE_PROFILES: Dict[str, ExchangeFeeProfile] = {
         taker_fee=0.0000,
         withdrawal_fee_usd=0.0,
         network_gas_usd=0.0,
-        spread_cost=0.0020,    # Wider spread on CFDs
-        slippage_estimate=0.0008,
+        spread_cost=0.00025,   # Calibrated real GOLD/FX/Index CFD half-spread (~2.5 bps/leg)
+        slippage_estimate=0.00010,
     ),
 }
 

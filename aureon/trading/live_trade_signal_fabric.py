@@ -169,17 +169,24 @@ def _tail_jsonl(path: Path, limit: int = 1000) -> List[Dict[str, Any]]:
         return []
     rows: List[Dict[str, Any]] = []
     try:
-        with path.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                text = line.strip()
-                if not text:
-                    continue
-                try:
-                    value = json.loads(text)
-                    if isinstance(value, dict):
-                        rows.append(value)
-                except Exception:
-                    continue
+        file_size = path.stat().st_size
+        chunk_bytes = min(file_size, max(524_288, int(limit) * 1536))
+        with path.open("rb") as handle:
+            if file_size > chunk_bytes:
+                handle.seek(file_size - chunk_bytes)
+                raw_lines = handle.read().splitlines()[1:]
+            else:
+                raw_lines = handle.read().splitlines()
+        for raw in raw_lines[-max(1, int(limit) * 2):]:
+            text = raw.decode("utf-8", errors="replace").strip()
+            if not text:
+                continue
+            try:
+                value = json.loads(text)
+                if isinstance(value, dict):
+                    rows.append(value)
+            except Exception:
+                continue
     except Exception:
         return []
     return rows[-limit:]

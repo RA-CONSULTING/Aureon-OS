@@ -889,6 +889,27 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
         purpose = str(
             unity_purpose or ("ENTRY" if side_upper == "BUY" else "EXIT")
         ).strip().upper()
+        if (
+            str(exchange or "").strip().lower() == "alpaca"
+            and quantity is None
+            and quote_qty is not None
+        ):
+            seat = self.clients.get("alpaca")
+            if seat is not None and hasattr(seat, "normalize"):
+                symbol = seat.normalize(symbol)
+            ticker = (
+                seat.get_ticker(symbol)
+                if seat is not None and hasattr(seat, "get_ticker")
+                else {}
+            )
+            mid_price = _finite(
+                ticker.get("price") if isinstance(ticker, Mapping) else None,
+                positive=True,
+            )
+            req_quote = _finite(quote_qty, positive=True)
+            if mid_price is not None and req_quote is not None:
+                quantity = round(req_quote / mid_price, 8)
+                quote_qty = None
         try:
             request = UnifiedEcosystemMutationRequest.build(
                 exchange=exchange,
