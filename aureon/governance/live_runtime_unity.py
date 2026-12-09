@@ -63,7 +63,7 @@ COUNCIL_SUPPLIER_ID = "aureon:live-celtic-council-supplier:v1"
 PLAN_SUPPLIER_ID = "aureon:live-unified-ecosystem-plan-supplier:v1"
 DRUID_FACTORY_ID = "aureon:live-cognitive-druid-factory:v1"
 DRUID_RESOLVER_ID = "aureon:live-cognitive-druid-resolver:v1"
-LIVE_PAIR_MAX_AGE_S = 600.0
+LIVE_PAIR_MAX_AGE_S = 300.0
 
 _FALSE_FLAGS = {
     "action_eligible": False,
@@ -657,7 +657,8 @@ class LiveRuntimeUnityPlanSupplier:
             qty_float = float(Decimal(request.quantity))
             is_crypto = "/" in request.symbol
             is_usdt = request.symbol.endswith("/USDT")
-            tif = "day" if is_crypto and is_usdt else "ioc" if is_crypto else "gtc"
+            is_fractional_equity = (not is_crypto) and abs(qty_float - round(qty_float)) > 1e-9
+            tif = "day" if ((is_crypto and is_usdt) or is_fractional_equity) else "ioc" if is_crypto else "gtc"
             body = {
                 "qty": str(qty_float),
                 "side": request.side.lower(),

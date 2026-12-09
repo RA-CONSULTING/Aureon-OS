@@ -2510,8 +2510,13 @@ class AlpacaClient:
         base_quantity = self._finite_number(quantity, positive=True)
         quote_quantity = self._finite_number(quote_qty, positive=True)
 
+        is_crypto = "/" in resolved
         if base_quantity is None and quote_quantity is not None:
-            quote = self.get_latest_crypto_quotes([resolved]).get(resolved)
+            if is_crypto:
+                quote = self.get_latest_crypto_quotes([resolved]).get(resolved)
+            else:
+                stock_response = self.get_latest_stock_quote(resolved)
+                quote = stock_response.get("quote") if isinstance(stock_response, dict) else None
             if not isinstance(quote, dict):
                 return self._not_submitted_order_receipt(
                     "fresh_two_sided_provider_quote_required",
@@ -2534,7 +2539,8 @@ class AlpacaClient:
                     requested_quote_qty=quote_quantity,
                     type="market",
                 )
-            base_quantity = quote_quantity / ((bid + ask) / 2.0)
+            raw_base_qty = quote_quantity / ((bid + ask) / 2.0)
+            base_quantity = raw_base_qty if is_crypto else round(raw_base_qty, 6)
 
         if base_quantity is None:
             return self._not_submitted_order_receipt(
@@ -2546,9 +2552,9 @@ class AlpacaClient:
                 type="market",
             )
 
-        is_crypto = "/" in resolved
         is_usdt = resolved.endswith("/USDT")
-        time_in_force = "day" if is_crypto and is_usdt else "ioc" if is_crypto else "gtc"
+        is_fractional_equity = (not is_crypto) and abs(base_quantity - round(base_quantity)) > 1e-9
+        time_in_force = "day" if ((is_crypto and is_usdt) or is_fractional_equity) else "ioc" if is_crypto else "gtc"
         return self.place_order(
             resolved,
             base_quantity,

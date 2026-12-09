@@ -908,7 +908,7 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
             )
             req_quote = _finite(quote_qty, positive=True)
             if mid_price is not None and req_quote is not None:
-                quantity = round(req_quote / mid_price, 8)
+                quantity = round(req_quote / mid_price, 8 if "/" in str(symbol) else 6)
                 quote_qty = None
         try:
             request = UnifiedEcosystemMutationRequest.build(
@@ -1513,7 +1513,8 @@ class UnifiedExchangeClient:
 
     def normalize(self, symbol: str) -> str:
         """Normalize a canonical symbol to this client's exchange format."""
-        mec = MultiExchangeClient()
+        mec = MultiExchangeClient.__new__(MultiExchangeClient)
+        mec.clients = {self.exchange_id: self}
         return mec.normalize_symbol(self.exchange_id, symbol)
 
     def get_balance(self, asset: str) -> float:
@@ -1819,13 +1820,47 @@ class UnifiedExchangeClient:
         
         elif self.exchange_id == "alpaca":
             try:
-                quotes = self.client.get_latest_crypto_quotes([symbol])
-                if symbol in quotes:
-                    q = quotes[symbol]
-                    bid = float(q.get('bp', 0))
-                    ask = float(q.get('ap', 0))
-                    price = (bid + ask) / 2
-                    return {'price': price, 'bid': bid, 'ask': ask}
+                if hasattr(self.client, "get_ticker"):
+                    tk = self.client.get_ticker(symbol)
+                    if isinstance(tk, dict):
+                        px = float(tk.get("price") or 0.0)
+                        bd = float(tk.get("bid") or px)
+                        ak = float(tk.get("ask") or px)
+                        if px > 0:
+                            return {"price": px, "bid": bd, "ask": ak}
+                if "/" in str(symbol):
+                    quotes = self.client.get_latest_crypto_quotes([symbol])
+                    if isinstance(quotes, dict) and symbol in quotes:
+                        q = quotes[symbol]
+                        bid = float(q.get("bp", 0) or 0)
+                        ask = float(q.get("ap", 0) or 0)
+                        if bid > 0 and ask > 0:
+                            return {"price": (bid + ask) / 2.0, "bid": bid, "ask": ask}
+                else:
+                    sresp = self.client.get_latest_stock_quote(symbol)
+                    q = sresp.get("quote") if isinstance(sresp, dict) else None
+                    if isinstance(q, dict):
+                        bid = float(q.get("bp", 0) or 0)
+                        ask = float(q.get("ap", 0) or 0)
+                        if bid > 0 and ask > 0:
+                            return {"price": (bid + ask) / 2.0, "bid": bid, "ask": ask}
+                # Fallback to fresh (<120s) shared_market_feed Alpaca snapshot if GlobalRateBudget throttled a duplicate quote probe
+                feed_path = os.path.join(os.path.dirname(__file__), "..", "..", "state", "shared_market_feed.json")
+                if os.path.isfile(feed_path):
+                    with open(feed_path, "r", encoding="utf-8") as fh:
+                        feed = json.load(fh)
+                    alp_quotes = (((feed or {}).get("venues") or {}).get("alpaca") or {}).get("quotes") or {}
+                    sym_key = str(symbol or "").upper().split("/")[0].strip()
+                    row = alp_quotes.get(symbol) or alp_quotes.get(sym_key)
+                    if isinstance(row, dict):
+                        pts = float(row.get("provider_ts") or 0.0)
+                        px = float(row.get("price") or 0.0)
+                        if px > 0 and (time.time() - pts) <= 120.0:
+                            return {
+                                "price": px,
+                                "bid": float(row.get("bid") or px),
+                                "ask": float(row.get("ask") or px),
+                            }
             except Exception as e:
                 logger.error(f"Error getting Alpaca ticker: {e}")
                 return {'price': 0.0, 'bid': 0.0, 'ask': 0.0}

@@ -411,6 +411,18 @@ ALPACA_SPOT_CRYPTO_BASES = {
     "SOL",
     "UNI",
 }
+ALPACA_SPOT_US_EQUITIES = {
+    "AAPL",
+    "AMD",
+    "AMZN",
+    "GOOGL",
+    "META",
+    "MSFT",
+    "NVDA",
+    "QQQ",
+    "SPY",
+    "TSLA",
+}
 BINANCE_CRYPTO_BASES = {
     "AAVE",
     "ADA",
@@ -5072,6 +5084,18 @@ class UnifiedMarketTrader:
             }
             self._asset_waveform_models = report
             return report
+        now_ts = time.time()
+        cached_waveform = getattr(self, "_asset_waveform_models", None)
+        cached_waveform_at = float(getattr(self, "_asset_waveform_models_cached_at", 0.0) or 0.0)
+        waveform_ttl = max(5.0, _env_float("UNIFIED_ASSET_WAVEFORM_CACHE_TTL_SEC", 30.0))
+        if (
+            isinstance(cached_waveform, dict)
+            and cached_waveform.get("enabled")
+            and isinstance(cached_waveform.get("decision_symbols"), dict)
+            and cached_waveform.get("decision_symbols")
+            and (now_ts - cached_waveform_at) <= waveform_ttl
+        ):
+            return cached_waveform
         try:
             from aureon.analytics.aureon_multi_horizon_waveform_model import build_multi_horizon_waveform_report
 
@@ -5096,6 +5120,7 @@ class UnifiedMarketTrader:
                 "fed_to_decision_logic": False,
             }
         self._asset_waveform_models = report
+        self._asset_waveform_models_cached_at = time.time()
         self._publish_asset_waveform_models(report)
         return report
 
@@ -5198,6 +5223,19 @@ class UnifiedMarketTrader:
             }
             self._world_ecosystem_intelligence = report
             return report
+        now_ts = time.time()
+        cached_world = getattr(self, "_world_ecosystem_intelligence", None)
+        cached_world_at = float(getattr(self, "_world_ecosystem_cached_at", 0.0) or 0.0)
+        world_ttl = max(5.0, _env_float("UNIFIED_WORLD_ECOSYSTEM_CACHE_TTL_SEC", 20.0))
+        if (
+            isinstance(cached_world, dict)
+            and cached_world.get("enabled", True)
+            and isinstance(cached_world.get("decision_symbols"), dict)
+            and cached_world.get("decision_symbols")
+            and (now_ts - cached_world_at) <= world_ttl
+        ):
+            return cached_world
+        self._world_ecosystem_cached_at = now_ts
 
         price_map, symbol_to_change, symbol_to_price, symbol_to_exchange = self._world_market_maps(normalized_symbols, sources)
         decision_symbols: Dict[str, Dict[str, Any]] = {}
@@ -8585,6 +8623,52 @@ class UnifiedMarketTrader:
             "top_confidence": strongest.get("confidence"),
         }
 
+    def _is_alpaca_us_equity_hours_now(self) -> bool:
+        if self._env_enabled("ALPACA_ALLOW_EXTENDED_US_EQUITY_HOURS"):
+            return True
+        from datetime import timezone as _dt_timezone
+
+        now_utc = datetime.now(_dt_timezone.utc)
+        try:
+            from zoneinfo import ZoneInfo
+
+            ny = now_utc.astimezone(ZoneInfo("America/New_York"))
+            if ny.weekday() >= 5:
+                return False
+            mins = ny.hour * 60 + ny.minute
+            return (9 * 60 + 30) <= mins < (16 * 60)
+        except Exception:
+            if now_utc.weekday() >= 5:
+                return False
+            # US DST: March..October -> UTC-4 (13:30..20:00 UTC); Nov..Feb -> UTC-5 (14:30..21:00 UTC)
+            offset_hours = -4 if 3 < now_utc.month < 11 else -5
+            ny_approx_mins = ((now_utc.hour + offset_hours) % 24) * 60 + now_utc.minute
+            return (9 * 60 + 30) <= ny_approx_mins < (16 * 60)
+
+    def _alpaca_open_long_symbols(self) -> set:
+        now_ts = time.time()
+        cached_at = float(getattr(self, "_alpaca_open_longs_cached_at", 0.0) or 0.0)
+        cached_set = getattr(self, "_alpaca_open_longs_cache", None)
+        if isinstance(cached_set, set) and (now_ts - cached_at) <= 10.0:
+            return cached_set
+        longs: set = set()
+        if self.alpaca is not None and hasattr(self.alpaca, "get_positions"):
+            try:
+                positions = self.alpaca.get_positions()
+                if isinstance(positions, list):
+                    for pos in positions:
+                        if not isinstance(pos, dict):
+                            continue
+                        sym = str(pos.get("symbol") or "").upper().strip()
+                        qty = self._finite_number(pos.get("qty_available") or pos.get("qty"), positive=True)
+                        if sym and qty is not None and qty > 0:
+                            longs.add(sym)
+            except Exception:
+                pass
+        self._alpaca_open_longs_cache = longs
+        self._alpaca_open_longs_cached_at = now_ts
+        return longs
+
     def _extract_alpaca_source_snapshot(self, watchlist: List[str]) -> Dict[str, Any]:
         client = self.alpaca
         if client is None:
@@ -8594,16 +8678,34 @@ class UnifiedMarketTrader:
         symbols: Dict[str, Dict[str, Any]] = {}
         failure_reasons: List[str] = []
         probe_interval = self._dynamic_probe_interval("alpaca")
-        for normalized in watchlist:
-            crypto_symbol = self._to_alpaca_crypto_symbol(normalized)
-            if not crypto_symbol:
+        crypto_inactive = str(getattr(self, "_alpaca_crypto_status", "") or "").upper() == "INACTIVE"
+        us_eq_open = self._is_alpaca_us_equity_hours_now()
+        anchors = getattr(self, "_alpaca_equity_price_anchors", None)
+        if not isinstance(anchors, dict):
+            anchors = {}
+            self._alpaca_equity_price_anchors = anchors
+        capital_prices = getattr(getattr(self, "capital", None), "_prices", {}) or {}
+        expanded_watchlist = list(dict.fromkeys([*watchlist, *(sorted(ALPACA_SPOT_US_EQUITIES) if us_eq_open else [])]))
+        for normalized in expanded_watchlist:
+            norm_upper = str(normalized or "").upper().strip()
+            if norm_upper in ALPACA_SPOT_US_EQUITIES:
+                if not us_eq_open:
+                    continue
+                alpaca_symbol = norm_upper
+                is_equity_probe = True
+            else:
+                if crypto_inactive:
+                    continue
+                alpaca_symbol = self._to_alpaca_crypto_symbol(norm_upper)
+                is_equity_probe = False
+            if not alpaca_symbol:
                 continue
             try:
                 envelope = self._governor().call_with_receipt(
                     "alpaca",
                     "quotes",
-                    f"alpaca:ticker:{crypto_symbol}",
-                    lambda symbol=crypto_symbol: client.get_ticker(symbol),
+                    f"alpaca:ticker:{alpaca_symbol}",
+                    lambda symbol=alpaca_symbol: client.get_ticker(symbol),
                     min_interval_sec=probe_interval,
                     stale_ttl_sec=PROBE_SYMBOL_STALE_TTL_SEC,
                 )
@@ -8627,6 +8729,17 @@ class UnifiedMarketTrader:
             raw = ticker.get("raw")
             if change_pct is None and isinstance(raw, dict):
                 change_pct = self._first_finite_field(raw, ("todaysChangePerc", "priceChangePercent"))
+            if change_pct is None and is_equity_probe and price is not None:
+                cap_row = capital_prices.get(alpaca_symbol) if isinstance(capital_prices, dict) else None
+                if isinstance(cap_row, dict):
+                    change_pct = self._first_finite_field(cap_row, ("change_pct",))
+                anchor_px = anchors.get(alpaca_symbol)
+                if anchor_px is None and price > 0:
+                    anchors[alpaca_symbol] = price
+                elif anchor_px and anchor_px > 0 and (change_pct is None or change_pct == 0.0):
+                    drift_pct = ((price - anchor_px) / anchor_px) * 100.0
+                    if abs(drift_pct) >= 0.01:
+                        change_pct = round(drift_pct, 4)
             if price is None or change_pct is None:
                 failure_reasons.append("missing_or_malformed_provider_price_or_change")
                 continue
@@ -8646,10 +8759,10 @@ class UnifiedMarketTrader:
                 )
                 if key in evidence
             }
-            symbols[normalized] = {
-                "symbol": normalized,
-                "raw_symbol": crypto_symbol,
-                "confidence": min(1.0, abs(change_pct) / 5.0),
+            symbols[norm_upper] = {
+                "symbol": norm_upper,
+                "raw_symbol": alpaca_symbol,
+                "confidence": min(1.0, abs(change_pct) / (2.5 if is_equity_probe else 5.0)),
                 "side": "BUY" if change_pct >= 0 else "SELL",
                 "price": price,
                 "change_pct": change_pct,
@@ -9006,11 +9119,14 @@ class UnifiedMarketTrader:
         return diagnostic
 
     def _alpaca_tradable_symbols(self) -> Dict[str, str]:
-        return {
+        tradables = {
             f"{base}USD": f"{base}/USD"
             for base in sorted(ALPACA_SPOT_CRYPTO_BASES)
             if base not in {"USDC", "USDT"}
         }
+        for eq_sym in sorted(ALPACA_SPOT_US_EQUITIES):
+            tradables[eq_sym] = eq_sym
+        return tradables
 
     def _binance_tradable_symbols(self) -> Dict[str, str]:
         return {
@@ -9104,11 +9220,12 @@ class UnifiedMarketTrader:
         )
         binance_diag = getattr(self, "_binance_diag", {}) or {}
         alpaca_crypto_inactive = str(getattr(self, "_alpaca_crypto_status", "") or "").upper() == "INACTIVE"
-        alpaca_ok = (
+        alpaca_client_ok = (
             self.alpaca is not None
             and not bool(getattr(self.alpaca, "init_error", "") or self.alpaca_error)
-            and not alpaca_crypto_inactive
         )
+        alpaca_us_eq_hours = self._is_alpaca_us_equity_hours_now()
+        alpaca_open_longs = self._alpaca_open_long_symbols() if alpaca_client_ok else set()
         binance_uk_restricted = bool(
             binance_diag.get("uk_mode", getattr(self.binance, "uk_mode", False) if self.binance is not None else False)
         )
@@ -9234,19 +9351,31 @@ class UnifiedMarketTrader:
                     )
                 )
             if normalized in alpaca_tradables:
+                alpaca_sym = alpaca_tradables.get(normalized, normalized)
+                is_alpaca_crypto = self._is_alpaca_crypto_symbol(alpaca_sym)
+                if not alpaca_client_ok:
+                    alpaca_route_ready = False
+                    alpaca_route_blockers = [self.alpaca_error or "alpaca_not_ready"]
+                elif is_alpaca_crypto:
+                    alpaca_route_ready = not alpaca_crypto_inactive
+                    alpaca_route_blockers = [] if alpaca_route_ready else ["alpaca_account_crypto_inactive_uk_equities_only"]
+                else:
+                    if not alpaca_us_eq_hours:
+                        alpaca_route_ready = False
+                        alpaca_route_blockers = ["alpaca_us_equities_market_closed"]
+                    elif route_side == "SELL" and alpaca_sym not in alpaca_open_longs:
+                        alpaca_route_ready = False
+                        alpaca_route_blockers = ["alpaca_spot_no_long_inventory_to_sell"]
+                    else:
+                        alpaca_route_ready = True
+                        alpaca_route_blockers = []
                 execution_routes.append(
                     route(
                         "alpaca",
                         "spot",
-                        alpaca_tradables.get(normalized, normalized),
-                        alpaca_ok,
-                        []
-                        if alpaca_ok
-                        else (
-                            ["alpaca_account_crypto_inactive_uk_equities_only"]
-                            if alpaca_crypto_inactive
-                            else [self.alpaca_error or "alpaca_not_ready"]
-                        ),
+                        alpaca_sym,
+                        alpaca_route_ready,
+                        alpaca_route_blockers,
                         side=route_side,
                     )
                 )

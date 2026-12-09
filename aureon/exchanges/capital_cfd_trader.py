@@ -385,6 +385,11 @@ CAPITAL_MAX_MARGIN_UTILIZATION_PCT = _env_float("CAPITAL_MAX_MARGIN_UTILIZATION_
 CAPITAL_MAX_GROSS_NOTIONAL_TO_EQUITY = _env_float("CAPITAL_MAX_GROSS_NOTIONAL_TO_EQUITY", 1.25)
 CAPITAL_MAX_SINGLE_SYMBOL_EXPOSURE_PCT = _env_float("CAPITAL_MAX_SINGLE_SYMBOL_EXPOSURE_PCT", 0.20)
 CAPITAL_MAX_DIRECTIONAL_EXPOSURE_PCT = _env_float("CAPITAL_MAX_DIRECTIONAL_EXPOSURE_PCT", 0.40)
+CAPITAL_MICRO_EQUITY_MIN_LOT_RELIEF = _env_bool("CAPITAL_MICRO_EQUITY_MIN_LOT_RELIEF", True)
+CAPITAL_MICRO_EQUITY_THRESHOLD_GBP = _env_float("CAPITAL_MICRO_EQUITY_THRESHOLD_GBP", 50.0)
+CAPITAL_TIMELINE_ORACLE_CACHE_TTL_SECS = _env_float("CAPITAL_TIMELINE_ORACLE_CACHE_TTL_SECS", 45.0)
+CAPITAL_TIMELINE_MAX_COMPUTE_PER_SCAN = int(_env_float("CAPITAL_TIMELINE_MAX_COMPUTE_PER_SCAN", 1.0))
+CAPITAL_SHADOW_VALIDATED_MAX_AGE_SECS = _env_float("CAPITAL_SHADOW_VALIDATED_MAX_AGE_SECS", 600.0)
 CAPITAL_RATCHET_MIN_CONFIDENCE_DELTA = _env_float("CAPITAL_RATCHET_MIN_CONFIDENCE_DELTA", 0.02)
 CAPITAL_RATCHET_MIN_RISK_ADJUSTED_DELTA = _env_float("CAPITAL_RATCHET_MIN_RISK_ADJUSTED_DELTA", 0.02)
 CAPITAL_RATCHET_ETA_IMPROVEMENT_PCT = _env_float("CAPITAL_RATCHET_ETA_IMPROVEMENT_PCT", 0.05)
@@ -552,6 +557,7 @@ class CapitalCFDTrader:
     """
 
     SHADOW_MAX_AGE = _env_float("CAPITAL_SHADOW_MAX_AGE_SECS", 300.0)
+    SHADOW_VALIDATED_MAX_AGE = CAPITAL_SHADOW_VALIDATED_MAX_AGE_SECS
     SHADOW_MIN_VALIDATE = CAPITAL_SHADOW_MIN_VALIDATE_SECS
     SHADOW_MAX_ACTIVE = 4
 
@@ -661,6 +667,10 @@ class CapitalCFDTrader:
         self._probability_snapshot: Dict[str, Any] = {}
         self._probability_snapshot_at: float = 0.0
         self._self_confidence_snapshot: Dict[str, Any] = {}
+        self._timeline_oracle_cache: Dict[str, Tuple[float, float, Dict[str, Any]]] = {}
+        self._timeline_computes_this_scan: int = 0
+        self._shadow_persistence_enabled: bool = True
+        self._load_persisted_shadows()
         self._harmonic_wiring_audit: Dict[str, Any] = self._build_harmonic_wiring_audit()
         self._harmonic_wiring_audit_at: float = time.time()
         self._last_slot_fill_attempt: Dict[str, float] = {"BUY": 0.0, "SELL": 0.0}
@@ -3195,15 +3205,38 @@ class CapitalCFDTrader:
                 blockers.append("no_loss_hold_survival_threat_freeze_new_entries")
             elif stress_after >= existing_stress_loss:
                 blockers.append("hedge_does_not_improve_stress_survival")
+        effective_gross_limit = max(0.0, CAPITAL_MAX_GROSS_NOTIONAL_TO_EQUITY)
+        effective_single_symbol_limit = max(0.0, CAPITAL_MAX_SINGLE_SYMBOL_EXPOSURE_PCT)
+        effective_directional_limit = max(0.0, CAPITAL_MAX_DIRECTIONAL_EXPOSURE_PCT)
+        micro_min_lot_relief_active = False
+        if (
+            CAPITAL_MICRO_EQUITY_MIN_LOT_RELIEF
+            and book_ready
+            and equity is not None
+            and 0.0 < equity < CAPITAL_MICRO_EQUITY_THRESHOLD_GBP
+            and 0.0 < cand_margin_pct <= 5.5
+            and cand_margin > 0.0
+            and (cand_margin / equity) <= 0.18
+            and free_after_margin is not None
+            and reserve_required is not None
+            and free_after_margin >= reserve_required
+            and stress_buffer_after is not None
+            and stress_buffer_after >= 5.0
+        ):
+            micro_min_lot_relief_active = True
+            effective_single_symbol_limit = max(effective_single_symbol_limit, 5.40)
+            effective_directional_limit = max(effective_directional_limit, 5.50)
+            effective_gross_limit = max(effective_gross_limit, 5.60)
+
         if book_ready and cand_symbol and free_after_margin < reserve_required:
             blockers.append("reserve_buffer_would_be_breached")
         if book_ready and cand_symbol and margin_util_after > max(0.0, CAPITAL_MAX_MARGIN_UTILIZATION_PCT):
             blockers.append("margin_utilization_limit")
-        if book_ready and cand_symbol and gross_leverage_after > max(0.0, CAPITAL_MAX_GROSS_NOTIONAL_TO_EQUITY):
+        if book_ready and cand_symbol and gross_leverage_after > effective_gross_limit:
             blockers.append("gross_notional_leverage_limit")
-        if book_ready and cand_symbol and single_symbol_pct > max(0.0, CAPITAL_MAX_SINGLE_SYMBOL_EXPOSURE_PCT):
+        if book_ready and cand_symbol and single_symbol_pct > effective_single_symbol_limit:
             blockers.append("single_symbol_concentration_limit")
-        if book_ready and cand_symbol and directional_pct > max(0.0, CAPITAL_MAX_DIRECTIONAL_EXPOSURE_PCT):
+        if book_ready and cand_symbol and directional_pct > effective_directional_limit:
             blockers.append("directional_exposure_limit")
         if book_ready and cand_symbol and stress_buffer_after < 0:
             blockers.append("stress_buffer_negative_after_trade")
@@ -3248,9 +3281,10 @@ class CapitalCFDTrader:
                 "reserve_pct": CAPITAL_FREE_CASH_RESERVE_PCT,
                 "min_survival_buffer_gbp": CAPITAL_MIN_SURVIVAL_BUFFER_GBP,
                 "max_margin_utilization_pct": CAPITAL_MAX_MARGIN_UTILIZATION_PCT,
-                "max_gross_notional_to_equity": CAPITAL_MAX_GROSS_NOTIONAL_TO_EQUITY,
-                "max_single_symbol_exposure_pct": CAPITAL_MAX_SINGLE_SYMBOL_EXPOSURE_PCT,
-                "max_directional_exposure_pct": CAPITAL_MAX_DIRECTIONAL_EXPOSURE_PCT,
+                "max_gross_notional_to_equity": effective_gross_limit,
+                "max_single_symbol_exposure_pct": effective_single_symbol_limit,
+                "max_directional_exposure_pct": effective_directional_limit,
+                "micro_min_lot_relief_active": micro_min_lot_relief_active,
             },
             "generated_at": datetime.now().isoformat(),
         }
@@ -4838,6 +4872,36 @@ class CapitalCFDTrader:
         result = {"bonus": 0.0, "action": "hold", "confidence": 0.0, "reason": ""}
         if self.timeline_oracle is None:
             return result
+        cache_map = getattr(self, "_timeline_oracle_cache", None)
+        if not isinstance(cache_map, dict):
+            cache_map = {}
+            self._timeline_oracle_cache = cache_map
+        cache_key = f"{str(symbol).upper()}|{str(side).upper()}"
+        now_ts = time.time()
+        cached_entry = cache_map.get(cache_key)
+        if cached_entry is not None:
+            cached_at, cached_price, cached_result = cached_entry
+            price_drift = abs(price - cached_price) / max(cached_price, 1e-9) if (price > 0 and cached_price > 0) else 0.0
+            if (now_ts - cached_at) <= CAPITAL_TIMELINE_ORACLE_CACHE_TTL_SECS and price_drift <= 0.0018:
+                result = dict(cached_result)
+                self._timeline_snapshot = {"symbol": symbol, "side": str(side).upper(), **result}
+                return result
+        computes_used = int(getattr(self, "_timeline_computes_this_scan", 0) or 0)
+        if computes_used >= max(1, CAPITAL_TIMELINE_MAX_COMPUTE_PER_SCAN):
+            expected = "buy" if str(side).upper() == "BUY" else "sell"
+            aligned_mom = (expected == "buy" and change_pct > 0.05) or (expected == "sell" and change_pct < -0.05)
+            fast_action = expected if aligned_mom else "hold"
+            fast_conf = min(0.72, 0.50 + min(0.22, abs(change_pct) * 0.08))
+            fast_bonus = (fast_conf - 0.5) * 2.0 + (0.25 if aligned_mom else 0.0)
+            result.update({
+                "bonus": max(-1.5, min(2.0, fast_bonus)),
+                "action": fast_action,
+                "confidence": fast_conf,
+                "reason": "fast_wave_projection_budgeted",
+            })
+            self._timeline_snapshot = {"symbol": symbol, "side": str(side).upper(), **result}
+            return result
+        self._timeline_computes_this_scan = computes_used + 1
         try:
             action, confidence, reason = self.timeline_oracle.get_approved_action(
                 symbol=symbol,
@@ -4859,6 +4923,7 @@ class CapitalCFDTrader:
                 "confidence": confidence,
                 "reason": str(reason or ""),
             })
+            cache_map[cache_key] = (now_ts, float(price or 0.0), dict(result))
         except Exception as e:
             result["error"] = str(e)
         self._timeline_snapshot = {"symbol": symbol, "side": str(side).upper(), **result}
@@ -5089,6 +5154,7 @@ class CapitalCFDTrader:
         """Apply higher-level signal systems from the main margin trader to Capital candidates."""
         if CAPITAL_SKIP_INTEL_OVERLAYS:
             return
+        self._timeline_computes_this_scan = 0
         for item in scored:
             base_score = float(item.get("score", 0.0) or 0.0)
             if base_score <= 0:
@@ -5236,7 +5302,16 @@ class CapitalCFDTrader:
         if wanted not in {"BUY", "SELL"}:
             return ranked
         counts = self._direction_counts()
-        for candidate in list(getattr(self, "_latest_candidate_snapshot", []) or []):
+        candidates = list(getattr(self, "_latest_candidate_snapshot", []) or [])
+        candidates.sort(
+            key=lambda c: (
+                1 if "consensus=4/4" in str(c.get("orchestrator_reason") or "") else 0,
+                float(c.get("shadow_utility_score", 0.0) or 0.0),
+                float(c.get("score", 0.0) or 0.0),
+            ),
+            reverse=True,
+        )
+        for candidate in candidates:
             symbol = str(candidate.get("symbol") or "").upper()
             candidate_direction = str(candidate.get("direction") or "BUY").upper()
             cfg = CAPITAL_UNIVERSE.get(symbol)
@@ -5247,7 +5322,10 @@ class CapitalCFDTrader:
                 continue
             if not self._can_open_candidate(symbol, wanted, counts):
                 continue
-            ranked.append((symbol, {**dict(cfg), "direction": wanted}, ticker))
+            slot_cfg = {**dict(cfg), "direction": wanted}
+            if float(candidate.get("queen_sizing", 0.0) or 0.0) > 0:
+                slot_cfg["queen_sizing"] = float(candidate["queen_sizing"])
+            ranked.append((symbol, slot_cfg, ticker))
         return ranked
 
     def _build_lane_snapshot(self) -> Dict[str, Any]:
@@ -6002,6 +6080,42 @@ class CapitalCFDTrader:
                     break
         return opened_any
 
+    def _shadow_candidate_risk_viable(
+        self,
+        symbol: str,
+        direction: str,
+        cfg: dict,
+        ticker: dict,
+        preflight: Dict[str, Any],
+    ) -> Tuple[bool, str, dict]:
+        """Screen out contracts that cannot fit CapitalRiskEnvelope even after _risk_sized_candidate downsizing."""
+        req_size = float(preflight.get("requested_size") or cfg.get("size", 0.0) or 0.0)
+        price = float(preflight.get("price") or ticker.get("price") or 0.0)
+        if req_size <= 0 or price <= 0:
+            return True, "", dict(cfg)
+        sized_cfg, _sized_qty, _sized_pf, envelope = self._risk_sized_candidate(
+            symbol,
+            direction,
+            dict(cfg),
+            ticker,
+            preflight,
+            req_size,
+        )
+        structural_blockers = [
+            b for b in (envelope.get("blockers") or [])
+            if b in {
+                "single_symbol_concentration_limit",
+                "directional_exposure_limit",
+                "gross_notional_leverage_limit",
+                "margin_utilization_limit",
+                "reserve_buffer_would_be_breached",
+                "stress_buffer_negative_after_trade",
+            }
+        ]
+        if structural_blockers:
+            return False, ",".join(structural_blockers), dict(cfg)
+        return True, "", sized_cfg
+
     def _queue_background_shadows(self) -> int:
         if len(self.shadow_trades) >= self.SHADOW_MAX_ACTIVE:
             return 0
@@ -6015,7 +6129,11 @@ class CapitalCFDTrader:
             preflight = self._capital_preflight(sym, float(cfg.get("size", 0.0) or 0.0), ticker, cfg)
             if not self._preflight_allows_shadow(preflight):
                 continue
-            if self._create_shadow(sym, dict(cfg), ticker) is not None:
+            viable, risk_reason, sized_cfg = self._shadow_candidate_risk_viable(sym, direction, cfg, ticker, preflight)
+            if not viable:
+                self._record_rejection(sym, direction, risk_reason)
+                continue
+            if self._create_shadow(sym, dict(sized_cfg), ticker) is not None:
                 queued += 1
         return queued
 
@@ -6143,6 +6261,93 @@ class CapitalCFDTrader:
                 return True
         return False
 
+    def _shadow_state_path(self) -> Path:
+        return Path(CAPITAL_EXECUTION_JOURNAL_PATH).parent / "capital_shadow_state.json"
+
+    def _save_persisted_shadows(self) -> None:
+        if not bool(getattr(self, "_shadow_persistence_enabled", False)):
+            return
+        try:
+            path = self._shadow_state_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            rows = []
+            for s in list(getattr(self, "shadow_trades", []) or []):
+                rows.append({
+                    "symbol": s.symbol,
+                    "direction": s.direction,
+                    "asset_class": s.asset_class,
+                    "size": s.size,
+                    "entry_price": s.entry_price,
+                    "target_move_pct": s.target_move_pct,
+                    "score": s.score,
+                    "created_at": s.created_at,
+                    "current_price": s.current_price,
+                    "current_move_pct": s.current_move_pct,
+                    "peak_move_pct": s.peak_move_pct,
+                    "validated": s.validated,
+                    "validation_time": s.validation_time,
+                    "expected_net_profit": s.expected_net_profit,
+                    "eta_to_target": s.eta_to_target,
+                    "shadow_utility_score": s.shadow_utility_score,
+                    "deadman_ready": s.deadman_ready,
+                })
+            payload = {"schema_version": 1, "saved_at": time.time(), "shadows": rows}
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+    def _load_persisted_shadows(self) -> None:
+        if not bool(getattr(self, "_shadow_persistence_enabled", False)):
+            return
+        try:
+            path = self._shadow_state_path()
+            if not path.exists():
+                return
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            rows = payload.get("shadows", []) if isinstance(payload, dict) else []
+            now_ts = time.time()
+            restored: List[CFDShadowTrade] = []
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                sym = str(r.get("symbol") or "").upper()
+                if not sym or sym not in CAPITAL_UNIVERSE:
+                    continue
+                created_at = float(r.get("created_at", 0.0) or 0.0)
+                validated = bool(r.get("validated", False))
+                val_time = float(r.get("validation_time", 0.0) or 0.0)
+                if validated:
+                    if val_time <= 0 or (now_ts - val_time) > self.SHADOW_VALIDATED_MAX_AGE:
+                        continue
+                else:
+                    if created_at <= 0 or (now_ts - created_at) > self.SHADOW_MAX_AGE:
+                        continue
+                restored.append(CFDShadowTrade(
+                    symbol=sym,
+                    direction=str(r.get("direction") or "BUY").upper(),
+                    asset_class=str(r.get("asset_class") or "unknown"),
+                    size=float(r.get("size", 0.0) or 0.0),
+                    entry_price=float(r.get("entry_price", 0.0) or 0.0),
+                    target_move_pct=float(r.get("target_move_pct", 0.05) or 0.05),
+                    score=float(r.get("score", 0.0) or 0.0),
+                    created_at=created_at,
+                    current_price=float(r.get("current_price", 0.0) or 0.0),
+                    current_move_pct=float(r.get("current_move_pct", 0.0) or 0.0),
+                    peak_move_pct=float(r.get("peak_move_pct", 0.0) or 0.0),
+                    validated=validated,
+                    validation_time=val_time,
+                    expected_net_profit=float(r.get("expected_net_profit", 0.0) or 0.0),
+                    eta_to_target=float(r.get("eta_to_target", 0.0) or 0.0),
+                    shadow_utility_score=float(r.get("shadow_utility_score", 0.0) or 0.0),
+                    deadman_ready=bool(r.get("deadman_ready", True)),
+                ))
+            if restored:
+                self.shadow_trades = restored[: self.SHADOW_MAX_ACTIVE]
+        except Exception:
+            pass
+
     def _create_shadow(self, symbol: str, cfg: dict, ticker: dict) -> Optional[CFDShadowTrade]:
         if len(self.shadow_trades) >= self.SHADOW_MAX_ACTIVE:
             return None
@@ -6157,8 +6362,6 @@ class CapitalCFDTrader:
         bid_px = float(ticker.get("bid") or price)
         ask_px = float(ticker.get("ask") or price)
         spread_pct = max(0.0, (ask_px - bid_px) / max(price, 1e-9) * 100.0) if ask_px >= bid_px > 0 else 0.03
-        penny_move_pct = self._required_tp_pct_for_profit(price, max(size, 0.01)) + spread_pct + 0.02
-        target_move_pct = min(full_tp_pct, max(0.05, min(0.18, penny_move_pct)))
         score = 0.0
         source_candidate: Dict[str, Any] = {}
         for candidate in self._latest_candidate_snapshot:
@@ -6169,6 +6372,13 @@ class CapitalCFDTrader:
                 source_candidate = dict(candidate)
                 score = float(candidate.get("score", 0.0) or 0.0)
                 break
+        high_consensus = (
+            "consensus=4/4" in str(source_candidate.get("orchestrator_reason") or "")
+            or score >= 8.0
+        )
+        min_move_floor = max(0.025, spread_pct * 1.35 + 0.005) if high_consensus else 0.05
+        penny_move_pct = self._required_tp_pct_for_profit(price, max(size, 0.01)) + spread_pct + (0.01 if high_consensus else 0.02)
+        target_move_pct = min(full_tp_pct, max(min_move_floor, min(0.18, penny_move_pct)))
         revenue_profile = dict(source_candidate.get("shadow_revenue_priority", {}) or {})
         if not revenue_profile and source_candidate:
             revenue_profile = self._shadow_revenue_profile(source_candidate)
@@ -6192,6 +6402,7 @@ class CapitalCFDTrader:
             },
         )
         self.shadow_trades.append(shadow)
+        self._save_persisted_shadows()
         self._append_promotion_event(
             "shadow_opened",
             {
@@ -6222,16 +6433,33 @@ class CapitalCFDTrader:
 
     def _update_shadows(self) -> None:
         survivors: List[CFDShadowTrade] = []
+        now_ts = time.time()
+        changed = False
         for shadow in self.shadow_trades:
+            was_validated = shadow.validated
             ticker = self._get_price(shadow.symbol)
             price = float((ticker or {}).get("price") or (ticker or {}).get("bid") or (ticker or {}).get("ask") or 0.0)
             if price > 0:
                 shadow.update(price)
+            if shadow.validated != was_validated:
+                changed = True
             if shadow.validated:
+                val_age = (now_ts - float(shadow.validation_time or shadow.created_at or now_ts))
+                if val_age > getattr(self, "SHADOW_VALIDATED_MAX_AGE", CAPITAL_SHADOW_VALIDATED_MAX_AGE_SECS):
+                    self._shadow_failed_count += 1
+                    changed = True
+                    logger.info(
+                        "CAPITAL VALIDATED SHADOW EXPIRED UNPROMOTED: %s %s val_age=%.0fs",
+                        shadow.symbol,
+                        shadow.direction,
+                        val_age,
+                    )
+                    continue
                 survivors.append(shadow)
                 continue
             if shadow.age_secs > self.SHADOW_MAX_AGE:
                 self._shadow_failed_count += 1
+                changed = True
                 logger.info(
                     "CAPITAL SHADOW EXPIRED: %s %s moved=%+.4f%% need=%.4f%% age=%.0fs",
                     shadow.symbol,
@@ -6243,6 +6471,8 @@ class CapitalCFDTrader:
                 continue
             survivors.append(shadow)
         self.shadow_trades = survivors
+        if changed:
+            self._save_persisted_shadows()
 
     def _promote_shadow(self, shadow: CFDShadowTrade) -> Optional[CFDPosition]:
         ticker = self._get_price(shadow.symbol)
@@ -6350,10 +6580,25 @@ class CapitalCFDTrader:
         )
         if not prepared.get("ok"):
             prepared_preflight = prepared.get("preflight") if isinstance(prepared.get("preflight"), dict) else {}
+            block_reason = str(prepared.get("reason") or prepared_preflight.get("reason") or "risk_or_waveform_failed")
             if not bool(prepared_preflight.get("ok", True)):
                 self._latest_order_error = f"{symbol} preflight failed: {prepared.get('reason') or prepared_preflight.get('reason') or 'preflight_failed'}"
             else:
                 self._latest_order_error = f"{symbol} live candidate blocked: {prepared.get('reason') or 'risk_or_waveform_failed'}"
+            if any(
+                tok in block_reason
+                for tok in (
+                    "single_symbol_concentration_limit",
+                    "directional_exposure_limit",
+                    "gross_notional_leverage_limit",
+                    "margin_utilization_limit",
+                    "reserve_buffer_would_be_breached",
+                    "stress_buffer_negative_after_trade",
+                    "below Capital minimum",
+                    "market not tradeable",
+                )
+            ):
+                self._record_rejection(symbol, direction, block_reason)
             self._write_exchange_trace({
                 "symbol": symbol,
                 "direction": direction,
@@ -7192,9 +7437,35 @@ class CapitalCFDTrader:
             if promoted is not None:
                 promoted_this_tick = True
                 self.shadow_trades.remove(shadow)
+                self._save_persisted_shadows()
                 break
-            if self._cooldown_info(shadow.symbol, str(shadow.direction or "").upper()) is not None:
+            err_lower = str(getattr(self, "_latest_order_error", "") or "").lower()
+            evict_unsizeable = (
+                self._cooldown_info(shadow.symbol, str(shadow.direction or "").upper()) is not None
+                or (
+                    shadow.symbol.lower() in err_lower
+                    and any(
+                        tok in err_lower
+                        for tok in (
+                            "single_symbol_concentration_limit",
+                            "directional_exposure_limit",
+                            "gross_notional_leverage_limit",
+                            "margin_utilization_limit",
+                            "reserve_buffer_would_be_breached",
+                            "preflight failed",
+                        )
+                    )
+                )
+            )
+            if evict_unsizeable and shadow in self.shadow_trades:
+                logger.info(
+                    "CAPITAL SHADOW EVICTED UNSIZEABLE HEAD-OF-LINE BLOCKER: %s %s (%s)",
+                    shadow.symbol,
+                    shadow.direction,
+                    self._latest_order_error,
+                )
                 self.shadow_trades.remove(shadow)
+                self._save_persisted_shadows()
         shadow_elapsed = time.time() - stage_started
 
         should_scan = (now - self._last_scan >= CFD_CONFIG["scan_interval_secs"]) or bool(closed_this_tick)
@@ -7204,11 +7475,12 @@ class CapitalCFDTrader:
 
             self._quad_gate()  # refresh modifier (always proceeds)
             self._find_best_opportunity()
-            self._queue_background_shadows()
             if len(self.positions) < int(CFD_CONFIG["max_positions"]) and not promoted_this_tick:
                 slot_filled_this_tick = self._fill_live_monitoring_slots(now)
                 if slot_filled_this_tick:
                     promoted_this_tick = True
+            self._queue_background_shadows()
+            if len(self.positions) < int(CFD_CONFIG["max_positions"]) and not promoted_this_tick:
                 opened_directions = {str(pos.direction or "").upper() for pos in self.positions}
                 for sym, cfg, ticker in self._ranked_opportunities():
                     direction = str(cfg.get("direction", "BUY") or "BUY").upper()
