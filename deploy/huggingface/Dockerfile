@@ -24,10 +24,9 @@ RUN apt-get update \
 
 RUN useradd --create-home --uid 10001 aureon
 WORKDIR /app/aureon-os
-COPY --chown=aureon:aureon . /app/aureon-os
-COPY --from=frontend-build --chown=aureon:aureon /build/frontend/dist /app/aureon-os/frontend/dist
 
-# CPU wheel index avoids 15+ GB CUDA layers on cpu-basic while retaining Torch for HNC/analytics.
+# Install Python dependencies before full source COPY so Space code updates cache pip layers.
+COPY --chown=aureon:aureon requirements-linux.txt /app/aureon-os/requirements-linux.txt
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
  && python -m pip install --no-cache-dir \
       --index-url https://download.pytorch.org/whl/cpu \
@@ -39,6 +38,9 @@ RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
       tokenizers==0.22.2 \
       huggingface_hub==0.36.2 \
       httpx jsonschema waitress
+
+COPY --chown=aureon:aureon . /app/aureon-os
+COPY --from=frontend-build --chown=aureon:aureon /build/frontend/dist /app/aureon-os/frontend/dist
 
 RUN test -x /usr/local/bin/python \
  && /usr/local/bin/python -c "import sys; print('python', sys.version.split()[0])"

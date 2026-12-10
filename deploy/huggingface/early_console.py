@@ -197,6 +197,7 @@ h1 { margin: 2px 0 0; font-size: clamp(20px, 2.6vw, 28px); letter-spacing: -.01e
 @media (max-width: 520px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 .panel {
   background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .panel h2 { margin: 0; font-size: 15px; letter-spacing: .01em; }
@@ -642,7 +643,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header(
+            "Content-Security-Policy",
+            "frame-ancestors 'self' https://huggingface.co https://*.huggingface.co https://*.hf.space",
+        )
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()

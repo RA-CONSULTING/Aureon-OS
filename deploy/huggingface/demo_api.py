@@ -876,7 +876,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-            "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "connect-src 'self'; base-uri 'none'; form-action 'self'; "
+            "frame-ancestors 'self' https://huggingface.co https://*.huggingface.co https://*.hf.space",
         )
         for name, value in response.headers.items():
             self.send_header(name, value)

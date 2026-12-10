@@ -131,8 +131,18 @@ def test_early_console_serves_readonly_dashboard_and_blocks_mutations(
         r = conn.getresponse()
         html = r.read().decode("utf-8")
         assert r.status == 200
+        assert r.getheader("X-Frame-Options") is None
+        csp = r.getheader("Content-Security-Policy") or ""
+        assert "https://huggingface.co" in csp
         assert "/api/live/telemetry" in html
         assert "innerHTML" not in html
+
+        nginx_txt = (Path(__file__).resolve().parents[1] / "deploy" / "huggingface" / "nginx.conf").read_text(encoding="utf-8")
+        demo_txt = (Path(__file__).resolve().parents[1] / "deploy" / "huggingface" / "demo_api.py").read_text(encoding="utf-8")
+        assert 'add_header X-Frame-Options' not in nginx_txt
+        assert "proxy_hide_header X-Frame-Options;" in nginx_txt
+        assert "https://huggingface.co" in nginx_txt
+        assert "frame-ancestors 'self' https://huggingface.co" in demo_txt
 
         for method in ("POST", "PUT", "PATCH", "DELETE"):
             conn.request(method, "/api/live/telemetry", body=b"{}")
