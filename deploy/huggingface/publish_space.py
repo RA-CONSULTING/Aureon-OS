@@ -30,10 +30,35 @@ COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 
 ROOT_FILES = frozenset({
     ".env.example",
+    "AUREON_OPERATING_CORE.md",
+    "CAPABILITIES.md",
+    "EVALUATE.md",
+    "LAUNCHER_INVENTORY.md",
     "LICENSE",
     "README.md",
+    "SYSTEM_OVERVIEW.md",
+    "aureonCognitiveCouncilEngine.ts",
+    "aureonNativeIntelligence.ts",
+    "btcHydroScannerEngine.ts",
+    "geminiRiskService.ts",
+    "grandUnifiedNexusEngine.ts",
+    "hncGearTrainEngine.ts",
+    "index.html",
+    "metacognitionEngine.ts",
+    "networkIntegrityEngine.ts",
+    "neuralCognitiveEngine.ts",
+    "organismEngine.ts",
+    "package-lock.json",
+    "package.json",
+    "planetaryRadarEngine.ts",
     "pyproject.toml",
     "requirements-linux.txt",
+    "server.ts",
+    "siliconEegEngine.ts",
+    "siliconGenomeEngine.ts",
+    "thermoFluidNexusEngine.ts",
+    "tsconfig.json",
+    "vite.config.ts",
 })
 ALLOWED_ROOTS = (
     "aureon/",
@@ -41,9 +66,11 @@ ALLOWED_ROOTS = (
     "aureon_radar/",
     "deploy/huggingface/",
     "deploy/selfhost/",
+    "docs/architecture/",
     "frontend/",
     "huggingface/hnc-field/",
     "huggingface/organism-replay/",
+    "src/",
     "supabase/migrations/",
 )
 ALLOWED_FILES = frozenset({"training/aureon_chat_server.py"})
@@ -144,10 +171,17 @@ REQUIRED_PATHS = frozenset({
     "frontend/package.json",
     "huggingface/hnc-field/replay/brain.json",
     "huggingface/organism-replay/replay/organism.json",
+    "index.html",
+    "organismEngine.ts",
+    "package-lock.json",
+    "package.json",
     "pyproject.toml",
     "requirements-linux.txt",
+    "server.ts",
     "supabase/migrations/20260811210525_lock_down_legacy_public_tables.sql",
     "training/aureon_chat_server.py",
+    "tsconfig.json",
+    "vite.config.ts",
 })
 
 
@@ -381,6 +415,8 @@ def stage_space(
     missing = sorted(REQUIRED_PATHS - paths)
     if not any(path.startswith("frontend/src/") for path in paths):
         missing.append("frontend/src/ (at least one source file)")
+    if not any(path.startswith("src/") for path in paths):
+        missing.append("src/ (at least one frontier root UI source file)")
     if missing:
         raise PublishError(f"Space source is incomplete: {json.dumps(missing)}")
     if any(PurePosixPath(path).parts[:2] == ("frontend", "dist") for path in paths):

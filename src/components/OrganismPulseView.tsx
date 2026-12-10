@@ -6,7 +6,7 @@ interface OrganismPulseViewProps {
   busy: boolean;
   onLaunch: (mode: 'full-paper' | 'guarded') => Promise<void>;
   onStop: () => Promise<void>;
-  onNavigate: (view: 'radar' | 'thermo' | 'mesh' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company') => void;
+  onNavigate: (view: 'radar' | 'thermo' | 'mesh' | 'neural' | 'goals' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company') => void;
 }
 
 const LAYER_META = [

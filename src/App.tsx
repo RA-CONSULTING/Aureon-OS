@@ -4,6 +4,7 @@ import {
   Brain,
   Building2,
   CandlestickChart,
+  Compass,
   Cpu,
   FolderKanban,
   GitBranch,
@@ -24,17 +25,19 @@ import { MasterLauncherView } from './components/MasterLauncherView';
 import { TradingOrcaView } from './components/TradingOrcaView';
 import { QueenMindView } from './components/QueenMindView';
 import { NeuralBrainwaveObservatoryView } from './components/NeuralBrainwaveObservatoryView';
+import { FrontierGoalsEmotionView } from './components/FrontierGoalsEmotionView';
 import { SystemHubView } from './components/SystemHubView';
 import { OperationsDocsView } from './components/OperationsDocsView';
 import { CompanyCredentialsView } from './components/CompanyCredentialsView';
 
-type ViewId = 'radar' | 'thermo' | 'mesh' | 'neural' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company';
+type ViewId = 'radar' | 'thermo' | 'mesh' | 'neural' | 'goals' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company';
 
 const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity }> = [
   { id: 'radar', label: 'Global Energy Radar', icon: Radar },
   { id: 'thermo', label: 'Thermo-Fluid Observatory', icon: Waves },
   { id: 'mesh', label: 'Grand Unified Mesh', icon: Cpu },
   { id: 'neural', label: 'Neural & Brainwaves', icon: GitBranch },
+  { id: 'goals', label: 'Emotional, Goals & Guide', icon: Compass },
   { id: 'pulse', label: 'Organism Pulse', icon: Activity },
   { id: 'launcher', label: 'Master Launcher', icon: Rocket },
   { id: 'trading', label: 'Trading & Orca', icon: CandlestickChart },
@@ -416,6 +419,12 @@ export default function App() {
                   snapshot={snapshot}
                   onToggleComponent={handleToggleComponent}
                   onSnapshotUpdate={setSnapshot}
+                />
+              )}
+              {view === 'goals' && (
+                <FrontierGoalsEmotionView
+                  snapshot={snapshot}
+                  onNavigate={setView}
                 />
               )}
               {view === 'pulse' && (

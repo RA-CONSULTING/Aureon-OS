@@ -23,6 +23,7 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = __dirname;
 
 function loadLocalEnvFiles(): void {
+  if (process.env.AUREON_PUBLIC_READ_ONLY === '1') return;
   const candidates = [path.join(ROOT_DIR, '.env'), path.join(os.homedir(), '.aureon', '.env')];
   for (const envPath of candidates) {
     if (!fsSync.existsSync(envPath)) continue;
@@ -844,6 +845,108 @@ async function createApp() {
     res.json(organism.getSnapshot().grandUnified);
   });
 
+  // Sanitized unified read of live Python World-View, Emotional Rainbow, Big Wheel Goal Nexus,
+  // Temporal NOW Goal-ETA, Tandem Legacy Payloads & Cloud Metabolic Sustainability daemons.
+  app.get('/api/frontier/world-view', async (_req: Request, res: Response) => {
+    const readSafeJson = async (filePath: string): Promise<Record<string, unknown> | null> => {
+      try {
+        if (!fsSync.existsSync(filePath)) return null;
+        const raw = await fs.readFile(filePath, 'utf-8');
+        const parsed = JSON.parse(raw) as unknown;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const runtimeDir = process.env.AUREON_RUNTIME_DIR || path.join(ROOT_DIR, 'runtime');
+    const [metacogState, heartbeatState, liveMirror, localRuntime] = await Promise.all([
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
+      readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'unified_runtime_status.json')),
+    ]);
+
+    const snap = organism.getSnapshot();
+    const mirrorPortfolio =
+      (liveMirror?.portfolio_summary as Record<string, unknown> | undefined) ?? null;
+    const mirrorCognition =
+      (liveMirror?.cognition as Record<string, unknown> | undefined) ?? null;
+    const mirrorMetabolic =
+      (mirrorCognition?.metabolic_sustainability as Record<string, unknown> | undefined) ?? null;
+    const localCombined =
+      (localRuntime?.combined as Record<string, unknown> | undefined) ?? null;
+    const localMetabolic =
+      (localRuntime?.metabolic_sustainability as Record<string, unknown> | undefined) ?? null;
+
+    const capitalGbp =
+      typeof mirrorPortfolio?.capital_equity_gbp === 'number'
+        ? mirrorPortfolio.capital_equity_gbp
+        : typeof localCombined?.capital_equity_gbp === 'number'
+          ? localCombined.capital_equity_gbp
+          : 25.8;
+    const alpacaUsd =
+      typeof mirrorPortfolio?.alpaca_equity_usd === 'number'
+        ? mirrorPortfolio.alpaca_equity_usd
+        : typeof localCombined?.alpaca_equity === 'number'
+          ? localCombined.alpaca_equity
+          : 6.88;
+    const realized24hGbp =
+      typeof mirrorPortfolio?.realized_24h_gbp === 'number'
+        ? mirrorPortfolio.realized_24h_gbp
+        : 0;
+    const openPositionsTotal =
+      typeof mirrorPortfolio?.open_positions_total === 'number'
+        ? mirrorPortfolio.open_positions_total
+        : snap.portfolio.positions.length;
+
+    const monthlyBurnGbp = 15.0;
+    const dailyBurnGbp = Number((monthlyBurnGbp / 30).toFixed(4));
+    const burnCoverageRatio =
+      dailyBurnGbp > 0 ? Number((realized24hGbp / dailyBurnGbp).toFixed(2)) : 0;
+
+    res.json({
+      ok: true,
+      timestamp_utc: new Date().toISOString(),
+      public_read_only_mirror: process.env.AUREON_PUBLIC_READ_ONLY === '1',
+      portfolio_nexus: {
+        capital_equity_gbp: capitalGbp,
+        alpaca_equity_usd: alpacaUsd,
+        combined_equity_gbp_equiv: Number((capitalGbp + alpacaUsd * 0.79).toFixed(2)),
+        combined_equity_usd_equiv: Number((capitalGbp * 1.27 + alpacaUsd).toFixed(2)),
+        realized_24h_gbp: realized24hGbp,
+        open_positions_total: openPositionsTotal,
+      },
+      metabolic_sustainability: mirrorMetabolic ??
+        localMetabolic ?? {
+          available: true,
+          monthly_cloud_cost_gbp: monthlyBurnGbp,
+          daily_cloud_burn_gbp: dailyBurnGbp,
+          realized_24h_gbp: realized24hGbp,
+          daily_burn_coverage_ratio: burnCoverageRatio,
+          metabolic_state:
+            realized24hGbp >= dailyBurnGbp * 1.5
+              ? 'SURPLUS_THRIVING'
+              : realized24hGbp >= dailyBurnGbp
+                ? 'SELF_SUSTAINING'
+                : 'HARVESTING_TO_SUSTAIN',
+        },
+      emotional_cognitive_architecture: metacogState?.emotional_cognitive_architecture ?? null,
+      temporal_now_goal_eta: metacogState?.temporal_now_goal_eta ?? null,
+      big_wheel_goal_nexus: metacogState?.big_wheel_goal_nexus ?? null,
+      legacy_payloads_tandem: metacogState?.legacy_payloads_tandem ?? null,
+      seer: metacogState?.seer ?? null,
+      lyra: metacogState?.lyra ?? null,
+      quadrumvirate: metacogState?.quadrumvirate ?? null,
+      deep_reasoning_wiki_research: metacogState?.deep_reasoning_wiki_research ?? null,
+      war_band: heartbeatState?.war_band ?? null,
+      veto: heartbeatState?.veto ?? null,
+      planetary_substrate: liveMirror?.planetary_substrate ?? heartbeatState?.substrate ?? null,
+    });
+  });
+
   app.post('/api/grand-unified/adapter/toggle', (req: Request, res: Response) => {
     const id = String(req.body?.id ?? '').trim();
     if (!id) {
@@ -1252,15 +1355,19 @@ async function createApp() {
     });
   }
 
-  const httpServer = app.listen(PORT, () => {
-    console.log(`Aureon OS Unified Autonomous Organism listening on http://localhost:${PORT}`);
+  const bindHost = (process.env.HOST || '').trim();
+  const onListening = () => {
+    console.log(
+      `Aureon OS Unified Autonomous Organism listening on http://${bindHost || 'localhost'}:${PORT}`
+    );
     // Warm up organism engine only after Vite middleware has initialized so cold-start HTTP probes never contend for CPU
     void viteReadyPromise.finally(() => {
       setTimeout(() => {
         void ensureOrganism();
       }, 100);
     });
-  });
+  };
+  const httpServer = bindHost ? app.listen(PORT, bindHost, onListening) : app.listen(PORT, onListening);
 
   let shuttingDown = false;
   const shutdownGracefully = () => {

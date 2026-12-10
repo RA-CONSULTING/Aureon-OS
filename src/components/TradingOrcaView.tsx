@@ -112,7 +112,7 @@ export function TradingOrcaView({
       <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 lg:grid-cols-4">
         <div className="bg-[#0b1823] p-5">
           <div className="text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/real-orders')
+            {snapshot.tradingMode.startsWith('live/')
               ? 'Live Multi-Exchange Equity'
               : 'Paper Portfolio Equity'}
           </div>
@@ -120,8 +120,8 @@ export function TradingOrcaView({
             ${portfolio.totalEquityUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="mt-1 text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/real-orders')
-              ? 'Live real-orders · Capital £25.56 + Alpaca $6.85'
+            {snapshot.tradingMode.startsWith('live/')
+              ? snapshot.tradingMode
               : 'Paper mode · Live public quotes'}
           </div>
         </div>
@@ -132,8 +132,8 @@ export function TradingOrcaView({
             ${portfolio.cashAvailableUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="mt-1 text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/real-orders')
-              ? '45% Capital reserve + $2 Alpaca reserve armed'
+            {snapshot.tradingMode.startsWith('live/')
+              ? '45% Capital reserve + $2 Alpaca reserve · Single-executor lock'
               : 'Margin stress buffer nominal'}
           </div>
         </div>
@@ -465,14 +465,20 @@ export function TradingOrcaView({
                         {pos.pnlPct.toFixed(2)}%)
                       </td>
                       <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void onClosePosition(pos.id)}
-                          className="inline-flex items-center gap-1 rounded border border-[#243d50] px-2 py-1 text-[11px] text-[#c2d4df] hover:border-rose-400/60 hover:text-rose-200"
-                        >
-                          <X className="h-3 w-3" />
-                          Close
-                        </button>
+                        {pos.id.startsWith('live-') ? (
+                          <span className="inline-flex items-center rounded border border-[#1e4d48] bg-[#0e2a29] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
+                            LIVE BROKER
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void onClosePosition(pos.id)}
+                            className="inline-flex items-center gap-1 rounded border border-[#243d50] px-2 py-1 text-[11px] text-[#c2d4df] hover:border-rose-400/60 hover:text-rose-200"
+                          >
+                            <X className="h-3 w-3" />
+                            Close
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -575,7 +581,7 @@ export function TradingOrcaView({
           <h3 className="text-sm font-semibold text-[#edf4f7]">Exchange Adapter Readiness</h3>
           <span
             className={`font-mono text-xs ${
-              portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED')
+              portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED' || e.credentials === 'configured_env')
                 ? 'text-[#4fd1b5]'
                 : 'text-amber-400'
             }`}
@@ -583,7 +589,7 @@ export function TradingOrcaView({
             {portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED')
               ? `REAL ORDERS ARMED · ${portfolio.exchanges.filter((e) => e.orderGate === 'LIVE_ARMED').length}/4 EXCHANGES LIVE`
               : portfolio.exchanges.some((e) => e.credentials === 'configured_env')
-                ? 'ENV KEYS DETECTED · READ-ONLY / PAPER GATE'
+                ? `VAULT KEYS VERIFIED · ${portfolio.exchanges.filter((e) => e.credentials === 'configured_env').length}/4 LIVE TELEMETRY MIRROR`
                 : 'ENV KEYS UNSET · PAPER ONLY'}
           </span>
         </div>

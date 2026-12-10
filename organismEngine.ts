@@ -216,6 +216,14 @@ export class AureonOrganismEngine {
   private lastKnownKrakenUsd = 0.09;
   private realizedPnlUsd = 0.0;
   private harvesterTreasuryUsd = 0.0;
+  private liveMirrorActive = false;
+  private liveMirrorEquityUsd: number | null = null;
+  private liveMirrorExchanges: Partial<
+    Record<
+      ExchangeStatus['exchange'],
+      { configured: boolean; connected: boolean; summary: string }
+    >
+  > = {};
   private lastPublicFetchMs = 0;
   private lastTradeProofFetchMs = 0;
   private lastGeoFetchMs = 0;
@@ -951,6 +959,16 @@ export class AureonOrganismEngine {
   }
 
   public stopAll() {
+    if (process.env.AUREON_PUBLIC_READ_ONLY === '1') {
+      this.pushEvent(
+        'validation.pass',
+        'organ/unity_supervisor',
+        'Public live telemetry mirror is read-only: global Stop Organism is locked so live monitoring stays active for all viewers',
+        'guarded'
+      );
+      this.broadcast();
+      return;
+    }
     this.organismActive = false;
     const nowIso = new Date().toISOString();
     this.components = this.components.map((c) => ({
@@ -969,6 +987,17 @@ export class AureonOrganismEngine {
     const comp = this.components.find((c) => c.name === name);
     if (!comp) return null;
     const nowIso = new Date().toISOString();
+
+    if (process.env.AUREON_PUBLIC_READ_ONLY === '1' && comp.status === 'running') {
+      this.pushEvent(
+        'validation.pass',
+        'organ/unity_supervisor',
+        `${comp.name} protected in public live mirror mode: organs stay active 24/7`,
+        'guarded'
+      );
+      this.broadcast();
+      return comp;
+    }
 
     if (comp.status === 'blocked') {
       // Allow operator to verify why it stays paper-gated
@@ -1202,6 +1231,16 @@ export class AureonOrganismEngine {
   }
 
   public closePaperPosition(id: string): boolean {
+    if (id.startsWith('live-')) {
+      this.pushEvent(
+        'validation.pass',
+        'organ/unity_supervisor',
+        `Position ${id} is a live mirrored broker position governed by primary local UnifiedMarketTrader (read-only on public mirror)`,
+        'guarded'
+      );
+      this.broadcast();
+      return false;
+    }
     const idx = this.positions.findIndex((p) => p.id === id);
     if (idx === -1) return false;
     const [closed] = this.positions.splice(idx, 1);
@@ -1242,6 +1281,7 @@ export class AureonOrganismEngine {
 
   private recomputePositions() {
     for (const pos of this.positions) {
+      if (pos.id.startsWith('live-')) continue;
       const ticker = this.tickers.find((t) => t.symbol === pos.symbol);
       if (!ticker) continue;
       pos.currentPrice = ticker.price;
@@ -1699,8 +1739,242 @@ export class AureonOrganismEngine {
   }
 
   private syncLiveRuntimeCapital(force = false): void {
+    if (!force && this.cycle % 5 !== 1) return;
+    const gbpToUsd = 1.27;
+
+    // 1. Check sanitized live telemetry mirror ($AUREON_RUNTIME_DIR/live_telemetry.json)
+    // written by isolated pre-unset live_telemetry_mirror.py on Hugging Face Space or local mirror.
+    const runtimeDir = process.env.AUREON_RUNTIME_DIR || path.join(process.cwd(), 'runtime');
+    const mirrorPath = path.join(runtimeDir, 'live_telemetry.json');
+    try {
+      if (fsSync.existsSync(mirrorPath)) {
+        const mirror = JSON.parse(fsSync.readFileSync(mirrorPath, 'utf8')) as {
+          portfolio_summary?: {
+            combined_equity_usd_equiv?: number;
+            capital_equity_gbp?: number;
+            alpaca_equity_usd?: number;
+            realized_24h_gbp?: number;
+          };
+          exchanges?: {
+            capital_cfd?: {
+              configured?: boolean;
+              connected?: boolean;
+              equity?: number;
+              available_margin?: number;
+              realized_24h_pnl?: number;
+              open_positions_count?: number;
+              open_positions?: Array<{
+                position_ref?: string;
+                epic?: string;
+                direction?: string;
+                size?: number;
+                entry_price?: number;
+                bid?: number | null;
+                offer?: number | null;
+                unrealized_pnl?: number;
+                currency?: string;
+                opened_at?: string;
+              }>;
+              watchlist_quotes?: Array<{
+                epic?: string;
+                mid?: number | null;
+                bid?: number | null;
+                offer?: number | null;
+                change_pct?: number;
+              }>;
+            };
+            alpaca_equities?: {
+              configured?: boolean;
+              connected?: boolean;
+              equity?: number;
+              cash?: number;
+              day_change_usd?: number;
+              open_positions_count?: number;
+              open_positions?: Array<{
+                symbol?: string;
+                side?: string;
+                qty?: number;
+                entry_price?: number;
+                current_price?: number;
+                unrealized_pnl?: number;
+                unrealized_pnl_pct?: number;
+              }>;
+            };
+            kraken_spot?: {
+              configured?: boolean;
+              connected?: boolean;
+              nonzero_assets_count?: number;
+            };
+            binance_spot?: {
+              configured?: boolean;
+              connected?: boolean;
+              nonzero_assets_count?: number;
+            };
+          };
+          planetary_substrate?: {
+            noaa_swpc?: { connected?: boolean; kp_index?: number; scale_label?: string; timestamp_utc?: string };
+            usgs_seismic?: { connected?: boolean; quakes_m45_24h_count?: number; peak_magnitude_24h?: number };
+          };
+        };
+
+        const cap = mirror.exchanges?.capital_cfd;
+        const alp = mirror.exchanges?.alpaca_equities;
+        const krk = mirror.exchanges?.kraken_spot;
+        const bin = mirror.exchanges?.binance_spot;
+
+        if (cap?.configured || alp?.configured || krk?.configured || bin?.configured) {
+          this.liveMirrorActive = true;
+          if (typeof cap?.equity === 'number' && Number.isFinite(cap.equity)) {
+            this.lastKnownCapitalGbp = cap.equity;
+          }
+          if (typeof alp?.equity === 'number' && Number.isFinite(alp.equity)) {
+            this.lastKnownAlpacaUsd = alp.equity;
+          }
+          const availCapUsd =
+            typeof cap?.available_margin === 'number' && Number.isFinite(cap.available_margin)
+              ? cap.available_margin * gbpToUsd
+              : this.lastKnownCapitalGbp * gbpToUsd;
+          const availAlpUsd =
+            typeof alp?.cash === 'number' && Number.isFinite(alp.cash)
+              ? alp.cash
+              : this.lastKnownAlpacaUsd;
+          this.cashAvailableUsd = Number((availCapUsd + availAlpUsd).toFixed(2));
+          this.liveMirrorEquityUsd = Number(
+            (this.lastKnownCapitalGbp * gbpToUsd + this.lastKnownAlpacaUsd + this.lastKnownKrakenUsd).toFixed(2)
+          );
+
+          const realizedGbp =
+            typeof cap?.realized_24h_pnl === 'number' && Number.isFinite(cap.realized_24h_pnl)
+              ? cap.realized_24h_pnl
+              : 0;
+          const alpDayUsd =
+            typeof alp?.day_change_usd === 'number' && Number.isFinite(alp.day_change_usd)
+              ? alp.day_change_usd
+              : 0;
+          this.realizedPnlUsd = Number((realizedGbp * gbpToUsd + alpDayUsd).toFixed(2));
+          this.harvesterTreasuryUsd = Number(Math.max(0, this.realizedPnlUsd * 0.1).toFixed(2));
+
+          this.liveMirrorExchanges = {
+            Capital: {
+              configured: Boolean(cap?.configured),
+              connected: Boolean(cap?.connected),
+              summary: cap?.connected
+                ? `Live Capital.com CFD telemetry synced (£${(cap.equity ?? 0).toFixed(2)} GBP equity · ${cap.open_positions_count ?? 0} open · 24h ${realizedGbp >= 0 ? '+' : ''}£${realizedGbp.toFixed(2)})`
+                : 'Capital.com Space Vault key configured · syncing session',
+            },
+            Alpaca: {
+              configured: Boolean(alp?.configured),
+              connected: Boolean(alp?.connected),
+              summary: alp?.connected
+                ? `Live Alpaca account telemetry synced ($${(alp.equity ?? 0).toFixed(2)} USD equity · $${(alp.cash ?? 0).toFixed(2)} cash · ${alp.open_positions_count ?? 0} open)`
+                : 'Alpaca Space Vault key configured · syncing account',
+            },
+            Kraken: {
+              configured: Boolean(krk?.configured),
+              connected: Boolean(krk?.connected),
+              summary: krk?.connected
+                ? `Live Kraken account & WS v2 telemetry verified (${krk.nonzero_assets_count ?? 0} active asset balances)`
+                : 'Kraken Space Vault key configured · public WS v2 active',
+            },
+            Binance: {
+              configured: Boolean(bin?.configured),
+              connected: Boolean(bin?.connected),
+              summary: bin?.connected
+                ? `Live Binance account & aggTrade telemetry verified (${bin.nonzero_assets_count ?? 0} active asset balances)`
+                : 'Binance Space Vault key configured · public market stream active',
+            },
+          };
+
+          // Sync GOLD live CFD quote into XAU/USD ticker
+          const goldQuote = (cap?.watchlist_quotes ?? []).find((q) => q.epic === 'GOLD');
+          if (goldQuote && typeof goldQuote.mid === 'number' && goldQuote.mid > 0) {
+            const xau = this.tickers.find((t) => t.symbol === 'XAU/USD');
+            if (xau) {
+              xau.price = Number(goldQuote.mid.toFixed(2));
+              if (typeof goldQuote.change_pct === 'number' && Number.isFinite(goldQuote.change_pct)) {
+                xau.change24hPct = Number(goldQuote.change_pct.toFixed(2));
+              }
+              if (
+                typeof goldQuote.bid === 'number' &&
+                typeof goldQuote.offer === 'number' &&
+                goldQuote.offer >= goldQuote.bid
+              ) {
+                xau.spreadBps = Number((((goldQuote.offer - goldQuote.bid) / goldQuote.mid) * 10000).toFixed(2));
+              }
+              xau.source = 'live-public';
+              xau.updatedAt = new Date().toISOString();
+            }
+          }
+
+          // Mirror real open broker positions while preserving any manual sandbox paper orders
+          const mirroredPositions: MarketPosition[] = [];
+          for (const p of cap?.open_positions ?? []) {
+            const entry = Number(p.entry_price ?? 0);
+            const side: 'LONG' | 'SHORT' = String(p.direction ?? 'BUY').toUpperCase() === 'SELL' ? 'SHORT' : 'LONG';
+            const cur =
+              side === 'LONG'
+                ? Number(p.bid ?? p.offer ?? entry)
+                : Number(p.offer ?? p.bid ?? entry);
+            const qty = Number(p.size ?? 0);
+            const uplCurrency = String(p.currency ?? 'GBP').toUpperCase();
+            const uplRaw = Number(p.unrealized_pnl ?? 0);
+            const pnlUsd = Number((uplCurrency === 'GBP' ? uplRaw * gbpToUsd : uplRaw).toFixed(2));
+            const pnlPct =
+              entry > 0
+                ? Number(
+                    (
+                      ((side === 'LONG' ? cur - entry : entry - cur) / entry) *
+                      100
+                    ).toFixed(2)
+                  )
+                : 0;
+            if (entry > 0 && qty > 0) {
+              mirroredPositions.push({
+                id: `live-cap-${p.position_ref || p.epic || mirroredPositions.length}`,
+                exchange: 'Capital',
+                symbol: String(p.epic || 'CFD'),
+                side,
+                qty,
+                entryPrice: Number(entry.toFixed(4)),
+                currentPrice: Number(cur.toFixed(4)),
+                pnlUsd,
+                pnlPct,
+                mode: 'PAPER',
+                openedAt: p.opened_at || new Date().toISOString(),
+              });
+            }
+          }
+          for (const p of alp?.open_positions ?? []) {
+            const entry = Number(p.entry_price ?? 0);
+            const cur = Number(p.current_price ?? entry);
+            const qty = Number(p.qty ?? 0);
+            const side: 'LONG' | 'SHORT' = String(p.side ?? 'long').toLowerCase() === 'short' ? 'SHORT' : 'LONG';
+            if (entry > 0 && qty > 0) {
+              mirroredPositions.push({
+                id: `live-alp-${p.symbol || mirroredPositions.length}`,
+                exchange: 'Alpaca',
+                symbol: String(p.symbol || 'USD'),
+                side,
+                qty: Number(qty.toFixed(6)),
+                entryPrice: Number(entry.toFixed(4)),
+                currentPrice: Number(cur.toFixed(4)),
+                pnlUsd: Number(Number(p.unrealized_pnl ?? 0).toFixed(2)),
+                pnlPct: Number(Number(p.unrealized_pnl_pct ?? 0).toFixed(2)),
+                mode: 'PAPER',
+                openedAt: new Date().toISOString(),
+              });
+            }
+          }
+          const manualPaper = this.positions.filter((p) => !p.id.startsWith('live-'));
+          this.positions = [...mirroredPositions, ...manualPaper];
+          return;
+        }
+      }
+    } catch {
+      // Fall back to local unified_runtime_status.json check below
+    }
+
     if (!this.isLiveRealOrdersArmed()) return;
-    if (!force && this.cycle % 10 !== 1) return;
     try {
       const statusPath = path.join(process.cwd(), 'state', 'unified_runtime_status.json');
       if (fsSync.existsSync(statusPath)) {
@@ -1725,7 +1999,6 @@ export class AureonOrganismEngine {
     } catch {
       // Retain last verified live account balances
     }
-    const gbpToUsd = 1.27;
     this.cashAvailableUsd = Number(
       (this.lastKnownCapitalGbp * gbpToUsd + this.lastKnownAlpacaUsd + this.lastKnownKrakenUsd).toFixed(2)
     );
@@ -1893,11 +2166,16 @@ export class AureonOrganismEngine {
     const blocked = this.components.filter((c) => c.status === 'blocked').length;
     const stopped = this.components.filter((c) => c.status === 'stopped').length;
 
-    const positionsValue = this.positions.reduce((acc, p) => acc + p.currentPrice * p.qty, 0);
+    const manualPaperPositionsValue = this.positions
+      .filter((p) => !p.id.startsWith('live-'))
+      .reduce((acc, p) => acc + p.currentPrice * p.qty, 0);
     const openUnrealizedPnl = this.positions.reduce((acc, p) => acc + p.pnlUsd, 0);
     const pnlTotalUsd = Number((this.realizedPnlUsd + openUnrealizedPnl).toFixed(2));
     const pnlTodayUsd = pnlTotalUsd;
-    const totalEquityUsd = Number((this.cashAvailableUsd + positionsValue).toFixed(2));
+    const totalEquityUsd =
+      this.liveMirrorActive && this.liveMirrorEquityUsd !== null
+        ? Number((this.liveMirrorEquityUsd + manualPaperPositionsValue).toFixed(2))
+        : Number((this.cashAvailableUsd + manualPaperPositionsValue).toFixed(2));
 
     const exchanges = this.buildExchangeStatuses();
     const configuredCount = exchanges.filter((e) => e.credentials === 'configured_env').length;
@@ -2134,9 +2412,11 @@ export class AureonOrganismEngine {
       tradingMode:
         this.isLiveRealOrdersArmed() && configuredCount > 0
           ? `live/real-orders (${configuredCount}/4 exchange adapters armed)`
-          : configuredCount > 0
-            ? `paper/read-only (${configuredCount} env adapters configured)`
-            : 'paper/public-data (no exchange keys in env)',
+          : this.liveMirrorActive && configuredCount > 0
+            ? `live/telemetry-mirror (${configuredCount}/4 Space Vault adapters synced · Capital £${this.lastKnownCapitalGbp.toFixed(2)} + Alpaca $${this.lastKnownAlpacaUsd.toFixed(2)})`
+            : configuredCount > 0
+              ? `paper/read-only (${configuredCount} env adapters configured)`
+              : 'paper/public-data (no exchange keys in env)',
       releaseBoundary: 'HOLD',
       cycle: this.cycle,
       uptimeSeconds: Math.floor((Date.now() - this.bootedAt) / 1000),
@@ -2210,19 +2490,24 @@ export class AureonOrganismEngine {
   }
 
   private buildExchangeStatuses(): ExchangeStatus[] {
-    const hasKraken = Boolean(process.env.KRAKEN_API_KEY && process.env.KRAKEN_API_SECRET);
-    const hasBinance = Boolean(
-      process.env.BINANCE_API_KEY && (process.env.BINANCE_API_SECRET || process.env.BINANCE_SECRET)
-    );
-    const hasAlpaca = Boolean(
-      (process.env.ALPACA_API_KEY || process.env.APCA_API_KEY_ID) &&
-        (process.env.ALPACA_SECRET_KEY || process.env.ALPACA_SECRET || process.env.APCA_API_SECRET_KEY)
-    );
-    const hasCapital = Boolean(
-      process.env.CAPITAL_API_KEY &&
-        (process.env.CAPITAL_IDENTIFIER || process.env.CAPITAL_EMAIL) &&
-        (process.env.CAPITAL_PASSWORD || process.env.CAPITAL_API_PASSWORD)
-    );
+    const hasKraken =
+      Boolean(process.env.KRAKEN_API_KEY && process.env.KRAKEN_API_SECRET) ||
+      Boolean(this.liveMirrorExchanges.Kraken?.configured);
+    const hasBinance =
+      Boolean(
+        process.env.BINANCE_API_KEY && (process.env.BINANCE_API_SECRET || process.env.BINANCE_SECRET)
+      ) || Boolean(this.liveMirrorExchanges.Binance?.configured);
+    const hasAlpaca =
+      Boolean(
+        (process.env.ALPACA_API_KEY || process.env.APCA_API_KEY_ID) &&
+          (process.env.ALPACA_SECRET_KEY || process.env.ALPACA_SECRET || process.env.APCA_API_SECRET_KEY)
+      ) || Boolean(this.liveMirrorExchanges.Alpaca?.configured);
+    const hasCapital =
+      Boolean(
+        process.env.CAPITAL_API_KEY &&
+          (process.env.CAPITAL_IDENTIFIER || process.env.CAPITAL_EMAIL) &&
+          (process.env.CAPITAL_PASSWORD || process.env.CAPITAL_API_PASSWORD)
+      ) || Boolean(this.liveMirrorExchanges.Capital?.configured);
     const liveArmed = this.isLiveRealOrdersArmed();
 
     const statusMap: Record<ExchangeStatus['exchange'], boolean> = {
@@ -2239,15 +2524,22 @@ export class AureonOrganismEngine {
     const adaLive = (this.tickers.find((t) => t.symbol === 'ADA/USD')?.price ?? 0) > 0;
 
     const liveFeedMap: Record<ExchangeStatus['exchange'], boolean> = {
-      Kraken: hydroDiag.wsStats.kraken_spot_ws.connected || btcLive,
-      Binance: hydroDiag.wsStats.binance_stream_ws.connected || adaLive,
-      Alpaca: nvdaLive,
-      Capital: xauLive,
+      Kraken:
+        hydroDiag.wsStats.kraken_spot_ws.connected ||
+        btcLive ||
+        Boolean(this.liveMirrorExchanges.Kraken?.connected),
+      Binance:
+        hydroDiag.wsStats.binance_stream_ws.connected ||
+        adaLive ||
+        Boolean(this.liveMirrorExchanges.Binance?.connected),
+      Alpaca: nvdaLive || Boolean(this.liveMirrorExchanges.Alpaca?.connected),
+      Capital: xauLive || Boolean(this.liveMirrorExchanges.Capital?.connected),
     };
 
     return EXCHANGES.map((ex) => {
       const configured = statusMap[ex.exchange];
       const feedConnected = this.organismActive && liveFeedMap[ex.exchange];
+      const mirrorSummary = this.liveMirrorExchanges[ex.exchange]?.summary;
       return {
         ...ex,
         feedHealth: feedConnected ? 'CONNECTED' : 'STANDBY',
@@ -2258,11 +2550,13 @@ export class AureonOrganismEngine {
             ? 'LIVE_REAL_ORDERS'
             : 'READ_ONLY_ENV_VERIFIED'
           : 'PAPER_PUBLIC_DATA',
-        readOnlyBalanceSummary: configured
-          ? liveArmed
-            ? 'Live real-order execution armed (process.env credentials verified & active)'
-            : 'Server process.env credentials detected (read-only balance route ready; live orders remain gated)'
-          : 'Awaiting API credentials in .env to enable live execution & balance sync',
+        readOnlyBalanceSummary:
+          mirrorSummary ??
+          (configured
+            ? liveArmed
+              ? 'Live real-order execution armed (process.env credentials verified & active)'
+              : 'Server process.env credentials detected (read-only balance route ready; live orders remain gated)'
+            : 'Awaiting API credentials in .env to enable live execution & balance sync'),
       };
     });
   }

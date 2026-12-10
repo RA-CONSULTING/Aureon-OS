@@ -39,6 +39,7 @@ class FakeCheckout:
             "frontend/package.json": b'{"scripts":{"build":"vite build"}}\n',
             "frontend/package-lock.json": b'{"lockfileVersion":3}\n',
             "frontend/src/App.tsx": b"export default function App() { return null; }\n",
+            "src/App.tsx": b"export default function FrontierApp() { return null; }\n",
             "aureon/app.py": b"VALUE = 1\n",
             "aureon/.env.example": b"EXAMPLE_ONLY=\n",
         })

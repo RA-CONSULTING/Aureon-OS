@@ -26,6 +26,8 @@ EXPECTED_PROVIDER = "aureon_own_model"
 PUBLIC_READS = (
     "/api/status",
     "/api/organism",
+    "/api/organism/state",
+    "/api/frontier/world-view",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",
@@ -69,6 +71,7 @@ REQUIRED_PROCESSES = (
     "api_a",
     "api_b",
     "operator",
+    "aureon_os_v2",
     "demo_api",
     "frontend",
     "fleet",

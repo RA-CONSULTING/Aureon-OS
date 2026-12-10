@@ -11,6 +11,13 @@ COPY frontend/ ./
 ENV VITE_CONSOLE_FIRST=1
 RUN npm run typecheck && npm run lint:shell && npm run build
 
+WORKDIR /build/root
+COPY package.json package-lock.json tsconfig.json vite.config.ts index.html ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY *.ts ./
+COPY src/ ./src/
+RUN npm run lint && npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -20,7 +27,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bash nginx redis-server supervisor postgresql postgresql-client git ca-certificates \
+      bash nginx redis-server supervisor postgresql postgresql-client git ca-certificates libstdc++6 \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 10001 aureon
@@ -40,11 +47,17 @@ RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
       huggingface_hub==0.36.2 \
       httpx jsonschema waitress
 
+COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
 COPY --chown=aureon:aureon . /app/aureon-os
 COPY --from=frontend-build --chown=aureon:aureon /build/frontend/dist /app/aureon-os/frontend/dist
+COPY --from=frontend-build --chown=aureon:aureon /build/root/dist /app/aureon-os/dist
+COPY --from=frontend-build --chown=aureon:aureon /build/root/node_modules /app/aureon-os/node_modules
 
 RUN test -x /usr/local/bin/python \
- && /usr/local/bin/python -c "import sys; print('python', sys.version.split()[0])"
+ && /usr/local/bin/python -c "import sys; print('python', sys.version.split()[0])" \
+ && /usr/local/bin/node --version \
+ && test -f /app/aureon-os/dist/index.html \
+ && test -f /app/aureon-os/node_modules/tsx/dist/cli.mjs
 
 RUN mkdir -p /app/aureon-os/runtime /app/aureon-os/runtime/home \
       /app/aureon-os/logs /app/aureon-os/unified_logs /app/aureon-os/hnc_daemon_logs \
