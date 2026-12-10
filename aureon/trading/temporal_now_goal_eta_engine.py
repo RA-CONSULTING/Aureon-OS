@@ -52,6 +52,123 @@ QUANTUM_GOAL_STATE_PATH = GOALS_DIR / "quantum_goal_engine_state.json"
 BILLION_GOAL_PROGRESS_PATH = GOALS_DIR / "billion_goal_progress.json"
 
 NOW_DECAY_TAU_SEC = 45.0
+DEFAULT_CLOUD_MONTHLY_COST_GBP = float(os.getenv("AUREON_CLOUD_MONTHLY_COST_GBP", "15.0") or 15.0)
+DEFAULT_SUSTAINABILITY_SURPLUS_MULT = float(os.getenv("AUREON_SUSTAINABILITY_SURPLUS_MULTIPLIER", "3.0") or 3.0)
+CAPITAL_SURVIVAL_RESERVE_PCT = 0.45
+ALPACA_CASH_RESERVE_USD = 2.00
+
+
+def compute_metabolic_sustainability(
+    *,
+    capital_gbp: float,
+    alpaca_usd: float,
+    realized_24h_gbp: float,
+    achievable_hourly_gbp: float,
+    capital_used_margin_gbp: float = 0.0,
+    open_positions_count: int = 0,
+    active_hours_per_day: float = 14.0,
+    monthly_cloud_cost_gbp: float | None = None,
+    surplus_multiplier: float | None = None,
+) -> dict[str, Any]:
+    """Compute grounded cloud operating burn-rate vs realized & projected net P&L velocity.
+
+    Translates the self-funding objective ("earn at least infrastructure operating cost
+    plus a growth surplus while strictly preserving capital reserves") into auditable,
+    real-derived telemetry for the Goal Engine, Big Wheel Nexus, and execution rankers.
+    """
+    gbp_per_usd = 0.79
+    cloud_monthly = max(
+        1.0,
+        _finite(
+            monthly_cloud_cost_gbp if monthly_cloud_cost_gbp is not None else os.getenv("AUREON_CLOUD_MONTHLY_COST_GBP", DEFAULT_CLOUD_MONTHLY_COST_GBP),
+            DEFAULT_CLOUD_MONTHLY_COST_GBP,
+        ),
+    )
+    surplus_mult = max(
+        1.0,
+        _finite(
+            surplus_multiplier if surplus_multiplier is not None else os.getenv("AUREON_SUSTAINABILITY_SURPLUS_MULTIPLIER", DEFAULT_SUSTAINABILITY_SURPLUS_MULT),
+            DEFAULT_SUSTAINABILITY_SURPLUS_MULT,
+        ),
+    )
+
+    daily_burn_gbp = cloud_monthly / 30.0
+    hourly_burn_gbp = daily_burn_gbp / 24.0
+    active_hourly_burn_gbp = daily_burn_gbp / max(1.0, active_hours_per_day)
+    daily_surplus_target_gbp = daily_burn_gbp * surplus_mult
+    active_hourly_surplus_target_gbp = daily_surplus_target_gbp / max(1.0, active_hours_per_day)
+
+    total_capital_gbp = max(0.0, capital_gbp) + max(0.0, alpaca_usd) * gbp_per_usd
+    capital_reserve_gbp = max(10.0, capital_gbp * CAPITAL_SURVIVAL_RESERVE_PCT) if capital_gbp > 0 else 0.0
+    alpaca_deployable_gbp = max(0.0, alpaca_usd - ALPACA_CASH_RESERVE_USD) * gbp_per_usd
+    capital_deployable_gbp = max(0.0, capital_gbp - capital_reserve_gbp)
+    total_deployable_gbp = capital_deployable_gbp + alpaca_deployable_gbp
+
+    used_margin = max(0.0, capital_used_margin_gbp)
+    idle_deployable_gbp = max(0.0, total_deployable_gbp - used_margin)
+    idle_capital_pct = (idle_deployable_gbp / total_deployable_gbp) if total_deployable_gbp > 0 else 1.0
+
+    realized_hourly_gbp = realized_24h_gbp / 24.0
+    effective_hourly_gbp = max(realized_hourly_gbp, achievable_hourly_gbp * 0.65)
+    self_funding_ratio = realized_hourly_gbp / max(hourly_burn_gbp, 1e-6)
+    projected_funding_ratio = achievable_hourly_gbp / max(active_hourly_burn_gbp, 1e-6)
+    surplus_ratio = realized_hourly_gbp / max(daily_surplus_target_gbp / 24.0, 1e-6)
+
+    net_daily_vs_burn_gbp = realized_24h_gbp - daily_burn_gbp
+    runway_days = total_deployable_gbp / max(daily_burn_gbp, 1e-6)
+
+    # Required cadence (minutes per £0.05 net capture) to hit surplus target across active hours
+    typical_capture_gbp = max(0.03, min(0.25, total_deployable_gbp * 0.0045))
+    trades_per_active_hour_needed = active_hourly_surplus_target_gbp / max(typical_capture_gbp, 1e-5)
+    required_capture_eta_minutes = round(60.0 / max(trades_per_active_hour_needed, 0.05), 2)
+
+    if self_funding_ratio >= surplus_mult:
+        metabolic_state = "SURPLUS_THRIVING"
+        capital_efficiency_urgency = 0.85
+        directive = "Cloud burn covered with growth surplus — compound safely and protect locked profits."
+    elif self_funding_ratio >= 1.0:
+        metabolic_state = "SELF_SUSTAINING"
+        capital_efficiency_urgency = 1.00
+        directive = "Cloud operating cost covered — let winning waves trail higher to expand surplus."
+    elif projected_funding_ratio >= 1.0 or realized_24h_gbp > 0.0:
+        metabolic_state = "HUNGRY_DEFICIT"
+        capital_efficiency_urgency = 1.15
+        directive = "Below cloud break-even — eliminate idle slots, prioritize fast-ETA net-positive routes."
+    else:
+        metabolic_state = "STARVATION_PRESSURE"
+        capital_efficiency_urgency = 1.25
+        directive = "Zero net capture vs compute burn — deploy idle safe margin into top 4/4 consensus flow."
+
+    return {
+        "schema_version": 1,
+        "generated_values": False,
+        "truth_status": "real_derived",
+        "cloud_monthly_cost_gbp": round(cloud_monthly, 2),
+        "daily_burn_rate_gbp": round(daily_burn_gbp, 4),
+        "hourly_burn_rate_gbp": round(hourly_burn_gbp, 5),
+        "active_hourly_burn_rate_gbp": round(active_hourly_burn_gbp, 5),
+        "daily_surplus_target_gbp": round(daily_surplus_target_gbp, 4),
+        "active_hourly_surplus_target_gbp": round(active_hourly_surplus_target_gbp, 5),
+        "total_capital_gbp_equiv": round(total_capital_gbp, 4),
+        "deployable_above_reserve_gbp": round(total_deployable_gbp, 4),
+        "used_margin_gbp": round(used_margin, 4),
+        "idle_deployable_gbp": round(idle_deployable_gbp, 4),
+        "idle_capital_pct": round(_clamp01(idle_capital_pct), 4),
+        "open_positions_count": int(open_positions_count),
+        "realized_24h_gbp": round(realized_24h_gbp, 4),
+        "realized_hourly_gbp": round(realized_hourly_gbp, 5),
+        "projected_active_hourly_gbp": round(achievable_hourly_gbp, 5),
+        "net_24h_vs_cloud_burn_gbp": round(net_daily_vs_burn_gbp, 4),
+        "self_funding_ratio": round(self_funding_ratio, 3),
+        "projected_funding_ratio": round(projected_funding_ratio, 3),
+        "surplus_ratio": round(surplus_ratio, 3),
+        "cloud_runway_days_above_reserve": round(runway_days, 2),
+        "required_capture_eta_minutes": required_capture_eta_minutes,
+        "metabolic_state": metabolic_state,
+        "capital_efficiency_urgency": round(capital_efficiency_urgency, 3),
+        "effective_hourly_gbp": round(effective_hourly_gbp, 5),
+        "directive": directive,
+    }
 
 _ETA_VERIFIER_SINGLETON: ETAVerificationEngine | None = None
 _TRADE_COGNITION_SINGLETON: TemporalTradeCognition | None = None
@@ -651,6 +768,42 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
     achievable_hourly_gbp = max(0.015, top_rate_per_min * 60.0 * top_conf * 0.22)
     achievable_daily_gbp = achievable_hourly_gbp * 14.0  # 14 active liquid trading hours/day
 
+    capital_used_margin_gbp = _finite(
+        ((rt_status.get("combined") or {}).get("capital_used_gbp"))
+        or ((rt_status.get("capital") or {}).get("used_gbp")),
+        0.0,
+    )
+    open_positions_cnt = int(
+        _finite(((rt_status.get("combined") or {}).get("open_positions")), 0.0)
+    )
+    metabolic_sustainability = compute_metabolic_sustainability(
+        capital_gbp=capital_gbp,
+        alpaca_usd=alpaca_usd,
+        realized_24h_gbp=max(0.0, realized_session_gbp) + max(0.0, _finite(alpaca_usd - 6.85, 0.0) * 0.79),
+        achievable_hourly_gbp=achievable_hourly_gbp,
+        capital_used_margin_gbp=capital_used_margin_gbp,
+        open_positions_count=open_positions_cnt,
+    )
+    req_eta_min = float(metabolic_sustainability["required_capture_eta_minutes"])
+    for cand in candidates:
+        eta_ok = float(cand.get("eta_minutes") or 999.0) <= req_eta_min
+        cand["meets_cloud_burn_eta"] = eta_ok
+        cand["metabolic_priority_score"] = round(
+            float(cand.get("energy_capture_efficiency") or 0.0)
+            * (1.25 if eta_ok else 0.85)
+            * float(metabolic_sustainability["capital_efficiency_urgency"]),
+            5,
+        )
+    candidates.sort(
+        key=lambda c: (
+            c["venue"] in {"capital", "alpaca"},
+            c["venue"] == "capital",
+            c.get("metabolic_priority_score", c["energy_capture_efficiency"]),
+        ),
+        reverse=True,
+    )
+    top_now = candidates[0] if candidates else {}
+
     def _step_goal(
         goal_id: str,
         horizon_band: str,
@@ -845,6 +998,7 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
             "fresh_quote_count": len(quotes),
         },
         "stepped_goal_eta_ladder": stepped_goals,
+        "metabolic_sustainability": metabolic_sustainability,
         "eta_verification": {
             "active_forecast_plans": len(remaining_plans),
             "verified_forecasts_total": len(verified_history),
@@ -881,6 +1035,9 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
                     },
                     "minute_goal_eta_min": stepped_goals["minute_now"]["dynamic_eta_minutes"],
                     "hour_goal_eta_hr": stepped_goals["hour_intraday"]["dynamic_eta_hours"],
+                    "metabolic_state": metabolic_sustainability["metabolic_state"],
+                    "self_funding_ratio": metabolic_sustainability["self_funding_ratio"],
+                    "required_capture_eta_minutes": metabolic_sustainability["required_capture_eta_minutes"],
                 },
             )
         )

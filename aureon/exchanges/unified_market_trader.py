@@ -7808,6 +7808,13 @@ class UnifiedMarketTrader:
         if not isinstance(positions, list) or not positions:
             return []
         min_profit_usd = max(0.01, _env_float("ALPACA_SPOT_FAST_PROFIT_MIN_USD", 0.01))
+        dust_min_usd = max(0.05, _env_float("ALPACA_SPOT_DUST_IGNORE_USD", 0.25))
+        ratchet_enabled = os.getenv("ALPACA_SPOT_PROFIT_RATCHET_ENABLED", "1").strip().lower() in {"1", "true", "yes", "on"}
+        ratchet_keep_frac = max(0.35, min(0.90, _env_float("ALPACA_SPOT_PROFIT_RATCHET_KEEP_FRACTION", 0.65)))
+        ratchet_peaks = getattr(self, "_alpaca_profit_ratchet_peaks", None)
+        if not isinstance(ratchet_peaks, dict):
+            ratchet_peaks = {}
+            self._alpaca_profit_ratchet_peaks = ratchet_peaks
         closed: List[Dict[str, Any]] = []
         for pos in positions:
             if not isinstance(pos, dict):
@@ -7822,6 +7829,9 @@ class UnifiedMarketTrader:
             current_price = self._finite_number(pos.get("current_price"), positive=True)
             if qty is None or cost_basis is None or market_value is None:
                 continue
+            if market_value < dust_min_usd:
+                ratchet_peaks.pop(symbol, None)
+                continue
             asset_class = str(pos.get("asset_class") or "")
             is_crypto = self._is_alpaca_crypto_symbol(symbol, asset_class)
             entry_fee_buffer = cost_basis * (0.0025 if is_crypto else 0.0)
@@ -7831,14 +7841,24 @@ class UnifiedMarketTrader:
             true_net = gross_pnl - entry_fee_buffer - exit_fee_usd - slippage_usd
             if true_net < min_profit_usd:
                 continue
+            if ratchet_enabled:
+                prev_peak = float(ratchet_peaks.get(symbol, 0.0) or 0.0)
+                peak_net = max(prev_peak, true_net)
+                ratchet_peaks[symbol] = peak_net
+                locked_floor = max(min_profit_usd, peak_net * ratchet_keep_frac)
+                windfall_usd = max(min_profit_usd * 6.0, 0.08)
+                if true_net < windfall_usd and (prev_peak <= 0.0 or true_net > locked_floor):
+                    continue
             try:
-                route_out = self._execute_alpaca_spot_route("SELL", symbol, market_value)
+                route_out = self._execute_alpaca_spot_route("SELL", symbol, market_value, exact_quantity=qty)
                 result = route_out.get("result") if isinstance(route_out, dict) else None
             except Exception as exc:
                 self._governor().record_error("alpaca", exc)
                 continue
             receipt_state = self._submission_receipt_state(result)
             if receipt_state.get("ok"):
+                ratchet_peaks.pop(symbol, None)
+                self._alpaca_open_longs_cached_at = 0.0
                 closed.append(
                     {
                         "symbol": symbol,
@@ -7859,7 +7879,14 @@ class UnifiedMarketTrader:
                 )
         return closed
 
-    def _execute_alpaca_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
+    def _execute_alpaca_spot_route(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        *,
+        exact_quantity: Optional[float] = None,
+    ) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "alpaca", "market_type": "spot", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
         request = self._validated_route_order_request(side, symbol, quote_usd)
@@ -7882,6 +7909,13 @@ class UnifiedMarketTrader:
                 avail_cash = self._finite_number((acct or {}).get("cash"), nonnegative=True)
             except Exception:
                 avail_cash = None
+            dynamic_sizing = os.getenv("ALPACA_SPOT_DYNAMIC_SIZING", "1").strip().lower() in {"1", "true", "yes", "on"}
+            if dynamic_sizing and avail_cash is not None:
+                safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.05)
+                max_quote_cap = max(quote_usd, _env_float("ALPACA_SPOT_MAX_QUOTE_USD", 12.0))
+                if safe_deployable > quote_usd:
+                    quote_usd = round(min(safe_deployable, max_quote_cap), 2)
+                    cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
             required_cash = quote_usd + cost_profile["estimated_entry_fee_usd"] + cash_reserve_usd
             if avail_cash is not None and avail_cash < required_cash:
                 return {
@@ -7907,7 +7941,10 @@ class UnifiedMarketTrader:
                     venue="alpaca", market_type="spot", symbol=symbol, side=side_norm, error=error
                 )
         else:
-            quantity = self._spot_sell_quantity(self.alpaca, "alpaca", symbol, quote_usd, price)
+            if exact_quantity is not None and float(exact_quantity) > 0:
+                quantity = round(float(exact_quantity), 9)
+            else:
+                quantity = self._spot_sell_quantity(self.alpaca, "alpaca", symbol, quote_usd, price)
             if quantity <= 0:
                 return {"ok": False, "submitted": False, "status": "no_data", "venue": "alpaca", "symbol": symbol, "side": side_norm, "reason": "no_verified_spot_balance_to_sell"}
             try:
@@ -8655,12 +8692,16 @@ class UnifiedMarketTrader:
         if self.alpaca is not None and hasattr(self.alpaca, "get_positions"):
             try:
                 positions = self.alpaca.get_positions()
+                dust_min_usd = max(0.05, _env_float("ALPACA_SPOT_DUST_IGNORE_USD", 0.25))
                 if isinstance(positions, list):
                     for pos in positions:
                         if not isinstance(pos, dict):
                             continue
                         sym = str(pos.get("symbol") or "").upper().strip()
                         qty = self._finite_number(pos.get("qty_available") or pos.get("qty"), positive=True)
+                        mv = self._finite_number(pos.get("market_value"), nonnegative=True)
+                        if mv is not None and mv < dust_min_usd:
+                            continue
                         if sym and qty is not None and qty > 0:
                             longs.add(sym)
             except Exception:

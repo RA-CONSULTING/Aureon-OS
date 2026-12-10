@@ -363,6 +363,13 @@ CAPITAL_FAST_PROFIT_MIN_GBP = _env_float("CAPITAL_FAST_PROFIT_MIN_GBP", CAPITAL_
 CAPITAL_FAST_PROFIT_MIN_PCT = _env_float("CAPITAL_FAST_PROFIT_MIN_PCT", 0.02)
 CAPITAL_FAST_PROFIT_MIN_HOLD_SECS = _env_float("CAPITAL_FAST_PROFIT_MIN_HOLD_SECS", 2.0)
 CAPITAL_FAST_PROFIT_MARKET_STATUS_TTL_SECS = _env_float("CAPITAL_FAST_PROFIT_MARKET_STATUS_TTL_SECS", 10.0)
+CAPITAL_ALLOW_UNRELATED_SLOTS_ON_VISIBLE_READBACK = _env_bool(
+    "CAPITAL_ALLOW_UNRELATED_SLOTS_ON_VISIBLE_READBACK", True
+)
+CAPITAL_AVOID_SWAP_WINDOW = _env_bool("CAPITAL_AVOID_SWAP_WINDOW", False)
+CAPITAL_PROFIT_RATCHET_ENABLED = _env_bool("CAPITAL_PROFIT_RATCHET_ENABLED", False)
+CAPITAL_PROFIT_RATCHET_KEEP_FRACTION = _env_float("CAPITAL_PROFIT_RATCHET_KEEP_FRACTION", 0.65)
+CAPITAL_PROFIT_RATCHET_MAX_RIDE_GBP = _env_float("CAPITAL_PROFIT_RATCHET_MAX_RIDE_GBP", 0.14)
 CAPITAL_MIND_MAP_REFRESH_SECS = _env_float("CAPITAL_MIND_MAP_REFRESH_SECS", 300.0)
 CAPITAL_MYCELIUM_REFRESH_SECS = _env_float("CAPITAL_MYCELIUM_REFRESH_SECS", 15.0)
 CAPITAL_PROBABILITY_FEED_INTERVAL_SECS = _env_float("CAPITAL_PROBABILITY_FEED_INTERVAL_SECS", 15.0)
@@ -6546,11 +6553,33 @@ class CapitalCFDTrader:
         if not self._write_execution_journal():
             self._latest_order_error = self._execution_journal_error or "execution_journal_unwritable"
             return None
-        if dict(getattr(self, "_unsettled_provider_positions", {}) or {}):
-            self._latest_order_error = (
-                "provider_position_inventory_pending_terminal_receipt_reconciliation"
-            )
-            return None
+        unsettled_map = dict(getattr(self, "_unsettled_provider_positions", {}) or {})
+        if unsettled_map:
+            sym_upper = str(symbol or "").strip().upper()
+            blocking_unsettled = False
+            for _u_deal_id, _u_info in unsettled_map.items():
+                _u_reason = str((_u_info or {}).get("reason") or "")
+                _u_sym = str((_u_info or {}).get("symbol") or "").strip().upper()
+                if not CAPITAL_ALLOW_UNRELATED_SLOTS_ON_VISIBLE_READBACK:
+                    blocking_unsettled = True
+                    break
+                if _u_reason != "broker_position_visible_terminal_fill_receipt_pending":
+                    blocking_unsettled = True
+                    break
+                if _u_sym and _u_sym == sym_upper:
+                    blocking_unsettled = True
+                    break
+            if blocking_unsettled:
+                self._latest_order_error = (
+                    "provider_position_inventory_pending_terminal_receipt_reconciliation"
+                )
+                return None
+        if CAPITAL_AVOID_SWAP_WINDOW:
+            now_utc = datetime.now(timezone.utc)
+            utc_mins = now_utc.hour * 60 + now_utc.minute
+            if now_utc.weekday() < 5 and (20 * 60 + 55) <= utc_mins <= (22 * 60 + 5):
+                self._latest_order_error = f"{symbol} paused during pre-swap rollover window (20:55-22:05 UTC)"
+                return None
 
         ask   = float(ticker.get("ask") or ticker.get("price") or 0)
         bid   = float(ticker.get("bid") or ticker.get("price") or 0)
@@ -7158,6 +7187,32 @@ class CapitalCFDTrader:
             blockers.append("profit_below_pct_floor")
 
         should_close = not blockers
+        ratchet_state = "inactive"
+        ratchet_peak_gbp = 0.0
+        ratchet_floor_gbp = min_gbp
+        if should_close and CAPITAL_PROFIT_RATCHET_ENABLED:
+            peaks = getattr(self, "_profit_ratchet_peaks", None)
+            if not isinstance(peaks, dict):
+                peaks = {}
+                self._profit_ratchet_peaks = peaks
+            prev_peak = float(peaks.get(pos.deal_id, 0.0) or 0.0)
+            ratchet_peak_gbp = max(prev_peak, exit_adjusted_gbp)
+            peaks[pos.deal_id] = ratchet_peak_gbp
+            keep_frac = max(0.35, min(0.90, CAPITAL_PROFIT_RATCHET_KEEP_FRACTION))
+            ratchet_floor_gbp = max(min_gbp, ratchet_peak_gbp * keep_frac)
+            windfall_gbp = max(min_gbp * 8.0, CAPITAL_PROFIT_RATCHET_MAX_RIDE_GBP)
+            if exit_adjusted_gbp >= windfall_gbp:
+                ratchet_state = "windfall_harvest"
+                should_close = True
+            elif prev_peak > 0.0 and exit_adjusted_gbp <= ratchet_floor_gbp:
+                ratchet_state = "ratchet_floor_harvest"
+                should_close = True
+            else:
+                ratchet_state = "riding_wave"
+                should_close = False
+                blockers.append(
+                    f"profit_ratchet_riding:peak={ratchet_peak_gbp:.4f}:floor={ratchet_floor_gbp:.4f}"
+                )
         decision = {
             "schema_version": 1,
             "enabled": CAPITAL_FAST_PROFIT_CAPTURE_ENABLED,
@@ -7180,6 +7235,9 @@ class CapitalCFDTrader:
             "min_profit_gbp": min_gbp,
             "min_profit_pct": min_pct,
             "min_hold_secs": CAPITAL_FAST_PROFIT_MIN_HOLD_SECS,
+            "profit_ratchet_state": ratchet_state,
+            "profit_ratchet_peak_gbp": round(ratchet_peak_gbp, 6),
+            "profit_ratchet_floor_gbp": round(ratchet_floor_gbp, 6),
             "should_close": should_close,
             "reason": "ready_to_capture_profit" if should_close else ",".join(blockers),
             "checked_at": datetime.now().isoformat(),

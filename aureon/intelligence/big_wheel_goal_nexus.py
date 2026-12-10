@@ -434,6 +434,7 @@ def refresh_big_wheel_and_goal_nexus(
         "autonomy_big_wheel_hub": autonomy_wheel,
         "sovereign_goals_will": goals_will_summary,
         "goal_execution_engine_link": goal_exec_ctx,
+        "metabolic_sustainability": tnow.get("metabolic_sustainability") or {},
     }
 
     if persist:
