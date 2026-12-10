@@ -5,6 +5,12 @@ set -euo pipefail
 ROOT=/app/aureon-os
 PYTHON=/usr/local/bin/python
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+
+if [ "${AUREON_MODEL_DISABLED:-0}" = "1" ]; then
+  echo "[model] CPU-basic live telemetry mode (no CUDA GPU attached); holding 14GB 7B weight loader idle to prevent RAM OOM" >&2
+  exec sleep infinity
+fi
+
 export HF_HUB_OFFLINE=0
 export TRANSFORMERS_OFFLINE=0
 export HF_DATASETS_OFFLINE=0

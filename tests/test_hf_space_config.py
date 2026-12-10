@@ -175,7 +175,10 @@ def test_frontend_is_rebuilt_with_pinned_node_and_no_stale_dist() -> None:
     assert "npm run typecheck && npm run lint:shell && npm run build" in DOCKERFILE
     assert "COPY --from=frontend-build" in DOCKERFILE
     assert "/build/frontend/dist" in DOCKERFILE
-    assert "FROM nvcr.io/nvidia/pytorch:25.05-py3" in DOCKERFILE
+    assert "FROM python:3.12-slim" in DOCKERFILE
+    assert "https://download.pytorch.org/whl/cpu" in DOCKERFILE
+    gpu_dockerfile = (DEPLOY / "Dockerfile.gpu").read_text(encoding="utf-8")
+    assert "FROM nvcr.io/nvidia/pytorch:25.05-py3" in gpu_dockerfile
     assert "USER aureon" in DOCKERFILE
     assert "VITE_OPERATOR_TOKEN" not in DOCKERFILE
     assert "frontend/dist" in DOCKERIGNORE

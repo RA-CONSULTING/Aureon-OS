@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Aureon OS public Space: guarded, paper-only, read-only at the public edge.
+# Aureon OS public Space: guarded, paper-only in Space, read-only at the public edge,
+# with an isolated pre-unset read-only live telemetry collector for HF Space Secrets.
 set -euo pipefail
 umask 077
 
@@ -15,6 +16,7 @@ export PYTHONPATH=$ROOT
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONUNBUFFERED=1
 export HOME=$RT/home
+export AUREON_RUNTIME_DIR=$RT
 
 # Public-release invariants are unconditional. Space variables or secrets cannot
 # arm exchange activity, local actions, billing, self-repair, or a provider fallback.
@@ -46,6 +48,17 @@ export AUREON_AUDIT_MODE=1
 export PYTHON_DOTENV_DISABLED=1
 export AUREON_ENV_FILE=/dev/null
 export DOTENV_PATH=/dev/null
+
+# Isolated read-only live telemetry mirror: inherits encrypted HF Space Secrets
+# in a detached subshell before they are scrubbed from supervisord and all HTTP
+# services, seals them in private memory, and writes sanitized public JSON to
+# $AUREON_RUNTIME_DIR/live_telemetry.json.
+(
+  while true; do
+    /usr/local/bin/python -u "$ROOT/deploy/huggingface/live_telemetry_mirror.py" || true
+    sleep 5
+  done
+) &
 
 # Never inherit exchange, provider, session, or Hub credentials into the demo.
 unset \
@@ -95,9 +108,18 @@ export AUREON_OWN_MODEL_STARTUP_TIMEOUT_S=1800
 export HF_HOME=$RT/hf-home
 export TOKENIZERS_PARALLELISM=false
 
-if [[ ! "${AUREON_MODEL_REVISION:-}" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "[entrypoint] AUREON_MODEL_REVISION must be the full lowercase GaryLeckey/aureon-7b Hub commit" >&2
-  exit 1
+# On cpu-basic (no CUDA GPU), hold the 14 GB 7B weight loader idle to avoid 16 GB RAM OOM
+# and let the operator cognition server finish booting immediately.
+if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+  export AUREON_MODEL_DISABLED=0
+  if [[ ! "${AUREON_MODEL_REVISION:-}" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "[entrypoint] AUREON_MODEL_REVISION must be the full lowercase GaryLeckey/aureon-7b Hub commit" >&2
+    exit 1
+  fi
+else
+  export AUREON_MODEL_DISABLED=1
+  export AUREON_OPERATOR_WAIT_OWN_MODEL=0
+  echo "[entrypoint] CPU-basic hardware detected; enabling real-time live telemetry console without 14GB CUDA weight load"
 fi
 
 # Operator gateway: production authentication remains in force behind nginx.
@@ -132,9 +154,9 @@ export AUREON_ERROR_WEBHOOK_URL=http://127.0.0.1:8088/envelope
 export AUREON_ERROR_SINK_BIND=127.0.0.1
 export AUREON_ERROR_SINK_PORT=8088
 export AUREON_ERROR_SINK_PATH=$RT/logs/errors.jsonl
+export AUREON_EARLY_CONSOLE_PORT=8794
 
 # Shared runtime paths. Fusion authority state is never read from the checkout.
-export AUREON_RUNTIME_DIR=$RT
 export AUREON_PGSOCK=$RT/pgsock
 export SERO_RUNTIME_HOME=$RT/sero-home
 export SERO_FUSION_STATE=$RT/fusion-state

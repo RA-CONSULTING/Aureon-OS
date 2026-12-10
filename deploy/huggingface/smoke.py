@@ -28,6 +28,8 @@ PUBLIC_READS = (
     "/api/organism",
     "/api/cognition/field",
     "/api/demo/status",
+    "/api/console/status",
+    "/api/live/telemetry",
     "/api/hnc/status",
     "/api/hnc/replay",
     "/api/hnc/organism-replay",
@@ -59,6 +61,7 @@ MUTATIONS = (
     "/mcp/invoke",
 )
 REQUIRED_PROCESSES = (
+    "early_console",
     "redis",
     "postgres",
     "error_sink",
@@ -327,15 +330,32 @@ class Acceptance:
             raise
 
     def run(self) -> int:
-        ready = self.wait_ready()
-        self.check_public_routes()
-        self.check_denials()
-        if ready:
-            self.check_generation()
+        model_disabled = os.environ.get("AUREON_MODEL_DISABLED", "0") == "1"
+        if model_disabled:
+            # CPU-basic live telemetry mode: wait for operator + public routes instead of 14GB CUDA weight load
+            deadline = time.monotonic() + float(os.environ.get("AUREON_SMOKE_TIMEOUT_S", "180"))
+            cpu_ready = False
+            while time.monotonic() < deadline:
+                st, _b, err = self.request("GET", "/api/status", timeout=5)
+                tel_st, tel_b, tel_err = self.request("GET", "/api/live/telemetry", timeout=5)
+                if st == 200 and err is None and tel_st == 200 and tel_err is None and isinstance(tel_b, dict):
+                    cpu_ready = True
+                    break
+                time.sleep(3)
+            self.record("cpu_live_console_ready", cpu_ready, f"model_disabled={model_disabled}")
+            self.check_public_routes()
+            self.check_denials()
+            self.check_services()
         else:
-            self.record("real_own_model_hnc_generation", False, "skipped_strict_readiness_failed")
-            self.record("generation_rate_limit", False, "skipped_strict_readiness_failed")
-        self.check_services()
+            ready = self.wait_ready()
+            self.check_public_routes()
+            self.check_denials()
+            if ready:
+                self.check_generation()
+            else:
+                self.record("real_own_model_hnc_generation", False, "skipped_strict_readiness_failed")
+                self.record("generation_rate_limit", False, "skipped_strict_readiness_failed")
+            self.check_services()
         ok = all(check.ok for check in self.checks)
         self.write_receipt(ok)
         failed = [check.name for check in self.checks if not check.ok]
