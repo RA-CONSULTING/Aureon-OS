@@ -8,6 +8,7 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
+ENV VITE_CONSOLE_FIRST=1
 RUN npm run typecheck && npm run lint:shell && npm run build
 
 FROM python:3.12-slim
@@ -47,6 +48,7 @@ RUN test -x /usr/local/bin/python \
 
 RUN mkdir -p /app/aureon-os/runtime /app/aureon-os/runtime/home \
       /app/aureon-os/logs /app/aureon-os/unified_logs /app/aureon-os/hnc_daemon_logs \
+      /app/aureon-os/ws_cache /app/aureon-os/state \
  && chown -R aureon:aureon /app/aureon-os \
  && chmod +x \
       /app/aureon-os/deploy/huggingface/entrypoint.sh \

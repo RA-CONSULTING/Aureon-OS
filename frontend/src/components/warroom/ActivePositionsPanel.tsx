@@ -38,13 +38,49 @@ export function ActivePositionsPanel() {
         .eq('status', 'open')
         .order('created_at', { ascending: false });
 
-      if (data) {
+      if (data && data.length > 0) {
         setPositions(data as unknown as Position[]);
+        setLoading(false);
+        return;
+      }
+      try {
+        const resp = await fetch('/api/live/telemetry', { cache: 'no-store' });
+        if (resp.ok) {
+          const tel = await resp.json();
+          const capPositions = Array.isArray(tel?.exchanges?.capital_cfd?.open_positions)
+            ? tel.exchanges.capital_cfd.open_positions
+            : [];
+          const mapped: Position[] = capPositions.map((p: Record<string, unknown>, idx: number) => {
+            const entry = Number(p.entry_price ?? 0);
+            const bid = Number(p.bid ?? entry);
+            const offer = Number(p.offer ?? entry);
+            const mid = (bid + offer) / 2 || entry;
+            const size = Number(p.size ?? 0);
+            return {
+              id: String(p.position_ref ?? `cap-${idx}`),
+              symbol: String(p.epic ?? p.instrument ?? 'CFD'),
+              side: String(p.direction ?? 'BUY'),
+              entry_price: entry,
+              current_price: mid,
+              quantity: size,
+              position_value_usdt: Number((mid * size).toFixed(2)),
+              unrealized_pnl: Number(p.unrealized_pnl ?? 0),
+              stop_loss_price: 0,
+              take_profit_price: 0,
+              opened_at: String(p.opened_at ?? new Date().toISOString()),
+              status: 'open',
+            };
+          });
+          setPositions(mapped);
+        }
+      } catch {
+        /* ignore fallback error */
       }
       setLoading(false);
     }
 
     loadPositions();
+    const poll = window.setInterval(loadPositions, 6000);
 
     // Subscribe to real-time updates
     const channel = supabase
@@ -73,6 +109,7 @@ export function ActivePositionsPanel() {
       .subscribe();
 
     return () => {
+      window.clearInterval(poll);
       supabase.removeChannel(channel);
     };
   }, []);

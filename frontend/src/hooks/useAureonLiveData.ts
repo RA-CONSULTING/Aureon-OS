@@ -125,6 +125,8 @@ export function useAureonLiveData(): UseLiveDataResult {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimeoutRef = useRef<number | null>(null);
+  const pollIntervalRef = useRef<number | null>(null);
+  const useHttpBridgeRef = useRef(false);
   
   // Process incoming payload
   const processPayload = useCallback((payload: BridgePayload) => {
@@ -140,9 +142,43 @@ export function useAureonLiveData(): UseLiveDataResult {
     setLastUpdate(payload.timestamp || Date.now() / 1000);
     setUpdatesReceived(prev => prev + 1);
   }, []);
+
+  const pollHttpBridge = useCallback(async (): Promise<boolean> => {
+    try {
+      const resp = await fetch('/api/live/bridge', { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!resp.ok) return false;
+      const payload = (await resp.json()) as BridgePayload;
+      if (payload && typeof payload === 'object' && payload.exchanges) {
+        processPayload(payload);
+        setConnected(true);
+        setConnecting(false);
+        setError(null);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, [processPayload]);
+
+  const startHttpBridgePolling = useCallback(() => {
+    if (pollIntervalRef.current) {
+      window.clearInterval(pollIntervalRef.current);
+    }
+    useHttpBridgeRef.current = true;
+    void pollHttpBridge();
+    pollIntervalRef.current = window.setInterval(() => {
+      void pollHttpBridge();
+    }, 4000);
+  }, [pollHttpBridge]);
   
-  // Connect to WebSocket
+  // Connect to WebSocket (or same-origin live HTTP bridge on HTTPS / Hugging Face Spaces)
   const connect = useCallback(() => {
+    if (typeof window !== 'undefined' && window.location.protocol === 'https:' && BRIDGE_WS_URL.startsWith('ws://')) {
+      setConnecting(true);
+      startHttpBridgePolling();
+      return;
+    }
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       return;
     }
@@ -186,24 +222,33 @@ export function useAureonLiveData(): UseLiveDataResult {
         }
       };
       
-      wsRef.current.onerror = (event) => {
-        console.error('🌉 WebSocket error:', event);
-        setError('Connection error');
+      wsRef.current.onerror = () => {
+        void pollHttpBridge().then((ok) => {
+          if (ok) {
+            startHttpBridgePolling();
+          } else {
+            setError('Connection error');
+          }
+        });
       };
       
       wsRef.current.onclose = (event) => {
         console.log(`🌉 WebSocket closed: ${event.code} ${event.reason}`);
+        if (useHttpBridgeRef.current) return;
         setConnected(false);
         setConnecting(false);
         
-        // Auto-reconnect
+        // Auto-reconnect or fallback to same-origin live bridge
         if (reconnectAttemptsRef.current < MAX_RECONNECT_ATTEMPTS) {
           reconnectAttemptsRef.current++;
+          if (reconnectAttemptsRef.current === 1) {
+            void pollHttpBridge().then((ok) => {
+              if (ok) startHttpBridgePolling();
+            });
+          }
           const delay = RECONNECT_DELAY * Math.min(reconnectAttemptsRef.current, 5);
-          console.log(`🌉 Reconnecting in ${delay}ms (attempt ${reconnectAttemptsRef.current})`);
-          
           reconnectTimeoutRef.current = window.setTimeout(() => {
-            connect();
+            if (!useHttpBridgeRef.current) connect();
           }, delay);
         } else {
           setError('Max reconnection attempts reached');
@@ -212,23 +257,31 @@ export function useAureonLiveData(): UseLiveDataResult {
       
     } catch (err) {
       console.error('🌉 Connection error:', err);
-      setError(err instanceof Error ? err.message : 'Connection failed');
-      setConnecting(false);
+      startHttpBridgePolling();
     }
-  }, [processPayload]);
+  }, [processPayload, pollHttpBridge, startHttpBridgePolling]);
   
   // Refresh - request new data
   const refresh = useCallback(() => {
+    if (useHttpBridgeRef.current) {
+      void pollHttpBridge();
+      return;
+    }
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ command: 'refresh' }));
     }
-  }, []);
+  }, [pollHttpBridge]);
   
   // Reconnect
   const reconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
     }
+    if (pollIntervalRef.current) {
+      window.clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    useHttpBridgeRef.current = false;
     if (wsRef.current) {
       wsRef.current.close();
     }
@@ -243,6 +296,9 @@ export function useAureonLiveData(): UseLiveDataResult {
     return () => {
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (pollIntervalRef.current) {
+        window.clearInterval(pollIntervalRef.current);
       }
       if (wsRef.current) {
         wsRef.current.close();

@@ -151,8 +151,15 @@ export interface OperatorPulse {
 
 /** Fetch the operator pulse. Throws `ApiError` (with `.offline`) when the
  *  backend is unreachable, so callers show an honest offline state. */
-export function fetchPulse(opts?: RequestOptions): Promise<OperatorPulse> {
-  return api.get<OperatorPulse>("/api/pulse", opts);
+export async function fetchPulse(opts?: RequestOptions): Promise<OperatorPulse> {
+  try {
+    return await api.get<OperatorPulse>("/api/pulse", opts);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      return await api.get<OperatorPulse>("/api/live/pulse", opts);
+    }
+    throw err;
+  }
 }
 
 /**

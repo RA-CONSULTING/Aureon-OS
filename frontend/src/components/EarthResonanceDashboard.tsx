@@ -44,7 +44,46 @@ export const EarthResonanceDashboard = () => {
 
   const fetchSeismicData = async () => {
     if (!supabaseConfigured) {
-      setIsLoadingSeismic(false);
+      try {
+        const resp = await fetch('/api/live/telemetry', { cache: 'no-store' });
+        if (resp.ok) {
+          const tel = await resp.json();
+          const usgs = tel?.planetary_substrate?.usgs_seismic;
+          if (usgs?.connected) {
+            const events: EarthquakeEvent[] = Array.isArray(usgs.events) ? usgs.events : [];
+            const total = Number(usgs.quakes_m45_24h_count ?? events.length);
+            const peak = Number(usgs.peak_magnitude_24h ?? 0);
+            const avgMag = Number(usgs.avg_magnitude_24h ?? 4.7);
+            const avgDepth = events.length > 0
+              ? Number((events.reduce((a, b) => a + (b.depth || 0), 0) / events.length).toFixed(1))
+              : 35.0;
+            const stability = Math.max(0.25, Math.min(0.98, 1.0 - Math.max(0, peak - 4.0) * 0.1));
+            setSeismicData({
+              timestamp: String(tel.timestamp_utc || new Date().toISOString()),
+              events,
+              statistics: {
+                totalEvents: total,
+                significantEvents: events.filter((e) => e.magnitude >= 5.0).length,
+                majorEvents: events.filter((e) => e.magnitude >= 6.0).length,
+                avgMagnitude: avgMag,
+                avgDepth,
+                stabilityIndex: Number(stability.toFixed(3)),
+                last24hCount: total,
+              },
+              activityLevel: peak >= 6.0 ? 'Elevated' : total >= 15 ? 'Moderate' : 'Nominal',
+              alerts: {
+                highActivity: total >= 25,
+                majorEvent: peak >= 6.5,
+                clusterDetected: false,
+              },
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching live mirror seismic data:', err);
+      } finally {
+        setIsLoadingSeismic(false);
+      }
       return;
     }
     try {
@@ -60,11 +99,11 @@ export const EarthResonanceDashboard = () => {
 
   useEffect(() => {
     fetchSeismicData();
-    const interval = setInterval(fetchSeismicData, 15 * 60 * 1000); // Update every 15 minutes
+    const interval = setInterval(fetchSeismicData, 60 * 1000);
     return () => clearInterval(interval);
   }, []);
 
-  if (!supabaseConfigured) {
+  if (!supabaseConfigured && !seismicData && !isLoadingSeismic) {
     return (
       <Card className="p-6">
         <p className="font-medium">backend not configured</p>

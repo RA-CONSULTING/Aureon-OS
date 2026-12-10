@@ -718,12 +718,27 @@ class LiveTelemetryCollector:
                         time_tag = ""
                         kp_val = 0.0
                         a_running = 0.0
+                    kp_history: list[dict[str, Any]] = []
+                    for row in rows[-16:]:
+                        if isinstance(row, dict):
+                            kp_history.append({
+                                "time_utc": str(row.get("time_tag", "")),
+                                "kp": _finite(row.get("Kp"), 0.0) or 0.0,
+                                "a_running": _finite(row.get("a_running"), 0.0) or 0.0,
+                            })
+                        elif isinstance(row, (list, tuple)) and len(row) > 1:
+                            kp_history.append({
+                                "time_utc": str(row[0]),
+                                "kp": _finite(row[1], 0.0) or 0.0,
+                                "a_running": 0.0,
+                            })
                     noaa_info = {
                         "configured": bool(self.vault.get("NOAA_API_KEY")),
                         "connected": True,
                         "latest_time_utc": time_tag,
                         "kp_index": kp_val,
                         "a_running": a_running,
+                        "kp_history": kp_history,
                         "geomagnetic_state": (
                             "STORM" if kp_val >= 5.0 else "ACTIVE" if kp_val >= 4.0 else "QUIET_COHERENT"
                         ),
@@ -770,12 +785,36 @@ class LiveTelemetryCollector:
                     if features and isinstance(features[0], dict)
                     else ""
                 )
+                events: list[dict[str, Any]] = []
+                for feat in features[:12]:
+                    if not isinstance(feat, dict):
+                        continue
+                    props = feat.get("properties") or {}
+                    coords = (feat.get("geometry") or {}).get("coordinates") or [0.0, 0.0, 0.0]
+                    ts_ms = _finite(props.get("time"), 0.0) or 0.0
+                    iso_ts = (
+                        datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        if ts_ms > 0
+                        else ""
+                    )
+                    events.append({
+                        "id": str(feat.get("id", "")),
+                        "magnitude": round(_finite(props.get("mag"), 0.0) or 0.0, 2),
+                        "location": str(props.get("place", "")),
+                        "depth": round(_finite(coords[2] if len(coords) > 2 else 0.0, 0.0) or 0.0, 2),
+                        "latitude": round(_finite(coords[1] if len(coords) > 1 else 0.0, 0.0) or 0.0, 3),
+                        "longitude": round(_finite(coords[0] if len(coords) > 0 else 0.0, 0.0) or 0.0, 3),
+                        "significance": int(props.get("sig", 0) or 0),
+                        "timestamp": iso_ts,
+                    })
                 usgs_info = {
                     "configured": bool(self.vault.get("USGS_API_KEY")),
                     "connected": True,
                     "quakes_m45_24h_count": len(features),
                     "peak_magnitude_24h": round(max(mags), 2) if mags else 0.0,
+                    "avg_magnitude_24h": round(sum(mags) / len(mags), 2) if mags else 0.0,
                     "latest_event_region": latest_place,
+                    "events": events,
                 }
         except Exception as exc:
             usgs_info["error"] = type(exc).__name__
@@ -1009,6 +1048,67 @@ class LiveTelemetryCollector:
         except Exception:
             Path(tmp_name).unlink(missing_ok=True)
             raise
+        self._publish_shared_ws_cache(snapshot)
+
+    def _publish_shared_ws_cache(self, snapshot: Mapping[str, Any]) -> None:
+        """Write sanitized live prices to ws_cache/ws_prices.json for local organism daemons."""
+        ws_dir = Path(os.environ.get("SERO_WORKSPACE", str(Path(__file__).resolve().parents[2]))) / "ws_cache"
+        try:
+            ws_dir.mkdir(parents=True, exist_ok=True)
+            ticker_cache: dict[str, dict[str, Any]] = {}
+            prices_map: dict[str, float] = {}
+            now_ts = time.time()
+            cap_quotes = ((snapshot.get("exchanges") or {}).get("capital_cfd") or {}).get("watchlist_quotes") or []
+            for q in cap_quotes:
+                if not isinstance(q, dict):
+                    continue
+                epic = str(q.get("epic", "")).strip()
+                mid = _finite(q.get("mid"), None)
+                if epic and mid is not None:
+                    prices_map[epic] = mid
+                    ticker_cache[epic] = {
+                        "symbol": epic,
+                        "price": mid,
+                        "bid": q.get("bid"),
+                        "ask": q.get("offer"),
+                        "change24h": q.get("change_pct", 0.0),
+                        "venue": "capital",
+                        "ts": now_ts,
+                    }
+            for t in snapshot.get("global_tickers") or []:
+                if not isinstance(t, dict):
+                    continue
+                sym = str(t.get("symbol", "")).replace("/", "").strip()
+                px = _finite(t.get("price"), None)
+                if sym and px is not None:
+                    prices_map[sym] = px
+                    ticker_cache[sym] = {
+                        "symbol": sym,
+                        "price": px,
+                        "high24h": t.get("high_24h"),
+                        "low24h": t.get("low_24h"),
+                        "change24h": t.get("change_24h_pct", 0.0),
+                        "venue": "kraken",
+                        "ts": now_ts,
+                    }
+            payload = {
+                "timestamp": now_ts,
+                "updated_at": now_ts,
+                "source": "hf_live_telemetry_mirror",
+                "prices": prices_map,
+                "ticker_cache": ticker_cache,
+            }
+            target = ws_dir / "ws_prices.json"
+            fd, tmp_ws = tempfile.mkstemp(prefix=".ws-prices-", dir=ws_dir)
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(json.dumps(payload, allow_nan=False).encode("utf-8"))
+                    handle.flush()
+                os.replace(tmp_ws, target)
+            except Exception:
+                Path(tmp_ws).unlink(missing_ok=True)
+        except Exception:
+            pass
 
     def run_forever(self, interval_s: float = DEFAULT_INTERVAL_S) -> None:
         interval = max(5.0, float(interval_s))

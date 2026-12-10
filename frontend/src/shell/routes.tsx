@@ -19,11 +19,14 @@ const LegalPage = lazy(() => import("./pages/LegalPage"));
 const EvidencePage = lazy(() => import("./pages/EvidencePage"));
 const CompanyPage = lazy(() => import("./pages/CompanyPage"));
 
+const CONSOLE_FIRST = import.meta.env.VITE_CONSOLE_FIRST === "1";
+
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
-      { index: true, element: <LandingPage /> },
+      { index: true, element: CONSOLE_FIRST ? <Navigate to="/console" replace /> : <LandingPage /> },
+      { path: "landing", element: <LandingPage /> },
       { path: "legal", element: <LegalPage /> },
       { path: "evidence", element: <EvidencePage /> },
       { path: "company", element: <CompanyPage /> },

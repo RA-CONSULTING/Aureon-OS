@@ -64,6 +64,55 @@ export function useQuantumWarRoom() {
   });
 
   useEffect(() => {
+    let cancelled = false;
+    const pollMirror = async () => {
+      try {
+        const resp = await fetch('/api/live/telemetry', { cache: 'no-store' });
+        if (!resp.ok || cancelled) return;
+        const tel = await resp.json();
+        const ps = tel?.portfolio_summary ?? {};
+        const cap = tel?.exchanges?.capital_cfd ?? {};
+        const cog = tel?.cognition ?? {};
+        const hnc = cog?.hnc ?? {};
+        const gamma = finite(hnc.coherence_gamma) ? hnc.coherence_gamma : null;
+        const lam = finite(hnc.lambda_t) ? hnc.lambda_t : null;
+        const series = Array.isArray(hnc.lambda_series) ? hnc.lambda_series.filter(finite) : null;
+        if (cancelled) return;
+        setState((prev) => ({
+          ...prev,
+          status: prev.status === 'emergency_stopped' ? 'emergency_stopped' : 'active',
+          tradesExecuted: finite(cap.closed_trades_24h) ? cap.closed_trades_24h : prev.tradesExecuted,
+          netPnL: finite(ps.realized_24h_gbp) ? ps.realized_24h_gbp : prev.netPnL,
+          currentBalance: finite(ps.combined_equity_usd_equiv) ? ps.combined_equity_usd_equiv : prev.currentBalance,
+          hiveMindCoherence: gamma ?? prev.hiveMindCoherence,
+          quantumState: {
+            ...prev.quantumState,
+            coherence: gamma ?? prev.quantumState.coherence,
+            lambda: lam ?? prev.quantumState.lambda,
+            dominantNode: cog?.auris?.coherence_vote ?? prev.quantumState.dominantNode,
+            lighthouseSignal: finite(cog?.qgita?.snr) ? cog.qgita.snr : prev.quantumState.lighthouseSignal,
+            prismLevel: finite(cog?.lyra?.score) ? Math.round(cog.lyra.score * 5) : prev.quantumState.prismLevel,
+            prismState: hnc.state ?? prev.quantumState.prismState,
+            isLHE: gamma != null ? gamma > 0.90 : prev.quantumState.isLHE,
+            entanglement: gamma ?? prev.quantumState.entanglement,
+            superposition: finite(cog?.seer?.score) ? cog.seer.score : prev.quantumState.superposition,
+            waveFunction: series && series.length > 0 ? series : prev.quantumState.waveFunction,
+            dominantFrequency: finite(hnc.love_carrier_hz) ? hnc.love_carrier_hz : prev.quantumState.dominantFrequency,
+          },
+        }));
+      } catch {
+        /* ignore mirror poll errors */
+      }
+    };
+    void pollMirror();
+    const timer = window.setInterval(pollMirror, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
     temporalLadder.registerSystem(SYSTEMS.QUANTUM_QUACKERS);
     return () => temporalLadder.unregisterSystem(SYSTEMS.QUANTUM_QUACKERS);
   }, []);

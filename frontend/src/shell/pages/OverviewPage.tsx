@@ -114,6 +114,55 @@ function healthBadgeClass(status: string | undefined): string {
   return HEALTH_BADGE[String(status || "")] ?? "bg-muted text-muted-foreground";
 }
 
+interface LiveTelemetryOverview {
+  ok?: boolean;
+  tick?: number;
+  timestamp_utc?: string;
+  portfolio_summary?: {
+    combined_equity_gbp_equiv?: number;
+    combined_equity_usd_equiv?: number;
+    capital_equity_gbp?: number;
+    alpaca_equity_usd?: number;
+    open_positions_total?: number;
+    realized_24h_gbp?: number;
+  };
+  exchanges?: {
+    capital_cfd?: {
+      connected?: boolean;
+      status?: string;
+      equity?: number;
+      settled_cash?: number;
+      unrealized_pnl?: number;
+      winning_trades_24h?: number;
+      closed_trades_24h?: number;
+      open_positions?: Array<{
+        epic?: string;
+        direction?: string;
+        size?: number;
+        entry_price?: number;
+        unrealized_pnl?: number;
+      }>;
+    };
+    alpaca_equities?: {
+      connected?: boolean;
+      status?: string;
+      equity?: number;
+      cash?: number;
+    };
+  };
+  planetary_substrate?: {
+    noaa_swpc?: { connected?: boolean; kp_index?: number; geomagnetic_state?: string };
+    nasa_donki?: { connected?: boolean; near_earth_object_count?: number };
+    usgs_seismic?: { connected?: boolean; quakes_m45_24h_count?: number; peak_magnitude_24h?: number };
+  };
+  cognition?: {
+    hnc?: { coherence_gamma?: number; lambda_t?: number; state?: string };
+    auris?: { grounded_inputs?: number; total_inputs?: number; coherence_vote?: string };
+    quadrumvirate?: { consensus?: string; approved?: boolean };
+    metabolic_sustainability?: { metabolic_state?: string; daily_burn_rate_gbp?: number };
+  };
+}
+
 export default function OverviewPage() {
   const [status, setStatus] = useState<PlatformStatus | null | undefined>(undefined);
   const [billing, setBilling] = useState<BillingStatus | null | undefined>(undefined);
@@ -121,6 +170,7 @@ export default function OverviewPage() {
   const [automation, setAutomation] = useState<AutomationIndex | null | undefined>(undefined);
   const [defense, setDefense] = useState<DefenseSummary | null | undefined>(undefined);
   const [unified, setUnified] = useState<UnifiedFrontendState | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<LiveTelemetryOverview | null>(null);
 
   useEffect(() => {
     fetchJson<PlatformStatus>("/api/status").then(setStatus);
@@ -129,6 +179,14 @@ export default function OverviewPage() {
     fetchJson<AutomationIndex>("/api/automation").then(setAutomation);  // once — avoids repeated organ cold-boot
     fetchJson<DefenseSummary>("/api/defense").then(setDefense);
     loadUnifiedFrontendState().then(setUnified).catch(() => setUnified(null));
+    const loadLive = () => {
+      fetchJson<LiveTelemetryOverview>("/api/live/telemetry").then((d) => {
+        if (d?.ok) setLiveTelemetry(d);
+      });
+    };
+    loadLive();
+    const timer = window.setInterval(loadLive, 5000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const domains = status?.product_domains ?? {};
@@ -147,6 +205,90 @@ export default function OverviewPage() {
           the coding system, operations, and the platform itself.
         </p>
       </div>
+
+      {/* Real-time live exchange, planetary & cognitive telemetry stream */}
+      {liveTelemetry?.portfolio_summary && (
+        <Card className="border-success/40 bg-success/5">
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <span className="h-2.5 w-2.5 rounded-full bg-success animate-pulse" />
+                Live Multi-Exchange, Planetary &amp; Cognitive Stream
+              </CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="border-success/40 text-success text-xs">
+                  Tick #{liveTelemetry.tick ?? 0} · {liveTelemetry.cognition?.quadrumvirate?.consensus ?? "4/4"} Consensus
+                </Badge>
+                <Badge variant="outline" className="text-xs">
+                  {liveTelemetry.cognition?.metabolic_sustainability?.metabolic_state ?? "LIVE"}
+                </Badge>
+              </div>
+            </div>
+            <CardDescription>
+              Real-time read-only telemetry mirror (UTC {liveTelemetry.timestamp_utc ?? "live"}) ·{" "}
+              <Link to="/trading/live" className="text-primary hover:underline">Live Bridge</Link> ·{" "}
+              <Link to="/trading/war-room" className="text-primary hover:underline">War Room</Link> ·{" "}
+              <Link to="/research/space-weather" className="text-primary hover:underline">Space Weather</Link> ·{" "}
+              <Link to="/research/earth" className="text-primary hover:underline">Earth Resonance</Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border bg-card/80 p-3">
+                <div className="text-xs text-muted-foreground">Combined Live Equity</div>
+                <div className="font-mono text-xl font-semibold tabular-nums">
+                  £{(liveTelemetry.portfolio_summary.combined_equity_gbp_equiv ?? 0).toFixed(2)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  ${(liveTelemetry.portfolio_summary.combined_equity_usd_equiv ?? 0).toFixed(2)} USD ·{" "}
+                  {liveTelemetry.portfolio_summary.open_positions_total ?? 0} open pos
+                </div>
+              </div>
+              <div className="rounded-lg border bg-card/80 p-3">
+                <div className="text-xs text-muted-foreground">Capital.com CFD · 24h Harvest</div>
+                <div className="font-mono text-xl font-semibold tabular-nums text-success">
+                  {(liveTelemetry.portfolio_summary.realized_24h_gbp ?? 0) >= 0 ? "+" : "-"}£
+                  {Math.abs(liveTelemetry.portfolio_summary.realized_24h_gbp ?? 0).toFixed(2)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Capital £{(liveTelemetry.portfolio_summary.capital_equity_gbp ?? 0).toFixed(2)} · Alpaca $
+                  {(liveTelemetry.portfolio_summary.alpaca_equity_usd ?? 0).toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded-lg border bg-card/80 p-3">
+                <div className="text-xs text-muted-foreground">HNC Field &amp; Auris Council</div>
+                <div className="font-mono text-xl font-semibold tabular-nums text-primary">
+                  Γ {(liveTelemetry.cognition?.hnc?.coherence_gamma ?? 0).toFixed(3)} · {liveTelemetry.cognition?.hnc?.state ?? "LOCKED"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Auris {liveTelemetry.cognition?.auris?.grounded_inputs ?? 0}/{liveTelemetry.cognition?.auris?.total_inputs ?? 9} grounded
+                </div>
+              </div>
+              <div className="rounded-lg border bg-card/80 p-3">
+                <div className="text-xs text-muted-foreground">Planetary Substrate</div>
+                <div className="font-mono text-xl font-semibold tabular-nums">
+                  Kp {(liveTelemetry.planetary_substrate?.noaa_swpc?.kp_index ?? 0).toFixed(2)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  USGS {liveTelemetry.planetary_substrate?.usgs_seismic?.quakes_m45_24h_count ?? 0} M4.5+ · Peak M
+                  {(liveTelemetry.planetary_substrate?.usgs_seismic?.peak_magnitude_24h ?? 0).toFixed(1)}
+                </div>
+              </div>
+            </div>
+            {(liveTelemetry.exchanges?.capital_cfd?.open_positions?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Open CFD positions:</span>
+                {liveTelemetry.exchanges?.capital_cfd?.open_positions?.map((pos, idx) => (
+                  <Badge key={`${pos.epic ?? "pos"}-${idx}`} variant="outline" className="font-mono">
+                    {pos.epic} {pos.direction} {pos.size} @ {pos.entry_price} (
+                    {(pos.unrealized_pnl ?? 0) >= 0 ? "+" : "-"}£{Math.abs(pos.unrealized_pnl ?? 0).toFixed(2)})
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* First-run nudge — only when the backend is reachable but no model is connected yet. */}
       {!setup.loading && !setup.offline && !setup.hasProvider && (

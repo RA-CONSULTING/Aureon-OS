@@ -30,7 +30,7 @@ export function LiveTradeStream() {
         .order('created_at', { ascending: false })
         .limit(20);
 
-      if (!error && data) {
+      if (!error && data && data.length > 0) {
         setTrades(data.map(t => ({
           id: t.id,
           symbol: t.symbol,
@@ -42,10 +42,53 @@ export function LiveTradeStream() {
           pnl: undefined,
           created_at: t.created_at,
         })));
+        return;
+      }
+      try {
+        const resp = await fetch('/api/live/telemetry', { cache: 'no-store' });
+        if (!resp.ok) return;
+        const tel = await resp.json();
+        const capTxs = Array.isArray(tel?.exchanges?.capital_cfd?.recent_transactions)
+          ? tel.exchanges.capital_cfd.recent_transactions
+          : [];
+        const alpOrds = Array.isArray(tel?.exchanges?.alpaca_equities?.recent_filled_orders)
+          ? tel.exchanges.alpaca_equities.recent_filled_orders
+          : [];
+        const merged: TradeExecution[] = [
+          ...capTxs.map((tx: Record<string, unknown>, idx: number) => ({
+            id: String(tx.tx_ref ?? `cap-tx-${idx}`),
+            symbol: String(tx.instrument ?? tx.type ?? 'CFD'),
+            side: (Number(tx.net_amount ?? 0) >= 0 ? 'SELL' : 'BUY') as 'BUY' | 'SELL',
+            quantity: 1,
+            price: 0,
+            status: String(tx.status ?? 'CLOSED'),
+            exchange: 'capital',
+            pnl: Number(tx.net_amount ?? 0),
+            created_at: String(tx.timestamp_utc ?? new Date().toISOString()),
+          })),
+          ...alpOrds.map((o: Record<string, unknown>, idx: number) => ({
+            id: String(o.order_ref ?? `alp-ord-${idx}`),
+            symbol: String(o.symbol ?? 'EQ'),
+            side: (String(o.side ?? 'buy').toUpperCase() === 'SELL' ? 'SELL' : 'BUY') as 'BUY' | 'SELL',
+            quantity: Number(o.filled_qty ?? 0),
+            price: Number(o.filled_avg_price ?? 0),
+            status: String(o.status ?? 'filled'),
+            exchange: 'alpaca',
+            pnl: undefined,
+            created_at: String(o.filled_at ?? new Date().toISOString()),
+          })),
+        ];
+        if (merged.length > 0) {
+          setTrades(merged.slice(0, 20));
+          setIsConnected(true);
+        }
+      } catch {
+        /* ignore mirror fallback error */
       }
     };
 
     loadTrades();
+    const mirrorTimer = window.setInterval(loadTrades, 8000);
 
     // Subscribe to real-time trades
     const channel = supabase
@@ -77,6 +120,7 @@ export function LiveTradeStream() {
       });
 
     return () => {
+      window.clearInterval(mirrorTimer);
       supabase.removeChannel(channel);
     };
   }, []);

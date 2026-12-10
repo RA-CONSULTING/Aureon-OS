@@ -69,6 +69,58 @@ export function useMultiExchangeBalances(): UseMultiExchangeBalancesResult {
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
+        // Fallback to same-origin sanitized live telemetry mirror when running without Supabase auth
+        try {
+          const r = await fetch('/api/live/telemetry', { cache: 'no-store' });
+          if (r.ok) {
+            const tel = await r.json();
+            const ex = tel?.exchanges ?? {};
+            const cap = ex.capital_cfd ?? {};
+            const alp = ex.alpaca_equities ?? {};
+            const krk = ex.kraken_spot ?? {};
+            const bin = ex.binance_spot ?? {};
+            const now = Date.now();
+            const capUsd = Number(cap.equity ?? 0) * 1.265;
+            const alpUsd = Number(alp.equity ?? 0);
+            const statuses: ExchangeStatus[] = [
+              { exchange: 'capital' as ExchangeType, connected: Boolean(cap.connected), lastUpdate: now, balanceCount: cap.connected ? 1 : 0, totalUsdValue: finiteOrNull(capUsd) },
+              { exchange: 'alpaca' as ExchangeType, connected: Boolean(alp.connected), lastUpdate: now, balanceCount: alp.connected ? 1 : 0, totalUsdValue: finiteOrNull(alpUsd) },
+              { exchange: 'kraken' as ExchangeType, connected: Boolean(krk.connected || (tel?.global_tickers?.length ?? 0) > 0), lastUpdate: now, balanceCount: Number(krk.nonzero_assets_count ?? 0), totalUsdValue: 0 },
+              { exchange: 'binance' as ExchangeType, connected: Boolean(bin.connected), lastUpdate: now, balanceCount: Number(bin.nonzero_assets_count ?? 0), totalUsdValue: 0 },
+            ];
+            const consolidated: ConsolidatedBalance[] = [];
+            if (cap.connected) {
+              consolidated.push({
+                asset: 'GBP',
+                totalFree: Number(cap.available_margin ?? cap.equity ?? 0),
+                totalLocked: Number(cap.used_margin ?? 0),
+                grandTotal: Number(cap.equity ?? 0),
+                usdValue: capUsd,
+                balances: { capital: { free: Number(cap.available_margin ?? 0), locked: Number(cap.used_margin ?? 0) } },
+              });
+            }
+            if (alp.connected) {
+              consolidated.push({
+                asset: 'USD',
+                totalFree: Number(alp.cash ?? alp.equity ?? 0),
+                totalLocked: 0,
+                grandTotal: alpUsd,
+                usdValue: alpUsd,
+                balances: { alpaca: { free: Number(alp.cash ?? 0), locked: 0 } },
+              });
+            }
+            setState({
+              exchanges: statuses,
+              consolidatedBalances: consolidated,
+              totalEquityUsd: finiteOrNull(tel?.portfolio_summary?.combined_equity_usd_equiv ?? (capUsd + alpUsd)),
+              lastUpdate: now,
+            });
+            setIsLoading(false);
+            return;
+          }
+        } catch {
+          /* fall through to auth notice */
+        }
         setError('Not authenticated');
         setIsLoading(false);
         return;
