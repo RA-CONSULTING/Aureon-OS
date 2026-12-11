@@ -14,6 +14,7 @@ import {
 import type { OrganismSnapshot, VerifiedVenue, WhaleBotSignal } from '../types';
 import { GeopoliticalRiskScorePanel } from './GeopoliticalRiskScorePanel';
 import { PlanetaryGoogleMap, type RadarSelection } from './PlanetaryGoogleMap';
+import { UnifiedGlobalEnergyFlowPanel } from './UnifiedGlobalEnergyFlowPanel';
 
 interface GlobalEnergyRadarViewProps {
   snapshot: OrganismSnapshot;
@@ -167,10 +168,13 @@ export function GlobalEnergyRadarView({
 
   return (
     <div className="space-y-6">
+      {/* Unified Global Energy Flow — category-level, all venues, real volume only */}
+      <UnifiedGlobalEnergyFlowPanel />
+
       {/* Top 4-Column Quantitative Planetary Energy Strip */}
       <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 xl:grid-cols-4">
         <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Global Verified Financial Flow</div>
+          <div className="text-xs text-[#8ea6b5]">Sampled Venue Print Flow</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             {formatUsdCompact(radar.totalTrackedFlowUsd)}
           </div>
@@ -185,7 +189,7 @@ export function GlobalEnergyRadarView({
         </div>
 
         <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Verified Exchange Trade IDs</div>
+          <div className="text-xs text-[#8ea6b5]">Sampled Venue Trade Prints</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#4fd1b5]">
             {radar.totalVerifiedTradeIds}
           </div>
@@ -643,6 +647,12 @@ export function GlobalEnergyRadarView({
       {/* Search-Grounded Geopolitical Risk Score & Energy Price Volatility Correlation */}
       <GeopoliticalRiskScorePanel />
 
+      {/* Venue Print Forensics drawer: sampled prints & behavioral attribution (evidence only) */}
+      <details className="rounded-lg border border-[#1a2f40] bg-[#0b1823]">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-[#8ea6b5]">
+          Venue Print Forensics — sampled exchange prints &amp; behavioral attribution (evidence only, not the global view)
+        </summary>
+        <div className="space-y-6 p-5">
       {/* Middle 2-Column Split: Who Is Moving the Energy (Firms) + Geopolitical Correlations */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Who Is Moving the Global Financial Energy */}
@@ -914,6 +924,8 @@ export function GlobalEnergyRadarView({
           </div>
         )}
       </section>
+        </div>
+      </details>
     </div>
   );
 }

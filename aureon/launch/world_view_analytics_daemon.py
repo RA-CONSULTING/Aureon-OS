@@ -837,6 +837,18 @@ def refresh_taxonomy_correlation_and_probability(
     except Exception as exc:
         corr_snapshot = {"error": str(exc), "correlation_regime": "UNKNOWN"}
 
+    # Unified global energy flow (written by planetary_substrate_hub) — strip bulky price_memory
+    energy_flow = _read_json(STATE_DIR / "global_energy_flow.json")
+    energy_flow.pop("price_memory", None)
+
+    history_scores: dict[str, float] = {}
+    try:
+        from aureon.strategies.unified_probability_backtester import load_history_validation_scores
+
+        history_scores = load_history_validation_scores()
+    except Exception:
+        history_scores = {}
+
     try:
         from aureon.strategies.category_probability_calibrator import build_calibrated_probability_matrix
 
@@ -844,9 +856,20 @@ def refresh_taxonomy_correlation_and_probability(
             ticker_cache,
             correlation_snapshot=corr_snapshot,
             top_n=24,
+            history_scores=history_scores,
+            energy_flow=energy_flow if energy_flow.get("buckets") else None,
         )
     except Exception as exc:
         prob_matrix = {"error": str(exc), "evaluated_directional_pairs": 0, "actionable_pairs": 0}
+
+    unified_backtest: dict[str, Any] = {}
+    try:
+        from aureon.strategies.unified_probability_backtester import run_unified_backtest_cycle
+
+        if ticker_cache and isinstance(prob_matrix.get("top_calibrated_opportunities"), list):
+            unified_backtest = run_unified_backtest_cycle(prob_matrix, ticker_cache)
+    except Exception as exc:
+        unified_backtest = {"error": str(exc), "total_graded": 0, "truth_status": "error"}
 
     bundle = {
         "schema_version": 1,
@@ -856,6 +879,8 @@ def refresh_taxonomy_correlation_and_probability(
         "taxonomy_summary": taxonomy_summary,
         "pricing_structure_summary": taxonomy_summary.get("pricing_structure_summary", {}),
         "calibrated_probability_matrix": prob_matrix,
+        "energy_flow": energy_flow,
+        "unified_backtest": unified_backtest,
     }
     _write_json_atomic(ASSET_TAXONOMY_PRICING_PATH, bundle)
 
@@ -863,6 +888,8 @@ def refresh_taxonomy_correlation_and_probability(
         "taxonomy_summary": taxonomy_summary,
         "correlation_matrix": corr_snapshot,
         "calibrated_probability_matrix": prob_matrix,
+        "energy_flow": energy_flow,
+        "unified_backtest": unified_backtest,
     }
 
 
@@ -929,6 +956,63 @@ def refresh_seer_lyra_and_metacognition(
             "evaluated_directional_pairs": prob_mat.get("evaluated_directional_pairs", 0),
             "actionable_pairs": prob_mat.get("actionable_pairs", 0),
             "blocked_stable_peg_pairs": prob_mat.get("blocked_stable_peg_pairs", 0),
+        }
+    energy_ctx = tc_bundle.get("energy_flow") if isinstance(tc_bundle.get("energy_flow"), dict) else {}
+    backtest_ctx = tc_bundle.get("unified_backtest") if isinstance(tc_bundle.get("unified_backtest"), dict) else {}
+    energy_rot = energy_ctx.get("rotation") if isinstance(energy_ctx.get("rotation"), dict) else {}
+    energy_fluid = energy_ctx.get("fluid") if isinstance(energy_ctx.get("fluid"), dict) else {}
+    ef_pressure = float(energy_ctx.get("global_pressure", 0.0) or 0.0)
+    bt_graded = int(backtest_ctx.get("total_graded", 0) or 0)
+    bt_brier = float(backtest_ctx.get("brier_score", 0.25) or 0.25)
+    bt_hit = float(backtest_ctx.get("hit_rate", 0.0) or 0.0)
+    global_energy_flow_compact: dict[str, Any] = {}
+    if energy_ctx:
+        global_energy_flow_compact = {
+            "total_energy_usd": energy_ctx.get("total_energy_usd"),
+            "net_directional_flow_usd": energy_ctx.get("net_directional_flow_usd"),
+            "global_pressure": energy_ctx.get("global_pressure"),
+            "flow_regime": energy_ctx.get("flow_regime"),
+            "reynolds_index": energy_fluid.get("reynolds_index"),
+            "viscosity_bps": energy_fluid.get("viscosity_bps"),
+            "turbulence_pct": energy_fluid.get("turbulence_pct"),
+            "directional_instrument_count": energy_ctx.get("directional_instrument_count"),
+            "dominant_inflow_bucket": energy_rot.get("dominant_inflow_bucket"),
+            "dominant_outflow_bucket": energy_rot.get("dominant_outflow_bucket"),
+            "rotation_intensity": energy_rot.get("rotation_intensity"),
+            "stablecoin_reservoir": energy_ctx.get("stablecoin_reservoir"),
+            "bucket_pressure": {
+                b: (info or {}).get("pressure")
+                for b, info in (energy_ctx.get("buckets") or {}).items()
+                if isinstance(info, dict)
+            },
+        }
+        mkt_ctx["global_energy_flow"] = {
+            "global_pressure": energy_ctx.get("global_pressure"),
+            "flow_regime": energy_ctx.get("flow_regime"),
+            "dominant_inflow_bucket": energy_rot.get("dominant_inflow_bucket"),
+            "dominant_outflow_bucket": energy_rot.get("dominant_outflow_bucket"),
+            "total_energy_usd": energy_ctx.get("total_energy_usd"),
+        }
+    unified_backtest_compact: dict[str, Any] = {}
+    if backtest_ctx:
+        unified_backtest_compact = {
+            "truth_status": backtest_ctx.get("truth_status"),
+            "total_graded": bt_graded,
+            "pending_count": backtest_ctx.get("pending_count", 0),
+            "hit_rate": backtest_ctx.get("hit_rate"),
+            "direction_hit_rate": backtest_ctx.get("direction_hit_rate"),
+            "brier_score": backtest_ctx.get("brier_score"),
+            "horizon_sec": backtest_ctx.get("horizon_sec"),
+            "per_bucket_smoothed": {
+                b: (info or {}).get("smoothed_score")
+                for b, info in (backtest_ctx.get("per_bucket") or {}).items()
+                if isinstance(info, dict)
+            },
+        }
+        mkt_ctx["unified_backtest"] = {
+            "hit_rate": backtest_ctx.get("hit_rate"),
+            "brier_score": backtest_ctx.get("brier_score"),
+            "total_graded": bt_graded,
         }
 
     # 1. Lyra (6 Resonance Chambers) first so Seer's Sentiment Oracle sees fresh Lyra resonance
@@ -1152,6 +1236,8 @@ def refresh_seer_lyra_and_metacognition(
                 4,
             ) if prob_mat else 0.5,
             "pricing_hurdle_awareness": 0.90 if tax_sum.get("pricing_structure_summary") else 0.5,
+            "global_energy_flow_clarity": round(min(1.0, 0.5 + 0.5 * abs(ef_pressure)), 4) if energy_ctx else 0.5,
+            "unified_backtest_calibration": round(max(0.0, min(1.0, 1.0 - bt_brier)), 4) if bt_graded >= 10 else 0.5,
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1172,6 +1258,7 @@ def refresh_seer_lyra_and_metacognition(
                     f"EmotionEthos={emotional_summary.get('dominant_emotion')}:{emotional_summary.get('emotional_death_status')}(bold={emotional_summary.get('boldness_sizing_multiplier')}x,sky={emotional_summary.get('sky_sources_mapped')})",
                     f"BigWheel={big_wheel_summary.get('autonomy_hub_symbol')}:{big_wheel_summary.get('autonomy_hub_direction')}(HQ={big_wheel_summary.get('grand_wheel_hq')},wiki={wiki_research_summary.get('total_concepts_mastered')})",
                     f"TaxonomyCorrProb={corr_mat.get('correlation_regime', 'UNKNOWN')}(dir={tax_sum.get('directional_tradable_count', 0)},peg_excl={tax_sum.get('stable_peg_pair_count', 0)},cal_act={prob_mat.get('actionable_pairs', 0)})",
+                    f"EnergyFlow={energy_ctx.get('flow_regime', 'UNKNOWN')}(pressure={ef_pressure:.3f},in={energy_rot.get('dominant_inflow_bucket')},out={energy_rot.get('dominant_outflow_bucket')},backtest_hit={bt_hit:.3f}/n={bt_graded})",
                 ],
             }
         )
@@ -1275,6 +1362,8 @@ def refresh_seer_lyra_and_metacognition(
             "actionable_pairs": prob_mat.get("actionable_pairs", 0),
             "per_category_calibration": prob_mat.get("per_category_calibration", {}),
         },
+        "global_energy_flow": global_energy_flow_compact,
+        "unified_probability_backtest": unified_backtest_compact,
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
         "hnc_substrate": {
@@ -1348,6 +1437,19 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             "directional_tradable_count": (taxonomy_corr_bundle.get("taxonomy_summary") or {}).get("directional_tradable_count", 0),
             "stable_peg_pair_count": (taxonomy_corr_bundle.get("taxonomy_summary") or {}).get("stable_peg_pair_count", 0),
             "calibrated_actionable_pairs": (taxonomy_corr_bundle.get("calibrated_probability_matrix") or {}).get("actionable_pairs", 0),
+            "global_energy_flow": {
+                "total_energy_usd": (taxonomy_corr_bundle.get("energy_flow") or {}).get("total_energy_usd"),
+                "global_pressure": (taxonomy_corr_bundle.get("energy_flow") or {}).get("global_pressure"),
+                "flow_regime": (taxonomy_corr_bundle.get("energy_flow") or {}).get("flow_regime"),
+                "rotation": (taxonomy_corr_bundle.get("energy_flow") or {}).get("rotation"),
+            },
+            "unified_probability_backtest": {
+                "truth_status": (taxonomy_corr_bundle.get("unified_backtest") or {}).get("truth_status"),
+                "total_graded": (taxonomy_corr_bundle.get("unified_backtest") or {}).get("total_graded", 0),
+                "pending_count": (taxonomy_corr_bundle.get("unified_backtest") or {}).get("pending_count", 0),
+                "hit_rate": (taxonomy_corr_bundle.get("unified_backtest") or {}).get("hit_rate"),
+                "brier_score": (taxonomy_corr_bundle.get("unified_backtest") or {}).get("brier_score"),
+            },
         },
         "macro_news": macro_news,
         "war_band": war_band,

@@ -18,6 +18,7 @@ from typing import Any, Mapping
 from aureon.data_feeds.asset_pair_taxonomy import (
     classify_instrument,
     compute_pair_pricing_structure,
+    taxonomy_bucket,
 )
 
 
@@ -56,6 +57,7 @@ def calibrate_candidate_probability(
     correlation_context: Mapping[str, Any] | None = None,
     orderbook_alignment: str = "not_sampled",
     history_validation_score: float = 0.50,
+    energy_flow_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Calibrate directional probability against category volatility, pricing hurdles, and correlation."""
     tax = dict(taxonomy) if isinstance(taxonomy, Mapping) else classify_instrument(symbol, venue=venue)
@@ -182,8 +184,24 @@ def calibrate_candidate_probability(
     hist_score = _clamp(_finite(history_validation_score, 0.50), 0.05, 0.95)
     hist_adj = (hist_score - 0.50) * 0.25
 
+    # 7. Unified global energy-flow bucket pressure alignment
+    ef_ctx = energy_flow_context if isinstance(energy_flow_context, Mapping) else {}
+    energy_adj = 0.0
+    if "bucket_pressure" in ef_ctx and ef_ctx.get("bucket_pressure") is not None:
+        bp = _clamp(_finite(ef_ctx.get("bucket_pressure"), 0.0), -1.0, 1.0)
+        if side_norm == "BUY":
+            if bp > 0.05:
+                energy_adj = +min(0.05, bp * 0.15)
+            elif bp < -0.05:
+                energy_adj = -min(0.07, abs(bp) * 0.20)
+        elif side_norm == "SELL":
+            if bp < -0.05:
+                energy_adj = +min(0.05, abs(bp) * 0.15)
+            elif bp > 0.05:
+                energy_adj = -min(0.07, bp * 0.20)
+
     calibrated_prob = _clamp(
-        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj,
+        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj,
         0.02,
         0.96,
     )
@@ -227,6 +245,7 @@ def calibrate_candidate_probability(
             "correlation_adj": round(corr_adj, 4),
             "category_adj": round(cat_adj, 4),
             "history_adj": round(hist_adj, 4),
+            "energy_adj": round(energy_adj, 4),
         },
     }
 
@@ -236,12 +255,20 @@ def build_calibrated_probability_matrix(
     *,
     correlation_snapshot: Mapping[str, Any] | None = None,
     top_n: int = 24,
+    history_scores: Mapping[str, float] | None = None,
+    energy_flow: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a zero-HTTP calibrated probability matrix across all unified instruments."""
     corr_snap = correlation_snapshot if isinstance(correlation_snapshot, Mapping) else {}
     froth_alert = bool(corr_snap.get("memecoin_froth_alert", False))
     depeg_stress = bool(corr_snap.get("depeg_stress", False))
     cat_moves = corr_snap.get("category_moves") if isinstance(corr_snap.get("category_moves"), Mapping) else {}
+    hist_map = history_scores if isinstance(history_scores, Mapping) else {}
+    ef_buckets = (
+        energy_flow.get("buckets")
+        if isinstance(energy_flow, Mapping) and isinstance(energy_flow.get("buckets"), Mapping)
+        else {}
+    )
 
     rows: list[dict[str, Any]] = []
     by_category: dict[str, dict[str, Any]] = {}
@@ -286,8 +313,7 @@ def build_calibrated_probability_matrix(
 
         # Infer simple leader alignment from category moves
         cat = str(tax["asset_category"])
-        sub = str(tax["sub_category"])
-        bucket = sub if cat == "crypto" else cat
+        bucket = taxonomy_bucket(tax)
         leader_chg = _finite(cat_moves.get("crypto_major" if cat in {"crypto", "memecoin"} else bucket), 0.0)
         leader_align = (
             "aligned"
@@ -295,6 +321,13 @@ def build_calibrated_probability_matrix(
             else "opposed"
             if (leader_chg < -0.25 and side == "BUY") or (leader_chg > 0.25 and side == "SELL")
             else "neutral"
+        )
+        hist_score = _finite(hist_map.get(bucket), 0.50)
+        ef_bucket_info = ef_buckets.get(bucket)
+        ef_ctx = (
+            {"bucket_pressure": _finite(ef_bucket_info.get("pressure"), 0.0)}
+            if isinstance(ef_bucket_info, Mapping) and "pressure" in ef_bucket_info
+            else None
         )
 
         cal = calibrate_candidate_probability(
@@ -316,6 +349,8 @@ def build_calibrated_probability_matrix(
                 "memecoin_froth_alert": froth_alert,
                 "depeg_stress": depeg_stress,
             },
+            history_validation_score=hist_score,
+            energy_flow_context=ef_ctx,
         )
         b_stat = by_category.setdefault(
             bucket,
@@ -344,6 +379,14 @@ def build_calibrated_probability_matrix(
         reverse=True,
     )
 
+    bucket_top_opportunities: list[dict[str, Any]] = []
+    seen_top_buckets: set[str] = set()
+    for r in rows:
+        b = taxonomy_bucket(r)
+        if b not in seen_top_buckets:
+            seen_top_buckets.add(b)
+            bucket_top_opportunities.append(r)
+
     category_calibration: dict[str, dict[str, Any]] = {}
     for bucket, stat in sorted(by_category.items()):
         n = max(1, int(stat["evaluated"]))
@@ -365,4 +408,5 @@ def build_calibrated_probability_matrix(
         "actionable_pairs": sum(1 for r in rows if r["actionable"]),
         "per_category_calibration": category_calibration,
         "top_calibrated_opportunities": rows[: max(1, int(top_n))],
+        "bucket_top_opportunities": bucket_top_opportunities,
     }

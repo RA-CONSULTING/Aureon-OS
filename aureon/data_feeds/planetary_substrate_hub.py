@@ -567,6 +567,23 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
     else:
         macro_rotation_regime = "SELECTIVE_CROSS_SUBSTRATE_DISPERSION"
 
+    # 7. Unified Global Energy Flow Ledger & Fluid Calibration (zero HTTP; real Kraken/Binance volume only)
+    try:
+        from aureon.data_feeds.global_energy_flow_ledger import update_global_energy_flow
+
+        energy = update_global_energy_flow(unified_ticker_cache)
+        global_energy_flow_compact: dict[str, Any] = {
+            "total_energy_usd": energy.get("total_energy_usd"),
+            "net_directional_flow_usd": energy.get("net_directional_flow_usd"),
+            "global_pressure": energy.get("global_pressure"),
+            "flow_regime": energy.get("flow_regime"),
+            "directional_instrument_count": energy.get("directional_instrument_count"),
+            "rotation": energy.get("rotation"),
+            "stablecoin_reservoir": energy.get("stablecoin_reservoir"),
+        }
+    except Exception as exc:  # noqa: BLE001
+        global_energy_flow_compact = {"error": str(exc)}
+
     planetary_report = {
         "schema_version": 1,
         "generated_at": _utc_iso(),
@@ -584,6 +601,7 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         "category_substrates": taxonomy_summary["category_metrics"],
         "stablecoin_peg_health": taxonomy_summary["stablecoin_peg_health"],
         "pricing_structure_summary": taxonomy_summary["pricing_structure_summary"],
+        "global_energy_flow": global_energy_flow_compact,
     }
     _write_json_atomic(PLANETARY_SUBSTRATE_PATH, planetary_report)
     return planetary_report

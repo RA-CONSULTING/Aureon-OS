@@ -288,9 +288,27 @@ def evaluate_emotional_cognitive_architecture(
     tnow = _read_json(base / "state" / "aureon_temporal_now_goal_eta.json", {})
     tandem = _read_json(base / "state" / "aureon_legacy_payloads_tandem.json", {})
     shared_feed = _read_json(base / "state" / "shared_market_feed.json", {})
-    planetary_sub = _read_json(base / "state" / "planetary_market_substrate.json", {})
+    planetary_sub = _read_json(base / "state" / "planetary_financial_substrate.json", {}) or _read_json(
+        base / "state" / "planetary_market_substrate.json", {}
+    )
     runtime_status = _read_json(base / "state" / "unified_runtime_status.json", {})
-    cap_mon = _read_json(base / "state" / "capital_monitor.json", {})
+    cap_mon = _read_json(base / "state" / "capital_monitor.json", {}) or _read_json(
+        base / "ws_cache" / "capital_monitor.json", {}
+    )
+    # Unified ingestion layers (all zero-HTTP snapshots written by the planetary hub + world-view daemon)
+    energy_flow = _read_json(base / "state" / "global_energy_flow.json", {})
+    if not isinstance(energy_flow, dict):
+        energy_flow = {}
+    category_corr = _read_json(base / "state" / "aureon_category_correlation_matrix.json", {})
+    if not isinstance(category_corr, dict):
+        category_corr = {}
+    tax_pricing = _read_json(base / "state" / "aureon_asset_taxonomy_and_pricing.json", {})
+    if not isinstance(tax_pricing, dict):
+        tax_pricing = {}
+    unified_bt = _read_json(base / "state" / "unified_probability_backtest.json", {})
+    if not isinstance(unified_bt, dict):
+        unified_bt = {}
+    unified_available = bool(int(_as_float(energy_flow.get("directional_instrument_count"), 0)) > 0)
     veto_state = _read_json(base / "state" / "aureon_veto_consensus_state.json", {})
     macro_state = _read_json(base / "global_financial_state.json", {}) or _read_json(base / "state" / "global_financial_state.json", {})
     knowledge_wv = _read_json(base / "state" / "aureon_knowledge_world_view.json", {})
@@ -377,6 +395,60 @@ def evaluate_emotional_cognitive_architecture(
     if total_tickers > 0:
         high_vol_unaligned_ratio = spiky_tickers / total_tickers
 
+    # Unified full-substrate dispersion, market stress, peg health, rotation and backtest truth
+    ef_rotation = energy_flow.get("rotation") if isinstance(energy_flow.get("rotation"), Mapping) else {}
+    ef_buckets = energy_flow.get("buckets") if isinstance(energy_flow.get("buckets"), Mapping) else {}
+    ef_venues = energy_flow.get("venues") if isinstance(energy_flow.get("venues"), Mapping) else {}
+    global_pressure = _as_float(energy_flow.get("global_pressure"), 0.0)
+    rotation_intensity = _as_float(ef_rotation.get("rotation_intensity"), 0.0)
+    correlation_regime = str(category_corr.get("correlation_regime") or "UNKNOWN")
+    tax_summary_blk = tax_pricing.get("taxonomy_summary") if isinstance(tax_pricing.get("taxonomy_summary"), Mapping) else {}
+    peg_health = (
+        tax_summary_blk.get("stablecoin_peg_health")
+        if isinstance(tax_summary_blk.get("stablecoin_peg_health"), Mapping)
+        else (category_corr.get("stablecoin_peg_health") if isinstance(category_corr.get("stablecoin_peg_health"), Mapping) else {})
+    )
+    prob_matrix_blk = (
+        tax_pricing.get("calibrated_probability_matrix")
+        if isinstance(tax_pricing.get("calibrated_probability_matrix"), Mapping)
+        else {}
+    )
+    actionable_pairs = int(_as_float(prob_matrix_blk.get("actionable_pairs"), 0))
+    evaluated_pairs = int(_as_float(prob_matrix_blk.get("evaluated_directional_pairs"), 0))
+    actionable_ratio = _clamp((actionable_pairs / evaluated_pairs) if evaluated_pairs > 0 else 0.0)
+    bt_graded = int(_as_float(unified_bt.get("total_graded"), 0))
+    bt_hit_rate = _clamp(unified_bt.get("hit_rate", 0.0))
+    bt_reliable = bt_graded >= 20
+    market_stress = 0.0
+    depeg = 0.0
+    froth = 0.0
+    if unified_available:
+        high_vol_unaligned_ratio = _clamp(energy_flow.get("spiky_ratio", 0.0))
+        max_executable_move_pct = 0.0
+        max_external_move_pct = 0.0
+        fresh_venues = 0
+        for vname, vinfo in ef_venues.items():
+            if not isinstance(vinfo, Mapping):
+                continue
+            if int(_as_float(vinfo.get("count"), 0)) > 0:
+                fresh_venues += 1
+            mv = _as_float(vinfo.get("max_abs_move_liquid_pct"), 0.0)
+            if str(vname).lower() in {"capital", "alpaca", "kraken"}:
+                max_executable_move_pct = max(max_executable_move_pct, mv)
+            else:
+                max_external_move_pct = max(max_external_move_pct, mv)
+        fresh_venues = min(4, fresh_venues)
+        total_tickers = max(total_tickers, int(_as_float(energy_flow.get("instrument_count"), 0)))
+        regime_stress = 1.0 if correlation_regime in {"SYNCHRONIZED_RISK_OFF", "SAFE_HAVEN_COMMODITY_FLIGHT"} else 0.0
+        market_stress = _clamp(0.6 * regime_stress + 0.4 * _clamp(-global_pressure))
+        depeg = 1.0 if str(peg_health.get("status") or "") == "DEPEG_STRESS" else _clamp(
+            _as_float(peg_health.get("max_peg_deviation_bps"), 0.0) / 50.0
+        )
+        meme_blk = ef_buckets.get("memecoin") if isinstance(ef_buckets.get("memecoin"), Mapping) else {}
+        froth = 1.0 if bool(category_corr.get("memecoin_froth_alert", False)) else _clamp(
+            max(0.0, _as_float(meme_blk.get("share_delta"), 0.0)) * 20.0
+        )
+
     cap_positions = cap_mon.get("positions") if isinstance(cap_mon.get("positions"), list) else []
     cap_balance = _as_float(cap_mon.get("balance_gbp") or cap_mon.get("available_gbp"), 25.58)
     cap_avail = _as_float(cap_mon.get("available_gbp"), cap_balance)
@@ -405,24 +477,45 @@ def evaluate_emotional_cognitive_architecture(
     raw_affect_fear = _clamp(affect_dict.get("fear", 0.15))
     orca_penalty = 0.35 if orca_threat == "red" else (0.15 if orca_threat == "amber" else 0.0)
     vix_pressure = _clamp((vix_val - 18.0) / 25.0)
-    fear_score = _clamp(
-        0.35 * raw_affect_fear
-        + 0.25 * divergence
-        + 0.20 * vix_pressure
-        + 0.20 * max(orca_penalty, 0.35 if hard_veto else 0.0)
-    )
+    if unified_available:
+        fear_score = _clamp(
+            0.28 * raw_affect_fear
+            + 0.18 * divergence
+            + 0.14 * vix_pressure
+            + 0.14 * max(orca_penalty, 0.35 if hard_veto else 0.0)
+            + 0.14 * market_stress
+            + 0.12 * depeg
+        )
+    else:
+        fear_score = _clamp(
+            0.35 * raw_affect_fear
+            + 0.25 * divergence
+            + 0.20 * vix_pressure
+            + 0.20 * max(orca_penalty, 0.35 if hard_veto else 0.0)
+        )
 
     # (3) GREED — Over-extension / holding-past-target / macro-euphoria shadow hazard
     euphoria_pressure = _clamp((fear_greed_idx - 60.0) / 40.0)
-    greed_score = _clamp(
-        0.40 * euphoria_pressure
-        + 0.35 * margin_used_ratio
-        + 0.25 * _clamp(high_vol_unaligned_ratio * 2.5)
-    )
+    if unified_available:
+        greed_score = _clamp(
+            0.30 * euphoria_pressure
+            + 0.25 * margin_used_ratio
+            + 0.20 * _clamp(high_vol_unaligned_ratio * 2.5)
+            + 0.25 * froth
+        )
+    else:
+        greed_score = _clamp(
+            0.40 * euphoria_pressure
+            + 0.35 * margin_used_ratio
+            + 0.25 * _clamp(high_vol_unaligned_ratio * 2.5)
+        )
 
     # (4) GUILT — Post-miss / post-error accountability & ETA calibration loop
     total_forecasts = validated_cnt + expired_cnt
     miss_ratio = (expired_cnt / total_forecasts) if total_forecasts > 0 else 0.0
+    if unified_available and bt_reliable:
+        bt_miss = 1.0 - bt_hit_rate
+        miss_ratio = (0.5 * miss_ratio + 0.5 * bt_miss) if total_forecasts > 0 else bt_miss
     shadow_total = shadow_wins + shadow_misses
     shadow_miss_ratio = (shadow_misses / shadow_total) if shadow_total > 0 else 0.0
     raw_guilt = (
@@ -451,12 +544,22 @@ def evaluate_emotional_cognitive_architecture(
     # (7) HOPE — Grounded forward expectancy from narrowing Goal-ETA & fresh market flow
     feed_ratio = _clamp(fresh_venues / 4.0)
     win_proof_boost = 0.15 if realized_gain_gbp > 0 else 0.0
-    hope_score = _clamp(
-        0.30 * tnow_coh
-        + 0.25 * self_belief
-        + 0.25 * feed_ratio
-        + 0.20 * _clamp(0.5 + min(0.35, top_eff * 10.0) + win_proof_boost)
-    )
+    if unified_available:
+        bt_hope = 0.10 * (bt_hit_rate - 0.5) if bt_reliable else 0.0
+        hope_score = _clamp(
+            0.30 * tnow_coh
+            + 0.25 * self_belief
+            + 0.15 * feed_ratio
+            + 0.10 * actionable_ratio
+            + 0.20 * _clamp(0.5 + min(0.35, top_eff * 10.0) + win_proof_boost + bt_hope)
+        )
+    else:
+        hope_score = _clamp(
+            0.30 * tnow_coh
+            + 0.25 * self_belief
+            + 0.25 * feed_ratio
+            + 0.20 * _clamp(0.5 + min(0.35, top_eff * 10.0) + win_proof_boost)
+        )
 
     # (8) ASPIRATION — Stepped milestone drive across Minute -> Hour -> Week -> Month rungs
     aspiration_score = _clamp(
@@ -469,21 +572,44 @@ def evaluate_emotional_cognitive_architecture(
     # (9) WONDER — Epistemic curiosity from Enigma patterns, mirror branches & open research
     enigma_boost = 0.90 if enigma_grade == "MAGIC" else (0.72 if enigma_grade == "STRONG" else 0.50)
     kp_pulse = _clamp(knowledge_wv.get("knowledge_pulse", 0.65))
-    wonder_score = _clamp(
-        0.35 * enigma_boost
-        + 0.35 * kp_pulse
-        + 0.30 * star_coh
-    )
+    if unified_available:
+        wonder_score = _clamp(
+            0.35 * enigma_boost
+            + 0.35 * kp_pulse
+            + 0.20 * star_coh
+            + 0.10 * _clamp(rotation_intensity * 10.0)
+        )
+    else:
+        wonder_score = _clamp(
+            0.35 * enigma_boost
+            + 0.35 * kp_pulse
+            + 0.30 * star_coh
+        )
 
-    # (10) AWE — Cosmic/stargazing & 5-substrate planetary convergence
-    substrate_classes = len((planetary_sub.get("asset_class_substrates") or {})) or 5
-    sub_coverage = _clamp(substrate_classes / 5.0)
-    awe_score = _clamp(
-        0.40 * star_coh
-        + 0.25 * seer_score
-        + 0.20 * sub_coverage
-        + 0.15 * hnc_psi
-    )
+    # (10) AWE — Cosmic/stargazing & planetary multi-substrate convergence
+    total_energy_usd = _as_float(energy_flow.get("total_energy_usd"), 0.0)
+    if unified_available:
+        sub_coverage = _clamp(len(ef_buckets) / 12.0)
+        energy_scale = _clamp(math.log10(max(total_energy_usd, 1.0)) / 11.0)
+        awe_score = _clamp(
+            0.35 * star_coh
+            + 0.20 * seer_score
+            + 0.15 * sub_coverage
+            + 0.15 * hnc_psi
+            + 0.15 * energy_scale
+        )
+    else:
+        substrate_classes = (
+            len((planetary_sub.get("substrates") or planetary_sub.get("category_substrates") or planetary_sub.get("asset_class_substrates") or {}))
+            or 5
+        )
+        sub_coverage = _clamp(substrate_classes / 5.0)
+        awe_score = _clamp(
+            0.40 * star_coh
+            + 0.25 * seer_score
+            + 0.20 * sub_coverage
+            + 0.15 * hnc_psi
+        )
 
     emotions: Dict[str, Dict[str, Any]] = {
         "love": {
@@ -589,6 +715,22 @@ def evaluate_emotional_cognitive_architecture(
         },
     }
 
+    if unified_available:
+        emotions["fear"]["provenance"] += [
+            "global_energy_flow.global_pressure",
+            "category_correlation.regime",
+            "taxonomy.stablecoin_peg_health",
+        ]
+        emotions["greed"]["provenance"] += ["global_energy_flow.spiky_ratio", "category_correlation.memecoin_froth"]
+        emotions["lust"]["provenance"] += ["global_energy_flow.spiky_ratio"]
+        emotions["envy"]["provenance"] += ["global_energy_flow.venues.max_abs_move_liquid_pct"]
+        emotions["hope"]["provenance"] += ["calibrated_probability_matrix.actionable_ratio"]
+        emotions["wonder"]["provenance"] += ["global_energy_flow.rotation"]
+        emotions["awe"]["provenance"] += ["global_energy_flow.buckets", "global_energy_flow.total_energy_usd"]
+        if bt_reliable:
+            emotions["guilt"]["provenance"] += ["unified_backtest.hit_rate"]
+            emotions["hope"]["provenance"] += ["unified_backtest.hit_rate"]
+
     # ═══════════════════════════════════════════════════════════════════════════
     # 4. EMOTIONAL DEATH (AFFECTIVE FLATLINE / STAGNATION) GUARD & RE-IGNITION
     # ═══════════════════════════════════════════════════════════════════════════
@@ -601,15 +743,17 @@ def evaluate_emotional_cognitive_architecture(
         [emotions[k]["intensity"] for k in ("fear", "greed", "guilt", "lust", "envy")]
     )
 
-    stale_critical_count = sum(
-        1
-        for p in (
-            base / "state" / "shared_market_feed.json",
-            base / "state" / "aureon_metacognition_state.json",
-            base / "state" / "aureon_temporal_now_goal_eta.json",
-        )
-        if _age_sec(p) > 300.0
-    )
+    stale_paths = [
+        base / "state" / "shared_market_feed.json",
+        base / "state" / "aureon_metacognition_state.json",
+        base / "state" / "aureon_temporal_now_goal_eta.json",
+    ]
+    if unified_available:
+        stale_paths += [
+            base / "state" / "planetary_financial_substrate.json",
+            base / "state" / "global_energy_flow.json",
+        ]
+    stale_critical_count = sum(1 for p in stale_paths if _age_sec(p) > 300.0)
 
     is_flatlined = bool(affect_spread < 0.035 or sls < 0.22 or (stale_critical_count >= 3 and constructive_mean < 0.30))
     at_risk_dampened = bool(not is_flatlined and (affect_spread < 0.07 or constructive_mean < 0.42))
@@ -824,6 +968,70 @@ def evaluate_emotional_cognitive_architecture(
         ],
     }
 
+    # Data-ingestion awareness: every layer the emotional + decision systems consume, with freshness
+    def _layer(name: str, rel: str, metric: Any) -> Dict[str, Any]:
+        p = base / rel
+        age = _age_sec(p)
+        return {
+            "layer": name,
+            "path": rel.replace("\\", "/"),
+            "age_sec": round(age, 1) if math.isfinite(age) else None,
+            "fresh": bool(math.isfinite(age) and age <= 300.0),
+            "key_metric": metric,
+        }
+
+    coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
+    data_ingestion_awareness = [
+        _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
+        _layer("global_asset_coverage", "state/global_asset_coverage.json", {"unique_bases": coverage_blk.get("total_unique_bases")}),
+        _layer(
+            "global_energy_flow",
+            "state/global_energy_flow.json",
+            {"total_energy_usd": energy_flow.get("total_energy_usd"), "flow_regime": energy_flow.get("flow_regime")},
+        ),
+        _layer(
+            "planetary_financial_substrate",
+            "state/planetary_financial_substrate.json",
+            {"fresh_venues": planetary_sub.get("fresh_venue_count"), "macro_rotation": planetary_sub.get("macro_rotation_regime")},
+        ),
+        _layer("category_correlation_matrix", "state/aureon_category_correlation_matrix.json", {"correlation_regime": correlation_regime}),
+        _layer(
+            "asset_taxonomy_and_pricing",
+            "state/aureon_asset_taxonomy_and_pricing.json",
+            {"actionable_pairs": actionable_pairs, "evaluated_pairs": evaluated_pairs},
+        ),
+        _layer(
+            "unified_probability_backtest",
+            "state/unified_probability_backtest.json",
+            {"graded": bt_graded, "hit_rate": unified_bt.get("hit_rate"), "status": unified_bt.get("truth_status")},
+        ),
+        _layer("shared_market_feed", "state/shared_market_feed.json", {"compact_tickers": sum(
+            len((v or {}).get("quotes") or {}) for v in venues_map.values() if isinstance(v, Mapping)
+        )}),
+        _layer("metacognition", "state/aureon_metacognition_state.json", {"self_coherence": round(self_coh, 4)}),
+        _layer("temporal_now", "state/aureon_temporal_now_goal_eta.json", {"temporal_now_coherence": round(tnow_coh, 4)}),
+        _layer("legacy_payloads_tandem", "state/aureon_legacy_payloads_tandem.json", {"tandem_coherence": round(tandem_coh, 4)}),
+    ]
+    market_structure_awareness = {
+        "unified_available": unified_available,
+        "correlation_regime": correlation_regime,
+        "flow_regime": energy_flow.get("flow_regime"),
+        "global_pressure": round(global_pressure, 4),
+        "dominant_inflow_bucket": ef_rotation.get("dominant_inflow_bucket"),
+        "dominant_outflow_bucket": ef_rotation.get("dominant_outflow_bucket"),
+        "total_energy_usd": total_energy_usd,
+        "directional_instruments": int(_as_float(energy_flow.get("directional_instrument_count"), 0)),
+        "stable_peg_excluded": int(_as_float((energy_flow.get("stablecoin_reservoir") or {}).get("pair_count"), 0))
+        if isinstance(energy_flow.get("stablecoin_reservoir"), Mapping)
+        else 0,
+        "actionable_pairs": actionable_pairs,
+        "backtest_hit_rate": unified_bt.get("hit_rate"),
+        "backtest_graded": bt_graded,
+        "market_stress": round(market_stress, 4),
+        "depeg_pressure": round(depeg, 4),
+        "memecoin_froth": round(froth, 4),
+    }
+
     payload: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": now_iso,
@@ -871,6 +1079,8 @@ def evaluate_emotional_cognitive_architecture(
             },
         },
         "deep_reasoning_research_triggers": research_triggers,
+        "data_ingestion_awareness": data_ingestion_awareness,
+        "market_structure_awareness": market_structure_awareness,
     }
 
     if persist:

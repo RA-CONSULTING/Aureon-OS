@@ -1124,6 +1124,13 @@ def classify_instrument(
     }
 
 
+def taxonomy_bucket(tax: Mapping[str, Any]) -> str:
+    """Canonical bucket key used across taxonomy, correlation, energy flow, calibration, and backtesting."""
+    cat = str(tax.get("asset_category") or "crypto")
+    sub = str(tax.get("sub_category") or cat)
+    return sub if cat == "crypto" else cat
+
+
 def compute_pair_pricing_structure(
     venue: str,
     market_type: str,

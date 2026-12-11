@@ -7920,6 +7920,7 @@ class UnifiedMarketTrader:
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
                         base_target_quote_usd=spot_quote_usd,
+                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
                     )
                     if spot_plan.approved and spot_plan.quote_usd >= min_quote_usd:
                         spot_quote_usd = spot_plan.quote_usd
@@ -8221,6 +8222,7 @@ class UnifiedMarketTrader:
                         pair_archetype=str(tax.get("pair_archetype") or "equity_pair"),
                         min_notional_usd=1.0,
                         base_target_quote_usd=max_quote_cap,
+                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
                     )
                     if alp_plan.approved and alp_plan.quote_usd > quote_usd:
                         quote_usd = alp_plan.quote_usd
@@ -8478,6 +8480,7 @@ class UnifiedMarketTrader:
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
                         min_notional_usd=5.0,
                         base_target_quote_usd=bin_max_quote * 0.75,
+                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
                     )
                     if bin_plan.approved and bin_plan.quote_usd >= quote_usd:
                         quote_usd = bin_plan.quote_usd
@@ -8612,6 +8615,7 @@ class UnifiedMarketTrader:
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
                         round_trip_cost_pct=float(cost_profile.get("round_trip_cost_pct", 0.0) or 0.0),
+                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
                     )
                     sizing_plan_dict = {
                         "approved": plan.approved,
@@ -9806,6 +9810,70 @@ class UnifiedMarketTrader:
                 tradables[normalized] = primary
         return tradables
 
+    def _unified_cognitive_context(self) -> Dict[str, Any]:
+        """Zero-HTTP cached (30s) unified backtest scores, bucket energy pressure, and emotional boldness."""
+        now_ts = time.time()
+        cached = getattr(self, "_unified_cog_ctx", None)
+        cached_at = float(getattr(self, "_unified_cog_ctx_at", 0.0) or 0.0)
+        if isinstance(cached, dict) and (now_ts - cached_at) < 30.0:
+            return cached
+
+        def _load_state(name: str) -> Dict[str, Any]:
+            try:
+                path = REPO_ROOT / "state" / name
+                if path.is_file():
+                    raw = json.loads(path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        return raw
+            except Exception:
+                pass
+            return {}
+
+        backtest = _load_state("unified_probability_backtest.json")
+        energy = _load_state("global_energy_flow.json")
+        emotional = _load_state("aureon_emotional_cognitive_state.json")
+
+        history_scores: Dict[str, float] = {}
+        for bucket, info in (backtest.get("per_bucket") or {}).items():
+            if isinstance(info, dict):
+                try:
+                    score = float(info.get("smoothed_score"))
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(score) and 0.0 <= score <= 1.0:
+                    history_scores[str(bucket)] = score
+
+        bucket_pressure: Dict[str, float] = {}
+        for bucket, info in (energy.get("buckets") or {}).items():
+            if isinstance(info, dict):
+                try:
+                    pressure = float(info.get("pressure", 0.0) or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(pressure):
+                    bucket_pressure[str(bucket)] = max(-1.0, min(1.0, pressure))
+
+        try:
+            boldness = float(emotional.get("boldness_sizing_multiplier", 1.0) or 1.0)
+            if not math.isfinite(boldness):
+                boldness = 1.0
+        except (TypeError, ValueError):
+            boldness = 1.0
+        boldness = max(0.85, min(1.18, boldness))
+
+        ctx: Dict[str, Any] = {
+            "history_scores": history_scores,
+            "bucket_pressure": bucket_pressure,
+            "flow_regime": energy.get("flow_regime"),
+            "global_pressure": energy.get("global_pressure", 0.0),
+            "boldness": boldness,
+            "dominant_emotion": emotional.get("dominant_emotion"),
+            "backtest_graded": int(backtest.get("total_graded", 0) or 0),
+        }
+        self._unified_cog_ctx = ctx
+        self._unified_cog_ctx_at = now_ts
+        return ctx
+
     def _build_global_order_flow_feed(
         self,
         kraken_payload: Dict[str, Any],
@@ -10113,6 +10181,15 @@ class UnifiedMarketTrader:
                         if isinstance(v, dict)
                     }
                     corr_ctx = dict(correlator.get_leader_context(normalized, chg_map))
+                from aureon.data_feeds.asset_pair_taxonomy import taxonomy_bucket
+
+                cog_ctx = self._unified_cognitive_context()
+                cand_bucket = taxonomy_bucket(candidate_taxonomy) if candidate_taxonomy else "crypto_altcoin"
+                ef_ctx = (
+                    {"bucket_pressure": cog_ctx["bucket_pressure"][cand_bucket]}
+                    if cand_bucket in cog_ctx["bucket_pressure"]
+                    else None
+                )
                 cal_prob = calibrate_candidate_probability(
                     symbol=p_sym,
                     venue=p_venue,
@@ -10128,7 +10205,20 @@ class UnifiedMarketTrader:
                     taxonomy=candidate_taxonomy,
                     pricing_structure=pricing_struct,
                     correlation_context=corr_ctx,
+                    history_validation_score=float(cog_ctx["history_scores"].get(cand_bucket, 0.5)),
+                    energy_flow_context=ef_ctx,
                 )
+                row["energy_flow_context"] = {
+                    "bucket": cand_bucket,
+                    "bucket_pressure": (ef_ctx or {}).get("bucket_pressure"),
+                    "flow_regime": cog_ctx.get("flow_regime"),
+                    "global_pressure": cog_ctx.get("global_pressure"),
+                    "history_validation_score": float(cog_ctx["history_scores"].get(cand_bucket, 0.5)),
+                }
+                row["emotional_context"] = {
+                    "boldness": cog_ctx.get("boldness", 1.0),
+                    "dominant_emotion": cog_ctx.get("dominant_emotion"),
+                }
                 row["pricing_structure"] = pricing_struct
                 row["correlation_context"] = corr_ctx
                 row["calibrated_probability"] = float(cal_prob.get("calibrated_probability", row["confidence"]))

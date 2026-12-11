@@ -870,6 +870,8 @@ async function createApp() {
       globalCoverageState,
       taxonomyPricingState,
       categoryCorrelationState,
+      globalEnergyFlowState,
+      unifiedBacktestState,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
@@ -878,7 +880,10 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'global_asset_coverage.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_asset_taxonomy_and_pricing.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_category_correlation_matrix.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'unified_probability_backtest.json')),
     ]);
+    if (globalEnergyFlowState) delete globalEnergyFlowState.price_memory;
 
     const snap = organism.getSnapshot();
     const mirrorPortfolio =
@@ -960,6 +965,60 @@ async function createApp() {
       category_correlation_matrix:
         categoryCorrelationState ?? metacogState?.category_correlation_matrix ?? null,
       planetary_substrate: liveMirror?.planetary_substrate ?? heartbeatState?.substrate ?? null,
+      global_energy_flow: globalEnergyFlowState ?? metacogState?.global_energy_flow ?? null,
+      unified_probability_backtest:
+        unifiedBacktestState ?? metacogState?.unified_probability_backtest ?? null,
+    });
+  });
+
+  // Unified Global Energy Flow Ledger (category-level, all venues; aggregates only — no trade IDs or firm labels).
+  app.get('/api/frontier/global-energy-flow', async (_req: Request, res: Response) => {
+    const readSafeJson = async (filePath: string): Promise<Record<string, unknown> | null> => {
+      try {
+        if (!fsSync.existsSync(filePath)) return null;
+        const raw = await fs.readFile(filePath, 'utf-8');
+        const parsed = JSON.parse(raw) as unknown;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+    const readHistoryTail = async (filePath: string, maxRows: number): Promise<unknown[]> => {
+      try {
+        if (!fsSync.existsSync(filePath)) return [];
+        const raw = await fs.readFile(filePath, 'utf-8');
+        const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0);
+        const rows: unknown[] = [];
+        for (const line of lines.slice(-maxRows)) {
+          try {
+            rows.push(JSON.parse(line) as unknown);
+          } catch {
+            /* skip malformed history line */
+          }
+        }
+        return rows;
+      } catch {
+        return [];
+      }
+    };
+
+    const [energy, backtest, correlation, history] = await Promise.all([
+      readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'unified_probability_backtest.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_category_correlation_matrix.json')),
+      readHistoryTail(path.join(ROOT_DIR, 'state', 'global_energy_flow_history.jsonl'), 120),
+    ]);
+    if (energy) delete energy.price_memory;
+
+    res.json({
+      ok: true,
+      timestamp_utc: new Date().toISOString(),
+      global_energy_flow: energy,
+      unified_probability_backtest: backtest,
+      category_correlation_matrix: correlation,
+      history,
     });
   });
 

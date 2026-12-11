@@ -334,6 +334,39 @@ def build_market_taxonomy_reasoning_sources(root: Any = None) -> dict[str, str]:
             "venue_spot_margin_hurdles="
             + json.dumps(compact_pricing, sort_keys=True, separators=(",", ":"))
         )
+    if (state_dir / "global_energy_flow.json").is_file():
+        energy = _load("global_energy_flow.json")
+        rot = energy.get("rotation") if isinstance(energy.get("rotation"), dict) else {}
+        fluid = energy.get("fluid") if isinstance(energy.get("fluid"), dict) else {}
+        reservoir = energy.get("stablecoin_reservoir") if isinstance(energy.get("stablecoin_reservoir"), dict) else {}
+        bucket_flow = {
+            b: [(info or {}).get("energy_share"), (info or {}).get("pressure"), (info or {}).get("flow_state")]
+            for b, info in (energy.get("buckets") or {}).items()
+            if isinstance(info, dict)
+        }
+        sources["ENERGY"] = (
+            f"total_energy_usd={energy.get('total_energy_usd', 0)} "
+            f"net_flow_usd={energy.get('net_directional_flow_usd', 0)} "
+            f"pressure={energy.get('global_pressure', 0)} "
+            f"regime={energy.get('flow_regime', 'UNKNOWN')}(reynolds={fluid.get('reynolds_index', 'n/a')}) "
+            f"inflow={rot.get('dominant_inflow_bucket')} outflow={rot.get('dominant_outflow_bucket')} "
+            f"reservoir_usd={reservoir.get('energy_usd', 0)} "
+            f"buckets={json.dumps(bucket_flow, sort_keys=True, separators=(',', ':'))}"
+        )
+    if (state_dir / "unified_probability_backtest.json").is_file():
+        bt = _load("unified_probability_backtest.json")
+        smoothed = {
+            b: (info or {}).get("smoothed_score")
+            for b, info in (bt.get("per_bucket") or {}).items()
+            if isinstance(info, dict)
+        }
+        sources["BACKTEST"] = (
+            f"status={bt.get('truth_status', 'UNKNOWN')} "
+            f"graded={bt.get('total_graded', 0)} pending={bt.get('pending_count', 0)} "
+            f"hit_rate={bt.get('hit_rate', 0)} direction_hit_rate={bt.get('direction_hit_rate', 0)} "
+            f"brier={bt.get('brier_score', 0.25)} horizon_sec={bt.get('horizon_sec', 900)} "
+            f"per_bucket_smoothed={json.dumps(smoothed, sort_keys=True, separators=(',', ':'))}"
+        )
     return sources
 
 
