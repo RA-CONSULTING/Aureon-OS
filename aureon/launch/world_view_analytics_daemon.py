@@ -84,8 +84,24 @@ def _read_json(path: Path) -> dict[str, Any]:
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    encoded = json.dumps(payload, indent=2, default=str) + "\n"
+    tmp.write_text(encoded, encoding="utf-8")
+    last_err: Exception | None = None
+    for attempt in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.03 * (attempt + 1))
+    try:
+        path.write_text(encoded, encoding="utf-8")
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+    except Exception:
+        if last_err is not None:
+            raise last_err
+        raise
 
 
 def _http_get_bytes(url: str, timeout: float = 5.0) -> bytes | None:
