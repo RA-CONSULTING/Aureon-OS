@@ -357,7 +357,8 @@ SCANNER_FUSION_MATRIX_ENABLED = os.getenv("UNIFIED_SCANNER_FUSION_MATRIX", "1").
 }
 SCANNER_FUSION_DECISION_WEIGHT = max(0.0, min(0.35, _env_float("UNIFIED_SCANNER_FUSION_DECISION_WEIGHT", 0.18)))
 ASSET_WAVEFORM_MAX_SYMBOLS = max(4, int(_env_float("UNIFIED_ASSET_WAVEFORM_MAX_SYMBOLS", 24.0)))
-KRAKEN_SPOT_QUOTE_USD = max(63.0, _env_float("UNIFIED_KRAKEN_SPOT_QUOTE_USD", 65.0))
+KRAKEN_SPOT_MIN_QUOTE_USD = max(1.0, _env_float("UNIFIED_KRAKEN_SPOT_MIN_QUOTE_USD", 5.0))
+KRAKEN_SPOT_QUOTE_USD = max(KRAKEN_SPOT_MIN_QUOTE_USD, _env_float("UNIFIED_KRAKEN_SPOT_QUOTE_USD", 65.0))
 KRAKEN_SPOT_FAST_PROFIT_CAPTURE_ENABLED = os.getenv("KRAKEN_SPOT_FAST_PROFIT_CAPTURE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
 KRAKEN_SPOT_FAST_PROFIT_MIN_USD = max(0.0, _env_float("KRAKEN_SPOT_FAST_PROFIT_MIN_USD", 0.01))
 KRAKEN_SPOT_FAST_PROFIT_MIN_HOLD_SEC = max(0.0, _env_float("KRAKEN_SPOT_FAST_PROFIT_MIN_HOLD_SEC", 1.0))
@@ -943,6 +944,8 @@ class UnifiedMarketTrader:
         self._exchange_init_threads: Dict[str, threading.Thread] = {}
         self._exchange_init_errors: Dict[str, str] = {}
         self._exchange_init_started_at: float = 0.0
+        self._exchange_retry_last: Dict[str, float] = {}
+        self._exchange_retry_threads: Dict[str, threading.Thread] = {}
         self._last_kraken_init_attempt = 0.0
         self._last_capital_init_attempt = 0.0
         self._last_kraken_startup_attempt = 0.0
@@ -2285,19 +2288,40 @@ class UnifiedMarketTrader:
         try:
             self.kraken = KrakenMarginArmyTrader(dry_run=self.dry_run)
             self.kraken_error = str(getattr(getattr(self.kraken, "client", None), "last_error", "") or "")
-            self._remember_boot_balance("kraken", alive=not self.kraken_error, error=self.kraken_error, equity=None)
+            if not self.kraken_error and not self.kraken_ready:
+                self._startup_kraken(force=True)
+            kraken_equity: float | None = None
+            client = getattr(self.kraken, "client", None)
+            if client is not None and hasattr(client, "get_trade_balance"):
+                try:
+                    tb = client.get_trade_balance()
+                    if isinstance(tb, dict) and tb.get("data_status") == "live":
+                        kraken_equity = _equity_reading(tb.get("equity_value"))
+                except Exception:
+                    kraken_equity = None
+            alive = self.kraken is not None and bool(self.kraken_ready) and not self.kraken_error
+            if alive:
+                self._exchange_init_errors.pop("kraken", None)
+                self._kraken_spot_portfolio_posture_cache = {}
+                self._kraken_spot_portfolio_posture_at = 0.0
+            self._remember_boot_balance("kraken", alive=alive, error=self.kraken_error, equity=kraken_equity)
         except Exception as e:
             if _is_closed_stream_error(e):
                 _repair_stdio()
                 try:
                     self.kraken = KrakenMarginArmyTrader(dry_run=self.dry_run)
                     self.kraken_error = ""
+                    if not self.kraken_ready:
+                        self._startup_kraken(force=True)
+                    self._exchange_init_errors.pop("kraken", None)
+                    self._remember_boot_balance("kraken", alive=bool(self.kraken_ready), error=self.kraken_error, equity=None)
                     return
                 except Exception as retry_error:
                     e = retry_error
             self.kraken = None
             self.kraken_ready = False
             self.kraken_error = str(e)
+            self._remember_boot_balance("kraken", alive=False, error=self.kraken_error, equity=None)
             logger.error("Kraken init failed: %s", e)
 
     def _init_capital(self, force: bool = False) -> None:
@@ -2386,10 +2410,68 @@ class UnifiedMarketTrader:
             self.binance_error = str(e)
             logger.debug("Binance passive client unavailable: %s", e)
 
+    def _retry_failed_exchange_inits(self) -> None:
+        boot_threads = getattr(self, "_exchange_init_threads", {}) or {}
+        if not boot_threads or any(thread.is_alive() for thread in boot_threads.values()):
+            return
+        retry_last = getattr(self, "_exchange_retry_last", None)
+        if not isinstance(retry_last, dict):
+            retry_last = {}
+            self._exchange_retry_last = retry_last
+        retry_threads = getattr(self, "_exchange_retry_threads", None)
+        if not isinstance(retry_threads, dict):
+            retry_threads = {}
+            self._exchange_retry_threads = retry_threads
+
+        now = time.time()
+        venue_specs: List[Tuple[str, bool, Callable[..., None]]] = [
+            ("kraken", self.kraken is None or not self.kraken_ready or bool(self.kraken_error), self._init_kraken),
+            ("capital", not self.capital_ready, self._init_capital),
+            ("binance", self.binance is None, self._init_binance),
+            ("alpaca", self.alpaca is None, self._init_alpaca),
+        ]
+
+        def _retry_runner(name: str, func: Callable[..., None]) -> None:
+            try:
+                func(force=True)
+                if name == "kraken" and self.kraken is not None and not self.kraken_ready:
+                    self._startup_kraken(force=True)
+                if name == "kraken" and self.kraken is not None and self.kraken_ready and not self.kraken_error:
+                    self._exchange_init_errors.pop("kraken", None)
+                elif name == "capital" and self.capital_ready:
+                    self._exchange_init_errors.pop("capital", None)
+                elif name == "binance" and self.binance is not None and not self.binance_error:
+                    self._exchange_init_errors.pop("binance", None)
+                elif name == "alpaca" and self.alpaca is not None and not self.alpaca_error:
+                    self._exchange_init_errors.pop("alpaca", None)
+            except Exception as exc:
+                self._exchange_init_errors[name] = str(exc)
+
+        for name, is_failed, func in venue_specs:
+            if not is_failed:
+                continue
+            existing = retry_threads.get(name)
+            if existing is not None and existing.is_alive():
+                continue
+            last_attempt = float(retry_last.get(name, 0.0) or 0.0)
+            if (now - last_attempt) < EXCHANGE_REINIT_INTERVAL_SEC:
+                continue
+            retry_last[name] = now
+            thread = threading.Thread(
+                target=_retry_runner,
+                args=(name, func),
+                name=f"aureon-{name}-reinit",
+                daemon=True,
+            )
+            thread.start()
+            retry_threads[name] = thread
+
     def _ensure_exchanges(self) -> None:
         if EXCHANGE_BOOT_ASYNC_ENABLED and not EXCHANGE_SYNC_RETRY_ENABLED:
             if not getattr(self, "_exchange_init_threads", None):
                 self._start_exchange_boot_init()
+                return
+            self._retry_failed_exchange_inits()
             return
         if self.kraken is None:
             self._init_kraken()
@@ -7644,9 +7726,32 @@ class UnifiedMarketTrader:
                     "reason": str(posture.get("reason") or "kraken_spot_inventory_pending_reconciliation"),
                     "portfolio_unity": posture,
                 }
-            spot_quote_usd = max(requested_quote_usd, KRAKEN_SPOT_QUOTE_USD)
             quote_options = self._kraken_spot_quote_options(client)
+            spot_quote_usd = max(requested_quote_usd, KRAKEN_SPOT_QUOTE_USD)
             cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
+            dynamic_sizing_raw = os.getenv(
+                "KRAKEN_SPOT_DYNAMIC_SIZING",
+                os.getenv("UNIFIED_KRAKEN_SPOT_DYNAMIC_SIZING", "0"),
+            )
+            dynamic_sizing = dynamic_sizing_raw.strip().lower() in {"1", "true", "yes", "on"}
+            min_quote_usd = max(1.0, _env_float("UNIFIED_KRAKEN_SPOT_MIN_QUOTE_USD", KRAKEN_SPOT_MIN_QUOTE_USD))
+            max_quote_usd = max(
+                min_quote_usd,
+                _env_float(
+                    "KRAKEN_SPOT_MAX_QUOTE_USD",
+                    _env_float("UNIFIED_KRAKEN_SPOT_MAX_QUOTE_USD", 12.0),
+                ),
+            )
+            if dynamic_sizing and quote_options:
+                best_available_usd = max(float(option.get("available_usd", 0.0) or 0.0) for option in quote_options)
+                est_fee = float(cost_profile.get("estimated_entry_fee_usd", 0.0) or 0.0)
+                safe_deployable = best_available_usd - KRAKEN_SPOT_COLLATERAL_RESERVE_USD - est_fee - 0.05
+                if safe_deployable >= min_quote_usd:
+                    spot_quote_usd = max(
+                        min_quote_usd,
+                        round(min(spot_quote_usd, max_quote_usd, safe_deployable), 2),
+                    )
+                    cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
             required_usd_with_reserve = spot_quote_usd + cost_profile["estimated_entry_fee_usd"] + KRAKEN_SPOT_COLLATERAL_RESERVE_USD
             quote_cash = sum(float(option.get("available_usd", 0.0) or 0.0) for option in quote_options)
             quote_option = next(
@@ -8003,6 +8108,63 @@ class UnifiedMarketTrader:
             "cost_basis": "entry_fee_plus_exit_fee_plus_spread_slippage_plus_min_true_profit",
         }
 
+    @staticmethod
+    def _binance_spot_route_gate(
+        diag: Dict[str, Any],
+        symbol: str,
+        allowed_pairs: Optional[set[str]] = None,
+        *,
+        min_free_quote_usd: float = 5.0,
+    ) -> Tuple[bool, List[str]]:
+        if not bool(diag.get("network_ok", False)):
+            return False, [str(diag.get("init_error") or "binance_network_not_ready")]
+        if "account_ok" in diag and not bool(diag.get("account_ok", False)):
+            return False, [str(diag.get("account_error") or "binance_account_not_ready")]
+        if diag.get("can_trade") is False:
+            return False, ["binance_account_cannot_trade"]
+        account_type = str(diag.get("account_type") or "").upper().strip()
+        if account_type and account_type not in {"SPOT", "MARGIN", "UNIFIED"}:
+            return False, [f"binance_account_type_not_spot:{account_type}"]
+
+        uk_mode = bool(diag.get("uk_mode", False))
+        has_account_truth_keys = any(
+            k in diag for k in ("can_trade", "uk_allowed_pair_count", "free_quote_balances")
+        )
+        if uk_mode and not has_account_truth_keys:
+            return False, ["binance_spot_uk_restricted"]
+
+        sym_upper = str(symbol or "").upper().strip()
+        if uk_mode:
+            if "uk_allowed_pair_count" in diag and int(diag.get("uk_allowed_pair_count") or 0) <= 0:
+                return False, ["binance_symbol_not_permitted_for_account_trade_group"]
+            if allowed_pairs is not None and len(allowed_pairs) > 0 and sym_upper and sym_upper not in allowed_pairs:
+                return False, ["binance_symbol_not_permitted_for_account_trade_group"]
+
+        if "free_quote_balances" in diag:
+            free_quotes = diag.get("free_quote_balances") or {}
+            best_free_usd = 0.0
+            if isinstance(free_quotes, dict):
+                for q_asset, q_amt in free_quotes.items():
+                    try:
+                        val = float(q_amt or 0.0)
+                    except Exception:
+                        val = 0.0
+                    if val <= 0.0:
+                        continue
+                    q_norm = str(q_asset or "").upper().strip()
+                    usd_mult = 1.27 if q_norm == "GBP" else 1.0
+                    best_free_usd = max(best_free_usd, val * usd_mult)
+
+            if best_free_usd < min_free_quote_usd:
+                earn_assets = [str(a) for a in (diag.get("earn_locked_assets") or []) if a]
+                if earn_assets:
+                    return False, [
+                        f"binance_spot_free_quote_balance_insufficient (funds in Simple Earn: {', '.join(earn_assets)})"
+                    ]
+                return False, ["binance_spot_free_quote_balance_insufficient"]
+
+        return True, []
+
     def _execute_binance_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "binance", "market_type": "spot", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
@@ -8020,6 +8182,52 @@ class UnifiedMarketTrader:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "binance", "market_type": "spot", "symbol": symbol, "side": side_norm, "reason": str(price_receipt.get("reason") or "fresh_price_receipt_required"), "price_evidence": price_receipt}
         cost_profile = self._binance_spot_cost_profile(side_norm, symbol, quote_usd, price)
         if side_norm == "BUY":
+            if bool(getattr(self.binance, "uk_mode", False)) and hasattr(self.binance, "get_allowed_pairs_uk"):
+                try:
+                    allowed_pairs = self.binance.get_allowed_pairs_uk() or set()
+                except Exception:
+                    allowed_pairs = set()
+                if symbol.upper() not in allowed_pairs:
+                    return {
+                        "ok": False,
+                        "submitted": False,
+                        "status": "held",
+                        "venue": "binance",
+                        "market_type": "spot",
+                        "symbol": symbol,
+                        "side": side_norm,
+                        "reason": "binance_symbol_not_permitted_for_account_trade_group",
+                    }
+            quote_asset = "USDC" if bool(getattr(self.binance, "uk_mode", False)) else "USDT"
+            sym_upper = symbol.upper()
+            for candidate_quote in ("USDC", "USDT", "GBP", "EUR", "USD"):
+                if sym_upper.endswith(candidate_quote) and len(sym_upper) > len(candidate_quote):
+                    quote_asset = candidate_quote
+                    break
+            free_quote = 0.0
+            if hasattr(self.binance, "get_free_balance"):
+                try:
+                    free_quote = float(self.binance.get_free_balance(quote_asset) or 0.0)
+                except Exception:
+                    free_quote = 0.0
+            quote_to_usd = 1.27 if quote_asset == "GBP" else 1.0
+            required_with_reserve_usd = quote_usd + 1.0
+            if (free_quote * quote_to_usd) < required_with_reserve_usd:
+                earn_assets = list((getattr(self, "_binance_diag", {}) or {}).get("earn_locked_assets") or [])
+                return {
+                    "ok": False,
+                    "submitted": False,
+                    "status": "held",
+                    "venue": "binance",
+                    "market_type": "spot",
+                    "symbol": symbol,
+                    "side": side_norm,
+                    "quote_asset": quote_asset,
+                    "free_quote_balance": round(free_quote, 8),
+                    "required_with_reserve_usd": round(required_with_reserve_usd, 4),
+                    "earn_locked_assets": earn_assets,
+                    "reason": "binance_spot_free_quote_balance_insufficient",
+                }
             try:
                 result = self._governed_client_for("binance").place_market_order(
                     symbol, side_norm, quote_qty=quote_usd
@@ -9170,8 +9378,15 @@ class UnifiedMarketTrader:
         return tradables
 
     def _binance_tradable_symbols(self) -> Dict[str, str]:
+        uk_mode = bool(
+            (getattr(self, "_binance_diag", {}) or {}).get(
+                "uk_mode",
+                getattr(self.binance, "uk_mode", False) if self.binance is not None else False,
+            )
+        )
+        quote = "USDC" if uk_mode else "USDT"
         return {
-            f"{base}USD": f"{base}USDT"
+            f"{base}USD": f"{base}{quote}"
             for base in sorted(BINANCE_CRYPTO_BASES)
             if base not in {"USDC", "USDT"}
         }
@@ -9271,9 +9486,18 @@ class UnifiedMarketTrader:
             binance_diag.get("uk_mode", getattr(self.binance, "uk_mode", False) if self.binance is not None else False)
         )
         binance_network_ok = self.binance is not None and bool(binance_diag.get("network_ok", False))
-        binance_spot_ok = bool(binance_network_ok and not binance_uk_restricted)
         binance_account_ok = bool(binance_diag.get("account_ok", False))
         binance_margin_ok = bool(binance_diag.get("margin_available", False)) and not binance_uk_restricted
+        binance_uk_allowed_pairs: Optional[set[str]] = None
+        if binance_uk_restricted and self.binance is not None and hasattr(self.binance, "get_allowed_pairs_uk"):
+            try:
+                cached_allowed = getattr(self.binance, "_allowed_pairs_cache", None)
+                if isinstance(cached_allowed, set) and cached_allowed:
+                    binance_uk_allowed_pairs = cached_allowed
+                else:
+                    binance_uk_allowed_pairs = set(self.binance.get_allowed_pairs_uk() or set())
+            except Exception:
+                binance_uk_allowed_pairs = set()
 
         shadow_index = self._shadow_validation_index()
         intelligence_mesh = self._build_intelligence_mesh(central_beat=central_beat)
@@ -9421,19 +9645,19 @@ class UnifiedMarketTrader:
                     )
                 )
             if normalized in binance_tradables:
+                binance_route_symbol = binance_tradables.get(normalized, normalized)
+                binance_route_ready, binance_route_blockers = self._binance_spot_route_gate(
+                    binance_diag,
+                    binance_route_symbol,
+                    binance_uk_allowed_pairs,
+                )
                 execution_routes.append(
                     route(
                         "binance",
                         "spot",
-                        binance_tradables.get(normalized, normalized),
-                        binance_spot_ok,
-                        []
-                        if binance_spot_ok
-                        else (
-                            ["binance_spot_uk_restricted"]
-                            if binance_uk_restricted
-                            else [self.binance_error or "binance_network_not_ready"]
-                        ),
+                        binance_route_symbol,
+                        binance_route_ready,
+                        binance_route_blockers,
                         side=route_side,
                     )
                 )

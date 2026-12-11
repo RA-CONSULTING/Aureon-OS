@@ -1803,11 +1803,13 @@ export class AureonOrganismEngine {
             kraken_spot?: {
               configured?: boolean;
               connected?: boolean;
+              status?: string;
               nonzero_assets_count?: number;
             };
             binance_spot?: {
               configured?: boolean;
               connected?: boolean;
+              status?: string;
               nonzero_assets_count?: number;
             };
           };
@@ -1874,7 +1876,9 @@ export class AureonOrganismEngine {
               connected: Boolean(krk?.connected),
               summary: krk?.connected
                 ? `Live Kraken account & WS v2 telemetry verified (${krk.nonzero_assets_count ?? 0} active asset balances)`
-                : 'Kraken Space Vault key configured · public WS v2 active',
+                : typeof krk?.status === 'string' && krk.status.startsWith('api_error:EAPI:Invalid nonce')
+                  ? 'Kraken private key shared with primary executor — add a dedicated Query-Funds key to Space secrets'
+                  : 'Kraken Space Vault key configured · public WS v2 active',
             },
             Binance: {
               configured: Boolean(bin?.configured),

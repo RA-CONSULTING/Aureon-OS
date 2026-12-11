@@ -862,11 +862,12 @@ async function createApp() {
     };
 
     const runtimeDir = process.env.AUREON_RUNTIME_DIR || path.join(ROOT_DIR, 'runtime');
-    const [metacogState, heartbeatState, liveMirror, localRuntime] = await Promise.all([
+    const [metacogState, heartbeatState, liveMirror, localRuntime, globalCoverageState] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
       readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'unified_runtime_status.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'global_asset_coverage.json')),
     ]);
 
     const snap = organism.getSnapshot();
@@ -943,6 +944,7 @@ async function createApp() {
       deep_reasoning_wiki_research: metacogState?.deep_reasoning_wiki_research ?? null,
       war_band: heartbeatState?.war_band ?? null,
       veto: heartbeatState?.veto ?? null,
+      global_asset_coverage: globalCoverageState ?? liveMirror?.global_asset_coverage ?? null,
       planetary_substrate: liveMirror?.planetary_substrate ?? heartbeatState?.substrate ?? null,
     });
   });

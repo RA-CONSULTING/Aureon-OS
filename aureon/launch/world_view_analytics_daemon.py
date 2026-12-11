@@ -1223,6 +1223,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             "fresh_venues": planetary_hub.get("fresh_venues", []),
             "fresh_venue_count": planetary_hub.get("fresh_venue_count", 0),
             "unified_instrument_count": planetary_hub.get("unified_instrument_count", 0),
+            "global_asset_coverage": planetary_hub.get("global_asset_coverage"),
             "macro_rotation_regime": planetary_hub.get("macro_rotation_regime"),
         },
         "macro_news": macro_news,

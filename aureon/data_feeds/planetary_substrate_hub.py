@@ -41,6 +41,7 @@ CAPITAL_TRACE_PATH = STATE_DIR / "capital_cfd_last_exchange_trace.json"
 WHALE_INTEL_PATH = STATE_DIR / "live_whale_orderbook_intel.json"
 RUNTIME_STATUS_PATH = STATE_DIR / "unified_runtime_status.json"
 PLANETARY_SUBSTRATE_PATH = STATE_DIR / "planetary_financial_substrate.json"
+GLOBAL_ASSET_COVERAGE_PATH = STATE_DIR / "global_asset_coverage.json"
 
 INDEX_SYMBOLS = {"US100", "US500", "US30", "UK100", "DE40", "NAS100", "SPX500", "US2000", "JP225", "EU50"}
 COMMODITY_SYMBOLS = {"GOLD", "SILVER", "OIL_CRUDE", "OILCRUDE", "NATURALGAS", "XAUUSD", "XAGUSD", "COPPER", "BRENT"}
@@ -87,10 +88,14 @@ def _read_json(path: Path) -> dict[str, Any]:
     return {}
 
 
-def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+def _write_json_atomic(path: Path, payload: dict[str, Any], *, compact: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
+    if compact:
+        encoded = json.dumps(payload, separators=(",", ":"), default=str)
+    else:
+        encoded = json.dumps(payload, indent=2, default=str) + "\n"
+    tmp.write_text(encoded, encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -156,6 +161,9 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
     venue_timestamps: dict[str, float] = {}
     venue_sources: dict[str, str] = {}
     unified_ticker_cache: dict[str, dict[str, Any]] = {}
+    unified_max_tickers = max(500, int(os.getenv("AUREON_UNIFIED_PRICES_MAX_TICKERS", "8000")))
+    kraken_shared_max = max(50, int(os.getenv("AUREON_SHARED_FEED_KRAKEN_MAX", "300")))
+    unified_pair_count = 0
 
     # 1. Extract Binance, Kraken, and Alpaca quotes from ws_market_data_feeder's single stream cache
     for cache_key, row in ws_tickers.items():
@@ -184,8 +192,6 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         if not base:
             continue
 
-        # Keep shared_market_feed compact & high-signal (top planetary & liquid pairs),
-        # while unified_prices.json keeps up to 400 liquid instruments.
         bid = _finite_float(row.get("bid"), positive=True) or (price * 0.9998)
         ask = _finite_float(row.get("ask"), positive=True) or (price * 1.0002)
         if ask < bid:
@@ -198,6 +204,32 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
             vol = price * 100.0
         asset_cls = classify_asset_class(base, venue)
 
+        # Populate full global unified_prices.json BEFORE compact shared_market_feed filters
+        u_key = f"{venue}:{pair}"
+        if u_key not in unified_ticker_cache and (
+            unified_pair_count < unified_max_tickers or base in CORE_CRYPTO_BASES or venue != "binance"
+        ):
+            u_entry = {
+                "base": base,
+                "pair": pair,
+                "price": price,
+                "bid": bid,
+                "ask": ask,
+                "change24h": chg,
+                "volume": vol,
+                "exchange": venue,
+                "source": f"planetary_hub:{venue}",
+                "timestamp": ts,
+                "asset_class": asset_cls,
+            }
+            unified_ticker_cache[u_key] = u_entry
+            unified_pair_count += 1
+            unified_ticker_cache.setdefault(pair, u_entry)
+
+        venue_timestamps[venue] = max(venue_timestamps.get(venue, 0.0), ts)
+        venue_sources[venue] = f"ws_market_data_feeder:{row.get('source') or venue}"
+
+        # Keep shared_market_feed compact & high-signal (top planetary & liquid pairs)
         is_priority = (
             venue in {"kraken", "alpaca", "capital"}
             or base in CORE_CRYPTO_BASES
@@ -206,12 +238,14 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         )
         if venue == "binance" and len(venue_quotes["binance"]) >= 80 and base not in CORE_CRYPTO_BASES:
             continue
+        if venue == "kraken" and len(venue_quotes["kraken"]) >= kraken_shared_max and base not in CORE_CRYPTO_BASES:
+            continue
         if not is_priority:
             continue
 
-        # Prefer USD/USDT/USDC primary quote for base lookup in venue_quotes
+        # Prefer USD/USDT/USDC/GBP primary quote for base lookup in venue_quotes
         existing_q = venue_quotes[venue].get(base)
-        if existing_q is not None and not pair.endswith(("USDT", "USD", "USDC")):
+        if existing_q is not None and not pair.endswith(("USDT", "USD", "USDC", "GBP")):
             continue
 
         quote_entry = {
@@ -227,25 +261,6 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
             "asset_class": asset_cls,
         }
         venue_quotes[venue][base] = quote_entry
-        venue_timestamps[venue] = max(venue_timestamps.get(venue, 0.0), ts)
-        venue_sources[venue] = f"ws_market_data_feeder:{row.get('source') or venue}"
-
-        u_key = f"{venue}:{pair}"
-        if len(unified_ticker_cache) < 450 or base in CORE_CRYPTO_BASES or venue != "binance":
-            unified_ticker_cache[u_key] = {
-                "base": base,
-                "pair": pair,
-                "price": price,
-                "bid": bid,
-                "ask": ask,
-                "change24h": chg,
-                "volume": vol,
-                "exchange": venue,
-                "source": f"planetary_hub:{venue}",
-                "timestamp": ts,
-                "asset_class": asset_cls,
-            }
-            unified_ticker_cache.setdefault(pair, unified_ticker_cache[u_key])
 
     # 2. Supplement Kraken depth quotes from already-fetched whale_orderbook_intel if Kraken WS cycle hasn't ticked yet
     if not venue_quotes["kraken"] and isinstance(whale_intel.get("profiles"), list):
@@ -438,7 +453,55 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         },
         "ticker_cache": unified_ticker_cache,
     }
-    _write_json_atomic(UNIFIED_PRICES_PATH, unified_payload)
+    _write_json_atomic(UNIFIED_PRICES_PATH, unified_payload, compact=True)
+
+    # 5b. Write global_asset_coverage.json summarizing every tradable instrument across all 4 venues
+    snap_venues = snap.get("venues") or {}
+    per_venue_tickers: dict[str, int] = {v: 0 for v in ("capital", "kraken", "binance", "alpaca")}
+    per_venue_bases: dict[str, set[str]] = {v: set() for v in ("capital", "kraken", "binance", "alpaca")}
+    all_unique_bases: set[str] = set()
+    per_asset_class_counts: dict[str, int] = {
+        "global_indices": 0,
+        "commodities_energy_metals": 0,
+        "global_forex": 0,
+        "us_equities_etfs": 0,
+        "digital_assets_crypto": 0,
+    }
+    total_unified_instruments = 0
+    for u_key, u_row in unified_ticker_cache.items():
+        if ":" not in u_key or not isinstance(u_row, dict):
+            continue
+        total_unified_instruments += 1
+        v_name = str(u_row.get("exchange") or u_key.split(":", 1)[0]).lower().strip()
+        b_name = str(u_row.get("base") or "").upper().strip()
+        cls_name = str(u_row.get("asset_class") or classify_asset_class(b_name, v_name))
+        if v_name in per_venue_tickers:
+            per_venue_tickers[v_name] += 1
+            if b_name:
+                per_venue_bases[v_name].add(b_name)
+        if b_name:
+            all_unique_bases.add(b_name)
+        per_asset_class_counts[cls_name] = per_asset_class_counts.get(cls_name, 0) + 1
+
+    global_asset_coverage = {
+        "schema_version": 1,
+        "generated_at": _utc_iso(),
+        "total_unified_instruments": total_unified_instruments,
+        "total_unique_bases": len(all_unique_bases),
+        "per_venue": {
+            v: {
+                "ticker_count": per_venue_tickers[v],
+                "unique_bases": len(per_venue_bases[v]),
+                "fresh": (snap_venues.get(v) or {}).get("state") == "fresh",
+                "source": (snap_venues.get(v) or {}).get("source"),
+            }
+            for v in ("capital", "kraken", "binance", "alpaca")
+        },
+        "per_asset_class": per_asset_class_counts,
+        "truth_status": "real_observed",
+        "generated_values": False,
+    }
+    _write_json_atomic(GLOBAL_ASSET_COVERAGE_PATH, global_asset_coverage)
 
     # 6. Compute Planetary Asset-Class Energy & Cross-Substrate Correlation Summary
     class_buckets: dict[str, list[dict[str, Any]]] = {
@@ -507,7 +570,8 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         "fresh_venues": fresh_venue_names,
         "fresh_venue_count": len(fresh_venue_names),
         "total_venue_count": len(VENUES),
-        "unified_instrument_count": len(seen_bases),
+        "unified_instrument_count": total_unified_instruments,
+        "global_asset_coverage": global_asset_coverage,
         "macro_rotation_regime": macro_rotation_regime,
         "substrates": substrate_energy,
     }

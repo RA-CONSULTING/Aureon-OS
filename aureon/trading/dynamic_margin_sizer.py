@@ -25,7 +25,7 @@ def _as_float(value: Any, default: float = 0.0) -> float:
 
 def _first_number(data: Mapping[str, Any], *keys: str) -> float:
     for key in keys:
-        if key in data:
+        if key in data and data.get(key) not in (None, ""):
             return _as_float(data.get(key))
     return 0.0
 

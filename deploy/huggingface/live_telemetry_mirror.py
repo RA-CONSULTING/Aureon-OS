@@ -40,6 +40,67 @@ DEFAULT_INTERVAL_S = 15.0
 CAPITAL_SESSION_TTL_S = 540.0  # Reuse read token for 9m to avoid session churn
 PLANETARY_TTL_S = 120.0
 CRYPTO_ACCOUNT_TTL_S = 45.0
+PUBLIC_MARKET_TTL_S = 60.0
+KRAKEN_NONCE_BACKOFF_S = 900.0
+
+KRAKEN_PUBLIC_QUOTE_SUFFIXES = (
+    "ZUSD",
+    "ZEUR",
+    "ZGBP",
+    "ZJPY",
+    "ZCAD",
+    "ZAUD",
+    "USDT",
+    "USDC",
+    "PYUSD",
+    "USD",
+    "EUR",
+    "GBP",
+    "JPY",
+    "CAD",
+    "AUD",
+    "CHF",
+    "DAI",
+    "XXBT",
+    "XBT",
+    "XETH",
+    "ETH",
+)
+BINANCE_PUBLIC_QUOTE_SUFFIXES = ("USDC", "USDT", "USD", "BUSD", "GBP", "EUR", "BTC", "ETH", "BNB")
+
+
+def _norm_kraken_asset(raw: str) -> str:
+    val = str(raw or "").upper().strip()
+    if len(val) == 4 and val[0] in {"X", "Z"}:
+        val = val[1:]
+    return "BTC" if val == "XBT" else val
+
+
+def _split_kraken_public_pair(pair: str) -> tuple[str, str]:
+    raw = str(pair or "").upper().strip()
+    for quote in KRAKEN_PUBLIC_QUOTE_SUFFIXES:
+        if raw.endswith(quote) and len(raw) > len(quote):
+            base = _norm_kraken_asset(raw[: -len(quote)])
+            if not base:
+                continue
+            if quote in {"ZUSD", "ZEUR", "ZGBP", "ZJPY", "ZCAD", "ZAUD"}:
+                q_norm = quote[1:]
+            elif quote in {"XXBT", "XBT"}:
+                q_norm = "BTC"
+            elif quote == "XETH":
+                q_norm = "ETH"
+            else:
+                q_norm = quote
+            return base, q_norm
+    return "", ""
+
+
+def _split_binance_public_pair(symbol: str) -> tuple[str, str]:
+    raw = str(symbol or "").upper().strip()
+    for quote in BINANCE_PUBLIC_QUOTE_SUFFIXES:
+        if raw.endswith(quote) and len(raw) > len(quote):
+            return raw[: -len(quote)], quote
+    return "", ""
 
 CAPITAL_LIVE_BASE = "https://api-capital.backend-capital.com/api/v1"
 CAPITAL_DEMO_BASE = "https://demo-api-capital.backend-capital.com/api/v1"
@@ -301,6 +362,10 @@ class LiveTelemetryCollector:
         self._planetary_ts: float = 0.0
         self._crypto_acct_cache: dict[str, Any] = {}
         self._crypto_acct_ts: float = 0.0
+        self._kraken_nonce_backoff_until: float = 0.0
+        self._kraken_last_error_payload: dict[str, Any] = {}
+        self._public_market_cache: dict[str, Any] = {}
+        self._public_market_ts: float = 0.0
 
         # Persistent in-memory HNC field for smooth live harmonic progression
         self._hnc_field: Any = None
@@ -569,6 +634,9 @@ class LiveTelemetryCollector:
         secret = self.vault.get("KRAKEN_API_SECRET", "")
         if not (key and secret):
             return {"configured": False, "connected": False, "status": "not_configured"}
+        now_mono = time.monotonic()
+        if self._kraken_nonce_backoff_until > now_mono and self._kraken_last_error_payload:
+            return dict(self._kraken_last_error_payload)
         try:
             uri_path = "/0/private/Balance"
             nonce = str(int(time.time() * 1000))
@@ -591,7 +659,21 @@ class LiveTelemetryCollector:
             body = resp.json()
             errors = body.get("error") or []
             if errors:
-                return {"configured": True, "connected": False, "status": "api_error"}
+                raw_err = str(errors[0])
+                clean_err = re.sub(r"[^A-Za-z:_ ]", "", raw_err).strip()[:40]
+                status_str = f"api_error:{clean_err}" if clean_err else "api_error"
+                err_payload: dict[str, Any] = {
+                    "configured": True,
+                    "connected": False,
+                    "status": status_str,
+                }
+                if "invalid nonce" in raw_err.lower():
+                    err_payload["nonce_conflict_shared_key"] = True
+                    self._kraken_nonce_backoff_until = time.monotonic() + KRAKEN_NONCE_BACKOFF_S
+                    self._kraken_last_error_payload = dict(err_payload)
+                return err_payload
+            self._kraken_nonce_backoff_until = 0.0
+            self._kraken_last_error_payload = {}
             result = body.get("result") or {}
             assets: list[dict[str, Any]] = []
             for asset, raw_amt in sorted(result.items()):
@@ -641,6 +723,128 @@ class LiveTelemetryCollector:
         except Exception as exc:
             return {"configured": True, "connected": False, "status": f"error:{type(exc).__name__}"}
 
+    def _poll_public_global_crypto_markets(self) -> dict[str, Any]:
+        now_mono = time.monotonic()
+        if self._public_market_cache and (now_mono - self._public_market_ts) < PUBLIC_MARKET_TTL_S:
+            return self._public_market_cache
+
+        now_ts = time.time()
+        kraken_rows: dict[str, dict[str, Any]] = {}
+        kraken_bases: set[str] = set()
+        binance_rows: dict[str, dict[str, Any]] = {}
+        binance_bases: set[str] = set()
+        spot_tickers: list[dict[str, Any]] = []
+        label_map = {
+            "XXBTZUSD": "BTC/USD",
+            "XETHZUSD": "ETH/USD",
+            "SOLUSD": "SOL/USD",
+            "XXRPZUSD": "XRP/USD",
+            "ADAUSD": "ADA/USD",
+        }
+
+        try:
+            k_resp = self.http.get("https://api.kraken.com/0/public/Ticker")
+            if k_resp.status_code == 200:
+                k_res = (k_resp.json() or {}).get("result") or {}
+                if isinstance(k_res, dict):
+                    for raw_pair, row in k_res.items():
+                        if not isinstance(row, dict):
+                            continue
+                        last = _finite((row.get("c") or [None])[0], None)
+                        if last is None or last <= 0:
+                            continue
+                        bid = _finite((row.get("b") or [last])[0], last) or last
+                        ask = _finite((row.get("a") or [last])[0], last) or last
+                        open_px = _finite(row.get("o"), None)
+                        high = _finite((row.get("h") or [None, None])[-1], None)
+                        low = _finite((row.get("l") or [None, None])[-1], None)
+                        base_vol = _finite((row.get("v") or [0.0, 0.0])[-1], 0.0) or 0.0
+                        chg_pct = (
+                            round(((last - open_px) / open_px) * 100.0, 3)
+                            if (open_px and open_px > 0)
+                            else 0.0
+                        )
+                        if raw_pair in label_map:
+                            spot_tickers.append({
+                                "symbol": label_map[raw_pair],
+                                "venue": "Kraken",
+                                "price": last,
+                                "change_24h_pct": chg_pct,
+                                "high_24h": high,
+                                "low_24h": low,
+                            })
+                        base, quote = _split_kraken_public_pair(str(raw_pair))
+                        if base and quote:
+                            sym = f"{base}{quote}"
+                            kraken_bases.add(base)
+                            kraken_rows[f"kraken:{sym}"] = {
+                                "price": last,
+                                "bid": bid,
+                                "ask": ask,
+                                "change24h": chg_pct,
+                                "volume": round(base_vol * last, 4),
+                                "base": base,
+                                "quote": quote,
+                                "exchange": "kraken",
+                                "source": "kraken_public_rest",
+                                "timestamp": now_ts,
+                                "pair": str(raw_pair),
+                            }
+        except Exception:
+            pass
+
+        try:
+            b_resp = self.http.get("https://data-api.binance.vision/api/v3/ticker/24hr")
+            if b_resp.status_code == 200:
+                b_items = b_resp.json()
+                if isinstance(b_items, list):
+                    for item in b_items:
+                        if not isinstance(item, dict):
+                            continue
+                        sym = str(item.get("symbol") or "").upper().strip()
+                        last = _finite(item.get("lastPrice"), None)
+                        if not sym or last is None or last <= 0:
+                            continue
+                        base, quote = _split_binance_public_pair(sym)
+                        if not base or not quote:
+                            continue
+                        bid = _finite(item.get("bidPrice"), last) or last
+                        ask = _finite(item.get("askPrice"), last) or last
+                        if bid <= 0:
+                            bid = last
+                        if ask <= 0:
+                            ask = last
+                        chg_pct = _finite(item.get("priceChangePercent"), 0.0) or 0.0
+                        vol = _finite(item.get("quoteVolume"), 0.0) or 0.0
+                        binance_bases.add(base)
+                        binance_rows[f"binance:{sym}"] = {
+                            "price": last,
+                            "bid": bid,
+                            "ask": ask,
+                            "change24h": chg_pct,
+                            "volume": vol,
+                            "base": base,
+                            "quote": quote,
+                            "exchange": "binance",
+                            "source": "binance_public_vision_rest",
+                            "timestamp": now_ts,
+                            "pair": sym,
+                        }
+        except Exception:
+            pass
+
+        if kraken_rows or binance_rows or not self._public_market_cache:
+            self._public_market_cache = {
+                "generated_at": now_ts,
+                "kraken_rows": kraken_rows,
+                "kraken_bases": sorted(kraken_bases),
+                "binance_rows": binance_rows,
+                "binance_bases": sorted(binance_bases),
+                "spot_tickers": spot_tickers,
+            }
+            self._public_market_ts = now_mono
+        return self._public_market_cache
+
     def poll_crypto_venues_and_tickers(self) -> dict[str, Any]:
         now = time.monotonic()
         if not self._crypto_acct_cache or (now - self._crypto_acct_ts) >= CRYPTO_ACCOUNT_TTL_S:
@@ -650,48 +854,17 @@ class LiveTelemetryCollector:
             }
             self._crypto_acct_ts = now
 
-        tickers: list[dict[str, Any]] = []
-        try:
-            resp = self.http.get(
-                f"{KRAKEN_BASE}/0/public/Ticker",
-                params={"pair": "XXBTZUSD,XETHZUSD,SOLUSD,XXRPZUSD,ADAUSD"},
-            )
-            if resp.status_code == 200:
-                res = resp.json().get("result") or {}
-                label_map = {
-                    "XXBTZUSD": "BTC/USD",
-                    "XETHZUSD": "ETH/USD",
-                    "SOLUSD": "SOL/USD",
-                    "XXRPZUSD": "XRP/USD",
-                    "ADAUSD": "ADA/USD",
-                }
-                for raw_pair, row in res.items():
-                    if not isinstance(row, dict):
-                        continue
-                    last = _finite((row.get("c") or [None])[0], None)
-                    open_px = _finite(row.get("o"), None)
-                    high = _finite((row.get("h") or [None, None])[-1], None)
-                    low = _finite((row.get("l") or [None, None])[-1], None)
-                    chg_pct = (
-                        round(((last - open_px) / open_px) * 100.0, 3)
-                        if (last and open_px and open_px > 0)
-                        else 0.0
-                    )
-                    tickers.append({
-                        "symbol": label_map.get(raw_pair, raw_pair),
-                        "venue": "Kraken",
-                        "price": last,
-                        "change_24h_pct": chg_pct,
-                        "high_24h": high,
-                        "low_24h": low,
-                    })
-        except Exception:
-            pass
-
+        public_markets = self._poll_public_global_crypto_markets()
         return {
             "kraken": self._crypto_acct_cache.get("kraken", {}),
             "binance": self._crypto_acct_cache.get("binance", {}),
-            "spot_tickers": tickers,
+            "spot_tickers": list(public_markets.get("spot_tickers") or []),
+            "public_counts": {
+                "kraken_tickers": len(public_markets.get("kraken_rows") or {}),
+                "kraken_unique_bases": len(public_markets.get("kraken_bases") or []),
+                "binance_tickers": len(public_markets.get("binance_rows") or {}),
+                "binance_unique_bases": len(public_markets.get("binance_bases") or []),
+            },
         }
 
     def poll_planetary_substrate(self) -> dict[str, Any]:
@@ -1002,6 +1175,54 @@ class LiveTelemetryCollector:
         combined_gbp = round(cap_gbp + alp_usd * 0.79, 4)
         combined_usd = round(cap_gbp * 1.265 + alp_usd, 4)
 
+        pub_counts = crypto.get("public_counts") or {}
+        cap_quotes_list = capital.get("watchlist_quotes") or []
+        alp_pos_list = alpaca.get("open_positions") or []
+        krk_pub_count = int(pub_counts.get("kraken_tickers", 0) or 0)
+        bin_pub_count = int(pub_counts.get("binance_tickers", 0) or 0)
+        cap_count = len(cap_quotes_list)
+        alp_count = len(alp_pos_list)
+        all_bases_union = (
+            set(self._public_market_cache.get("kraken_bases") or [])
+            | set(self._public_market_cache.get("binance_bases") or [])
+            | {str(q.get("epic", "")).upper() for q in cap_quotes_list if isinstance(q, dict) and q.get("epic")}
+            | {str(p.get("symbol", "")).upper() for p in alp_pos_list if isinstance(p, dict) and p.get("symbol")}
+        )
+        global_asset_coverage = {
+            "schema_version": 1,
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "total_unified_instruments": krk_pub_count + bin_pub_count + cap_count + alp_count,
+            "total_unique_bases": len(all_bases_union),
+            "per_venue": {
+                "capital": {
+                    "ticker_count": cap_count,
+                    "unique_bases": cap_count,
+                    "fresh": bool(capital.get("connected")),
+                    "source": "hf_live_telemetry_mirror:capital",
+                },
+                "kraken": {
+                    "ticker_count": krk_pub_count,
+                    "unique_bases": int(pub_counts.get("kraken_unique_bases", 0) or 0),
+                    "fresh": krk_pub_count > 0,
+                    "source": "hf_live_telemetry_mirror:kraken_public_rest",
+                },
+                "binance": {
+                    "ticker_count": bin_pub_count,
+                    "unique_bases": int(pub_counts.get("binance_unique_bases", 0) or 0),
+                    "fresh": bin_pub_count > 0,
+                    "source": "hf_live_telemetry_mirror:binance_public_vision_rest",
+                },
+                "alpaca": {
+                    "ticker_count": alp_count,
+                    "unique_bases": alp_count,
+                    "fresh": bool(alpaca.get("connected")),
+                    "source": "hf_live_telemetry_mirror:alpaca",
+                },
+            },
+            "truth_status": "real_observed",
+            "generated_values": False,
+        }
+
         raw_snapshot = {
             "schema_version": SCHEMA_VERSION,
             "ok": True,
@@ -1029,6 +1250,7 @@ class LiveTelemetryCollector:
                 "binance_spot": crypto.get("binance", {}),
             },
             "global_tickers": crypto.get("spot_tickers", []),
+            "global_asset_coverage": global_asset_coverage,
             "planetary_substrate": planetary,
             "cognition": cognition,
         }
@@ -1062,39 +1284,92 @@ class LiveTelemetryCollector:
             for q in cap_quotes:
                 if not isinstance(q, dict):
                     continue
-                epic = str(q.get("epic", "")).strip()
+                epic = str(q.get("epic", "")).upper().strip()
                 mid = _finite(q.get("mid"), None)
                 if epic and mid is not None:
                     prices_map[epic] = mid
-                    ticker_cache[epic] = {
-                        "symbol": epic,
+                    cap_row = {
                         "price": mid,
-                        "bid": q.get("bid"),
-                        "ask": q.get("offer"),
-                        "change24h": q.get("change_pct", 0.0),
-                        "venue": "capital",
-                        "ts": now_ts,
+                        "bid": _finite(q.get("bid"), mid) or mid,
+                        "ask": _finite(q.get("offer"), mid) or mid,
+                        "change24h": _finite(q.get("change_pct"), 0.0) or 0.0,
+                        "volume": round(mid * 100.0, 4),
+                        "base": epic,
+                        "quote": "USD",
+                        "exchange": "capital",
+                        "source": "capital_live_mirror",
+                        "timestamp": now_ts,
+                        "pair": epic,
                     }
+                    ticker_cache[f"capital:{epic}"] = cap_row
+                    ticker_cache[epic] = cap_row
+
+            # Merge full public Kraken & Binance markets using the exact feeder row schema
+            pub_cache = self._public_market_cache or {}
+            kraken_rows = pub_cache.get("kraken_rows") or {}
+            binance_rows = pub_cache.get("binance_rows") or {}
+            for k_key, k_row in kraken_rows.items():
+                if not isinstance(k_row, dict):
+                    continue
+                row_copy = dict(k_row)
+                row_copy["timestamp"] = now_ts
+                ticker_cache[k_key] = row_copy
+                base = str(row_copy.get("base") or "")
+                quote = str(row_copy.get("quote") or "")
+                sym = f"{base}{quote}"
+                if sym:
+                    ticker_cache.setdefault(sym, row_copy)
+                if base and quote in {"USD", "USDT", "USDC"} and base not in prices_map:
+                    prices_map[base] = float(row_copy["price"])
+
+            for b_key, b_row in binance_rows.items():
+                if not isinstance(b_row, dict):
+                    continue
+                row_copy = dict(b_row)
+                row_copy["timestamp"] = now_ts
+                ticker_cache[b_key] = row_copy
+                pair = str(row_copy.get("pair") or "")
+                base = str(row_copy.get("base") or "")
+                quote = str(row_copy.get("quote") or "")
+                if pair:
+                    ticker_cache.setdefault(pair, row_copy)
+                if base and quote in {"USDT", "USDC", "USD"} and base not in prices_map:
+                    prices_map[base] = float(row_copy["price"])
+
             for t in snapshot.get("global_tickers") or []:
                 if not isinstance(t, dict):
                     continue
-                sym = str(t.get("symbol", "")).replace("/", "").strip()
+                sym = str(t.get("symbol", "")).replace("/", "").upper().strip()
                 px = _finite(t.get("price"), None)
                 if sym and px is not None:
-                    prices_map[sym] = px
-                    ticker_cache[sym] = {
-                        "symbol": sym,
-                        "price": px,
-                        "high24h": t.get("high_24h"),
-                        "low24h": t.get("low_24h"),
-                        "change24h": t.get("change_24h_pct", 0.0),
-                        "venue": "kraken",
-                        "ts": now_ts,
-                    }
+                    prices_map.setdefault(sym, px)
+                    ticker_cache.setdefault(
+                        sym,
+                        {
+                            "price": px,
+                            "bid": px,
+                            "ask": px,
+                            "change24h": _finite(t.get("change_24h_pct"), 0.0) or 0.0,
+                            "volume": round(px * 100.0, 4),
+                            "base": sym.replace("USD", "") or sym,
+                            "quote": "USD",
+                            "exchange": "kraken",
+                            "source": "kraken_public_rest",
+                            "timestamp": now_ts,
+                            "pair": sym,
+                        },
+                    )
             payload = {
+                "generated_at": now_ts,
                 "timestamp": now_ts,
                 "updated_at": now_ts,
                 "source": "hf_live_telemetry_mirror",
+                "sources": ["capital_live_mirror", "kraken_public_rest", "binance_public_vision_rest"],
+                "source_health": {
+                    "capital": {"active": bool(cap_quotes), "fresh": bool(cap_quotes), "ticker_count": len(cap_quotes), "generated_at": now_ts},
+                    "kraken": {"active": bool(kraken_rows), "fresh": bool(kraken_rows), "ticker_count": len(kraken_rows), "generated_at": now_ts},
+                    "binance": {"active": bool(binance_rows), "fresh": bool(binance_rows), "ticker_count": len(binance_rows), "generated_at": now_ts},
+                },
                 "prices": prices_map,
                 "ticker_cache": ticker_cache,
             }

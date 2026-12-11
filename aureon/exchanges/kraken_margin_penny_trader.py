@@ -5446,7 +5446,7 @@ class KrakenMarginArmyTrader:
         )
         if received_at is None:
             raise RuntimeError("Kraken margin account receipt is missing or stale")
-        observed: Dict[str, float] = {}
+        observed: Dict[str, Any] = {}
         for field_name in (
             "equity_value",
             "trade_balance",
@@ -5455,18 +5455,25 @@ class KrakenMarginArmyTrader:
             "cost_basis",
             "floating_valuation",
             "free_margin",
-            "margin_level",
         ):
             value = self._observed_number(tb.get(field_name))
             if value is None:
                 raise RuntimeError(f"Kraken margin account receipt lacks {field_name}")
             observed[field_name] = value
+        raw_margin_level = tb.get("margin_level")
+        if raw_margin_level is None:
+            observed["margin_level"] = None
+        else:
+            margin_level_val = self._observed_number(raw_margin_level)
+            if margin_level_val is None or margin_level_val < 0:
+                raise RuntimeError("Kraken margin account receipt contains invalid margin_level")
+            observed["margin_level"] = margin_level_val
         if (
             observed["equity_value"] < 0
             or observed["trade_balance"] < 0
             or observed["margin_amount"] < 0
             or observed["free_margin"] < 0
-            or observed["margin_level"] < 0
+            or (observed["margin_level"] is not None and observed["margin_level"] < 0)
         ):
             raise RuntimeError("Kraken margin account receipt contains invalid negative balances")
         return {

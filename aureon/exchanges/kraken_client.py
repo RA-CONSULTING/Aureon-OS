@@ -3816,7 +3816,7 @@ class KrakenClient:
                 "truth_status": "no_data",
                 "reason": "missing_provider_trade_balance_receipt",
             }
-        provider_fields = {
+        required_provider_fields = {
             "equity_value": "e",
             "trade_balance": "tb",
             "margin_amount": "m",
@@ -3824,11 +3824,10 @@ class KrakenClient:
             "cost_basis": "c",
             "floating_valuation": "v",
             "free_margin": "mf",
-            "margin_level": "ml",
         }
         observed = {
             output_name: _finite_decimal(result.get(provider_name))
-            for output_name, provider_name in provider_fields.items()
+            for output_name, provider_name in required_provider_fields.items()
         }
         if any(value is None for value in observed.values()):
             return {
@@ -3839,8 +3838,12 @@ class KrakenClient:
                 "reason": "incomplete_provider_trade_balance_receipt",
                 "generated_values": False,
             }
-        return {
+        # Kraken omits `ml` (margin level) whenever no margin positions are open.
+        margin_level_raw = _finite_decimal(result.get("ml"))
+        equivalent_balance_raw = _finite_decimal(result.get("eb"))
+        payload: Dict[str, Any] = {
             **{name: float(value) for name, value in observed.items()},
+            "margin_level": None if margin_level_raw is None else float(margin_level_raw),
             "status": "live",
             "data_status": "live",
             "truth_status": "real_observed",
@@ -3848,6 +3851,9 @@ class KrakenClient:
             "received_at": time.time(),
             "generated_values": False,
         }
+        if equivalent_balance_raw is not None:
+            payload["equivalent_balance"] = float(equivalent_balance_raw)
+        return payload
 
     def get_open_margin_positions(self, do_calcs: bool = True) -> List[Dict[str, Any]]:
         """

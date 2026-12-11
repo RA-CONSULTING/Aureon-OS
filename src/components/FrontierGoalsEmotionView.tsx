@@ -4,6 +4,7 @@ import {
   Compass,
   Flame,
   Gauge,
+  Globe,
   Heart,
   RefreshCw,
   ShieldCheck,
@@ -133,6 +134,21 @@ interface FrontierWorldViewPayload {
     research_coherence?: number;
     total_concepts_mastered?: number;
     top_titles?: string[];
+  } | null;
+  global_asset_coverage?: {
+    generated_at?: string;
+    total_unified_instruments?: number;
+    total_unique_bases?: number;
+    per_venue?: Record<
+      string,
+      {
+        ticker_count?: number;
+        unique_bases?: number;
+        fresh?: boolean;
+        source?: string | null;
+      }
+    >;
+    per_asset_class?: Record<string, number>;
   } | null;
 }
 
@@ -397,6 +413,7 @@ export function FrontierGoalsEmotionView({
   const lyra = worldView?.lyra;
   const quad = worldView?.quadrumvirate;
   const wiki = worldView?.deep_reasoning_wiki_research;
+  const coverage = worldView?.global_asset_coverage;
 
   return (
     <div className="space-y-6">
@@ -493,6 +510,60 @@ export function FrontierGoalsEmotionView({
           </div>
         </div>
       </section>
+
+      {/* Unified Global Asset Coverage */}
+      {coverage && (
+        <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a2f40] pb-3">
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-[#4fd1b5]" />
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                Global Asset Coverage (Single Unified Financial Feed)
+              </h2>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-xs">
+              <span className="text-[#4fd1b5]">
+                {(coverage.total_unified_instruments ?? 0).toLocaleString()} instruments
+              </span>
+              <span className="text-[#8ea6b5]">·</span>
+              <span className="text-[#e5be67]">
+                {(coverage.total_unique_bases ?? 0).toLocaleString()} unique bases
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(['capital', 'kraken', 'binance', 'alpaca'] as const).map((venueKey) => {
+              const row = coverage.per_venue?.[venueKey];
+              const isFresh = Boolean(row?.fresh);
+              return (
+                <div
+                  key={venueKey}
+                  className="rounded-md border border-[#162a3a] bg-[#07131d] p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold uppercase text-[#edf4f7]">{venueKey}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                        isFresh
+                          ? 'bg-[#0e2a29] text-[#4fd1b5]'
+                          : 'bg-[#211c11] text-amber-400'
+                      }`}
+                    >
+                      {isFresh ? 'FRESH' : 'SYNCING'}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#edf4f7]">
+                    {(row?.ticker_count ?? 0).toLocaleString()}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#8ea6b5]">
+                    {(row?.unique_bases ?? 0).toLocaleString()} bases
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 10-State Emotional Rainbow + Temporal Goal-ETA & Big Wheel */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

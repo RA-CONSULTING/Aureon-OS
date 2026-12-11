@@ -429,6 +429,21 @@ class MarketSnapshotStore:
         self._snapshots: Dict[str, Dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._history_recorder = history_recorder
+        self._last_write_error_log_at: float = 0.0
+
+    def _safe_write_merged(self, merged: Dict[str, Any]) -> None:
+        try:
+            _atomic_write_json(self.out_path, merged)
+        except OSError as exc:
+            if not (isinstance(exc, PermissionError) or getattr(exc, "winerror", None) == 5):
+                raise
+            now = time.time()
+            if now - self._last_write_error_log_at >= 60.0:
+                self._last_write_error_log_at = now
+                print(
+                    f"⚠️ Cache write deferred (file locked on {self.out_path}): {exc}; keeping merged payload in memory",
+                    flush=True,
+                )
 
     def _hydrate_from_existing_cache_unlocked(self) -> None:
         if len(self._snapshots) >= 4 or not self.out_path.exists():
@@ -455,7 +470,7 @@ class MarketSnapshotStore:
             self._hydrate_from_existing_cache_unlocked()
             self._snapshots[source_key] = dict(payload)
             merged = _merge_market_snapshots(self._snapshots)
-            _atomic_write_json(self.out_path, merged)
+            self._safe_write_merged(merged)
             if self._history_recorder is not None:
                 await asyncio.to_thread(self._history_recorder.record_if_due, merged)
             return merged
@@ -468,7 +483,7 @@ class MarketSnapshotStore:
                     self._snapshots[existing_key] = existing_payload
             self._snapshots[source_key] = dict(payload)
             merged = _merge_market_snapshots(self._snapshots)
-            _atomic_write_json(self.out_path, merged)
+            self._safe_write_merged(merged)
             if self._history_recorder is not None:
                 await asyncio.to_thread(self._history_recorder.record_if_due, merged)
             return merged
@@ -659,21 +674,60 @@ def _normalize_kraken_asset(value: str) -> str:
     return raw
 
 
+KRAKEN_QUOTE_SUFFIXES = (
+    "ZUSD",
+    "ZEUR",
+    "ZGBP",
+    "ZJPY",
+    "ZCAD",
+    "ZAUD",
+    "USDT",
+    "USDC",
+    "PYUSD",
+    "USD",
+    "EUR",
+    "GBP",
+    "JPY",
+    "CAD",
+    "AUD",
+    "CHF",
+    "DAI",
+    "XXBT",
+    "XBT",
+    "XETH",
+    "ETH",
+)
+
+
 def _split_kraken_pair(pair: str) -> tuple[str, str]:
     raw = str(pair or "").upper().strip()
-    for quote in ("ZUSD", "USD", "USDT", "USDC", "ZEUR", "EUR", "ZGBP", "GBP"):
-        if raw.endswith(quote):
+    for quote in KRAKEN_QUOTE_SUFFIXES:
+        if raw.endswith(quote) and len(raw) > len(quote):
             base = _normalize_kraken_asset(raw[: -len(quote)])
-            quote_norm = quote[1:] if quote.startswith("Z") else quote
+            if not base:
+                continue
+            if quote in {"ZUSD", "ZEUR", "ZGBP", "ZJPY", "ZCAD", "ZAUD"}:
+                quote_norm = quote[1:]
+            elif quote in {"XXBT", "XBT"}:
+                quote_norm = "BTC"
+            elif quote == "XETH":
+                quote_norm = "ETH"
+            else:
+                quote_norm = quote
             return base, quote_norm
     return "", ""
 
 
 def _fetch_kraken_public_tickers_rest(pairs: List[str]) -> Dict[str, Any]:
-    pair_param = ",".join(pairs)
-    url = "https://api.kraken.com/0/public/Ticker?" + urllib.parse.urlencode({"pair": pair_param})
+    if pairs:
+        pair_param = ",".join(pairs)
+        url = "https://api.kraken.com/0/public/Ticker?" + urllib.parse.urlencode({"pair": pair_param})
+        timeout_s = 10
+    else:
+        url = "https://api.kraken.com/0/public/Ticker"
+        timeout_s = 15
     request = urllib.request.Request(url, headers={"User-Agent": "AureonLiveStreamCache/1.0"})
-    with urllib.request.urlopen(request, timeout=10) as response:  # nosec B310 - public market-data endpoint
+    with urllib.request.urlopen(request, timeout=timeout_s) as response:  # nosec B310 - public market-data endpoint
         payload = json.loads(response.read().decode("utf-8", errors="replace"))
     result = payload.get("result", {}) if isinstance(payload, dict) else {}
     return result if isinstance(result, dict) else {}
@@ -1320,7 +1374,11 @@ def main() -> int:
         else None
     )
     store = MarketSnapshotStore(out_path, history_recorder=history_recorder)
-    kraken_pairs = _split_env_list(os.getenv("KRAKEN_STREAM_PAIRS", ""), KRAKEN_DEFAULT_PAIRS)
+    raw_kraken_pairs = os.getenv("KRAKEN_STREAM_PAIRS", "").strip()
+    if raw_kraken_pairs.upper() == "ALL":
+        kraken_pairs: List[str] = []
+    else:
+        kraken_pairs = _split_env_list(raw_kraken_pairs, KRAKEN_DEFAULT_PAIRS)
     alpaca_symbols = _split_env_list(os.getenv("ALPACA_STREAM_SYMBOLS", ""), ALPACA_DEFAULT_SYMBOLS)
     capital_symbols = _split_env_list(os.getenv("CAPITAL_STREAM_SYMBOLS", ""), CAPITAL_DEFAULT_SYMBOLS)
 

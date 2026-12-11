@@ -1156,11 +1156,43 @@ class BinanceClient:
         network_ok = self.ping()
         account_ok = False
         account_error = ""
+        can_trade = False
+        account_type = ""
+        trade_groups: List[str] = []
+        free_quote_balances: Dict[str, float] = {}
+        earn_locked_assets: List[str] = []
+        uk_allowed_pair_count = 0
         if network_ok:
             try:
-                self.account()
+                account = self.account()
                 account_ok = True
                 self.init_error = ""
+                if isinstance(account, dict):
+                    can_trade = bool(account.get("canTrade", False))
+                    account_type = str(account.get("accountType") or "").upper().strip()
+                    raw_perms = account.get("permissions") or []
+                    trade_groups = sorted(
+                        {str(p) for p in raw_perms if isinstance(p, str) and p.startswith("TRD_GRP_")}
+                    )
+                    for bal in account.get("balances") or []:
+                        if not isinstance(bal, dict):
+                            continue
+                        asset = str(bal.get("asset") or "").upper().strip()
+                        try:
+                            free_amt = float(bal.get("free", 0.0) or 0.0)
+                            locked_amt = float(bal.get("locked", 0.0) or 0.0)
+                        except Exception:
+                            free_amt, locked_amt = 0.0, 0.0
+                        if asset in {"USDC", "USDT", "GBP", "USD"}:
+                            free_quote_balances[asset] = round(free_amt, 8)
+                        if asset.startswith("LD") and (free_amt + locked_amt) > 0.0:
+                            earn_locked_assets.append(asset)
+                    earn_locked_assets = sorted(set(earn_locked_assets))
+                if self.uk_mode:
+                    try:
+                        uk_allowed_pair_count = len(self.get_allowed_pairs_uk())
+                    except Exception:
+                        uk_allowed_pair_count = 0
             except Exception as e:
                 account_error = str(e)
                 self.last_error = account_error
@@ -1175,6 +1207,12 @@ class BinanceClient:
             "base": self.base,
             "network_ok": network_ok,
             "account_ok": account_ok,
+            "can_trade": can_trade,
+            "account_type": account_type,
+            "trade_groups": trade_groups,
+            "free_quote_balances": free_quote_balances,
+            "earn_locked_assets": earn_locked_assets,
+            "uk_allowed_pair_count": uk_allowed_pair_count,
             "margin_available": (not self.uk_mode) and self._margin_enabled(),
             "init_error": self.init_error,
             "last_error": self.last_error,
