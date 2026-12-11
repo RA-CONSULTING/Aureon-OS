@@ -95,6 +95,61 @@ class PositionSizePlan:
     target_pct_equity: float = 0.0
 
 
+@dataclass(frozen=True)
+class SpotSizePlan:
+    """Unified category-, probability-, and cost-calibrated spot order size plan."""
+
+    approved: bool
+    reason: str
+    quote_usd: float = 0.0
+    volume: float = 0.0
+    price: float = 0.0
+    required_cash_with_reserve_usd: float = 0.0
+    available_quote_usd: float = 0.0
+    reserve_usd: float = 0.0
+    estimated_entry_fee_usd: float = 0.0
+    estimated_round_trip_cost_usd: float = 0.0
+    profit_target_usd: float = 0.0
+    sizing_multiplier: float = 1.0
+    asset_category: str = "crypto"
+    pair_archetype: str = "crypto_major_pair"
+
+
+_CATEGORY_MARGIN_LEVERAGE_CAP: dict[str, int] = {
+    "stablecoin": 1,
+    "memecoin": 2,
+    "equity": 2,
+    "crypto_altcoin": 3,
+    "crypto_gaming_nft": 3,
+    "crypto_l1_l2": 3,
+    "crypto_defi_rwa": 3,
+    "crypto_ai_depin": 3,
+    "tokenized_precious_metal": 3,
+    "crypto_major": 5,
+    "crypto": 5,
+    "commodity": 5,
+    "fiat_currency": 5,
+    "global_index": 5,
+}
+
+_CATEGORY_SIZING_WEIGHT: dict[str, float] = {
+    "stablecoin": 0.0,
+    "memecoin": 0.65,
+    "crypto_altcoin": 0.80,
+    "crypto_gaming_nft": 0.82,
+    "crypto_defi_rwa": 0.88,
+    "crypto_ai_depin": 0.88,
+    "crypto_l1_l2": 0.90,
+    "crypto_major": 1.00,
+    "crypto": 0.95,
+    "equity": 1.00,
+    "global_index": 1.00,
+    "tokenized_precious_metal": 1.00,
+    "commodity": 1.05,
+    "fiat_currency": 1.05,
+}
+
+
 class DynamicMarginSizer:
     """Plan Kraken margin position size from live free margin and equity."""
 
@@ -143,6 +198,11 @@ class DynamicMarginSizer:
         max_profit_target_usd: float,
         costmin: float = 0.0,
         split_slot: bool = False,
+        asset_category: str | None = None,
+        pair_archetype: str | None = None,
+        calibrated_probability: float | None = None,
+        round_trip_cost_pct: float | None = None,
+        boldness_multiplier: float | None = None,
     ) -> PositionSizePlan:
         price = float(price or 0.0)
         leverage = int(leverage or 1)
@@ -152,6 +212,21 @@ class DynamicMarginSizer:
         target = self.profit_target_usd(snapshot.equity, max_profit_target_usd)
         target_pct = (target / snapshot.equity * 100.0) if snapshot.equity > 0 else 0.0
         min_notional = self.pair_min_notional(price, ordermin, costmin)
+
+        if str(pair_archetype or "").strip().lower() == "stable_peg_pair":
+            return PositionSizePlan(
+                False,
+                "stable_peg_pair excluded from directional margin",
+                min_notional=min_notional,
+                profit_target_usd=target,
+                target_pct_equity=target_pct,
+            )
+
+        if asset_category is not None:
+            cat_key = str(asset_category).strip().lower()
+            cap = _CATEGORY_MARGIN_LEVERAGE_CAP.get(cat_key)
+            if cap is not None and leverage > cap:
+                leverage = max(1, cap)
 
         if price <= 0:
             return PositionSizePlan(False, "missing live price", min_notional=min_notional, profit_target_usd=target)
@@ -172,6 +247,23 @@ class DynamicMarginSizer:
             else self.config.max_free_margin_fraction
         )
         desired_margin_fraction = base_fraction * slot_fraction
+        if any(v is not None for v in (asset_category, calibrated_probability, boldness_multiplier)):
+            cat_weight = (
+                _CATEGORY_SIZING_WEIGHT.get(str(asset_category).strip().lower(), 0.90)
+                if asset_category is not None
+                else 1.0
+            )
+            prob_scale = (
+                max(0.55, min(1.15, 0.55 + max(0.0, min(1.0, float(calibrated_probability))) * 0.65))
+                if calibrated_probability is not None
+                else 1.0
+            )
+            bold_scale = (
+                max(0.70, min(1.20, float(boldness_multiplier)))
+                if boldness_multiplier is not None
+                else 1.0
+            )
+            desired_margin_fraction = min(1.0 * slot_fraction, max(0.10 * slot_fraction, desired_margin_fraction * cat_weight * prob_scale * bold_scale))
         hard_margin_fraction = 1.0 * slot_fraction
 
         requested_notional = snapshot.free_margin * desired_margin_fraction * leverage
@@ -207,6 +299,11 @@ class DynamicMarginSizer:
         if actual_notional < min_notional:
             volume = self._round_up(min_notional / price, lot_decimals)
             actual_notional = volume * price
+
+        if round_trip_cost_pct is not None and float(round_trip_cost_pct) > 0.0:
+            est_rt_cost = actual_notional * (float(round_trip_cost_pct) / 100.0)
+            target = max(target, round(est_rt_cost * 0.25, 6))
+            target_pct = (target / snapshot.equity * 100.0) if snapshot.equity > 0 else 0.0
 
         required_margin = actual_notional / leverage
         projected_margin_pct = self._projected_margin_pct(snapshot, required_margin)
@@ -271,6 +368,134 @@ class DynamicMarginSizer:
             min_notional=min_notional,
             profit_target_usd=target,
             target_pct_equity=target_pct,
+        )
+
+    def plan_spot(
+        self,
+        available_quote_usd: float,
+        *,
+        reserve_usd: float,
+        min_quote_usd: float,
+        max_quote_usd: float,
+        price: float,
+        entry_fee_rate: float = 0.004,
+        round_trip_cost_pct: float = 0.0,
+        asset_category: str = "crypto_major",
+        pair_archetype: str = "crypto_major_pair",
+        calibrated_probability: float = 0.60,
+        boldness_multiplier: float = 1.0,
+        min_notional_usd: float = 5.0,
+        ordermin: float = 0.0,
+        lot_decimals: int = 8,
+        base_target_quote_usd: float | None = None,
+    ) -> SpotSizePlan:
+        """Plan a unified category-, probability-, fee-, and reserve-aware spot order size."""
+        avail = max(0.0, _as_float(available_quote_usd, 0.0))
+        reserve = max(0.0, _as_float(reserve_usd, 0.0))
+        px = max(0.0, _as_float(price, 0.0))
+        fee_rate = max(0.0, _as_float(entry_fee_rate, 0.004))
+        cat_key = str(asset_category or "crypto_major").strip().lower()
+        arch_key = str(pair_archetype or "crypto_major_pair").strip().lower()
+        lot_dec = max(0, int(lot_decimals or 8))
+
+        if arch_key == "stable_peg_pair":
+            return SpotSizePlan(
+                approved=False,
+                reason="stable_peg_pair excluded from directional spot trading",
+                price=px,
+                available_quote_usd=avail,
+                reserve_usd=reserve,
+                asset_category=cat_key,
+                pair_archetype=arch_key,
+            )
+        if px <= 0.0:
+            return SpotSizePlan(
+                approved=False,
+                reason="missing live price",
+                price=px,
+                available_quote_usd=avail,
+                reserve_usd=reserve,
+                asset_category=cat_key,
+                pair_archetype=arch_key,
+            )
+
+        pair_floor = max(
+            max(0.0, _as_float(min_quote_usd, 1.0)),
+            max(0.0, _as_float(min_notional_usd, 0.0)),
+            max(0.0, _as_float(ordermin, 0.0)) * px,
+        )
+        max_cap = max(pair_floor, _as_float(max_quote_usd, pair_floor))
+
+        cat_weight = _CATEGORY_SIZING_WEIGHT.get(cat_key, 0.85)
+        prob_clamped = max(0.0, min(1.0, _as_float(calibrated_probability, 0.60)))
+        prob_scale = max(0.55, min(1.20, 0.55 + prob_clamped * 0.65))
+        bold_scale = max(0.70, min(1.25, _as_float(boldness_multiplier, 1.0)))
+        sizing_mult = round(max(0.40, min(1.30, cat_weight * prob_scale * bold_scale)), 4)
+
+        deployable_after_reserve = max(0.0, (avail - reserve - 0.05) / (1.0 + fee_rate))
+        if deployable_after_reserve < pair_floor:
+            return SpotSizePlan(
+                approved=False,
+                reason=f"deployable spot cash ${deployable_after_reserve:.2f} < floor ${pair_floor:.2f}",
+                price=px,
+                available_quote_usd=avail,
+                reserve_usd=reserve,
+                sizing_multiplier=sizing_mult,
+                asset_category=cat_key,
+                pair_archetype=arch_key,
+            )
+
+        anchor = _as_float(base_target_quote_usd, max_cap * 0.70) if base_target_quote_usd is not None else max_cap * 0.70
+        desired_quote = max(pair_floor, min(max_cap, anchor * sizing_mult))
+        planned_quote = round(max(pair_floor, min(desired_quote, deployable_after_reserve, max_cap)), 2)
+
+        volume = self._round_down(planned_quote / px, lot_dec)
+        if ordermin > 0.0 and volume < ordermin:
+            volume = self._round_up(ordermin, lot_dec)
+        actual_quote = round(volume * px, 4) if volume > 0.0 else planned_quote
+        if actual_quote > deployable_after_reserve:
+            actual_quote = round(deployable_after_reserve, 2)
+            volume = self._round_down(actual_quote / px, lot_dec)
+
+        entry_fee_usd = actual_quote * fee_rate
+        rt_pct = _as_float(round_trip_cost_pct, 0.0)
+        rt_cost_usd = actual_quote * (rt_pct / 100.0) if rt_pct > 0.0 else (entry_fee_usd * 2.0)
+        profit_target = max(self.config.min_profit_target_usd, round(rt_cost_usd * 0.25, 4))
+        req_with_reserve = actual_quote + entry_fee_usd + reserve
+
+        if req_with_reserve > avail + 1e-6 or actual_quote < pair_floor - 1e-4:
+            return SpotSizePlan(
+                approved=False,
+                reason="spot quote size exceeds available cash after reserve and fees",
+                quote_usd=actual_quote,
+                volume=volume,
+                price=px,
+                required_cash_with_reserve_usd=round(req_with_reserve, 6),
+                available_quote_usd=avail,
+                reserve_usd=reserve,
+                estimated_entry_fee_usd=round(entry_fee_usd, 6),
+                estimated_round_trip_cost_usd=round(rt_cost_usd, 6),
+                profit_target_usd=profit_target,
+                sizing_multiplier=sizing_mult,
+                asset_category=cat_key,
+                pair_archetype=arch_key,
+            )
+
+        return SpotSizePlan(
+            approved=True,
+            reason="approved",
+            quote_usd=round(actual_quote, 2),
+            volume=volume,
+            price=px,
+            required_cash_with_reserve_usd=round(req_with_reserve, 6),
+            available_quote_usd=avail,
+            reserve_usd=reserve,
+            estimated_entry_fee_usd=round(entry_fee_usd, 6),
+            estimated_round_trip_cost_usd=round(rt_cost_usd, 6),
+            profit_target_usd=profit_target,
+            sizing_multiplier=sizing_mult,
+            asset_category=cat_key,
+            pair_archetype=arch_key,
         )
 
     @staticmethod

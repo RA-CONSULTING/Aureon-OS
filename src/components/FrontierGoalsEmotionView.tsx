@@ -139,6 +139,8 @@ interface FrontierWorldViewPayload {
     generated_at?: string;
     total_unified_instruments?: number;
     total_unique_bases?: number;
+    directional_tradable_count?: number;
+    stable_peg_pair_count?: number;
     per_venue?: Record<
       string,
       {
@@ -149,6 +151,65 @@ interface FrontierWorldViewPayload {
       }
     >;
     per_asset_class?: Record<string, number>;
+    per_category?: Record<string, number>;
+    per_sub_category?: Record<string, number>;
+    per_pair_archetype?: Record<string, number>;
+    stablecoin_peg_health?: {
+      tracked_peg_pairs?: number;
+      avg_peg_deviation_bps?: number;
+      max_peg_deviation_bps?: number;
+      depeg_stress?: boolean;
+      status?: string;
+    };
+    pricing_structure_summary?: Record<
+      string,
+      {
+        venue?: string;
+        market_type?: string;
+        fee_schedule_type?: string;
+        maker_fee_bps?: number;
+        taker_fee_bps?: number;
+        live_spread_bps?: number;
+        round_trip_cost_bps?: number;
+        break_even_move_pct?: number;
+        min_notional_usd?: number;
+      }
+    >;
+  } | null;
+  asset_taxonomy_and_pricing?: {
+    taxonomy_summary?: {
+      per_category?: Record<string, number>;
+      per_sub_category?: Record<string, number>;
+      directional_tradable_count?: number;
+      stable_peg_pair_count?: number;
+      stablecoin_peg_health?: {
+        status?: string;
+        max_peg_deviation_bps?: number;
+        avg_peg_deviation_bps?: number;
+      };
+    };
+    pricing_structure_summary?: Record<
+      string,
+      {
+        venue?: string;
+        market_type?: string;
+        round_trip_cost_bps?: number;
+        break_even_move_pct?: number;
+      }
+    >;
+    calibrated_probability_matrix?: {
+      evaluated_directional_pairs?: number;
+      blocked_stable_peg_pairs?: number;
+      actionable_pairs?: number;
+    };
+  } | null;
+  category_correlation_matrix?: {
+    macro_regime?: string;
+    correlation_regime?: string;
+    memecoin_beta_vs_btc?: number;
+    memecoin_froth_alert?: boolean;
+    gold_tokenized_parity_bps?: number | null;
+    category_moves?: Record<string, number>;
   } | null;
 }
 
@@ -562,6 +623,155 @@ export function FrontierGoalsEmotionView({
               );
             })}
           </div>
+
+          {/* Categorized Asset Ontology & Pair Taxonomy */}
+          {(coverage.per_sub_category || coverage.per_category) && (
+            <div className="mt-4 border-t border-[#162a3a] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold uppercase tracking-wider text-[#e5be67]">
+                  Asset Ontology &amp; Tradable Pair Taxonomy
+                </span>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                  <span className="rounded bg-[#0e2a29] px-2 py-0.5 text-[#4fd1b5]">
+                    Directional: {(coverage.directional_tradable_count ?? 0).toLocaleString()}
+                  </span>
+                  <span className="rounded bg-[#1b2230] px-2 py-0.5 text-[#9eb4c4]">
+                    Stable Peg Excluded: {(coverage.stable_peg_pair_count ?? 0).toLocaleString()}
+                  </span>
+                  {coverage.stablecoin_peg_health?.status && (
+                    <span
+                      className={`rounded px-2 py-0.5 ${
+                        coverage.stablecoin_peg_health.depeg_stress
+                          ? 'bg-rose-950/60 text-rose-300'
+                          : 'bg-[#0e2a29] text-[#4fd1b5]'
+                      }`}
+                    >
+                      Peg: {coverage.stablecoin_peg_health.status} ({coverage.stablecoin_peg_health.max_peg_deviation_bps ?? 0} bps)
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {(
+                  [
+                    ['Crypto Majors', coverage.per_sub_category?.crypto_major ?? 0, 'text-[#4fd1b5]'],
+                    ['L1 / L2 Scaling', coverage.per_sub_category?.crypto_l1_l2 ?? 0, 'text-sky-300'],
+                    ['DeFi & RWA', coverage.per_sub_category?.crypto_defi_rwa ?? 0, 'text-emerald-300'],
+                    ['AI & DePIN', coverage.per_sub_category?.crypto_ai_depin ?? 0, 'text-cyan-300'],
+                    ['Gaming & NFT', coverage.per_sub_category?.crypto_gaming_nft ?? 0, 'text-indigo-300'],
+                    ['Crypto Altcoins', coverage.per_sub_category?.crypto_altcoin ?? 0, 'text-[#edf4f7]'],
+                    ['Memecoins', coverage.per_category?.memecoin ?? 0, 'text-amber-300'],
+                    ['Stablecoins', coverage.per_category?.stablecoin ?? 0, 'text-teal-300'],
+                    ['Fiat / Forex', coverage.per_category?.fiat_currency ?? 0, 'text-blue-300'],
+                    ['Commodities & Gold', coverage.per_category?.commodity ?? 0, 'text-[#e5be67]'],
+                    ['US Equities', coverage.per_category?.equity ?? 0, 'text-violet-300'],
+                    ['Global Indices', coverage.per_category?.global_index ?? 0, 'text-rose-300'],
+                  ] as const
+                ).map(([label, count, colorCls]) => (
+                  <div
+                    key={label}
+                    className="rounded border border-[#142636] bg-[#07131d] px-2.5 py-2 text-[11px]"
+                  >
+                    <div className="truncate text-[#8ea6b5]">{label}</div>
+                    <div className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${colorCls}`}>
+                      {Number(count).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Cross-Category Correlation & Spot/Margin Pricing Structure Hurdles */}
+          {(worldView?.category_correlation_matrix || coverage.pricing_structure_summary) && (
+            <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#162a3a] pt-3 lg:grid-cols-2">
+              <div className="rounded-md border border-[#162a3a] bg-[#07131d] p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#edf4f7]">Cross-Category Correlation &amp; Calibration</span>
+                  <span className="font-mono text-[11px] text-[#4fd1b5]">
+                    {worldView?.category_correlation_matrix?.correlation_regime ?? 'SYNCING'}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 font-mono text-[11px] text-[#8ea6b5]">
+                  <span>
+                    Meme β vs BTC:{' '}
+                    <strong className="text-[#edf4f7]">
+                      {(worldView?.category_correlation_matrix?.memecoin_beta_vs_btc ?? 1.75).toFixed(2)}×
+                    </strong>
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Froth Alert:{' '}
+                    <strong
+                      className={
+                        worldView?.category_correlation_matrix?.memecoin_froth_alert
+                          ? 'text-amber-300'
+                          : 'text-[#4fd1b5]'
+                      }
+                    >
+                      {worldView?.category_correlation_matrix?.memecoin_froth_alert ? 'ACTIVE' : 'CLEAR'}
+                    </strong>
+                  </span>
+                  {worldView?.category_correlation_matrix?.gold_tokenized_parity_bps !== undefined &&
+                    worldView?.category_correlation_matrix?.gold_tokenized_parity_bps !== null && (
+                      <>
+                        <span>·</span>
+                        <span>
+                          Gold/PAXG Parity:{' '}
+                          <strong className="text-[#e5be67]">
+                            {worldView.category_correlation_matrix.gold_tokenized_parity_bps} bps
+                          </strong>
+                        </span>
+                      </>
+                    )}
+                </div>
+                {worldView?.asset_taxonomy_and_pricing?.calibrated_probability_matrix && (
+                  <div className="mt-1.5 font-mono text-[11px] text-[#8ea6b5]">
+                    Calibrated Matrix:{' '}
+                    <strong className="text-[#4fd1b5]">
+                      {(
+                        worldView.asset_taxonomy_and_pricing.calibrated_probability_matrix.actionable_pairs ?? 0
+                      ).toLocaleString()}
+                    </strong>{' '}
+                    cost-clearing /{' '}
+                    {(
+                      worldView.asset_taxonomy_and_pricing.calibrated_probability_matrix.evaluated_directional_pairs ??
+                      0
+                    ).toLocaleString()}{' '}
+                    directional pairs
+                  </div>
+                )}
+              </div>
+
+              {coverage.pricing_structure_summary && (
+                <div className="rounded-md border border-[#162a3a] bg-[#07131d] p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#edf4f7]">Venue Spot &amp; Margin Pricing Hurdles</span>
+                    <span className="font-mono text-[10px] text-[#8ea6b5]">Round-Trip Cost (bps)</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                    {(
+                      [
+                        ['Kraken Spot Crypto', coverage.pricing_structure_summary.kraken_spot_crypto],
+                        ['Kraken Spot Meme', coverage.pricing_structure_summary.kraken_spot_memecoin],
+                        ['Kraken Margin', coverage.pricing_structure_summary.kraken_margin_crypto],
+                        ['Binance Spot', coverage.pricing_structure_summary.binance_spot_crypto],
+                        ['Binance Margin', coverage.pricing_structure_summary.binance_margin_crypto],
+                        ['Capital CFD Gold', coverage.pricing_structure_summary.capital_cfd_commodity],
+                      ] as const
+                    ).map(([label, item]) => (
+                      <div key={label} className="flex items-center justify-between rounded bg-[#0c1c29] px-2 py-1">
+                        <span className="truncate text-[#8ea6b5]">{label}</span>
+                        <span className="text-[#e5be67]">
+                          {item?.round_trip_cost_bps !== undefined ? `${item.round_trip_cost_bps.toFixed(1)} bps` : '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 

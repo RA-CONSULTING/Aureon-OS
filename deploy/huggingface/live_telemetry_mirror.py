@@ -44,6 +44,9 @@ PUBLIC_MARKET_TTL_S = 60.0
 KRAKEN_NONCE_BACKOFF_S = 900.0
 
 KRAKEN_PUBLIC_QUOTE_SUFFIXES = (
+    "FDUSD",
+    "PYUSD",
+    "RLUSD",
     "ZUSD",
     "ZEUR",
     "ZGBP",
@@ -52,7 +55,11 @@ KRAKEN_PUBLIC_QUOTE_SUFFIXES = (
     "ZAUD",
     "USDT",
     "USDC",
-    "PYUSD",
+    "EURC",
+    "EURT",
+    "EURI",
+    "XXBT",
+    "XETH",
     "USD",
     "EUR",
     "GBP",
@@ -61,41 +68,88 @@ KRAKEN_PUBLIC_QUOTE_SUFFIXES = (
     "AUD",
     "CHF",
     "DAI",
-    "XXBT",
     "XBT",
-    "XETH",
     "ETH",
 )
-BINANCE_PUBLIC_QUOTE_SUFFIXES = ("USDC", "USDT", "USD", "BUSD", "GBP", "EUR", "BTC", "ETH", "BNB")
+BINANCE_PUBLIC_QUOTE_SUFFIXES = (
+    "FDUSD",
+    "PYUSD",
+    "RLUSD",
+    "TUSD",
+    "BUSD",
+    "USDP",
+    "USDG",
+    "USDS",
+    "USDE",
+    "USDT",
+    "USDC",
+    "EURI",
+    "EURC",
+    "EURT",
+    "AEUR",
+    "USD",
+    "GBP",
+    "EUR",
+    "TRY",
+    "BRL",
+    "JPY",
+    "AUD",
+    "BTC",
+    "ETH",
+    "BNB",
+)
 
 
 def _norm_kraken_asset(raw: str) -> str:
     val = str(raw or "").upper().strip()
-    if len(val) == 4 and val[0] in {"X", "Z"}:
-        val = val[1:]
-    return "BTC" if val == "XBT" else val
+    aliases = {
+        "XXBT": "BTC",
+        "XBT": "BTC",
+        "XETH": "ETH",
+        "XXDG": "DOGE",
+        "XDG": "DOGE",
+        "XXRP": "XRP",
+        "XLTC": "LTC",
+        "XXLM": "XLM",
+        "ZUSD": "USD",
+        "ZEUR": "EUR",
+        "ZGBP": "GBP",
+        "ZJPY": "JPY",
+        "ZCAD": "CAD",
+        "ZAUD": "AUD",
+    }
+    return aliases.get(val, val)
 
 
 def _split_kraken_public_pair(pair: str) -> tuple[str, str]:
+    try:
+        from aureon.data_feeds.asset_pair_taxonomy import split_exchange_pair
+
+        base, quote = split_exchange_pair(pair, venue="kraken")
+        if base and quote:
+            return base, quote
+    except Exception:
+        pass
     raw = str(pair or "").upper().strip()
     for quote in KRAKEN_PUBLIC_QUOTE_SUFFIXES:
         if raw.endswith(quote) and len(raw) > len(quote):
             base = _norm_kraken_asset(raw[: -len(quote)])
             if not base:
                 continue
-            if quote in {"ZUSD", "ZEUR", "ZGBP", "ZJPY", "ZCAD", "ZAUD"}:
-                q_norm = quote[1:]
-            elif quote in {"XXBT", "XBT"}:
-                q_norm = "BTC"
-            elif quote == "XETH":
-                q_norm = "ETH"
-            else:
-                q_norm = quote
+            q_norm = _norm_kraken_asset(quote)
             return base, q_norm
     return "", ""
 
 
 def _split_binance_public_pair(symbol: str) -> tuple[str, str]:
+    try:
+        from aureon.data_feeds.asset_pair_taxonomy import split_exchange_pair
+
+        base, quote = split_exchange_pair(symbol, venue="binance")
+        if base and quote:
+            return base, quote
+    except Exception:
+        pass
     raw = str(symbol or "").upper().strip()
     for quote in BINANCE_PUBLIC_QUOTE_SUFFIXES:
         if raw.endswith(quote) and len(raw) > len(quote):
@@ -794,12 +848,17 @@ class LiveTelemetryCollector:
             pass
 
         try:
+            from aureon.data_feeds.asset_pair_taxonomy import is_active_binance_ticker_row
+
             b_resp = self.http.get("https://data-api.binance.vision/api/v3/ticker/24hr")
             if b_resp.status_code == 200:
                 b_items = b_resp.json()
+                now_ms = now_ts * 1000.0
                 if isinstance(b_items, list):
                     for item in b_items:
                         if not isinstance(item, dict):
+                            continue
+                        if not is_active_binance_ticker_row(item, now_ms=now_ms):
                             continue
                         sym = str(item.get("symbol") or "").upper().strip()
                         last = _finite(item.get("lastPrice"), None)
@@ -808,8 +867,8 @@ class LiveTelemetryCollector:
                         base, quote = _split_binance_public_pair(sym)
                         if not base or not quote:
                             continue
-                        bid = _finite(item.get("bidPrice"), last) or last
-                        ask = _finite(item.get("askPrice"), last) or last
+                        bid = _finite(item.get("bidPrice"), 0.0) or 0.0
+                        ask = _finite(item.get("askPrice"), 0.0) or 0.0
                         if bid <= 0:
                             bid = last
                         if ask <= 0:
@@ -1188,8 +1247,33 @@ class LiveTelemetryCollector:
             | {str(q.get("epic", "")).upper() for q in cap_quotes_list if isinstance(q, dict) and q.get("epic")}
             | {str(p.get("symbol", "")).upper() for p in alp_pos_list if isinstance(p, dict) and p.get("symbol")}
         )
+        merged_for_taxonomy: dict[str, Any] = {}
+        merged_for_taxonomy.update(self._public_market_cache.get("kraken_rows") or {})
+        merged_for_taxonomy.update(self._public_market_cache.get("binance_rows") or {})
+        for q in cap_quotes_list:
+            if isinstance(q, dict) and q.get("epic"):
+                epic = str(q["epic"]).upper().strip()
+                mid = _finite(q.get("mid"), None) or _finite(q.get("bid"), None)
+                if mid and mid > 0:
+                    merged_for_taxonomy[f"capital:{epic}"] = {
+                        "pair": epic,
+                        "base": epic,
+                        "exchange": "capital",
+                        "price": mid,
+                        "bid": _finite(q.get("bid"), mid) or mid,
+                        "ask": _finite(q.get("offer"), mid) or mid,
+                        "change24h": _finite(q.get("change_pct"), 0.0) or 0.0,
+                    }
+        taxonomy_extra: dict[str, Any] = {}
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import summarize_substrate_taxonomy
+
+            taxonomy_extra = summarize_substrate_taxonomy(merged_for_taxonomy)
+        except Exception:
+            taxonomy_extra = {}
+
         global_asset_coverage = {
-            "schema_version": 1,
+            "schema_version": 2,
             "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "total_unified_instruments": krk_pub_count + bin_pub_count + cap_count + alp_count,
             "total_unique_bases": len(all_bases_union),
@@ -1219,6 +1303,7 @@ class LiveTelemetryCollector:
                     "source": "hf_live_telemetry_mirror:alpaca",
                 },
             },
+            **taxonomy_extra,
             "truth_status": "real_observed",
             "generated_values": False,
         }

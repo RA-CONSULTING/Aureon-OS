@@ -427,51 +427,110 @@ ALPACA_SPOT_US_EQUITIES = {
 BINANCE_CRYPTO_BASES = {
     "AAVE",
     "ADA",
+    "APE",
     "APT",
+    "AR",
     "ARB",
     "ATOM",
     "AVAX",
     "BCH",
     "BNB",
+    "BONK",
     "BTC",
+    "CHZ",
+    "CRV",
     "DOGE",
     "DOT",
+    "ENA",
+    "ENS",
     "ETC",
     "ETH",
+    "FET",
     "FIL",
+    "FLOKI",
+    "GALA",
+    "GRT",
+    "HBAR",
+    "ICP",
+    "INJ",
+    "JUP",
+    "LDO",
     "LINK",
     "LTC",
+    "MANA",
     "NEAR",
+    "ONDO",
     "OP",
+    "PAXG",
+    "PENDLE",
     "PEPE",
+    "RENDER",
+    "RUNE",
+    "SAND",
+    "SEI",
     "SHIB",
     "SOL",
     "SUI",
+    "TAO",
+    "TIA",
+    "TON",
     "TRX",
     "UNI",
+    "WIF",
+    "WLD",
     "XRP",
 }
 KRAKEN_SPOT_CRYPTO_BASES = {
     "AAVE",
     "ADA",
     "ALGO",
+    "APE",
+    "AR",
     "ATOM",
     "AVAX",
     "BCH",
+    "BONK",
     "BTC",
+    "CHZ",
+    "CRV",
     "DOGE",
     "DOT",
+    "ENA",
+    "ENS",
     "ETH",
+    "FET",
     "FIL",
+    "FLOKI",
+    "GALA",
+    "GRT",
+    "HBAR",
+    "ICP",
+    "INJ",
+    "JUP",
+    "LDO",
     "LINK",
     "LTC",
+    "MANA",
     "MATIC",
     "NEAR",
+    "ONDO",
+    "PAXG",
+    "PENDLE",
     "PEPE",
+    "RENDER",
+    "RUNE",
+    "SAND",
+    "SEI",
     "SHIB",
     "SOL",
+    "SUI",
+    "TAO",
+    "TIA",
+    "TON",
     "TRX",
     "UNI",
+    "WIF",
+    "WLD",
     "XLM",
     "XRP",
 }
@@ -7075,6 +7134,21 @@ class UnifiedMarketTrader:
         min_profit = KRAKEN_SPOT_FAST_PROFIT_MIN_USD
         required_move_usd = entry_fee + exit_fee + min_profit
         required_move_pct = (required_move_usd / quote_value * 100.0) if quote_value > 0 else 0.0
+        pricing_meta: Dict[str, Any] = {}
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import compute_pair_pricing_structure
+
+            pricing_meta = compute_pair_pricing_structure(
+                "kraken",
+                "spot",
+                symbol,
+                price=float(price or 0.0),
+                quote_usd=quote_value,
+                fee_rate_override=fee_rate,
+                min_profit_usd=min_profit,
+            )
+        except Exception:
+            pricing_meta = {}
         return {
             "schema_version": 1,
             "venue": "kraken",
@@ -7091,7 +7165,81 @@ class UnifiedMarketTrader:
             "required_move_usd": round(required_move_usd, 8),
             "required_move_pct": round(required_move_pct, 8),
             "cost_basis": "entry_fee_plus_exit_fee_plus_min_true_profit",
+            "asset_category": pricing_meta.get("asset_category"),
+            "sub_category": pricing_meta.get("sub_category"),
+            "pair_archetype": pricing_meta.get("pair_archetype"),
+            "fee_schedule_type": pricing_meta.get("fee_schedule_type", "kraken_spot_crypto"),
+            "maker_fee_bps": pricing_meta.get("maker_fee_bps"),
+            "taker_fee_bps": pricing_meta.get("taker_fee_bps"),
+            "live_spread_bps": pricing_meta.get("live_spread_bps"),
+            "slippage_bps": pricing_meta.get("slippage_bps"),
+            "round_trip_cost_bps": pricing_meta.get("round_trip_cost_bps"),
+            "full_break_even_move_pct": pricing_meta.get("break_even_move_pct"),
         }
+
+    def _kraken_margin_cost_profile(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        price: float,
+        leverage: int = 1,
+    ) -> Dict[str, Any]:
+        quote_value = max(0.0, float(quote_usd or 0.0))
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import compute_pair_pricing_structure
+
+            return compute_pair_pricing_structure(
+                "kraken",
+                "margin",
+                symbol,
+                price=float(price or 0.0),
+                quote_usd=quote_value,
+                leverage=max(1, int(leverage or 1)),
+                min_profit_usd=KRAKEN_SPOT_FAST_PROFIT_MIN_USD,
+            )
+        except Exception:
+            return {
+                "schema_version": 1,
+                "venue": "kraken",
+                "market_type": "margin",
+                "symbol": symbol,
+                "side": str(side or "").lower(),
+                "quote_usd": round(quote_value, 6),
+                "leverage": max(1, int(leverage or 1)),
+            }
+
+    def _binance_margin_cost_profile(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        price: float,
+        leverage: int = 1,
+    ) -> Dict[str, Any]:
+        quote_value = max(0.0, float(quote_usd or 0.0))
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import compute_pair_pricing_structure
+
+            return compute_pair_pricing_structure(
+                "binance",
+                "margin",
+                symbol,
+                price=float(price or 0.0),
+                quote_usd=quote_value,
+                leverage=max(1, int(leverage or 1)),
+                min_profit_usd=0.01,
+            )
+        except Exception:
+            return {
+                "schema_version": 1,
+                "venue": "binance",
+                "market_type": "margin",
+                "symbol": symbol,
+                "side": str(side or "").lower(),
+                "quote_usd": round(quote_value, 6),
+                "leverage": max(1, int(leverage or 1)),
+            }
 
     def _provider_order_id(self, result: Dict[str, Any]) -> Optional[str]:
         for key in ("orderId", "order_id", "id", "txid"):
@@ -7744,14 +7892,47 @@ class UnifiedMarketTrader:
             )
             if dynamic_sizing and quote_options:
                 best_available_usd = max(float(option.get("available_usd", 0.0) or 0.0) for option in quote_options)
-                est_fee = float(cost_profile.get("estimated_entry_fee_usd", 0.0) or 0.0)
-                safe_deployable = best_available_usd - KRAKEN_SPOT_COLLATERAL_RESERVE_USD - est_fee - 0.05
-                if safe_deployable >= min_quote_usd:
-                    spot_quote_usd = max(
-                        min_quote_usd,
-                        round(min(spot_quote_usd, max_quote_usd, safe_deployable), 2),
+                try:
+                    from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+                    from aureon.trading.dynamic_margin_sizer import DynamicMarginSizer
+
+                    tax = classify_instrument(price_symbol, venue="kraken")
+                    if tax.get("pair_archetype") == "stable_peg_pair":
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "kraken",
+                            "market_type": "spot",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": "stable_peg_pair_excluded_from_directional_spot",
+                        }
+                    cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "crypto_major")
+                    spot_plan = DynamicMarginSizer().plan_spot(
+                        best_available_usd,
+                        reserve_usd=KRAKEN_SPOT_COLLATERAL_RESERVE_USD,
+                        min_quote_usd=min_quote_usd,
+                        max_quote_usd=max_quote_usd,
+                        price=price,
+                        entry_fee_rate=KRAKEN_SPOT_TAKER_FEE_RATE,
+                        round_trip_cost_pct=float(cost_profile.get("full_break_even_move_pct") or cost_profile.get("required_move_pct") or 0.0),
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        base_target_quote_usd=spot_quote_usd,
                     )
-                    cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
+                    if spot_plan.approved and spot_plan.quote_usd >= min_quote_usd:
+                        spot_quote_usd = spot_plan.quote_usd
+                        cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
+                except Exception:
+                    est_fee = float(cost_profile.get("estimated_entry_fee_usd", 0.0) or 0.0)
+                    safe_deployable = best_available_usd - KRAKEN_SPOT_COLLATERAL_RESERVE_USD - est_fee - 0.05
+                    if safe_deployable >= min_quote_usd:
+                        spot_quote_usd = max(
+                            min_quote_usd,
+                            round(min(spot_quote_usd, max_quote_usd, safe_deployable), 2),
+                        )
+                        cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
             required_usd_with_reserve = spot_quote_usd + cost_profile["estimated_entry_fee_usd"] + KRAKEN_SPOT_COLLATERAL_RESERVE_USD
             quote_cash = sum(float(option.get("available_usd", 0.0) or 0.0) for option in quote_options)
             quote_option = next(
@@ -7884,12 +8065,17 @@ class UnifiedMarketTrader:
             "venue": "alpaca",
             "market_type": "spot",
             "asset_class": "crypto" if is_crypto else "us_equity",
+            "asset_category": "crypto" if is_crypto else "equity",
+            "pair_archetype": "crypto_major_pair" if is_crypto else "equity_pair",
+            "fee_schedule_type": "alpaca_crypto" if is_crypto else "alpaca_us_equity",
             "symbol": symbol,
             "side": str(side or "").lower(),
             "price": round(float(price or 0.0), 8),
             "quote_usd": round(quote_value, 8),
             "taker_fee_rate": round(taker_fee_rate, 6),
+            "taker_fee_bps": round(taker_fee_rate * 10_000.0, 4),
             "spread_slippage_rate": round(spread_slippage_rate, 6),
+            "round_trip_cost_bps": round(((taker_fee_rate * 2.0) + spread_slippage_rate) * 10_000.0, 4),
             "estimated_entry_fee_usd": round(entry_fee, 8),
             "estimated_exit_fee_usd": round(exit_fee, 8),
             "estimated_spread_slippage_usd": round(spread_slippage_usd, 8),
@@ -8016,11 +8202,34 @@ class UnifiedMarketTrader:
                 avail_cash = None
             dynamic_sizing = os.getenv("ALPACA_SPOT_DYNAMIC_SIZING", "1").strip().lower() in {"1", "true", "yes", "on"}
             if dynamic_sizing and avail_cash is not None:
-                safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.05)
                 max_quote_cap = max(quote_usd, _env_float("ALPACA_SPOT_MAX_QUOTE_USD", 12.0))
-                if safe_deployable > quote_usd:
-                    quote_usd = round(min(safe_deployable, max_quote_cap), 2)
-                    cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
+                try:
+                    from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+                    from aureon.trading.dynamic_margin_sizer import DynamicMarginSizer
+
+                    tax = classify_instrument(symbol, venue="alpaca")
+                    cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "equity")
+                    alp_plan = DynamicMarginSizer().plan_spot(
+                        avail_cash,
+                        reserve_usd=cash_reserve_usd,
+                        min_quote_usd=quote_usd,
+                        max_quote_usd=max_quote_cap,
+                        price=price,
+                        entry_fee_rate=float(cost_profile.get("taker_fee_rate", 0.0) or 0.0),
+                        round_trip_cost_pct=float(cost_profile.get("required_move_pct", 0.0) or 0.0),
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "equity_pair"),
+                        min_notional_usd=1.0,
+                        base_target_quote_usd=max_quote_cap,
+                    )
+                    if alp_plan.approved and alp_plan.quote_usd > quote_usd:
+                        quote_usd = alp_plan.quote_usd
+                        cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
+                except Exception:
+                    safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.05)
+                    if safe_deployable > quote_usd:
+                        quote_usd = round(min(safe_deployable, max_quote_cap), 2)
+                        cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
             required_cash = quote_usd + cost_profile["estimated_entry_fee_usd"] + cash_reserve_usd
             if avail_cash is not None and avail_cash < required_cash:
                 return {
@@ -8089,6 +8298,21 @@ class UnifiedMarketTrader:
         min_profit = 0.01
         required_move_usd = round_trip_cost + min_profit
         required_move_pct = (required_move_usd / quote_value * 100.0) if quote_value > 0 else 0.0
+        pricing_meta: Dict[str, Any] = {}
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import compute_pair_pricing_structure
+
+            pricing_meta = compute_pair_pricing_structure(
+                "binance",
+                "spot",
+                symbol,
+                price=float(price or 0.0),
+                quote_usd=quote_value,
+                fee_rate_override=fee_rate,
+                min_profit_usd=min_profit,
+            )
+        except Exception:
+            pricing_meta = {}
         return {
             "schema_version": 1,
             "venue": "binance",
@@ -8106,6 +8330,16 @@ class UnifiedMarketTrader:
             "required_move_usd": round(required_move_usd, 8),
             "required_move_pct": round(required_move_pct, 6),
             "cost_basis": "entry_fee_plus_exit_fee_plus_spread_slippage_plus_min_true_profit",
+            "asset_category": pricing_meta.get("asset_category"),
+            "sub_category": pricing_meta.get("sub_category"),
+            "pair_archetype": pricing_meta.get("pair_archetype"),
+            "fee_schedule_type": pricing_meta.get("fee_schedule_type", "binance_spot"),
+            "maker_fee_bps": pricing_meta.get("maker_fee_bps"),
+            "taker_fee_bps": pricing_meta.get("taker_fee_bps"),
+            "live_spread_bps": pricing_meta.get("live_spread_bps"),
+            "slippage_bps": pricing_meta.get("slippage_bps"),
+            "round_trip_cost_bps": pricing_meta.get("round_trip_cost_bps"),
+            "full_break_even_move_pct": pricing_meta.get("break_even_move_pct"),
         }
 
     @staticmethod
@@ -8211,8 +8445,47 @@ class UnifiedMarketTrader:
                 except Exception:
                     free_quote = 0.0
             quote_to_usd = 1.27 if quote_asset == "GBP" else 1.0
+            avail_quote_usd = free_quote * quote_to_usd
+            bin_dyn = os.getenv("BINANCE_SPOT_DYNAMIC_SIZING", "0").strip().lower() in {"1", "true", "yes", "on"}
+            if bin_dyn and avail_quote_usd > (quote_usd + 2.0):
+                try:
+                    from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+                    from aureon.trading.dynamic_margin_sizer import DynamicMarginSizer
+
+                    tax = classify_instrument(symbol, venue="binance")
+                    if tax.get("pair_archetype") == "stable_peg_pair":
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "binance",
+                            "market_type": "spot",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": "stable_peg_pair_excluded_from_directional_spot",
+                        }
+                    cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "crypto_major")
+                    bin_max_quote = max(quote_usd, _env_float("BINANCE_SPOT_MAX_QUOTE_USD", 12.0))
+                    bin_plan = DynamicMarginSizer().plan_spot(
+                        avail_quote_usd,
+                        reserve_usd=1.0,
+                        min_quote_usd=max(5.0, quote_usd),
+                        max_quote_usd=bin_max_quote,
+                        price=price,
+                        entry_fee_rate=0.0010,
+                        round_trip_cost_pct=float(cost_profile.get("full_break_even_move_pct") or cost_profile.get("required_move_pct") or 0.0),
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        min_notional_usd=5.0,
+                        base_target_quote_usd=bin_max_quote * 0.75,
+                    )
+                    if bin_plan.approved and bin_plan.quote_usd >= quote_usd:
+                        quote_usd = bin_plan.quote_usd
+                        cost_profile = self._binance_spot_cost_profile(side_norm, symbol, quote_usd, price)
+                except Exception:
+                    pass
             required_with_reserve_usd = quote_usd + 1.0
-            if (free_quote * quote_to_usd) < required_with_reserve_usd:
+            if avail_quote_usd < required_with_reserve_usd:
                 earn_assets = list((getattr(self, "_binance_diag", {}) or {}).get("earn_locked_assets") or [])
                 return {
                     "ok": False,
@@ -8310,7 +8583,65 @@ class UnifiedMarketTrader:
         if leverage <= 0:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "kraken", "market_type": "margin", "symbol": symbol, "side": side_norm, "reason": "margin_pair_leverage_unavailable"}
         margin_quote_usd = max(float(quote_usd or 0.0), KRAKEN_MARGIN_QUOTE_USD)
+        cost_profile = self._kraken_margin_cost_profile(side_norm, symbol, margin_quote_usd, price, leverage=leverage)
+        sizing_plan_dict: Dict[str, Any] = {}
         quantity = max(0.0, margin_quote_usd / price)
+        krk_margin_dyn = os.getenv("KRAKEN_MARGIN_DYNAMIC_SIZING", "0").strip().lower() in {"1", "true", "yes", "on"}
+        if krk_margin_dyn and hasattr(client, "get_trade_balance"):
+            try:
+                from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+                from aureon.trading.dynamic_margin_sizer import DynamicMarginSizer, MarginCapitalSnapshot
+
+                tax = classify_instrument(symbol, venue="kraken")
+                cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "crypto_major")
+                tb = client.get_trade_balance()
+                if isinstance(tb, dict) and tb:
+                    snap = MarginCapitalSnapshot.from_trade_balance(tb)
+                    sym_filters = client.get_symbol_filters(symbol) if hasattr(client, "get_symbol_filters") else {}
+                    ordermin = float((sym_filters or {}).get("min_qty", 0.0001) or 0.0001)
+                    costmin = float((sym_filters or {}).get("min_notional", 5.0) or 5.0)
+                    lot_decimals = int((sym_filters or {}).get("lot_decimals", 6) or 6)
+                    plan = DynamicMarginSizer().plan(
+                        snap,
+                        price=price,
+                        ordermin=ordermin,
+                        lot_decimals=lot_decimals,
+                        leverage=leverage,
+                        max_profit_target_usd=max(0.10, KRAKEN_SPOT_FAST_PROFIT_MIN_USD * 5.0),
+                        costmin=costmin,
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        round_trip_cost_pct=float(cost_profile.get("round_trip_cost_pct", 0.0) or 0.0),
+                    )
+                    sizing_plan_dict = {
+                        "approved": plan.approved,
+                        "reason": plan.reason,
+                        "notional": round(plan.notional, 4),
+                        "volume": plan.volume,
+                        "leverage": plan.leverage,
+                        "required_margin": round(plan.required_margin, 4),
+                        "projected_margin_pct": round(plan.projected_margin_pct, 2),
+                        "asset_category": cat_key,
+                    }
+                    if not plan.approved:
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "kraken",
+                            "market_type": "margin",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": f"kraken_margin_dynamic_sizer_held:{plan.reason}",
+                            "cost_profile": cost_profile,
+                            "sizing_plan": sizing_plan_dict,
+                        }
+                    leverage = plan.leverage
+                    margin_quote_usd = plan.notional
+                    quantity = plan.volume
+                    cost_profile = self._kraken_margin_cost_profile(side_norm, symbol, margin_quote_usd, price, leverage=leverage)
+            except Exception:
+                pass
         if quantity <= 0:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "kraken", "market_type": "margin", "symbol": symbol, "side": side_norm, "reason": "quantity_unavailable"}
         try:
@@ -8341,6 +8672,8 @@ class UnifiedMarketTrader:
             "quantity": quantity,
             "leverage": leverage,
             "price": price,
+            "cost_profile": cost_profile,
+            "sizing_plan": sizing_plan_dict,
             "price_evidence": price_receipt,
             "result": result,
         }
@@ -8365,6 +8698,31 @@ class UnifiedMarketTrader:
         if quantity <= 0:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "binance", "market_type": "margin", "symbol": symbol, "reason": "quantity_unavailable"}
         side_norm = str(request["side"])
+        effective_leverage = int(globals().get("BINANCE_MARGIN_LEVERAGE", 3) or 3)
+        cost_profile = self._binance_margin_cost_profile(side_norm, symbol, quote_usd, price, leverage=effective_leverage)
+        bin_margin_dyn = os.getenv("BINANCE_MARGIN_DYNAMIC_SIZING", "0").strip().lower() in {"1", "true", "yes", "on"}
+        if bin_margin_dyn:
+            try:
+                from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+
+                tax = classify_instrument(symbol, venue="binance")
+                if tax.get("pair_archetype") == "stable_peg_pair":
+                    return {
+                        "ok": False,
+                        "submitted": False,
+                        "status": "held",
+                        "venue": "binance",
+                        "market_type": "margin",
+                        "symbol": symbol,
+                        "side": side_norm,
+                        "reason": "stable_peg_pair_excluded_from_directional_margin",
+                    }
+                max_cat_lev = int(tax.get("max_recommended_leverage", effective_leverage) or effective_leverage)
+                effective_leverage = max(1, min(int(effective_leverage), max_cat_lev))
+                cost_profile = self._binance_margin_cost_profile(side_norm, symbol, quote_usd, price, leverage=effective_leverage)
+            except Exception:
+                pass
+        BINANCE_MARGIN_LEVERAGE = effective_leverage
         try:
             result = self._governed_client_for("binance").place_margin_order(
                 symbol=symbol,
@@ -8390,6 +8748,8 @@ class UnifiedMarketTrader:
             "symbol": symbol,
             "side": side_norm,
             "quantity": quantity,
+            "leverage": effective_leverage,
+            "cost_profile": cost_profile,
             "price_evidence": price_receipt,
             "result": result,
         }
@@ -9562,6 +9922,14 @@ class UnifiedMarketTrader:
             confidence = float(symbols_conf.get(normalized, 0.0) or 0.0)
             if confidence <= 0.0:
                 continue
+            try:
+                from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+
+                candidate_taxonomy = classify_instrument(normalized)
+            except Exception:
+                candidate_taxonomy = {}
+            if candidate_taxonomy.get("pair_archetype") == "stable_peg_pair":
+                continue
             capital_symbol = capital_tradables.get(normalized, normalized)
             central_signal = central_symbols.get(normalized, {}) if isinstance(central_symbols, dict) else {}
             side = str(central_signal.get("side") or "").upper() if isinstance(central_signal, dict) else ""
@@ -9714,7 +10082,60 @@ class UnifiedMarketTrader:
                 "gold_priority_candidate": bool(central_signal.get("gold_priority_candidate")) if isinstance(central_signal, dict) else False,
                 "intent_publish_requirement": central_signal.get("intent_publish_requirement", "") if isinstance(central_signal, dict) else "",
                 "intent_publish_reason": central_signal.get("intent_publish_reason", "") if isinstance(central_signal, dict) else "",
+                "taxonomy": candidate_taxonomy,
             }
+            try:
+                from aureon.data_feeds.asset_pair_taxonomy import compute_pair_pricing_structure
+                from aureon.strategies.category_probability_calibrator import calibrate_candidate_probability
+
+                primary_route = next((r for r in execution_routes if isinstance(r, dict) and r.get("ready")), None) or (
+                    execution_routes[0] if execution_routes else {"venue": "kraken", "market_type": "spot", "symbol": normalized}
+                )
+                p_venue = str(primary_route.get("venue") or "kraken")
+                p_mtype = str(primary_route.get("market_type") or "spot")
+                p_sym = str(primary_route.get("symbol") or normalized)
+                pricing_struct = compute_pair_pricing_structure(
+                    p_venue,
+                    p_mtype,
+                    p_sym,
+                    price=float(row.get("reference_price", 0.0) or 0.0),
+                    bid=float(central_signal.get("bid", 0.0) or 0.0) if isinstance(central_signal, dict) else 0.0,
+                    ask=float(central_signal.get("ask", 0.0) or 0.0) if isinstance(central_signal, dict) else 0.0,
+                    quote_usd=max(5.0, float(ORDER_EXECUTOR_QUOTE_USD or 5.0)),
+                    taxonomy=candidate_taxonomy,
+                )
+                corr_ctx: Dict[str, Any] = {}
+                correlator = getattr(self, "_cross_asset_correlator", None)
+                if correlator is not None and hasattr(correlator, "get_leader_context"):
+                    chg_map = {
+                        str(k): float((v or {}).get("change_pct", 0.0) or 0.0)
+                        for k, v in central_symbols.items()
+                        if isinstance(v, dict)
+                    }
+                    corr_ctx = dict(correlator.get_leader_context(normalized, chg_map))
+                cal_prob = calibrate_candidate_probability(
+                    symbol=p_sym,
+                    venue=p_venue,
+                    market_type=p_mtype,
+                    side=route_side,
+                    raw_confidence=float(row["confidence"]),
+                    change_pct=float(row.get("change_pct", 0.0) or 0.0),
+                    volume_24h_usd=float(row.get("volume_24h", 0.0) or 0.0),
+                    bid=float(central_signal.get("bid", 0.0) or 0.0) if isinstance(central_signal, dict) else 0.0,
+                    ask=float(central_signal.get("ask", 0.0) or 0.0) if isinstance(central_signal, dict) else 0.0,
+                    price=float(row.get("reference_price", 0.0) or 0.0),
+                    quote_usd=max(5.0, float(ORDER_EXECUTOR_QUOTE_USD or 5.0)),
+                    taxonomy=candidate_taxonomy,
+                    pricing_structure=pricing_struct,
+                    correlation_context=corr_ctx,
+                )
+                row["pricing_structure"] = pricing_struct
+                row["correlation_context"] = corr_ctx
+                row["calibrated_probability"] = float(cal_prob.get("calibrated_probability", row["confidence"]))
+                row["net_profit_probability"] = float(cal_prob.get("net_profit_probability", row["confidence"]))
+                row["calibrated_probability_profile"] = cal_prob
+            except Exception:
+                pass
             candidate_id, lifecycle_id = self._candidate_lifecycle_identity(row)
             row["candidate_id"] = candidate_id
             row["lifecycle_id"] = lifecycle_id
@@ -11258,6 +11679,13 @@ class UnifiedMarketTrader:
             + (0.05 * eta_score)
             + (0.02 * route_score)
         )
+        cal_prob_val = item.get("net_profit_probability", item.get("calibrated_probability"))
+        if cal_prob_val is not None:
+            try:
+                cal_prob_f = self._clamp01(float(cal_prob_val))
+                score = self._clamp01((score * 0.90) + (cal_prob_f * 0.10))
+            except Exception:
+                pass
         return {
             "profit_velocity_score": round(score, 6),
             "fast_money_score": round(fast_money_score, 6),

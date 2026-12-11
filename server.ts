@@ -862,12 +862,22 @@ async function createApp() {
     };
 
     const runtimeDir = process.env.AUREON_RUNTIME_DIR || path.join(ROOT_DIR, 'runtime');
-    const [metacogState, heartbeatState, liveMirror, localRuntime, globalCoverageState] = await Promise.all([
+    const [
+      metacogState,
+      heartbeatState,
+      liveMirror,
+      localRuntime,
+      globalCoverageState,
+      taxonomyPricingState,
+      categoryCorrelationState,
+    ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
       readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'unified_runtime_status.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'global_asset_coverage.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_asset_taxonomy_and_pricing.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_category_correlation_matrix.json')),
     ]);
 
     const snap = organism.getSnapshot();
@@ -945,6 +955,10 @@ async function createApp() {
       war_band: heartbeatState?.war_band ?? null,
       veto: heartbeatState?.veto ?? null,
       global_asset_coverage: globalCoverageState ?? liveMirror?.global_asset_coverage ?? null,
+      asset_taxonomy_and_pricing:
+        taxonomyPricingState ?? metacogState?.asset_taxonomy_and_pricing ?? null,
+      category_correlation_matrix:
+        categoryCorrelationState ?? metacogState?.category_correlation_matrix ?? null,
       planetary_substrate: liveMirror?.planetary_substrate ?? heartbeatState?.substrate ?? null,
     });
   });

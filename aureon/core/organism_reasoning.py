@@ -258,10 +258,90 @@ class AureonOrganismReasoner:
         }
 
 
+def build_market_taxonomy_reasoning_sources(root: Any = None) -> dict[str, str]:
+    """Read persisted asset taxonomy, correlation, probability, and pricing snapshots as bounded citation sources."""
+    from pathlib import Path
+
+    base = Path(root) if root is not None else Path(__file__).resolve().parents[2]
+    state_dir = base / "state"
+
+    def _load(name: str) -> dict[str, Any]:
+        path = state_dir / name
+        try:
+            if path.is_file():
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    return raw
+        except Exception:
+            pass
+        return {}
+
+    coverage = _load("global_asset_coverage.json")
+    tax_pricing = _load("aureon_asset_taxonomy_and_pricing.json")
+    corr = _load("aureon_category_correlation_matrix.json")
+
+    tax_sum = tax_pricing.get("taxonomy_summary") if isinstance(tax_pricing.get("taxonomy_summary"), dict) else coverage
+    per_cat = tax_sum.get("per_category") if isinstance(tax_sum.get("per_category"), dict) else {}
+    peg_health = tax_sum.get("stablecoin_peg_health") if isinstance(tax_sum.get("stablecoin_peg_health"), dict) else {}
+    pricing_sum = (
+        tax_pricing.get("pricing_structure_summary")
+        if isinstance(tax_pricing.get("pricing_structure_summary"), dict)
+        else coverage.get("pricing_structure_summary")
+        if isinstance(coverage.get("pricing_structure_summary"), dict)
+        else {}
+    )
+    prob_mat = (
+        tax_pricing.get("calibrated_probability_matrix")
+        if isinstance(tax_pricing.get("calibrated_probability_matrix"), dict)
+        else {}
+    )
+
+    sources: dict[str, str] = {}
+    if per_cat or coverage:
+        sources["TAXONOMY"] = (
+            f"instruments={coverage.get('total_unified_instruments', 0)} "
+            f"directional={tax_sum.get('directional_tradable_count', 0)} "
+            f"stable_peg_excluded={tax_sum.get('stable_peg_pair_count', 0)} "
+            f"categories={json.dumps(per_cat, sort_keys=True, separators=(',', ':'))} "
+            f"peg_status={peg_health.get('status', 'UNKNOWN')}(max_dev_bps={peg_health.get('max_peg_deviation_bps', 0)})"
+        )
+    if corr:
+        sources["CORRELATION"] = (
+            f"regime={corr.get('correlation_regime', 'UNKNOWN')} "
+            f"macro={corr.get('macro_regime', 'NEUTRAL')} "
+            f"meme_beta_vs_btc={corr.get('memecoin_beta_vs_btc', 'n/a')} "
+            f"meme_froth={bool(corr.get('memecoin_froth_alert', False))} "
+            f"gold_paxg_parity_bps={corr.get('gold_tokenized_parity_bps', 'n/a')} "
+            f"moves={json.dumps(corr.get('category_moves', {}), sort_keys=True, separators=(',', ':'))}"
+        )
+    if prob_mat:
+        sources["PROBABILITY"] = (
+            f"evaluated={prob_mat.get('evaluated_directional_pairs', 0)} "
+            f"actionable={prob_mat.get('actionable_pairs', 0)} "
+            f"blocked_stable_pegs={prob_mat.get('blocked_stable_peg_pairs', 0)} "
+            f"per_category={json.dumps(prob_mat.get('per_category_calibration', {}), sort_keys=True, separators=(',', ':'))}"
+        )
+    if pricing_sum:
+        compact_pricing = {
+            k: {
+                "rt_bps": (v or {}).get("round_trip_cost_bps"),
+                "be_pct": (v or {}).get("break_even_move_pct"),
+            }
+            for k, v in pricing_sum.items()
+            if isinstance(v, dict)
+        }
+        sources["PRICING"] = (
+            "venue_spot_margin_hurdles="
+            + json.dumps(compact_pricing, sort_keys=True, separators=(",", ":"))
+        )
+    return sources
+
+
 __all__ = [
     "AureonOrganismReasoner",
     "DECISION_KEYS",
     "VALID_ACTIONS",
     "VALID_VERDICTS",
+    "build_market_taxonomy_reasoning_sources",
     "validate_decision",
 ]

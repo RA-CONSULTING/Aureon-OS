@@ -53,6 +53,8 @@ WHALE_INTEL_PATH = STATE_DIR / "live_whale_orderbook_intel.json"
 WORLD_NEWS_STATE_PATH = STATE_DIR / "world_news_signal.json"
 METACOGNITION_STATE_PATH = STATE_DIR / "aureon_metacognition_state.json"
 WORLD_VIEW_HEARTBEAT_PATH = STATE_DIR / "world_view_daemon_heartbeat.json"
+ASSET_TAXONOMY_PRICING_PATH = STATE_DIR / "aureon_asset_taxonomy_and_pricing.json"
+CATEGORY_CORRELATION_PATH = STATE_DIR / "aureon_category_correlation_matrix.json"
 GLOBAL_MACRO_ROOT_PATH = REPO_ROOT / "global_financial_state.json"
 GLOBAL_MACRO_STATE_PATH = STATE_DIR / "global_financial_state.json"
 
@@ -802,9 +804,72 @@ def refresh_whale_orderbook_sonar() -> dict[str, Any]:
 _QUEEN_METACOG_SINGLETON: Any = None
 
 
+def refresh_taxonomy_correlation_and_probability(
+    prices: dict[str, float],
+    changes: dict[str, float],
+) -> dict[str, Any]:
+    """Synthesize asset taxonomy, cross-category correlation matrix, calibrated probabilities, and venue pricing hurdles (zero HTTP)."""
+    now_iso = _utc_iso()
+    unified_data = _read_json(REPO_ROOT / "ws_cache" / "unified_prices.json")
+    ticker_cache = unified_data.get("ticker_cache") if isinstance(unified_data.get("ticker_cache"), dict) else {}
+
+    taxonomy_summary: dict[str, Any] = {}
+    corr_snapshot: dict[str, Any] = {}
+    prob_matrix: dict[str, Any] = {}
+
+    try:
+        from aureon.data_feeds.asset_pair_taxonomy import summarize_substrate_taxonomy
+
+        taxonomy_summary = summarize_substrate_taxonomy(ticker_cache)
+    except Exception as exc:
+        taxonomy_summary = {"error": str(exc)}
+
+    try:
+        from aureon.analytics.cross_asset_correlator import CrossAssetCorrelator
+
+        correlator = CrossAssetCorrelator()
+        corr_snapshot = correlator.build_correlation_matrix_snapshot(changes, prices)
+        peg_health = taxonomy_summary.get("stablecoin_peg_health") if isinstance(taxonomy_summary, dict) else {}
+        if isinstance(peg_health, dict):
+            corr_snapshot["stablecoin_peg_health"] = peg_health
+            corr_snapshot["depeg_stress"] = bool(peg_health.get("depeg_stress", False))
+        _write_json_atomic(CATEGORY_CORRELATION_PATH, corr_snapshot)
+    except Exception as exc:
+        corr_snapshot = {"error": str(exc), "correlation_regime": "UNKNOWN"}
+
+    try:
+        from aureon.strategies.category_probability_calibrator import build_calibrated_probability_matrix
+
+        prob_matrix = build_calibrated_probability_matrix(
+            ticker_cache,
+            correlation_snapshot=corr_snapshot,
+            top_n=24,
+        )
+    except Exception as exc:
+        prob_matrix = {"error": str(exc), "evaluated_directional_pairs": 0, "actionable_pairs": 0}
+
+    bundle = {
+        "schema_version": 1,
+        "generated_at": now_iso,
+        "truth_status": "real_derived" if ticker_cache else "no_data",
+        "generated_values": False,
+        "taxonomy_summary": taxonomy_summary,
+        "pricing_structure_summary": taxonomy_summary.get("pricing_structure_summary", {}),
+        "calibrated_probability_matrix": prob_matrix,
+    }
+    _write_json_atomic(ASSET_TAXONOMY_PRICING_PATH, bundle)
+
+    return {
+        "taxonomy_summary": taxonomy_summary,
+        "correlation_matrix": corr_snapshot,
+        "calibrated_probability_matrix": prob_matrix,
+    }
+
+
 def refresh_seer_lyra_and_metacognition(
     prices: dict[str, float],
     changes: dict[str, float],
+    taxonomy_corr_bundle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run Seer (9 Oracles), Lyra (6 Chambers), Quadrumvirate + 4-Wave Collapse, and 5-W Meta-Cognition."""
     global _QUEEN_METACOG_SINGLETON
@@ -844,6 +909,27 @@ def refresh_seer_lyra_and_metacognition(
     }
     if macro_snap.get("crypto_fear_greed") is not None:
         mkt_ctx["fear_greed_index"] = macro_snap["crypto_fear_greed"]
+    tc_bundle = taxonomy_corr_bundle if isinstance(taxonomy_corr_bundle, dict) else {}
+    tax_sum = tc_bundle.get("taxonomy_summary") if isinstance(tc_bundle.get("taxonomy_summary"), dict) else {}
+    corr_mat = tc_bundle.get("correlation_matrix") if isinstance(tc_bundle.get("correlation_matrix"), dict) else {}
+    prob_mat = tc_bundle.get("calibrated_probability_matrix") if isinstance(tc_bundle.get("calibrated_probability_matrix"), dict) else {}
+    if tax_sum:
+        mkt_ctx["asset_taxonomy"] = {
+            "per_category": tax_sum.get("per_category", {}),
+            "directional_tradable_count": tax_sum.get("directional_tradable_count", 0),
+            "stable_peg_pair_count": tax_sum.get("stable_peg_pair_count", 0),
+            "stablecoin_peg_health": tax_sum.get("stablecoin_peg_health", {}),
+        }
+    if corr_mat:
+        mkt_ctx["correlation_regime"] = corr_mat.get("correlation_regime", "UNKNOWN")
+        mkt_ctx["category_moves"] = corr_mat.get("category_moves", {})
+        mkt_ctx["memecoin_froth_alert"] = bool(corr_mat.get("memecoin_froth_alert", False))
+    if prob_mat:
+        mkt_ctx["calibrated_probability_summary"] = {
+            "evaluated_directional_pairs": prob_mat.get("evaluated_directional_pairs", 0),
+            "actionable_pairs": prob_mat.get("actionable_pairs", 0),
+            "blocked_stable_peg_pairs": prob_mat.get("blocked_stable_peg_pairs", 0),
+        }
 
     # 1. Lyra (6 Resonance Chambers) first so Seer's Sentiment Oracle sees fresh Lyra resonance
     lyra_summary: dict[str, Any] = {}
@@ -1059,6 +1145,13 @@ def refresh_seer_lyra_and_metacognition(
             "emotional_cognitive_arch": float(emotional_summary.get("emotional_coherence", 0.5) or 0.5),
             "big_wheel_goal_nexus": float(big_wheel_summary.get("wheel_goal_coherence", 0.5) or 0.5),
             "wiki_deep_research": float(wiki_research_summary.get("research_coherence", 0.5) or 0.5),
+            "taxonomy_clarity": round(min(1.0, float(tax_sum.get("directional_tradable_count", 0) or 0) / 500.0), 4) if tax_sum else 0.5,
+            "correlation_coherence": 0.45 if bool(corr_mat.get("memecoin_froth_alert")) else 0.82 if corr_mat.get("correlation_regime") else 0.5,
+            "probability_calibration": round(
+                min(1.0, float(prob_mat.get("actionable_pairs", 0) or 0) / max(1.0, float(prob_mat.get("evaluated_directional_pairs", 1) or 1))),
+                4,
+            ) if prob_mat else 0.5,
+            "pricing_hurdle_awareness": 0.90 if tax_sum.get("pricing_structure_summary") else 0.5,
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1078,6 +1171,7 @@ def refresh_seer_lyra_and_metacognition(
                     f"TemporalNow={temporal_eta_summary.get('session_band')}({top_tn.get('symbol', 'NONE')}:eta={top_tn.get('eta_minutes', 'n/a')}m)",
                     f"EmotionEthos={emotional_summary.get('dominant_emotion')}:{emotional_summary.get('emotional_death_status')}(bold={emotional_summary.get('boldness_sizing_multiplier')}x,sky={emotional_summary.get('sky_sources_mapped')})",
                     f"BigWheel={big_wheel_summary.get('autonomy_hub_symbol')}:{big_wheel_summary.get('autonomy_hub_direction')}(HQ={big_wheel_summary.get('grand_wheel_hq')},wiki={wiki_research_summary.get('total_concepts_mastered')})",
+                    f"TaxonomyCorrProb={corr_mat.get('correlation_regime', 'UNKNOWN')}(dir={tax_sum.get('directional_tradable_count', 0)},peg_excl={tax_sum.get('stable_peg_pair_count', 0)},cal_act={prob_mat.get('actionable_pairs', 0)})",
                 ],
             }
         )
@@ -1159,6 +1253,28 @@ def refresh_seer_lyra_and_metacognition(
         "emotional_cognitive_architecture": emotional_summary,
         "big_wheel_goal_nexus": big_wheel_summary,
         "deep_reasoning_wiki_research": wiki_research_summary,
+        "asset_taxonomy_and_pricing": {
+            "per_category": tax_sum.get("per_category", {}),
+            "per_sub_category": tax_sum.get("per_sub_category", {}),
+            "directional_tradable_count": tax_sum.get("directional_tradable_count", 0),
+            "stable_peg_pair_count": tax_sum.get("stable_peg_pair_count", 0),
+            "stablecoin_peg_health": tax_sum.get("stablecoin_peg_health", {}),
+            "pricing_structure_summary": tax_sum.get("pricing_structure_summary", {}),
+        },
+        "category_correlation_matrix": {
+            "macro_regime": corr_mat.get("macro_regime"),
+            "correlation_regime": corr_mat.get("correlation_regime"),
+            "category_moves": corr_mat.get("category_moves", {}),
+            "memecoin_beta_vs_btc": corr_mat.get("memecoin_beta_vs_btc"),
+            "memecoin_froth_alert": corr_mat.get("memecoin_froth_alert", False),
+            "gold_tokenized_parity_bps": corr_mat.get("gold_tokenized_parity_bps"),
+        },
+        "calibrated_probability_matrix": {
+            "evaluated_directional_pairs": prob_mat.get("evaluated_directional_pairs", 0),
+            "blocked_stable_peg_pairs": prob_mat.get("blocked_stable_peg_pairs", 0),
+            "actionable_pairs": prob_mat.get("actionable_pairs", 0),
+            "per_category_calibration": prob_mat.get("per_category_calibration", {}),
+        },
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
         "hnc_substrate": {
@@ -1209,7 +1325,8 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         planetary_hub = sync_planetary_market_substrate()
     except Exception:
         pass
-    cognition = refresh_seer_lyra_and_metacognition(prices, changes)
+    taxonomy_corr_bundle = refresh_taxonomy_correlation_and_probability(prices, changes)
+    cognition = refresh_seer_lyra_and_metacognition(prices, changes, taxonomy_corr_bundle=taxonomy_corr_bundle)
 
     heartbeat = {
         "schema_version": 1,
@@ -1225,6 +1342,12 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             "unified_instrument_count": planetary_hub.get("unified_instrument_count", 0),
             "global_asset_coverage": planetary_hub.get("global_asset_coverage"),
             "macro_rotation_regime": planetary_hub.get("macro_rotation_regime"),
+        },
+        "taxonomy_and_correlation": {
+            "correlation_regime": (taxonomy_corr_bundle.get("correlation_matrix") or {}).get("correlation_regime"),
+            "directional_tradable_count": (taxonomy_corr_bundle.get("taxonomy_summary") or {}).get("directional_tradable_count", 0),
+            "stable_peg_pair_count": (taxonomy_corr_bundle.get("taxonomy_summary") or {}).get("stable_peg_pair_count", 0),
+            "calibrated_actionable_pairs": (taxonomy_corr_bundle.get("calibrated_probability_matrix") or {}).get("actionable_pairs", 0),
         },
         "macro_news": macro_news,
         "war_band": war_band,

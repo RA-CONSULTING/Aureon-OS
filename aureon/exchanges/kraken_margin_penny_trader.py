@@ -5560,10 +5560,22 @@ class KrakenMarginArmyTrader:
         split_slot: bool = False,
         snapshot=None,
     ):
-        """Plan a position from the latest Kraken free margin and pair limits."""
+        """Plan a position from the latest Kraken free margin, asset category, and pair limits."""
         if getattr(self, "dynamic_sizer", None) is None or PositionSizePlan is None:
             return None
         snapshot = snapshot or self._get_margin_capital()
+        asset_category = None
+        pair_archetype = None
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+
+            tax = classify_instrument(pair_info.pair, venue="kraken")
+            pair_archetype = tax.get("pair_archetype")
+            cat = str(tax.get("asset_category") or "")
+            sub = str(tax.get("sub_category") or cat)
+            asset_category = sub if cat == "crypto" else cat
+        except Exception:
+            pass
         return self.dynamic_sizer.plan(
             snapshot,
             price=pair_info.last_price,
@@ -5573,6 +5585,8 @@ class KrakenMarginArmyTrader:
             leverage=leverage,
             max_profit_target_usd=PROFIT_TARGET_USD,
             split_slot=split_slot,
+            asset_category=asset_category,
+            pair_archetype=pair_archetype,
         )
 
     def _usd_value_for_asset_balance(self, asset: str, amount: float) -> float:

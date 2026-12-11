@@ -593,8 +593,13 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
 
 
 def _binance_quote_priority(binance_uk_mode: bool) -> List[str]:
-    # Keep consistent with micro_profit_labyrinth.py logic
-    return ['USDC', 'USDT', 'USD', 'BUSD'] if binance_uk_mode else ['USDT', 'USD', 'BUSD', 'USDC']
+    # Longest-first splitting happens separately; this list ranks preferred quote for prices[base]
+    if binance_uk_mode:
+        return ['USDC', 'USDT', 'USD', 'FDUSD', 'GBP', 'EUR', 'TUSD', 'BUSD', 'EURI']
+    return ['USDT', 'USDC', 'USD', 'FDUSD', 'GBP', 'EUR', 'TUSD', 'BUSD', 'EURI']
+
+
+_BINANCE_ALLOWED_QUOTES = frozenset({'USDC', 'USDT', 'USD', 'FDUSD', 'GBP', 'EUR', 'TUSD', 'BUSD', 'EURI'})
 
 
 def _extract_prices_and_tickers(
@@ -603,15 +608,26 @@ def _extract_prices_and_tickers(
     binance_uk_mode: bool,
     source_name: str = "binance_ws",
 ) -> tuple[Dict[str, float], Dict[str, Dict[str, Any]]]:
+    from aureon.data_feeds.asset_pair_taxonomy import (
+        classify_instrument,
+        is_active_binance_ticker_row,
+        split_exchange_pair,
+    )
+
     prices: Dict[str, float] = {}
+    price_ranks: Dict[str, int] = {}
     ticker_cache: Dict[str, Dict[str, Any]] = {}
 
     quote_priority = _binance_quote_priority(binance_uk_mode)
+    rank_lookup = {q: idx for idx, q in enumerate(quote_priority)}
     generated_at = time.time()
+    now_ms = generated_at * 1000.0
 
     # Binance !ticker@arr payload fields (common):
-    # s=symbol, c=last price, P=priceChangePercent, v=volume
+    # s=symbol, c=last price, P=priceChangePercent, v=volume, b=bestBid, a=bestAsk, C=closeTime
     for t in tickers:
+        if not is_active_binance_ticker_row(t, now_ms=now_ms):
+            continue
         symbol = str(t.get('s') or t.get('symbol') or '').upper()
         if not symbol:
             continue
@@ -633,22 +649,26 @@ def _extract_prices_and_tickers(
         except Exception:
             volume = 0.0
 
-        matched_quote: Optional[str] = None
-        base: Optional[str] = None
-        for quote in quote_priority:
-            if symbol.endswith(quote):
-                matched_quote = quote
-                base = symbol[: -len(quote)]
-                break
+        try:
+            bid = float(t.get('b') or t.get('bidPrice') or 0)
+        except Exception:
+            bid = 0.0
+        try:
+            ask = float(t.get('a') or t.get('askPrice') or 0)
+        except Exception:
+            ask = 0.0
 
-        if not matched_quote or not base:
+        base, matched_quote = split_exchange_pair(symbol, venue="binance")
+        if not matched_quote or not base or matched_quote not in _BINANCE_ALLOWED_QUOTES:
             continue
 
-        # Prefer first-seen base per run (quote_priority orders it)
-        if base not in prices:
+        tax = classify_instrument(symbol, base=base, quote=matched_quote, venue="binance")
+        q_rank = rank_lookup.get(matched_quote, 99)
+        if base not in prices or q_rank < price_ranks.get(base, 999):
             prices[base] = price
+            price_ranks[base] = q_rank
 
-        entry = {
+        entry: Dict[str, Any] = {
             'price': price,
             'change24h': change,
             'volume': volume,
@@ -658,7 +678,15 @@ def _extract_prices_and_tickers(
             'source': source_name,
             'timestamp': generated_at,
             'pair': symbol,
+            'asset_category': tax['asset_category'],
+            'sub_category': tax['sub_category'],
+            'pair_archetype': tax['pair_archetype'],
+            'directional_tradable': bool(tax['directional_tradable']),
         }
+        if bid > 0:
+            entry['bid'] = bid
+        if ask > 0:
+            entry['ask'] = ask
         ticker_cache[symbol] = entry
         ticker_cache[f"binance:{symbol}"] = entry
 
@@ -734,13 +762,17 @@ def _fetch_kraken_public_tickers_rest(pairs: List[str]) -> Dict[str, Any]:
 
 
 def _extract_kraken_prices_and_tickers(result: Dict[str, Any]) -> tuple[Dict[str, float], Dict[str, Dict[str, Any]]]:
+    from aureon.data_feeds.asset_pair_taxonomy import classify_instrument, split_exchange_pair
+
     prices: Dict[str, float] = {}
     ticker_cache: Dict[str, Dict[str, Any]] = {}
     generated_at = time.time()
     for pair, item in result.items():
         if not isinstance(item, dict):
             continue
-        base, quote = _split_kraken_pair(str(pair))
+        base, quote = split_exchange_pair(str(pair), venue="kraken")
+        if not base or not quote:
+            base, quote = _split_kraken_pair(str(pair))
         if not base or not quote:
             continue
         try:
@@ -756,6 +788,7 @@ def _extract_kraken_prices_and_tickers(result: Dict[str, Any]) -> tuple[Dict[str
         change = ((price - open_price) / open_price * 100.0) if open_price > 0 else 0.0
         volume = base_volume * price
         symbol = f"{base}{quote}"
+        tax = classify_instrument(str(pair), base=base, quote=quote, venue="kraken")
         if quote in {"USD", "USDT", "USDC"} and base not in prices:
             prices[base] = price
         entry = {
@@ -770,6 +803,10 @@ def _extract_kraken_prices_and_tickers(result: Dict[str, Any]) -> tuple[Dict[str
             "source": "kraken_public_rest",
             "timestamp": generated_at,
             "pair": str(pair),
+            "asset_category": tax["asset_category"],
+            "sub_category": tax["sub_category"],
+            "pair_archetype": tax["pair_archetype"],
+            "directional_tradable": bool(tax["directional_tradable"]),
         }
         ticker_cache[symbol] = entry
         ticker_cache[f"kraken:{symbol}"] = entry

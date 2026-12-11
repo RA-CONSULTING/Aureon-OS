@@ -208,6 +208,15 @@ class UnifiedMarginDecisionBrain:
         urgency = _clamp(eta_conf * 0.45 + route_conf * 0.35 + live_match * 0.20)
 
         vetoes: list[str] = []
+        taxonomy_meta: Dict[str, Any] = {}
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+
+            taxonomy_meta = classify_instrument(pair, venue="kraken")
+            if taxonomy_meta.get("pair_archetype") == "stable_peg_pair":
+                vetoes.append("stable_peg_non_directional")
+        except Exception:
+            taxonomy_meta = {}
         if not eta_valid:
             vetoes.append("eta_unbounded")
         elif eta_minutes > self.config.hard_eta_minutes:
@@ -273,6 +282,9 @@ class UnifiedMarginDecisionBrain:
                 "spread_risk": round(spread_risk, 6),
                 "time_risk": round(time_risk, 6),
                 "cost_risk": round(cost_risk, 6),
+                "asset_category": taxonomy_meta.get("asset_category"),
+                "sub_category": taxonomy_meta.get("sub_category"),
+                "pair_archetype": taxonomy_meta.get("pair_archetype"),
             },
         )
 

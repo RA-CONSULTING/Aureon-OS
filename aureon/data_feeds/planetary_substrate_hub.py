@@ -26,6 +26,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from aureon.data_feeds.asset_pair_taxonomy import (
+    classify_asset,
+    classify_instrument,
+    split_exchange_pair,
+    summarize_substrate_taxonomy,
+)
 from aureon.data_feeds.shared_market_feed import VENUES, read_snapshot, write_venue
 
 logger = logging.getLogger(__name__)
@@ -100,49 +106,17 @@ def _write_json_atomic(path: Path, payload: dict[str, Any], *, compact: bool = F
 
 
 def classify_asset_class(symbol: str, venue: str = "") -> str:
-    sym = str(symbol or "").upper().replace("/", "").replace("-", "")
-    if sym in INDEX_SYMBOLS:
-        return "global_indices"
-    if sym in COMMODITY_SYMBOLS:
-        return "commodities_energy_metals"
-    if sym in FOREX_SYMBOLS:
-        return "global_forex"
-    if sym in EQUITY_SYMBOLS:
-        return "us_equities_etfs"
-    for base in CORE_CRYPTO_BASES:
-        if sym == base or sym in {f"{base}USD", f"{base}USDT", f"{base}USDC", f"{base}GBP", f"X{base}ZUSD"}:
-            return "digital_assets_crypto"
-    if venue in {"binance", "kraken"}:
-        return "digital_assets_crypto"
-    if venue == "alpaca" and sym.isalpha() and len(sym) <= 5:
-        return "us_equities_etfs"
-    return "digital_assets_crypto"
+    return str(classify_asset(symbol, venue=venue).get("legacy_asset_class") or "digital_assets_crypto")
 
 
-def _normalize_base_symbol(raw_symbol: str, raw_base: str = "") -> str:
+def _normalize_base_symbol(raw_symbol: str, raw_base: str = "", venue: str = "") -> str:
     base = str(raw_base or "").upper().strip()
-    if base in {"XBT", "XXBT"}:
-        return "BTC"
-    if base in {"XDG"}:
-        return "DOGE"
     if base:
-        return base
-    sym = str(raw_symbol or "").upper().strip().split(":")[-1].replace("/", "")
-    if sym in INDEX_SYMBOLS or sym in COMMODITY_SYMBOLS or sym in FOREX_SYMBOLS or sym in EQUITY_SYMBOLS:
-        return sym
-    for suffix in ("USDT", "USDC", "ZUSD", "USD", "GBP", "EUR"):
-        if sym.endswith(suffix) and len(sym) > len(suffix):
-            cand = sym[: -len(suffix)]
-            if cand in {"XBT", "XXBT"}:
-                return "BTC"
-            if cand in {"XETH"}:
-                return "ETH"
-            if cand in {"XXRP"}:
-                return "XRP"
-            if cand in {"XDG"}:
-                return "DOGE"
-            return cand
-    return sym
+        from aureon.data_feeds.asset_pair_taxonomy import normalize_asset_code
+
+        return normalize_asset_code(base, venue=venue)
+    parsed_base, _parsed_quote = split_exchange_pair(str(raw_symbol or ""), venue=venue)
+    return parsed_base or str(raw_symbol or "").upper().strip()
 
 
 def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, Any]:
@@ -188,7 +162,10 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
             continue
 
         pair = str(row.get("pair") or str(cache_key).split(":")[-1]).upper().strip()
-        base = _normalize_base_symbol(pair, str(row.get("base") or ""))
+        raw_quote = str(row.get("quote") or "").upper().strip()
+        parsed_base, parsed_quote = split_exchange_pair(pair, venue=venue)
+        base = _normalize_base_symbol(pair, str(row.get("base") or parsed_base), venue=venue)
+        quote_ccy = raw_quote or parsed_quote or "USD"
         if not base:
             continue
 
@@ -196,13 +173,20 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         ask = _finite_float(row.get("ask"), positive=True) or (price * 1.0002)
         if ask < bid:
             ask = bid
+        mid = (bid + ask) / 2.0 if (bid > 0 and ask > 0) else price
+        spread_bps = round(((ask - bid) / mid) * 10_000.0, 2) if mid > 0 else 0.0
         chg = _finite_float(row.get("change24h", row.get("change_24h", row.get("change_pct"))))
         if chg is None:
             chg = 0.0
         vol = _finite_float(row.get("volume", row.get("volume_24h")))
         if vol is None or vol <= 0.0:
             vol = price * 100.0
-        asset_cls = classify_asset_class(base, venue)
+        tax = classify_instrument(pair, base=base, quote=quote_ccy, venue=venue)
+        asset_cls = str(tax["legacy_asset_class"])
+        asset_category = str(tax["asset_category"])
+        sub_category = str(tax["sub_category"])
+        pair_archetype = str(tax["pair_archetype"])
+        directional_tradable = bool(tax["directional_tradable"])
 
         # Populate full global unified_prices.json BEFORE compact shared_market_feed filters
         u_key = f"{venue}:{pair}"
@@ -211,16 +195,22 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         ):
             u_entry = {
                 "base": base,
+                "quote": quote_ccy,
                 "pair": pair,
                 "price": price,
                 "bid": bid,
                 "ask": ask,
+                "spread_bps": spread_bps,
                 "change24h": chg,
                 "volume": vol,
                 "exchange": venue,
                 "source": f"planetary_hub:{venue}",
                 "timestamp": ts,
                 "asset_class": asset_cls,
+                "asset_category": asset_category,
+                "sub_category": sub_category,
+                "pair_archetype": pair_archetype,
+                "directional_tradable": directional_tradable,
             }
             unified_ticker_cache[u_key] = u_entry
             unified_pair_count += 1
@@ -229,7 +219,9 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         venue_timestamps[venue] = max(venue_timestamps.get(venue, 0.0), ts)
         venue_sources[venue] = f"ws_market_data_feeder:{row.get('source') or venue}"
 
-        # Keep shared_market_feed compact & high-signal (top planetary & liquid pairs)
+        # Keep shared_market_feed compact & high-signal (top planetary & liquid directional pairs)
+        if pair_archetype == "stable_peg_pair":
+            continue
         is_priority = (
             venue in {"kraken", "alpaca", "capital"}
             or base in CORE_CRYPTO_BASES
@@ -250,15 +242,21 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
 
         quote_entry = {
             "base": base,
+            "quote": quote_ccy,
             "pair": pair,
             "price": price,
             "price_basis": "stream_cache",
             "bid": bid,
             "ask": ask,
+            "spread_bps": spread_bps,
             "change_24h_pct": chg,
             "volume_24h_quote": vol,
             "provider_ts": ts,
             "asset_class": asset_cls,
+            "asset_category": asset_category,
+            "sub_category": sub_category,
+            "pair_archetype": pair_archetype,
+            "directional_tradable": directional_tradable,
         }
         venue_quotes[venue][base] = quote_entry
 
@@ -483,8 +481,9 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
             all_unique_bases.add(b_name)
         per_asset_class_counts[cls_name] = per_asset_class_counts.get(cls_name, 0) + 1
 
+    taxonomy_summary = summarize_substrate_taxonomy(unified_ticker_cache)
     global_asset_coverage = {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at": _utc_iso(),
         "total_unified_instruments": total_unified_instruments,
         "total_unique_bases": len(all_unique_bases),
@@ -498,6 +497,14 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
             for v in ("capital", "kraken", "binance", "alpaca")
         },
         "per_asset_class": per_asset_class_counts,
+        "per_category": taxonomy_summary["per_category"],
+        "per_sub_category": taxonomy_summary["per_sub_category"],
+        "per_pair_archetype": taxonomy_summary["per_pair_archetype"],
+        "directional_tradable_count": taxonomy_summary["directional_tradable_count"],
+        "stable_peg_pair_count": taxonomy_summary["stable_peg_pair_count"],
+        "stablecoin_peg_health": taxonomy_summary["stablecoin_peg_health"],
+        "category_metrics": taxonomy_summary["category_metrics"],
+        "pricing_structure_summary": taxonomy_summary["pricing_structure_summary"],
         "truth_status": "real_observed",
         "generated_values": False,
     }
@@ -574,6 +581,9 @@ def sync_planetary_market_substrate(*, max_age_s: float = 180.0) -> dict[str, An
         "global_asset_coverage": global_asset_coverage,
         "macro_rotation_regime": macro_rotation_regime,
         "substrates": substrate_energy,
+        "category_substrates": taxonomy_summary["category_metrics"],
+        "stablecoin_peg_health": taxonomy_summary["stablecoin_peg_health"],
+        "pricing_structure_summary": taxonomy_summary["pricing_structure_summary"],
     }
     _write_json_atomic(PLANETARY_SUBSTRATE_PATH, planetary_report)
     return planetary_report
