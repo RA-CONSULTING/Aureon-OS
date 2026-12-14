@@ -243,8 +243,12 @@ def test_emotional_architecture_consumes_all_ingestion_layers(tmp_path: Path):
     assert msa["correlation_regime"] == "SYNCHRONIZED_RISK_OFF"
     assert msa["backtest_graded"] == 40
     layers = {layer["layer"]: layer for layer in full["data_ingestion_awareness"]}
-    assert len(layers) == 12
+    assert len(layers) == 16
     assert "equity_energy_pressure" in layers
+    assert "global_data_feed_audit" in layers
+    assert "climate_geopolitical_landscape" in layers
+    assert "microstructure_bot_radar" in layers
+    assert "observer_collapse_matrix" in layers
     assert layers["global_energy_flow"]["fresh"] is True
     assert layers["unified_probability_backtest"]["fresh"] is True
     assert full["emotional_spectrum"]["fear"]["intensity"] > minimal["emotional_spectrum"]["fear"]["intensity"]

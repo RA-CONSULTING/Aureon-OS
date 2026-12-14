@@ -10055,6 +10055,8 @@ class UnifiedMarketTrader:
         energy = _load_state("global_energy_flow.json")
         emotional = _load_state("aureon_emotional_cognitive_state.json")
         eq_pressure = _load_state("aureon_equity_energy_pressure.json")
+        micro_radar = _load_state("aureon_microstructure_bot_radar.json")
+        obs_collapse = _load_state("aureon_observer_collapse_matrix.json")
 
         history_scores: Dict[str, float] = {}
         for bucket, info in (backtest.get("per_bucket") or {}).items():
@@ -10103,6 +10105,8 @@ class UnifiedMarketTrader:
             "goal_urgency_multiplier": goal_urgency,
             "energy_pressure_index": float(eq_pressure.get("energy_pressure_index", 0.5) or 0.5),
             "dynamic_capability_mode": str(eq_pressure.get("dynamic_capability_mode") or "PRESSURE_HARVEST"),
+            "microstructure_by_symbol": micro_radar.get("profiles_by_symbol") if isinstance(micro_radar.get("profiles_by_symbol"), dict) else {},
+            "observer_collapse_by_symbol": obs_collapse.get("by_symbol") if isinstance(obs_collapse.get("by_symbol"), dict) else {},
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts
@@ -10147,12 +10151,35 @@ class UnifiedMarketTrader:
 
         bp_val = ef_ctx.get("bucket_pressure")
         ef_aligned: Optional[bool] = None
+        side_up = str(side or "BUY").upper()
         if isinstance(bp_val, (int, float)) and math.isfinite(float(bp_val)):
-            side_up = str(side or "BUY").upper()
             if side_up == "BUY":
                 ef_aligned = float(bp_val) >= -0.08
             elif side_up == "SELL":
                 ef_aligned = float(bp_val) <= 0.08
+
+        # Cross-check live microstructure bot/manipulation radar & 5-wave observer collapse
+        cand_sym = str(cand.get("symbol") or "").upper().replace("USDT", "USD").replace("USDC", "USD")
+        micro_by_sym = cog_ctx.get("microstructure_by_symbol") if isinstance(cog_ctx.get("microstructure_by_symbol"), dict) else {}
+        obs_by_sym = cog_ctx.get("observer_collapse_by_symbol") if isinstance(cog_ctx.get("observer_collapse_by_symbol"), dict) else {}
+        mprof = micro_by_sym.get(cand_sym) if isinstance(micro_by_sym.get(cand_sym), dict) else {}
+        ocoll = obs_by_sym.get(cand_sym) if isinstance(obs_by_sym.get(cand_sym), dict) else {}
+        if mprof:
+            m_arch = str(mprof.get("behavioral_archetype") or "")
+            m_manip = float(mprof.get("manipulation_risk", 0.0) or 0.0)
+            m_dir = str(mprof.get("forecast_direction") or "NEUTRAL").upper()
+            if m_arch == "WASH_PINGPONG_CHURN" or (m_manip >= 0.60 and m_dir in {"BUY", "SELL"} and m_dir != side_up):
+                # Do not escalate capital risk into wash churn or a spoof layering trap against our side
+                ef_aligned = False
+        if ocoll:
+            o_act = str(ocoll.get("action") or "HOLD").upper()
+            o_coh = float(ocoll.get("field_coherence", 0.0) or 0.0)
+            if o_coh >= 0.65:
+                if (side_up == "BUY" and o_act in {"STRONG_BUY", "BUY", "FADE_TRAP_BUY"}) or (side_up == "SELL" and o_act in {"STRONG_SELL", "SELL", "FADE_TRAP_SELL"}):
+                    if ef_aligned is not False:
+                        ef_aligned = True
+                elif (side_up == "BUY" and o_act in {"STRONG_SELL", "FADE_TRAP_SELL"}) or (side_up == "SELL" and o_act in {"STRONG_BUY", "FADE_TRAP_BUY"}):
+                    ef_aligned = False
 
         return evaluate_probability_gated_capability(
             venue=venue,

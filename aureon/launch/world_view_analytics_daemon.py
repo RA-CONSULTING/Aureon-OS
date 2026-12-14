@@ -913,6 +913,9 @@ def refresh_seer_lyra_and_metacognition(
     prices: dict[str, float],
     changes: dict[str, float],
     taxonomy_corr_bundle: dict[str, Any] | None = None,
+    geo_news: dict[str, Any] | None = None,
+    climate: dict[str, Any] | None = None,
+    microstructure: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run Seer (9 Oracles), Lyra (6 Chambers), Quadrumvirate + 4-Wave Collapse, and 5-W Meta-Cognition."""
     global _QUEEN_METACOG_SINGLETON
@@ -1209,6 +1212,7 @@ def refresh_seer_lyra_and_metacognition(
 
     # 3.95 Organism-Wide Equity Energy-Pressure & Dynamic Capability Posture
     equity_pressure_summary: dict[str, Any] = {}
+    ep_raw: dict[str, Any] = {}
     try:
         from aureon.trading.equity_energy_pressure_engine import compute_organism_energy_pressure
 
@@ -1227,6 +1231,52 @@ def refresh_seer_lyra_and_metacognition(
         }
     except Exception as exc:
         equity_pressure_summary = {"error": str(exc), "energy_pressure_index": 0.5}
+
+    # 3.96 Substrate-Wide 5-Wave Observer Collapse + Global Data-Feed Audit + SQLite History Archival
+    observer_collapse_raw: dict[str, Any] = {}
+    feed_audit_raw: dict[str, Any] = {}
+    sqlite_archive_counts: dict[str, int] = {}
+    try:
+        from aureon.analytics.microstructure_bot_and_collapse_engine import (
+            persist_observations_to_history_sqlite,
+            run_substrate_observer_collapse,
+        )
+        from aureon.data_feeds.global_feed_audit_and_landscape import build_global_data_feed_audit
+
+        observer_collapse_raw = run_substrate_observer_collapse(
+            root=REPO_ROOT,
+            hnc_gamma=hnc_gamma,
+            lyra_score=float(lyra_summary.get("unified_score", 0.55) or 0.55),
+            seer_score=float(seer_summary.get("unified_score", 0.55) or 0.55),
+            energy_flow=energy_ctx,
+            microstructure=microstructure,
+            geo_news=geo_news,
+            climate=climate,
+            prob_matrix=prob_mat,
+            equity_pressure=ep_raw,
+            persist=True,
+        )
+        sqlite_archive_counts = persist_observations_to_history_sqlite(
+            trades=(microstructure or {}).get("_recent_trades_batch") if isinstance(microstructure, dict) else None,
+            macro=macro_snap,
+            geo_news=geo_news,
+            climate=climate,
+            microstructure=microstructure,
+            observer_collapse=observer_collapse_raw,
+        )
+        feed_audit_raw = build_global_data_feed_audit(
+            root=REPO_ROOT,
+            geo_news=geo_news,
+            climate=climate,
+            microstructure=microstructure,
+            observer_collapse=observer_collapse_raw,
+            persist=True,
+        )
+    except Exception as exc:
+        feed_audit_raw = {"error": str(exc)}
+
+    audit_sum = feed_audit_raw.get("summary") if isinstance(feed_audit_raw.get("summary"), dict) else {}
+    micro_safe = {k: v for k, v in (microstructure or {}).items() if not str(k).startswith("_")} if isinstance(microstructure, dict) else {}
 
     # 4. MetacognitionMonitor self-reflection (loops delayed self-term back into whole-body HNC blend)
     self_assess_dict: dict[str, Any] = {}
@@ -1276,6 +1326,10 @@ def refresh_seer_lyra_and_metacognition(
             "global_energy_flow_clarity": round(min(1.0, 0.5 + 0.5 * abs(ef_pressure)), 4) if energy_ctx else 0.5,
             "unified_backtest_calibration": round(max(0.0, min(1.0, 1.0 - bt_brier)), 4) if bt_graded >= 10 else 0.5,
             "equity_energy_pressure": round(float(equity_pressure_summary.get("energy_pressure_index", 0.5) or 0.5), 4),
+            "global_feed_coverage": round(float(audit_sum.get("coverage_ratio", 0.5) or 0.5), 4),
+            "geopolitical_climate_clarity": round(1.0 - float((feed_audit_raw.get("cross_domain_correlations") or {}).get("composite_global_stress_index", 0.3) or 0.3), 4),
+            "microstructure_bot_radar": round(1.0 - float(micro_safe.get("aggregate_manipulation_risk", 0.0) or 0.0), 4),
+            "observer_wave_collapse": round(float(observer_collapse_raw.get("mean_field_coherence", 0.5) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1298,6 +1352,8 @@ def refresh_seer_lyra_and_metacognition(
                     f"TaxonomyCorrProb={corr_mat.get('correlation_regime', 'UNKNOWN')}(dir={tax_sum.get('directional_tradable_count', 0)},peg_excl={tax_sum.get('stable_peg_pair_count', 0)},cal_act={prob_mat.get('actionable_pairs', 0)})",
                     f"EnergyFlow={energy_ctx.get('flow_regime', 'UNKNOWN')}(pressure={ef_pressure:.3f},in={energy_rot.get('dominant_inflow_bucket')},out={energy_rot.get('dominant_outflow_bucket')},backtest_hit={bt_hit:.3f}/n={bt_graded})",
                     f"EquityPressure={equity_pressure_summary.get('dynamic_capability_mode', 'BALANCED')}(eq=${float(equity_pressure_summary.get('total_equity_usd', 0.0) or 0.0):.2f},deploy=${float(equity_pressure_summary.get('total_deployable_pressure_usd', 0.0) or 0.0):.2f},urg={float(equity_pressure_summary.get('goal_urgency_multiplier', 1.0) or 1.0):.2f}x)",
+                    f"GlobalFeeds={audit_sum.get('live_feeds', 0)}/{audit_sum.get('total_feeds_audited', 0)}(regions={len(audit_sum.get('regions_covered') or [])},geo={(geo_news or {}).get('geopolitical_regime', 'UNKNOWN')},clim={(climate or {}).get('climate_economy_regime', 'UNKNOWN')})",
+                    f"MicroObserver={observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}(coh={observer_collapse_raw.get('mean_field_coherence', 0.5)},bots={micro_safe.get('aggregate_bot_activity_index', 0.0)},manip_alerts={micro_safe.get('manipulation_alert_count', 0)})",
                 ],
             }
         )
@@ -1404,6 +1460,35 @@ def refresh_seer_lyra_and_metacognition(
         "global_energy_flow": global_energy_flow_compact,
         "unified_probability_backtest": unified_backtest_compact,
         "equity_energy_pressure": equity_pressure_summary,
+        "global_data_feed_audit": audit_sum,
+        "climate_geopolitical_landscape": {
+            "geopolitical_regime": (geo_news or {}).get("geopolitical_regime"),
+            "geopolitical_risk_index": (geo_news or {}).get("geopolitical_risk_index"),
+            "regions_live": sorted(((geo_news or {}).get("regions") or {}).keys()),
+            "public_entity_mentions": ((geo_news or {}).get("public_entity_mentions") or [])[:8],
+            "climate_economy_regime": (climate or {}).get("climate_economy_regime"),
+            "global_climate_stress_index": (climate or {}).get("global_climate_stress_index"),
+            "energy_heating_cooling_demand_index": (climate or {}).get("energy_heating_cooling_demand_index"),
+            "cross_domain_correlations": feed_audit_raw.get("cross_domain_correlations", {}),
+        },
+        "microstructure_bot_radar": {
+            "symbols_profiled": micro_safe.get("symbols_profiled", 0),
+            "live_trades_analyzed": micro_safe.get("live_trades_analyzed", 0),
+            "institutional_session": (micro_safe.get("institutional_session") or {}).get("window"),
+            "aggregate_flow_bias": micro_safe.get("aggregate_flow_bias", 0.0),
+            "aggregate_bot_activity_index": micro_safe.get("aggregate_bot_activity_index", 0.0),
+            "aggregate_manipulation_risk": micro_safe.get("aggregate_manipulation_risk", 0.0),
+            "manipulation_alerts": micro_safe.get("manipulation_alerts", []),
+        },
+        "observer_collapse_matrix": {
+            "assets_collapsed": observer_collapse_raw.get("assets_collapsed", 0),
+            "actionable_collapses": observer_collapse_raw.get("actionable_collapses", 0),
+            "mean_field_coherence": observer_collapse_raw.get("mean_field_coherence"),
+            "mean_field_entropy": observer_collapse_raw.get("mean_field_entropy"),
+            "dominant_symbol": observer_collapse_raw.get("dominant_symbol"),
+            "dominant_action": observer_collapse_raw.get("dominant_action"),
+        },
+        "sqlite_history_archive_delta": sqlite_archive_counts,
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
         "hnc_substrate": {
@@ -1431,6 +1516,9 @@ def refresh_seer_lyra_and_metacognition(
         "equity_pressure_mode": equity_pressure_summary.get("dynamic_capability_mode"),
         "total_equity_usd": equity_pressure_summary.get("total_equity_usd"),
         "total_deployable_pressure_usd": equity_pressure_summary.get("total_deployable_pressure_usd"),
+        "live_feeds_audited": f"{audit_sum.get('live_feeds', 0)}/{audit_sum.get('total_feeds_audited', 0)}",
+        "observer_dominant": f"{observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}",
+        "microstructure_trades": micro_safe.get("live_trades_analyzed", 0),
         "self_coherence": self_assess_dict.get("self_coherence"),
     }
 
@@ -1447,10 +1535,42 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         planetary_hub = {"error": str(exc), "fresh_venue_count": 0}
     prices, changes = _collect_live_market_map()
     macro_news = refresh_macro_and_news(prices, changes)
+    geo_news: dict[str, Any] = {}
+    climate: dict[str, Any] = {}
+    microstructure: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.global_feed_audit_and_landscape import (
+            refresh_climate_and_physical_economy,
+            refresh_regional_news_and_geopolitics,
+        )
+
+        geo_news = refresh_regional_news_and_geopolitics()
+        climate = refresh_climate_and_physical_economy()
+        if geo_news.get("truth_status") == "real_observed":
+            existing_news = _read_json(WORLD_NEWS_STATE_PATH)
+            existing_news.update(
+                {
+                    "regional_feeds_live": geo_news.get("feeds_live"),
+                    "regional_feeds_total": geo_news.get("feeds_total"),
+                    "geopolitical_risk_index": geo_news.get("geopolitical_risk_index"),
+                    "geopolitical_regime": geo_news.get("geopolitical_regime"),
+                    "regions": geo_news.get("regions", {}),
+                    "public_entity_mentions": geo_news.get("public_entity_mentions", []),
+                }
+            )
+            _write_json_atomic(WORLD_NEWS_STATE_PATH, existing_news)
+    except Exception as exc:
+        geo_news = {"error": str(exc)}
     war_band = refresh_war_band_tactical_intel(prices, changes)
     veto = refresh_veto_consensus_mesh()
     knowledge = refresh_knowledge_world_view(corpus_meta)
     whales = refresh_whale_orderbook_sonar()
+    try:
+        from aureon.analytics.microstructure_bot_and_collapse_engine import refresh_microstructure_bot_radar
+
+        microstructure = refresh_microstructure_bot_radar(root=REPO_ROOT, persist=True)
+    except Exception as exc:
+        microstructure = {"error": str(exc)}
     try:
         from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
 
@@ -1458,7 +1578,14 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
     except Exception:
         pass
     taxonomy_corr_bundle = refresh_taxonomy_correlation_and_probability(prices, changes)
-    cognition = refresh_seer_lyra_and_metacognition(prices, changes, taxonomy_corr_bundle=taxonomy_corr_bundle)
+    cognition = refresh_seer_lyra_and_metacognition(
+        prices,
+        changes,
+        taxonomy_corr_bundle=taxonomy_corr_bundle,
+        geo_news=geo_news,
+        climate=climate,
+        microstructure=microstructure,
+    )
 
     heartbeat = {
         "schema_version": 1,

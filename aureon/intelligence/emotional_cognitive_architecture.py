@@ -982,6 +982,11 @@ def evaluate_emotional_cognitive_architecture(
 
     eq_pressure = _read_json(base / "state" / "aureon_equity_energy_pressure.json", {})
     gep_blk = eq_pressure.get("global_equity_pressure") if isinstance(eq_pressure.get("global_equity_pressure"), Mapping) else {}
+    feed_audit = _read_json(base / "state" / "aureon_global_data_feed_audit.json", {})
+    fa_sum = feed_audit.get("summary") if isinstance(feed_audit.get("summary"), Mapping) else {}
+    landscape = _read_json(base / "state" / "aureon_climate_geopolitical_landscape.json", {})
+    micro_rad = _read_json(base / "state" / "aureon_microstructure_bot_radar.json", {})
+    obs_col = _read_json(base / "state" / "aureon_observer_collapse_matrix.json", {})
     coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
     data_ingestion_awareness = [
         _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
@@ -999,6 +1004,29 @@ def evaluate_emotional_cognitive_architecture(
                 "deployable_pressure_usd": gep_blk.get("total_deployable_pressure_usd"),
                 "dynamic_capability_mode": eq_pressure.get("dynamic_capability_mode"),
             },
+        ),
+        _layer(
+            "global_data_feed_audit",
+            "state/aureon_global_data_feed_audit.json",
+            {"live_feeds": fa_sum.get("live_feeds"), "total_feeds": fa_sum.get("total_feeds_audited")},
+        ),
+        _layer(
+            "climate_geopolitical_landscape",
+            "state/aureon_climate_geopolitical_landscape.json",
+            {
+                "geo_regime": (landscape.get("regional_news_and_geopolitics") or {}).get("geopolitical_regime"),
+                "climate_regime": (landscape.get("climate_and_physical_economy") or {}).get("climate_economy_regime"),
+            },
+        ),
+        _layer(
+            "microstructure_bot_radar",
+            "state/aureon_microstructure_bot_radar.json",
+            {"symbols_profiled": micro_rad.get("symbols_profiled"), "manipulation_alerts": micro_rad.get("manipulation_alert_count")},
+        ),
+        _layer(
+            "observer_collapse_matrix",
+            "state/aureon_observer_collapse_matrix.json",
+            {"dominant_symbol": obs_col.get("dominant_symbol"), "dominant_action": obs_col.get("dominant_action")},
         ),
         _layer(
             "planetary_financial_substrate",
@@ -1047,6 +1075,17 @@ def evaluate_emotional_cognitive_architecture(
             "dynamic_capability_mode": eq_pressure.get("dynamic_capability_mode"),
             "goal_urgency_multiplier": eq_pressure.get("goal_urgency_multiplier"),
             "energy_pressure_index": eq_pressure.get("energy_pressure_index"),
+        },
+        "global_landscape_and_observer_awareness": {
+            "live_feeds": fa_sum.get("live_feeds"),
+            "total_feeds_audited": fa_sum.get("total_feeds_audited"),
+            "regions_covered": fa_sum.get("regions_covered"),
+            "geopolitical_regime": (landscape.get("regional_news_and_geopolitics") or {}).get("geopolitical_regime"),
+            "climate_economy_regime": (landscape.get("climate_and_physical_economy") or {}).get("climate_economy_regime"),
+            "microstructure_manipulation_risk": micro_rad.get("aggregate_manipulation_risk"),
+            "observer_dominant_symbol": obs_col.get("dominant_symbol"),
+            "observer_dominant_action": obs_col.get("dominant_action"),
+            "observer_mean_coherence": obs_col.get("mean_field_coherence"),
         },
     }
 
