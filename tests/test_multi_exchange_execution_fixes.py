@@ -200,29 +200,51 @@ def test_live_runtime_unity_supplies_kraken_margin_order_and_margin_close_plans(
         exchange="kraken",
         operation="MARGIN_ORDER",
         purpose="ENTRY",
-        symbol="BTCUSDT",
+        symbol="XBTUSDT",
         side="SELL",
         order_type="market",
         quantity="0.0005",
         reduce_only=False,
+        leverage=2,
     )
     plan_open = supplier.supply_unity_plan(req_open)
     assert GovernedMultiExchangeClient._plan_matches(plan_open, req_open)
     assert plan_open.path == "/0/private/AddOrder"
     assert plan_open.operation == "MARGIN_ORDER"
+    import json
+    body_open = json.loads(plan_open.body_json)
+    assert body_open == {
+        "leverage": "2",
+        "ordertype": "market",
+        "pair": "XBTUSDT",
+        "trading_agreement": "agree",
+        "type": "sell",
+        "volume": "0.0005",
+    }
 
     req_close = UnifiedEcosystemMutationRequest.build(
         exchange="kraken",
         operation="MARGIN_CLOSE",
         purpose="CONTAINMENT",
-        symbol="BTCUSDT",
+        symbol="XBTUSDT",
         side="BUY",
         order_type="market",
         quantity="0.0005",
         reduce_only=True,
+        leverage=2,
     )
     plan_close = supplier.supply_unity_plan(req_close)
     assert GovernedMultiExchangeClient._plan_matches(plan_close, req_close)
     assert plan_close.reduce_only is True
     assert plan_close.operation == "MARGIN_CLOSE"
+    body_close = json.loads(plan_close.body_json)
+    assert body_close == {
+        "leverage": "2",
+        "ordertype": "market",
+        "pair": "XBTUSDT",
+        "reduce_only": "true",
+        "trading_agreement": "agree",
+        "type": "buy",
+        "volume": "0.0005",
+    }
 

@@ -893,16 +893,24 @@ class LiveRuntimeUnityPlanSupplier:
                 "pair": request.symbol,
                 "type": request.side.lower(),
                 "volume": str(request.quantity),
+                "trading_agreement": "agree",
             }
+            if request.leverage is not None:
+                body_km["leverage"] = str(request.leverage)
+            if request.reduce_only:
+                body_km["reduce_only"] = "true"
             km_bindings: dict[str, str] = {
                 "order_type": "/ordertype",
                 "quantity": "/volume",
                 "side": "/type",
                 "symbol": "/pair",
             }
-            if request.limit_price is not None:
+            if request.order_type.lower() == "limit" and request.limit_price is not None:
                 body_km["price"] = str(request.limit_price)
                 km_bindings["limit_price"] = "/price"
+            if request.stop_price is not None:
+                body_km["close[ordertype]"] = "stop-loss"
+                body_km["close[price]"] = str(request.stop_price)
             return LegacyUnityIntentPlan.create(
                 capability_id=f"legacy-capability:unified-exchange:kraken:margin-order:{purpose.lower()}",
                 venue="kraken",
@@ -934,7 +942,13 @@ class LiveRuntimeUnityPlanSupplier:
                 "ordertype": request.order_type.lower(),
                 "pair": request.symbol,
                 "type": request.side.lower(),
+                "trading_agreement": "agree",
+                "reduce_only": "true",
             }
+            if request.leverage is not None:
+                body_kc["leverage"] = str(request.leverage)
+            if request.order_type.lower() == "limit" and request.limit_price is not None:
+                body_kc["price"] = str(request.limit_price)
             kc_bindings: dict[str, str] = {
                 "order_type": "/ordertype",
                 "side": "/type",

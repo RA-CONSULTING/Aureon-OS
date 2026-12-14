@@ -614,6 +614,7 @@ class UnifiedEcosystemMutationRequest:
     take_profit: str | None
     reduce_only: bool
     provider_order_id: str | None = None
+    leverage: str | None = None
 
     def __post_init__(self) -> None:
         if self.exchange not in {"kraken", "binance", "alpaca", "capital"}:
@@ -660,6 +661,7 @@ class UnifiedEcosystemMutationRequest:
         take_profit: Any = None,
         reduce_only: bool,
         provider_order_id: str | None = None,
+        leverage: Any = None,
     ) -> "UnifiedEcosystemMutationRequest":
         return cls(
             exchange=str(exchange or "").strip().lower(),
@@ -678,6 +680,11 @@ class UnifiedEcosystemMutationRequest:
                 None
                 if provider_order_id is None
                 else str(provider_order_id).strip()
+            ),
+            leverage=(
+                None
+                if leverage is None or str(leverage).strip() == ""
+                else str(int(leverage) if str(leverage).strip().isdigit() else str(leverage).strip())
             ),
         )
 
@@ -910,6 +917,41 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
             if mid_price is not None and req_quote is not None:
                 quantity = round(req_quote / mid_price, 8 if "/" in str(symbol) else 6)
                 quote_qty = None
+        if str(exchange or "").strip().lower() == "kraken":
+            seat = self.clients.get("kraken")
+            raw_krk = getattr(seat, "client", None) if seat is not None else None
+            resolve_fn = getattr(raw_krk, "_resolve_pair", None)
+            if callable(resolve_fn):
+                try:
+                    resolved_pair, pair_info = resolve_fn(symbol)
+                except Exception:
+                    resolved_pair, pair_info = None, None
+                if resolved_pair and isinstance(pair_info, Mapping):
+                    lot_decimals = int(pair_info.get("lot_decimals", 8) or 8)
+                    if quantity is None and quote_qty is not None:
+                        price_info = (
+                            raw_krk.best_price(symbol)
+                            if hasattr(raw_krk, "best_price")
+                            else (seat.get_ticker(symbol) if seat is not None and hasattr(seat, "get_ticker") else {})
+                        )
+                        mid_price = _finite(
+                            price_info.get("price") if isinstance(price_info, Mapping) else None,
+                            positive=True,
+                        )
+                        req_quote = _finite(quote_qty, positive=True)
+                        if mid_price is not None and req_quote is not None:
+                            vol = round(req_quote / mid_price, lot_decimals)
+                            if vol > 0:
+                                symbol = str(resolved_pair).strip().upper()
+                                quantity = vol
+                                quote_qty = None
+                    elif quantity is not None:
+                        req_qty = _finite(quantity, positive=True)
+                        if req_qty is not None:
+                            vol = round(req_qty, lot_decimals)
+                            if vol > 0:
+                                symbol = str(resolved_pair).strip().upper()
+                                quantity = vol
         try:
             request = UnifiedEcosystemMutationRequest.build(
                 exchange=exchange,
@@ -1285,6 +1327,23 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
         )
         if rejected is not None:
             return rejected
+        if str(exchange or "").strip().lower() == "kraken":
+            seat = self.clients.get("kraken")
+            raw_krk = getattr(seat, "client", None) if seat is not None else None
+            resolve_fn = getattr(raw_krk, "_resolve_pair", None)
+            if callable(resolve_fn):
+                try:
+                    resolved_pair, pair_info = resolve_fn(symbol)
+                except Exception:
+                    resolved_pair, pair_info = None, None
+                if resolved_pair and isinstance(pair_info, Mapping):
+                    lot_decimals = int(pair_info.get("lot_decimals", 8) or 8)
+                    req_qty = _finite(quantity, positive=True)
+                    if req_qty is not None:
+                        vol = round(req_qty, lot_decimals)
+                        if vol > 0:
+                            symbol = str(resolved_pair).strip().upper()
+                            quantity = vol
         try:
             request = UnifiedEcosystemMutationRequest.build(
                 exchange=exchange,
@@ -1298,6 +1357,7 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
                 stop_price=stop_loss,
                 take_profit=take_profit,
                 reduce_only=unity_reduce_only,
+                leverage=leverage,
             )
         except ValueError as exc:
             return _no_data(exchange, symbol, str(exc))
@@ -1337,6 +1397,24 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
         )
         if rejected is not None:
             return rejected
+        if str(exchange or "").strip().lower() == "kraken":
+            seat = self.clients.get("kraken")
+            raw_krk = getattr(seat, "client", None) if seat is not None else None
+            resolve_fn = getattr(raw_krk, "_resolve_pair", None)
+            if callable(resolve_fn):
+                try:
+                    resolved_pair, pair_info = resolve_fn(symbol)
+                except Exception:
+                    resolved_pair, pair_info = None, None
+                if resolved_pair and isinstance(pair_info, Mapping):
+                    symbol = str(resolved_pair).strip().upper()
+                    if volume is not None:
+                        lot_decimals = int(pair_info.get("lot_decimals", 8) or 8)
+                        req_vol = _finite(volume, positive=True)
+                        if req_vol is not None:
+                            vol = round(req_vol, lot_decimals)
+                            if vol > 0:
+                                volume = vol
         try:
             request = UnifiedEcosystemMutationRequest.build(
                 exchange=exchange,
@@ -1348,6 +1426,7 @@ class GovernedMultiExchangeClient(MultiExchangeClient):
                 quantity=volume,
                 limit_price=price,
                 reduce_only=True,
+                leverage=leverage,
             )
         except ValueError as exc:
             return _no_data(exchange, symbol, str(exc))
