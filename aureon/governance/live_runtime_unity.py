@@ -598,6 +598,69 @@ def build_live_legacy_capabilities() -> tuple[LegacyEconomicCapability, ...]:
                 )
             )
 
+    # Kraken margin order (ENTRY & EXIT) and margin close (CONTAINMENT)
+    k_margin_bindings = tuple(
+        sorted(
+            {
+                "order_type": "/ordertype",
+                "quantity": "/volume",
+                "side": "/type",
+                "symbol": "/pair",
+            }.items()
+        )
+    )
+    for purpose in ("ENTRY", "EXIT"):
+        caps.append(
+            LegacyEconomicCapability(
+                capability_id=f"legacy-capability:unified-exchange:kraken:margin-order:{purpose.lower()}",
+                source_file="aureon/trading/unified_exchange_client.py",
+                source_symbol=f"UnifiedExchangeClient.kraken.{purpose.lower()}.place_margin_order",
+                venue="kraken",
+                method="POST",
+                path="/0/private/AddOrder",
+                operation="MARGIN_ORDER",
+                purpose=purpose,
+                body_bindings=k_margin_bindings,
+                preserved_operations=("MARGIN_ORDER",),
+            )
+        )
+    caps.append(
+        LegacyEconomicCapability(
+            capability_id="legacy-capability:unified-exchange:kraken:margin-close:quantity",
+            source_file="aureon/trading/unified_exchange_client.py",
+            source_symbol="UnifiedExchangeClient.kraken.close_margin_position",
+            venue="kraken",
+            method="POST",
+            path="/0/private/AddOrder",
+            operation="MARGIN_CLOSE",
+            purpose="CONTAINMENT",
+            body_bindings=k_margin_bindings,
+            preserved_operations=("MARGIN_CLOSE",),
+        )
+    )
+    caps.append(
+        LegacyEconomicCapability(
+            capability_id="legacy-capability:unified-exchange:kraken:margin-close:full",
+            source_file="aureon/trading/unified_exchange_client.py",
+            source_symbol="UnifiedExchangeClient.kraken.close_margin_position",
+            venue="kraken",
+            method="POST",
+            path="/0/private/AddOrder",
+            operation="MARGIN_CLOSE",
+            purpose="CONTAINMENT",
+            body_bindings=tuple(
+                sorted(
+                    {
+                        "order_type": "/ordertype",
+                        "side": "/type",
+                        "symbol": "/pair",
+                    }.items()
+                )
+            ),
+            preserved_operations=("MARGIN_CLOSE",),
+        )
+    )
+
     return tuple(caps)
 
 
@@ -820,6 +883,93 @@ class LiveRuntimeUnityPlanSupplier:
                     "side": "/type",
                     "symbol": "/pair",
                 },
+            )
+
+        if request.exchange == "kraken" and request.operation == "MARGIN_ORDER":
+            if request.quantity is None:
+                raise ValueError("kraken_margin_exact_quantity_required")
+            body_km: dict[str, Any] = {
+                "ordertype": request.order_type.lower(),
+                "pair": request.symbol,
+                "type": request.side.lower(),
+                "volume": str(request.quantity),
+            }
+            km_bindings: dict[str, str] = {
+                "order_type": "/ordertype",
+                "quantity": "/volume",
+                "side": "/type",
+                "symbol": "/pair",
+            }
+            if request.limit_price is not None:
+                body_km["price"] = str(request.limit_price)
+                km_bindings["limit_price"] = "/price"
+            return LegacyUnityIntentPlan.create(
+                capability_id=f"legacy-capability:unified-exchange:kraken:margin-order:{purpose.lower()}",
+                venue="kraken",
+                environment="live",
+                account_id_hash=account_hash,
+                method="POST",
+                path="/0/private/AddOrder",
+                operation="MARGIN_ORDER",
+                purpose=purpose,
+                symbol=request.symbol,
+                side=request.side,
+                order_type=request.order_type,
+                quantity=request.quantity,
+                quote_quantity=None,
+                limit_price=request.limit_price,
+                stop_price=request.stop_price,
+                take_profit=request.take_profit,
+                reduce_only=request.reduce_only,
+                client_order_id=client_order_id,
+                authorization_receipt_id=auth_id,
+                cycle_id=cycle_id,
+                position_receipt_id=position_receipt_id,
+                body=body_km,
+                body_bindings=km_bindings,
+            )
+
+        if request.exchange == "kraken" and request.operation == "MARGIN_CLOSE":
+            body_kc: dict[str, Any] = {
+                "ordertype": request.order_type.lower(),
+                "pair": request.symbol,
+                "type": request.side.lower(),
+            }
+            kc_bindings: dict[str, str] = {
+                "order_type": "/ordertype",
+                "side": "/type",
+                "symbol": "/pair",
+            }
+            if request.quantity is not None:
+                body_kc["volume"] = str(request.quantity)
+                kc_bindings["quantity"] = "/volume"
+                cap_id = "legacy-capability:unified-exchange:kraken:margin-close:quantity"
+            else:
+                cap_id = "legacy-capability:unified-exchange:kraken:margin-close:full"
+            return LegacyUnityIntentPlan.create(
+                capability_id=cap_id,
+                venue="kraken",
+                environment="live",
+                account_id_hash=account_hash,
+                method="POST",
+                path="/0/private/AddOrder",
+                operation="MARGIN_CLOSE",
+                purpose="CONTAINMENT",
+                symbol=request.symbol,
+                side=request.side,
+                order_type=request.order_type,
+                quantity=request.quantity,
+                quote_quantity=None,
+                limit_price=request.limit_price,
+                stop_price=None,
+                take_profit=None,
+                reduce_only=True,
+                client_order_id=client_order_id,
+                authorization_receipt_id=auth_id,
+                cycle_id=cycle_id,
+                position_receipt_id=position_receipt_id,
+                body=body_kc,
+                body_bindings=kc_bindings,
             )
 
         raise ValueError(f"unsupported_live_unity_operation:{request.exchange}:{request.operation}")

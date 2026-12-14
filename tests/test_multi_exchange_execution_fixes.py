@@ -164,3 +164,62 @@ def test_diverse_order_flow_and_round_robin_prevent_kraken_starvation():
         "binance:spot",
         "capital:cfd",
     }
+
+
+def test_live_runtime_unity_supplies_kraken_margin_order_and_margin_close_plans():
+    from types import SimpleNamespace
+    from aureon.governance.live_runtime_unity import (
+        LiveRuntimeUnityPlanSupplier,
+        build_live_legacy_capabilities,
+    )
+    from aureon.trading.unified_exchange_client import (
+        GovernedMultiExchangeClient,
+        UnifiedEcosystemMutationRequest,
+    )
+
+    caps = build_live_legacy_capabilities()
+    cap_ids = {c.capability_id for c in caps}
+    assert "legacy-capability:unified-exchange:kraken:margin-order:entry" in cap_ids
+    assert "legacy-capability:unified-exchange:kraken:margin-order:exit" in cap_ids
+    assert "legacy-capability:unified-exchange:kraken:margin-close:quantity" in cap_ids
+    assert "legacy-capability:unified-exchange:kraken:margin-close:full" in cap_ids
+
+    supplier = LiveRuntimeUnityPlanSupplier()
+    supplier._current_provider_moment = lambda: SimpleNamespace(
+        provider_receipt_ids=("receipt-test-1",),
+        hnc_receipt_id="hnc-test-1",
+        auris_receipt_id="auris-test-1",
+        provider_moment_digest="a" * 64,
+        source_timestamp=1_700_000_000.0,
+    )
+
+    req_open = UnifiedEcosystemMutationRequest.build(
+        exchange="kraken",
+        operation="MARGIN_ORDER",
+        purpose="ENTRY",
+        symbol="BTCUSDT",
+        side="SELL",
+        order_type="market",
+        quantity="0.0005",
+        reduce_only=False,
+    )
+    plan_open = supplier.supply_unity_plan(req_open)
+    assert GovernedMultiExchangeClient._plan_matches(plan_open, req_open)
+    assert plan_open.path == "/0/private/AddOrder"
+    assert plan_open.operation == "MARGIN_ORDER"
+
+    req_close = UnifiedEcosystemMutationRequest.build(
+        exchange="kraken",
+        operation="MARGIN_CLOSE",
+        purpose="CONTAINMENT",
+        symbol="BTCUSDT",
+        side="BUY",
+        order_type="market",
+        quantity="0.0005",
+        reduce_only=True,
+    )
+    plan_close = supplier.supply_unity_plan(req_close)
+    assert GovernedMultiExchangeClient._plan_matches(plan_close, req_close)
+    assert plan_close.reduce_only is True
+    assert plan_close.operation == "MARGIN_CLOSE"
+

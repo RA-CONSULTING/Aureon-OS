@@ -8002,7 +8002,12 @@ class UnifiedMarketTrader:
                             resolved_pair, resolved_info = resolve_pair_fn(cand_sym)
                         except Exception:
                             resolved_pair, resolved_info = None, None
-                        if resolved_pair and resolved_info:
+                        resolved_quote = (
+                            self._normalize_kraken_quote_asset(resolved_info.get("quote"))
+                            if isinstance(resolved_info, dict) and resolved_info.get("quote")
+                            else cand_quote
+                        )
+                        if resolved_pair and resolved_info and resolved_quote == cand_quote:
                             quote_option = option
                             break
                     if not quote_option:
@@ -10078,6 +10083,19 @@ class UnifiedMarketTrader:
         shadow_index = self._shadow_validation_index()
         intelligence_mesh = self._build_intelligence_mesh(central_beat=central_beat)
         kraken_spot_posture = self._kraken_spot_portfolio_posture(force=False)
+        kraken_spot_client = self._kraken_spot_client()
+        kraken_funded_quotes: List[str] = []
+        if self.kraken_ready and kraken_spot_client is not None and callable(getattr(kraken_spot_client, "_resolve_pair", None)):
+            try:
+                k_opts = self._kraken_spot_quote_options(kraken_spot_client)
+                min_q_need = max(1.0, _env_float("UNIFIED_KRAKEN_SPOT_MIN_QUOTE_USD", KRAKEN_SPOT_MIN_QUOTE_USD)) + KRAKEN_SPOT_COLLATERAL_RESERVE_USD
+                kraken_funded_quotes = [
+                    str(opt.get("asset") or "").upper().strip()
+                    for opt in k_opts
+                    if float(opt.get("available_usd", 0.0) or 0.0) >= min_q_need and str(opt.get("asset") or "").strip()
+                ]
+            except Exception:
+                kraken_funded_quotes = []
         if not isinstance(getattr(self, "_dynamic_intelligence_budget", {}), dict) or not getattr(self, "_dynamic_intelligence_budget", {}):
             self._dynamic_intelligence_budget = self._build_dynamic_intelligence_budget(kraken_payload, capital_payload)
         dynamic_intelligence_budget = getattr(self, "_dynamic_intelligence_budget", {}) or {}
@@ -10164,13 +10182,37 @@ class UnifiedMarketTrader:
                     intent_publish_blockers.append("order_side_not_buy_or_sell")
             execution_routes: List[Dict[str, Any]] = []
             if normalized in kraken_spot_tradables:
+                k_spot_sym = kraken_spot_tradables.get(normalized, normalized)
+                k_spot_ready = bool(self.kraken_ready and self.kraken is not None)
+                k_spot_blockers = [] if k_spot_ready else [self.kraken_error or "kraken_not_ready"]
+                if k_spot_ready and route_side == "BUY" and kraken_funded_quotes and kraken_spot_client is not None:
+                    resolve_fn = getattr(kraken_spot_client, "_resolve_pair", None)
+                    if callable(resolve_fn):
+                        quote_match_found = False
+                        for fq in kraken_funded_quotes:
+                            cand_sym = self._kraken_spot_symbol_for_quote(k_spot_sym, fq)
+                            try:
+                                r_pair, r_info = resolve_fn(cand_sym)
+                            except Exception:
+                                r_pair, r_info = None, None
+                            r_quote = (
+                                self._normalize_kraken_quote_asset(r_info.get("quote"))
+                                if isinstance(r_info, dict) and r_info.get("quote")
+                                else ""
+                            )
+                            if r_pair and r_info and (not r_quote or r_quote == fq):
+                                quote_match_found = True
+                                break
+                        if not quote_match_found:
+                            k_spot_ready = False
+                            k_spot_blockers.append("kraken_spot_pair_unavailable_for_funded_quote")
                 execution_routes.append(
                     route(
                         "kraken",
                         "spot",
-                        kraken_spot_tradables.get(normalized, normalized),
-                        bool(self.kraken_ready and self.kraken is not None),
-                        [] if self.kraken_ready and self.kraken is not None else [self.kraken_error or "kraken_not_ready"],
+                        k_spot_sym,
+                        k_spot_ready,
+                        k_spot_blockers,
                         "unified_executor",
                         route_side,
                     )
