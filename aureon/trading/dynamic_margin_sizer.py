@@ -93,6 +93,11 @@ class PositionSizePlan:
     min_notional: float = 0.0
     profit_target_usd: float = 0.0
     target_pct_equity: float = 0.0
+    capability_tier: str = "STANDARD"
+    probability_approved: bool = True
+    capital_risk_fraction: float = 0.0
+    capture_speed_score: float = 0.5
+    energy_pressure_multiplier: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -113,6 +118,11 @@ class SpotSizePlan:
     sizing_multiplier: float = 1.0
     asset_category: str = "crypto"
     pair_archetype: str = "crypto_major_pair"
+    capability_tier: str = "STANDARD"
+    probability_approved: bool = True
+    capital_risk_fraction: float = 0.0
+    capture_speed_score: float = 0.5
+    energy_pressure_multiplier: float = 1.0
 
 
 _CATEGORY_MARGIN_LEVERAGE_CAP: dict[str, int] = {
@@ -176,10 +186,13 @@ class DynamicMarginSizer:
         snapshot: MarginCapitalSnapshot,
         leverage: float,
         free_margin_fraction: float,
+        *,
+        entry_min_margin_pct: float | None = None,
     ) -> float:
         if snapshot.equity <= 0 or leverage <= 0:
             return 0.0
-        max_margin_for_level = snapshot.equity * 100.0 / self.config.entry_min_margin_pct
+        min_ml = max(200.0, float(entry_min_margin_pct if entry_min_margin_pct is not None else self.config.entry_min_margin_pct))
+        max_margin_for_level = snapshot.equity * 100.0 / min_ml
         additional_margin_for_level = max_margin_for_level - snapshot.margin_used
         if additional_margin_for_level <= 0:
             return 0.0
@@ -203,15 +216,43 @@ class DynamicMarginSizer:
         calibrated_probability: float | None = None,
         round_trip_cost_pct: float | None = None,
         boldness_multiplier: float | None = None,
+        capability_decision: Any = None,
     ) -> PositionSizePlan:
         price = float(price or 0.0)
         leverage = int(leverage or 1)
         lot_decimals = max(0, int(lot_decimals or 0))
         slot_fraction = 0.5 if split_slot else 1.0
 
+        cap_tier = str(getattr(capability_decision, "tier", "STANDARD") or "STANDARD")
+        cap_prob_ok = bool(getattr(capability_decision, "probability_approved", True)) if capability_decision is not None else True
+        cap_speed = float(getattr(capability_decision, "capture_speed_score", 0.5) or 0.5) if capability_decision is not None else 0.5
+        cap_mult = float(getattr(capability_decision, "sizing_multiplier", 1.0) or 1.0) if capability_decision is not None else 1.0
+        cap_risk_frac = float(getattr(capability_decision, "capital_risk_fraction", 0.0) or 0.0) if capability_decision is not None else 0.0
+        effective_min_margin_pct = self.config.entry_min_margin_pct
+        if capability_decision is not None and cap_prob_ok and cap_tier in {"PRESSURE_SURGE", "APEX_CONVICTION"}:
+            # Probability-approved high-velocity setups may use slightly deeper margin utilization
+            # while maintaining a hard >=200% floor (well above Kraken's 80% margin call).
+            effective_min_margin_pct = max(200.0, min(self.config.entry_min_margin_pct, float(getattr(capability_decision, "entry_min_margin_pct", self.config.entry_min_margin_pct) or self.config.entry_min_margin_pct)))
+        elif capability_decision is not None and not cap_prob_ok:
+            effective_min_margin_pct = max(self.config.entry_min_margin_pct, float(getattr(capability_decision, "entry_min_margin_pct", 260.0) or 260.0))
+
         target = self.profit_target_usd(snapshot.equity, max_profit_target_usd)
         target_pct = (target / snapshot.equity * 100.0) if snapshot.equity > 0 else 0.0
         min_notional = self.pair_min_notional(price, ordermin, costmin)
+
+        if capability_decision is not None and cap_tier == "BLOCKED":
+            return PositionSizePlan(
+                False,
+                str(getattr(capability_decision, "reason", "blocked_by_capability_gate") or "blocked_by_capability_gate"),
+                min_notional=min_notional,
+                profit_target_usd=target,
+                target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=False,
+                capital_risk_fraction=0.0,
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=0.0,
+            )
 
         if str(pair_archetype or "").strip().lower() == "stable_peg_pair":
             return PositionSizePlan(
@@ -220,6 +261,8 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier="BLOCKED",
+                probability_approved=False,
             )
 
         if asset_category is not None:
@@ -239,6 +282,11 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=cap_risk_frac,
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
 
         base_fraction = (
@@ -247,7 +295,28 @@ class DynamicMarginSizer:
             else self.config.max_free_margin_fraction
         )
         desired_margin_fraction = base_fraction * slot_fraction
-        if any(v is not None for v in (asset_category, calibrated_probability, boldness_multiplier)):
+        if capability_decision is not None and cap_risk_frac > 0.0:
+            cat_weight = (
+                _CATEGORY_SIZING_WEIGHT.get(str(asset_category).strip().lower(), 0.90)
+                if asset_category is not None
+                else 1.0
+            )
+            if cap_prob_ok and cap_tier in {"PRESSURE_SURGE", "APEX_CONVICTION"}:
+                desired_margin_fraction = min(
+                    1.0 * slot_fraction,
+                    max(0.20 * slot_fraction, cap_risk_frac * slot_fraction * max(0.85, cat_weight)),
+                )
+            elif not cap_prob_ok or cap_tier == "CONSERVATIVE":
+                desired_margin_fraction = min(
+                    0.35 * slot_fraction,
+                    max(0.10 * slot_fraction, cap_risk_frac * slot_fraction * cat_weight),
+                )
+            else:
+                desired_margin_fraction = min(
+                    0.85 * slot_fraction,
+                    max(0.15 * slot_fraction, max(desired_margin_fraction * 0.75, cap_risk_frac * slot_fraction) * cat_weight),
+                )
+        elif any(v is not None for v in (asset_category, calibrated_probability, boldness_multiplier)):
             cat_weight = (
                 _CATEGORY_SIZING_WEIGHT.get(str(asset_category).strip().lower(), 0.90)
                 if asset_category is not None
@@ -267,7 +336,12 @@ class DynamicMarginSizer:
         hard_margin_fraction = 1.0 * slot_fraction
 
         requested_notional = snapshot.free_margin * desired_margin_fraction * leverage
-        max_safe = self.max_safe_notional(snapshot, leverage, hard_margin_fraction)
+        max_safe = self.max_safe_notional(
+            snapshot,
+            leverage,
+            hard_margin_fraction,
+            entry_min_margin_pct=effective_min_margin_pct,
+        )
         if max_safe <= 0:
             return PositionSizePlan(
                 False,
@@ -276,6 +350,11 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=round(desired_margin_fraction, 4),
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
 
         notional = min(requested_notional, max_safe)
@@ -290,6 +369,11 @@ class DynamicMarginSizer:
                     min_notional=min_notional,
                     profit_target_usd=target,
                     target_pct_equity=target_pct,
+                    capability_tier=cap_tier,
+                    probability_approved=cap_prob_ok,
+                    capital_risk_fraction=round(desired_margin_fraction, 4),
+                    capture_speed_score=cap_speed,
+                    energy_pressure_multiplier=cap_mult,
                 )
 
         volume = self._round_down(notional / price, lot_decimals)
@@ -323,6 +407,11 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=round(desired_margin_fraction, 4),
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
         if actual_notional > max_safe + max(0.01, price * 10 ** -lot_decimals):
             return PositionSizePlan(
@@ -338,11 +427,16 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=round(desired_margin_fraction, 4),
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
-        if projected_margin_pct < self.config.entry_min_margin_pct:
+        if projected_margin_pct < effective_min_margin_pct:
             return PositionSizePlan(
                 False,
-                f"projected margin {projected_margin_pct:.1f}% < required {self.config.entry_min_margin_pct:.0f}%",
+                f"projected margin {projected_margin_pct:.1f}% < required {effective_min_margin_pct:.0f}%",
                 volume=volume,
                 notional=actual_notional,
                 leverage=leverage,
@@ -353,6 +447,11 @@ class DynamicMarginSizer:
                 min_notional=min_notional,
                 profit_target_usd=target,
                 target_pct_equity=target_pct,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=round(desired_margin_fraction, 4),
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
 
         return PositionSizePlan(
@@ -368,6 +467,11 @@ class DynamicMarginSizer:
             min_notional=min_notional,
             profit_target_usd=target,
             target_pct_equity=target_pct,
+            capability_tier=cap_tier,
+            probability_approved=cap_prob_ok,
+            capital_risk_fraction=round(desired_margin_fraction, 4),
+            capture_speed_score=cap_speed,
+            energy_pressure_multiplier=cap_mult,
         )
 
     def plan_spot(
@@ -388,6 +492,7 @@ class DynamicMarginSizer:
         ordermin: float = 0.0,
         lot_decimals: int = 8,
         base_target_quote_usd: float | None = None,
+        capability_decision: Any = None,
     ) -> SpotSizePlan:
         """Plan a unified category-, probability-, fee-, and reserve-aware spot order size."""
         avail = max(0.0, _as_float(available_quote_usd, 0.0))
@@ -398,6 +503,28 @@ class DynamicMarginSizer:
         arch_key = str(pair_archetype or "crypto_major_pair").strip().lower()
         lot_dec = max(0, int(lot_decimals or 8))
 
+        cap_tier = str(getattr(capability_decision, "tier", "STANDARD") or "STANDARD")
+        cap_prob_ok = bool(getattr(capability_decision, "probability_approved", True)) if capability_decision is not None else True
+        cap_speed = float(getattr(capability_decision, "capture_speed_score", 0.5) or 0.5) if capability_decision is not None else 0.5
+        cap_mult = float(getattr(capability_decision, "sizing_multiplier", 1.0) or 1.0) if capability_decision is not None else 1.0
+        cap_risk_frac = float(getattr(capability_decision, "capital_risk_fraction", 0.0) or 0.0) if capability_decision is not None else 0.0
+
+        if capability_decision is not None and cap_tier == "BLOCKED":
+            return SpotSizePlan(
+                approved=False,
+                reason=str(getattr(capability_decision, "reason", "blocked_by_capability_gate") or "blocked_by_capability_gate"),
+                price=px,
+                available_quote_usd=avail,
+                reserve_usd=reserve,
+                asset_category=cat_key,
+                pair_archetype=arch_key,
+                capability_tier=cap_tier,
+                probability_approved=False,
+                capital_risk_fraction=0.0,
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=0.0,
+            )
+
         if arch_key == "stable_peg_pair":
             return SpotSizePlan(
                 approved=False,
@@ -407,6 +534,8 @@ class DynamicMarginSizer:
                 reserve_usd=reserve,
                 asset_category=cat_key,
                 pair_archetype=arch_key,
+                capability_tier="BLOCKED",
+                probability_approved=False,
             )
         if px <= 0.0:
             return SpotSizePlan(
@@ -417,6 +546,8 @@ class DynamicMarginSizer:
                 reserve_usd=reserve,
                 asset_category=cat_key,
                 pair_archetype=arch_key,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
             )
 
         pair_floor = max(
@@ -443,10 +574,34 @@ class DynamicMarginSizer:
                 sizing_multiplier=sizing_mult,
                 asset_category=cat_key,
                 pair_archetype=arch_key,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=cap_risk_frac,
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
 
-        anchor = _as_float(base_target_quote_usd, max_cap * 0.70) if base_target_quote_usd is not None else max_cap * 0.70
-        desired_quote = max(pair_floor, min(max_cap, anchor * sizing_mult))
+        if capability_decision is not None and cap_risk_frac > 0.0:
+            dyn_cap = max(pair_floor, _as_float(getattr(capability_decision, "dynamic_max_quote_usd", max_cap), max_cap))
+            if cap_prob_ok and cap_tier in {"PRESSURE_SURGE", "APEX_CONVICTION"}:
+                # Probability matrix approved fast high-conviction capture: scale dynamically
+                # with real venue deployable cash (always keeping survival reserve intact).
+                max_cap = max(max_cap, min(deployable_after_reserve, dyn_cap))
+                sizing_mult = round(max(0.40, min(1.90, cat_weight * cap_mult)), 4)
+                desired_quote = max(pair_floor, min(max_cap, deployable_after_reserve * cap_risk_frac * max(0.85, cat_weight)))
+            elif not cap_prob_ok or cap_tier == "CONSERVATIVE":
+                sizing_mult = round(max(0.40, min(0.95, cat_weight * cap_mult)), 4)
+                desired_quote = max(pair_floor, min(max_cap, deployable_after_reserve * cap_risk_frac))
+            else:
+                max_cap = max(max_cap, min(deployable_after_reserve, dyn_cap))
+                sizing_mult = round(max(0.45, min(1.35, cat_weight * cap_mult)), 4)
+                anchor = _as_float(base_target_quote_usd, max_cap * 0.70) if base_target_quote_usd is not None else max_cap * 0.70
+                equity_target = deployable_after_reserve * cap_risk_frac
+                desired_quote = max(pair_floor, min(max_cap, max(anchor * sizing_mult, equity_target * max(0.85, cat_weight))))
+        else:
+            anchor = _as_float(base_target_quote_usd, max_cap * 0.70) if base_target_quote_usd is not None else max_cap * 0.70
+            desired_quote = max(pair_floor, min(max_cap, anchor * sizing_mult))
+
         planned_quote = round(max(pair_floor, min(desired_quote, deployable_after_reserve, max_cap)), 2)
 
         volume = self._round_down(planned_quote / px, lot_dec)
@@ -462,6 +617,7 @@ class DynamicMarginSizer:
         rt_cost_usd = actual_quote * (rt_pct / 100.0) if rt_pct > 0.0 else (entry_fee_usd * 2.0)
         profit_target = max(self.config.min_profit_target_usd, round(rt_cost_usd * 0.25, 4))
         req_with_reserve = actual_quote + entry_fee_usd + reserve
+        eff_risk_frac = round(actual_quote / max(deployable_after_reserve, 1e-6), 4) if deployable_after_reserve > 0 else 0.0
 
         if req_with_reserve > avail + 1e-6 or actual_quote < pair_floor - 1e-4:
             return SpotSizePlan(
@@ -479,6 +635,11 @@ class DynamicMarginSizer:
                 sizing_multiplier=sizing_mult,
                 asset_category=cat_key,
                 pair_archetype=arch_key,
+                capability_tier=cap_tier,
+                probability_approved=cap_prob_ok,
+                capital_risk_fraction=eff_risk_frac,
+                capture_speed_score=cap_speed,
+                energy_pressure_multiplier=cap_mult,
             )
 
         return SpotSizePlan(
@@ -496,6 +657,11 @@ class DynamicMarginSizer:
             sizing_multiplier=sizing_mult,
             asset_category=cat_key,
             pair_archetype=arch_key,
+            capability_tier=cap_tier,
+            probability_approved=cap_prob_ok,
+            capital_risk_fraction=eff_risk_frac,
+            capture_speed_score=cap_speed,
+            energy_pressure_multiplier=cap_mult,
         )
 
     @staticmethod

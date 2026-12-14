@@ -980,6 +980,8 @@ def evaluate_emotional_cognitive_architecture(
             "key_metric": metric,
         }
 
+    eq_pressure = _read_json(base / "state" / "aureon_equity_energy_pressure.json", {})
+    gep_blk = eq_pressure.get("global_equity_pressure") if isinstance(eq_pressure.get("global_equity_pressure"), Mapping) else {}
     coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
     data_ingestion_awareness = [
         _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
@@ -988,6 +990,15 @@ def evaluate_emotional_cognitive_architecture(
             "global_energy_flow",
             "state/global_energy_flow.json",
             {"total_energy_usd": energy_flow.get("total_energy_usd"), "flow_regime": energy_flow.get("flow_regime")},
+        ),
+        _layer(
+            "equity_energy_pressure",
+            "state/aureon_equity_energy_pressure.json",
+            {
+                "total_equity_usd": gep_blk.get("total_equity_usd"),
+                "deployable_pressure_usd": gep_blk.get("total_deployable_pressure_usd"),
+                "dynamic_capability_mode": eq_pressure.get("dynamic_capability_mode"),
+            },
         ),
         _layer(
             "planetary_financial_substrate",
@@ -1030,6 +1041,13 @@ def evaluate_emotional_cognitive_architecture(
         "market_stress": round(market_stress, 4),
         "depeg_pressure": round(depeg, 4),
         "memecoin_froth": round(froth, 4),
+        "equity_energy_pressure_awareness": {
+            "total_equity_usd": gep_blk.get("total_equity_usd"),
+            "deployable_pressure_usd": gep_blk.get("total_deployable_pressure_usd"),
+            "dynamic_capability_mode": eq_pressure.get("dynamic_capability_mode"),
+            "goal_urgency_multiplier": eq_pressure.get("goal_urgency_multiplier"),
+            "energy_pressure_index": eq_pressure.get("energy_pressure_index"),
+        },
     }
 
     payload: Dict[str, Any] = {

@@ -69,6 +69,8 @@ def compute_metabolic_sustainability(
     active_hours_per_day: float = 14.0,
     monthly_cloud_cost_gbp: float | None = None,
     surplus_multiplier: float | None = None,
+    kraken_usd: float = 0.0,
+    binance_usd: float = 0.0,
 ) -> dict[str, Any]:
     """Compute grounded cloud operating burn-rate vs realized & projected net P&L velocity.
 
@@ -98,11 +100,18 @@ def compute_metabolic_sustainability(
     daily_surplus_target_gbp = daily_burn_gbp * surplus_mult
     active_hourly_surplus_target_gbp = daily_surplus_target_gbp / max(1.0, active_hours_per_day)
 
-    total_capital_gbp = max(0.0, capital_gbp) + max(0.0, alpaca_usd) * gbp_per_usd
+    total_capital_gbp = (
+        max(0.0, capital_gbp)
+        + max(0.0, alpaca_usd) * gbp_per_usd
+        + max(0.0, kraken_usd) * gbp_per_usd
+        + max(0.0, binance_usd) * gbp_per_usd
+    )
     capital_reserve_gbp = max(10.0, capital_gbp * CAPITAL_SURVIVAL_RESERVE_PCT) if capital_gbp > 0 else 0.0
     alpaca_deployable_gbp = max(0.0, alpaca_usd - ALPACA_CASH_RESERVE_USD) * gbp_per_usd
+    kraken_deployable_gbp = max(0.0, kraken_usd - 3.0) * gbp_per_usd
+    binance_deployable_gbp = max(0.0, binance_usd - 1.0) * gbp_per_usd
     capital_deployable_gbp = max(0.0, capital_gbp - capital_reserve_gbp)
-    total_deployable_gbp = capital_deployable_gbp + alpaca_deployable_gbp
+    total_deployable_gbp = capital_deployable_gbp + alpaca_deployable_gbp + kraken_deployable_gbp + binance_deployable_gbp
 
     used_margin = max(0.0, capital_used_margin_gbp)
     idle_deployable_gbp = max(0.0, total_deployable_gbp - used_margin)
@@ -760,6 +769,8 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
     baseline_gbp = _finite(king_state.get("session_baseline_gbp"), 25.56)
     realized_session_gbp = round(capital_gbp - baseline_gbp, 4)
     alpaca_usd = _finite(((rt_status.get("combined") or {}).get("alpaca_equity")), 6.85)
+    kraken_usd = _finite(((rt_status.get("combined") or {}).get("kraken_equity")), 0.0)
+    binance_usd = _finite(((rt_status.get("combined") or {}).get("binance_equity")), 0.0)
 
     # Sustainable hourly net capture estimate anchored to real session velocity + live top candidate efficiency
     # (discounted conservatively by duty_cycle = 0.22 so idle/cooldown windows are accounted for honestly)
@@ -779,6 +790,8 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
     metabolic_sustainability = compute_metabolic_sustainability(
         capital_gbp=capital_gbp,
         alpaca_usd=alpaca_usd,
+        kraken_usd=kraken_usd,
+        binance_usd=binance_usd,
         realized_24h_gbp=max(0.0, realized_session_gbp) + max(0.0, _finite(alpaca_usd - 6.85, 0.0) * 0.79),
         achievable_hourly_gbp=achievable_hourly_gbp,
         capital_used_margin_gbp=capital_used_margin_gbp,
@@ -796,8 +809,8 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
         )
     candidates.sort(
         key=lambda c: (
-            c["venue"] in {"capital", "alpaca"},
-            c["venue"] == "capital",
+            c["venue"] in {"capital", "kraken", "alpaca", "binance"},
+            c["venue"] in {"capital", "kraken"},
             c.get("metabolic_priority_score", c["energy_capture_efficiency"]),
         ),
         reverse=True,
@@ -915,7 +928,7 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
     )
     now_iso_str = _utc_iso()
     gbp_to_usd = 1.27
-    total_portfolio_usd = round(capital_gbp * gbp_to_usd + alpaca_usd, 4)
+    total_portfolio_usd = round(capital_gbp * gbp_to_usd + alpaca_usd + kraken_usd + binance_usd, 4)
     emotional_snap = _read_json(STATE_DIR / "aureon_emotional_cognitive_state.json")
     emo_coh = _clamp01(emotional_snap.get("emotional_coherence"), 0.78) if emotional_snap else None
     bold_mult = _finite(emotional_snap.get("boldness_sizing_multiplier"), 1.0) if emotional_snap else 1.0
@@ -929,6 +942,8 @@ def refresh_temporal_now_and_goal_eta() -> dict[str, Any]:
         "truth_status": "real_derived",
         "capital_gbp": capital_gbp,
         "alpaca_usd": alpaca_usd,
+        "kraken_usd": kraken_usd,
+        "binance_usd": binance_usd,
         "current_usd": total_portfolio_usd,
         "total_usd": total_portfolio_usd,
         "equity_usd": total_portfolio_usd,

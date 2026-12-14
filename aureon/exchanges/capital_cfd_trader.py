@@ -5249,13 +5249,67 @@ class CapitalCFDTrader:
             item["orchestrator_approved"] = bool(gate.get("approved"))
 
             # Extract Queen's sizing modifier from the orchestrator + risk-bounded Fortes Fortuna boldness ethos
+            # + probability-matrix-gated equity energy-pressure capability
             raw_sizing = gate.get("sizing", 1.0)
             base_queen_sizing = max(0.10, min(2.0, float(raw_sizing) if not isinstance(raw_sizing, dict) else 1.0))
-            queen_sizing = max(0.10, min(2.0, round(base_queen_sizing * float(emo_wheel.get("boldness_multiplier", 1.0) or 1.0), 4)))
+            bold_mult = float(emo_wheel.get("boldness_multiplier", 1.0) or 1.0)
+            cap_mult = 1.0
+            cap_tier = "STANDARD"
+            cap_prob_approved = False
+            cap_risk_frac = 0.0
+            try:
+                from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+                from aureon.strategies.category_probability_calibrator import calibrate_candidate_probability
+                from aureon.trading.equity_energy_pressure_engine import evaluate_probability_gated_capability
+
+                tax = classify_instrument(symbol, venue="capital")
+                raw_conf = max(0.25, min(0.95, 0.45 + min(0.50, base_score * 0.25)))
+                cal = calibrate_candidate_probability(
+                    symbol=symbol,
+                    venue="capital",
+                    market_type="cfd",
+                    side=side,
+                    raw_confidence=raw_conf,
+                    change_pct=change_pct,
+                    price=price,
+                    taxonomy=tax,
+                )
+                acct_eq = float(getattr(self, "_last_account_equity_gbp", 0.0) or 25.0) * 1.27
+                acct_free = float(getattr(self, "_last_account_free_gbp", 0.0) or (acct_eq / 1.27)) * 1.27
+                eta_min = float(tnow.get("eta_minutes", 0.0) or 0.0)
+                eta_sec = (eta_min * 60.0) if eta_min > 0 else (float(item.get("eta_to_target", 0.0) or 0.0) * 900.0)
+                cap_dec = evaluate_probability_gated_capability(
+                    venue="capital",
+                    market_type="cfd",
+                    venue_equity_usd=acct_eq,
+                    venue_free_usd=acct_free,
+                    venue_reserve_usd=max(10.0, (acct_eq / 1.27) * 0.45) * 1.27,
+                    probability_approved=bool(cal.get("actionable", False)),
+                    calibrated_probability=float(cal.get("calibrated_probability", raw_conf)),
+                    net_profit_probability=float(cal.get("net_profit_probability", raw_conf)),
+                    cost_efficiency_ratio=float(cal.get("cost_efficiency_ratio", 1.0)),
+                    estimated_target_eta_sec=eta_sec if eta_sec > 0 else None,
+                    fast_money_score=min(1.0, max(0.0, float(tnow.get("energy_capture_efficiency", 0.5) or 0.5))),
+                    boldness_multiplier=bold_mult,
+                    asset_category=str(tax.get("asset_category") or "commodity"),
+                    pair_archetype=str(tax.get("pair_archetype") or "commodity_pair"),
+                    exchange_max_leverage=20,
+                )
+                cap_mult = cap_dec.sizing_multiplier
+                cap_tier = cap_dec.tier
+                cap_prob_approved = cap_dec.probability_approved
+                cap_risk_frac = cap_dec.capital_risk_fraction
+                item["energy_pressure_capability"] = cap_dec.to_dict()
+            except Exception:
+                pass
+            queen_sizing = max(0.10, min(2.0, round(base_queen_sizing * bold_mult * cap_mult, 4)))
             item["queen_sizing"] = queen_sizing
+            item["capability_tier"] = cap_tier
+            item["probability_matrix_approved"] = cap_prob_approved
+            item["capital_risk_fraction"] = round(cap_risk_frac, 4)
             item["emotional_ethos_bonus"] = float(emo_wheel.get("bonus", 0.0) or 0.0)
             item["dominant_emotion"] = str(emo_wheel.get("dominant_emotion") or "love")
-            item["boldness_sizing_multiplier"] = float(emo_wheel.get("boldness_multiplier", 1.0) or 1.0)
+            item["boldness_sizing_multiplier"] = bold_mult
             item["big_wheel_direction"] = str(emo_wheel.get("big_wheel_direction") or "NEUTRAL")
 
             if not gate.get("approved"):

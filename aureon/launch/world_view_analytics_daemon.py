@@ -1207,6 +1207,27 @@ def refresh_seer_lyra_and_metacognition(
     except Exception as exc:
         wiki_research_summary = {"error": str(exc), "research_coherence": 0.0}
 
+    # 3.95 Organism-Wide Equity Energy-Pressure & Dynamic Capability Posture
+    equity_pressure_summary: dict[str, Any] = {}
+    try:
+        from aureon.trading.equity_energy_pressure_engine import compute_organism_energy_pressure
+
+        ep_raw = compute_organism_energy_pressure(root=REPO_ROOT, persist=True)
+        gep = ep_raw.get("global_equity_pressure") or {}
+        equity_pressure_summary = {
+            "dynamic_capability_mode": ep_raw.get("dynamic_capability_mode"),
+            "energy_pressure_index": ep_raw.get("energy_pressure_index", 0.5),
+            "goal_urgency_multiplier": ep_raw.get("goal_urgency_multiplier", 1.0),
+            "total_equity_usd": gep.get("total_equity_usd", 0.0),
+            "total_equity_gbp": gep.get("total_equity_gbp", 0.0),
+            "total_deployable_pressure_usd": gep.get("total_deployable_pressure_usd", 0.0),
+            "pressure_utilization_pct": gep.get("pressure_utilization_pct", 0.0),
+            "armed_venue_count": gep.get("armed_venue_count", 0),
+            "venues": ep_raw.get("venues", {}),
+        }
+    except Exception as exc:
+        equity_pressure_summary = {"error": str(exc), "energy_pressure_index": 0.5}
+
     # 4. MetacognitionMonitor self-reflection (loops delayed self-term back into whole-body HNC blend)
     self_assess_dict: dict[str, Any] = {}
     try:
@@ -1254,6 +1275,7 @@ def refresh_seer_lyra_and_metacognition(
             "pricing_hurdle_awareness": 0.90 if tax_sum.get("pricing_structure_summary") else 0.5,
             "global_energy_flow_clarity": round(min(1.0, 0.5 + 0.5 * abs(ef_pressure)), 4) if energy_ctx else 0.5,
             "unified_backtest_calibration": round(max(0.0, min(1.0, 1.0 - bt_brier)), 4) if bt_graded >= 10 else 0.5,
+            "equity_energy_pressure": round(float(equity_pressure_summary.get("energy_pressure_index", 0.5) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1275,6 +1297,7 @@ def refresh_seer_lyra_and_metacognition(
                     f"BigWheel={big_wheel_summary.get('autonomy_hub_symbol')}:{big_wheel_summary.get('autonomy_hub_direction')}(HQ={big_wheel_summary.get('grand_wheel_hq')},wiki={wiki_research_summary.get('total_concepts_mastered')})",
                     f"TaxonomyCorrProb={corr_mat.get('correlation_regime', 'UNKNOWN')}(dir={tax_sum.get('directional_tradable_count', 0)},peg_excl={tax_sum.get('stable_peg_pair_count', 0)},cal_act={prob_mat.get('actionable_pairs', 0)})",
                     f"EnergyFlow={energy_ctx.get('flow_regime', 'UNKNOWN')}(pressure={ef_pressure:.3f},in={energy_rot.get('dominant_inflow_bucket')},out={energy_rot.get('dominant_outflow_bucket')},backtest_hit={bt_hit:.3f}/n={bt_graded})",
+                    f"EquityPressure={equity_pressure_summary.get('dynamic_capability_mode', 'BALANCED')}(eq=${float(equity_pressure_summary.get('total_equity_usd', 0.0) or 0.0):.2f},deploy=${float(equity_pressure_summary.get('total_deployable_pressure_usd', 0.0) or 0.0):.2f},urg={float(equity_pressure_summary.get('goal_urgency_multiplier', 1.0) or 1.0):.2f}x)",
                 ],
             }
         )
@@ -1380,6 +1403,7 @@ def refresh_seer_lyra_and_metacognition(
         },
         "global_energy_flow": global_energy_flow_compact,
         "unified_probability_backtest": unified_backtest_compact,
+        "equity_energy_pressure": equity_pressure_summary,
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
         "hnc_substrate": {
@@ -1404,6 +1428,9 @@ def refresh_seer_lyra_and_metacognition(
         "boldness_multiplier": emotional_summary.get("boldness_sizing_multiplier"),
         "wheel_goal_coherence": big_wheel_summary.get("wheel_goal_coherence"),
         "wiki_concepts_mastered": wiki_research_summary.get("total_concepts_mastered"),
+        "equity_pressure_mode": equity_pressure_summary.get("dynamic_capability_mode"),
+        "total_equity_usd": equity_pressure_summary.get("total_equity_usd"),
+        "total_deployable_pressure_usd": equity_pressure_summary.get("total_deployable_pressure_usd"),
         "self_coherence": self_assess_dict.get("self_coherence"),
     }
 

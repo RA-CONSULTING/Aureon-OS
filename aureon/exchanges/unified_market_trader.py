@@ -7874,7 +7874,14 @@ class UnifiedMarketTrader:
             "error": str(error),
         }
 
-    def _execute_kraken_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
+    def _execute_kraken_spot_route(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        *,
+        candidate_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {
                 "ok": False,
@@ -7958,6 +7965,20 @@ class UnifiedMarketTrader:
                             "reason": "stable_peg_pair_excluded_from_directional_spot",
                         }
                     cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "crypto_major")
+                    cap_decision = self._evaluate_route_capability(
+                        venue="kraken",
+                        market_type="spot",
+                        side=side_norm,
+                        venue_equity_usd=best_available_usd,
+                        venue_free_usd=best_available_usd,
+                        venue_reserve_usd=KRAKEN_SPOT_COLLATERAL_RESERVE_USD,
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        exchange_max_leverage=1,
+                        min_trade_usd=min_quote_usd,
+                        env_max_quote_usd=max_quote_usd,
+                        candidate_context=candidate_context,
+                    )
                     spot_plan = DynamicMarginSizer().plan_spot(
                         best_available_usd,
                         reserve_usd=KRAKEN_SPOT_COLLATERAL_RESERVE_USD,
@@ -7968,12 +7989,15 @@ class UnifiedMarketTrader:
                         round_trip_cost_pct=float(cost_profile.get("full_break_even_move_pct") or cost_profile.get("required_move_pct") or 0.0),
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        calibrated_probability=cap_decision.net_profit_probability,
                         base_target_quote_usd=spot_quote_usd,
-                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
+                        boldness_multiplier=cap_decision.boldness_multiplier,
+                        capability_decision=cap_decision,
                     )
                     if spot_plan.approved and spot_plan.quote_usd >= min_quote_usd:
                         spot_quote_usd = spot_plan.quote_usd
                         cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
+                        cost_profile["energy_pressure_capability"] = cap_decision.to_dict()
                 except Exception:
                     est_fee = float(cost_profile.get("estimated_entry_fee_usd", 0.0) or 0.0)
                     safe_deployable = best_available_usd - KRAKEN_SPOT_COLLATERAL_RESERVE_USD - est_fee - 0.05
@@ -8259,6 +8283,7 @@ class UnifiedMarketTrader:
         quote_usd: float,
         *,
         exact_quantity: Optional[float] = None,
+        candidate_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "alpaca", "market_type": "spot", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
@@ -8291,6 +8316,20 @@ class UnifiedMarketTrader:
 
                     tax = classify_instrument(symbol, venue="alpaca")
                     cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "equity")
+                    cap_decision = self._evaluate_route_capability(
+                        venue="alpaca",
+                        market_type="spot",
+                        side=side_norm,
+                        venue_equity_usd=avail_cash,
+                        venue_free_usd=avail_cash,
+                        venue_reserve_usd=cash_reserve_usd,
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "equity_pair"),
+                        exchange_max_leverage=1,
+                        min_trade_usd=quote_usd,
+                        env_max_quote_usd=max_quote_cap,
+                        candidate_context=candidate_context,
+                    )
                     alp_plan = DynamicMarginSizer().plan_spot(
                         avail_cash,
                         reserve_usd=cash_reserve_usd,
@@ -8301,13 +8340,16 @@ class UnifiedMarketTrader:
                         round_trip_cost_pct=float(cost_profile.get("required_move_pct", 0.0) or 0.0),
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "equity_pair"),
+                        calibrated_probability=cap_decision.net_profit_probability,
                         min_notional_usd=1.0,
                         base_target_quote_usd=max_quote_cap,
-                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
+                        boldness_multiplier=cap_decision.boldness_multiplier,
+                        capability_decision=cap_decision,
                     )
                     if alp_plan.approved and alp_plan.quote_usd > quote_usd:
                         quote_usd = alp_plan.quote_usd
                         cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
+                        cost_profile["energy_pressure_capability"] = cap_decision.to_dict()
                 except Exception:
                     safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.05)
                     if safe_deployable > quote_usd:
@@ -8482,7 +8524,14 @@ class UnifiedMarketTrader:
 
         return True, []
 
-    def _execute_binance_spot_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
+    def _execute_binance_spot_route(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        *,
+        candidate_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "binance", "market_type": "spot", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
         request = self._validated_route_order_request(side, symbol, quote_usd)
@@ -8549,6 +8598,20 @@ class UnifiedMarketTrader:
                         }
                     cat_key = str(tax.get("sub_category") if tax.get("asset_category") == "crypto" else tax.get("asset_category") or "crypto_major")
                     bin_max_quote = max(quote_usd, _env_float("BINANCE_SPOT_MAX_QUOTE_USD", 12.0))
+                    cap_decision = self._evaluate_route_capability(
+                        venue="binance",
+                        market_type="spot",
+                        side=side_norm,
+                        venue_equity_usd=avail_quote_usd,
+                        venue_free_usd=avail_quote_usd,
+                        venue_reserve_usd=1.0,
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        exchange_max_leverage=1,
+                        min_trade_usd=max(5.0, quote_usd),
+                        env_max_quote_usd=bin_max_quote,
+                        candidate_context=candidate_context,
+                    )
                     bin_plan = DynamicMarginSizer().plan_spot(
                         avail_quote_usd,
                         reserve_usd=1.0,
@@ -8559,13 +8622,16 @@ class UnifiedMarketTrader:
                         round_trip_cost_pct=float(cost_profile.get("full_break_even_move_pct") or cost_profile.get("required_move_pct") or 0.0),
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        calibrated_probability=cap_decision.net_profit_probability,
                         min_notional_usd=5.0,
                         base_target_quote_usd=bin_max_quote * 0.75,
-                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
+                        boldness_multiplier=cap_decision.boldness_multiplier,
+                        capability_decision=cap_decision,
                     )
                     if bin_plan.approved and bin_plan.quote_usd >= quote_usd:
                         quote_usd = bin_plan.quote_usd
                         cost_profile = self._binance_spot_cost_profile(side_norm, symbol, quote_usd, price)
+                        cost_profile["energy_pressure_capability"] = cap_decision.to_dict()
                 except Exception:
                     pass
             required_with_reserve_usd = quote_usd + 1.0
@@ -8624,8 +8690,15 @@ class UnifiedMarketTrader:
             "result": result,
         }
 
-    def _kraken_margin_leverage_for_route(self, client: Any, symbol: str, side: str) -> int:
-        preferred = max(1, int(KRAKEN_MARGIN_LEVERAGE or 1))
+    def _kraken_margin_leverage_for_route(
+        self,
+        client: Any,
+        symbol: str,
+        side: str,
+        *,
+        preferred_override: Optional[int] = None,
+    ) -> int:
+        preferred = max(1, int(preferred_override if preferred_override is not None else (KRAKEN_MARGIN_LEVERAGE or 1)))
         if client is None or not hasattr(client, "get_pair_leverage"):
             return 0
         try:
@@ -8645,7 +8718,31 @@ class UnifiedMarketTrader:
         eligible = [value for value in valid if value <= preferred]
         return max(eligible) if eligible else min(valid)
 
-    def _execute_kraken_margin_route(self, side: str, symbol: str, quote_usd: float) -> Dict[str, Any]:
+    def _kraken_margin_max_leverage_for_route(self, client: Any, symbol: str, side: str) -> int:
+        if client is None or not hasattr(client, "get_pair_leverage"):
+            return max(1, int(KRAKEN_MARGIN_LEVERAGE or 2))
+        try:
+            info = client.get_pair_leverage(symbol)
+        except Exception:
+            info = {}
+        if not isinstance(info, dict):
+            return max(1, int(KRAKEN_MARGIN_LEVERAGE or 2))
+        side_norm = "buy" if str(side or "BUY").upper() == "BUY" else "sell"
+        key = "leverage_buy" if side_norm == "buy" else "leverage_sell"
+        try:
+            valid = sorted({int(float(value)) for value in (info.get(key) or []) if int(float(value)) > 0})
+        except Exception:
+            valid = []
+        return max(valid) if valid else max(1, int(KRAKEN_MARGIN_LEVERAGE or 2))
+
+    def _execute_kraken_margin_route(
+        self,
+        side: str,
+        symbol: str,
+        quote_usd: float,
+        *,
+        candidate_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         if not self._runtime_real_orders_allowed():
             return {"ok": False, "submitted": False, "status": "denied", "venue": "kraken", "market_type": "margin", "symbol": symbol, "reason": "real_orders_not_allowed_by_runtime"}
         request = self._validated_route_order_request(side, symbol, quote_usd)
@@ -8685,6 +8782,29 @@ class UnifiedMarketTrader:
                     ordermin = float((sym_filters or {}).get("min_qty", 0.0001) or 0.0001)
                     costmin = float((sym_filters or {}).get("min_notional", 5.0) or 5.0)
                     lot_decimals = int((sym_filters or {}).get("lot_decimals", 6) or 6)
+                    pair_max_lev = self._kraken_margin_max_leverage_for_route(client, symbol, side_norm)
+                    cap_decision = self._evaluate_route_capability(
+                        venue="kraken",
+                        market_type="margin",
+                        side=side_norm,
+                        venue_equity_usd=snap.equity,
+                        venue_free_usd=snap.free_margin,
+                        venue_reserve_usd=0.0,
+                        asset_category=cat_key,
+                        pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        exchange_max_leverage=pair_max_lev,
+                        min_trade_usd=costmin,
+                        candidate_context=candidate_context,
+                    )
+                    if cap_decision.probability_approved and cap_decision.recommended_leverage > 0:
+                        dyn_lev = self._kraken_margin_leverage_for_route(
+                            client,
+                            symbol,
+                            side_norm,
+                            preferred_override=cap_decision.recommended_leverage,
+                        )
+                        if dyn_lev > 0:
+                            leverage = dyn_lev
                     plan = DynamicMarginSizer().plan(
                         snap,
                         price=price,
@@ -8695,8 +8815,10 @@ class UnifiedMarketTrader:
                         costmin=costmin,
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
+                        calibrated_probability=cap_decision.net_profit_probability,
                         round_trip_cost_pct=float(cost_profile.get("round_trip_cost_pct", 0.0) or 0.0),
-                        boldness_multiplier=float(self._unified_cognitive_context().get("boldness", 1.0)),
+                        boldness_multiplier=cap_decision.boldness_multiplier,
+                        capability_decision=cap_decision,
                     )
                     sizing_plan_dict = {
                         "approved": plan.approved,
@@ -8707,6 +8829,11 @@ class UnifiedMarketTrader:
                         "required_margin": round(plan.required_margin, 4),
                         "projected_margin_pct": round(plan.projected_margin_pct, 2),
                         "asset_category": cat_key,
+                        "capability_tier": plan.capability_tier,
+                        "probability_approved": plan.probability_approved,
+                        "capital_risk_fraction": plan.capital_risk_fraction,
+                        "capture_speed_score": plan.capture_speed_score,
+                        "energy_pressure_capability": cap_decision.to_dict(),
                     }
                     if not plan.approved:
                         return {
@@ -9080,10 +9207,11 @@ class UnifiedMarketTrader:
                             market_type,
                             route_symbol,
                             side,
-                            lambda side=side, route_symbol=route_symbol: self._execute_kraken_spot_route(
+                            lambda side=side, route_symbol=route_symbol, item=item: self._execute_kraken_spot_route(
                                 side,
                                 route_symbol,
                                 ORDER_EXECUTOR_QUOTE_USD,
+                                candidate_context=item,
                             ),
                         )
                     elif venue == "kraken" and market_type == "margin":
@@ -9093,10 +9221,11 @@ class UnifiedMarketTrader:
                             market_type,
                             route_symbol,
                             side,
-                            lambda side=side, route_symbol=route_symbol: self._execute_kraken_margin_route(
+                            lambda side=side, route_symbol=route_symbol, item=item: self._execute_kraken_margin_route(
                                 side,
                                 route_symbol,
                                 KRAKEN_MARGIN_QUOTE_USD,
+                                candidate_context=item,
                             ),
                         )
                     elif venue == "alpaca" and market_type == "spot":
@@ -9106,10 +9235,11 @@ class UnifiedMarketTrader:
                             market_type,
                             route_symbol,
                             side,
-                            lambda side=side, route_symbol=route_symbol: self._execute_alpaca_spot_route(
+                            lambda side=side, route_symbol=route_symbol, item=item: self._execute_alpaca_spot_route(
                                 side,
                                 route_symbol,
                                 ORDER_EXECUTOR_QUOTE_USD,
+                                candidate_context=item,
                             ),
                         )
                     elif venue == "binance" and market_type == "spot":
@@ -9119,10 +9249,11 @@ class UnifiedMarketTrader:
                             market_type,
                             route_symbol,
                             side,
-                            lambda side=side, route_symbol=route_symbol: self._execute_binance_spot_route(
+                            lambda side=side, route_symbol=route_symbol, item=item: self._execute_binance_spot_route(
                                 side,
                                 route_symbol,
                                 ORDER_EXECUTOR_QUOTE_USD,
+                                candidate_context=item,
                             ),
                         )
                     elif venue == "binance" and market_type == "margin":
@@ -9923,6 +10054,7 @@ class UnifiedMarketTrader:
         backtest = _load_state("unified_probability_backtest.json")
         energy = _load_state("global_energy_flow.json")
         emotional = _load_state("aureon_emotional_cognitive_state.json")
+        eq_pressure = _load_state("aureon_equity_energy_pressure.json")
 
         history_scores: Dict[str, float] = {}
         for bucket, info in (backtest.get("per_bucket") or {}).items():
@@ -9952,6 +10084,14 @@ class UnifiedMarketTrader:
             boldness = 1.0
         boldness = max(0.85, min(1.18, boldness))
 
+        try:
+            goal_urgency = float(eq_pressure.get("goal_urgency_multiplier", 1.05) or 1.05)
+            if not math.isfinite(goal_urgency):
+                goal_urgency = 1.05
+        except (TypeError, ValueError):
+            goal_urgency = 1.05
+        goal_urgency = max(0.90, min(1.35, goal_urgency))
+
         ctx: Dict[str, Any] = {
             "history_scores": history_scores,
             "bucket_pressure": bucket_pressure,
@@ -9960,10 +10100,83 @@ class UnifiedMarketTrader:
             "boldness": boldness,
             "dominant_emotion": emotional.get("dominant_emotion"),
             "backtest_graded": int(backtest.get("total_graded", 0) or 0),
+            "goal_urgency_multiplier": goal_urgency,
+            "energy_pressure_index": float(eq_pressure.get("energy_pressure_index", 0.5) or 0.5),
+            "dynamic_capability_mode": str(eq_pressure.get("dynamic_capability_mode") or "PRESSURE_HARVEST"),
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts
         return ctx
+
+    def _evaluate_route_capability(
+        self,
+        *,
+        venue: str,
+        market_type: str,
+        side: str,
+        venue_equity_usd: float,
+        venue_free_usd: float,
+        venue_reserve_usd: float,
+        asset_category: str,
+        pair_archetype: str,
+        exchange_max_leverage: int = 1,
+        min_trade_usd: float = 5.0,
+        env_max_quote_usd: Optional[float] = None,
+        candidate_context: Optional[Dict[str, Any]] = None,
+    ) -> Any:
+        """Compute probability-matrix-gated dynamic energy-pressure sizing for a route."""
+        from aureon.trading.equity_energy_pressure_engine import evaluate_probability_gated_capability
+
+        cog_ctx = self._unified_cognitive_context()
+        cand = candidate_context if isinstance(candidate_context, dict) else {}
+        cal_prof = cand.get("calibrated_probability_profile") if isinstance(cand.get("calibrated_probability_profile"), dict) else {}
+        ef_ctx = cand.get("energy_flow_context") if isinstance(cand.get("energy_flow_context"), dict) else {}
+
+        cal_prob = float(cal_prof.get("calibrated_probability") or cand.get("calibrated_probability") or cand.get("confidence") or 0.55)
+        net_prob = float(cal_prof.get("net_profit_probability") or cand.get("net_profit_probability") or cal_prob)
+        cost_eff = float(cal_prof.get("cost_efficiency_ratio") or (1.25 if net_prob >= 0.55 else 0.95))
+        if "actionable" in cal_prof:
+            prob_approved = bool(cal_prof.get("actionable"))
+        else:
+            prob_approved = bool(net_prob >= 0.48 and cost_eff >= 1.0)
+
+        eta_sec = cand.get("estimated_target_eta_sec")
+        fast_money = cand.get("fast_money_score")
+        profit_vel = cand.get("profit_velocity_score")
+        bt_score = float(ef_ctx.get("history_validation_score") or 0.50)
+
+        bp_val = ef_ctx.get("bucket_pressure")
+        ef_aligned: Optional[bool] = None
+        if isinstance(bp_val, (int, float)) and math.isfinite(float(bp_val)):
+            side_up = str(side or "BUY").upper()
+            if side_up == "BUY":
+                ef_aligned = float(bp_val) >= -0.08
+            elif side_up == "SELL":
+                ef_aligned = float(bp_val) <= 0.08
+
+        return evaluate_probability_gated_capability(
+            venue=venue,
+            market_type=market_type,
+            venue_equity_usd=venue_equity_usd,
+            venue_free_usd=venue_free_usd,
+            venue_reserve_usd=venue_reserve_usd,
+            probability_approved=prob_approved,
+            calibrated_probability=cal_prob,
+            net_profit_probability=net_prob,
+            cost_efficiency_ratio=cost_eff,
+            estimated_target_eta_sec=float(eta_sec) if isinstance(eta_sec, (int, float)) else None,
+            fast_money_score=float(fast_money) if isinstance(fast_money, (int, float)) else None,
+            profit_velocity_score=float(profit_vel) if isinstance(profit_vel, (int, float)) else None,
+            backtest_smoothed_score=bt_score,
+            boldness_multiplier=float(cog_ctx.get("boldness", 1.0) or 1.0),
+            goal_urgency_multiplier=float(cog_ctx.get("goal_urgency_multiplier", 1.05) or 1.05),
+            energy_flow_aligned=ef_aligned,
+            asset_category=asset_category,
+            pair_archetype=pair_archetype,
+            exchange_max_leverage=exchange_max_leverage,
+            min_trade_usd=min_trade_usd,
+            env_max_quote_usd=env_max_quote_usd,
+        )
 
     @staticmethod
     def _interleave_by_venue(entries: List[Any], key_fn: Any) -> List[Any]:
