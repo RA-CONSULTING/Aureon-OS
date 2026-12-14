@@ -183,6 +183,9 @@ def test_live_runtime_unity_supplies_kraken_margin_order_and_margin_close_plans(
     assert "legacy-capability:unified-exchange:kraken:margin-order:exit" in cap_ids
     assert "legacy-capability:unified-exchange:kraken:margin-close:quantity" in cap_ids
     assert "legacy-capability:unified-exchange:kraken:margin-close:full" in cap_ids
+    # Verify all (source_file, source_symbol) pairs are unique so LegacyEconomicUnityGateway accepts them
+    source_routes = [(c.source_file, c.source_symbol) for c in caps]
+    assert len(source_routes) == len(set(source_routes))
 
     supplier = LiveRuntimeUnityPlanSupplier()
     supplier._current_provider_moment = lambda: SimpleNamespace(

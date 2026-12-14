@@ -628,7 +628,7 @@ def build_live_legacy_capabilities() -> tuple[LegacyEconomicCapability, ...]:
         LegacyEconomicCapability(
             capability_id="legacy-capability:unified-exchange:kraken:margin-close:quantity",
             source_file="aureon/trading/unified_exchange_client.py",
-            source_symbol="UnifiedExchangeClient.kraken.close_margin_position",
+            source_symbol="UnifiedExchangeClient.kraken.quantity.close_margin_position",
             venue="kraken",
             method="POST",
             path="/0/private/AddOrder",
@@ -642,7 +642,7 @@ def build_live_legacy_capabilities() -> tuple[LegacyEconomicCapability, ...]:
         LegacyEconomicCapability(
             capability_id="legacy-capability:unified-exchange:kraken:margin-close:full",
             source_file="aureon/trading/unified_exchange_client.py",
-            source_symbol="UnifiedExchangeClient.kraken.close_margin_position",
+            source_symbol="UnifiedExchangeClient.kraken.full.close_margin_position",
             venue="kraken",
             method="POST",
             path="/0/private/AddOrder",
