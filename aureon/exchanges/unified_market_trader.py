@@ -268,8 +268,10 @@ ORDERBOOK_PROBE_STALE_TTL_SEC = max(
 )
 KRAKEN_TICK_MIN_INTERVAL_SEC = max(0.5, _env_float("UNIFIED_KRAKEN_TICK_MIN_INTERVAL_SEC", 1.0))
 KRAKEN_TICK_TIMEOUT_SEC = max(KRAKEN_TICK_MIN_INTERVAL_SEC, _env_float("UNIFIED_KRAKEN_TICK_TIMEOUT_SEC", 20.0))
+KRAKEN_TICK_ABANDON_SEC = max(KRAKEN_TICK_TIMEOUT_SEC * 6.0, _env_float("UNIFIED_KRAKEN_TICK_ABANDON_SEC", 180.0))
 CAPITAL_TICK_MIN_INTERVAL_SEC = max(1.0, _env_float("UNIFIED_CAPITAL_TICK_MIN_INTERVAL_SEC", 2.0))
 CAPITAL_TICK_TIMEOUT_SEC = max(CAPITAL_TICK_MIN_INTERVAL_SEC, _env_float("UNIFIED_CAPITAL_TICK_TIMEOUT_SEC", 20.0))
+CAPITAL_TICK_ABANDON_SEC = max(CAPITAL_TICK_TIMEOUT_SEC * 4.0, _env_float("UNIFIED_CAPITAL_TICK_ABANDON_SEC", 240.0))
 EXCHANGE_DASHBOARD_PAYLOAD_TIMEOUT_SEC = max(1.0, _env_float("UNIFIED_EXCHANGE_DASHBOARD_PAYLOAD_TIMEOUT_SEC", 6.0))
 ORDER_INTENT_MIN_INTERVAL_SEC = max(1.0, _env_float("UNIFIED_ORDER_INTENT_MIN_INTERVAL_SEC", 8.0))
 ORDER_INTENT_MIN_CONFIDENCE = max(0.0, min(1.0, _env_float("UNIFIED_ORDER_INTENT_MIN_CONFIDENCE", 0.35)))
@@ -1821,26 +1823,40 @@ class UnifiedMarketTrader:
         self._ensure_kraken_tick_state()
         now = time.time()
         timeout_sec = KRAKEN_TICK_TIMEOUT_SEC
+        abandon_sec = max(timeout_sec * 3.0, KRAKEN_TICK_ABANDON_SEC)
+        abandoned_prior = False
+        run_id = f"kraken-tick-{int(now * 1000)}-{id(object())}"
         with self._kraken_tick_lock:
             existing = self._kraken_tick_inflight
             if existing.get("running"):
                 started_at = float(existing.get("started_at", now) or now)
-                state = {
-                    "ok": False,
-                    "held": True,
-                    "running": True,
-                    "reason": "kraken_tick_inflight",
-                    "started_at_iso": existing.get("started_at_iso"),
-                    "running_sec": round(max(0.0, now - started_at), 3),
-                    "timeout_sec": timeout_sec,
-                }
-                self._latest_kraken_tick_state = dict(state)
-                return [], state
+                running_sec = max(0.0, now - started_at)
+                if running_sec < abandon_sec:
+                    state = {
+                        "ok": False,
+                        "held": True,
+                        "running": True,
+                        "reason": "kraken_tick_inflight",
+                        "started_at_iso": existing.get("started_at_iso"),
+                        "running_sec": round(running_sec, 3),
+                        "timeout_sec": timeout_sec,
+                        "abandon_sec": abandon_sec,
+                    }
+                    self._latest_kraken_tick_state = dict(state)
+                    return [], state
+                abandoned_prior = True
+                logger.warning(
+                    "Abandoning stale Kraken tick inflight after %.1fs (abandon_sec=%.1fs)",
+                    running_sec,
+                    abandon_sec,
+                )
             self._kraken_tick_inflight = {
+                "run_id": run_id,
                 "running": True,
                 "started_at": now,
                 "started_at_iso": datetime.fromtimestamp(now).isoformat(),
                 "timeout_sec": timeout_sec,
+                "abandoned_prior_tick": abandoned_prior,
             }
 
         result_queue = queue.Queue(maxsize=1)
@@ -1862,17 +1878,20 @@ class UnifiedMarketTrader:
                 "timeout_sec": timeout_sec,
                 "completed_after_timeout": bool(completed_at - now > timeout_sec),
                 "completed_at_iso": datetime.fromtimestamp(completed_at).isoformat(),
+                "abandoned_prior_tick": abandoned_prior,
             }
             if error is not None:
                 state["error"] = str(error)
             with self._kraken_tick_lock:
-                self._kraken_tick_inflight = {
-                    "running": False,
-                    "started_at": now,
-                    "completed_at": completed_at,
-                    "timeout_sec": timeout_sec,
-                }
-                self._latest_kraken_tick_state = dict(state)
+                if self._kraken_tick_inflight.get("run_id") == run_id:
+                    self._kraken_tick_inflight = {
+                        "run_id": run_id,
+                        "running": False,
+                        "started_at": now,
+                        "completed_at": completed_at,
+                        "timeout_sec": timeout_sec,
+                    }
+                    self._latest_kraken_tick_state = dict(state)
             try:
                 result_queue.put_nowait((closed, state, error))
             except queue.Full:
@@ -1890,10 +1909,12 @@ class UnifiedMarketTrader:
                 "reason": "kraken_tick_timeout",
                 "running_sec": round(max(0.0, time.time() - now), 3),
                 "timeout_sec": timeout_sec,
+                "abandon_sec": abandon_sec,
                 "source": "unified_market_trader.kraken_tick",
             }
             with self._kraken_tick_lock:
-                self._latest_kraken_tick_state = dict(state)
+                if self._kraken_tick_inflight.get("run_id") == run_id:
+                    self._latest_kraken_tick_state = dict(state)
             return [], state
         try:
             closed, state, error = result_queue.get_nowait()
@@ -1936,26 +1957,40 @@ class UnifiedMarketTrader:
         self._ensure_capital_tick_state()
         now = time.time()
         timeout_sec = CAPITAL_TICK_TIMEOUT_SEC
+        abandon_sec = max(timeout_sec * 3.0, CAPITAL_TICK_ABANDON_SEC)
+        abandoned_prior = False
+        run_id = f"capital-tick-{int(now * 1000)}-{id(object())}"
         with self._capital_tick_lock:
             existing = self._capital_tick_inflight
             if existing.get("running"):
                 started_at = float(existing.get("started_at", now) or now)
-                state = {
-                    "ok": False,
-                    "held": True,
-                    "running": True,
-                    "reason": "capital_tick_inflight",
-                    "started_at_iso": existing.get("started_at_iso"),
-                    "running_sec": round(max(0.0, now - started_at), 3),
-                    "timeout_sec": timeout_sec,
-                }
-                self._latest_capital_tick_state = dict(state)
-                return [], state
+                running_sec = max(0.0, now - started_at)
+                if running_sec < abandon_sec:
+                    state = {
+                        "ok": False,
+                        "held": True,
+                        "running": True,
+                        "reason": "capital_tick_inflight",
+                        "started_at_iso": existing.get("started_at_iso"),
+                        "running_sec": round(running_sec, 3),
+                        "timeout_sec": timeout_sec,
+                        "abandon_sec": abandon_sec,
+                    }
+                    self._latest_capital_tick_state = dict(state)
+                    return [], state
+                abandoned_prior = True
+                logger.warning(
+                    "Abandoning stale Capital tick inflight after %.1fs (abandon_sec=%.1fs)",
+                    running_sec,
+                    abandon_sec,
+                )
             self._capital_tick_inflight = {
+                "run_id": run_id,
                 "running": True,
                 "started_at": now,
                 "started_at_iso": datetime.fromtimestamp(now).isoformat(),
                 "timeout_sec": timeout_sec,
+                "abandoned_prior_tick": abandoned_prior,
             }
 
         result_queue = queue.Queue(maxsize=1)
@@ -1977,17 +2012,20 @@ class UnifiedMarketTrader:
                 "timeout_sec": timeout_sec,
                 "completed_after_timeout": bool(completed_at - now > timeout_sec),
                 "completed_at_iso": datetime.fromtimestamp(completed_at).isoformat(),
+                "abandoned_prior_tick": abandoned_prior,
             }
             if error is not None:
                 state["error"] = str(error)
             with self._capital_tick_lock:
-                self._capital_tick_inflight = {
-                    "running": False,
-                    "started_at": now,
-                    "completed_at": completed_at,
-                    "timeout_sec": timeout_sec,
-                }
-                self._latest_capital_tick_state = dict(state)
+                if self._capital_tick_inflight.get("run_id") == run_id:
+                    self._capital_tick_inflight = {
+                        "run_id": run_id,
+                        "running": False,
+                        "started_at": now,
+                        "completed_at": completed_at,
+                        "timeout_sec": timeout_sec,
+                    }
+                    self._latest_capital_tick_state = dict(state)
             try:
                 result_queue.put_nowait((closed, state, error))
             except queue.Full:
@@ -2005,10 +2043,12 @@ class UnifiedMarketTrader:
                 "reason": "capital_tick_timeout",
                 "running_sec": round(max(0.0, time.time() - now), 3),
                 "timeout_sec": timeout_sec,
+                "abandon_sec": abandon_sec,
                 "source": "unified_market_trader.capital_tick",
             }
             with self._capital_tick_lock:
-                self._latest_capital_tick_state = dict(state)
+                if self._capital_tick_inflight.get("run_id") == run_id:
+                    self._latest_capital_tick_state = dict(state)
             return [], state
         try:
             closed, state, error = result_queue.get_nowait()
@@ -6548,7 +6588,16 @@ class UnifiedMarketTrader:
         return amount_value * price
 
     def _kraken_spot_symbol_for_quote(self, symbol: str, quote_asset: str) -> str:
-        base = self._base_from_route_symbol(symbol)
+        base = ""
+        try:
+            from aureon.data_feeds.asset_pair_taxonomy import split_exchange_pair
+
+            parsed_base, _parsed_quote = split_exchange_pair(str(symbol or ""), venue="kraken")
+            base = str(parsed_base or "").upper().strip()
+        except Exception:
+            base = ""
+        if not base:
+            base = self._base_from_route_symbol(symbol)
         quote = self._normalize_kraken_quote_asset(quote_asset)
         if not base or not quote:
             return str(symbol or "").upper().strip()
@@ -7936,15 +7985,42 @@ class UnifiedMarketTrader:
                         cost_profile = self._kraken_spot_cost_profile(side_norm, price_symbol, spot_quote_usd, price)
             required_usd_with_reserve = spot_quote_usd + cost_profile["estimated_entry_fee_usd"] + KRAKEN_SPOT_COLLATERAL_RESERVE_USD
             quote_cash = sum(float(option.get("available_usd", 0.0) or 0.0) for option in quote_options)
-            quote_option = next(
-                (
-                    option
-                    for option in quote_options
-                    if float(option.get("available_usd", 0.0) or 0.0) >= required_usd_with_reserve
-                    and float(option.get("usd_per_quote", 0.0) or 0.0) > 0
-                ),
-                {},
-            )
+            funded_options = [
+                option
+                for option in quote_options
+                if float(option.get("available_usd", 0.0) or 0.0) >= required_usd_with_reserve
+                and float(option.get("usd_per_quote", 0.0) or 0.0) > 0
+            ]
+            quote_option: Dict[str, Any] = {}
+            if funded_options:
+                resolve_pair_fn = getattr(client, "_resolve_pair", None)
+                if callable(resolve_pair_fn):
+                    for option in funded_options:
+                        cand_quote = str(option.get("asset") or "").strip().upper()
+                        cand_sym = self._kraken_spot_symbol_for_quote(symbol, cand_quote)
+                        try:
+                            resolved_pair, resolved_info = resolve_pair_fn(cand_sym)
+                        except Exception:
+                            resolved_pair, resolved_info = None, None
+                        if resolved_pair and resolved_info:
+                            quote_option = option
+                            break
+                    if not quote_option:
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "kraken",
+                            "market_type": "spot",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": "kraken_spot_pair_unavailable_for_funded_quote",
+                            "quote_usd": spot_quote_usd,
+                            "quote_cash_available_usd": quote_cash,
+                            "quote_cash_options": funded_options,
+                        }
+                else:
+                    quote_option = funded_options[0]
             if not quote_option:
                 return {
                     "ok": False,
@@ -8836,25 +8912,35 @@ class UnifiedMarketTrader:
         if not isinstance(active, list):
             active = []
 
+        # Interleave ready (item, route_item) pairs round-robin by (venue, market_type)
+        # so high-volume Kraken altcoins never crowd out Alpaca, Binance, Capital, or Kraken Margin.
+        dispatched_pairs: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
         for item in active:
-            if execution_summary["attempted_count"] >= ORDER_EXECUTOR_MAX_PER_TICK:
-                break
             if not isinstance(item, dict):
                 continue
             confidence = max(0.0, min(1.0, float(item.get("confidence", 0.0) or 0.0)))
             if confidence < ORDER_INTENT_MIN_CONFIDENCE:
                 continue
+            routes = item.get("execution_routes", []) if isinstance(item.get("execution_routes"), list) else []
+            for route_item in routes:
+                if not isinstance(route_item, dict) or not route_item.get("ready"):
+                    continue
+                dispatched_pairs.append((item, route_item))
+        ordered_pairs = self._interleave_by_venue(
+            dispatched_pairs,
+            lambda pair: f"{str(pair[1].get('venue') or '').lower()}:{str(pair[1].get('market_type') or '').lower()}",
+        )
+
+        for item, route_item in ordered_pairs:
+            if execution_summary["attempted_count"] >= ORDER_EXECUTOR_MAX_PER_TICK:
+                break
+            confidence = max(0.0, min(1.0, float(item.get("confidence", 0.0) or 0.0)))
             side = str(item.get("side") or "BUY").upper()
             candidate_id, lifecycle_id = self._candidate_lifecycle_identity(item)
             item["candidate_id"] = candidate_id
             item["lifecycle_id"] = lifecycle_id
             intent_id = str(item.get("intent_id") or item.get("id") or "")
-            routes = item.get("execution_routes", []) if isinstance(item.get("execution_routes"), list) else []
-            for route_item in routes:
-                if execution_summary["attempted_count"] >= ORDER_EXECUTOR_MAX_PER_TICK:
-                    break
-                if not isinstance(route_item, dict) or not route_item.get("ready"):
-                    continue
+            if True:
                 venue = str(route_item.get("venue") or "").lower()
                 market_type = str(route_item.get("market_type") or "").lower()
                 route_symbol = str(route_item.get("symbol") or "").upper().strip()
@@ -9874,6 +9960,68 @@ class UnifiedMarketTrader:
         self._unified_cog_ctx_at = now_ts
         return ctx
 
+    @staticmethod
+    def _interleave_by_venue(entries: List[Any], key_fn: Any) -> List[Any]:
+        buckets: Dict[str, List[Any]] = {}
+        order: List[str] = []
+        for entry in entries:
+            vkey = str(key_fn(entry) or "")
+            if vkey not in buckets:
+                buckets[vkey] = []
+                order.append(vkey)
+            buckets[vkey].append(entry)
+        result: List[Any] = []
+        idx = 0
+        while True:
+            added_any = False
+            for vkey in order:
+                items = buckets[vkey]
+                if idx < len(items):
+                    result.append(items[idx])
+                    added_any = True
+            if not added_any:
+                break
+            idx += 1
+        return result
+
+    @staticmethod
+    def _select_diverse_order_flow(
+        ranked: List[Dict[str, Any]],
+        *,
+        base_limit: int = 20,
+        per_venue_min: int = 4,
+    ) -> List[Dict[str, Any]]:
+        selected: List[Dict[str, Any]] = list(ranked[:base_limit])
+        seen_symbols = {str(item.get("symbol") or "") for item in selected if isinstance(item, dict)}
+        venue_counts: Dict[str, int] = {}
+        for item in selected:
+            if not isinstance(item, dict):
+                continue
+            for r in item.get("execution_routes", []) or []:
+                if isinstance(r, dict) and r.get("ready"):
+                    vk = f"{str(r.get('venue') or '').lower()}:{str(r.get('market_type') or '').lower()}"
+                    venue_counts[vk] = venue_counts.get(vk, 0) + 1
+        for item in ranked[base_limit:]:
+            if not isinstance(item, dict):
+                continue
+            sym = str(item.get("symbol") or "")
+            if sym in seen_symbols:
+                continue
+            ready_vks: List[str] = []
+            needs_venue = False
+            for r in item.get("execution_routes", []) or []:
+                if isinstance(r, dict) and r.get("ready"):
+                    vk = f"{str(r.get('venue') or '').lower()}:{str(r.get('market_type') or '').lower()}"
+                    ready_vks.append(vk)
+                    if venue_counts.get(vk, 0) < per_venue_min:
+                        needs_venue = True
+            if needs_venue:
+                selected.append(item)
+                seen_symbols.add(sym)
+                for vk in ready_vks:
+                    venue_counts[vk] = venue_counts.get(vk, 0) + 1
+        return selected
+
     def _build_global_order_flow_feed(
         self,
         kraken_payload: Dict[str, Any],
@@ -10298,7 +10446,7 @@ class UnifiedMarketTrader:
             "kraken_capital_shared_tradable_count": len(kraken_capital_shared_keys),
             "multi_exchange_tradable_count": len(routeable_keys),
             "active_order_flow_count": len(ranked),
-            "active_order_flow": ranked[:20],
+            "active_order_flow": self._select_diverse_order_flow(ranked, base_limit=20, per_venue_min=4),
             "kraken_tradables": len(set(kraken_margin_tradables.keys()) | set(kraken_spot_tradables.keys())),
             "kraken_spot_tradables": len(kraken_spot_tradables),
             "kraken_margin_tradables": len(kraken_margin_tradables),
@@ -13172,7 +13320,7 @@ class UnifiedMarketTrader:
             return
 
         now = time.time()
-        candidates: List[Dict[str, Any]] = []
+        all_candidates: List[Dict[str, Any]] = []
         for item in active:
             if not isinstance(item, dict):
                 continue
@@ -13217,9 +13365,9 @@ class UnifiedMarketTrader:
             primary_route = route_copies[0] if route_copies else {}
             primary_route_key = str(primary_route.get("route_key") or "")
             parallel_support = self._parallel_strategy_support_for(primary_route_key, side)
-            candidates.append(
+            all_candidates.append(
                 {
-                    "id": f"uintent-{int(now)}-{len(candidates) + 1}",
+                    "id": f"uintent-{int(now)}-{len(all_candidates) + 1}",
                     "generated_at": datetime.now().isoformat(),
                     "source": "unified_market_trader",
                     "topic": "execution.order.intent",
@@ -13256,8 +13404,30 @@ class UnifiedMarketTrader:
                     },
                 }
             )
+        covered_venues: set[str] = set()
+        picked_ids: set[str] = set()
+        candidates: List[Dict[str, Any]] = []
+        # Pass 1: guarantee every ready (venue, market_type) gets representation within the intent cap
+        for cand in all_candidates:
             if len(candidates) >= ORDER_INTENT_MAX_PER_CYCLE:
                 break
+            cand_vks = {
+                f"{str(r.get('venue') or '').lower()}:{str(r.get('market_type') or '').lower()}"
+                for r in (cand.get("routes") or [])
+                if isinstance(r, dict)
+            }
+            if cand_vks - covered_venues:
+                candidates.append(cand)
+                picked_ids.add(str(cand.get("id") or ""))
+                covered_venues.update(cand_vks)
+        # Pass 2: fill any remaining slots by global rank order
+        for cand in all_candidates:
+            if len(candidates) >= ORDER_INTENT_MAX_PER_CYCLE:
+                break
+            cid = str(cand.get("id") or "")
+            if cid not in picked_ids:
+                candidates.append(cand)
+                picked_ids.add(cid)
         if not candidates:
             return
 

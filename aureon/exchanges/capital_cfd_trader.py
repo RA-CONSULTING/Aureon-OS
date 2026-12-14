@@ -1431,6 +1431,54 @@ class CapitalCFDTrader:
     ) -> Dict[str, Any]:
         deal_reference = str(pending.get("deal_reference") or "").strip()
         if not deal_reference:
+            now_missing = time.time()
+            submitted_at = self._execution_number(pending.get("submitted_at"))
+            client = getattr(self, "client", None)
+            if (
+                pending.get("purpose") == "open_position"
+                and submitted_at is not None
+                and (now_missing - submitted_at) >= 120.0
+                and client is not None
+                and hasattr(client, "get_positions")
+            ):
+                try:
+                    live_raw = client.get_positions()
+                except Exception:
+                    live_raw = None
+                if isinstance(live_raw, list):
+                    wanted_syms = {
+                        str(pending.get("symbol") or "").strip().upper(),
+                        str(pending.get("epic") or "").strip().upper(),
+                    } - {""}
+                    still_open = False
+                    for item in live_raw:
+                        if not isinstance(item, dict):
+                            continue
+                        mkt = item.get("market") if isinstance(item.get("market"), dict) else {}
+                        pos_d = item.get("position") if isinstance(item.get("position"), dict) else item
+                        ep = str(mkt.get("epic") or pos_d.get("epic") or item.get("epic") or "").strip().upper()
+                        if ep and ep in wanted_syms:
+                            still_open = True
+                            break
+                    if not still_open:
+                        expired_out = {
+                            "status": "expired_without_open_inventory",
+                            "truth_status": "incomplete",
+                            "reason": "broker_inventory_flat_after_missing_deal_reference",
+                            "deal_reference": "",
+                            "lifecycle_id": pending.get("lifecycle_id"),
+                            "generated_values": False,
+                            "eligible_for_state": False,
+                            "eligible_for_pnl": False,
+                            "eligible_for_learning": False,
+                        }
+                        if self._complete_execution_journal(
+                            pending,
+                            status="expired_without_open_inventory",
+                            terminal_receipt={},
+                            result=expired_out,
+                        ):
+                            return expired_out
             pending["truth_status"] = "no_data"
             pending["reason"] = "provider_deal_reference_missing_after_submission"
             self._store_pending_execution(pending)

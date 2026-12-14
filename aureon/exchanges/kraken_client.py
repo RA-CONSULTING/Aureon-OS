@@ -1947,9 +1947,17 @@ class KrakenClient:
             receipt["requestedQuoteQty"] = _decimal_text(quote_qty)
             return receipt
         
-        # ═══ SAFETY NET: £50 GBP minimum trade value (≈ $63 USD at 1.27 GBP/USD) ═══
-        # Aligned with the system-wide spot minimum — any buy below this is rejected.
-        MIN_TRADE_USD = 63.0
+        # ═══ SAFETY NET: Kraken spot minimum trade value (aligned with Kraken $5 min & dynamic sizing) ═══
+        MIN_TRADE_USD = max(
+            1.0,
+            float(
+                os.getenv(
+                    "KRAKEN_SPOT_MIN_TRADE_USD",
+                    os.getenv("UNIFIED_KRAKEN_SPOT_MIN_QUOTE_USD", "5.0"),
+                )
+                or 5.0
+            ),
+        )
         if side.lower() == 'buy':
             usd_value = 0.0
             if quote_qty:
