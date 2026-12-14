@@ -634,6 +634,39 @@ def read_canonical_field(bus: Any = None) -> CanonicalField:
     return _read_field_from_trace()
 
 
+def _read_last_nonempty_line(path: Any, *, initial_chunk_bytes: int = 64 * 1024) -> str:
+    """Return the last non-empty UTF-8 line of ``path`` in O(tail) time."""
+    size = path.stat().st_size
+    if size <= 0:
+        return ""
+    with path.open("rb") as fh:
+        chunk_size = max(1024, int(initial_chunk_bytes))
+        pos = size
+        carry = b""
+        while pos > 0:
+            read_start = max(0, pos - chunk_size)
+            fh.seek(read_start)
+            data = fh.read(pos - read_start) + carry
+            lines = data.splitlines()
+            if read_start > 0 and lines:
+                carry = lines[0]
+                candidates = lines[1:]
+            else:
+                carry = b""
+                candidates = lines
+            for raw_line in reversed(candidates):
+                text = raw_line.decode("utf-8", errors="replace").strip()
+                if text:
+                    return text
+            pos = read_start
+            chunk_size = min(chunk_size * 4, 4 * 1024 * 1024)
+        if carry:
+            text = carry.decode("utf-8", errors="replace").strip()
+            if text:
+                return text
+    return ""
+
+
 def _read_field_from_trace() -> CanonicalField:
     """Read the latest field from the HNC daemon's persisted trace file, so the
     live field crosses process boundaries (separate daemons, separate buses).
@@ -648,12 +681,7 @@ def _read_field_from_trace() -> CanonicalField:
         p = Path(path)
         if not p.exists():
             return _EMPTY
-        last = ""
-        with p.open(encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if line:
-                    last = line
+        last = _read_last_nonempty_line(p)
         if not last:
             return _EMPTY
         row = json.loads(last)

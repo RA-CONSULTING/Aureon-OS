@@ -248,3 +248,29 @@ def test_live_runtime_unity_supplies_kraken_margin_order_and_margin_close_plans(
         "volume": "0.0005",
     }
 
+
+def test_hnc_field_tail_reader_handles_large_files_trailing_blanks_and_long_lines(tmp_path):
+    from aureon.core.hnc_field import _read_last_nonempty_line
+
+    trace = tmp_path / "trace.jsonl"
+    # Multi-chunk file with trailing blank lines
+    payload = '{"seq": 9999, "coherence_gamma": 0.742}\n'
+    with trace.open("wb") as fh:
+        for i in range(400):
+            fh.write(f'{{"seq": {i}, "pad": "{"x" * 100}"}}\n'.encode("utf-8"))
+        fh.write(payload.encode("utf-8"))
+        fh.write(b"\n   \r\n\n")
+    assert _read_last_nonempty_line(trace, initial_chunk_bytes=1024) == payload.strip()
+
+    # Single line longer than initial_chunk_bytes
+    long_trace = tmp_path / "long_trace.jsonl"
+    long_line = '{"seq": 1, "blob": "' + ("z" * 10000) + '"}'
+    long_trace.write_text(f'{{"seq": 0}}\n{long_line}\n', encoding="utf-8")
+    assert _read_last_nonempty_line(long_trace, initial_chunk_bytes=1024) == long_line
+
+    # Single-line tiny file without trailing newline
+    tiny = tmp_path / "tiny.jsonl"
+    tiny.write_text('{"seq": 1}', encoding="utf-8")
+    assert _read_last_nonempty_line(tiny, initial_chunk_bytes=1024) == '{"seq": 1}'
+
+
