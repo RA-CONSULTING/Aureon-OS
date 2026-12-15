@@ -58,6 +58,8 @@ def calibrate_candidate_probability(
     orderbook_alignment: str = "not_sampled",
     history_validation_score: float = 0.50,
     energy_flow_context: Mapping[str, Any] | None = None,
+    solar_cme_context: Mapping[str, Any] | None = None,
+    narrative_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Calibrate directional probability against category volatility, pricing hurdles, and correlation."""
     tax = dict(taxonomy) if isinstance(taxonomy, Mapping) else classify_instrument(symbol, venue=venue)
@@ -200,8 +202,21 @@ def calibrate_candidate_probability(
             elif bp > 0.05:
                 energy_adj = -min(0.07, bp * 0.20)
 
+    # 8. Solar/CME empirical harmonic regime calibration (strictly bounded)
+    solar_cme_adj = 0.0
+    if isinstance(solar_cme_context, Mapping):
+        b_adjs = solar_cme_context.get("bucket_probability_adjustments")
+        if isinstance(b_adjs, Mapping):
+            bkey = taxonomy_bucket(tax)
+            solar_cme_adj = _clamp(_finite(b_adjs.get(bkey), 0.0), -0.05, 0.03)
+
+    # 9. Narrative veracity / fake-news manipulation guard (strictly bounded)
+    narrative_adj = 0.0
+    if isinstance(narrative_context, Mapping):
+        narrative_adj = _clamp(_finite(narrative_context.get("recommended_confidence_delta"), 0.0), -0.05, 0.02)
+
     calibrated_prob = _clamp(
-        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj,
+        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj + solar_cme_adj + narrative_adj,
         0.02,
         0.96,
     )
@@ -246,6 +261,8 @@ def calibrate_candidate_probability(
             "category_adj": round(cat_adj, 4),
             "history_adj": round(hist_adj, 4),
             "energy_adj": round(energy_adj, 4),
+            "solar_cme_adj": round(solar_cme_adj, 4),
+            "narrative_adj": round(narrative_adj, 4),
         },
     }
 
@@ -257,6 +274,8 @@ def build_calibrated_probability_matrix(
     top_n: int = 24,
     history_scores: Mapping[str, float] | None = None,
     energy_flow: Mapping[str, Any] | None = None,
+    solar_cme_context: Mapping[str, Any] | None = None,
+    narrative_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a zero-HTTP calibrated probability matrix across all unified instruments."""
     corr_snap = correlation_snapshot if isinstance(correlation_snapshot, Mapping) else {}
@@ -351,6 +370,8 @@ def build_calibrated_probability_matrix(
             },
             history_validation_score=hist_score,
             energy_flow_context=ef_ctx,
+            solar_cme_context=solar_cme_context,
+            narrative_context=narrative_context,
         )
         b_stat = by_category.setdefault(
             bucket,

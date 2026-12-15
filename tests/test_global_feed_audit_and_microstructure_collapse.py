@@ -211,6 +211,6 @@ def test_observer_collapse_feed_audit_and_sqlite_archival(tmp_path: Path):
     )
     assert audit["generated_values"] is False
     assert audit["orders_placed"] == 0
-    assert audit["summary"]["categories_covered"] == 7
+    assert audit["summary"]["categories_covered"] == 8
     assert (tmp_path / "state" / "aureon_global_data_feed_audit.json").is_file()
     assert (tmp_path / "state" / "aureon_climate_geopolitical_landscape.json").is_file()

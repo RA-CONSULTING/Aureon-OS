@@ -39,8 +39,11 @@ LANDSCAPE_PUBLIC_PATH = REPO_ROOT / "frontend" / "public" / "aureon_climate_geop
 _HTTP_OPENER = urllib.request.build_opener()
 _HTTP_OPENER.addheaders = [("User-Agent", "aureon-global-feed-engine/1.0")]
 
-# Multi-region public RSS/Atom feeds covering Americas, Europe/UK, APAC, MENA/Energy, Crypto & Climate
+# Multi-region public RSS/Atom feeds covering Americas, Europe/UK, APAC, MENA/Energy, Crypto, Climate & Tier-1 Central Banks/UN
 REGIONAL_RSS_FEEDS: Tuple[Dict[str, str], ...] = (
+    {"id": "fed_official_press", "region": "AMERICAS", "category": "central_bank_primary", "url": "https://www.federalreserve.gov/feeds/press_all.xml"},
+    {"id": "boe_official_news", "region": "EUROPE_UK", "category": "central_bank_primary", "url": "https://www.bankofengland.co.uk/rss/news"},
+    {"id": "un_global_news", "region": "GLOBAL", "category": "multilateral_primary", "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml"},
     {"id": "coindesk_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/"},
     {"id": "cointelegraph_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://cointelegraph.com/rss"},
     {"id": "marketwatch_us", "region": "AMERICAS", "category": "macro_markets", "url": "https://feeds.marketwatch.com/marketwatch/topstories/"},
@@ -51,6 +54,13 @@ REGIONAL_RSS_FEEDS: Tuple[Dict[str, str], ...] = (
     {"id": "aljazeera_mena_global", "region": "MENA_ENERGY", "category": "geopolitics_energy", "url": "https://www.aljazeera.com/xml/rss/all.xml"},
     {"id": "oilprice_energy", "region": "MENA_ENERGY", "category": "energy_commodities", "url": "https://oilprice.com/rss/main"},
     {"id": "guardian_climate_env", "region": "GLOBAL", "category": "climate_economy", "url": "https://www.theguardian.com/environment/climate-crisis/rss"},
+)
+
+# Public open-source Yahoo Finance macro benchmark endpoints (closes VIX / DXY / US10Y gaps)
+OPEN_MACRO_BENCHMARKS: Tuple[Dict[str, str], ...] = (
+    {"key": "vix", "symbol": "^VIX", "name": "Cboe Volatility Index (VIX)", "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?range=5d&interval=1h"},
+    {"key": "dxy", "symbol": "DX-Y.NYB", "name": "US Dollar Index (DXY)", "url": "https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?range=5d&interval=1h"},
+    {"key": "us10y_yield", "symbol": "^TNX", "name": "US 10-Year Treasury Yield", "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1h"},
 )
 
 # 8 Global Financial, Energy, Shipping & Agricultural Physical-Economy Weather Hubs (Open-Meteo public API)
@@ -119,6 +129,8 @@ _NEWS_CACHE: Dict[str, Any] = {}
 _NEWS_CACHE_AT: float = 0.0
 _CLIMATE_CACHE: Dict[str, Any] = {}
 _CLIMATE_CACHE_AT: float = 0.0
+_MACRO_BENCH_CACHE: Dict[str, Any] = {}
+_MACRO_BENCH_CACHE_AT: float = 0.0
 
 
 def _utc_iso() -> str:
@@ -468,6 +480,69 @@ def refresh_climate_and_physical_economy(
     return dict(result)
 
 
+def refresh_open_macro_benchmarks(
+    *,
+    force: bool = False,
+    ttl_sec: float = 180.0,
+    json_getter: Any = None,
+) -> Dict[str, Any]:
+    """Fetch public live VIX, DXY, and US 10Y Treasury Yield benchmarks (closes macro feed gaps)."""
+    global _MACRO_BENCH_CACHE, _MACRO_BENCH_CACHE_AT
+    now = time.time()
+    if not force and _MACRO_BENCH_CACHE and (now - _MACRO_BENCH_CACHE_AT) < ttl_sec and json_getter is None:
+        return dict(_MACRO_BENCH_CACHE)
+
+    getter = json_getter or _http_get_json
+    benchmarks: Dict[str, Any] = {}
+    live_cnt = 0
+    for spec in OPEN_MACRO_BENCHMARKS:
+        raw = getter(spec["url"], 4.0) if json_getter is None else getter(spec["url"])
+        px: Optional[float] = None
+        prev: Optional[float] = None
+        chg_pct: Optional[float] = None
+        if isinstance(raw, Mapping):
+            res_list = ((raw.get("chart") or {}).get("result")) if isinstance(raw.get("chart"), Mapping) else None
+            if isinstance(res_list, list) and res_list and isinstance(res_list[0], Mapping):
+                meta = res_list[0].get("meta") if isinstance(res_list[0].get("meta"), Mapping) else {}
+                p_raw = _finite(meta.get("regularMarketPrice"), 0.0)
+                c_raw = _finite(meta.get("chartPreviousClose", meta.get("previousClose")), 0.0)
+                if p_raw > 0.0:
+                    px = round(p_raw, 4)
+                    if c_raw > 0.0:
+                        prev = round(c_raw, 4)
+                        chg_pct = round(((p_raw - c_raw) / c_raw) * 100.0, 4)
+                    live_cnt += 1
+        benchmarks[spec["key"]] = {
+            "symbol": spec["symbol"],
+            "name": spec["name"],
+            "value": px,
+            "previous_close": prev,
+            "change_pct": chg_pct,
+            "status": "live" if px is not None else "unreachable",
+        }
+
+    result = {
+        "schema_version": 1,
+        "generated_at": _utc_iso(),
+        "updated_at": round(now, 3),
+        "truth_status": "real_observed" if live_cnt > 0 else "no_data",
+        "generated_values": False,
+        "feeds_live": live_cnt,
+        "feeds_total": len(OPEN_MACRO_BENCHMARKS),
+        "vix": benchmarks["vix"]["value"],
+        "vix_change_pct": benchmarks["vix"]["change_pct"],
+        "dxy": benchmarks["dxy"]["value"],
+        "dxy_change_pct": benchmarks["dxy"]["change_pct"],
+        "us10y_yield": benchmarks["us10y_yield"]["value"],
+        "us10y_change_pct": benchmarks["us10y_yield"]["change_pct"],
+        "benchmarks": benchmarks,
+    }
+    if json_getter is None:
+        _MACRO_BENCH_CACHE = result
+        _MACRO_BENCH_CACHE_AT = now
+    return dict(result)
+
+
 def compute_macro_climate_geo_energy_correlations(
     *,
     energy_flow: Mapping[str, Any],
@@ -597,6 +672,9 @@ def build_global_data_feed_audit(
     climate: Optional[Mapping[str, Any]] = None,
     microstructure: Optional[Mapping[str, Any]] = None,
     observer_collapse: Optional[Mapping[str, Any]] = None,
+    solar_cme: Optional[Mapping[str, Any]] = None,
+    macro_benchmarks: Optional[Mapping[str, Any]] = None,
+    deep_reasoning_5w: Optional[Mapping[str, Any]] = None,
     persist: bool = True,
 ) -> Dict[str, Any]:
     """Count, audit, and categorise EVERY data feed feeding the Aureon OS organism."""
@@ -628,6 +706,9 @@ def build_global_data_feed_audit(
     clim_blk = dict(climate) if isinstance(climate, Mapping) else {}
     micro_blk = dict(microstructure) if isinstance(microstructure, Mapping) else _read_json(sdir / "aureon_microstructure_bot_radar.json")
     coll_blk = dict(observer_collapse) if isinstance(observer_collapse, Mapping) else _read_json(sdir / "aureon_observer_collapse_matrix.json")
+    solar_blk = dict(solar_cme) if isinstance(solar_cme, Mapping) else _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
+    mbench_blk = dict(macro_benchmarks) if isinstance(macro_benchmarks, Mapping) else {}
+    reason_blk = dict(deep_reasoning_5w) if isinstance(deep_reasoning_5w, Mapping) else _read_json(sdir / "aureon_deep_reasoning_5w_angles.json")
 
     sql_counts = _sqlite_table_counts(sdir / "aureon_global_history.sqlite")
 
@@ -747,6 +828,39 @@ def build_global_data_feed_audit(
         age_sec=eq_age,
         metric={"mode": eq_press.get("dynamic_capability_mode"), "total_equity_usd": (eq_press.get("global_equity_pressure") or {}).get("total_equity_usd")},
     )
+    vix_val = mbench_blk.get("vix") if mbench_blk.get("vix") is not None else macro.get("vix")
+    dxy_val = mbench_blk.get("dxy") if mbench_blk.get("dxy") is not None else macro.get("dxy")
+    us10y_val = mbench_blk.get("us10y_yield") if mbench_blk.get("us10y_yield") is not None else macro.get("us10y_yield")
+    _add(
+        "yahoo_cboe_vix_volatility",
+        "macro_financial_economy",
+        "AMERICAS_GLOBAL",
+        "query1.finance.yahoo.com/^VIX",
+        "state/global_financial_state.json",
+        live=bool(vix_val is not None),
+        age_sec=0.0 if vix_val is not None else mac_age,
+        metric={"vix": vix_val},
+    )
+    _add(
+        "yahoo_dxy_us_dollar_index",
+        "macro_financial_economy",
+        "GLOBAL",
+        "query1.finance.yahoo.com/DX-Y.NYB",
+        "state/global_financial_state.json",
+        live=bool(dxy_val is not None),
+        age_sec=0.0 if dxy_val is not None else mac_age,
+        metric={"dxy": dxy_val},
+    )
+    _add(
+        "yahoo_us10y_treasury_yield",
+        "macro_financial_economy",
+        "AMERICAS_GLOBAL",
+        "query1.finance.yahoo.com/^TNX",
+        "state/global_financial_state.json",
+        live=bool(us10y_val is not None),
+        age_sec=0.0 if us10y_val is not None else mac_age,
+        metric={"us10y_yield": us10y_val},
+    )
 
     # 4. Multi-Region News & Geopolitical Landscape (individual feed audit rows)
     for fh in news_blk.get("feed_health") or []:
@@ -826,6 +940,35 @@ def build_global_data_feed_audit(
         age_sec=hnc_age,
         metric={"status": "live" if hnc_live else "stale"},
     )
+    sw_tel = solar_blk.get("live_space_weather_telemetry") if isinstance(solar_blk.get("live_space_weather_telemetry"), Mapping) else {}
+    solar_live = bool(solar_blk.get("truth_status") in {"real_derived", "warming_up"} and int(_finite(sw_tel.get("feeds_live"), 0)) > 0)
+    _add(
+        "noaa_goes_xray_flares_and_cme_alerts",
+        "space_weather_and_geophysics",
+        "PLANETARY",
+        "NOAA SWPC GOES-18 + Alerts + Kyoto Dst",
+        "state/aureon_solar_cme_harmonic_calibration.json",
+        live=solar_live,
+        age_sec=0.0 if solar_live else None,
+        metric={
+            "regime": solar_blk.get("solar_cme_regime"),
+            "flares_7d": sw_tel.get("flares_7d_count"),
+            "current_dst_nt": sw_tel.get("current_dst_nt"),
+            "backtest_hours": (solar_blk.get("parallel_backtest_validation") or {}).get("total_asset_hours_graded"),
+        },
+    )
+    usgs_eq = sw_tel.get("usgs_geophysical_earthquakes") if isinstance(sw_tel.get("usgs_geophysical_earthquakes"), Mapping) else {}
+    usgs_live = bool(usgs_eq.get("available"))
+    _add(
+        "usgs_global_earthquakes_m45_geophysical",
+        "space_weather_and_geophysics",
+        "PLANETARY",
+        "earthquake.usgs.gov/4.5_day",
+        "state/aureon_solar_cme_harmonic_calibration.json",
+        live=usgs_live,
+        age_sec=0.0 if usgs_live else None,
+        metric={"count_24h": usgs_eq.get("count_24h"), "max_magnitude": usgs_eq.get("max_magnitude")},
+    )
 
     # 7. Microstructure, Algorithmic Bot-Pattern, Whale & Observer Collapse Feeds
     mic_live = bool(micro_blk.get("truth_status") in {"real_observed", "real_derived"} and int(_finite(micro_blk.get("symbols_profiled"), 0)) > 0)
@@ -857,6 +1000,25 @@ def build_global_data_feed_audit(
             "assets_collapsed": int(_finite(coll_blk.get("assets_collapsed"), 0)),
             "dominant_action": coll_blk.get("dominant_action"),
             "mean_coherence": coll_blk.get("mean_field_coherence"),
+        },
+    )
+
+    # 8. Narrative Veracity, Fake-News Detection, Precursor Forecasting & 5-W Deep Reasoning
+    reason_live = bool(reason_blk.get("truth_status") == "real_derived" and isinstance(reason_blk.get("five_w_analysis"), Mapping))
+    _add(
+        "narrative_veracity_precursor_and_5w_reasoning",
+        "deep_reasoning_and_veracity",
+        "GLOBAL",
+        "narrative_veracity_and_precursor_engine",
+        "state/aureon_deep_reasoning_5w_angles.json",
+        live=reason_live,
+        age_sec=0.0 if reason_live else None,
+        metric={
+            "dominant_angle": (reason_blk.get("synthesized_verdict") or {}).get("dominant_angle"),
+            "mean_veracity": (reason_blk.get("narrative_veracity_and_manipulation") or {}).get("mean_veracity_score"),
+            "narrative_manip_risk": (reason_blk.get("narrative_veracity_and_manipulation") or {}).get("narrative_manipulation_risk_index"),
+            "predictions_pending": (reason_blk.get("validated_prediction_summary") or {}).get("pending_count"),
+            "predictions_graded": (reason_blk.get("validated_prediction_summary") or {}).get("total_graded"),
         },
     )
 
@@ -896,6 +1058,25 @@ def build_global_data_feed_audit(
         "climate_and_physical_economy": clim_blk,
         "cross_domain_correlations": correlations,
     }
+    gap_analysis = {
+        "recently_closed_open_source_gaps": [
+            "Cboe VIX Volatility Index (^VIX via public Yahoo Finance JSON)",
+            "US Dollar Index (DXY via public Yahoo Finance JSON)",
+            "US 10-Year Treasury Yield (^TNX via public Yahoo Finance JSON)",
+            "Tier-1 Official Central Bank & Multilateral Primary RSS (Federal Reserve, Bank of England, UN News)",
+            "NOAA SWPC 7-Day GOES-18 X-Ray Solar Flares, CME/Geomagnetic Alerts, R/S/G Scales & Kyoto Dst Ring-Current Index",
+            "USGS Global M4.5+ Geophysical Earthquake Feed",
+            "Multi-Horizon BTC/ETH/Gold/Silver Solar-CME Empirical Correlation & Walk-Forward Backtest Calibration",
+            "Cross-Source Fake-News Corroboration, Tape-vs-Headline Manipulation Trap Detection & Precursor Prediction Grading",
+        ],
+        "remaining_external_non_public_gaps": [
+            "Real-time institutional dark-pool / OTC block prints (FINRA ATS data is published on T+14 lag only)",
+            "Paid institutional options dealer Gamma Exposure (GEX) / CME options skew surfaces",
+            "Private trader/counterparty order attribution (legally non-public on regulated exchanges; inferred strictly as behavioral archetypes)",
+        ],
+        "unreachable_live_feeds": [f["feed_id"] for f in feeds if f["status"] != "live"],
+    }
+
     audit_doc = {
         "schema_version": 1,
         "generated_at": now_iso,
@@ -916,6 +1097,7 @@ def build_global_data_feed_audit(
             "historical_trades_sqlite": sql_counts.get("market_trades", 0),
             "composite_global_stress_index": correlations.get("composite_global_stress_index"),
         },
+        "gap_analysis": gap_analysis,
         "by_category": by_category,
         "by_region": by_region,
         "cross_domain_correlations": correlations,
@@ -935,9 +1117,11 @@ __all__ = [
     "FEED_AUDIT_STATE_PATH",
     "LANDSCAPE_STATE_PATH",
     "REGIONAL_RSS_FEEDS",
+    "OPEN_MACRO_BENCHMARKS",
     "CLIMATE_ECONOMY_HUBS",
     "refresh_regional_news_and_geopolitics",
     "refresh_climate_and_physical_economy",
+    "refresh_open_macro_benchmarks",
     "compute_macro_climate_geo_energy_correlations",
     "build_global_data_feed_audit",
 ]

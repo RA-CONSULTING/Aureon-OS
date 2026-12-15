@@ -987,6 +987,9 @@ def evaluate_emotional_cognitive_architecture(
     landscape = _read_json(base / "state" / "aureon_climate_geopolitical_landscape.json", {})
     micro_rad = _read_json(base / "state" / "aureon_microstructure_bot_radar.json", {})
     obs_col = _read_json(base / "state" / "aureon_observer_collapse_matrix.json", {})
+    solar_cal = _read_json(base / "state" / "aureon_solar_cme_harmonic_calibration.json", {})
+    deep_5w = _read_json(base / "state" / "aureon_deep_reasoning_5w_angles.json", {})
+    pred_led = _read_json(base / "state" / "aureon_validated_prediction_ledger.json", {})
     coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
     data_ingestion_awareness = [
         _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
@@ -1027,6 +1030,28 @@ def evaluate_emotional_cognitive_architecture(
             "observer_collapse_matrix",
             "state/aureon_observer_collapse_matrix.json",
             {"dominant_symbol": obs_col.get("dominant_symbol"), "dominant_action": obs_col.get("dominant_action")},
+        ),
+        _layer(
+            "solar_cme_harmonic_calibration",
+            "state/aureon_solar_cme_harmonic_calibration.json",
+            {"regime": solar_cal.get("solar_cme_regime"), "geomag_stress": solar_cal.get("geomagnetic_stress_index")},
+        ),
+        _layer(
+            "deep_reasoning_5w_angles",
+            "state/aureon_deep_reasoning_5w_angles.json",
+            {
+                "dominant_angle": (deep_5w.get("synthesized_verdict") or {}).get("dominant_angle"),
+                "logic_coherence": (deep_5w.get("synthesized_verdict") or {}).get("logic_coherence_score"),
+            },
+        ),
+        _layer(
+            "validated_prediction_ledger",
+            "state/aureon_validated_prediction_ledger.json",
+            {
+                "status": pred_led.get("logic_accuracy_status"),
+                "graded": pred_led.get("total_graded"),
+                "hit_rate": pred_led.get("hit_rate"),
+            },
         ),
         _layer(
             "planetary_financial_substrate",

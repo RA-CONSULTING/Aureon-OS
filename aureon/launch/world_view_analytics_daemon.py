@@ -401,9 +401,26 @@ def refresh_macro_and_news(prices: dict[str, float], changes: dict[str, float]) 
     gold_chg = changes.get("GOLD")
     oil_chg = changes.get("OIL_CRUDE")
     spx_chg = changes.get("US500")
-    eurusd = prices.get("EURUSD")
-    # Inverse EURUSD trend gives real observed USD strength proxy when DXY feed is closed
-    usd_chg = -changes["EURUSD"] if "EURUSD" in changes else None
+    eurusd_raw = prices.get("EURUSD")
+    # Capital.com sometimes reports EURUSD in 10,000x points (e.g., 10754.6 -> 1.07546)
+    eurusd = round(float(eurusd_raw) / 10000.0, 5) if isinstance(eurusd_raw, (int, float)) and eurusd_raw > 100.0 else eurusd_raw
+
+    # Public macro benchmarks gap-filler: Cboe VIX, US Dollar Index DXY, US 10Y Treasury Yield
+    mbench: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.global_feed_audit_and_landscape import refresh_open_macro_benchmarks
+
+        mbench = refresh_open_macro_benchmarks()
+    except Exception:
+        mbench = {}
+
+    vix_live = mbench.get("vix")
+    dxy_live = mbench.get("dxy")
+    dxy_chg_live = mbench.get("dxy_change_pct")
+    us10y_live = mbench.get("us10y_yield")
+    us10y_chg_live = mbench.get("us10y_change_pct")
+    # Prefer live DXY change when available, fall back to inverse EURUSD trend
+    usd_chg = dxy_chg_live if dxy_chg_live is not None else (-changes["EURUSD"] if "EURUSD" in changes else None)
 
     score = 0.0
     signals_present = 0
@@ -420,6 +437,10 @@ def refresh_macro_and_news(prices: dict[str, float], changes: dict[str, float]) 
         signals_present += 1
         # Strong gold surge while crypto/equities drop signals safe-haven rotation
         score -= max(-0.5, min(0.5, gold_chg / 3.0)) * 0.25
+    if isinstance(vix_live, (int, float)):
+        signals_present += 1
+        # VIX > 20 tilts risk-off; VIX < 16 tilts risk-on
+        score += max(-1.0, min(1.0, (18.5 - float(vix_live)) / 10.0))
 
     if signals_present > 0:
         avg_score = score / signals_present
@@ -455,8 +476,12 @@ def refresh_macro_and_news(prices: dict[str, float], changes: dict[str, float]) 
         "oil_change": oil_chg,
         "usd_proxy_change": usd_chg,
         "eurusd_spot": eurusd,
-        "vix": None,
-        "dxy": None,
+        "vix": vix_live,
+        "vix_change_pct": mbench.get("vix_change_pct"),
+        "dxy": dxy_live,
+        "dxy_change_pct": dxy_chg_live,
+        "us10y_yield": us10y_live,
+        "us10y_change_pct": us10y_chg_live,
     }
     if signals_present == 0:
         macro_payload["error"] = "macro_public_feeds_unreachable"
@@ -823,6 +848,7 @@ _QUEEN_METACOG_SINGLETON: Any = None
 def refresh_taxonomy_correlation_and_probability(
     prices: dict[str, float],
     changes: dict[str, float],
+    solar_cme: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Synthesize asset taxonomy, cross-category correlation matrix, calibrated probabilities, and venue pricing hurdles (zero HTTP)."""
     now_iso = _utc_iso()
@@ -868,12 +894,25 @@ def refresh_taxonomy_correlation_and_probability(
     try:
         from aureon.strategies.category_probability_calibrator import build_calibrated_probability_matrix
 
+        solar_cal_ctx = (
+            solar_cme.get("live_probability_field_calibration")
+            if isinstance(solar_cme, dict) and isinstance(solar_cme.get("live_probability_field_calibration"), dict)
+            else None
+        )
+        prior_5w = _read_json(STATE_DIR / "aureon_deep_reasoning_5w_angles.json")
+        narr_guard_ctx = (
+            ((prior_5w.get("synthesized_verdict") or {}).get("probability_guard"))
+            if isinstance(prior_5w.get("synthesized_verdict"), dict)
+            else None
+        )
         prob_matrix = build_calibrated_probability_matrix(
             ticker_cache,
             correlation_snapshot=corr_snapshot,
             top_n=24,
             history_scores=history_scores,
             energy_flow=energy_flow if energy_flow.get("buckets") else None,
+            solar_cme_context=solar_cal_ctx,
+            narrative_context=narr_guard_ctx,
         )
     except Exception as exc:
         prob_matrix = {"error": str(exc), "evaluated_directional_pairs": 0, "actionable_pairs": 0}
@@ -916,6 +955,7 @@ def refresh_seer_lyra_and_metacognition(
     geo_news: dict[str, Any] | None = None,
     climate: dict[str, Any] | None = None,
     microstructure: dict[str, Any] | None = None,
+    solar_cme: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run Seer (9 Oracles), Lyra (6 Chambers), Quadrumvirate + 4-Wave Collapse, and 5-W Meta-Cognition."""
     global _QUEEN_METACOG_SINGLETON
@@ -1232,16 +1272,19 @@ def refresh_seer_lyra_and_metacognition(
     except Exception as exc:
         equity_pressure_summary = {"error": str(exc), "energy_pressure_index": 0.5}
 
-    # 3.96 Substrate-Wide 5-Wave Observer Collapse + Global Data-Feed Audit + SQLite History Archival
+    # 3.96 Substrate-Wide 5-Wave Observer Collapse + Narrative Veracity/Precursors/5-W + Global Feed Audit + SQLite Archival
     observer_collapse_raw: dict[str, Any] = {}
+    deep_reasoning_5w_raw: dict[str, Any] = {}
     feed_audit_raw: dict[str, Any] = {}
     sqlite_archive_counts: dict[str, int] = {}
+    solar_cme_safe = solar_cme if isinstance(solar_cme, dict) else _read_json(STATE_DIR / "aureon_solar_cme_harmonic_calibration.json")
     try:
         from aureon.analytics.microstructure_bot_and_collapse_engine import (
             persist_observations_to_history_sqlite,
             run_substrate_observer_collapse,
         )
         from aureon.data_feeds.global_feed_audit_and_landscape import build_global_data_feed_audit
+        from aureon.intelligence.narrative_veracity_and_precursor_engine import run_narrative_precursor_and_5w_reasoning
 
         observer_collapse_raw = run_substrate_observer_collapse(
             root=REPO_ROOT,
@@ -1254,6 +1297,20 @@ def refresh_seer_lyra_and_metacognition(
             climate=climate,
             prob_matrix=prob_mat,
             equity_pressure=ep_raw,
+            persist=True,
+        )
+        deep_reasoning_5w_raw = run_narrative_precursor_and_5w_reasoning(
+            root=REPO_ROOT,
+            prices=prices,
+            changes=changes,
+            energy_flow=energy_ctx,
+            macro=macro_snap,
+            geo_news=geo_news or {},
+            climate=climate or {},
+            microstructure=microstructure or {},
+            observer_collapse=observer_collapse_raw,
+            solar_cme=solar_cme_safe,
+            temporal_eta=temporal_eta_summary,
             persist=True,
         )
         sqlite_archive_counts = persist_observations_to_history_sqlite(
@@ -1270,6 +1327,8 @@ def refresh_seer_lyra_and_metacognition(
             climate=climate,
             microstructure=microstructure,
             observer_collapse=observer_collapse_raw,
+            solar_cme=solar_cme_safe,
+            deep_reasoning_5w=deep_reasoning_5w_raw,
             persist=True,
         )
     except Exception as exc:
@@ -1330,6 +1389,9 @@ def refresh_seer_lyra_and_metacognition(
             "geopolitical_climate_clarity": round(1.0 - float((feed_audit_raw.get("cross_domain_correlations") or {}).get("composite_global_stress_index", 0.3) or 0.3), 4),
             "microstructure_bot_radar": round(1.0 - float(micro_safe.get("aggregate_manipulation_risk", 0.0) or 0.0), 4),
             "observer_wave_collapse": round(float(observer_collapse_raw.get("mean_field_coherence", 0.5) or 0.5), 4),
+            "solar_cme_harmonic_calibration": round(1.0 - float(solar_cme_safe.get("geomagnetic_stress_index", 0.25) or 0.25), 4),
+            "narrative_veracity_filter": round(float(((deep_reasoning_5w_raw.get("narrative_veracity_and_manipulation") or {}).get("mean_veracity_score", 0.5)) or 0.5), 4),
+            "deep_reasoning_5w_logic": round(float(((deep_reasoning_5w_raw.get("synthesized_verdict") or {}).get("logic_coherence_score", 0.5)) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1354,6 +1416,8 @@ def refresh_seer_lyra_and_metacognition(
                     f"EquityPressure={equity_pressure_summary.get('dynamic_capability_mode', 'BALANCED')}(eq=${float(equity_pressure_summary.get('total_equity_usd', 0.0) or 0.0):.2f},deploy=${float(equity_pressure_summary.get('total_deployable_pressure_usd', 0.0) or 0.0):.2f},urg={float(equity_pressure_summary.get('goal_urgency_multiplier', 1.0) or 1.0):.2f}x)",
                     f"GlobalFeeds={audit_sum.get('live_feeds', 0)}/{audit_sum.get('total_feeds_audited', 0)}(regions={len(audit_sum.get('regions_covered') or [])},geo={(geo_news or {}).get('geopolitical_regime', 'UNKNOWN')},clim={(climate or {}).get('climate_economy_regime', 'UNKNOWN')})",
                     f"MicroObserver={observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}(coh={observer_collapse_raw.get('mean_field_coherence', 0.5)},bots={micro_safe.get('aggregate_bot_activity_index', 0.0)},manip_alerts={micro_safe.get('manipulation_alert_count', 0)})",
+                    f"SolarCME={solar_cme_safe.get('solar_cme_regime', 'UNKNOWN')}(stress={solar_cme_safe.get('geomagnetic_stress_index', 0.0)},btc_eth={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('btc_eth_corr_7d')},au_ag={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('gold_silver_corr_7d')})",
+                    f"Deep5W={(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('dominant_angle', 'UNKNOWN')}:{(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('consensus_bias', 'UNKNOWN')}(veracity={(deep_reasoning_5w_raw.get('narrative_veracity_and_manipulation') or {}).get('mean_veracity_score')},precursor={((deep_reasoning_5w_raw.get('market_implied_event_precursors') or {}).get('dominant_precursor') or {}).get('hypothesis_id')})",
                 ],
             }
         )
@@ -1488,6 +1552,20 @@ def refresh_seer_lyra_and_metacognition(
             "dominant_symbol": observer_collapse_raw.get("dominant_symbol"),
             "dominant_action": observer_collapse_raw.get("dominant_action"),
         },
+        "solar_cme_harmonic_calibration": {
+            "regime": solar_cme_safe.get("solar_cme_regime"),
+            "geomagnetic_stress_index": solar_cme_safe.get("geomagnetic_stress_index"),
+            "harmonic_bellwether_summary": (solar_cme_safe.get("live_probability_field_calibration") or {}).get("harmonic_bellwether_summary", {}),
+            "parallel_backtest_validation": solar_cme_safe.get("parallel_backtest_validation", {}),
+        },
+        "deep_reasoning_5w_and_precursors": {
+            "synthesized_verdict": deep_reasoning_5w_raw.get("synthesized_verdict", {}),
+            "narrative_regime": (deep_reasoning_5w_raw.get("narrative_veracity_and_manipulation") or {}).get("narrative_regime"),
+            "mean_veracity_score": (deep_reasoning_5w_raw.get("narrative_veracity_and_manipulation") or {}).get("mean_veracity_score"),
+            "flagged_narrative_count": (deep_reasoning_5w_raw.get("narrative_veracity_and_manipulation") or {}).get("flagged_narrative_count"),
+            "dominant_precursor": ((deep_reasoning_5w_raw.get("market_implied_event_precursors") or {}).get("dominant_precursor") or {}).get("hypothesis_id"),
+            "validated_prediction_summary": deep_reasoning_5w_raw.get("validated_prediction_summary", {}),
+        },
         "sqlite_history_archive_delta": sqlite_archive_counts,
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
@@ -1518,6 +1596,8 @@ def refresh_seer_lyra_and_metacognition(
         "total_deployable_pressure_usd": equity_pressure_summary.get("total_deployable_pressure_usd"),
         "live_feeds_audited": f"{audit_sum.get('live_feeds', 0)}/{audit_sum.get('total_feeds_audited', 0)}",
         "observer_dominant": f"{observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}",
+        "solar_cme_regime": solar_cme_safe.get("solar_cme_regime"),
+        "dominant_angle_5w": (deep_reasoning_5w_raw.get("synthesized_verdict") or {}).get("dominant_angle"),
         "microstructure_trades": micro_safe.get("live_trades_analyzed", 0),
         "self_coherence": self_assess_dict.get("self_coherence"),
     }
@@ -1571,13 +1651,20 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         microstructure = refresh_microstructure_bot_radar(root=REPO_ROOT, persist=True)
     except Exception as exc:
         microstructure = {"error": str(exc)}
+    solar_cme: dict[str, Any] = {}
+    try:
+        from aureon.analytics.solar_cme_harmonic_calibrator import run_solar_cme_harmonic_calibration
+
+        solar_cme = run_solar_cme_harmonic_calibration(root=REPO_ROOT, persist=True)
+    except Exception as exc:
+        solar_cme = {"error": str(exc)}
     try:
         from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
 
         planetary_hub = sync_planetary_market_substrate()
     except Exception:
         pass
-    taxonomy_corr_bundle = refresh_taxonomy_correlation_and_probability(prices, changes)
+    taxonomy_corr_bundle = refresh_taxonomy_correlation_and_probability(prices, changes, solar_cme=solar_cme)
     cognition = refresh_seer_lyra_and_metacognition(
         prices,
         changes,
@@ -1585,6 +1672,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         geo_news=geo_news,
         climate=climate,
         microstructure=microstructure,
+        solar_cme=solar_cme,
     )
 
     heartbeat = {

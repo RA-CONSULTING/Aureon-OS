@@ -10057,6 +10057,8 @@ class UnifiedMarketTrader:
         eq_pressure = _load_state("aureon_equity_energy_pressure.json")
         micro_radar = _load_state("aureon_microstructure_bot_radar.json")
         obs_collapse = _load_state("aureon_observer_collapse_matrix.json")
+        solar_cme = _load_state("aureon_solar_cme_harmonic_calibration.json")
+        deep_5w = _load_state("aureon_deep_reasoning_5w_angles.json")
 
         history_scores: Dict[str, float] = {}
         for bucket, info in (backtest.get("per_bucket") or {}).items():
@@ -10107,6 +10109,10 @@ class UnifiedMarketTrader:
             "dynamic_capability_mode": str(eq_pressure.get("dynamic_capability_mode") or "PRESSURE_HARVEST"),
             "microstructure_by_symbol": micro_radar.get("profiles_by_symbol") if isinstance(micro_radar.get("profiles_by_symbol"), dict) else {},
             "observer_collapse_by_symbol": obs_collapse.get("by_symbol") if isinstance(obs_collapse.get("by_symbol"), dict) else {},
+            "solar_cme_regime": str(solar_cme.get("solar_cme_regime") or "QUIET_BASELINE"),
+            "solar_cme_calibration": solar_cme.get("live_probability_field_calibration") if isinstance(solar_cme.get("live_probability_field_calibration"), dict) else {},
+            "narrative_manipulation_risk": float(((deep_5w.get("narrative_veracity_and_manipulation") or {}).get("narrative_manipulation_risk_index", 0.0)) or 0.0),
+            "dominant_5w_angle": str(((deep_5w.get("synthesized_verdict") or {}).get("dominant_angle")) or ""),
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts
@@ -10180,6 +10186,14 @@ class UnifiedMarketTrader:
                         ef_aligned = True
                 elif (side_up == "BUY" and o_act in {"STRONG_SELL", "FADE_TRAP_SELL"}) or (side_up == "SELL" and o_act in {"STRONG_BUY", "FADE_TRAP_BUY"}):
                     ef_aligned = False
+
+        # Guard against elevated fake-news/narrative-manipulation traps & severe CME storm whipsaw
+        narr_manip_risk = float(cog_ctx.get("narrative_manipulation_risk", 0.0) or 0.0)
+        solar_regime = str(cog_ctx.get("solar_cme_regime") or "QUIET_BASELINE")
+        if narr_manip_risk >= 0.55 and net_prob < 0.72:
+            ef_aligned = False
+        if solar_regime == "SEVERE_SOLAR_CME_STORM" and net_prob < 0.74:
+            ef_aligned = False
 
         return evaluate_probability_gated_capability(
             venue=venue,
