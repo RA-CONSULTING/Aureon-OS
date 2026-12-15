@@ -414,7 +414,7 @@ def test_data_packet_encyclopedia_cross_phase_and_bus(tmp_path: Path):
     assert enc["summary"]["live_data_packets"] >= 16
     assert enc["summary"]["yield_curve_10y_3m_spread"] == 0.52
     assert 0.0 <= enc["cross_phase_correlations"]["kuramoto_order_parameter_R"] <= 1.0
-    assert len(enc["gaps_and_remediation_roadmap"]["remaining_gaps_and_how_to_cover"]) >= 5
+    assert enc["gaps_and_remediation_roadmap"]["open_and_configured_coverage_pct"] >= 80.0
     assert (tmp_path / "state" / "aureon_data_packet_encyclopedia.json").is_file()
     assert (tmp_path / "frontend" / "public" / "aureon_data_packet_encyclopedia.json").is_file()
 
@@ -423,4 +423,87 @@ def test_data_packet_encyclopedia_cross_phase_and_bus(tmp_path: Path):
     anti = compute_cross_phase_correlations({"A": {"theta_rad": 0.0}, "B": {"theta_rad": math.pi}}, {})
     assert locked["kuramoto_order_parameter_R"] == 1.0
     assert anti["kuramoto_order_parameter_R"] == 0.0
+
+
+def test_institutional_observatory_gap_closer_all_7_stacks_offline(tmp_path: Path):
+    from aureon.data_feeds.aureon_institutional_observatory_gap_closer import (
+        refresh_institutional_and_observatory_gap_closer,
+    )
+    from aureon.data_feeds.aureon_data_packet_encyclopedia import build_data_packet_encyclopedia
+
+    (tmp_path / ".env").write_text("NASA_API_KEY=TEST_OFFLINE_KEY\n", encoding="utf-8")
+
+    def _mock_get(url: str):
+        if "api.nasa.gov/DONKI/CME" in url:
+            return 200, json.dumps([{"activityID": "CME-1", "startTime": "2026-12-15T12:00Z", "cmeAnalyses": [{"speed": 910, "halfAngle": 45, "enlilList": [{"isEarthGB": True}]}], "note": "Earth-directed"}]).encode()
+        if "api.nasa.gov/DONKI/GST" in url:
+            return 200, b"[]"
+        if "cmecat.txt" in url:
+            return 200, b":Issued: Tue Dec 15 19:54:54 2026\n0001 | 2026/12/15 12:00 | 05 | 120 | 45 | 850 | II\n"
+        if "rates/all/latest.json" in url:
+            return 200, json.dumps({"refRates": [{"type": "SOFR", "percentRate": 4.14, "effectiveDate": "2026-12-14"}, {"type": "EFFR", "percentRate": 4.14}]}).encode()
+        if "soma/summary.json" in url:
+            return 200, json.dumps({"soma": {"summary": [{"asOfDate": "2026-12-02", "total": "6350000000000"}, {"asOfDate": "2026-12-09", "total": "6365000000000"}]}}).encode()
+        if "reverserepo" in url:
+            return 200, json.dumps({"repo": {"operations": [{"operationType": "Reverse Repo", "operationDate": "2026-12-15", "totalAmtAccepted": 500000000}]}}).encode()
+        if "operating_cash_balance" in url:
+            return 200, json.dumps({"data": [{"record_date": "2026-12-11", "account_type": "Treasury General Account (TGA) Closing Balance", "open_today_bal": "800000"}]}).encode()
+        if "debt_to_penny" in url:
+            return 200, json.dumps({"data": [{"record_date": "2026-12-11", "tot_pub_debt_out_amt": "40808000000000"}, {"record_date": "2026-12-10", "tot_pub_debt_out_amt": "40806000000000"}]}).encode()
+        if "FinFutWk.txt" in url:
+            row = ['"BITCOIN - CHICAGO MERCANTILE EXCHANGE"', "261208", "2026-12-08", "0", "CME", "0", "0", "20000", "1000", "2000", "0", "8000", "2000", "0", "5000", "4000"]
+            return 200, (",".join(row) + "\n").encode()
+        if "deafut.txt" in url:
+            row = ['"GOLD - COMMODITY EXCHANGE INC."', "261208", "2026-12-08", "0", "CMX", "0", "0", "350000", "210000", "50000", "0", "50000", "230000", "0"]
+            return 200, (",".join(row) + "\n").encode()
+        if "get_book_summary_by_currency" in url:
+            return 200, json.dumps({"result": [{"instrument_name": "BTC-27DEC26-90000-C", "open_interest": 100.0, "volume": 10.0}, {"instrument_name": "BTC-27DEC26-80000-P", "open_interest": 80.0, "volume": 8.0}]}).encode()
+        if "openInterest" in url:
+            return 200, json.dumps({"openInterest": "110000.0"}).encode()
+        if "topLongShortPositionRatio" in url:
+            return 200, json.dumps([{"longShortRatio": "1.85", "longAccount": "0.65"}]).encode()
+        if "takerlongshortRatio" in url:
+            return 200, json.dumps([{"buySellRatio": "1.12"}]).encode()
+        if "stablecoins.llama.fi" in url:
+            return 200, json.dumps({"peggedAssets": [{"symbol": "USDT", "circulating": {"peggedUSD": 172e9}, "circulatingPrevDay": {"peggedUSD": 171.9e9}, "circulatingPrevWeek": {"peggedUSD": 171.0e9}}]}).encode()
+        if "api.etherscan.io" in url:
+            return 200, json.dumps({"status": "1", "result": {"LastBlock": "26638253", "SafeGasPrice": "0.16", "ProposeGasPrice": "1.0"}}).encode()
+        if "finance.yahoo.com" in url:
+            px = 25.0 if "VIX9D" in url else (24.0 if "%5EVIX?" in url else (25.2 if "VIX3M" in url else (144.0 if "SKEW" in url else (76.0 if "/HYG" in url else (104.0 if "/LQD" in url else 11.5)))))
+            return 200, json.dumps({"chart": {"result": [{"meta": {"regularMarketPrice": px, "chartPreviousClose": px * 0.99}}]}}).encode()
+        if "gdacs.org" in url:
+            return 200, b"<rss><channel><item><title>Red Tropical Cyclone alert in Indian Ocean</title></item><item><title>Orange Flood alert in Europe</title></item></channel></rss>"
+        if "getElevatedVolcanoes" in url:
+            return 200, json.dumps([{"volcano_name": "Kilauea", "obs_abbr": "hvo", "alert_level": "WATCH", "color_code": "ORANGE"}]).encode()
+        return 404, b""
+
+    res = refresh_institutional_and_observatory_gap_closer(
+        root=tmp_path, force=True, http_getter=_mock_get, persist=True, now=1_797_300_000.0
+    )
+    assert res["stacks_live"] == 7
+    assert res["stacks_total"] == 7
+    assert res["coverage_ratio"] == 1.0
+    assert res["orders_placed"] == 0
+    assert res["generated_values"] is False
+    assert res["nasa_donki_and_sidc_cme"]["nasa_donki_earth_directed_count"] == 1
+    assert res["fed_treasury_net_liquidity"]["fed_net_liquidity_trillion_usd"] == 5.5645
+    assert res["cftc_institutional_cot"]["contracts_tracked"] == 2
+    assert res["options_and_futures_depth"]["deribit_btc_options"]["put_call_oi_ratio"] == 0.8
+    assert res["onchain_stablecoins_and_eth_gas"]["eth_mainnet_gas_gwei"] == 1.0
+    assert res["equity_vol_curve_credit_shipping"]["vix_term_structure_regime"] == "FLAT_CAUTION"
+    assert res["gdacs_disasters_and_usgs_volcanoes"]["gdacs_red_alert_count"] == 1
+    assert (tmp_path / "state" / "aureon_institutional_gap_closer.json").is_file()
+
+    # Verify all 7 new packets appear live inside the Encyclopedia (26 total packets when all inputs present)
+    enc = build_data_packet_encyclopedia(
+        root=tmp_path,
+        gap_closer=res,
+        extended_feeds={"solar_observatories": {}, "ecb_sovereign_fx": {"status": "live", "currencies_count": 29}, "onchain_and_defi": {"btc_mempool_status": "live", "defi_status": "live", "defi_total_tvl_usd": 58e9}, "crypto_derivatives_and_vol": {"binance_perp_btc": {"status": "live"}, "deribit_btc_dvol_iv": 70.0}, "macro_commodities_and_curve": {"copper_industrial": {"status": "live", "price": 5.3}}},
+        publish_bus=False,
+        persist=False,
+    )
+    assert enc["summary"]["total_data_packets_cataloged"] == 26
+    assert enc["summary"]["fed_net_liquidity_trillion_usd"] == 5.5645
+    assert enc["summary"]["btc_put_call_oi_ratio"] == 0.8
+
 

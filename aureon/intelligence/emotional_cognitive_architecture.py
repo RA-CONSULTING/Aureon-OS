@@ -992,6 +992,7 @@ def evaluate_emotional_cognitive_architecture(
     pred_led = _read_json(base / "state" / "aureon_validated_prediction_ledger.json", {})
     enc_doc = _read_json(base / "state" / "aureon_data_packet_encyclopedia.json", {})
     enc_sum = enc_doc.get("summary") if isinstance(enc_doc.get("summary"), Mapping) else {}
+    gap_doc = _read_json(base / "state" / "aureon_institutional_gap_closer.json", {})
     coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
     data_ingestion_awareness = [
         _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
@@ -1062,6 +1063,15 @@ def evaluate_emotional_cognitive_architecture(
                 "live_packets": enc_sum.get("live_data_packets"),
                 "total_packets": enc_sum.get("total_data_packets_cataloged"),
                 "kuramoto_R": enc_sum.get("kuramoto_phase_coherence_R"),
+            },
+        ),
+        _layer(
+            "institutional_gap_closer",
+            "state/aureon_institutional_gap_closer.json",
+            {
+                "stacks_live": gap_doc.get("stacks_live"),
+                "stacks_total": gap_doc.get("stacks_total"),
+                "fed_net_liquidity_t": (gap_doc.get("fed_treasury_net_liquidity") or {}).get("fed_net_liquidity_trillion_usd"),
             },
         ),
         _layer(

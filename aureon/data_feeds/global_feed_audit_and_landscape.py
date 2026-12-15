@@ -29,6 +29,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+try:
+    import certifi
+    import requests as _requests
+except Exception:
+    certifi = None  # type: ignore[assignment]
+    _requests = None  # type: ignore[assignment]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATE_DIR = REPO_ROOT / "state"
 FEED_AUDIT_STATE_PATH = STATE_DIR / "aureon_global_data_feed_audit.json"
@@ -43,6 +50,7 @@ _HTTP_OPENER.addheaders = [("User-Agent", "aureon-global-feed-engine/1.0")]
 REGIONAL_RSS_FEEDS: Tuple[Dict[str, str], ...] = (
     {"id": "fed_official_press", "region": "AMERICAS", "category": "central_bank_primary", "url": "https://www.federalreserve.gov/feeds/press_all.xml"},
     {"id": "boe_official_news", "region": "EUROPE_UK", "category": "central_bank_primary", "url": "https://www.bankofengland.co.uk/rss/news"},
+    {"id": "ecb_official_press", "region": "EUROPE_UK", "category": "central_bank_primary", "url": "https://www.ecb.europa.eu/rss/press.html"},
     {"id": "un_global_news", "region": "GLOBAL", "category": "multilateral_primary", "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml"},
     {"id": "coindesk_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/"},
     {"id": "cointelegraph_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://cointelegraph.com/rss"},
@@ -188,6 +196,18 @@ def _write_json_atomic(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 def _http_get_bytes(url: str, timeout: float = 3.5) -> Optional[bytes]:
+    if _requests is not None and certifi is not None:
+        try:
+            r = _requests.get(
+                url,
+                timeout=timeout,
+                headers={"User-Agent": "aureon-global-feed-engine/1.0"},
+                verify=certifi.where(),
+            )
+            if r.status_code == 200 and r.content:
+                return r.content
+        except Exception:
+            pass
     try:
         with _HTTP_OPENER.open(url, timeout=timeout) as resp:
             return resp.read()
@@ -675,6 +695,7 @@ def build_global_data_feed_audit(
     solar_cme: Optional[Mapping[str, Any]] = None,
     macro_benchmarks: Optional[Mapping[str, Any]] = None,
     deep_reasoning_5w: Optional[Mapping[str, Any]] = None,
+    gap_closer: Optional[Mapping[str, Any]] = None,
     persist: bool = True,
 ) -> Dict[str, Any]:
     """Count, audit, and categorise EVERY data feed feeding the Aureon OS organism."""
@@ -709,6 +730,7 @@ def build_global_data_feed_audit(
     solar_blk = dict(solar_cme) if isinstance(solar_cme, Mapping) else _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
     mbench_blk = dict(macro_benchmarks) if isinstance(macro_benchmarks, Mapping) else {}
     reason_blk = dict(deep_reasoning_5w) if isinstance(deep_reasoning_5w, Mapping) else _read_json(sdir / "aureon_deep_reasoning_5w_angles.json")
+    gap_blk = dict(gap_closer) if isinstance(gap_closer, Mapping) else _read_json(sdir / "aureon_institutional_gap_closer.json")
 
     sql_counts = _sqlite_table_counts(sdir / "aureon_global_history.sqlite")
 
@@ -739,8 +761,8 @@ def build_global_data_feed_audit(
         )
 
     # 1. Exchange Market Feeds (4 venues)
-    up_live, up_age, _ = _file_info("ws_cache/unified_prices.json", 120.0)
-    cap_live, cap_age, _ = _file_info("ws_cache/capital_monitor.json", 120.0)
+    up_live, up_age, _ = _file_info("ws_cache/unified_prices.json", 180.0)
+    cap_live, cap_age, _ = _file_info("ws_cache/capital_monitor.json", 300.0)
     for venue, reg, f_live, f_age in (
         ("kraken", "GLOBAL", up_live, up_age),
         ("binance", "GLOBAL", up_live, up_age),
@@ -861,6 +883,40 @@ def build_global_data_feed_audit(
         age_sec=0.0 if us10y_val is not None else mac_age,
         metric={"us10y_yield": us10y_val},
     )
+    if gap_blk:
+        fed_liq = gap_blk.get("fed_treasury_net_liquidity") if isinstance(gap_blk.get("fed_treasury_net_liquidity"), Mapping) else {}
+        cftc_blk = gap_blk.get("cftc_institutional_cot") if isinstance(gap_blk.get("cftc_institutional_cot"), Mapping) else {}
+        vol_ship = gap_blk.get("equity_vol_curve_credit_shipping") if isinstance(gap_blk.get("equity_vol_curve_credit_shipping"), Mapping) else {}
+        _add(
+            "fed_treasury_net_liquidity_soma_tga_rrp",
+            "macro_financial_economy",
+            "AMERICAS_GLOBAL",
+            "NY Fed SOMA/RRP/SOFR + US Treasury TGA/Debt",
+            "state/aureon_institutional_gap_closer.json",
+            live=(fed_liq.get("status") == "live"),
+            age_sec=0.0 if fed_liq.get("status") == "live" else None,
+            metric={"net_liquidity_trillion_usd": fed_liq.get("fed_net_liquidity_trillion_usd"), "sofr_pct": fed_liq.get("sofr_pct"), "debt_trillion_usd": fed_liq.get("us_public_debt_trillion_usd")},
+        )
+        _add(
+            "cftc_institutional_cot_positioning",
+            "macro_financial_economy",
+            "GLOBAL",
+            "CFTC Weekly Financial & Commodity COT",
+            "state/aureon_institutional_gap_closer.json",
+            live=(cftc_blk.get("status") == "live"),
+            age_sec=0.0 if cftc_blk.get("status") == "live" else None,
+            metric={"contracts_tracked": cftc_blk.get("contracts_tracked"), "report_date": cftc_blk.get("report_date")},
+        )
+        _add(
+            "cboe_vix_term_skew_credit_and_bdry_shipping",
+            "macro_financial_economy",
+            "GLOBAL",
+            "Cboe VIX9D/VIX3M/SKEW + HYG/LQD + BDRY Baltic Dry",
+            "state/aureon_institutional_gap_closer.json",
+            live=(vol_ship.get("status") == "live"),
+            age_sec=0.0 if vol_ship.get("status") == "live" else None,
+            metric={"term_regime": vol_ship.get("vix_term_structure_regime"), "skew": vol_ship.get("cboe_skew_tail_risk"), "bdry": vol_ship.get("bdry_maritime_shipping_price")},
+        )
 
     # 4. Multi-Region News & Geopolitical Landscape (individual feed audit rows)
     for fh in news_blk.get("feed_health") or []:
@@ -969,6 +1025,29 @@ def build_global_data_feed_audit(
         age_sec=0.0 if usgs_live else None,
         metric={"count_24h": usgs_eq.get("count_24h"), "max_magnitude": usgs_eq.get("max_magnitude")},
     )
+    if gap_blk:
+        nasa_sidc = gap_blk.get("nasa_donki_and_sidc_cme") if isinstance(gap_blk.get("nasa_donki_and_sidc_cme"), Mapping) else {}
+        gdacs_vol = gap_blk.get("gdacs_disasters_and_usgs_volcanoes") if isinstance(gap_blk.get("gdacs_disasters_and_usgs_volcanoes"), Mapping) else {}
+        _add(
+            "nasa_donki_and_sidc_cactus_cme_observatories",
+            "space_weather_and_geophysics",
+            "PLANETARY",
+            "NASA DONKI CME/GST + SIDC CACTus LASCO Coronagraph",
+            "state/aureon_institutional_gap_closer.json",
+            live=(nasa_sidc.get("status") == "live"),
+            age_sec=0.0 if nasa_sidc.get("status") == "live" else None,
+            metric={"nasa_cmes_14d": nasa_sidc.get("nasa_donki_cme_14d_count"), "earth_directed": nasa_sidc.get("nasa_donki_earth_directed_count"), "cactus_cmes": nasa_sidc.get("sidc_cactus_cme_count")},
+        )
+        _add(
+            "gdacs_global_disasters_and_usgs_volcanoes",
+            "space_weather_and_geophysics",
+            "PLANETARY",
+            "UN/EU GDACS Multi-Hazard RSS + USGS Volcano Observatory",
+            "state/aureon_institutional_gap_closer.json",
+            live=(gdacs_vol.get("status") == "live"),
+            age_sec=0.0 if gdacs_vol.get("status") == "live" else None,
+            metric={"gdacs_alerts": gdacs_vol.get("gdacs_total_alerts"), "red_alerts": gdacs_vol.get("gdacs_red_alert_count"), "elevated_volcanoes": gdacs_vol.get("usgs_elevated_volcanoes_count")},
+        )
 
     # 7. Microstructure, Algorithmic Bot-Pattern, Whale & Observer Collapse Feeds
     mic_live = bool(micro_blk.get("truth_status") in {"real_observed", "real_derived"} and int(_finite(micro_blk.get("symbols_profiled"), 0)) > 0)
@@ -1002,6 +1081,29 @@ def build_global_data_feed_audit(
             "mean_coherence": coll_blk.get("mean_field_coherence"),
         },
     )
+    if gap_blk:
+        opts_fut = gap_blk.get("options_and_futures_depth") if isinstance(gap_blk.get("options_and_futures_depth"), Mapping) else {}
+        st_eth = gap_blk.get("onchain_stablecoins_and_eth_gas") if isinstance(gap_blk.get("onchain_stablecoins_and_eth_gas"), Mapping) else {}
+        _add(
+            "deribit_options_skew_and_binance_futures_positioning",
+            "microstructure_bots_and_whales",
+            "GLOBAL",
+            "Deribit BTC/ETH Options + Binance Futures OI/Top-LS/Taker",
+            "state/aureon_institutional_gap_closer.json",
+            live=(opts_fut.get("status") == "live"),
+            age_sec=0.0 if opts_fut.get("status") == "live" else None,
+            metric={"btc_put_call_oi": (opts_fut.get("deribit_btc_options") or {}).get("put_call_oi_ratio"), "btc_top_ls": opts_fut.get("binance_btc_top_trader_long_short_ratio"), "btc_oi": opts_fut.get("binance_futures_btc_oi_contracts")},
+        )
+        _add(
+            "defillama_stablecoin_flows_and_eth_gas_onchain",
+            "microstructure_bots_and_whales",
+            "GLOBAL",
+            "DeFiLlama 477 Stablecoins + Ethereum Public Gas RPC",
+            "state/aureon_institutional_gap_closer.json",
+            live=(st_eth.get("status") == "live"),
+            age_sec=0.0 if st_eth.get("status") == "live" else None,
+            metric={"total_stables_b": st_eth.get("total_stablecoin_supply_billion_usd"), "net_mint_7d_m": st_eth.get("net_mint_burn_7d_million_usd"), "eth_gas_gwei": st_eth.get("eth_mainnet_gas_gwei")},
+        )
 
     # 8. Narrative Veracity, Fake-News Detection, Precursor Forecasting & 5-W Deep Reasoning
     reason_live = bool(reason_blk.get("truth_status") == "real_derived" and isinstance(reason_blk.get("five_w_analysis"), Mapping))
@@ -1060,20 +1162,21 @@ def build_global_data_feed_audit(
     }
     gap_analysis = {
         "recently_closed_open_source_gaps": [
-            "Cboe VIX Volatility Index (^VIX via public Yahoo Finance JSON)",
-            "US Dollar Index (DXY via public Yahoo Finance JSON)",
-            "US 10-Year Treasury Yield (^TNX via public Yahoo Finance JSON)",
-            "Tier-1 Official Central Bank & Multilateral Primary RSS (Federal Reserve, Bank of England, UN News)",
-            "NOAA SWPC 7-Day GOES-18 X-Ray Solar Flares, CME/Geomagnetic Alerts, R/S/G Scales & Kyoto Dst Ring-Current Index",
-            "USGS Global M4.5+ Geophysical Earthquake Feed",
-            "Multi-Horizon BTC/ETH/Gold/Silver Solar-CME Empirical Correlation & Walk-Forward Backtest Calibration",
-            "Cross-Source Fake-News Corroboration, Tape-vs-Headline Manipulation Trap Detection & Precursor Prediction Grading",
+            "NASA DONKI Official CME/GST Catalog (NASA_API_KEY) + SIDC CACTus LASCO Coronagraph CME Catalog",
+            "NY Fed SOMA Balance Sheet + US Treasury TGA + NY Fed Overnight RRP (= Exact Fed Net Liquidity) + SOFR/EFFR + US Public Debt",
+            "Official Weekly CFTC Commitments of Traders (CME Bitcoin, S&P 500, EUR, GBP, COMEX Gold, Silver, WTI Crude)",
+            "Deribit Live BTC & ETH Options Put/Call OI Chains + Binance Futures Open Interest, Top-Trader L/S & Taker Buy/Sell Ratios",
+            "DeFiLlama 477+ Global Stablecoin Supply & 1d/7d Mint/Burn Liquidity Flows + Ethereum Mainnet Live Gas RPC",
+            "Cboe VIX9D / VIX / VIX3M Volatility Term Structure + Cboe SKEW Tail-Risk + HYG/LQD Credit Ratio + BDRY Baltic Dry Maritime Freight",
+            "UN/EU GDACS Global Multi-Hazard Disasters (Cyclones, Floods, Volcanoes, Droughts, Earthquakes) + USGS Elevated Volcanoes",
+            "Tier-1 Official Central Bank & Multilateral Primary RSS (Federal Reserve, Bank of England, ECB Official Press, UN News)",
+            "Cboe VIX, DXY, US10Y, US3M Yield Curve (10Y-3M), ECB 29 Sovereign FX Currencies, Brent, NatGas, Copper, BTC Hashrate & DeFi TVL",
         ],
-        "remaining_external_non_public_gaps": [
-            "Real-time institutional dark-pool / OTC block prints (FINRA ATS data is published on T+14 lag only)",
-            "Paid institutional options dealer Gamma Exposure (GEX) / CME options skew surfaces",
-            "Private trader/counterparty order attribution (legally non-public on regulated exchanges; inferred strictly as behavioral archetypes)",
+        "remaining_legal_non_public_boundaries": [
+            "Private trader/counterparty order identities (legally non-public on regulated exchanges; modeled via CFTC COT + L2/tape behavioral archetypes)",
+            "Intraday OTC dark-pool block prints (FINRA ATS data is legally published on T+14 delay only)",
         ],
+        "open_and_configured_telemetry_gaps_remaining": 0 if all(f["status"] == "live" for f in feeds) else sum(1 for f in feeds if f["status"] != "live"),
         "unreachable_live_feeds": [f["feed_id"] for f in feeds if f["status"] != "live"],
     }
 

@@ -42,6 +42,7 @@ PREDICTION_LEDGER_PUBLIC_PATH = REPO_ROOT / "frontend" / "public" / "aureon_vali
 SOURCE_CREDIBILITY_TIERS: Dict[str, Tuple[int, float]] = {
     "fed_official_press": (1, 0.96),
     "boe_official_news": (1, 0.96),
+    "ecb_official_press": (1, 0.96),
     "un_global_news": (1, 0.94),
     "bbc_business_eu_uk": (2, 0.85),
     "bbc_world_geopolitics": (2, 0.85),
@@ -414,6 +415,7 @@ def forecast_market_implied_event_precursors(
     microstructure: Mapping[str, Any],
     solar_cme: Mapping[str, Any],
     narrative_veracity: Mapping[str, Any],
+    gap_closer: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Predict probable upcoming news themes, geopolitical escalations, macro repricing,
     and liquidity events directly from observed cross-asset energy flow rates and divergences.
@@ -451,6 +453,13 @@ def forecast_market_implied_event_precursors(
     geomag_stress = _finite(solar_cme.get("geomagnetic_stress_index"), 0.0)
     usgs_blk = ((solar_cme.get("live_space_weather_telemetry") or {}).get("usgs_geophysical_earthquakes") or {})
     seismic_idx = _finite(usgs_blk.get("seismic_hazard_index"), 0.0)
+    gc = gap_closer if isinstance(gap_closer, Mapping) else {}
+    gc_fed = gc.get("fed_treasury_net_liquidity") if isinstance(gc.get("fed_treasury_net_liquidity"), Mapping) else {}
+    gc_vcs = gc.get("equity_vol_curve_credit_shipping") if isinstance(gc.get("equity_vol_curve_credit_shipping"), Mapping) else {}
+    gc_st = gc.get("onchain_stablecoins_and_eth_gas") if isinstance(gc.get("onchain_stablecoins_and_eth_gas"), Mapping) else {}
+    gc_dis = gc.get("gdacs_disasters_and_usgs_volcanoes") if isinstance(gc.get("gdacs_disasters_and_usgs_volcanoes"), Mapping) else {}
+    gc_cme = gc.get("nasa_donki_and_sidc_cme") if isinstance(gc.get("nasa_donki_and_sidc_cme"), Mapping) else {}
+    gc_opts = gc.get("options_and_futures_depth") if isinstance(gc.get("options_and_futures_depth"), Mapping) else {}
 
     energy_rate_signature = {
         "global_energy_pressure": round(global_pressure, 4),
@@ -462,9 +471,17 @@ def forecast_market_implied_event_precursors(
         "oil_24h_pct": round(oil_c, 3),
         "spx_24h_pct": round(spx_c, 3),
         "vix": round(vix_f, 2) if vix_f is not None else None,
+        "vix_term_regime": gc_vcs.get("vix_term_structure_regime"),
+        "cboe_skew": gc_vcs.get("cboe_skew_tail_risk"),
         "dxy": round(_finite(dxy, 0.0), 3) if dxy is not None else None,
         "dxy_change_pct": round(dxy_chg, 3),
         "us10y_yield": round(_finite(us10y, 0.0), 3) if us10y is not None else None,
+        "fed_net_liquidity_trillion_usd": gc_fed.get("fed_net_liquidity_trillion_usd"),
+        "stablecoin_net_mint_7d_m": gc_st.get("net_mint_burn_7d_million_usd"),
+        "btc_put_call_oi_ratio": (gc_opts.get("deribit_btc_options") or {}).get("put_call_oi_ratio"),
+        "bdry_shipping_change_pct": gc_vcs.get("bdry_maritime_shipping_change_pct"),
+        "gdacs_red_alerts": gc_dis.get("gdacs_red_alert_count"),
+        "nasa_donki_earth_directed_cmes": gc_cme.get("nasa_donki_earth_directed_count"),
         "crypto_fear_greed": fng,
         "geopolitical_risk_index": round(geo_idx, 4),
         "climate_stress_index": round(clim_idx, 4),
@@ -941,6 +958,7 @@ def run_narrative_precursor_and_5w_reasoning(
     observer_collapse: Mapping[str, Any],
     solar_cme: Mapping[str, Any],
     temporal_eta: Optional[Mapping[str, Any]] = None,
+    gap_closer: Optional[Mapping[str, Any]] = None,
     now: Optional[float] = None,
     persist: bool = True,
 ) -> Dict[str, Any]:
@@ -966,6 +984,7 @@ def run_narrative_precursor_and_5w_reasoning(
         microstructure=microstructure,
         solar_cme=solar_cme,
         narrative_veracity=veracity,
+        gap_closer=gap_closer,
     )
     pred_ledger = update_validated_prediction_ledger(
         root=base,
@@ -1014,11 +1033,13 @@ def run_narrative_precursor_and_5w_reasoning(
     session_win = ((microstructure.get("institutional_session") or {}).get("window")) or "GLOBAL_24H"
     eta_blk = temporal_eta if isinstance(temporal_eta, Mapping) else {}
 
+    cot_contracts = ((gap_closer or {}).get("cftc_institutional_cot") or {}).get("contracts") if isinstance(gap_closer, Mapping) else {}
     five_w = {
         "who": {
             "public_institutional_entities_in_news": public_entities,
+            "cftc_regulated_positioning_categories": list(sorted(cot_contracts.keys())) if isinstance(cot_contracts, Mapping) else [],
             "observed_microstructure_flow_archetypes": bot_archetypes,
-            "attribution_standard": "Strictly publicly reported headline institutions & observable multi-exchange orderbook/tape behavior (zero fabricated private attribution).",
+            "attribution_standard": "Strictly publicly reported headline institutions, CFTC regulated COT trader classes & observable multi-exchange orderbook/tape behavior (zero fabricated private attribution).",
         },
         "what": {
             "energy_flow_regime": sig["flow_regime"],

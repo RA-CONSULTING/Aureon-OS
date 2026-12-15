@@ -1272,8 +1272,9 @@ def refresh_seer_lyra_and_metacognition(
     except Exception as exc:
         equity_pressure_summary = {"error": str(exc), "energy_pressure_index": 0.5}
 
-    # 3.96 Substrate-Wide 5-Wave Observer Collapse + Narrative Veracity/Precursors/5-W + Global Feed Audit + SQLite Archival
+    # 3.96 Substrate-Wide 5-Wave Observer Collapse + Institutional Gap-Closer + Narrative Veracity/Precursors/5-W + Global Feed Audit + SQLite Archival
     observer_collapse_raw: dict[str, Any] = {}
+    gap_closer_raw: dict[str, Any] = {}
     deep_reasoning_5w_raw: dict[str, Any] = {}
     feed_audit_raw: dict[str, Any] = {}
     sqlite_archive_counts: dict[str, int] = {}
@@ -1283,9 +1284,13 @@ def refresh_seer_lyra_and_metacognition(
             persist_observations_to_history_sqlite,
             run_substrate_observer_collapse,
         )
+        from aureon.data_feeds.aureon_institutional_observatory_gap_closer import (
+            refresh_institutional_and_observatory_gap_closer,
+        )
         from aureon.data_feeds.global_feed_audit_and_landscape import build_global_data_feed_audit
         from aureon.intelligence.narrative_veracity_and_precursor_engine import run_narrative_precursor_and_5w_reasoning
 
+        gap_closer_raw = refresh_institutional_and_observatory_gap_closer(root=REPO_ROOT, persist=True)
         observer_collapse_raw = run_substrate_observer_collapse(
             root=REPO_ROOT,
             hnc_gamma=hnc_gamma,
@@ -1311,6 +1316,7 @@ def refresh_seer_lyra_and_metacognition(
             observer_collapse=observer_collapse_raw,
             solar_cme=solar_cme_safe,
             temporal_eta=temporal_eta_summary,
+            gap_closer=gap_closer_raw,
             persist=True,
         )
         sqlite_archive_counts = persist_observations_to_history_sqlite(
@@ -1329,6 +1335,7 @@ def refresh_seer_lyra_and_metacognition(
             observer_collapse=observer_collapse_raw,
             solar_cme=solar_cme_safe,
             deep_reasoning_5w=deep_reasoning_5w_raw,
+            gap_closer=gap_closer_raw,
             persist=True,
         )
     except Exception as exc:
@@ -1347,6 +1354,7 @@ def refresh_seer_lyra_and_metacognition(
             solar_cme=solar_cme_safe,
             deep_reasoning_5w=deep_reasoning_5w_raw,
             feed_audit=feed_audit_raw,
+            gap_closer=gap_closer_raw,
             publish_bus=True,
             persist=True,
         )
@@ -1414,6 +1422,7 @@ def refresh_seer_lyra_and_metacognition(
             "deep_reasoning_5w_logic": round(float(((deep_reasoning_5w_raw.get("synthesized_verdict") or {}).get("logic_coherence_score", 0.5)) or 0.5), 4),
             "data_packet_encyclopedia_coverage": round(float(enc_sum.get("packet_coverage_ratio", 0.5) or 0.5), 4),
             "cross_phase_kuramoto_coherence": round(float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5), 4),
+            "institutional_gap_closer_coverage": round(float(gap_closer_raw.get("coverage_ratio", 0.5) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}

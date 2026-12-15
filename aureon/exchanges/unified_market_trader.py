@@ -10120,6 +10120,11 @@ class UnifiedMarketTrader:
             "deribit_btc_dvol_iv": enc_sum.get("deribit_btc_dvol_iv"),
             "binance_btc_funding_8h_pct": enc_sum.get("binance_btc_funding_8h_pct"),
             "yield_curve_10y_3m_spread": enc_sum.get("yield_curve_10y_3m_spread"),
+            "fed_net_liquidity_trillion_usd": enc_sum.get("fed_net_liquidity_trillion_usd"),
+            "vix_term_structure_regime": enc_sum.get("vix_term_structure_regime"),
+            "cboe_skew_tail_risk": enc_sum.get("cboe_skew_tail_risk"),
+            "btc_put_call_oi_ratio": enc_sum.get("btc_put_call_oi_ratio"),
+            "stablecoin_net_mint_7d_m": enc_sum.get("stablecoin_net_mint_7d_m"),
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts
