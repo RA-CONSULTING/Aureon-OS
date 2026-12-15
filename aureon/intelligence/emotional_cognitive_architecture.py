@@ -990,6 +990,8 @@ def evaluate_emotional_cognitive_architecture(
     solar_cal = _read_json(base / "state" / "aureon_solar_cme_harmonic_calibration.json", {})
     deep_5w = _read_json(base / "state" / "aureon_deep_reasoning_5w_angles.json", {})
     pred_led = _read_json(base / "state" / "aureon_validated_prediction_ledger.json", {})
+    enc_doc = _read_json(base / "state" / "aureon_data_packet_encyclopedia.json", {})
+    enc_sum = enc_doc.get("summary") if isinstance(enc_doc.get("summary"), Mapping) else {}
     coverage_blk = planetary_sub.get("global_asset_coverage") if isinstance(planetary_sub.get("global_asset_coverage"), Mapping) else {}
     data_ingestion_awareness = [
         _layer("unified_prices", "ws_cache/unified_prices.json", {"unified_instruments": planetary_sub.get("unified_instrument_count")}),
@@ -1051,6 +1053,15 @@ def evaluate_emotional_cognitive_architecture(
                 "status": pred_led.get("logic_accuracy_status"),
                 "graded": pred_led.get("total_graded"),
                 "hit_rate": pred_led.get("hit_rate"),
+            },
+        ),
+        _layer(
+            "data_packet_encyclopedia",
+            "state/aureon_data_packet_encyclopedia.json",
+            {
+                "live_packets": enc_sum.get("live_data_packets"),
+                "total_packets": enc_sum.get("total_data_packets_cataloged"),
+                "kuramoto_R": enc_sum.get("kuramoto_phase_coherence_R"),
             },
         ),
         _layer(

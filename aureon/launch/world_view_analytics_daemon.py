@@ -1334,6 +1334,26 @@ def refresh_seer_lyra_and_metacognition(
     except Exception as exc:
         feed_audit_raw = {"error": str(exc)}
 
+    encyclopedia_raw: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.aureon_data_packet_encyclopedia import build_data_packet_encyclopedia
+
+        encyclopedia_raw = build_data_packet_encyclopedia(
+            root=REPO_ROOT,
+            geo_news=geo_news,
+            climate=climate,
+            microstructure=microstructure,
+            observer_collapse=observer_collapse_raw,
+            solar_cme=solar_cme_safe,
+            deep_reasoning_5w=deep_reasoning_5w_raw,
+            feed_audit=feed_audit_raw,
+            publish_bus=True,
+            persist=True,
+        )
+    except Exception as exc:
+        encyclopedia_raw = {"error": str(exc)}
+    enc_sum = encyclopedia_raw.get("summary") if isinstance(encyclopedia_raw.get("summary"), dict) else {}
+
     audit_sum = feed_audit_raw.get("summary") if isinstance(feed_audit_raw.get("summary"), dict) else {}
     micro_safe = {k: v for k, v in (microstructure or {}).items() if not str(k).startswith("_")} if isinstance(microstructure, dict) else {}
 
@@ -1392,6 +1412,8 @@ def refresh_seer_lyra_and_metacognition(
             "solar_cme_harmonic_calibration": round(1.0 - float(solar_cme_safe.get("geomagnetic_stress_index", 0.25) or 0.25), 4),
             "narrative_veracity_filter": round(float(((deep_reasoning_5w_raw.get("narrative_veracity_and_manipulation") or {}).get("mean_veracity_score", 0.5)) or 0.5), 4),
             "deep_reasoning_5w_logic": round(float(((deep_reasoning_5w_raw.get("synthesized_verdict") or {}).get("logic_coherence_score", 0.5)) or 0.5), 4),
+            "data_packet_encyclopedia_coverage": round(float(enc_sum.get("packet_coverage_ratio", 0.5) or 0.5), 4),
+            "cross_phase_kuramoto_coherence": round(float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1418,6 +1440,7 @@ def refresh_seer_lyra_and_metacognition(
                     f"MicroObserver={observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}(coh={observer_collapse_raw.get('mean_field_coherence', 0.5)},bots={micro_safe.get('aggregate_bot_activity_index', 0.0)},manip_alerts={micro_safe.get('manipulation_alert_count', 0)})",
                     f"SolarCME={solar_cme_safe.get('solar_cme_regime', 'UNKNOWN')}(stress={solar_cme_safe.get('geomagnetic_stress_index', 0.0)},btc_eth={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('btc_eth_corr_7d')},au_ag={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('gold_silver_corr_7d')})",
                     f"Deep5W={(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('dominant_angle', 'UNKNOWN')}:{(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('consensus_bias', 'UNKNOWN')}(veracity={(deep_reasoning_5w_raw.get('narrative_veracity_and_manipulation') or {}).get('mean_veracity_score')},precursor={((deep_reasoning_5w_raw.get('market_implied_event_precursors') or {}).get('dominant_precursor') or {}).get('hypothesis_id')})",
+                    f"Encyclopedia={enc_sum.get('live_data_packets', 0)}/{enc_sum.get('total_data_packets_cataloged', 0)}(domains={enc_sum.get('domains_covered', 0)},R={enc_sum.get('kuramoto_phase_coherence_R')},phase={enc_sum.get('global_phase_regime')},dvol={enc_sum.get('deribit_btc_dvol_iv')},curve={enc_sum.get('yield_curve_10y_3m_spread')})",
                 ],
             }
         )
@@ -1566,6 +1589,17 @@ def refresh_seer_lyra_and_metacognition(
             "dominant_precursor": ((deep_reasoning_5w_raw.get("market_implied_event_precursors") or {}).get("dominant_precursor") or {}).get("hypothesis_id"),
             "validated_prediction_summary": deep_reasoning_5w_raw.get("validated_prediction_summary", {}),
         },
+        "data_packet_encyclopedia": {
+            "summary": enc_sum,
+            "by_domain": encyclopedia_raw.get("by_domain", {}),
+            "cross_phase_correlations": {
+                "kuramoto_order_parameter_R": (encyclopedia_raw.get("cross_phase_correlations") or {}).get("kuramoto_order_parameter_R"),
+                "global_phase_regime": (encyclopedia_raw.get("cross_phase_correlations") or {}).get("global_phase_regime"),
+                "strongest_in_phase_locks": (encyclopedia_raw.get("cross_phase_correlations") or {}).get("strongest_in_phase_locks", [])[:4],
+                "strongest_anti_phase_divergences": (encyclopedia_raw.get("cross_phase_correlations") or {}).get("strongest_anti_phase_divergences", [])[:4],
+            },
+            "systems_bus_distribution": encyclopedia_raw.get("systems_bus_distribution", {}),
+        },
         "sqlite_history_archive_delta": sqlite_archive_counts,
         "metacognition_monitor": self_assess_dict,
         "queen_metacognition_5w": queen_5w,
@@ -1598,6 +1632,8 @@ def refresh_seer_lyra_and_metacognition(
         "observer_dominant": f"{observer_collapse_raw.get('dominant_symbol')}:{observer_collapse_raw.get('dominant_action', 'HOLD')}",
         "solar_cme_regime": solar_cme_safe.get("solar_cme_regime"),
         "dominant_angle_5w": (deep_reasoning_5w_raw.get("synthesized_verdict") or {}).get("dominant_angle"),
+        "encyclopedia_packets": f"{enc_sum.get('live_data_packets', 0)}/{enc_sum.get('total_data_packets_cataloged', 0)}",
+        "kuramoto_phase_R": enc_sum.get("kuramoto_phase_coherence_R"),
         "microstructure_trades": micro_safe.get("live_trades_analyzed", 0),
         "self_coherence": self_assess_dict.get("self_coherence"),
     }

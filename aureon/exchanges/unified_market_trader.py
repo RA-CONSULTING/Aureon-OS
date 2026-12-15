@@ -10059,6 +10059,8 @@ class UnifiedMarketTrader:
         obs_collapse = _load_state("aureon_observer_collapse_matrix.json")
         solar_cme = _load_state("aureon_solar_cme_harmonic_calibration.json")
         deep_5w = _load_state("aureon_deep_reasoning_5w_angles.json")
+        encyclopedia = _load_state("aureon_data_packet_encyclopedia.json")
+        enc_sum = encyclopedia.get("summary") if isinstance(encyclopedia.get("summary"), dict) else {}
 
         history_scores: Dict[str, float] = {}
         for bucket, info in (backtest.get("per_bucket") or {}).items():
@@ -10113,6 +10115,11 @@ class UnifiedMarketTrader:
             "solar_cme_calibration": solar_cme.get("live_probability_field_calibration") if isinstance(solar_cme.get("live_probability_field_calibration"), dict) else {},
             "narrative_manipulation_risk": float(((deep_5w.get("narrative_veracity_and_manipulation") or {}).get("narrative_manipulation_risk_index", 0.0)) or 0.0),
             "dominant_5w_angle": str(((deep_5w.get("synthesized_verdict") or {}).get("dominant_angle")) or ""),
+            "kuramoto_phase_coherence_R": float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5),
+            "global_phase_regime": str(enc_sum.get("global_phase_regime") or "MODERATE_MULTI_DOMAIN_COHERENCE"),
+            "deribit_btc_dvol_iv": enc_sum.get("deribit_btc_dvol_iv"),
+            "binance_btc_funding_8h_pct": enc_sum.get("binance_btc_funding_8h_pct"),
+            "yield_curve_10y_3m_spread": enc_sum.get("yield_curve_10y_3m_spread"),
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts

@@ -223,7 +223,7 @@ def analyze_news_veracity_and_manipulation(
 
     # Pre-tokenize for O(N^2) cross-source corroboration clustering (N <= 140 -> <3ms)
     parsed: List[Dict[str, Any]] = []
-    for item in raw_items[:120]:
+    for item in raw_items[:150]:
         if not isinstance(item, Mapping):
             continue
         title = str(item.get("title") or "").strip()

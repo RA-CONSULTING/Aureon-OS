@@ -373,7 +373,7 @@ def refresh_regional_news_and_geopolitics(
         "public_entity_mentions": entities_out,
         "feed_health": feed_status,
         "top_headlines": [h["title"] for h in headlines[:12]],
-        "regional_headlines": headlines[:40],
+        "regional_headlines": headlines[:150],
     }
     _NEWS_CACHE = result
     _NEWS_CACHE_AT = now

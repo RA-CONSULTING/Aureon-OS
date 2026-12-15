@@ -329,3 +329,98 @@ def test_precursor_forecaster_prediction_ledger_grading_and_5w_angles(tmp_path: 
     assert feed_ids["yahoo_dxy_us_dollar_index"] == "live"
     assert feed_ids["yahoo_us10y_treasury_yield"] == "live"
     assert feed_ids["narrative_veracity_precursor_and_5w_reasoning"] == "live"
+
+
+def test_data_packet_encyclopedia_cross_phase_and_bus(tmp_path: Path):
+    from aureon.data_feeds.aureon_data_packet_encyclopedia import (
+        build_data_packet_encyclopedia,
+        compute_cross_phase_correlations,
+        refresh_extended_observatory_and_market_feeds,
+    )
+
+    # Seed mock exchange ws_cache & state files
+    (tmp_path / "ws_cache").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "state").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "ws_cache" / "unified_prices.json").write_text(
+        json.dumps(
+            {
+                "ticker_cache": {
+                    "kraken:BTCUSD": {"exchange": "kraken", "pair": "BTCUSD", "quote": "USD", "price": 90000.0, "change24h": 2.4},
+                    "binance:ETHUSDT": {"exchange": "binance", "pair": "ETHUSDT", "quote": "USDT", "price": 3200.0, "change24h": 1.8},
+                    "alpaca:AAPL": {"exchange": "alpaca", "pair": "AAPL", "quote": "USD", "price": 230.0, "change24h": 0.9},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "ws_cache" / "capital_monitor.json").write_text(
+        json.dumps({"tickers": {"GOLD": {"price": 3710.0, "change_pct": 1.2, "asset_class": "commodity"}}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "global_financial_state.json").write_text(
+        json.dumps({"last_snapshot": {"vix": 22.0, "dxy": 105.5, "us10y_yield": 4.82, "crypto_fear_greed": 25, "risk_on_off": "RISK_OFF"}}),
+        encoding="utf-8",
+    )
+
+    def _mock_ext(url: str) -> Any:
+        if "solar_regions" in url:
+            return [{"observed_date": "2026-12-15", "region": 4587, "location": "S03W10", "mag_class": "Beta", "area": 120, "m_flare_probability": 25, "x_flare_probability": 5}]
+        if "f107_cm_flux" in url:
+            return [{"time_tag": "2026-12-15T17:00:00", "flux": 142.0}]
+        if "integral-protons" in url:
+            return [{"energy": ">=10 MeV", "flux": 0.42}, {"energy": ">=1 MeV", "flux": 12.5}]
+        if "enlil_time_series" in url:
+            return [{"time_tag": "2026-12-19T12:00:00", "earth_particles_per_cm3": 14.5, "v_r": 620.0}]
+        if "frankfurter" in url:
+            return {"base": "USD", "date": "2026-12-15", "rates": {"EUR": 0.92, "GBP": 0.78, "JPY": 152.0}}
+        if "fees/recommended" in url:
+            return {"fastestFee": 5, "halfHourFee": 3, "hourFee": 2, "economyFee": 1}
+        if "mining/hashrate" in url:
+            return {"hashrates": [{"avgHashrate": 980e18}]}
+        if "llama.fi" in url:
+            return [{"name": "Ethereum", "tvl": 65e9}, {"name": "Solana", "tvl": 12e9}]
+        if "premiumIndex" in url:
+            return {"symbol": "BTCUSDT", "markPrice": "90010", "indexPrice": "90000", "lastFundingRate": "0.0001"}
+        if "deribit.com" in url:
+            return {"result": {"data": [[1797102000000, 62.0, 63.0, 61.5, 62.4]]}}
+        if "finance.yahoo.com" in url:
+            px = 4.30 if "%5EIRX" in url else 75.0
+            return {"chart": {"result": [{"meta": {"regularMarketPrice": px, "chartPreviousClose": px * 0.99, "currency": "USD"}}]}}
+        return None
+
+    ext = refresh_extended_observatory_and_market_feeds(force=True, json_getter=_mock_ext, now=1_797_300_000.0)
+    assert ext["solar_observatories"]["f107_solar_radio_flux_sfu"] == 142.0
+    assert ext["solar_observatories"]["enlil_peak_wind_km_s"] == 620.0
+    assert ext["ecb_sovereign_fx"]["currencies_count"] == 3
+    assert ext["onchain_and_defi"]["btc_hashrate_eh_s"] == 980.0
+    assert ext["crypto_derivatives_and_vol"]["deribit_btc_dvol_iv"] == 62.4
+
+    enc = build_data_packet_encyclopedia(
+        root=tmp_path,
+        geo_news={"feeds_live": 13, "headline_count": 130, "geopolitical_risk_index": 0.45, "sentiment": -0.1},
+        climate={"hubs_live": 8, "global_climate_stress_index": 0.25, "energy_heating_cooling_demand_index": 0.30, "climate_economy_regime": "BENIGN_PHYSICAL_CLIMATE"},
+        microstructure={"symbols_profiled": 6, "live_trades_analyzed": 480, "aggregate_flow_bias": 0.2, "manipulation_alert_count": 0},
+        observer_collapse={"dominant_symbol": "BTCUSD", "dominant_action": "BUY", "mean_field_coherence": 0.72},
+        solar_cme={"solar_cme_regime": "QUIET_BASELINE", "geomagnetic_stress_index": 0.20, "live_space_weather_telemetry": {"feeds_live": 7, "current_kp": 2.0, "usgs_geophysical_earthquakes": {"available": True, "count_24h": 12, "max_magnitude": 5.2, "seismic_hazard_index": 0.2}}},
+        deep_reasoning_5w={"synthesized_verdict": {"dominant_angle": "bull_expansion_angle"}, "narrative_veracity_and_manipulation": {"mean_veracity_score": 0.85, "flagged_narrative_count": 1}},
+        extended_feeds=ext,
+        publish_bus=False,
+        persist=True,
+        now=1_797_300_000.0,
+    )
+    assert enc["generated_values"] is False
+    assert enc["orders_placed"] == 0
+    assert enc["summary"]["domains_covered"] == 10
+    assert enc["summary"]["live_data_packets"] >= 16
+    assert enc["summary"]["yield_curve_10y_3m_spread"] == 0.52
+    assert 0.0 <= enc["cross_phase_correlations"]["kuramoto_order_parameter_R"] <= 1.0
+    assert len(enc["gaps_and_remediation_roadmap"]["remaining_gaps_and_how_to_cover"]) >= 5
+    assert (tmp_path / "state" / "aureon_data_packet_encyclopedia.json").is_file()
+    assert (tmp_path / "frontend" / "public" / "aureon_data_packet_encyclopedia.json").is_file()
+
+    # Check exact Kuramoto in-phase (R=1.0) vs exact anti-phase (R=0.0) math
+    locked = compute_cross_phase_correlations({"A": {"theta_rad": 0.0}, "B": {"theta_rad": 0.0}}, {})
+    anti = compute_cross_phase_correlations({"A": {"theta_rad": 0.0}, "B": {"theta_rad": math.pi}}, {})
+    assert locked["kuramoto_order_parameter_R"] == 1.0
+    assert anti["kuramoto_order_parameter_R"] == 0.0
+
