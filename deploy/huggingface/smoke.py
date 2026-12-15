@@ -29,6 +29,7 @@ PUBLIC_READS = (
     "/api/organism/state",
     "/api/frontier/world-view",
     "/api/frontier/global-energy-flow",
+    "/api/frontier/full-coverage",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",

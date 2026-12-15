@@ -18,6 +18,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--aureon-bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(79, 209, 181, 0.06), transparent 65%),
+    radial-gradient(ellipse 60% 40% at 95% 0%, rgba(229, 190, 103, 0.05), transparent 60%);
   color: var(--aureon-text);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   letter-spacing: 0.005em;

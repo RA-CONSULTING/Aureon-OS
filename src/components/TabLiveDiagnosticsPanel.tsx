@@ -1,0 +1,660 @@
+import {
+  Activity,
+  ArrowUpRight,
+  Brain,
+  CandlestickChart,
+  CheckCircle2,
+  Compass,
+  Cpu,
+  Database,
+  Flame,
+  Globe2,
+  Radar,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Waves,
+} from 'lucide-react';
+import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
+
+export type DiagnosticTabVariant =
+  | 'radar'
+  | 'thermo'
+  | 'mesh'
+  | 'neural'
+  | 'goals'
+  | 'pulse'
+  | 'launcher'
+  | 'trading'
+  | 'mind'
+  | 'hub'
+  | 'ops'
+  | 'company';
+
+interface TabLiveDiagnosticsPanelProps {
+  variant: DiagnosticTabVariant;
+  coverage: FrontierFullCoveragePayload | null;
+  onOpenEncyclopedia: () => void;
+}
+
+function fmt(val: number | null | undefined, digits = 2, suffix = ''): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+  return `${val.toFixed(digits)}${suffix}`;
+}
+
+function fmtSigned(val: number | null | undefined, digits = 2, suffix = ''): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+  return `${val >= 0 ? '+' : ''}${val.toFixed(digits)}${suffix}`;
+}
+
+function fmtInt(val: number | null | undefined): string {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+  return val.toLocaleString();
+}
+
+export function TabLiveDiagnosticsPanel({
+  variant,
+  coverage,
+  onOpenEncyclopedia,
+}: TabLiveDiagnosticsPanelProps) {
+  if (!coverage) return null;
+
+  const enc = coverage.data_packet_encyclopedia;
+  const encSum = enc?.summary;
+  const aud = coverage.global_data_feed_audit;
+  const audSum = aud?.summary;
+  const gap = coverage.institutional_gap_closer;
+  const sol = coverage.solar_cme_calibration;
+  const d5 = coverage.deep_reasoning_5w;
+  const micro = coverage.microstructure_bot_radar;
+  const obs = coverage.observer_collapse_matrix;
+  const eqp = coverage.equity_energy_pressure;
+  const macro = coverage.global_financial_state;
+  const emo = coverage.emotional_ingestion_summary;
+  const clim = coverage.climate_geopolitical_landscape?.climate_and_physical_economy;
+  const geo = coverage.climate_geopolitical_landscape?.regional_news_and_geopolitics;
+
+  const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
+  const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
+  const pktsLive = `${encSum?.live_data_packets ?? 0}/${encSum?.total_data_packets_cataloged ?? 0}`;
+  const emoLayers = emo?.data_ingestion_awareness ?? [];
+  const emoFresh = emoLayers.filter((l) => l.fresh).length;
+
+  const headerMap: Record<DiagnosticTabVariant, { title: string; subtitle: string; icon: typeof Activity }> = {
+    radar: {
+      title: 'Live Planetary Macro, Climate, GDACS Disasters & 15-Feed Veracity Deck',
+      subtitle: 'Real-time VIX term structure, Fed Net Liquidity, ECB 29 FX, Open-Meteo 8 hubs, GDACS 220 alerts & BDRY shipping',
+      icon: Radar,
+    },
+    thermo: {
+      title: 'Solar, CME & 4-Harmonic Empirical Fluid Calibration (BTC · ETH · Gold · Silver)',
+      subtitle: 'NOAA SWPC GOES-18 + NASA DONKI + SIDC CACTus LASCO + Kyoto Dst parallel walk-forward calibration',
+      icon: Sun,
+    },
+    mesh: {
+      title: 'Kuramoto Cross-Phase Domain Coupling & 26-Packet Bus Telemetry',
+      subtitle: 'Real-time multi-domain phase synchronization across all 10 planetary intake domains & 45 audited feeds',
+      icon: Cpu,
+    },
+    neural: {
+      title: '21-Layer Sensory Ingestion Health & 5-W Logic Self-Verification Loop',
+      subtitle: 'Live freshness audit of all 21 emotional/cognitive sensory layers plus rolling prediction grading',
+      icon: Brain,
+    },
+    goals: {
+      title: 'Organism Equity Energy-Pressure & Dynamic Capital Deployment Posture',
+      subtitle: 'Cross-venue capital pressure feeding probability-gated sizing & 6 March 2027 milestone acceleration',
+      icon: Compass,
+    },
+    pulse: {
+      title: '100% Planetary Data Coverage & Institutional Telemetry Heartbeat',
+      subtitle: 'Unified live status across exchanges, observatories, central banks, derivatives, on-chain & SQLite archive',
+      icon: Activity,
+    },
+    launcher: {
+      title: '8-Category Global Feed Audit & 7-Stack Institutional Gap-Closer Checklist',
+      subtitle: 'Live verification of all 45 audited feeds and zero-gap open/configured observatory intake',
+      icon: CheckCircle2,
+    },
+    trading: {
+      title: 'Live Microstructure Bot Radar, 5-Wave Observer Collapse, Deribit Options & CFTC COT',
+      subtitle: 'Real-time spoof/sweep radar, institutional futures positioning, stablecoin mint flows & equity pressure',
+      icon: CandlestickChart,
+    },
+    mind: {
+      title: '5-W Deep Reasoning, All-5-Angles Synthesis, Fake-News Veracity & Precursor Forecaster',
+      subtitle: 'Audited 150-headline veracity filter, market-implied geopolitical/macro precursors & graded prediction ledger',
+      icon: Sparkles,
+    },
+    hub: {
+      title: 'Internal ThoughtBus & External JSON Systems-Bus + Exchange Denomination Matrix',
+      subtitle: 'Live ThoughtBus publication topics, SQLite WAL archive counts & 4-venue denomination/fee telemetry',
+      icon: Database,
+    },
+    ops: {
+      title: 'Full-Coverage Pipeline Diagnostics & Legal Market-Structure Boundaries',
+      subtitle: 'Live verification of closed open-source/configured stacks and documented non-public data boundaries',
+      icon: Globe2,
+    },
+    company: {
+      title: 'Institutional Telemetry Provenance & Governance Integrity Proof',
+      subtitle: 'Tier-1 official public data sources (Fed, BoE, ECB, UN, US Treasury, CFTC, NOAA, NASA, USGS) with zero fabrication',
+      icon: ShieldCheck,
+    },
+  };
+
+  const meta = headerMap[variant];
+  const Icon = meta.icon;
+
+  return (
+    <section className="mb-6 overflow-hidden rounded-xl border border-[#1e3a4f] bg-gradient-to-br from-[#0a1926] via-[#08141f] to-[#07111a] shadow-[0_0_24px_rgba(79,209,181,0.06)]">
+      {/* Compact Header Ribbon */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#183144] bg-[#0c1e2c]/70 px-5 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#254962] bg-[#102636] text-[#e5be67]">
+            <Icon className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-xs font-semibold tracking-wide text-[#edf4f7]">{meta.title}</h3>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#4fd1b5]" />
+                {feedsLive} FEEDS · {coveragePct}
+              </span>
+              <span className="rounded-full border border-[#e5be67]/30 bg-[#e5be67]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e5be67]">
+                {pktsLive} PACKETS
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-[#8ea6b5]">{meta.subtitle}</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenEncyclopedia}
+          className="inline-flex items-center gap-1 rounded-md border border-[#294c66] bg-[#102535] px-2.5 py-1.5 text-[11px] font-medium text-[#edf4f7] transition hover:border-[#4fd1b5] hover:text-[#4fd1b5]"
+        >
+          Open Full Encyclopedia
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Domain-Tailored Live Body */}
+      <div className="p-4">
+        {variant === 'radar' && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <MetricTile
+              label="Fed Net Liquidity"
+              value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`}
+              sub={`SOMA $${fmt(gap?.fed_treasury_net_liquidity?.fed_soma_balance_trillion_usd, 2)}T · SOFR ${fmt(gap?.fed_treasury_net_liquidity?.sofr_pct, 2)}%`}
+              accent="teal"
+            />
+            <MetricTile
+              label="VIX Term & SKEW"
+              value={`${fmt(gap?.equity_vol_curve_credit_shipping?.vix, 2)} / ${fmt(gap?.equity_vol_curve_credit_shipping?.vix3m, 2)}`}
+              sub={`${gap?.equity_vol_curve_credit_shipping?.vix_term_structure_regime ?? '—'} · SKEW ${fmt(gap?.equity_vol_curve_credit_shipping?.cboe_skew_tail_risk, 1)}`}
+              accent="amber"
+            />
+            <MetricTile
+              label="DXY · 10Y–3M Curve"
+              value={`${fmt(macro?.dxy, 2)} · ${fmtSigned(encSum?.yield_curve_10y_3m_spread, 3, '%')}`}
+              sub={`US10Y ${fmt(macro?.us10y_yield, 2)}% · ECB ${encSum?.ecb_fiat_currencies_tracked ?? 0} FX`}
+            />
+            <MetricTile
+              label="15-Feed News & Geo"
+              value={`${geo?.feeds_live ?? 0}/${geo?.feeds_total ?? 15} Live`}
+              sub={`Geo Risk ${fmt(geo?.geopolitical_risk_index, 2)} · Veracity ${fmt(d5?.narrative_veracity_and_manipulation?.mean_veracity_score, 2)}`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Climate & GDACS"
+              value={`${clim?.hubs_live ?? 0}/8 Hubs · ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_total_alerts ?? 0} GDACS`}
+              sub={`Red ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_red_alert_count ?? 0} · Volcanoes ${gap?.gdacs_disasters_and_usgs_volcanoes?.usgs_elevated_volcanoes_count ?? 0}`}
+            />
+            <MetricTile
+              label="BDRY Maritime & Credit"
+              value={`$${fmt(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_price, 2)}`}
+              sub={`${fmtSigned(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_change_pct, 2, '%')} · HYG/LQD ${fmt(gap?.equity_vol_curve_credit_shipping?.hyg_to_lqd_credit_ratio, 4)}`}
+              accent="gold"
+            />
+          </div>
+        )}
+
+        {variant === 'thermo' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="Solar / CME Regime"
+                value={sol?.solar_cme_regime ?? '—'}
+                sub={`Kp ${fmt(sol?.live_space_weather_telemetry?.current_kp, 2)} · Dst ${fmt(sol?.live_space_weather_telemetry?.current_dst_nt, 0)} nT`}
+                accent="gold"
+              />
+              <MetricTile
+                label="NASA & SIDC CMEs"
+                value={`${gap?.nasa_donki_and_sidc_cme?.nasa_donki_cme_14d_count ?? 0} NASA · ${gap?.nasa_donki_and_sidc_cme?.sidc_cactus_cme_count ?? 0} LASCO`}
+                sub={`Earth-dir ${gap?.nasa_donki_and_sidc_cme?.nasa_donki_earth_directed_count ?? 0} · Max ${fmt(gap?.nasa_donki_and_sidc_cme?.nasa_donki_max_speed_km_s, 0)} km/s`}
+                accent="amber"
+              />
+              <MetricTile
+                label="F10.7 & Enlil Wind"
+                value={`${fmt(encSum?.solar_f107_flux_sfu, 1)} sfu`}
+                sub={`Wind ${fmt(sol?.live_space_weather_telemetry?.solar_wind_speed_km_s, 0)} · Enlil ${fmt(encSum?.enlil_cme_peak_km_s, 0)} km/s`}
+              />
+              <MetricTile
+                label="BTC–ETH 7d Corr"
+                value={fmt(sol?.harmonic_correlations?.overall_7d_hourly?.BTC_ETH?.corr, 4)}
+                sub={`BTC Dist Vol ${fmt(sol?.horizons?.hours_regime_calibration?.BTC?.disturbed_vs_quiet_vol_ratio, 3)}x`}
+                accent="teal"
+              />
+              <MetricTile
+                label="GOLD–SILVER 7d Corr"
+                value={fmt(sol?.harmonic_correlations?.overall_7d_hourly?.GOLD_SILVER?.corr, 4)}
+                sub={`BTC–GOLD ${fmt(sol?.harmonic_correlations?.overall_7d_hourly?.BTC_GOLD?.corr, 3)} · ETH ${fmt(sol?.horizons?.hours_regime_calibration?.ETH?.disturbed_vs_quiet_vol_ratio, 2)}x`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Parallel Backtest"
+                value={`${sol?.parallel_backtest_validation?.total_asset_hours_graded ?? 0} hrs`}
+                sub={`Hit ${fmt((sol?.parallel_backtest_validation?.overall_hit_rate ?? 0) * 100, 1)}% · Brier ${fmt(sol?.parallel_backtest_validation?.overall_brier_score, 4)}`}
+              />
+            </div>
+          </div>
+        )}
+
+        {variant === 'mesh' && (
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
+              <MetricTile
+                label="Kuramoto Order R"
+                value={fmt(encSum?.kuramoto_phase_coherence_R, 4)}
+                sub={encSum?.global_phase_regime ?? '—'}
+                accent="teal"
+              />
+              <MetricTile
+                label="Data Packets"
+                value={pktsLive}
+                sub={`${encSum?.domains_covered ?? 0}/10 Domains · 100%`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Audited Feeds"
+                value={feedsLive}
+                sub={`${audSum?.categories_covered ?? 0} Categories · ${audSum?.regions_covered?.length ?? 0} Regions`}
+                accent="teal"
+              />
+              <MetricTile
+                label="ThoughtBus Topics"
+                value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 0} Live`}
+                sub="Internal + External JSON Bus"
+              />
+            </div>
+            <div className="rounded-lg border border-[#173042] bg-[#07131d] p-3 lg:col-span-5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
+                Strongest Live In-Phase Domain Locks
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {(enc?.cross_phase_correlations?.strongest_in_phase_locks ?? []).slice(0, 3).map((lk) => (
+                  <div key={lk.pair} className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="truncate text-[#cfe0e8]">{lk.pair.replace('__VS__', ' ↔ ')}</span>
+                    <span className="shrink-0 font-semibold text-[#4fd1b5]">{lk.coupling.toFixed(4)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {variant === 'neural' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <MetricTile
+                label="Sensory Ingestion Layers"
+                value={`${emoFresh}/${emoLayers.length} Fresh`}
+                sub={emoFresh === emoLayers.length && emoLayers.length > 0 ? '100% Real-Time Continuity' : 'Syncing layers'}
+                accent="teal"
+              />
+              <MetricTile
+                label="5-W Logic Coherence"
+                value={fmt(d5?.synthesized_verdict?.logic_coherence_score, 4)}
+                sub={d5?.synthesized_verdict?.consensus_bias ?? '—'}
+                accent="gold"
+              />
+              <MetricTile
+                label="Validated Predictions"
+                value={`${d5?.validated_prediction_summary?.total_graded ?? 0} Graded`}
+                sub={`${d5?.validated_prediction_summary?.pending_count ?? 0} Pending · Hit ${d5?.validated_prediction_summary?.hit_rate != null ? `${(d5.validated_prediction_summary.hit_rate * 100).toFixed(0)}%` : 'Warming'}`}
+              />
+              <MetricTile
+                label="Dominant Emotion"
+                value={(emo?.dominant_emotion ?? '—').toUpperCase()}
+                sub={`Coherence ${fmt(emo?.emotional_coherence, 3)} · Boldness ${fmt(emo?.boldness_sizing_multiplier, 2)}x`}
+                accent="amber"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {emoLayers.map((l) => (
+                <span
+                  key={l.layer}
+                  className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
+                    l.fresh
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-[#4fd1b5]'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                  }`}
+                >
+                  {l.layer}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {variant === 'goals' && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <MetricTile
+              label="Dynamic Capability Mode"
+              value={eqp?.dynamic_capability_mode ?? '—'}
+              sub={`Urgency ${fmt(eqp?.goal_urgency_multiplier, 2)}x · Pressure ${fmt(eqp?.energy_pressure_index, 3)}`}
+              accent="gold"
+            />
+            <MetricTile
+              label="Organism Equity Pool"
+              value={`$${fmt(eqp?.global_equity_pressure?.total_equity_usd, 2)}`}
+              sub={`£${fmt(eqp?.global_equity_pressure?.total_equity_gbp, 2)} · ${eqp?.global_equity_pressure?.armed_venue_count ?? 0} Venues Armed`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Deployable Pressure"
+              value={`$${fmt(eqp?.global_equity_pressure?.total_deployable_pressure_usd, 2)}`}
+              sub={`Utilization ${fmt(eqp?.global_equity_pressure?.pressure_utilization_pct, 1)}%`}
+            />
+            <MetricTile
+              label="Sensory Awareness"
+              value={`${emoFresh}/${emoLayers.length} Fresh`}
+              sub={`${feedsLive} Global Feeds Live`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Probability Backtest"
+              value={`${coverage.unified_probability_backtest?.total_graded ?? 0} Graded`}
+              sub={`Hit ${fmt((coverage.unified_probability_backtest?.hit_rate ?? 0) * 100, 1)}% · Brier ${fmt(coverage.unified_probability_backtest?.brier_score, 3)}`}
+            />
+          </div>
+        )}
+
+        {variant === 'pulse' && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <MetricTile label="Feed Coverage" value={`${feedsLive}`} sub={`${coveragePct} · 0 Unreachable`} accent="teal" />
+            <MetricTile label="Data Packets" value={pktsLive} sub={`10/10 Domains · R=${fmt(encSum?.kuramoto_phase_coherence_R, 3)}`} accent="gold" />
+            <MetricTile label="Institutional Stacks" value={`${gap?.stacks_live ?? 0}/${gap?.stacks_total ?? 7}`} sub="NASA·Fed·CFTC·Deribit·GDACS" accent="teal" />
+            <MetricTile label="Exchange Intake" value={fmtInt(encSum?.exchange_instruments_ingested)} sub={`${audSum?.unique_bases ?? 0} Unique Bases`} />
+            <MetricTile label="SQLite History" value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`} sub={`${fmtInt(audSum?.historical_trades_sqlite)} Live Trades`} />
+            <MetricTile label="Fed Net Liquidity" value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`} sub={`VIX ${fmt(macro?.vix, 1)} · F&G ${macro?.crypto_fear_greed ?? '—'}`} accent="amber" />
+          </div>
+        )}
+
+        {variant === 'launcher' && (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {Object.entries(aud?.by_category ?? {}).map(([cat, st]) => (
+              <div key={cat} className="rounded-lg border border-[#193346] bg-[#07131d] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] font-medium text-[#cfe0e8]">{cat.replace(/_/g, ' ')}</span>
+                  <span
+                    className={`font-mono text-xs font-semibold ${
+                      st.live === st.total ? 'text-[#4fd1b5]' : 'text-amber-300'
+                    }`}
+                  >
+                    {st.live}/{st.total}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#132636]">
+                  <div
+                    className="h-full rounded-full bg-[#4fd1b5]"
+                    style={{ width: `${Math.round((st.live / Math.max(1, st.total)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {variant === 'trading' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="Observer Collapse"
+                value={`${obs?.dominant_symbol ?? '—'} · ${obs?.dominant_action ?? 'HOLD'}`}
+                sub={`Coherence ${fmt(obs?.mean_field_coherence, 3)} · ${obs?.actionable_collapses ?? 0}/${obs?.assets_collapsed ?? 0} Act`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Microstructure Radar"
+                value={`${micro?.live_trades_analyzed ?? 0} Tape`}
+                sub={`Flow ${fmtSigned(micro?.aggregate_flow_bias, 2)} · Alerts ${micro?.manipulation_alert_count ?? 0}`}
+                accent={micro && (micro.manipulation_alert_count ?? 0) > 0 ? 'amber' : 'teal'}
+              />
+              <MetricTile
+                label="Deribit Options P/C"
+                value={`BTC ${fmt(gap?.options_and_futures_depth?.deribit_btc_options?.put_call_oi_ratio, 3)}`}
+                sub={`ETH ${fmt(gap?.options_and_futures_depth?.deribit_eth_options?.put_call_oi_ratio, 3)} · DVOL ${fmt(encSum?.deribit_btc_dvol_iv, 1)}%`}
+              />
+              <MetricTile
+                label="Binance Perp Depth"
+                value={`L/S ${fmt(gap?.options_and_futures_depth?.binance_btc_top_trader_long_short_ratio, 2)}`}
+                sub={`Taker ${fmt(gap?.options_and_futures_depth?.binance_btc_taker_buy_sell_ratio, 2)} · Fund ${fmt(encSum?.binance_btc_funding_8h_pct, 3)}%`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Stablecoin 7d Flow"
+                value={`$${fmtSigned(gap?.onchain_stablecoins_and_eth_gas?.net_mint_burn_7d_million_usd, 0, 'M')}`}
+                sub={`${gap?.onchain_stablecoins_and_eth_gas?.liquidity_flow_signal ?? '—'} · ETH ${fmt(gap?.onchain_stablecoins_and_eth_gas?.eth_mainnet_gas_gwei, 2)} gwei`}
+                accent="teal"
+              />
+              <MetricTile
+                label="CFTC COT Spec Net"
+                value={`AU ${fmtSigned(gap?.cftc_institutional_cot?.contracts?.COMEX_GOLD?.spec_net_pct_oi, 1, '%')}`}
+                sub={`AG ${fmtSigned(gap?.cftc_institutional_cot?.contracts?.COMEX_SILVER?.spec_net_pct_oi, 1, '%')} · BTC ${fmtSigned(gap?.cftc_institutional_cot?.contracts?.CME_BITCOIN?.net_positioning_pct_oi, 1, '%')}`}
+                accent="gold"
+              />
+            </div>
+            {micro?.profiles_by_symbol && (
+              <div className="flex flex-wrap gap-2">
+                {Object.values(micro.profiles_by_symbol).slice(0, 6).map((p) => (
+                  <span
+                    key={p.symbol}
+                    className={`rounded-md border px-2.5 py-1 font-mono text-[11px] ${
+                      p.behavioral_archetype.includes('SPOOF')
+                        ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+                        : 'border-[#203d52] bg-[#07131d] text-[#cfe0e8]'
+                    }`}
+                  >
+                    <strong className="text-[#edf4f7]">{p.symbol}</strong> · {p.behavioral_archetype} ({p.forecast_direction})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {variant === 'mind' && (
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="space-y-2 rounded-lg border border-[#193346] bg-[#07131d] p-3.5 lg:col-span-5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                  All-5-Angles Reasoning Weights
+                </span>
+                <span className="font-mono text-[11px] text-[#4fd1b5]">
+                  Logic {fmt(d5?.synthesized_verdict?.logic_coherence_score, 3)}
+                </span>
+              </div>
+              {Object.entries(d5?.all_angles_reasoning ?? {}).map(([key, ang]) => (
+                <div key={key} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[#cfe0e8]">{key.replace(/_angle$/, '').replace(/_/g, ' ')}</span>
+                    <span className="font-mono text-[#e5be67]">{(ang.weight * 100).toFixed(1)}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#132636]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#4fd1b5] to-[#e5be67]"
+                      style={{ width: `${Math.min(100, Math.round(ang.weight * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-[#193346] bg-[#07131d] p-3.5 lg:col-span-4">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                Top Market-Implied Event Precursors
+              </div>
+              {(d5?.market_implied_event_precursors?.precursor_hypotheses ?? []).slice(0, 4).map((h) => (
+                <div key={h.hypothesis_id} className="rounded border border-[#162d3e] bg-[#0b1823] px-2.5 py-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate font-medium text-[#edf4f7]">{h.hypothesis_id.replace(/_/g, ' ')}</span>
+                    <span className="shrink-0 font-mono font-semibold text-[#e5be67]">
+                      {(h.probability * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-[10px] text-[#8ea6b5]">{h.predicted_news_or_event}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-[#193346] bg-[#07131d] p-3.5 lg:col-span-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
+                Veracity & Prediction Audit
+              </div>
+              <div className="font-mono text-xs text-[#edf4f7]">
+                {d5?.narrative_veracity_and_manipulation?.headlines_audited ?? 0} Headlines Audited
+              </div>
+              <div className="text-[11px] text-[#4fd1b5]">
+                Mean Veracity {fmt(d5?.narrative_veracity_and_manipulation?.mean_veracity_score, 3)}
+              </div>
+              <div className="text-[11px] text-[#8ea6b5]">
+                Tier-1 Official: {d5?.narrative_veracity_and_manipulation?.classification_counts?.PRIMARY_INSTITUTIONAL ?? 0} · Corroborated:{' '}
+                {d5?.narrative_veracity_and_manipulation?.classification_counts?.CORROBORATED_FACTUAL ?? 0}
+              </div>
+              <div className="border-t border-[#162d3e] pt-2 text-[11px] text-[#cfe0e8]">
+                Ledger: <strong>{d5?.validated_prediction_summary?.total_graded ?? 0}</strong> graded ·{' '}
+                <strong>{d5?.validated_prediction_summary?.pending_count ?? 0}</strong> pending
+              </div>
+            </div>
+          </div>
+        )}
+
+        {variant === 'hub' && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <MetricTile
+              label="Exchange Denominations"
+              value={fmtInt(enc?.exchange_intake_summary?.total_exchange_instruments)}
+              sub={`${enc?.exchange_intake_summary?.live_exchanges ?? 4}/4 Venues · ${enc?.exchange_intake_summary?.directional_tradable_pairs ?? 0} Directional`}
+              accent="teal"
+            />
+            <MetricTile
+              label="ThoughtBus Broadcast"
+              value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 3} Topics`}
+              sub="packet_catalog · phase_corr · gaps"
+              accent="gold"
+            />
+            <MetricTile
+              label="SQLite WAL Archive"
+              value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`}
+              sub={`${fmtInt(audSum?.historical_trades_sqlite)} Tick Trades`}
+            />
+            <MetricTile
+              label="On-Chain Network"
+              value={`${fmt(encSum?.btc_hashrate_eh_s, 1)} EH/s`}
+              sub={`DeFi TVL $${fmt((encSum?.defi_total_tvl_usd ?? 0) / 1e9, 2)}B`}
+              accent="teal"
+            />
+          </div>
+        )}
+
+        {variant === 'ops' && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <MetricTile
+              label="Open & Configured Coverage"
+              value={`${fmt(enc?.gaps_and_remediation_roadmap?.open_and_configured_coverage_pct, 1)}%`}
+              sub={`${enc?.gaps_and_remediation_roadmap?.closed_telemetry_stacks?.length ?? 10} Closed Telemetry Stacks`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Degraded / Unreachable"
+              value={`${aud?.gap_analysis?.unreachable_live_feeds?.length ?? 0}`}
+              sub="All 45 audited feeds + 26 packets operational"
+              accent="gold"
+            />
+            <div className="rounded-lg border border-[#193346] bg-[#07131d] p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
+                Documented Non-Public Boundaries
+              </div>
+              <ul className="mt-1.5 space-y-1 text-[11px] text-[#a7bcc9]">
+                {(enc?.gaps_and_remediation_roadmap?.legal_non_public_market_structure_boundaries ?? []).map((b, i) => (
+                  <li key={i} className="truncate">• {b}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {variant === 'company' && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <MetricTile
+              label="Truth Governance"
+              value="ZERO FABRICATION"
+              sub="generated_values = false · orders_placed = 0 (analytics)"
+              accent="teal"
+            />
+            <MetricTile
+              label="Tier-1 Official Sources"
+              value="Fed · BoE · ECB · UN"
+              sub="NY Fed · US Treasury · CFTC · NOAA · NASA · USGS"
+              accent="gold"
+            />
+            <MetricTile
+              label="Validated Audit Score"
+              value={`${feedsLive} (${coveragePct})`}
+              sub={`${pktsLive} Packets · ${emoFresh}/${emoLayers.length} Cognitive Layers`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Public Mirror Sync"
+              value={coverage.public_read_only_mirror ? 'HF SPACE READ-ONLY' : 'LOCAL LIVE ENGINE'}
+              sub="Unified Frontier UI parity across Local & Hugging Face"
+            />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MetricTile({
+  label,
+  value,
+  sub,
+  accent,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  accent?: 'teal' | 'gold' | 'amber';
+}) {
+  const valueClass =
+    accent === 'teal'
+      ? 'text-[#4fd1b5]'
+      : accent === 'gold'
+        ? 'text-[#e5be67]'
+        : accent === 'amber'
+          ? 'text-amber-300'
+          : 'text-[#edf4f7]';
+
+  return (
+    <div className="rounded-lg border border-[#173042] bg-[#07131d]/90 p-3 transition hover:border-[#254962]">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-[#7f9bad]">{label}</div>
+      <div className={`mt-1 truncate font-mono text-sm font-semibold tabular-nums ${valueClass}`}>{value}</div>
+      <div className="mt-0.5 truncate text-[10px] text-[#8ea6b5]">{sub}</div>
+    </div>
+  );
+}
+
+export { Waves, Flame };

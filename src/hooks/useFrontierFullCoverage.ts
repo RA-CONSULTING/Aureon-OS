@@ -1,0 +1,520 @@
+import { useCallback, useEffect, useState } from 'react';
+
+export interface DataPacketRow {
+  packet_id: string;
+  domain: string;
+  provider: string;
+  endpoint_or_artifact: string;
+  status: string;
+  age_sec?: number | null;
+  refresh_cadence_sec?: number;
+  instrument_count?: number;
+  denominations_and_units?: Record<string, unknown>;
+  fee_and_cost_model?: Record<string, unknown>;
+  schema_fields?: string[];
+  live_sample_telemetry?: Record<string, unknown>;
+  phase_state?: {
+    normalized_signal: number;
+    theta_rad: number;
+    theta_deg: number;
+    phase_label: string;
+  };
+  internal_bus_topic?: string;
+  external_bus_path?: string;
+}
+
+export interface FrontierFullCoveragePayload {
+  ok: boolean;
+  timestamp_utc?: string;
+  public_read_only_mirror?: boolean;
+  data_packet_encyclopedia: {
+    generated_at?: string;
+    truth_status?: string;
+    summary?: {
+      total_data_packets_cataloged?: number;
+      live_data_packets?: number;
+      packet_coverage_ratio?: number;
+      domains_covered?: number;
+      exchange_instruments_ingested?: number;
+      ecb_fiat_currencies_tracked?: number;
+      yield_curve_10y_3m_spread?: number | null;
+      deribit_btc_dvol_iv?: number | null;
+      binance_btc_funding_8h_pct?: number | null;
+      btc_hashrate_eh_s?: number | null;
+      defi_total_tvl_usd?: number | null;
+      solar_f107_flux_sfu?: number | null;
+      enlil_cme_peak_km_s?: number | null;
+      fed_net_liquidity_trillion_usd?: number | null;
+      vix_term_structure_regime?: string | null;
+      cboe_skew_tail_risk?: number | null;
+      btc_put_call_oi_ratio?: number | null;
+      stablecoin_net_mint_7d_m?: number | null;
+      nasa_donki_cmes_14d?: number | null;
+      gdacs_red_alerts?: number | null;
+      kuramoto_phase_coherence_R?: number;
+      global_phase_regime?: string;
+    };
+    systems_bus_distribution?: {
+      internal_bus?: string;
+      internal_topics_published?: string[];
+      external_bus_artifacts?: string[];
+    };
+    by_domain?: Record<string, { total: number; live: number; unavailable_or_stale: number }>;
+    exchange_intake_summary?: {
+      total_exchange_instruments?: number;
+      live_exchanges?: number;
+      directional_tradable_pairs?: number;
+      stable_peg_pairs_filtered?: number;
+      asset_categories?: Record<string, number>;
+    };
+    cross_phase_correlations?: {
+      kuramoto_order_parameter_R?: number;
+      global_mean_phase_rad?: number;
+      global_mean_phase_deg?: number;
+      global_phase_regime?: string;
+      domains_coupled?: number;
+      domain_phase_table?: Record<
+        string,
+        { normalized_signal: number; theta_rad: number; theta_deg: number; phase_label: string }
+      >;
+      strongest_in_phase_locks?: Array<{ pair: string; coupling: number }>;
+      strongest_anti_phase_divergences?: Array<{ pair: string; coupling: number }>;
+      empirical_7d_harmonic_pearson_correlations?: Record<string, { corr: number | null; n: number }>;
+    };
+    packets?: DataPacketRow[];
+    gaps_and_remediation_roadmap?: {
+      open_and_configured_coverage_pct?: number;
+      all_open_and_configured_gaps_closed?: boolean;
+      closed_telemetry_stacks?: string[];
+      unreachable_or_degraded_packets?: string[];
+      legal_non_public_market_structure_boundaries?: string[];
+    };
+  } | null;
+  global_data_feed_audit: {
+    generated_at?: string;
+    summary?: {
+      total_feeds_audited?: number;
+      live_feeds?: number;
+      stale_or_unreachable_feeds?: number;
+      coverage_ratio?: number;
+      categories_covered?: number;
+      regions_covered?: string[];
+      unified_instruments?: number;
+      unique_bases?: number;
+      historical_bars_sqlite?: number;
+      historical_trades_sqlite?: number;
+      composite_global_stress_index?: number;
+    };
+    by_category?: Record<string, { total: number; live: number; stale: number; missing: number }>;
+    gap_analysis?: {
+      unreachable_live_feeds?: string[];
+      open_and_configured_telemetry_gaps_remaining?: number;
+      recently_closed_open_source_gaps?: string[];
+      remaining_legal_non_public_boundaries?: string[];
+    };
+    feeds?: Array<{
+      feed_id: string;
+      category: string;
+      region: string;
+      source: string;
+      status: string;
+      age_sec?: number | null;
+      metric?: Record<string, unknown>;
+    }>;
+  } | null;
+  institutional_gap_closer: {
+    generated_at?: string;
+    stacks_live?: number;
+    stacks_total?: number;
+    coverage_ratio?: number;
+    nasa_donki_and_sidc_cme?: {
+      status?: string;
+      nasa_donki_cme_14d_count?: number;
+      nasa_donki_earth_directed_count?: number;
+      nasa_donki_max_speed_km_s?: number | null;
+      sidc_cactus_cme_count?: number;
+      sidc_cactus_halo_count?: number;
+    };
+    fed_treasury_net_liquidity?: {
+      status?: string;
+      sofr_pct?: number | null;
+      effr_pct?: number | null;
+      fed_soma_balance_trillion_usd?: number | null;
+      fed_soma_wow_delta_billion_usd?: number | null;
+      treasury_tga_billion_usd?: number | null;
+      nyfed_rrp_billion_usd?: number | null;
+      fed_net_liquidity_trillion_usd?: number | null;
+      us_public_debt_trillion_usd?: number | null;
+      us_debt_daily_delta_billion_usd?: number | null;
+    };
+    cftc_institutional_cot?: {
+      status?: string;
+      report_date?: string;
+      contracts_tracked?: number;
+      contracts?: Record<
+        string,
+        {
+          open_interest: number;
+          asset_mgr_net?: number;
+          leveraged_funds_net?: number;
+          net_positioning_pct_oi?: number;
+          non_commercial_spec_net?: number;
+          commercial_hedger_net?: number;
+          spec_net_pct_oi?: number;
+        }
+      >;
+    };
+    options_and_futures_depth?: {
+      status?: string;
+      deribit_btc_options?: {
+        contracts_active?: number;
+        call_open_interest?: number;
+        put_open_interest?: number;
+        put_call_oi_ratio?: number | null;
+        volume_24h_contracts?: number;
+      };
+      deribit_eth_options?: {
+        contracts_active?: number;
+        put_call_oi_ratio?: number | null;
+        total_open_interest?: number;
+      };
+      binance_futures_btc_oi_contracts?: number | null;
+      binance_futures_eth_oi_contracts?: number | null;
+      binance_btc_top_trader_long_short_ratio?: number | null;
+      binance_btc_top_trader_long_share?: number | null;
+      binance_btc_taker_buy_sell_ratio?: number | null;
+    };
+    onchain_stablecoins_and_eth_gas?: {
+      status?: string;
+      stablecoins_tracked?: number;
+      total_stablecoin_supply_billion_usd?: number | null;
+      net_mint_burn_1d_million_usd?: number | null;
+      net_mint_burn_7d_million_usd?: number | null;
+      liquidity_flow_signal?: string;
+      major_stablecoins?: Record<
+        string,
+        { supply_billion_usd: number; delta_1d_million_usd: number; delta_7d_million_usd: number }
+      >;
+      eth_mainnet_gas_gwei?: number | null;
+      eth_mainnet_last_block?: number | null;
+    };
+    equity_vol_curve_credit_shipping?: {
+      status?: string;
+      vix9d?: number | null;
+      vix?: number | null;
+      vix3m?: number | null;
+      vix_to_vix3m_ratio?: number | null;
+      vix_term_structure_regime?: string;
+      cboe_skew_tail_risk?: number | null;
+      hyg_to_lqd_credit_ratio?: number | null;
+      bdry_maritime_shipping_price?: number | null;
+      bdry_maritime_shipping_change_pct?: number | null;
+    };
+    gdacs_disasters_and_usgs_volcanoes?: {
+      status?: string;
+      gdacs_total_alerts?: number;
+      gdacs_red_alert_count?: number;
+      gdacs_orange_alert_count?: number;
+      gdacs_hazard_counts?: Record<string, number>;
+      usgs_elevated_volcanoes_count?: number;
+      global_disaster_stress_index?: number;
+    };
+  } | null;
+  solar_cme_calibration: {
+    generated_at?: string;
+    solar_cme_regime?: string;
+    geomagnetic_stress_index?: number;
+    live_space_weather_telemetry?: {
+      feeds_live?: number;
+      feeds_total?: number;
+      current_kp?: number | null;
+      current_dst_nt?: number | null;
+      solar_wind_speed_km_s?: number | null;
+      imf_bz_nt?: number | null;
+      flares_7d_count?: number;
+      usgs_geophysical_earthquakes?: { count_24h?: number; max_magnitude?: number };
+    };
+    harmonic_correlations?: {
+      hours_analyzed?: number;
+      quiet_hours_n?: number;
+      disturbed_solar_cme_hours_n?: number;
+      overall_7d_hourly?: Record<string, { corr: number | null; n: number }>;
+    };
+    horizons?: {
+      hours_regime_calibration?: Record<
+        string,
+        {
+          disturbed_vs_quiet_vol_ratio?: number | null;
+          corr_with_kp?: number | null;
+          corr_with_dst?: number | null;
+          quiet_hours?: { n?: number; mean_abs_vol_pct?: number | null };
+          disturbed_solar_cme_hours?: { n?: number; mean_abs_vol_pct?: number | null };
+          walk_forward_backtest?: { n?: number; hit_rate?: number | null; brier_score?: number | null };
+        }
+      >;
+      days_7d_timeline?: Array<{
+        date_utc: string;
+        max_kp?: number | null;
+        min_dst_nt?: number | null;
+        flare_count?: number;
+        harmonic_pattern?: string;
+        returns_pct?: Record<string, number | null>;
+      }>;
+    };
+    parallel_backtest_validation?: {
+      total_asset_hours_graded?: number;
+      overall_hit_rate?: number | null;
+      overall_brier_score?: number | null;
+      status?: string;
+    };
+    live_probability_field_calibration?: {
+      volatility_buffer_multiplier?: number;
+      bucket_probability_adjustments?: Record<string, number>;
+    };
+  } | null;
+  deep_reasoning_5w: {
+    generated_at?: string;
+    five_w_analysis?: {
+      who?: {
+        public_institutional_entities_in_news?: string[];
+        cftc_regulated_positioning_categories?: string[];
+        observed_microstructure_flow_archetypes?: string[];
+      };
+      what?: Record<string, unknown>;
+      where?: {
+        highest_geopolitical_stress_region?: string;
+        highest_region_geo_risk?: number;
+        regions_monitored?: string[];
+        climate_hubs_live?: number;
+      };
+      when?: {
+        institutional_session_window?: string;
+        session_temporal_band?: string;
+        milestone_target?: string;
+      };
+      how?: {
+        transmission_chain?: string;
+        veracity_filter?: string;
+      };
+    };
+    all_angles_reasoning?: Record<
+      string,
+      {
+        weight: number;
+        stance: string;
+        thesis: string;
+        supporting_signals?: string[];
+        invalidation_trigger?: string;
+      }
+    >;
+    synthesized_verdict?: {
+      dominant_angle?: string;
+      dominant_angle_weight?: number;
+      consensus_bias?: string;
+      logic_coherence_score?: number;
+      probability_guard?: {
+        narrative_manipulation_risk?: number;
+        elevated_fake_news_trap?: boolean;
+        recommended_confidence_delta?: number;
+      };
+    };
+    narrative_veracity_and_manipulation?: {
+      headlines_audited?: number;
+      mean_veracity_score?: number;
+      narrative_manipulation_risk_index?: number;
+      narrative_regime?: string;
+      classification_counts?: Record<string, number>;
+      top_verified_stories?: Array<{
+        title: string;
+        feed_id: string;
+        corroboration_count: number;
+        classification: string;
+        veracity_score: number;
+      }>;
+      flagged_fake_or_manipulation_narratives?: Array<{
+        title: string;
+        feed_id: string;
+        classification: string;
+        narrative_manipulation_risk: number;
+        tape_divergence_score: number;
+      }>;
+    };
+    market_implied_event_precursors?: {
+      active_precursor_count?: number;
+      precursor_hypotheses?: Array<{
+        hypothesis_id: string;
+        predicted_news_or_event: string;
+        probability: number;
+        status: string;
+        observed_factors?: string[];
+        probable_causes?: string[];
+        historical_pattern?: string;
+      }>;
+    };
+    validated_prediction_summary?: {
+      logic_accuracy_status?: string;
+      total_graded?: number;
+      pending_count?: number;
+      hit_rate?: number | null;
+      brier_score?: number | null;
+      recent_graded?: Array<{
+        prediction_id?: string;
+        asset?: string;
+        hypothesis_id?: string;
+        predicted_direction?: string;
+        predicted_probability?: number;
+        hit?: boolean;
+        brier?: number;
+        graded_at?: string;
+        observed_evidence?: { realized_return_pct?: number };
+      }>;
+    };
+  } | null;
+  climate_geopolitical_landscape: {
+    regional_news_and_geopolitics?: {
+      feeds_live?: number;
+      feeds_total?: number;
+      headline_count?: number;
+      geopolitical_risk_index?: number;
+      geopolitical_regime?: string;
+      sentiment?: number;
+      regions?: Record<string, { headlines: number; sentiment: number; geo_risk_index: number }>;
+    };
+    climate_and_physical_economy?: {
+      hubs_live?: number;
+      global_climate_stress_index?: number;
+      energy_heating_cooling_demand_index?: number;
+      climate_economy_regime?: string;
+      hubs?: Array<{
+        hub: string;
+        region: string;
+        temperature_c: number;
+        temp_anomaly_c: number;
+        wind_kmh: number;
+        hub_climate_stress: number;
+      }>;
+    };
+  } | null;
+  microstructure_bot_radar: {
+    generated_at?: string;
+    symbols_profiled?: number;
+    live_trades_analyzed?: number;
+    aggregate_flow_bias?: number;
+    aggregate_bot_activity_index?: number;
+    aggregate_manipulation_risk?: number;
+    manipulation_alert_count?: number;
+    profiles_by_symbol?: Record<
+      string,
+      {
+        symbol: string;
+        behavioral_archetype: string;
+        flow_bias: number;
+        manipulation_risk: number;
+        forecast_direction: string;
+        cross_venue_lead_lag_bps?: number;
+      }
+    >;
+  } | null;
+  observer_collapse_matrix: {
+    assets_collapsed?: number;
+    actionable_collapses?: number;
+    mean_field_coherence?: number;
+    dominant_symbol?: string;
+    dominant_action?: string;
+    collapses?: Array<{
+      symbol: string;
+      venue: string;
+      action: string;
+      net_collapse_vector: number;
+      field_coherence: number;
+      microstructure_archetype?: string;
+    }>;
+  } | null;
+  equity_energy_pressure: {
+    dynamic_capability_mode?: string;
+    energy_pressure_index?: number;
+    goal_urgency_multiplier?: number;
+    global_equity_pressure?: {
+      total_equity_usd?: number;
+      total_equity_gbp?: number;
+      total_deployable_pressure_usd?: number;
+      pressure_utilization_pct?: number;
+      armed_venue_count?: number;
+    };
+    venues?: Record<
+      string,
+      {
+        equity_usd?: number;
+        free_usd?: number;
+        deployable_pressure_usd?: number;
+        armed?: boolean;
+      }
+    >;
+  } | null;
+  global_financial_state: {
+    vix?: number | null;
+    dxy?: number | null;
+    us10y_yield?: number | null;
+    eurusd_spot?: number | null;
+    crypto_fear_greed?: number | null;
+    crypto_fear_greed_label?: string | null;
+    btc_dominance_pct?: number | null;
+    risk_on_off?: string | null;
+    market_regime?: string | null;
+  } | null;
+  emotional_ingestion_summary: {
+    generated_at?: string;
+    dominant_emotion?: string;
+    emotional_coherence?: number;
+    boldness_sizing_multiplier?: number;
+    data_ingestion_awareness?: Array<{
+      layer: string;
+      path: string;
+      age_sec: number | null;
+      fresh: boolean;
+      key_metric?: Record<string, unknown>;
+    }>;
+  } | null;
+  unified_probability_backtest: {
+    total_graded?: number;
+    pending_count?: number;
+    hit_rate?: number;
+    brier_score?: number;
+    truth_status?: string;
+  } | null;
+  global_energy_flow: {
+    total_energy_usd?: number;
+    global_pressure?: number;
+    flow_regime?: string;
+    instrument_count?: number;
+  } | null;
+}
+
+export function useFrontierFullCoverage(pollMs = 15000) {
+  const [data, setData] = useState<FrontierFullCoveragePayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch('/api/frontier/full-coverage', { cache: 'no-store' });
+      if (res.ok) {
+        const json = (await res.json()) as FrontierFullCoveragePayload;
+        setData(json);
+        setLastFetchedAt(new Date().toISOString());
+      }
+    } catch {
+      // keep previous snapshot on transient hiccup
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const id = window.setInterval(() => void refresh(), pollMs);
+    return () => window.clearInterval(id);
+  }, [refresh, pollMs]);
+
+  return { data, loading, lastFetchedAt, refresh };
+}

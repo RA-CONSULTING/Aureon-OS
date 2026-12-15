@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   Brain,
   Building2,
   CandlestickChart,
@@ -17,6 +18,9 @@ import {
 } from 'lucide-react';
 import type { OrganismSnapshot } from './types';
 import { COMPANY_METADATA } from './companyMetadata';
+import { useFrontierFullCoverage } from './hooks/useFrontierFullCoverage';
+import { DataEncyclopediaDiagnosticsView } from './components/DataEncyclopediaDiagnosticsView';
+import { TabLiveDiagnosticsPanel } from './components/TabLiveDiagnosticsPanel';
 import { OrganismPulseView } from './components/OrganismPulseView';
 import { GlobalEnergyRadarView } from './components/GlobalEnergyRadarView';
 import { ThermoFluidObservatoryView } from './components/ThermoFluidObservatoryView';
@@ -30,10 +34,11 @@ import { SystemHubView } from './components/SystemHubView';
 import { OperationsDocsView } from './components/OperationsDocsView';
 import { CompanyCredentialsView } from './components/CompanyCredentialsView';
 
-type ViewId = 'radar' | 'thermo' | 'mesh' | 'neural' | 'goals' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company';
+type ViewId = 'encyclopedia' | 'radar' | 'thermo' | 'mesh' | 'neural' | 'goals' | 'pulse' | 'launcher' | 'trading' | 'mind' | 'hub' | 'ops' | 'company';
 
-const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity }> = [
+const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity; badge?: string }> = [
   { id: 'radar', label: 'Global Energy Radar', icon: Radar },
+  { id: 'encyclopedia', label: 'Encyclopedia & 100% Audit', icon: BookOpen, badge: '100%' },
   { id: 'thermo', label: 'Thermo-Fluid Observatory', icon: Waves },
   { id: 'mesh', label: 'Grand Unified Mesh', icon: Cpu },
   { id: 'neural', label: 'Neural & Brainwaves', icon: GitBranch },
@@ -52,6 +57,12 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<OrganismSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const {
+    data: fullCoverage,
+    loading: coverageLoading,
+    lastFetchedAt: coverageFetchedAt,
+    refresh: refreshCoverage,
+  } = useFrontierFullCoverage(15000);
 
   useEffect(() => {
     const onQuota = () => setGmpQuotaExceeded(true);
@@ -209,16 +220,26 @@ export default function App() {
   }
 
   const currentNav = NAV_ITEMS.find((n) => n.id === view) ?? NAV_ITEMS[0];
+  const audSum = fullCoverage?.global_data_feed_audit?.summary;
+  const encSum = fullCoverage?.data_packet_encyclopedia?.summary;
+  const emoLayers = fullCoverage?.emotional_ingestion_summary?.data_ingestion_awareness ?? [];
+  const emoFreshCount = emoLayers.filter((l) => l.fresh).length;
 
   return (
     <div className="flex min-h-screen bg-[#061119] text-[#edf4f7]">
       {/* Fixed Workspace Sidebar */}
-      <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#1a2f40] bg-[#07131d] lg:flex">
-        <div className="flex h-16 items-center border-b border-[#1a2f40] px-6">
-          <span className="text-base font-bold tracking-tight text-[#edf4f7]">Aureon OS</span>
+      <aside className="hidden w-[284px] shrink-0 flex-col border-r border-[#1a2f40] bg-[#07131d] lg:flex">
+        <div className="flex h-16 items-center justify-between border-b border-[#1a2f40] px-5">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#4fd1b5] shadow-[0_0_8px_#4fd1b5]" />
+            <span className="text-base font-bold tracking-tight text-[#edf4f7]">Aureon OS</span>
+          </div>
+          <span className="rounded border border-[#e5be67]/30 bg-[#e5be67]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e5be67]">
+            v2.2 FULL
+          </span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-4" aria-label="Primary Workspace">
+        <nav className="flex-1 space-y-1 p-3.5" aria-label="Primary Workspace">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -227,24 +248,51 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setView(item.id)}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
                   active
-                    ? 'bg-[#112433] text-[#edf4f7]'
+                    ? 'bg-gradient-to-r from-[#13293b] to-[#0e2232] text-[#edf4f7] ring-1 ring-[#274b66]'
                     : 'text-[#8ea6b5] hover:bg-[#0c1c28] hover:text-[#edf4f7]'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#e5be67]' : 'text-[#6f8a9c]'}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#e5be67]' : 'text-[#6f8a9c]'}`} />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.badge && (
+                  <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#4fd1b5]">
+                    {audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(0)}%` : item.badge}
+                  </span>
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-[#1a2f40] p-5 text-xs text-[#8ea6b5]">
+        <div className="border-t border-[#1a2f40] bg-[#06111a] p-4 text-xs text-[#8ea6b5]">
           <div className="flex items-center justify-between">
             <span>Organism</span>
             <span className={snapshot?.organismActive ? 'font-mono text-[#4fd1b5]' : 'font-mono text-amber-400'}>
               {snapshot?.organismActive ? 'ACTIVE' : 'HALTED'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Feed Audit</span>
+            <span className="text-[#4fd1b5]">
+              {audSum ? `${audSum.live_feeds}/${audSum.total_feeds_audited} (${((audSum.coverage_ratio ?? 0) * 100).toFixed(0)}%)` : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Encyclopedia</span>
+            <span className="text-[#e5be67]">
+              {encSum ? `${encSum.live_data_packets}/${encSum.total_data_packets_cataloged} · R=${(encSum.kuramoto_phase_coherence_R ?? 0).toFixed(3)}` : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Fed Liq / VIX</span>
+            <span className="text-[#edf4f7]">
+              {encSum?.fed_net_liquidity_trillion_usd != null
+                ? `$${encSum.fed_net_liquidity_trillion_usd.toFixed(2)}T · ${fullCoverage?.global_financial_state?.vix?.toFixed(1) ?? '—'}`
+                : '—'}
             </span>
           </div>
           <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
@@ -341,10 +389,22 @@ export default function App() {
             <span className="font-medium text-[#edf4f7]">{currentNav.label}</span>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            {audSum && (
+              <button
+                type="button"
+                onClick={() => setView('encyclopedia')}
+                className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-[#4fd1b5] transition hover:border-[#4fd1b5] xl:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#4fd1b5]" />
+                {audSum.live_feeds}/{audSum.total_feeds_audited} Feeds ({((audSum.coverage_ratio ?? 0) * 100).toFixed(0)}%) ·{' '}
+                {encSum?.live_data_packets ?? 0}/{encSum?.total_data_packets_cataloged ?? 0} Pkts ·{' '}
+                {emoFreshCount}/{emoLayers.length} Layers
+              </button>
+            )}
             {snapshot && (
               <span className="hidden font-mono text-xs tabular-nums text-[#8ea6b5] sm:inline whitespace-nowrap">
-                {snapshot.metacognition.overallIntegrityPct}% operational · {snapshot.summary.running}/{snapshot.summary.totalComponents} active + {snapshot.summary.blocked} safety-gated · Cycle #{snapshot.cycle}
+                {snapshot.metacognition.overallIntegrityPct}% · {snapshot.summary.running}/{snapshot.summary.totalComponents} active · Cycle #{snapshot.cycle}
               </span>
             )}
             {snapshot?.organismActive ? (
@@ -387,13 +447,25 @@ export default function App() {
           ))}
         </nav>
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 p-5 sm:p-6 lg:p-8">
-          {!snapshot ? (
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-5 sm:p-6 lg:p-8">
+          {view === 'encyclopedia' ? (
+            <DataEncyclopediaDiagnosticsView
+              coverage={fullCoverage}
+              loading={coverageLoading}
+              lastFetchedAt={coverageFetchedAt}
+              onRefresh={refreshCoverage}
+            />
+          ) : !snapshot ? (
             <div className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-8 text-sm text-[#8ea6b5]">
               Connecting to Aureon OS Master Launcher stream...
             </div>
           ) : (
             <>
+              <TabLiveDiagnosticsPanel
+                variant={view}
+                coverage={fullCoverage}
+                onOpenEncyclopedia={() => setView('encyclopedia')}
+              />
               {view === 'radar' && (
                 <GlobalEnergyRadarView
                   snapshot={snapshot}

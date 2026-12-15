@@ -872,6 +872,12 @@ async function createApp() {
       categoryCorrelationState,
       globalEnergyFlowState,
       unifiedBacktestState,
+      encyclopediaState,
+      feedAuditState,
+      gapCloserState,
+      solarCmeState,
+      deep5wState,
+      equityPressureState,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
@@ -882,6 +888,12 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_category_correlation_matrix.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'unified_probability_backtest.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_institutional_gap_closer.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_solar_cme_harmonic_calibration.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_deep_reasoning_5w_angles.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_equity_energy_pressure.json')),
     ]);
     if (globalEnergyFlowState) delete globalEnergyFlowState.price_memory;
 
@@ -968,6 +980,113 @@ async function createApp() {
       global_energy_flow: globalEnergyFlowState ?? metacogState?.global_energy_flow ?? null,
       unified_probability_backtest:
         unifiedBacktestState ?? metacogState?.unified_probability_backtest ?? null,
+      data_packet_encyclopedia_summary: encyclopediaState?.summary ?? null,
+      global_data_feed_audit_summary: feedAuditState?.summary ?? null,
+      institutional_gap_closer_summary: gapCloserState
+        ? {
+            stacks_live: gapCloserState.stacks_live,
+            stacks_total: gapCloserState.stacks_total,
+            coverage_ratio: gapCloserState.coverage_ratio,
+            generated_at: gapCloserState.generated_at,
+          }
+        : null,
+      solar_cme_summary: solarCmeState
+        ? {
+            solar_cme_regime: solarCmeState.solar_cme_regime,
+            geomagnetic_stress_index: solarCmeState.geomagnetic_stress_index,
+            parallel_backtest_validation: solarCmeState.parallel_backtest_validation,
+          }
+        : null,
+      deep_reasoning_5w_summary: deep5wState
+        ? {
+            synthesized_verdict: deep5wState.synthesized_verdict,
+            validated_prediction_summary: deep5wState.validated_prediction_summary,
+          }
+        : null,
+      equity_energy_pressure: equityPressureState ?? null,
+    });
+  });
+
+  // Full-Coverage Planetary Encyclopedia, 45/45 Feed Audit, 7/7 Institutional Stacks, Solar/CME,
+  // 5-W Multi-Angle Deep Reasoning, Fake-News Veracity, Microstructure Radar & Observer Collapse.
+  app.get('/api/frontier/full-coverage', async (_req: Request, res: Response) => {
+    const readSafeJson = async (filePath: string): Promise<Record<string, unknown> | null> => {
+      try {
+        if (!fsSync.existsSync(filePath)) return null;
+        const raw = await fs.readFile(filePath, 'utf-8');
+        const parsed = JSON.parse(raw) as unknown;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const [
+      encyclopedia,
+      feedAudit,
+      gapCloser,
+      solarCme,
+      deep5w,
+      predLedger,
+      climateGeo,
+      microRadar,
+      observerCollapse,
+      equityPressure,
+      macroFinancial,
+      emotionalArch,
+      unifiedBacktest,
+      globalEnergyFlow,
+    ] = await Promise.all([
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_institutional_gap_closer.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_solar_cme_harmonic_calibration.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_deep_reasoning_5w_angles.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_validated_prediction_ledger.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_climate_geopolitical_landscape.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_microstructure_bot_radar.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_observer_collapse_matrix.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_equity_energy_pressure.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'global_financial_state.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_emotional_cognitive_state.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'unified_probability_backtest.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
+    ]);
+
+    if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
+    if (predLedger) delete predLedger.graded;
+    if (microRadar) delete microRadar._recent_trades_batch;
+
+    const emotionalCompact = emotionalArch
+      ? {
+          generated_at: emotionalArch.generated_at,
+          dominant_emotion: emotionalArch.dominant_emotion,
+          emotional_coherence: emotionalArch.emotional_coherence,
+          boldness_sizing_multiplier: emotionalArch.boldness_sizing_multiplier,
+          data_ingestion_awareness: emotionalArch.data_ingestion_awareness ?? [],
+        }
+      : null;
+
+    res.json({
+      ok: true,
+      timestamp_utc: new Date().toISOString(),
+      public_read_only_mirror: process.env.AUREON_PUBLIC_READ_ONLY === '1',
+      data_packet_encyclopedia: encyclopedia,
+      global_data_feed_audit: feedAudit,
+      institutional_gap_closer: gapCloser,
+      solar_cme_calibration: solarCme,
+      deep_reasoning_5w: deep5w,
+      validated_prediction_ledger: predLedger,
+      climate_geopolitical_landscape: climateGeo,
+      microstructure_bot_radar: microRadar,
+      observer_collapse_matrix: observerCollapse,
+      equity_energy_pressure: equityPressure,
+      global_financial_state: (macroFinancial?.last_snapshot as Record<string, unknown> | undefined) ?? macroFinancial,
+      emotional_ingestion_summary: emotionalCompact,
+      unified_probability_backtest: unifiedBacktest,
+      global_energy_flow: globalEnergyFlow,
     });
   });
 
