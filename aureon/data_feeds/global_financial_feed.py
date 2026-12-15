@@ -591,13 +591,36 @@ class GlobalFinancialFeed:
         Get current global macro snapshot.
         Fetches fresh data or returns cached version.
         """
-        # Check cache freshness
+        # Check cache freshness (handle both aware and naive timestamps safely)
         if self.last_snapshot:
-            age = (datetime.now() - self.last_snapshot.timestamp).total_seconds()
+            snap_ts = self.last_snapshot.timestamp
+            now_ref = datetime.now(timezone.utc) if getattr(snap_ts, "tzinfo", None) is not None else datetime.now()
+            age = (now_ref - snap_ts).total_seconds()
             if age < self.cache_ttl:
                 # Still try to broadcast if it's been a while (e.g. called from another loop)
                 self._broadcast_to_hive(self.last_snapshot)
                 return self.last_snapshot
+
+        # Throttle repeated failed upstream fetches (prevent 100x/scan storm when one macro field lags)
+        now_epoch = time.time()
+        shared_snap = getattr(GlobalFinancialFeed, "_shared_last_snapshot", None)
+        if self.last_snapshot is None and shared_snap is not None:
+            self.last_snapshot = shared_snap
+        if self.last_snapshot:
+            snap_ts = self.last_snapshot.timestamp
+            now_ref = datetime.now(timezone.utc) if getattr(snap_ts, "tzinfo", None) is not None else datetime.now()
+            if (now_ref - snap_ts).total_seconds() < self.cache_ttl:
+                return self.last_snapshot
+        last_attempt = max(
+            float(getattr(self, "_last_fetch_attempt_at", 0.0) or 0.0),
+            float(getattr(GlobalFinancialFeed, "_shared_last_fetch_attempt_at", 0.0) or 0.0),
+        )
+        if last_attempt > 0 and (now_epoch - last_attempt) < 45.0:
+            if self.last_snapshot:
+                return self.last_snapshot
+            raise RuntimeError("LIVE_DATA_THROTTLED:global_macro_cooldown_45s")
+        self._last_fetch_attempt_at = now_epoch
+        GlobalFinancialFeed._shared_last_fetch_attempt_at = now_epoch
         
         print("\n🌍 Fetching Global Financial Data...")
         
@@ -662,6 +685,7 @@ class GlobalFinancialFeed:
         
         # Store and persist
         self.last_snapshot = snapshot
+        GlobalFinancialFeed._shared_last_snapshot = snapshot
         self.history.append(snapshot)
         self._save_state()
         

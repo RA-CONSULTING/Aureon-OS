@@ -225,6 +225,23 @@ class GlobalHarmonicField:
           - BTC Price/Change
         """
         layer = self.state.layer_wisdom
+        try:
+            fg_num = int(round(float(fear_greed))) if isinstance(fear_greed, (int, float, str)) and not isinstance(fear_greed, bool) else 50
+        except (TypeError, ValueError):
+            fg_num = 50
+        fear_greed = max(0, min(100, fg_num))
+        try:
+            btc_price = float(btc_price) if isinstance(btc_price, (int, float, str)) and not isinstance(btc_price, bool) else 100000.0
+            if not math.isfinite(btc_price) or btc_price <= 0:
+                btc_price = 100000.0
+        except (TypeError, ValueError):
+            btc_price = 100000.0
+        try:
+            btc_change = float(btc_change) if isinstance(btc_change, (int, float, str)) and not isinstance(btc_change, bool) else 0.0
+            if not math.isfinite(btc_change):
+                btc_change = 0.0
+        except (TypeError, ValueError):
+            btc_change = 0.0
         
         if self._wisdom_engine:
             try:

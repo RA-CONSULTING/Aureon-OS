@@ -43,6 +43,7 @@ import json
 import logging
 import math
 import random
+import time
 import numpy as np
 from datetime import datetime, timedelta
 from collections import defaultdict
@@ -1129,7 +1130,14 @@ def _apply_sero_validations(predictions: List[Dict]) -> None:
         if isinstance(result, dict) and result:
             pred.update(result)
 
-def make_predictions():
+_MAKE_PREDICTIONS_CACHE: Dict[str, object] = {
+    "ts": 0.0,
+    "state_size": -1,
+    "preds": [],
+}
+
+
+def make_predictions(force_refresh: bool = False):
     """
     Make market predictions using the FULL monitoring array:
 
@@ -1144,6 +1152,24 @@ def make_predictions():
 
     ALL THAT IS · ALL THAT WAS · ALL THAT SHALL BE
     """
+    state = globals().get('SUBSYSTEM_STATE', {})
+    state_size = len(state) if isinstance(state, dict) else 0
+    ttl_sec = max(1.0, float(os.getenv("AUREON_PROBABILITY_NEXUS_CACHE_TTL_SEC", "30.0") or 30.0))
+    now_mono = time.monotonic()
+    cached_ts = _MAKE_PREDICTIONS_CACHE.get("ts")
+    cached_size = _MAKE_PREDICTIONS_CACHE.get("state_size")
+    if (
+        not force_refresh
+        and isinstance(cached_ts, (int, float))
+        and float(cached_ts) > 0.0
+        and (now_mono - float(cached_ts)) < ttl_sec
+        and cached_size is not None
+        and int(cached_size) == state_size
+    ):
+        cached = _MAKE_PREDICTIONS_CACHE.get("preds")
+        if isinstance(cached, list):
+            return [dict(item) if isinstance(item, dict) else item for item in cached]
+
     predictions = []
 
     # ── Pull unified intelligence ONCE per cycle ──────────────────────────
@@ -1169,7 +1195,6 @@ def make_predictions():
     # Lower BUY coherence threshold to 0.70 (from 0.80) in strike mode
     effective_coherence_threshold = max(0.70, COHERENCE_THRESHOLD - (0.10 if strike_mode else 0.0))
 
-    state = globals().get('SUBSYSTEM_STATE', {})
     for symbol, metrics in state.items():
         clarity    = metrics.get('avg_clarity', 1.0)
         coherence  = metrics.get('avg_coherence', 0.5)
@@ -1233,6 +1258,9 @@ def make_predictions():
 
     # Optional Dr Auris Throne harmonic nexus validation (real data only)
     _apply_sero_validations(predictions)
+    _MAKE_PREDICTIONS_CACHE["ts"] = time.monotonic()
+    _MAKE_PREDICTIONS_CACHE["state_size"] = state_size
+    _MAKE_PREDICTIONS_CACHE["preds"] = [dict(item) if isinstance(item, dict) else item for item in predictions]
     print(f"🎯 Generated {len(predictions)} predictions. Unified ×{conf_mult:.3f} "
           f"[Seer:{seer_grade} War:{war_mode} Lyra:{lyra_action} Runes:{rune_active}]")
     return predictions

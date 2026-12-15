@@ -1038,6 +1038,8 @@ async function createApp() {
       emotionalArch,
       unifiedBacktest,
       globalEnergyFlow,
+      fullCycleUnderwriter,
+      leapfrogSwapHistory,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
@@ -1053,11 +1055,14 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_emotional_cognitive_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'unified_probability_backtest.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_full_cycle_leapfrog_underwriter.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_leapfrog_swap_history.json')),
     ]);
 
     if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
     if (predLedger) delete predLedger.graded;
     if (microRadar) delete microRadar._recent_trades_batch;
+    if (fullCycleUnderwriter) delete fullCycleUnderwriter.underwritten_by_route;
 
     const emotionalCompact = emotionalArch
       ? {
@@ -1087,6 +1092,8 @@ async function createApp() {
       emotional_ingestion_summary: emotionalCompact,
       unified_probability_backtest: unifiedBacktest,
       global_energy_flow: globalEnergyFlow,
+      full_cycle_underwriter: fullCycleUnderwriter,
+      leapfrog_swap_history: leapfrogSwapHistory,
     });
   });
 

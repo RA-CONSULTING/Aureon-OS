@@ -558,6 +558,38 @@ def _has_missing_links(row: Dict[str, Any]) -> bool:
     return isinstance(missing, list) and bool(missing)
 
 
+TRANSIENT_PRE_POSITION_STATUSES = {
+    "order_submitted",
+    "submit_timeout_unverified",
+    "broker_acknowledged",
+    "close_requested",
+    "close_acknowledged",
+}
+DEFAULT_UNOPEN_ACK_TTL_SEC = float(os.getenv("AUREON_LIFECYCLE_UNOPEN_ACK_TTL_SEC", "900") or 900.0)
+
+
+def _iso_age_sec(ts_value: Any, now_epoch: Optional[float] = None) -> Optional[float]:
+    raw = str(ts_value or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        now_ts = float(now_epoch) if now_epoch is not None else datetime.now(timezone.utc).timestamp()
+        return max(0.0, now_ts - dt.timestamp())
+    except Exception:
+        return None
+
+
+def _is_stale_unopen_ack(row: Dict[str, Any], *, ack_ttl_sec: float = DEFAULT_UNOPEN_ACK_TTL_SEC, now_epoch: Optional[float] = None) -> bool:
+    status = str(row.get("current_status") or "")
+    if status not in TRANSIENT_PRE_POSITION_STATUSES or bool(row.get("position_open")):
+        return False
+    age = _iso_age_sec(row.get("updated_at"), now_epoch=now_epoch)
+    return age is not None and age > max(30.0, float(ack_ttl_sec or DEFAULT_UNOPEN_ACK_TTL_SEC))
+
+
 def _merge_preserved_active_lifecycles(
     state: Dict[str, Any],
     previous_state: Dict[str, Any],
@@ -568,6 +600,8 @@ def _merge_preserved_active_lifecycles(
     The ledger stays append-only, but the UI/runtime snapshot is rebuilt from a bounded
     tail for speed. Active position lifecycles are safety-critical, so preserve their
     latest summary until a newer event for the same lifecycle appears in the tail.
+    Transient pre-position acknowledgements older than ``DEFAULT_UNOPEN_ACK_TTL_SEC``
+    without an open position are expired instead of zombie-locking routes indefinitely.
     """
 
     if not isinstance(previous_state, dict) or not previous_state:
@@ -592,6 +626,7 @@ def _merge_preserved_active_lifecycles(
 
     preserved: List[Dict[str, Any]] = []
     preserved_ids: set[str] = set()
+    now_epoch = datetime.now(timezone.utc).timestamp()
     for row in _active_lifecycle_rows(previous_state):
         lifecycle_id = str(row.get("lifecycle_id") or "")
         if not lifecycle_id or lifecycle_id in current_ids:
@@ -599,6 +634,8 @@ def _merge_preserved_active_lifecycles(
         if lifecycle_id in preserved_ids:
             continue
         if latest_terminal and lifecycle_id == latest_lifecycle_id:
+            continue
+        if _is_stale_unopen_ack(row, now_epoch=now_epoch):
             continue
         preserved_row = dict(row)
         preserved_row["preserved_from_previous_snapshot"] = True
@@ -691,15 +728,71 @@ def append_event(
     return event
 
 
+def reconcile_stale_lifecycles(
+    *,
+    live_open_route_keys: Optional[set[str]] = None,
+    live_open_order_ids: Optional[set[str]] = None,
+    ack_ttl_sec: float = DEFAULT_UNOPEN_ACK_TTL_SEC,
+    root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Expire stale pre-position broker acknowledgements absent from live open orders/positions."""
+    state = load_state(root)
+    active_rows = _active_lifecycle_rows(state)
+    now_epoch = datetime.now(timezone.utc).timestamp()
+    open_routes = {str(k) for k in (live_open_route_keys or set()) if str(k)}
+    open_orders = {str(oid) for oid in (live_open_order_ids or set()) if str(oid)}
+    reconciled_routes: List[str] = []
+    reconciled_ids: List[str] = []
+    for row in active_rows:
+        lifecycle_id = str(row.get("lifecycle_id") or "")
+        route_key = str(row.get("route_key") or "")
+        order_id = str(row.get("broker_order_id") or "")
+        if not lifecycle_id:
+            continue
+        if order_id and order_id in open_orders:
+            continue
+        if route_key and route_key in open_routes:
+            continue
+        if not _is_stale_unopen_ack(row, ack_ttl_sec=ack_ttl_sec, now_epoch=now_epoch):
+            continue
+        append_event(
+            event_type="lifecycle_reconciled_terminal",
+            status="order_expired",
+            lifecycle_id=lifecycle_id,
+            root=root,
+            route_key=route_key,
+            venue=row.get("venue") or "",
+            market_type=row.get("market_type") or "",
+            symbol=row.get("symbol") or "",
+            side=row.get("side") or "",
+            broker_order_id=order_id,
+            client_order_id=row.get("client_order_id") or "",
+            reason="stale_unopen_broker_ack_reconciled",
+            source="order_lifecycle.reconcile",
+        )
+        reconciled_routes.append(route_key)
+        reconciled_ids.append(lifecycle_id)
+    refreshed = load_state(root)
+    return {
+        "reconciled_count": len(reconciled_ids),
+        "reconciled_lifecycle_ids": reconciled_ids,
+        "reconciled_route_keys": reconciled_routes,
+        "active_lifecycle_count": int(refreshed.get("active_lifecycle_count", 0) or 0),
+    }
+
+
 def is_active_route(route_key: str, root: Optional[Path] = None) -> bool:
     if not route_key:
         return False
     state = load_state(root)
     lifecycles = state.get("active_lifecycles") if isinstance(state.get("active_lifecycles"), list) else []
+    now_epoch = datetime.now(timezone.utc).timestamp()
     for row in lifecycles:
         if not isinstance(row, dict):
             continue
         if str(row.get("route_key") or "") == route_key and str(row.get("current_status") or "") in ACTIVE_ORDER_STATUSES:
+            if _is_stale_unopen_ack(row, now_epoch=now_epoch):
+                continue
             return True
     return False
 

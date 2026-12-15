@@ -349,35 +349,45 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'goals' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <MetricTile
-              label="Dynamic Capability Mode"
-              value={eqp?.dynamic_capability_mode ?? '—'}
-              sub={`Urgency ${fmt(eqp?.goal_urgency_multiplier, 2)}x · Pressure ${fmt(eqp?.energy_pressure_index, 3)}`}
-              accent="gold"
-            />
-            <MetricTile
-              label="Organism Equity Pool"
-              value={`$${fmt(eqp?.global_equity_pressure?.total_equity_usd, 2)}`}
-              sub={`£${fmt(eqp?.global_equity_pressure?.total_equity_gbp, 2)} · ${eqp?.global_equity_pressure?.armed_venue_count ?? 0} Venues Armed`}
-              accent="teal"
-            />
-            <MetricTile
-              label="Deployable Pressure"
-              value={`$${fmt(eqp?.global_equity_pressure?.total_deployable_pressure_usd, 2)}`}
-              sub={`Utilization ${fmt(eqp?.global_equity_pressure?.pressure_utilization_pct, 1)}%`}
-            />
-            <MetricTile
-              label="Sensory Awareness"
-              value={`${emoFresh}/${emoLayers.length} Fresh`}
-              sub={`${feedsLive} Global Feeds Live`}
-              accent="teal"
-            />
-            <MetricTile
-              label="Probability Backtest"
-              value={`${coverage.unified_probability_backtest?.total_graded ?? 0} Graded`}
-              sub={`Hit ${fmt((coverage.unified_probability_backtest?.hit_rate ?? 0) * 100, 1)}% · Brier ${fmt(coverage.unified_probability_backtest?.brier_score, 3)}`}
-            />
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="Dynamic Capability Mode"
+                value={eqp?.dynamic_capability_mode ?? '—'}
+                sub={`Urgency ${fmt(eqp?.goal_urgency_multiplier, 2)}x · Pressure ${fmt(eqp?.energy_pressure_index, 3)}`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Organism Equity Pool"
+                value={`$${fmt(eqp?.global_equity_pressure?.total_equity_usd, 2)}`}
+                sub={`£${fmt(eqp?.global_equity_pressure?.total_equity_gbp, 2)} · ${eqp?.global_equity_pressure?.armed_venue_count ?? 0} Venues Armed`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Notion of the Now"
+                value={`w=${fmt(coverage.full_cycle_underwriter?.summary?.now_freshness_w, 3)}`}
+                sub={`${coverage.full_cycle_underwriter?.temporal_now_awareness?.active_global_session ?? 'CONTINUOUS'} · Coh ${fmt(coverage.full_cycle_underwriter?.summary?.temporal_now_coherence, 3)}`}
+                accent="teal"
+              />
+              <MetricTile
+                label="4-Exchange Layer Matrix"
+                value={`${coverage.full_cycle_underwriter?.summary?.exchange_layers_operational ?? 0}/${coverage.full_cycle_underwriter?.summary?.exchange_layers_total ?? 20}`}
+                sub={`${coverage.full_cycle_underwriter?.summary?.exchanges_connected ?? 4}/4 Venues · ${fmt(coverage.full_cycle_underwriter?.summary?.exchange_layer_health_pct, 0)}%`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Leapfrog / Enigma Swaps"
+                value={`${coverage.full_cycle_underwriter?.summary?.executable_leapfrog_swaps ?? 0} Armed`}
+                sub={`${coverage.full_cycle_underwriter?.summary?.open_positions_audited ?? 0} Open Audited · ${coverage.full_cycle_underwriter?.summary?.completed_swaps_recorded ?? 0} Completed`}
+                accent="amber"
+              />
+              <MetricTile
+                label="Sensory Awareness"
+                value={`${emoFresh}/${emoLayers.length} Fresh`}
+                sub={`${feedsLive} Global Feeds · ${coverage.full_cycle_underwriter?.summary?.candidates_approved ?? 0} Underwritten`}
+                accent="teal"
+              />
+            </div>
           </div>
         )}
 
@@ -470,6 +480,73 @@ export function TabLiveDiagnosticsPanel({
                     <strong className="text-[#edf4f7]">{p.symbol}</strong> · {p.behavioral_archetype} ({p.forecast_direction})
                   </span>
                 ))}
+              </div>
+            )}
+            {coverage.full_cycle_underwriter && (
+              <div className="grid grid-cols-1 gap-3 border-t border-[#162d3e] pt-3 lg:grid-cols-12">
+                <div className="rounded-lg border border-[#193346] bg-[#07131d] p-3 lg:col-span-5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                    <span>4-Exchange × 5-Layer Tandem Matrix</span>
+                    <span className="font-mono text-[#e5be67]">
+                      {coverage.full_cycle_underwriter.summary?.exchange_layers_operational ?? 0}/
+                      {coverage.full_cycle_underwriter.summary?.exchange_layers_total ?? 20} Layers · Now w=
+                      {fmt(coverage.full_cycle_underwriter.summary?.now_freshness_w, 3)}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {Object.values(coverage.full_cycle_underwriter.exchange_layer_matrix?.venues ?? {}).map((v) => (
+                      <div key={v.venue} className="rounded border border-[#162d3e] bg-[#0b1823] px-2.5 py-1.5">
+                        <div className="flex items-center justify-between font-mono text-[11px]">
+                          <span className="font-semibold uppercase text-[#edf4f7]">{v.venue}</span>
+                          <span className={v.layers_ok === v.layers_total ? 'text-[#4fd1b5]' : 'text-amber-300'}>
+                            {v.layers_ok}/{v.layers_total}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-[9px] text-[#8ea6b5]">{v.posture.replace(/_/g, ' ')}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[#193346] bg-[#07131d] p-3 lg:col-span-7">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                    <span>Full-Cycle Probability Underwriter &amp; Leapfrog / Enigma Swaps</span>
+                    <span className="font-mono text-[#4fd1b5]">
+                      {coverage.full_cycle_underwriter.summary?.candidates_approved ?? 0} Approved ·{' '}
+                      {coverage.full_cycle_underwriter.summary?.executable_leapfrog_swaps ?? 0} Swaps Ready
+                    </span>
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    {(coverage.full_cycle_underwriter.underwritten_full_cycle_candidates ?? []).slice(0, 3).map((u) => (
+                      <div
+                        key={`${u.venue}:${u.market_type}:${u.symbol}:${u.side}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#162d3e] bg-[#0b1823] px-2.5 py-1 font-mono text-[10px]"
+                      >
+                        <span className="text-[#edf4f7]">
+                          <strong>{u.symbol}</strong> {u.side} · {u.venue}/{u.market_type}
+                        </span>
+                        <span className="text-[#8ea6b5]">
+                          P={fmt(u.p_full_cycle * 100, 1)}% · Fric {fmt(u.full_cycle_friction_bps, 0)}bp · {u.enigma_grade}
+                        </span>
+                        <span className={u.underwritten_approved ? 'font-semibold text-[#4fd1b5]' : 'text-amber-300'}>
+                          EV {fmtSigned(u.underwritten_ev_net_bps, 1, 'bp')} (${fmt(u.energy_velocity_usd_per_min, 4)}/m)
+                        </span>
+                      </div>
+                    ))}
+                    {(coverage.full_cycle_underwriter.leapfrog_enigma_swap_plan?.directives ?? []).slice(0, 2).map((d) => (
+                      <div
+                        key={d.position_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#243f54] bg-[#091824] px-2.5 py-1 font-mono text-[10px]"
+                      >
+                        <span className="text-[#e5be67]">
+                          SWAP {d.symbol} (${fmt(d.current_value_usd, 2)}) → {d.target?.symbol ?? 'QUOTE'}
+                        </span>
+                        <span className={d.executable_now ? 'font-semibold text-[#4fd1b5]' : 'text-[#8ea6b5]'}>
+                          {d.action}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </div>

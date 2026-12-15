@@ -95,6 +95,7 @@ try:
         is_active_route as order_lifecycle_route_active,
         latest_for_ui as latest_order_lifecycle_state,
         lifecycle_id_for,
+        reconcile_stale_lifecycles as reconcile_stale_order_lifecycles,
         route_key_for,
     )
 except Exception:
@@ -103,6 +104,7 @@ except Exception:
     order_lifecycle_route_active = None  # type: ignore[assignment]
     latest_order_lifecycle_state = None  # type: ignore[assignment]
     lifecycle_id_for = None  # type: ignore[assignment]
+    reconcile_stale_order_lifecycles = None  # type: ignore[assignment]
     route_key_for = None  # type: ignore[assignment]
 
 try:
@@ -10061,6 +10063,7 @@ class UnifiedMarketTrader:
         deep_5w = _load_state("aureon_deep_reasoning_5w_angles.json")
         encyclopedia = _load_state("aureon_data_packet_encyclopedia.json")
         enc_sum = encyclopedia.get("summary") if isinstance(encyclopedia.get("summary"), dict) else {}
+        full_cycle_uw = _load_state("aureon_full_cycle_leapfrog_underwriter.json")
 
         history_scores: Dict[str, float] = {}
         for bucket, info in (backtest.get("per_bucket") or {}).items():
@@ -10125,6 +10128,9 @@ class UnifiedMarketTrader:
             "cboe_skew_tail_risk": enc_sum.get("cboe_skew_tail_risk"),
             "btc_put_call_oi_ratio": enc_sum.get("btc_put_call_oi_ratio"),
             "stablecoin_net_mint_7d_m": enc_sum.get("stablecoin_net_mint_7d_m"),
+            "full_cycle_underwriter_summary": full_cycle_uw.get("summary") if isinstance(full_cycle_uw.get("summary"), dict) else {},
+            "full_cycle_underwriter_by_route": full_cycle_uw.get("underwritten_by_route") if isinstance(full_cycle_uw.get("underwritten_by_route"), dict) else {},
+            "leapfrog_enigma_swap_plan": full_cycle_uw.get("leapfrog_enigma_swap_plan") if isinstance(full_cycle_uw.get("leapfrog_enigma_swap_plan"), dict) else {},
         }
         self._unified_cog_ctx = ctx
         self._unified_cog_ctx_at = now_ts
@@ -10293,6 +10299,154 @@ class UnifiedMarketTrader:
                     venue_counts[vk] = venue_counts.get(vk, 0) + 1
         return selected
 
+    def _apply_capital_tandem_candidates(
+        self,
+        capital_payload: Dict[str, Any],
+        central_beat: Dict[str, Any],
+        shared_market_feed: Dict[str, Any],
+    ) -> int:
+        """Merge live multi-asset Capital.com CFD quotes & tandem signals into order flow."""
+        if not isinstance(central_beat, dict) or not isinstance(shared_market_feed, dict):
+            return 0
+        capital_tradables = self._capital_tradable_symbols()
+        if not capital_tradables:
+            return 0
+        central_symbols = central_beat.setdefault("symbols", {})
+        shared_symbols = shared_market_feed.setdefault("symbols", {})
+        if not isinstance(central_symbols, dict) or not isinstance(shared_symbols, dict):
+            return 0
+
+        # Collect live prices from CapitalCFDTrader cache & shared_market_feed.json (zero extra HTTP)
+        live_cap_quotes: Dict[str, Dict[str, Any]] = {}
+        raw_prices = getattr(self.capital, "_prices", None) if self.capital is not None else None
+        if isinstance(raw_prices, dict):
+            for sym, td in raw_prices.items():
+                if isinstance(td, dict) and float(td.get("price", 0.0) or 0.0) > 0:
+                    live_cap_quotes[str(sym).upper()] = dict(td)
+        if isinstance(capital_payload, dict):
+            for row in (capital_payload.get("prices") or capital_payload.get("tickers") or []):
+                if isinstance(row, dict):
+                    sym = str(row.get("symbol") or row.get("epic") or "").upper()
+                    if sym and float(row.get("price", 0.0) or 0.0) > 0 and sym not in live_cap_quotes:
+                        live_cap_quotes[sym] = dict(row)
+        try:
+            smf_path = REPO_ROOT / "state" / "shared_market_feed.json"
+            if smf_path.is_file():
+                smf_data = json.loads(smf_path.read_text(encoding="utf-8"))
+                cap_v = (smf_data.get("venues") or {}).get("capital") if isinstance(smf_data.get("venues"), dict) else {}
+                cap_quotes = cap_v.get("quotes") if isinstance(cap_v, dict) and isinstance(cap_v.get("quotes"), dict) else {}
+                cap_fetched = float(cap_v.get("fetched_at", 0.0) or 0.0) if isinstance(cap_v, dict) else 0.0
+                now_ts_cap = time.time()
+                for base_k, q in cap_quotes.items():
+                    if not isinstance(q, dict):
+                        continue
+                    sym = str(q.get("pair") or q.get("base") or base_k or "").upper()
+                    px_q = float(q.get("price", 0.0) or 0.0)
+                    if sym and px_q > 0:
+                        pts = float(q.get("provider_ts", cap_fetched) or cap_fetched)
+                        live_cap_quotes.setdefault(sym, {
+                            "price": px_q,
+                            "bid": float(q.get("bid", 0.0) or 0.0),
+                            "ask": float(q.get("ask", 0.0) or 0.0),
+                            "change_pct": float(q.get("change_24h_pct", 0.0) or 0.0),
+                            "age_sec": max(0.0, now_ts_cap - pts) if pts > 0 else 10.0,
+                        })
+                for q in (smf_data.get("quotes") or []):
+                    if isinstance(q, dict) and str(q.get("venue") or "").lower() == "capital":
+                        sym = str(q.get("pair") or q.get("base") or "").upper()
+                        if sym and float(q.get("price", 0.0) or 0.0) > 0:
+                            live_cap_quotes.setdefault(sym, {
+                                "price": float(q.get("price", 0.0) or 0.0),
+                                "bid": float(q.get("bid", 0.0) or 0.0),
+                                "ask": float(q.get("ask", 0.0) or 0.0),
+                                "change_pct": float(q.get("change_24h_pct", 0.0) or 0.0),
+                                "age_sec": float(q.get("age_sec", 10.0) or 10.0),
+                            })
+        except Exception:
+            pass
+
+        cog_ctx = self._unified_cognitive_context()
+        obs_by_sym = cog_ctx.get("observer_collapse_by_symbol") if isinstance(cog_ctx.get("observer_collapse_by_symbol"), dict) else {}
+        tandem_by_sym: Dict[str, Dict[str, Any]] = {}
+        try:
+            tp = REPO_ROOT / "state" / "aureon_legacy_payloads_tandem.json"
+            if tp.is_file():
+                tdata = json.loads(tp.read_text(encoding="utf-8"))
+                top_t = tdata.get("top_tandem_target") if isinstance(tdata.get("top_tandem_target"), dict) else None
+                if top_t and top_t.get("symbol"):
+                    tandem_by_sym[str(top_t["symbol"]).upper()] = top_t
+                for item in (tdata.get("tandem_rankings") or tdata.get("top_targets") or []):
+                    if isinstance(item, dict) and item.get("symbol"):
+                        tandem_by_sym.setdefault(str(item["symbol"]).upper(), item)
+        except Exception:
+            pass
+
+        added = 0
+        for norm_key, cap_sym in capital_tradables.items():
+            cap_u = str(cap_sym).upper()
+            if cap_u == "GOLD" or norm_key == "XAUUSD":
+                continue
+            q = live_cap_quotes.get(cap_u) or live_cap_quotes.get(norm_key)
+            if not isinstance(q, dict):
+                continue
+            px = float(q.get("price", 0.0) or 0.0)
+            if px <= 0:
+                continue
+            chg = float(q.get("change_pct", q.get("change_24h_pct", 0.0)) or 0.0)
+            bid = float(q.get("bid", 0.0) or 0.0) or px
+            ask = float(q.get("ask", 0.0) or 0.0) or px
+            age_s = float(q.get("age_sec", 10.0) or 10.0)
+            obs = obs_by_sym.get(cap_u) or obs_by_sym.get(norm_key) or {}
+            tan = tandem_by_sym.get(cap_u) or tandem_by_sym.get(norm_key) or {}
+            side = ""
+            conf = 0.0
+            if isinstance(tan, dict) and str(tan.get("side") or "").upper() in {"BUY", "SELL"}:
+                side = str(tan.get("side")).upper()
+                conf = max(conf, float(tan.get("tandem_confidence", 0.66) or 0.66))
+            if isinstance(obs, dict) and str(obs.get("action") or "").upper() in {"BUY", "SELL"}:
+                obs_side = str(obs.get("action")).upper()
+                obs_coh = float(obs.get("field_coherence", 0.62) or 0.62)
+                if not side:
+                    side = obs_side
+                    conf = max(conf, min(0.88, 0.56 + 0.30 * obs_coh))
+                elif obs_side == side:
+                    conf = min(0.94, conf + 0.08)
+            if not side and abs(chg) >= 0.25:
+                side = "BUY" if chg > 0 else "SELL"
+                conf = max(conf, min(0.84, 0.58 + abs(chg) * 0.04))
+            if side not in {"BUY", "SELL"} or conf < 0.50:
+                continue
+            existing = central_symbols.get(norm_key) if isinstance(central_symbols.get(norm_key), dict) else {}
+            existing_sources = list(existing.get("sources") or []) if isinstance(existing.get("sources"), list) else []
+            sources = list(dict.fromkeys([*existing_sources, "capital_live_tandem_substrate"]))
+            merged_conf = round(max(float(existing.get("confidence", 0.0) or 0.0), min(0.95, conf)), 4)
+            central_symbols[norm_key] = {
+                **existing,
+                "symbol": norm_key,
+                "side": side,
+                "confidence": merged_conf,
+                "strength": round(max(merged_conf, float(existing.get("strength", 0.0) or 0.0)), 4),
+                "support_count": max(2 if (tan or obs) else 1, int(existing.get("support_count", 0) or 0)),
+                "sources": sources,
+                "reference_price": round(px, 8),
+                "bid": round(bid, 8),
+                "ask": round(ask, 8),
+                "change_pct": round(chg, 6),
+                "change_pct_abs_max": round(max(abs(chg), float(existing.get("change_pct_abs_max", 0.0) or 0.0)), 6),
+                "freshest_age_sec": round(age_s, 3),
+                "fast_money_sources": list(dict.fromkeys([*(existing.get("fast_money_sources") or []), "capital_live_tandem_substrate"])),
+                "source_prices": {
+                    **(existing.get("source_prices") if isinstance(existing.get("source_prices"), dict) else {}),
+                    "capital_live_tandem_substrate": round(px, 8),
+                },
+            }
+            shared_symbols[norm_key] = round(max(float(shared_symbols.get(norm_key, 0.0) or 0.0), merged_conf), 4)
+            added += 1
+        if added > 0:
+            shared_market_feed["count"] = len(shared_symbols)
+            self._shared_market_feed = dict(shared_symbols)
+        return added
+
     def _build_global_order_flow_feed(
         self,
         kraken_payload: Dict[str, Any],
@@ -10301,6 +10455,7 @@ class UnifiedMarketTrader:
         shared_market_feed: Dict[str, Any],
     ) -> Dict[str, Any]:
         gold_priority_candidate = self._apply_gold_priority_candidate(central_beat, shared_market_feed)
+        self._apply_capital_tandem_candidates(capital_payload, central_beat, shared_market_feed)
         kraken_margin_tradables = self._kraken_tradable_symbols()
         kraken_spot_tradables = self._kraken_spot_tradable_symbols()
         capital_tradables = self._capital_tradable_symbols()
@@ -10350,6 +10505,29 @@ class UnifiedMarketTrader:
         intelligence_mesh = self._build_intelligence_mesh(central_beat=central_beat)
         kraken_spot_posture = self._kraken_spot_portfolio_posture(force=False)
         kraken_spot_client = self._kraken_spot_client()
+        kraken_sellable_bases: set[str] = set()
+        kraken_held_any_bases: set[str] = set()
+        for _k_asset in (kraken_spot_posture.get("assets") or []) if isinstance(kraken_spot_posture, dict) else []:
+            if not isinstance(_k_asset, dict):
+                continue
+            _k_base = str(_k_asset.get("asset") or self._base_from_route_symbol(_k_asset.get("symbol"))).upper().strip()
+            _k_val = float(_k_asset.get("current_value_usd", 0.0) or 0.0)
+            if _k_base and _k_val > 0.01:
+                kraken_held_any_bases.add(_k_base)
+                if _k_val >= max(5.0, KRAKEN_SPOT_MIN_QUOTE_USD):
+                    kraken_sellable_bases.add(_k_base)
+        binance_sellable_bases: set[str] = set()
+        if self.binance is not None and binance_account_ok:
+            try:
+                _b_bals = getattr(self.binance, "_last_account_balances", None)
+                if isinstance(_b_bals, dict):
+                    for _b_a, _b_v in _b_bals.items():
+                        _ba_u = str(_b_a or "").upper().strip()
+                        if _ba_u and not _ba_u.startswith("LD") and _ba_u not in {"USD", "USDC", "USDT", "GBP", "EUR"}:
+                            if float(_b_v or 0.0) > 0:
+                                binance_sellable_bases.add(_ba_u)
+            except Exception:
+                pass
         kraken_funded_quotes: List[str] = []
         if self.kraken_ready and kraken_spot_client is not None and callable(getattr(kraken_spot_client, "_resolve_pair", None)):
             try:
@@ -10451,7 +10629,16 @@ class UnifiedMarketTrader:
                 k_spot_sym = kraken_spot_tradables.get(normalized, normalized)
                 k_spot_ready = bool(self.kraken_ready and self.kraken is not None)
                 k_spot_blockers = [] if k_spot_ready else [self.kraken_error or "kraken_not_ready"]
-                if k_spot_ready and route_side == "BUY" and kraken_funded_quotes and kraken_spot_client is not None:
+                if k_spot_ready and route_side == "SELL":
+                    k_sell_base = self._base_from_route_symbol(k_spot_sym)
+                    if k_sell_base not in kraken_sellable_bases:
+                        k_spot_ready = False
+                        k_spot_blockers.append(
+                            "kraken_spot_below_min_notional"
+                            if k_sell_base in kraken_held_any_bases
+                            else "kraken_spot_no_long_inventory_to_sell"
+                        )
+                elif k_spot_ready and route_side == "BUY" and kraken_funded_quotes and kraken_spot_client is not None:
                     resolve_fn = getattr(kraken_spot_client, "_resolve_pair", None)
                     if callable(resolve_fn):
                         quote_match_found = False
@@ -10543,6 +10730,11 @@ class UnifiedMarketTrader:
                     binance_route_symbol,
                     binance_uk_allowed_pairs,
                 )
+                if binance_route_ready and route_side == "SELL":
+                    b_sell_base = self._base_from_route_symbol(binance_route_symbol)
+                    if b_sell_base not in binance_sellable_bases:
+                        binance_route_ready = False
+                        binance_route_blockers = [*binance_route_blockers, "binance_spot_no_long_inventory_to_sell"]
                 execution_routes.append(
                     route(
                         "binance",
@@ -10680,6 +10872,14 @@ class UnifiedMarketTrader:
                 row["calibrated_probability"] = float(cal_prob.get("calibrated_probability", row["confidence"]))
                 row["net_profit_probability"] = float(cal_prob.get("net_profit_probability", row["confidence"]))
                 row["calibrated_probability_profile"] = cal_prob
+                uw_map = cog_ctx.get("full_cycle_underwriter_by_route") if isinstance(cog_ctx.get("full_cycle_underwriter_by_route"), dict) else {}
+                uw_key = f"{p_venue}:{p_mtype}:{p_sym}:{route_side}"
+                uw_row = uw_map.get(uw_key) or uw_map.get(f"{p_venue}:{p_mtype}:{normalized}:{route_side}")
+                if isinstance(uw_row, dict):
+                    row["full_cycle_underwriting"] = uw_row
+                    if not bool(uw_row.get("underwritten_approved")) and float(uw_row.get("underwritten_ev_net_pct", 0.0) or 0.0) <= 0.0:
+                        if "full_cycle_underwriting_negative_net_ev" not in intent_publish_blockers:
+                            intent_publish_blockers.append("full_cycle_underwriting_negative_net_ev")
             except Exception:
                 pass
             candidate_id, lifecycle_id = self._candidate_lifecycle_identity(row)
@@ -10698,6 +10898,12 @@ class UnifiedMarketTrader:
                     intelligence_mesh=intelligence_mesh,
                 )
             )
+            uw_info = row.get("full_cycle_underwriting") if isinstance(row.get("full_cycle_underwriting"), dict) else None
+            if uw_info and bool(uw_info.get("underwritten_approved")):
+                w_now_u = float(uw_info.get("now_freshness_w", 0.8) or 0.8)
+                vel_u = max(0.0, float(uw_info.get("energy_velocity_usd_per_min", 0.0) or 0.0))
+                boost = min(0.18, vel_u * 4.0) * w_now_u
+                row["profit_velocity_score"] = round(min(1.0, float(row.get("profit_velocity_score", 0.0) or 0.0) + boost), 6)
             ranked.append(row)
 
         fast_money_intelligence = self._attach_orderbook_fast_money_pressure(
@@ -14389,11 +14595,200 @@ class UnifiedMarketTrader:
             pass
         return recorded
 
+    def _reconcile_order_lifecycles_if_due(self) -> None:
+        if not self._order_lifecycle_enabled_now() or reconcile_stale_order_lifecycles is None:
+            return
+        now = time.time()
+        last_at = float(getattr(self, "_last_lifecycle_reconcile_at", 0.0) or 0.0)
+        if now - last_at < 30.0:
+            return
+        self._last_lifecycle_reconcile_at = now
+        live_open_routes: set[str] = set()
+        live_open_order_ids: set[str] = set()
+        try:
+            if self.kraken is not None:
+                for tr in (getattr(self.kraken, "active_long", None), getattr(self.kraken, "active_short", None)):
+                    if tr is not None:
+                        pair = str(getattr(tr, "pair", "") or "").upper()
+                        side = str(getattr(tr, "side", "") or "").upper()
+                        oid = str(getattr(tr, "order_id", "") or "")
+                        if pair and side:
+                            live_open_routes.add(self._order_route_key("kraken", "margin", pair, side))
+                        if oid:
+                            live_open_order_ids.add(oid)
+            if self.capital is not None:
+                for pos in (getattr(self.capital, "positions", None) or []):
+                    sym = str(getattr(pos, "symbol", "") or "").upper()
+                    d = str(getattr(pos, "direction", "") or "").upper()
+                    did = str(getattr(pos, "deal_id", "") or "")
+                    if sym and d:
+                        live_open_routes.add(self._order_route_key("capital", "cfd", sym, d))
+                    if did:
+                        live_open_order_ids.add(did)
+            for sym in self._alpaca_open_long_symbols():
+                live_open_routes.add(self._order_route_key("alpaca", "spot", sym, "BUY"))
+        except Exception:
+            pass
+        try:
+            res = reconcile_stale_order_lifecycles(
+                live_open_route_keys=live_open_routes,
+                live_open_order_ids=live_open_order_ids,
+                root=self._order_lifecycle_root(),
+            )
+            if int(res.get("reconciled_count", 0) or 0) > 0:
+                logger.info(
+                    "Reconciled %d stale order lifecycles (active remaining=%d)",
+                    int(res.get("reconciled_count", 0) or 0),
+                    int(res.get("active_lifecycle_count", 0) or 0),
+                )
+        except Exception as exc:
+            logger.debug("Order lifecycle reconciliation skipped: %s", exc)
+
+    def _record_leapfrog_swap_receipt(self, swap_record: Dict[str, Any]) -> None:
+        path = REPO_ROOT / "state" / "aureon_leapfrog_swap_history.json"
+        try:
+            existing: Dict[str, Any] = {}
+            if path.is_file():
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    existing = raw
+            swaps = list(existing.get("swaps") or []) if isinstance(existing.get("swaps"), list) else []
+            swaps.append(swap_record)
+            payload = {
+                "schema_version": 1,
+                "generated_at": datetime.now().isoformat(),
+                "truth_status": "real_observed",
+                "generated_values": False,
+                "swap_count": len(swaps),
+                "swaps": swaps[-50:],
+            }
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+            os.replace(tmp, path)
+        except Exception as exc:
+            logger.debug("Leapfrog swap history write skipped: %s", exc)
+        self._publish_thought("execution.leapfrog.swapped", swap_record)
+
+    def _execute_leapfrog_enigma_swaps(
+        self,
+        *,
+        kraken_spot_closed: List[dict],
+        alpaca_spot_closed: List[dict],
+    ) -> List[Dict[str, Any]]:
+        """Execute governed Open -> Close -> Swap Leapfrog/Enigma rotations via existing internal routes."""
+        if not self._runtime_real_orders_allowed() or not self._unified_executor_enabled():
+            return []
+        now = time.time()
+        cooldowns = getattr(self, "_leapfrog_swap_cooldowns", None)
+        if not isinstance(cooldowns, dict):
+            cooldowns = {}
+            self._leapfrog_swap_cooldowns = cooldowns
+        cog_ctx = self._unified_cognitive_context()
+        swap_plan = cog_ctx.get("leapfrog_enigma_swap_plan") if isinstance(cog_ctx.get("leapfrog_enigma_swap_plan"), dict) else {}
+        uw_by_route = cog_ctx.get("full_cycle_underwriter_by_route") if isinstance(cog_ctx.get("full_cycle_underwriter_by_route"), dict) else {}
+        executed: List[Dict[str, Any]] = []
+
+        # Case 1: Immediate Leapfrog redeploy after a verified profitable Kraken Spot harvest
+        for closed_trade in kraken_spot_closed:
+            if float(closed_trade.get("net_pnl", 0.0) or 0.0) <= 0.0:
+                continue
+            closed_sym = str(closed_trade.get("symbol") or "").upper()
+            redeploy_usd = max(
+                KRAKEN_SPOT_MIN_QUOTE_USD,
+                min(KRAKEN_SPOT_MAX_QUOTE_USD, float(closed_trade.get("exit_notional_usd", ORDER_EXECUTOR_QUOTE_USD) or ORDER_EXECUTOR_QUOTE_USD) * 0.96),
+            )
+            best_target = None
+            for rk, uw in uw_by_route.items():
+                if not isinstance(uw, dict) or not bool(uw.get("underwritten_approved")):
+                    continue
+                if uw.get("venue") != "kraken" or uw.get("market_type") != "spot" or uw.get("side") != "BUY":
+                    continue
+                t_sym = str(uw.get("symbol") or "").upper()
+                if not t_sym or t_sym == closed_sym:
+                    continue
+                if now - float(cooldowns.get(f"kraken:spot:{t_sym}", 0.0) or 0.0) < 300.0:
+                    continue
+                if best_target is None or float(uw.get("energy_velocity_usd_per_min", 0.0) or 0.0) > float(best_target.get("energy_velocity_usd_per_min", 0.0) or 0.0):
+                    best_target = uw
+            if best_target is not None:
+                t_sym = str(best_target.get("symbol") or "").upper()
+                cooldowns[f"kraken:spot:{t_sym}"] = now
+                buy_res = self._execute_kraken_spot_route("BUY", t_sym, redeploy_usd, candidate_context=best_target)
+                rec = {
+                    "timestamp": datetime.now().isoformat(),
+                    "mode": "PROFIT_LEAPFROG_POST_CLOSE_SWAP",
+                    "venue": "kraken",
+                    "market_type": "spot",
+                    "from_symbol": closed_sym,
+                    "to_symbol": t_sym,
+                    "realized_from_pnl_usd": round(float(closed_trade.get("net_pnl", 0.0) or 0.0), 6),
+                    "redeploy_quote_usd": round(redeploy_usd, 4),
+                    "buy_ok": bool(buy_res.get("ok")),
+                    "buy_submitted": bool(buy_res.get("submitted")),
+                    "buy_reason": str(buy_res.get("reason") or ""),
+                }
+                self._record_leapfrog_swap_receipt(rec)
+                executed.append(rec)
+
+        # Case 2: Executable PROFIT_LEAPFROG_SWAP or armed ENIGMA_ENERGY_SWAP directives
+        recovery_armed = self._env_enabled("AUREON_ENIGMA_RECOVERY_SWAP_ENABLED", True)
+        for directive in (swap_plan.get("directives") or []) if isinstance(swap_plan.get("directives"), list) else []:
+            if not isinstance(directive, dict) or not bool(directive.get("executable_now")):
+                continue
+            action = str(directive.get("action") or "")
+            if action not in {"PROFIT_LEAPFROG_SWAP", "ENIGMA_ENERGY_SWAP"}:
+                continue
+            if action == "ENIGMA_ENERGY_SWAP" and not recovery_armed:
+                continue
+            venue = str(directive.get("venue") or "").lower()
+            mtype = str(directive.get("market_type") or "").lower()
+            from_sym = str(directive.get("symbol") or "").upper()
+            target = directive.get("target") if isinstance(directive.get("target"), dict) else None
+            if venue != "kraken" or mtype != "spot" or not from_sym or not target:
+                continue
+            to_sym = str(target.get("symbol") or "").upper()
+            if not to_sym or to_sym == from_sym:
+                continue
+            if float(directive.get("current_value_usd", 0.0) or 0.0) < max(5.0, KRAKEN_SPOT_MIN_QUOTE_USD):
+                continue
+            ckey = f"swap:{venue}:{mtype}:{from_sym}->{to_sym}"
+            if now - float(cooldowns.get(ckey, 0.0) or 0.0) < 300.0:
+                continue
+            cooldowns[ckey] = now
+            cur_val = float(directive.get("current_value_usd", 0.0) or 0.0)
+            sell_res = self._execute_kraken_spot_route("SELL", from_sym, cur_val, candidate_context=directive)
+            buy_res: Dict[str, Any] = {"ok": False, "submitted": False, "reason": "leg1_sell_not_confirmed"}
+            if bool(sell_res.get("ok")) and bool(sell_res.get("submitted")):
+                redeploy_quote = max(KRAKEN_SPOT_MIN_QUOTE_USD, min(KRAKEN_SPOT_MAX_QUOTE_USD, cur_val * 0.97))
+                buy_res = self._execute_kraken_spot_route("BUY", to_sym, redeploy_quote, candidate_context=target)
+            rec = {
+                "timestamp": datetime.now().isoformat(),
+                "mode": action,
+                "venue": venue,
+                "market_type": mtype,
+                "from_symbol": from_sym,
+                "to_symbol": to_sym,
+                "from_value_usd": round(cur_val, 4),
+                "sell_ok": bool(sell_res.get("ok")),
+                "sell_submitted": bool(sell_res.get("submitted")),
+                "sell_reason": str(sell_res.get("reason") or ""),
+                "buy_ok": bool(buy_res.get("ok")),
+                "buy_submitted": bool(buy_res.get("submitted")),
+                "buy_reason": str(buy_res.get("reason") or ""),
+                "reason": str(directive.get("reason") or ""),
+            }
+            self._record_leapfrog_swap_receipt(rec)
+            executed.append(rec)
+            break  # at most 1 atomic 2-leg swap per tick to preserve rate/capital discipline
+        return executed
+
     def tick(self) -> Dict[str, Any]:
         self._last_tick_started_at = time.time()
         self._last_tick_error = ""
         self._set_tick_phase("ensure_exchanges")
         self._ensure_exchanges()
+        self._reconcile_order_lifecycles_if_due()
         kraken_closed: List[dict] = []
         kraken_spot_closed: List[dict] = []
         alpaca_spot_closed: List[dict] = []
@@ -14437,6 +14832,14 @@ class UnifiedMarketTrader:
             except Exception as e:
                 self._governor().record_error("alpaca", e)
                 logger.debug("Alpaca spot fast-profit monitor failed: %s", e)
+        self._set_tick_phase("leapfrog_enigma_swaps")
+        try:
+            self._latest_leapfrog_swaps = self._execute_leapfrog_enigma_swaps(
+                kraken_spot_closed=kraken_spot_closed,
+                alpaca_spot_closed=alpaca_spot_closed,
+            )
+        except Exception as e:
+            logger.debug("Leapfrog/Enigma swap pass skipped: %s", e)
         if self.capital_ready and self.capital is not None:
             if self._governor().should_run_cycle(
                 "capital",

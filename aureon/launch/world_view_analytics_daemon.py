@@ -1693,6 +1693,40 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         solar_cme=solar_cme,
     )
 
+    full_cycle_underwriter: dict[str, Any] = {}
+    try:
+        from aureon.trading.full_cycle_now_leapfrog_underwriter import run_full_cycle_underwriter
+
+        fc_snap = run_full_cycle_underwriter(state_dir=STATE_DIR, publish_bus=True)
+        if isinstance(fc_snap, dict):
+            full_cycle_underwriter = dict(fc_snap.get("summary") or {})
+    except Exception as exc:
+        full_cycle_underwriter = {"error": str(exc)}
+
+    parallel_unity_summary: dict[str, Any] = {}
+    try:
+        psu_path = STATE_DIR / "aureon_parallel_strategy_unity.json"
+        psu_stale = (not psu_path.is_file()) or ((time.time() - psu_path.stat().st_mtime) >= 120.0)
+        if psu_path.is_file():
+            existing_psu = _read_json(psu_path)
+            if isinstance(existing_psu.get("summary"), dict):
+                parallel_unity_summary = dict(existing_psu["summary"])
+        if psu_stale:
+            import threading as _psu_threading
+            prev_t = globals().get("_PARALLEL_UNITY_THREAD")
+            if prev_t is None or not prev_t.is_alive():
+                def _bg_parallel_unity() -> None:
+                    try:
+                        from aureon.trading.parallel_strategy_unity import build_parallel_strategy_unity_snapshot
+                        build_parallel_strategy_unity_snapshot(root=REPO_ROOT)
+                    except Exception:
+                        pass
+                t = _psu_threading.Thread(target=_bg_parallel_unity, name="world-view-parallel-unity", daemon=True)
+                globals()["_PARALLEL_UNITY_THREAD"] = t
+                t.start()
+    except Exception as exc:
+        parallel_unity_summary = {"error": str(exc)}
+
     heartbeat = {
         "schema_version": 1,
         "generated_at": _utc_iso(),
@@ -1733,6 +1767,8 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "knowledge": knowledge,
         "whales": whales,
         "cognition": cognition,
+        "parallel_strategy_unity": parallel_unity_summary,
+        "full_cycle_underwriter": full_cycle_underwriter,
     }
     _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)
     return heartbeat

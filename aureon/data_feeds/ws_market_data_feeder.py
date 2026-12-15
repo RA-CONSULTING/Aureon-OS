@@ -573,7 +573,7 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     encoded = json.dumps(payload, ensure_ascii=False)
     last_error: Optional[BaseException] = None
-    for attempt in range(8):
+    for attempt in range(12):
         tmp = path.with_name(f"{path.name}.{os.getpid()}.{int(time.time() * 1000)}.{attempt}.tmp")
         try:
             tmp.write_text(encoded, encoding="utf-8")
@@ -587,7 +587,7 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
                 pass
             if getattr(exc, "winerror", None) != 5 and not isinstance(exc, PermissionError):
                 raise
-            time.sleep(min(0.5, 0.05 * (attempt + 1)))
+            time.sleep(min(0.6, 0.03 * (attempt + 1)))
     if last_error is not None:
         raise last_error
 

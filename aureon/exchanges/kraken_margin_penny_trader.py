@@ -3183,6 +3183,12 @@ class KrakenMarginArmyTrader:
         self._last_spot_balance_snapshot_at = 0.0
         self._last_truth_check_at = 0.0
         self._latest_truth_check: Dict[str, Any] = {}
+        self._timeline_oracle_cache: Dict[str, Tuple[float, dict]] = {}
+        self._whale_orderbook_cache: Dict[str, Tuple[float, dict]] = {}
+        self._prob_ultimate_cache: Dict[str, Tuple[float, dict]] = {}
+        self._global_financial_cache: Dict[str, Tuple[float, dict]] = {}
+        self._truth_prediction_cache: Dict[str, Tuple[float, dict]] = {}
+        self._scan_heavy_budgets: Dict[str, int] = {}
         self._last_fast_profit_capture: Dict[str, Any] = {}
         self._fast_profit_capture_by_order: Dict[str, Dict[str, Any]] = {}
         self._local_dashboard_server: Optional[ThreadingHTTPServer] = None
@@ -4247,6 +4253,26 @@ class KrakenMarginArmyTrader:
         }
         if self.timeline_oracle is None:
             return result
+        now_ts = time.time()
+        ttl_s = float(os.getenv("KRAKEN_TIMELINE_ORACLE_CACHE_TTL_SECS", "60") or 60.0)
+        max_calls = int(os.getenv("KRAKEN_TIMELINE_MAX_COMPUTE_PER_SCAN", "2") or 2)
+        cache = getattr(self, "_timeline_oracle_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._timeline_oracle_cache = cache
+        ckey = f"{symbol}:{side}"
+        cached = cache.get(ckey)
+        if cached is not None and (now_ts - float(cached[0])) < ttl_s:
+            return dict(cached[1])
+        budgets = getattr(self, "_scan_heavy_budgets", None)
+        if not isinstance(budgets, dict):
+            budgets = {}
+            self._scan_heavy_budgets = budgets
+        used = int(budgets.get("timeline_oracle", 0) or 0)
+        if used >= max_calls:
+            result["reason"] = "budget_deferred_to_now_loop"
+            return result
+        budgets["timeline_oracle"] = used + 1
         try:
             action, confidence, reason = self.timeline_oracle.get_approved_action(
                 symbol=symbol,
@@ -4268,6 +4294,7 @@ class KrakenMarginArmyTrader:
                 "confidence": confidence,
                 "reason": str(reason or ""),
             })
+            cache[ckey] = (now_ts, dict(result))
             self._timeline_snapshot = {
                 "symbol": symbol,
                 "side": side.upper(),
@@ -4339,6 +4366,23 @@ class KrakenMarginArmyTrader:
         }
         if self.whale_orderbook is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_whale_orderbook_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._whale_orderbook_cache = cache
+        ckey = f"{symbol}:{side}"
+        cached = cache.get(ckey)
+        if cached is not None and (now_ts - float(cached[0])) < 45.0:
+            return dict(cached[1])
+        budgets = getattr(self, "_scan_heavy_budgets", None)
+        if not isinstance(budgets, dict):
+            budgets = {}
+            self._scan_heavy_budgets = budgets
+        used = int(budgets.get("whale_orderbook", 0) or 0)
+        if used >= int(os.getenv("KRAKEN_WHALE_MAX_COMPUTE_PER_SCAN", "4") or 4):
+            return result
+        budgets["whale_orderbook"] = used + 1
         try:
             analysis = self.whale_orderbook.analyze_symbol(symbol) or {}
             walls = analysis.get("walls", []) or []
@@ -4376,6 +4420,7 @@ class KrakenMarginArmyTrader:
                 "layering_score": layering_score,
                 "depth_imbalance": depth_imbalance,
             })
+            cache[ckey] = (now_ts, dict(result))
             self._whale_snapshot = {
                 "symbol": symbol,
                 "side": side.upper(),
@@ -4579,11 +4624,29 @@ class KrakenMarginArmyTrader:
         result = {"bonus": 0.0, "win_rate": 0.0, "pattern": ""}
         if self.prob_ultimate is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_prob_ultimate_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._prob_ultimate_cache = cache
+        ckey = f"{symbol}:{side}"
+        cached = cache.get(ckey)
+        if cached is not None and (now_ts - float(cached[0])) < 60.0:
+            return dict(cached[1])
+        budgets = getattr(self, "_scan_heavy_budgets", None)
+        if not isinstance(budgets, dict):
+            budgets = {}
+            self._scan_heavy_budgets = budgets
+        used = int(budgets.get("prob_ultimate", 0) or 0)
+        if used >= int(os.getenv("KRAKEN_PROB_MAX_COMPUTE_PER_SCAN", "4") or 4):
+            return result
+        budgets["prob_ultimate"] = used + 1
         try:
             signals = self.prob_ultimate.get_pattern_signals(
                 symbol=symbol, current_price=current_price, momentum=momentum_pct / 100.0
             ) if hasattr(self.prob_ultimate, 'get_pattern_signals') else {}
             if not signals:
+                cache[ckey] = (now_ts, dict(result))
                 return result
             win_rate = float(signals.get("win_rate", 0.5) or 0.5)
             pattern = str(signals.get("pattern_key", "") or "")
@@ -4594,6 +4657,7 @@ class KrakenMarginArmyTrader:
             elif direction not in {"neutral", "flat", ""}:
                 bonus -= 0.5
             result.update({"bonus": max(-2.0, min(2.0, bonus)), "win_rate": win_rate, "pattern": pattern})
+            cache[ckey] = (now_ts, dict(result))
             self._prob_ultimate_snapshot = {"symbol": symbol, "win_rate": win_rate, "pattern": pattern, "bonus": result["bonus"]}
         except Exception as e:
             self._prob_ultimate_snapshot = {"symbol": symbol, "error": str(e)}
@@ -4650,8 +4714,22 @@ class KrakenMarginArmyTrader:
         result = {"bonus": 0.0, "signal": "neutral", "probability": 0.5}
         if self.global_financial_feed is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_global_financial_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._global_financial_cache = cache
+        cached_raw = cache.get("__global_raw__")
+        if cached_raw is not None and (now_ts - float(cached_raw[0])) < 60.0:
+            sig = cached_raw[1]
+        else:
+            try:
+                sig = self.global_financial_feed.get_trading_signal(symbol) or {}
+            except Exception as e:
+                self._global_financial_snapshot = {"symbol": symbol, "error": str(e)}
+                return result
+            cache["__global_raw__"] = (now_ts, dict(sig) if isinstance(sig, dict) else {})
         try:
-            sig = self.global_financial_feed.get_trading_signal(symbol) or {}
             direction = str(sig.get("signal", "neutral") or "neutral").lower()
             probability = float(sig.get("probability", 0.5) or 0.5)
             strength = float(sig.get("strength", 0.0) or 0.0)
@@ -4726,6 +4804,23 @@ class KrakenMarginArmyTrader:
         result = {"bonus": 0.0, "accuracy": 0.0, "prediction": ""}
         if self.truth_prediction_engine is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_truth_prediction_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._truth_prediction_cache = cache
+        ckey = f"{symbol}:{side}"
+        cached = cache.get(ckey)
+        if cached is not None and (now_ts - float(cached[0])) < 60.0:
+            return dict(cached[1])
+        budgets = getattr(self, "_scan_heavy_budgets", None)
+        if not isinstance(budgets, dict):
+            budgets = {}
+            self._scan_heavy_budgets = budgets
+        used = int(budgets.get("truth_prediction", 0) or 0)
+        if used >= int(os.getenv("KRAKEN_TRUTH_MAX_COMPUTE_PER_SCAN", "3") or 3):
+            return result
+        budgets["truth_prediction"] = used + 1
         try:
             from aureon.intelligence.aureon_truth_prediction_engine import MarketSnapshot
             snap = MarketSnapshot(
@@ -4735,6 +4830,7 @@ class KrakenMarginArmyTrader:
             )
             pred = self.truth_prediction_engine.generate_prediction(snap)
             if pred is None:
+                cache[ckey] = (now_ts, dict(result))
                 return result
             direction = str(getattr(pred, 'predicted_direction', '') or '').lower()
             confidence = float(getattr(pred, 'confidence', 0.0) or 0.0)
@@ -4748,6 +4844,7 @@ class KrakenMarginArmyTrader:
             if accuracy > 0.6:
                 bonus *= 1.0 + (accuracy - 0.6) * 2.0
             result.update({"bonus": max(-2.0, min(2.0, bonus)), "accuracy": accuracy, "prediction": direction})
+            cache[ckey] = (now_ts, dict(result))
             self._truth_prediction_snapshot = {"symbol": symbol, "direction": direction, "confidence": confidence, "accuracy": accuracy, "bonus": result["bonus"]}
         except Exception as e:
             self._truth_prediction_snapshot = {"symbol": symbol, "error": str(e)}
@@ -4758,8 +4855,18 @@ class KrakenMarginArmyTrader:
         result = {"bonus": 0.0, "signal": "neutral"}
         if self.prob_nexus is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_prob_nexus_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._prob_nexus_cache = cache
+        cached_raw = cache.get("__global_sig__")
         try:
-            sig = self.prob_nexus.get_signal() if hasattr(self.prob_nexus, 'get_signal') else None
+            if cached_raw is not None and (now_ts - float(cached_raw[0])) < 60.0:
+                sig = cached_raw[1]
+            else:
+                sig = self.prob_nexus.get_signal() if hasattr(self.prob_nexus, 'get_signal') else None
+                cache["__global_sig__"] = (now_ts, sig)
             if sig is None:
                 return result
             if isinstance(sig, dict):
@@ -4784,8 +4891,18 @@ class KrakenMarginArmyTrader:
         result = {"bonus": 0.0, "validated_count": 0, "momentum_type": ""}
         if self.real_intel_engine is None:
             return result
+        now_ts = time.time()
+        cache = getattr(self, "_real_intel_cache", None)
+        if not isinstance(cache, dict):
+            cache = {}
+            self._real_intel_cache = cache
+        cached_raw = cache.get("__global_intel__")
         try:
-            intel = self.real_intel_engine.gather_all_intelligence({}, {}) if hasattr(self.real_intel_engine, 'gather_all_intelligence') else {}
+            if cached_raw is not None and (now_ts - float(cached_raw[0])) < 60.0:
+                intel = cached_raw[1]
+            else:
+                intel = self.real_intel_engine.gather_all_intelligence({}, {}) if hasattr(self.real_intel_engine, 'gather_all_intelligence') else {}
+                cache["__global_intel__"] = (now_ts, intel if isinstance(intel, dict) else {})
             if not intel:
                 return result
             validated = int(intel.get("validated_count", 0) or 0)
@@ -6095,7 +6212,16 @@ class KrakenMarginArmyTrader:
 
         candidates = []
         self._candidate_cognition_context = {}
-        for _, info in self.margin_pairs.items():
+        self._scan_heavy_budgets = {}
+        ordered_pairs = sorted(
+            self.margin_pairs.values(),
+            key=lambda p: (
+                abs(float(getattr(p, "momentum", 0.0) or 0.0)) / max(float(getattr(p, "spread_pct", 0.1) or 0.1), 0.02),
+                float(getattr(p, "volume_24h", 0.0) or 0.0),
+            ),
+            reverse=True,
+        )
+        for info in ordered_pairs:
             if info.last_price <= 0:
                 continue
             if info.spread_pct > 0.5:

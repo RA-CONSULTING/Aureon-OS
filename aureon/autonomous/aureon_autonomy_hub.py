@@ -1460,6 +1460,56 @@ def _get_harmonic_field_instance():
     return _harmonic_field_instance
 
 
+_HARMONIC_FIN_CACHE: Dict[str, Any] = {"ts": 0.0, "fear_greed": 50, "btc_price": 100000.0, "btc_change": 0.0}
+
+
+def _read_harmonic_field_inputs(data_signals: Dict[str, UnifiedSignal]) -> tuple:
+    """Read live Fear & Greed and BTC inputs from local state/signals (zero HTTP)."""
+    now = time.time()
+    fg = int(_HARMONIC_FIN_CACHE.get("fear_greed", 50))
+    btc_px = float(_HARMONIC_FIN_CACHE.get("btc_price", 100000.0))
+    btc_chg = float(_HARMONIC_FIN_CACHE.get("btc_change", 0.0))
+    if now - float(_HARMONIC_FIN_CACHE.get("ts", 0.0)) >= 30.0:
+        try:
+            gfs_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                "state",
+                "global_financial_state.json",
+            )
+            if os.path.isfile(gfs_path):
+                with open(gfs_path, "r", encoding="utf-8") as fh:
+                    gfs = json.load(fh)
+                if isinstance(gfs, dict):
+                    raw_fg = gfs.get("crypto_fear_greed")
+                    if isinstance(raw_fg, (int, float)):
+                        fg = max(0, min(100, int(round(float(raw_fg)))))
+                    raw_btc = gfs.get("btc_price") or gfs.get("btc_usd")
+                    if isinstance(raw_btc, (int, float)) and float(raw_btc) > 0:
+                        btc_px = float(raw_btc)
+                    raw_chg = gfs.get("btc_change_24h_pct") or gfs.get("btc_24h_change")
+                    if isinstance(raw_chg, (int, float)):
+                        btc_chg = float(raw_chg)
+            _HARMONIC_FIN_CACHE.update({"ts": now, "fear_greed": fg, "btc_price": btc_px, "btc_change": btc_chg})
+        except Exception:
+            _HARMONIC_FIN_CACHE["ts"] = now
+    if isinstance(data_signals, dict):
+        for sig in data_signals.values():
+            payload = getattr(sig, "payload", None)
+            if not isinstance(payload, dict):
+                continue
+            if "fear_greed" in payload and isinstance(payload["fear_greed"], (int, float)):
+                fg = max(0, min(100, int(round(float(payload["fear_greed"])))))
+            sym_u = str(getattr(sig, "symbol", "") or "").upper()
+            if "BTC" in sym_u:
+                px = payload.get("price") or payload.get("last_price")
+                if isinstance(px, (int, float)) and float(px) > 0:
+                    btc_px = float(px)
+                chg = payload.get("change_pct") or payload.get("change_24h")
+                if isinstance(chg, (int, float)):
+                    btc_chg = float(chg)
+    return fg, btc_px, btc_chg
+
+
 def adapt_harmonic_field(data_signals: Dict[str, UnifiedSignal],
                          symbol: str) -> Optional[UnifiedSignal]:
     """Adapter: Global Harmonic Field Λ(t) -> UnifiedSignal
@@ -1471,9 +1521,14 @@ def adapt_harmonic_field(data_signals: Dict[str, UnifiedSignal],
         return None
 
     try:
-        omega = compute_global_omega(field)
-        if omega is None:
+        fg, btc_px, btc_chg = _read_harmonic_field_inputs(data_signals)
+        omega_out = field.update_all(fear_greed=fg, btc_price=btc_px, btc_change=btc_chg)
+        if omega_out is None:
             return None
+        if isinstance(omega_out, dict):
+            omega = float(omega_out.get("omega", getattr(getattr(field, "state", None), "omega", 0.5)) or 0.5)
+        else:
+            omega = float(omega_out)
 
         # Omega > 0.55 = bullish harmonic substrate, < 0.45 = bearish
         if omega > 0.55:
@@ -1496,8 +1551,10 @@ def adapt_harmonic_field(data_signals: Dict[str, UnifiedSignal],
             confidence=confidence,
             strength=strength,
             payload={
-                "omega": omega,
-                "field_sources": len(getattr(field, 'sources', [])) if field else 0,
+                "omega": round(omega, 6),
+                "fear_greed": fg,
+                "field_direction": omega_out.get("direction", direction) if isinstance(omega_out, dict) else direction,
+                "field_sources": len(omega_out.get("layers", {})) if isinstance(omega_out, dict) else 0,
             }
         )
     except Exception as e:

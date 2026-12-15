@@ -639,6 +639,113 @@ export function DataEncyclopediaDiagnosticsView({
         </div>
       </section>
 
+      {/* 4-Exchange x 5-Layer Tandem & Full-Cycle Leapfrog/Enigma Underwriting */}
+      {coverage?.full_cycle_underwriter && (
+        <section className="rounded-xl border border-[#1a3346] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#162d3e] pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                4-Exchange × 5-Layer Tandem · Temporal &ldquo;Now&rdquo; &amp; Full-Cycle Leapfrog / Enigma Underwriter
+              </h2>
+              <p className="text-[11px] text-[#8ea6b5]">
+                {coverage.full_cycle_underwriter.temporal_now_awareness?.principle}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[#4fd1b5]">
+                {coverage.full_cycle_underwriter.summary?.exchange_layers_operational ?? 0}/
+                {coverage.full_cycle_underwriter.summary?.exchange_layers_total ?? 20} Exchange Layers (
+                {fmt(coverage.full_cycle_underwriter.summary?.exchange_layer_health_pct, 0)}%)
+              </span>
+              <span className="rounded-full border border-[#e5be67]/35 bg-[#e5be67]/10 px-2.5 py-0.5 text-[#e5be67]">
+                Now w={fmt(coverage.full_cycle_underwriter.summary?.now_freshness_w, 3)} ·{' '}
+                {coverage.full_cycle_underwriter.summary?.candidates_approved ?? 0} Underwritten ·{' '}
+                {coverage.full_cycle_underwriter.summary?.executable_leapfrog_swaps ?? 0} Swaps Armed
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {Object.values(coverage.full_cycle_underwriter.exchange_layer_matrix?.venues ?? {}).map((v) => (
+              <StackCard
+                key={v.venue}
+                title={`${v.venue.toUpperCase()} (${v.layers_ok}/${v.layers_total} Layers)`}
+                status={v.connected ? 'live' : 'offline'}
+              >
+                <Row k="Posture" v={v.posture.replace(/_/g, ' ')} hi={v.layers_ok === v.layers_total} />
+                {Object.entries(v.layers ?? {}).map(([lname, linfo]) => (
+                  <Row
+                    key={lname}
+                    k={lname.replace(/_/g, ' ')}
+                    v={linfo.ok ? 'OPERATIONAL' : 'ATTENTION'}
+                    hi={Boolean(linfo.ok)}
+                  />
+                ))}
+              </StackCard>
+            ))}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-lg border border-[#183144] bg-[#07131d] p-4">
+              <div className="mb-2 text-xs font-semibold text-[#4fd1b5]">
+                Top Full-Cycle Underwritten Opportunities (Net of Fees, Spread, Slippage &amp; Carry)
+              </div>
+              <div className="space-y-1.5">
+                {(coverage.full_cycle_underwriter.underwritten_full_cycle_candidates ?? []).slice(0, 6).map((u) => (
+                  <div
+                    key={`${u.venue}:${u.market_type}:${u.symbol}:${u.side}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#162d3e] bg-[#0b1823] px-2.5 py-1.5 font-mono text-[11px]"
+                  >
+                    <span className="text-[#edf4f7]">
+                      <strong>{u.symbol}</strong> {u.side}{' '}
+                      <span className="text-[#7f9bad]">({u.venue}/{u.market_type})</span>
+                    </span>
+                    <span className="text-[#a7bcc9]">
+                      P={fmt(u.p_full_cycle * 100, 1)}% · Fric={fmt(u.full_cycle_friction_bps, 0)}bp · {u.enigma_grade}
+                    </span>
+                    <span className={u.underwritten_approved ? 'font-semibold text-[#4fd1b5]' : 'text-amber-300'}>
+                      EV {u.underwritten_ev_net_bps >= 0 ? '+' : ''}
+                      {fmt(u.underwritten_ev_net_bps, 1)}bp · ${fmt(u.energy_velocity_usd_per_min, 4)}/m
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#183144] bg-[#07131d] p-4">
+              <div className="mb-2 text-xs font-semibold text-[#e5be67]">
+                Leapfrog &amp; Enigma Open → Close → Swap Rotation Directives
+              </div>
+              <div className="space-y-1.5">
+                {(coverage.full_cycle_underwriter.leapfrog_enigma_swap_plan?.directives ?? []).length === 0 ? (
+                  <div className="text-xs text-[#8ea6b5]">No open inventory positions currently queued for swap evaluation.</div>
+                ) : (
+                  (coverage.full_cycle_underwriter.leapfrog_enigma_swap_plan?.directives ?? []).map((d) => (
+                    <div
+                      key={d.position_id}
+                      className="rounded border border-[#162d3e] bg-[#0b1823] px-2.5 py-2 font-mono text-[11px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#edf4f7]">
+                          {d.symbol} ({d.venue}/{d.market_type}) · ${fmt(d.current_value_usd, 2)}
+                        </span>
+                        <span className={d.executable_now ? 'font-semibold text-[#4fd1b5]' : 'text-amber-300'}>
+                          {d.action}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-[#8ea6b5]">
+                        Net P&amp;L ${fmt(d.true_net_profit_usd, 4)} · Min ${fmt(d.min_notional_usd, 2)} · Target:{' '}
+                        {d.target ? `${d.target.symbol} ($${fmt(d.target.energy_velocity_usd_per_min, 4)}/m)` : 'Hold/Quote'}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Interactive 26-Packet Data Encyclopedia Table */}
       <section className="rounded-xl border border-[#1a3346] bg-[#0b1823] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#162d3e] pb-4">

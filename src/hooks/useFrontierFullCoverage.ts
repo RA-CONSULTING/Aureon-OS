@@ -488,6 +488,109 @@ export interface FrontierFullCoveragePayload {
     flow_regime?: string;
     instrument_count?: number;
   } | null;
+  full_cycle_underwriter?: {
+    generated_at?: string;
+    summary?: {
+      exchanges_connected?: number;
+      exchanges_total?: number;
+      exchange_layers_operational?: number;
+      exchange_layers_total?: number;
+      exchange_layer_health_pct?: number;
+      now_freshness_w?: number;
+      temporal_now_coherence?: number;
+      candidates_underwritten?: number;
+      candidates_approved?: number;
+      open_positions_audited?: number;
+      executable_leapfrog_swaps?: number;
+      enigma_recovery_swap_enabled?: boolean;
+      completed_swaps_recorded?: number;
+      top_route?: {
+        venue: string;
+        market_type: string;
+        symbol: string;
+        side: string;
+        p_full_cycle: number;
+        underwritten_ev_net_bps: number;
+        energy_velocity_usd_per_min: number;
+        enigma_grade: string;
+      } | null;
+    };
+    temporal_now_awareness?: {
+      utc_now?: string;
+      principle?: string;
+      median_quote_age_sec?: number | null;
+      global_now_freshness_w?: number;
+      temporal_now_coherence?: number;
+      active_global_session?: string;
+      us_equities_session_open?: boolean;
+      crypto_24_7_open?: boolean;
+      cfd_macro_open?: boolean;
+      sunk_cost_detachment_active?: boolean;
+    };
+    exchange_layer_matrix?: {
+      layers_operational?: number;
+      layers_total?: number;
+      layer_health_ratio?: number;
+      venues?: Record<
+        string,
+        {
+          venue: string;
+          connected: boolean;
+          posture: string;
+          layers_ok: number;
+          layers_total: number;
+          layers?: Record<string, { ok: boolean; [k: string]: unknown }>;
+        }
+      >;
+    };
+    underwritten_full_cycle_candidates?: Array<{
+      venue: string;
+      market_type: string;
+      symbol: string;
+      side: string;
+      notional_usd: number;
+      now_freshness_w: number;
+      enigma_grade: string;
+      p_full_cycle: number;
+      full_cycle_friction_bps: number;
+      underwritten_ev_net_bps: number;
+      underwritten_ev_net_usd: number;
+      expected_eta_min: number;
+      energy_velocity_usd_per_min: number;
+      underwritten_approved: boolean;
+      blockers?: string[];
+    }>;
+    leapfrog_enigma_swap_plan?: {
+      enigma_recovery_swap_enabled?: boolean;
+      open_positions_evaluated?: number;
+      executable_swap_count?: number;
+      directives?: Array<{
+        position_id: string;
+        venue: string;
+        market_type: string;
+        symbol: string;
+        current_value_usd: number;
+        true_net_profit_usd: number;
+        hold_seconds: number;
+        min_notional_usd: number;
+        min_notional_executable: boolean;
+        action: string;
+        executable_now: boolean;
+        reason: string;
+        target?: {
+          symbol: string;
+          side: string;
+          p_full_cycle: number;
+          underwritten_ev_net_usd: number;
+          energy_velocity_usd_per_min: number;
+        } | null;
+      }>;
+    };
+  } | null;
+  leapfrog_swap_history?: {
+    swap_count?: number;
+    swaps?: Array<Record<string, unknown>>;
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {
