@@ -52,6 +52,7 @@ SOURCE_CREDIBILITY_TIERS: Dict[str, Tuple[int, float]] = {
     "aljazeera_mena_global": (2, 0.80),
     "guardian_climate_env": (2, 0.80),
     "coindesk_crypto": (3, 0.72),
+    "theblock_crypto": (3, 0.74),
     "cointelegraph_crypto": (3, 0.66),
     "oilprice_energy": (3, 0.70),
 }

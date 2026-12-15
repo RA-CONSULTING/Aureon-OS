@@ -490,85 +490,58 @@ def refresh_macro_and_news(prices: dict[str, float], changes: dict[str, float]) 
     _write_json_atomic(GLOBAL_MACRO_ROOT_PATH, wrapped_macro)
     _write_json_atomic(GLOBAL_MACRO_STATE_PATH, wrapped_macro)
 
-    # 3. Live financial & crypto RSS news sentiment
-    rss_urls = (
-        "https://www.coindesk.com/arc/outboundfeeds/rss/",
-        "https://cointelegraph.com/rss",
-        "https://feeds.marketwatch.com/marketwatch/topstories/",
-    )
-    pos_words = {
-        "surge", "rally", "gain", "bull", "breakout", "record", "high", "inflow",
-        "approve", "growth", "rise", "jump", "climb", "adoption", "rebound", "up",
-    }
-    neg_words = {
-        "crash", "drop", "plunge", "bear", "selloff", "hack", "ban", "lawsuit",
-        "outflow", "fall", "slump", "fear", "tariff", "recession", "liquidation", "down",
-    }
-    headlines: list[str] = []
-    themes: set[str] = set()
-    pos_hits = 0
-    neg_hits = 0
-    for rss_url in rss_urls:
-        xml_bytes = _http_get_bytes(rss_url, timeout=4.0)
-        if not xml_bytes:
-            continue
-        try:
-            root = ET.fromstring(xml_bytes)
-            for title_el in root.findall(".//item/title")[:12]:
-                title = (title_el.text or "").strip()
-                if not title:
-                    continue
-                headlines.append(title)
-                words = {w.strip(".,:;!?()[]\"'").lower() for w in title.split()}
-                pos_hits += len(words & pos_words)
-                neg_hits += len(words & neg_words)
-                for theme_kw, theme_name in (
-                    ("bitcoin", "bitcoin"),
-                    ("btc", "bitcoin"),
-                    ("gold", "gold_safe_haven"),
-                    ("fed", "central_banks"),
-                    ("rate", "rates_macro"),
-                    ("etf", "institutional_etf"),
-                    ("oil", "energy_commodities"),
-                ):
-                    if theme_kw in words:
-                        themes.add(theme_name)
-        except Exception:
-            continue
+    # 3. Single unified cached RSS news & geopolitical flow (zero duplicate HTTP polling!)
+    geo_news_unified: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.global_feed_audit_and_landscape import refresh_regional_news_and_geopolitics
 
-    if headlines:
-        total_polar = max(1, pos_hits + neg_hits)
-        sentiment = round((pos_hits - neg_hits) / total_polar, 6)
+        geo_news_unified = refresh_regional_news_and_geopolitics()
+    except Exception:
+        geo_news_unified = {}
+
+    headlines = list(geo_news_unified.get("top_headlines") or [])
+    all_reg_titles = [
+        str(h.get("title") or "")
+        for h in (geo_news_unified.get("regional_headlines") or [])
+        if isinstance(h, dict) and h.get("title")
+    ]
+    headline_total = int(geo_news_unified.get("headline_count", len(all_reg_titles or headlines)) or 0)
+    if headline_total > 0:
+        sentiment = float(geo_news_unified.get("sentiment", 0.0) or 0.0)
         news_payload: dict[str, Any] = {
             "fetched_at": now_iso,
             "generated_at": now_iso,
-            "source": "live_rss_financial_news",
+            "source": "unified_regional_and_central_bank_rss",
             "truth_status": "real_observed",
             "generated_values": False,
             "is_stale": False,
             "sentiment": sentiment,
             "score": sentiment,
-            "headline_count": len(headlines),
-            "positive_hits": pos_hits,
-            "negative_hits": neg_hits,
+            "headline_count": headline_total,
             "risk_level": "HIGH" if sentiment < -0.25 else "LOW" if sentiment > 0.25 else "MODERATE",
-            "themes": sorted(themes),
+            "themes": list(geo_news_unified.get("themes") or []),
             "top_headlines": headlines[:8],
-            "all_headlines": headlines[:36],
-            "summary": f"{len(headlines)} live headlines analyzed (sentiment={sentiment:+.3f})",
+            "all_headlines": (all_reg_titles or headlines)[:36],
+            "regional_feeds_live": geo_news_unified.get("feeds_live"),
+            "regional_feeds_total": geo_news_unified.get("feeds_total"),
+            "geopolitical_risk_index": geo_news_unified.get("geopolitical_risk_index"),
+            "geopolitical_regime": geo_news_unified.get("geopolitical_regime"),
+            "regions": geo_news_unified.get("regions", {}),
+            "public_entity_mentions": geo_news_unified.get("public_entity_mentions", []),
+            "summary": f"{headline_total} live headlines analyzed across {geo_news_unified.get('feeds_live', 0)}/{geo_news_unified.get('feeds_total', 0)} feeds (sentiment={sentiment:+.3f})",
         }
     else:
         news_payload = {
             "fetched_at": now_iso,
             "generated_at": now_iso,
-            "source": "live_rss_financial_news",
+            "source": "unified_regional_and_central_bank_rss",
             "truth_status": "no_data",
             "generated_values": False,
             "is_stale": True,
             "error": "rss_feeds_unreachable",
         }
     _write_json_atomic(WORLD_NEWS_STATE_PATH, news_payload)
-    return {"macro_risk": risk_on_off, "news_headlines": len(headlines)}
+    return {"macro_risk": risk_on_off, "news_headlines": headline_total}
 
 
 def refresh_war_band_tactical_intel(prices: dict[str, float], changes: dict[str, float]) -> dict[str, Any]:

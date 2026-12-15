@@ -52,7 +52,8 @@ REGIONAL_RSS_FEEDS: Tuple[Dict[str, str], ...] = (
     {"id": "boe_official_news", "region": "EUROPE_UK", "category": "central_bank_primary", "url": "https://www.bankofengland.co.uk/rss/news"},
     {"id": "ecb_official_press", "region": "EUROPE_UK", "category": "central_bank_primary", "url": "https://www.ecb.europa.eu/rss/press.html"},
     {"id": "un_global_news", "region": "GLOBAL", "category": "multilateral_primary", "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml"},
-    {"id": "coindesk_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/"},
+    {"id": "coindesk_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/", "fallback_url": "https://decrypt.co/feed"},
+    {"id": "theblock_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://www.theblock.co/rss.xml"},
     {"id": "cointelegraph_crypto", "region": "GLOBAL", "category": "crypto_digital_assets", "url": "https://cointelegraph.com/rss"},
     {"id": "marketwatch_us", "region": "AMERICAS", "category": "macro_markets", "url": "https://feeds.marketwatch.com/marketwatch/topstories/"},
     {"id": "cnbc_world_markets", "region": "AMERICAS", "category": "macro_markets", "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362"},
@@ -228,7 +229,7 @@ def _http_get_json(url: str, timeout: float = 4.0) -> Any:
 def refresh_regional_news_and_geopolitics(
     *,
     force: bool = False,
-    ttl_sec: float = 180.0,
+    ttl_sec: float = 240.0,
     http_getter: Any = None,
 ) -> Dict[str, Any]:
     """Poll multi-region RSS news feeds and synthesize geopolitical, regional & entity signals."""
@@ -254,7 +255,9 @@ def refresh_regional_news_and_geopolitics(
         region = spec["region"]
         cat = spec["category"]
         url = spec["url"]
-        xml_bytes = getter(url, 3.5) if http_getter is None else getter(url)
+        xml_bytes = getter(url, 4.5) if http_getter is None else getter(url)
+        if not xml_bytes and spec.get("fallback_url") and http_getter is None:
+            xml_bytes = getter(spec["fallback_url"], 4.5)
         if not xml_bytes:
             feed_status.append({"id": fid, "region": region, "category": cat, "status": "unreachable", "headlines": 0})
             continue
