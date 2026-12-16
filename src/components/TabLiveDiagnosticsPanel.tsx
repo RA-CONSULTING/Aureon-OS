@@ -79,6 +79,8 @@ export function TabLiveDiagnosticsPanel({
   const qqSum = qqm?.summary;
   const nxm = coverage.nexus_earth_codex_mesh;
   const nxSum = nxm?.summary;
+  const epm = coverage.global_energy_prediction_engine;
+  const epSum = epm?.summary;
 
   const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
   const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
@@ -118,8 +120,8 @@ export function TabLiveDiagnosticsPanel({
       icon: Activity,
     },
     launcher: {
-      title: 'Whole-Repo Legacy Unification, Quantum Quackers 12-Layer & Nexus-Earth-Codex 10-Layer V&V',
-      subtitle: 'Auto-awakened at launch: 57 subpackages, 18 legacy families, 12 Quantum Quackers layers, 10 Nexus-Earth-Codex & UTRE V&V layers & 45/45 feeds',
+      title: 'Whole-Repo Legacy Unification (19/19), Quantum Quackers, Nexus-Earth-Codex & Self-Rewarding Energy Forecaster',
+      subtitle: 'Auto-awakened at launch: 57 subpackages, 19 legacy families, 12 Quackers + 10 Nexus V&V layers, PAVA self-calibrating predictions & 45/45 feeds',
       icon: CheckCircle2,
     },
     trading: {
@@ -434,8 +436,8 @@ export function TabLiveDiagnosticsPanel({
               <div className="col-span-2 mt-1 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
                 <MetricTile
                   label="Legacy Families"
-                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 18} Online`}
-                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 18} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
+                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 19} Online`}
+                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 19} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
                   accent="teal"
                 />
                 <MetricTile
@@ -505,6 +507,45 @@ export function TabLiveDiagnosticsPanel({
                   label="Observatory & Echo"
                   value={`Obs ${fmt(nxSum?.observatory_coherence, 3)}`}
                   sub={`PingPong γ̂ ${fmt(nxSum?.ping_pong_gamma_hat, 3)} · ${nxSum?.hurdle_cleared_target_count ?? 0} Targets`}
+                />
+              </div>
+            )}
+            {epSum && (
+              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
+                <MetricTile
+                  label="Predictions Tracked"
+                  value={fmtInt(epSum.total_graded_predictions_tracked)}
+                  sub={`${epSum.energy_flow_pending ?? 0} Active Multi-Horizon`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="PAVA Brier Calibration"
+                  value={`${fmt(epSum.recalibrated_brier_score, 4)}`}
+                  sub={`Was ${fmt(epSum.raw_brier_score, 4)} (-${fmt(epSum.brier_reduction_pct, 1)}%)`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Calibration ECE"
+                  value={`${fmt(epSum.recalibrated_ece, 4)}`}
+                  sub={`Was ${fmt(epSum.raw_ece, 4)} · T=${fmt(epSum.logit_temperature, 2)}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Self-Reward Score"
+                  value={`${fmtSigned(epSum.cumulative_reward_score, 2)}`}
+                  sub={`Streak ${epSum.win_streak ?? 0} (Best ${epSum.best_win_streak ?? 0})`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Global Energy Flow"
+                  value={`${epSum.dominant_outflow_bucket ?? '—'} → ${epSum.dominant_inflow_bucket ?? '—'}`}
+                  sub={`${epSum.flow_regime ?? '—'} · $${fmt((epSum.global_energy_usd ?? 0) / 1e9, 2)}B`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Energy Map Coverage"
+                  value={`${epSum.buckets_mapped ?? 12} Buckets`}
+                  sub={`${epSum.corridors_mapped ?? 0} Corridors · Coh ${fmt(epSum.prediction_coherence, 3)}`}
                 />
               </div>
             )}

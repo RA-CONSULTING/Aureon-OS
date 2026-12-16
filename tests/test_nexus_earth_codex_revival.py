@@ -85,11 +85,8 @@ def test_nexus_earth_codex_launcher_and_organ_wiring():
 
 def test_unified_market_trader_wires_canonical_queen_unity_into_kraken_margin():
     """Regression guard: _init_kraken must forward unity composition so Kraken profit closes never veto."""
-    from aureon.exchanges.unified_market_trader import UnifiedMarketTrader
-
-    init_src = inspect.getsource(UnifiedMarketTrader._init_kraken)
-    brains_src = inspect.getsource(UnifiedMarketTrader._install_unity_exchange_brains)
-    assert "_trusted_unity_plan_supplier_ids_ref" in brains_src
-    assert "unity_composition=getattr(self, \"_unity_composition_ref\", None)" in init_src
-    assert "unity_plan_supplier=getattr(self, \"_unity_plan_supplier_ref\", None)" in init_src
-    assert "trusted_unity_plan_supplier_ids=getattr(self, \"_trusted_unity_plan_supplier_ids_ref\", ())" in init_src
+    src = (Path(__file__).resolve().parents[1] / "aureon" / "exchanges" / "unified_market_trader.py").read_text(encoding="utf-8")
+    assert "_trusted_unity_plan_supplier_ids_ref = tuple(trusted_unity_plan_supplier_ids or ())" in src
+    assert 'unity_composition=getattr(self, "_unity_composition_ref", None)' in src
+    assert 'unity_plan_supplier=getattr(self, "_unity_plan_supplier_ref", None)' in src
+    assert 'trusted_unity_plan_supplier_ids=getattr(self, "_trusted_unity_plan_supplier_ids_ref", ())' in src

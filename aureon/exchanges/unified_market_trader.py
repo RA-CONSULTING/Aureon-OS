@@ -6549,6 +6549,62 @@ class UnifiedMarketTrader:
             )
         )
 
+        # 20. Global Energy Prediction, Self-Reward & PAVA Probability Recalibration Engine
+        ep_raw = _load_daemon_json("state/aureon_global_energy_prediction_engine.json")
+        ep_ts = ep_raw.get("generated_at") or ep_raw.get("updated_at")
+        ep_age = self._timestamp_age_seconds(ep_ts)
+        ep_sum = ep_raw.get("summary") if isinstance(ep_raw.get("summary"), dict) else {}
+        ep_fresh = bool(
+            ep_raw
+            and ep_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= ep_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+            and bool(ep_sum.get("calibrated"))
+        )
+        if ep_fresh:
+            for e_item in (ep_raw.get("calibrated_consensus_targets") or [])[:6]:
+                if not isinstance(e_item, dict) or not e_item.get("clears_frontier_hurdle"):
+                    continue
+                e_sym = self._world_route_symbol(str(e_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(e_item.get("symbol"))
+                e_side = str(e_item.get("side") or "BUY").upper()
+                e_conf = self._clamp01(float(e_item.get("calibrated_confidence") or 0.0))
+                if not e_sym or e_side not in {"BUY", "SELL"} or e_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=e_sym,
+                    confidence=e_conf,
+                    side=e_side,
+                    reason="global_energy_prediction_pava_calibrated",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(e_sym, 0.0),
+                    change_pct=symbol_to_change.get(e_sym, 0.0),
+                    extra={
+                        "bucket": e_item.get("bucket"),
+                        "credibility_weight": e_item.get("credibility_weight"),
+                        "recalibrated_brier_score": ep_sum.get("recalibrated_brier_score"),
+                        "cumulative_reward_score": ep_sum.get("cumulative_reward_score"),
+                        "flow_regime": ep_sum.get("flow_regime"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(e_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="GlobalEnergyPredictionCalibrationEngine",
+                facet="multi_horizon_global_energy_forecasts_pava_isotonic_bayes_self_reward_cognitive_flow_map",
+                wire_path="central_beat.world_financial_ecosystem.global_energy_prediction_engine",
+                evidence_source="state/aureon_global_energy_prediction_engine.json",
+                present=bool(ep_raw),
+                active_this_cycle=ep_fresh,
+                fresh=ep_fresh,
+                usable_for_decision=ep_fresh,
+                fed_to_decision_logic=ep_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=ep_ts,
+                blocker="" if ep_fresh else "global_energy_prediction_engine_missing_or_stale",
+            )
+        )
+
         usable_count = sum(1 for row in rows if row.get("usable_for_decision"))
         active_count = sum(1 for row in rows if row.get("active_this_cycle"))
         report = {

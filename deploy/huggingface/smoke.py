@@ -33,6 +33,7 @@ PUBLIC_READS = (
     "/api/frontier/repo-unification",
     "/api/frontier/quantum-quackers",
     "/api/frontier/nexus-earth-codex",
+    "/api/frontier/energy-predictions",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",

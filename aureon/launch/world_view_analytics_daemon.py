@@ -857,12 +857,19 @@ def refresh_taxonomy_correlation_and_probability(
     energy_flow.pop("price_memory", None)
 
     history_scores: dict[str, float] = {}
+    calibration_params: dict[str, Any] = {}
     try:
         from aureon.strategies.unified_probability_backtester import load_history_validation_scores
 
         history_scores = load_history_validation_scores()
     except Exception:
         history_scores = {}
+    try:
+        from aureon.autonomous.global_energy_prediction_engine import load_probability_calibration_params
+
+        calibration_params = load_probability_calibration_params(STATE_DIR)
+    except Exception:
+        calibration_params = {}
 
     try:
         from aureon.strategies.category_probability_calibrator import build_calibrated_probability_matrix
@@ -886,6 +893,7 @@ def refresh_taxonomy_correlation_and_probability(
             energy_flow=energy_flow if energy_flow.get("buckets") else None,
             solar_cme_context=solar_cal_ctx,
             narrative_context=narr_guard_ctx,
+            calibration_params=calibration_params if calibration_params else None,
         )
     except Exception as exc:
         prob_matrix = {"error": str(exc), "evaluated_directional_pairs": 0, "actionable_pairs": 0}
@@ -1528,6 +1536,7 @@ def refresh_seer_lyra_and_metacognition(
         },
         "global_energy_flow": global_energy_flow_compact,
         "unified_probability_backtest": unified_backtest_compact,
+        "cognitive_prediction_self_awareness": (_read_json(STATE_DIR / "aureon_global_energy_prediction_engine.json").get("cognitive_self_understanding") or {}),
         "equity_energy_pressure": equity_pressure_summary,
         "global_data_feed_audit": audit_sum,
         "climate_geopolitical_landscape": {
@@ -1788,6 +1797,22 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         {},
     )
 
+    global_energy_predictions: dict[str, Any] = _run_stage_cached(
+        "global_energy_predictions",
+        45.0,
+        lambda: (
+            __import__(
+                "aureon.autonomous.global_energy_prediction_engine",
+                fromlist=["run_global_energy_prediction_cycle"],
+            )
+            .run_global_energy_prediction_cycle(root=REPO_ROOT, boot_mode=False, publish_bus=True)
+            .get("summary")
+            or {}
+        ),
+        stage_timings,
+        {},
+    )
+
     repo_legacy_unification: dict[str, Any] = _run_stage_cached(
         "repo_legacy_unification",
         45.0,
@@ -1884,6 +1909,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "parallel_strategy_unity": parallel_unity_summary,
         "quantum_quackers_mesh": quantum_quackers_mesh,
         "nexus_earth_codex_mesh": nexus_earth_codex_mesh,
+        "global_energy_predictions": global_energy_predictions,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
     }
@@ -1903,11 +1929,13 @@ def main() -> int:
 
     # Pull all Quantum Quackers 12-layer, Nexus-Earth-Codex 10-layer, legacy modules, and dormant state organs online & calibrated on launch
     try:
+        from aureon.autonomous.global_energy_prediction_engine import boot_and_calibrate_energy_predictions
         from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
         from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
         from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
         if args.once:
+            boot_and_calibrate_energy_predictions(root=REPO_ROOT)
             boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
             boot_and_calibrate_nexus_earth_codex(root=REPO_ROOT)
             boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
@@ -1915,6 +1943,19 @@ def main() -> int:
             import threading as _boot_threading
 
             def _launch_legacy_boot() -> None:
+                try:
+                    ep_res = boot_and_calibrate_energy_predictions(root=REPO_ROOT)
+                    es = ep_res.get("summary") or {}
+                    print(
+                        f"[WORLD-VIEW:BOOT] energy-predictions calibrated: "
+                        f"graded={es.get('total_graded_predictions_tracked')} "
+                        f"pending_ef={es.get('energy_flow_pending')} "
+                        f"brier={es.get('raw_brier_score')}->{es.get('recalibrated_brier_score')} "
+                        f"reward={es.get('cumulative_reward_score')}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Launch energy-predictions boot pass skipped: %s", exc)
                 try:
                     qq_res = boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
                     qs = qq_res.get("summary") or {}
@@ -1971,6 +2012,7 @@ def main() -> int:
         rlu = summary.get("repo_legacy_unification") or {}
         qqm = summary.get("quantum_quackers_mesh") or {}
         nxm = summary.get("nexus_earth_codex_mesh") or {}
+        epm = summary.get("global_energy_predictions") or {}
         print(
             f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
             f"macro={summary['macro_news']['macro_risk']} "
@@ -1983,7 +2025,8 @@ def main() -> int:
             f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
             f"quackers={qqm.get('layers_online', 0)}/{qqm.get('layers_total', 12)} "
             f"nexus_codex={nxm.get('layers_online', 0)}/{nxm.get('layers_total', 10)} "
-            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 18)} "
+            f"epred=brier:{epm.get('recalibrated_brier_score', '?')}(rew:{epm.get('cumulative_reward_score', 0)}) "
+            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 19)} "
             f"metacog={summary['cognition']['self_coherence']}",
             flush=True,
         )

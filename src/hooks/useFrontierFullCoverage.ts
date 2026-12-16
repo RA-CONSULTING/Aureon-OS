@@ -818,6 +818,91 @@ export interface FrontierFullCoveragePayload {
       }
     >;
   } | null;
+  global_energy_prediction_engine?: {
+    schema_version?: string;
+    generated_at?: string;
+    elapsed_sec?: number;
+    truth_status?: string;
+    generated_values?: boolean;
+    zero_duplicate_api_calls?: boolean;
+    orders_placed?: number;
+    execution_authority?: string;
+    receipt_sha256?: string;
+    summary?: {
+      active?: boolean;
+      calibrated?: boolean;
+      prediction_coherence?: number;
+      total_graded_predictions_tracked?: number;
+      unified_probability_graded?: number;
+      validated_5w_graded?: number;
+      energy_flow_graded?: number;
+      energy_flow_pending?: number;
+      energy_flow_hit_rate?: number | null;
+      energy_flow_direction_hit_rate?: number | null;
+      raw_brier_score?: number;
+      recalibrated_brier_score?: number;
+      brier_reduction_pct?: number;
+      raw_ece?: number;
+      recalibrated_ece?: number;
+      ece_reduction_pct?: number;
+      recalibrated_brier_skill_score?: number;
+      logit_temperature?: number;
+      logit_bias?: number;
+      cumulative_reward_score?: number;
+      cycle_reward_delta?: number;
+      win_streak?: number;
+      best_win_streak?: number;
+      total_reward_events?: number;
+      total_calibration_corrections?: number;
+      buckets_mapped?: number;
+      corridors_mapped?: number;
+      global_energy_usd?: number;
+      global_pressure?: number;
+      flow_regime?: string;
+      dominant_inflow_bucket?: string;
+      dominant_outflow_bucket?: string;
+    };
+    energy_flow_map?: {
+      total_energy_usd?: number;
+      global_pressure?: number;
+      flow_regime?: string;
+      nodes?: Array<{
+        bucket: string;
+        instruments: number;
+        energy_usd: number;
+        energy_share_pct: number;
+        pressure: number;
+        flow_state: string;
+        predicted_direction_15m: string;
+        calibrated_prob_15m: number;
+        empirical_hit_rate: number;
+        empirical_direction_hit_rate: number;
+        credibility_weight: number;
+        cumulative_reward: number;
+      }>;
+      corridors?: Array<{
+        corridor: string;
+        from_bucket: string;
+        to_bucket: string;
+        pressure_gradient: number;
+        predicted_persistence_prob: number;
+        graded_count: number;
+        corridor_hit_rate: number | null;
+        corridor_reward: number;
+      }>;
+    };
+    cognitive_self_understanding?: {
+      what_i_am_predicting?: string;
+      where_global_energy_is_flowing?: string;
+      where_i_was_right_and_rewarded?: string;
+      where_i_was_wrong_and_recalibrated?: string;
+      calibration_improvement?: string;
+      top_accurate_buckets?: string[];
+      recalibrated_overconfident_buckets?: string[];
+      recent_cognitive_lessons?: string[];
+      metacognitive_narrative?: string;
+    };
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {

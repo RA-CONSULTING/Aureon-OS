@@ -145,9 +145,9 @@ def test_whole_repo_legacy_unification_awakens_all_16_families_and_feeds_underwr
 
     summary = res["summary"]
     assert summary["aureon_subpackages_unified"] >= 55
-    assert summary["legacy_families_online"] == 18
-    assert summary["legacy_families_total"] == 18
-    assert summary["legacy_families_calibrated"] == 18
+    assert summary["legacy_families_online"] == 19
+    assert summary["legacy_families_total"] == 19
+    assert summary["legacy_families_calibrated"] == 19
     assert summary["dormant_organs_revived"] == 9
     assert summary["dormant_organs_total"] == 9
     assert summary["scripts_cataloged"] >= 200
@@ -158,17 +158,18 @@ def test_whole_repo_legacy_unification_awakens_all_16_families_and_feeds_underwr
     state_file = REPO_ROOT / "state" / "aureon_repo_legacy_unification.json"
     assert state_file.is_file()
     persisted = json.loads(state_file.read_text(encoding="utf-8"))
-    assert persisted["summary"]["legacy_families_online"] == 18
+    assert persisted["summary"]["legacy_families_online"] == 19
 
     # Verify runtime cycle stays fast & consistent and feeds FullCycleNowLeapfrogUnderwriter
     cycle_res = run_repo_legacy_unification(root=REPO_ROOT, boot_mode=False, publish_bus=False)
-    assert cycle_res["summary"]["legacy_families_online"] == 18
+    assert cycle_res["summary"]["legacy_families_online"] == 19
 
     uw = run_full_cycle_underwriter(state_dir=REPO_ROOT / "state", publish_bus=False)
-    assert uw["summary"]["repo_legacy_families_online"] == 18
-    assert uw["summary"]["repo_legacy_families_total"] == 18
+    assert uw["summary"]["repo_legacy_families_online"] == 19
+    assert uw["summary"]["repo_legacy_families_total"] == 19
     assert uw["summary"]["repo_connectome_coverage_pct"] >= 80.0
     assert uw["summary"]["quantum_quackers_layers_online"] == 12
     assert uw["summary"]["quantum_quackers_layers_total"] == 12
     assert uw["summary"]["nexus_codex_layers_online"] == 10
     assert uw["summary"]["nexus_codex_layers_total"] == 10
+    assert uw["summary"]["energy_predictions_graded"] >= 100

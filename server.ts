@@ -881,6 +881,7 @@ async function createApp() {
       repoUnificationState,
       quantumQuackersState,
       nexusEarthCodexState,
+      energyPredictionState,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
@@ -900,6 +901,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_repo_legacy_unification.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_quantum_quackers_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_nexus_earth_codex_mesh.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json')),
     ]);
     if (globalEnergyFlowState) delete globalEnergyFlowState.price_memory;
 
@@ -1013,6 +1015,7 @@ async function createApp() {
       repo_legacy_unification_summary: repoUnificationState?.summary ?? null,
       quantum_quackers_summary: quantumQuackersState?.summary ?? null,
       nexus_earth_codex_summary: nexusEarthCodexState?.summary ?? null,
+      global_energy_predictions_summary: energyPredictionState?.summary ?? null,
     });
   });
 
@@ -1052,6 +1055,7 @@ async function createApp() {
       repoLegacyUnification,
       quantumQuackersMesh,
       nexusEarthCodexMesh,
+      globalEnergyPredictions,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
@@ -1072,6 +1076,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_repo_legacy_unification.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_quantum_quackers_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_nexus_earth_codex_mesh.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json')),
     ]);
 
     if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
@@ -1112,7 +1117,28 @@ async function createApp() {
       repo_legacy_unification: repoLegacyUnification,
       quantum_quackers_mesh: quantumQuackersMesh,
       nexus_earth_codex_mesh: nexusEarthCodexMesh,
+      global_energy_prediction_engine: globalEnergyPredictions,
     });
+  });
+
+  app.get('/api/frontier/energy-predictions', async (_req: Request, res: Response) => {
+    try {
+      const filePath = path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json');
+      if (!fsSync.existsSync(filePath)) {
+        res.json({ ok: false, available: false, global_energy_prediction_engine: null });
+        return;
+      }
+      const raw = await fs.readFile(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      res.json({
+        ok: true,
+        available: true,
+        timestamp_utc: new Date().toISOString(),
+        global_energy_prediction_engine: parsed,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_read_global_energy_prediction_engine' });
+    }
   });
 
   app.get('/api/frontier/nexus-earth-codex', async (_req: Request, res: Response) => {

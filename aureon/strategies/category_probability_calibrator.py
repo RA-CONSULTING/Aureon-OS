@@ -60,6 +60,7 @@ def calibrate_candidate_probability(
     energy_flow_context: Mapping[str, Any] | None = None,
     solar_cme_context: Mapping[str, Any] | None = None,
     narrative_context: Mapping[str, Any] | None = None,
+    calibration_params: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Calibrate directional probability against category volatility, pricing hurdles, and correlation."""
     tax = dict(taxonomy) if isinstance(taxonomy, Mapping) else classify_instrument(symbol, venue=venue)
@@ -223,14 +224,43 @@ def calibrate_candidate_probability(
 
     # Net-profit probability discounts calibrated_prob when expected move barely clears costs
     clearance_sigmoid = 1.0 / (1.0 + math.exp(-2.2 * (cost_efficiency_ratio - 1.0)))
-    net_profit_prob = _clamp(calibrated_prob * (0.45 + 0.55 * clearance_sigmoid), 0.01, 0.95)
+    raw_net_profit_prob = _clamp(calibrated_prob * (0.45 + 0.55 * clearance_sigmoid), 0.01, 0.95)
 
-    # Sizing multiplier combines category weight with calibrated edge
+    # 10. Closed-loop empirical PAVA isotonic + temperature + Bayesian recalibration
+    bkey_for_cal = taxonomy_bucket(tax)
+    empirical_applied = False
+    bucket_cred_wt = 1.0
+    net_profit_prob = raw_net_profit_prob
+    if isinstance(calibration_params, Mapping) and int(_finite(calibration_params.get("total_graded_samples"), 0)) >= 15:
+        try:
+            from aureon.autonomous.global_energy_prediction_engine import apply_empirical_probability_calibration
+
+            net_profit_prob = apply_empirical_probability_calibration(
+                raw_net_profit_prob,
+                calibration_params,
+                bucket=bkey_for_cal,
+                venue=str(venue).lower(),
+            )
+            b_wts = calibration_params.get("bucket_credibility_weights")
+            if isinstance(b_wts, Mapping) and bkey_for_cal in b_wts:
+                bucket_cred_wt = _clamp(_finite(b_wts.get(bkey_for_cal), 1.0), 0.35, 1.50)
+            empirical_applied = True
+        except Exception:
+            net_profit_prob = raw_net_profit_prob
+
+    # Sizing multiplier combines category weight with calibrated edge and empirical credibility
     cat_weight = _finite(tax.get("category_sizing_weight"), 0.85)
     edge_scale = 0.65 + (net_profit_prob * 0.65)
-    sizing_mult = _clamp(cat_weight * edge_scale, 0.40, 1.25)
+    sizing_mult = _clamp(cat_weight * edge_scale * (0.75 + 0.25 * bucket_cred_wt), 0.40, 1.25)
 
-    actionable = bool(net_profit_prob >= 0.42 and cost_efficiency_ratio >= 0.75)
+    if empirical_applied:
+        global_rate = max(0.08, _finite(calibration_params.get("global_realized_rate"), 0.20))
+        actionable = bool(
+            (net_profit_prob >= max(0.18, global_rate * 0.95) and cost_efficiency_ratio >= 1.0)
+            or (net_profit_prob >= 0.42 and cost_efficiency_ratio >= 0.75)
+        )
+    else:
+        actionable = bool(net_profit_prob >= 0.42 and cost_efficiency_ratio >= 0.75)
 
     return {
         "schema_version": 1,
@@ -246,7 +276,10 @@ def calibrate_candidate_probability(
         "reason": "calibrated_cost_clearing" if actionable else "below_calibrated_cost_hurdle",
         "raw_probability": round(raw_prob, 6),
         "calibrated_probability": round(calibrated_prob, 6),
+        "uncalibrated_net_profit_probability": round(raw_net_profit_prob, 6),
         "net_profit_probability": round(net_profit_prob, 6),
+        "empirical_recalibration_applied": empirical_applied,
+        "bucket_credibility_weight": round(bucket_cred_wt, 4),
         "expected_move_pct": round(expected_move_pct, 6),
         "break_even_move_pct": round(break_even_pct, 6),
         "net_edge_pct": round(net_edge_pct, 6),
@@ -276,6 +309,7 @@ def build_calibrated_probability_matrix(
     energy_flow: Mapping[str, Any] | None = None,
     solar_cme_context: Mapping[str, Any] | None = None,
     narrative_context: Mapping[str, Any] | None = None,
+    calibration_params: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a zero-HTTP calibrated probability matrix across all unified instruments."""
     corr_snap = correlation_snapshot if isinstance(correlation_snapshot, Mapping) else {}
@@ -372,6 +406,7 @@ def build_calibrated_probability_matrix(
             energy_flow_context=ef_ctx,
             solar_cme_context=solar_cme_context,
             narrative_context=narrative_context,
+            calibration_params=calibration_params,
         )
         b_stat = by_category.setdefault(
             bucket,

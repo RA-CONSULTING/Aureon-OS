@@ -183,6 +183,7 @@ def _build_summary(
     per_venue = {v: _aggregate_group(recs) for v, recs in sorted(by_venue.items())}
 
     calibration_curve: list[dict[str, Any]] = []
+    ece_acc = 0.0
     for idx in range(10):
         recs = bins[idx]
         if not recs:
@@ -191,6 +192,8 @@ def _build_summary(
         hi = (idx + 1) / 10.0
         pred_avg = sum(_finite(r.get("p_net"), 0.5) for r in recs) / len(recs)
         real_rate = sum(1.0 for r in recs if bool(r.get("hit"))) / len(recs)
+        if total_graded > 0:
+            ece_acc += (len(recs) / total_graded) * abs(pred_avg - real_rate)
         calibration_curve.append(
             {
                 "p_bin": f"{lo:.1f}-{hi:.1f}",
@@ -199,6 +202,9 @@ def _build_summary(
                 "realized_rate": round(real_rate, 4),
             }
         )
+    clim_brier = hit_rate * (1.0 - hit_rate) if total_graded > 0 else 0.25
+    brier_skill_score = round(1.0 - (brier_score / clim_brier), 4) if clim_brier > 1e-6 else 0.0
+    ece_score = round(ece_acc, 4)
 
     eff_horizon = int(horizon_sec)
     if pending:
@@ -221,6 +227,8 @@ def _build_summary(
         "hit_rate": hit_rate,
         "direction_hit_rate": direction_hit_rate,
         "brier_score": brier_score,
+        "ece": ece_score,
+        "brier_skill_score": brier_skill_score,
         "mean_move_pct": mean_move_pct,
         "per_bucket": per_bucket,
         "per_venue": per_venue,

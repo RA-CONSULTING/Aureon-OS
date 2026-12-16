@@ -166,6 +166,8 @@ export function DataEncyclopediaDiagnosticsView({
   const qqSum = qqm?.summary;
   const nxm = coverage?.nexus_earth_codex_mesh;
   const nxSum = nxm?.summary;
+  const epm = coverage?.global_energy_prediction_engine;
+  const epSum = epm?.summary;
 
   const packets = enc?.packets ?? [];
   const domains = useMemo(() => {
@@ -1156,6 +1158,149 @@ export function DataEncyclopediaDiagnosticsView({
                     <div className="mt-0.5 truncate text-[#8ea6b5]">
                       {g.observed} · {g.doc_ref}
                     </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Closed-Loop Global Energy Prediction, Self-Reward, PAVA Calibration & Cognitive Energy Flow Map */}
+      {epm && epSum && (
+        <section className="rounded-xl border border-[#244a5e] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#edf4f7]">
+                Global Energy Prediction, Self-Reward, Probability Recalibration &amp; Cognitive Flow Map
+              </h3>
+              <p className="mt-0.5 text-xs text-[#8ea6b5]">
+                Closed-loop multi-horizon forecaster (5m/15m/1h/4h) across all 12 global energy buckets · Proper Brier-Skill self-reward + Queen/Elephant wisdom + PAVA isotonic &amp; Bayesian probability recalibration
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="rounded-full border border-[#4fd1b5]/40 bg-[#4fd1b5]/10 px-2.5 py-0.5 font-semibold text-[#4fd1b5]">
+                {(epSum.total_graded_predictions_tracked ?? 0).toLocaleString()} GRADED · {epSum.energy_flow_pending ?? 0} ACTIVE
+              </span>
+              <span className="rounded-full border border-[#e5be67]/40 bg-[#e5be67]/10 px-2.5 py-0.5 font-semibold text-[#e5be67]">
+                BRIER {fmt(epSum.raw_brier_score, 4)} → {fmt(epSum.recalibrated_brier_score, 4)} (-{fmt(epSum.brier_reduction_pct, 1)}%)
+              </span>
+              <span className="rounded-full border border-[#254962] bg-[#07131d] px-2.5 py-0.5 text-[#cfe0e8]">
+                REWARD {fmtSigned(epSum.cumulative_reward_score, 2)} · ECE {fmt(epSum.recalibrated_ece, 4)}
+              </span>
+            </div>
+          </div>
+
+          {epm.cognitive_self_understanding?.metacognitive_narrative && (
+            <div className="mt-3 rounded-lg border border-[#1a374b] bg-[#07131d] px-4 py-3 text-xs leading-relaxed text-[#cfe0e8]">
+              <div className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Organism Cognitive Self-Understanding (Live Reflection)
+              </div>
+              {epm.cognitive_self_understanding.metacognitive_narrative}
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <KpiBox
+              icon={ShieldCheck}
+              label="PAVA Brier Recalibration"
+              value={`${fmt(epSum.recalibrated_brier_score, 4)}`}
+              sub={`Raw ${fmt(epSum.raw_brier_score, 4)} · Cut -${fmt(epSum.brier_reduction_pct, 1)}%`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={Activity}
+              label="Calibration Error (ECE)"
+              value={`${fmt(epSum.recalibrated_ece, 4)}`}
+              sub={`Raw ${fmt(epSum.raw_ece, 4)} · Temp T=${fmt(epSum.logit_temperature, 2)}`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={Brain}
+              label="Self-Reward & Streaks"
+              value={`${fmtSigned(epSum.cumulative_reward_score, 2)}`}
+              sub={`Hits ${epSum.total_reward_events ?? 0} · Recal ${epSum.total_calibration_corrections ?? 0} · Best ${epSum.best_win_streak ?? 0}`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={Waves}
+              label="Global Energy Flow"
+              value={`$${fmt((epSum.global_energy_usd ?? 0) / 1e9, 2)}B`}
+              sub={`${epSum.flow_regime ?? '—'} · Pressure ${fmtSigned(epSum.global_pressure, 3)}`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={Layers}
+              label="Active Rotation Corridor"
+              value={`${epSum.dominant_outflow_bucket ?? '—'} → ${epSum.dominant_inflow_bucket ?? '—'}`}
+              sub={`${epSum.buckets_mapped ?? 12} Buckets · ${epSum.corridors_mapped ?? 0} Corridors`}
+              tone="teal"
+            />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-7">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                12-Bucket Global Energy Map (Predicted 15m Flow · Empirical Accuracy · Credibility Weight)
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {(epm.energy_flow_map?.nodes ?? []).slice(0, 12).map((n) => (
+                  <div
+                    key={n.bucket}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-[#edf4f7]">
+                        {n.bucket.replace(/_/g, ' ')}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                          n.predicted_direction_15m === 'INFLOW'
+                            ? 'bg-emerald-500/15 text-[#4fd1b5]'
+                            : 'bg-amber-500/15 text-amber-300'
+                        }`}
+                      >
+                        {n.predicted_direction_15m} {(n.calibrated_prob_15m * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between text-[#8ea6b5]">
+                      <span>${(n.energy_usd / 1e6).toFixed(1)}M · P={fmtSigned(n.pressure, 2)}</span>
+                      <span>Dir {(n.empirical_direction_hit_rate * 100).toFixed(0)}% · Wt {n.credibility_weight.toFixed(2)}x</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 lg:col-span-5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Directed Capital Rotation Corridors &amp; Cognitive Lessons
+              </div>
+              <div className="space-y-1.5">
+                {(epm.energy_flow_map?.corridors ?? []).map((c) => (
+                  <div
+                    key={c.corridor}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#edf4f7]">
+                        {c.from_bucket} → {c.to_bucket}
+                      </span>
+                      <span className="text-[#4fd1b5]">
+                        ΔP {fmtSigned(c.pressure_gradient, 3)} · {(c.predicted_persistence_prob * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[#8ea6b5]">
+                      Graded: {c.graded_count} {c.corridor_hit_rate != null ? `· Hit ${(c.corridor_hit_rate * 100).toFixed(0)}%` : '· Warming'} · Reward {fmtSigned(c.corridor_reward, 2)}
+                    </div>
+                  </div>
+                ))}
+                {(epm.cognitive_self_understanding?.recent_cognitive_lessons ?? []).slice(0, 3).map((lesson, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-[#162d3e] bg-[#091824] px-3 py-1.5 text-[10px] text-[#9eb5c4]"
+                  >
+                    {lesson}
                   </div>
                 ))}
               </div>

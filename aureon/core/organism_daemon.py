@@ -236,11 +236,24 @@ def boot() -> dict[str, Any]:
         try:
             import threading
 
+            from aureon.autonomous.global_energy_prediction_engine import boot_and_calibrate_energy_predictions
             from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
             from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
             from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
             def _legacy_unification_boot() -> None:
+                try:
+                    ep_res = boot_and_calibrate_energy_predictions()
+                    es = ep_res.get("summary") or {}
+                    logger.info(
+                        "🧭 global energy prediction & reward loop awake — graded=%s brier=%s->%s reward=%s",
+                        es.get("total_graded_predictions_tracked"),
+                        es.get("raw_brier_score"),
+                        es.get("recalibrated_brier_score"),
+                        es.get("cumulative_reward_score"),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("energy predictions boot skipped: %s", exc)
                 try:
                     qq_res = boot_and_calibrate_quantum_quackers()
                     qs = qq_res.get("summary") or {}

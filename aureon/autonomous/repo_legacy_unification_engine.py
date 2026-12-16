@@ -1788,6 +1788,41 @@ def _run_16_calibrated_legacy_families(
     except Exception as exc:
         families["nexus_earth_codex_vv_revival"] = {"active": False, "calibrated": False, "error": str(exc)}
 
+    # 19. Global Energy Prediction, Self-Reward & PAVA Probability Recalibration Loop
+    try:
+        ep_path = sdir / "aureon_global_energy_prediction_engine.json"
+        ep_data = _read_json(ep_path)
+        ep_age = (time.time() - ep_path.stat().st_mtime) if ep_path.is_file() else 999999.0
+        if not ep_data or ep_age > 60.0 or not (ep_data.get("summary") or {}).get("calibrated"):
+            from aureon.autonomous.global_energy_prediction_engine import run_global_energy_prediction_cycle
+
+            ep_data = run_global_energy_prediction_cycle(root=root, boot_mode=False, publish_bus=False, wire_queen_systems=False)
+        ep_sum = ep_data.get("summary") if isinstance(ep_data.get("summary"), Mapping) else {}
+        for et in (ep_data.get("calibrated_consensus_targets") or [])[:4]:
+            if isinstance(et, Mapping) and et.get("symbol") and et.get("clears_frontier_hurdle"):
+                _register_calibrated_vote(
+                    family_id="global_energy_prediction_reward",
+                    venue=str(et.get("venue") or "kraken"),
+                    symbol=str(et.get("symbol") or ""),
+                    side=str(et.get("side") or "BUY"),
+                    raw_confidence=_clamp(_finite(et.get("calibrated_confidence"), 0.65), 0.45, 0.92),
+                    expected_move_pct=max(0.80, _finite(et.get("expected_net_edge_pct"), 0.5) + 0.5),
+                    age_sec=median_age_sec or 10.0,
+                )
+        families["global_energy_prediction_reward_calibration"] = {
+            "active": bool(ep_sum.get("active", True)),
+            "calibrated": bool(ep_sum.get("calibrated", True)),
+            "graded_predictions_tracked": ep_sum.get("total_graded_predictions_tracked"),
+            "energy_flow_pending": ep_sum.get("energy_flow_pending"),
+            "recalibrated_brier_score": ep_sum.get("recalibrated_brier_score"),
+            "brier_reduction_pct": ep_sum.get("brier_reduction_pct"),
+            "recalibrated_ece": ep_sum.get("recalibrated_ece"),
+            "cumulative_reward_score": ep_sum.get("cumulative_reward_score"),
+            "flow_regime": ep_sum.get("flow_regime"),
+        }
+    except Exception as exc:
+        families["global_energy_prediction_reward_calibration"] = {"active": False, "calibrated": False, "error": str(exc)}
+
     # Synthesize multi-family calibrated consensus targets
     consensus_targets: list[dict[str, Any]] = []
     for (ven, sym), bucket in votes.items():

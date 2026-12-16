@@ -1141,6 +1141,8 @@ def resolve_only(text: str, names: list[str]) -> tuple[list[str], list[str]]:
         "nexus_codex": "organ/nexus_earth_codex_mesh",
         "earth_codex": "organ/nexus_earth_codex_mesh",
         "vv_audit": "organ/nexus_earth_codex_mesh",
+        "energy_predictions": "organ/global_energy_prediction_engine",
+        "self_reward": "organ/global_energy_prediction_engine",
     }
     wanted: list[str] = []
     unknown: list[str] = []

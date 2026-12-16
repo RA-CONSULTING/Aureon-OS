@@ -883,6 +883,7 @@ def run_full_cycle_underwriter(
     repo_unification = _read_json(sdir / "aureon_repo_legacy_unification.json")
     quackers_mesh = _read_json(sdir / "aureon_quantum_quackers_mesh.json")
     nexus_codex_mesh = _read_json(sdir / "aureon_nexus_earth_codex_mesh.json")
+    energy_pred_mesh = _read_json(sdir / "aureon_global_energy_prediction_engine.json")
     encyclopedia = _read_json(sdir / "aureon_data_packet_encyclopedia.json")
     observer_matrix = _read_json(sdir / "aureon_observer_collapse_matrix.json")
     solar_cal = _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
@@ -902,11 +903,15 @@ def run_full_cycle_underwriter(
     repo_uni_sum = repo_unification.get("summary") if isinstance(repo_unification.get("summary"), Mapping) else {}
     qq_sum = quackers_mesh.get("summary") if isinstance(quackers_mesh.get("summary"), Mapping) else {}
     nx_sum = nexus_codex_mesh.get("summary") if isinstance(nexus_codex_mesh.get("summary"), Mapping) else {}
+    ep_sum = energy_pred_mesh.get("summary") if isinstance(energy_pred_mesh.get("summary"), Mapping) else {}
     uni_coh = _finite(repo_uni_sum.get("unification_coherence"), 0.0)
     qq_coh = _finite(qq_sum.get("quackers_coherence"), 0.0)
     nx_coh = _finite(nx_sum.get("nexus_codex_coherence"), 0.0)
+    ep_coh = _finite(ep_sum.get("prediction_coherence"), 0.0)
     tandem_coherence_raw = _finite(legacy_tandem.get("tandem_coherence"), 0.80)
-    if uni_coh > 0 and qq_coh > 0 and nx_coh > 0:
+    if uni_coh > 0 and qq_coh > 0 and nx_coh > 0 and ep_coh > 0:
+        tandem_coherence = round(0.35 * tandem_coherence_raw + 0.25 * uni_coh + 0.15 * qq_coh + 0.13 * nx_coh + 0.12 * ep_coh, 4)
+    elif uni_coh > 0 and qq_coh > 0 and nx_coh > 0:
         tandem_coherence = round(0.45 * tandem_coherence_raw + 0.25 * uni_coh + 0.15 * qq_coh + 0.15 * nx_coh, 4)
     elif uni_coh > 0 and qq_coh > 0:
         tandem_coherence = round(0.50 * tandem_coherence_raw + 0.30 * uni_coh + 0.20 * qq_coh, 4)
@@ -1097,6 +1102,28 @@ def run_full_cycle_underwriter(
             _venue_notional(n_v, n_mt),
             "nexus_earth_codex_mesh",
         )
+    for e_cand in (energy_pred_mesh.get("calibrated_consensus_targets") or [])[:6]:
+        if not isinstance(e_cand, Mapping) or not e_cand.get("symbol") or not e_cand.get("clears_frontier_hurdle"):
+            continue
+        e_v = str(e_cand.get("venue") or "kraken").lower()
+        e_side = str(e_cand.get("side") or "BUY").upper()
+        if e_v == "capital":
+            e_mt = "cfd"
+        elif e_v == "kraken" and e_side == "SELL":
+            e_mt = "margin"
+        elif e_v in {"binance", "alpaca"} and e_side == "SELL":
+            continue
+        else:
+            e_mt = "spot"
+        e_net_edge = _finite(e_cand.get("expected_net_edge_pct"), 0.4)
+        e_move = _clamp(e_net_edge + 0.55, 0.45, 3.0)
+        _add_seed(
+            e_v, e_mt, str(e_cand["symbol"]).upper(), e_side,
+            _finite(e_cand.get("calibrated_confidence"), 0.65),
+            e_move, None, 10.0, 9.0,
+            _venue_notional(e_v, e_mt),
+            "global_energy_prediction_engine",
+        )
 
     # 3. From 5-Wave Observer Collapse actionable waves
     for col in (observer_matrix.get("collapses") or []) if isinstance(observer_matrix, Mapping) else []:
@@ -1280,7 +1307,7 @@ def run_full_cycle_underwriter(
             "enigma_recovery_swap_enabled": recovery_enabled,
             "completed_swaps_recorded": len(swap_history.get("swaps") or []) if isinstance(swap_history, Mapping) else 0,
             "repo_legacy_families_online": int(repo_uni_sum.get("legacy_families_online", 0) or 0),
-            "repo_legacy_families_total": int(repo_uni_sum.get("legacy_families_total", 18) or 18),
+            "repo_legacy_families_total": int(repo_uni_sum.get("legacy_families_total", 19) or 19),
             "repo_connectome_coverage_pct": _finite(repo_uni_sum.get("connectome_coverage_pct"), 0.0),
             "repo_unification_coherence": round(uni_coh, 4) if uni_coh > 0 else None,
             "quantum_quackers_layers_online": int(qq_sum.get("layers_online", 0) or 0),
@@ -1293,6 +1320,9 @@ def run_full_cycle_underwriter(
             "nexus_codex_coherence": round(nx_coh, 4) if nx_coh > 0 else None,
             "vv_acceptance_pass_ratio": nx_sum.get("vv_acceptance_pass_ratio"),
             "vv_verdict": nx_sum.get("vv_verdict"),
+            "energy_predictions_graded": int(ep_sum.get("total_graded_predictions_tracked", 0) or 0),
+            "energy_predictions_recalibrated_brier": ep_sum.get("recalibrated_brier_score"),
+            "energy_predictions_reward_score": ep_sum.get("cumulative_reward_score"),
             "top_route": (
                 {
                     "venue": top_underwritten["venue"],
