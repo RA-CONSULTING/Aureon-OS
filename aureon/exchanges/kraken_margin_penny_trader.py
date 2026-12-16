@@ -8007,9 +8007,28 @@ class KrakenMarginArmyTrader:
                 if not matching_positions:
                     raise RuntimeError(f"Kraken no longer reports live position for {trade.pair}")
                 if len(matching_positions) > 1:
-                    raise RuntimeError(f"Kraken reports multiple live positions for {trade.pair}; local state is ambiguous")
-
-                p = matching_positions[0]
+                    # First try exact order_id / pos_id match if recorded on trade
+                    trade_oid = str(getattr(trade, "order_id", "") or "").strip()
+                    trade_pid = str(getattr(trade, "pos_id", "") or getattr(trade, "position_id", "") or "").strip()
+                    exact = [
+                        mp for mp in matching_positions
+                        if (trade_oid and str(mp.get("ordertxid") or "") == trade_oid)
+                        or (trade_pid and str(mp.get("id") or mp.get("pos_id") or "") == trade_pid)
+                    ]
+                    if len(exact) == 1:
+                        p = exact[0]
+                    else:
+                        leg_sides = {str(mp.get("type") or mp.get("side") or "").lower() for mp in matching_positions if mp.get("type") or mp.get("side")}
+                        if len(leg_sides) > 1:
+                            raise RuntimeError(f"Kraken reports opposing hedged positions for {trade.pair}; local state is ambiguous")
+                        # Same-direction multi-leg margin position on Kraken: aggregate real unrealized PnL & fees across legs
+                        p = dict(matching_positions[0])
+                        p["net"] = sum(float(mp.get("net", mp.get("unrealized_pnl", 0.0)) or 0.0) for mp in matching_positions)
+                        p["unrealized_pnl"] = p["net"]
+                        p["fee"] = sum(float(mp.get("fee", 0.0) or 0.0) for mp in matching_positions)
+                        p["legs_aggregated"] = len(matching_positions)
+                else:
+                    p = matching_positions[0]
                 kraken_pnl = p.get("net", p.get("unrealized_pnl", 0))
                 kraken_fee = p.get("fee", 0)
                 logger.info(

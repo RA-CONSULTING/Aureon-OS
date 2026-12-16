@@ -888,8 +888,9 @@ class CapitalClient:
         markets: List[Dict[str, Any]] = []
         queue: List[Optional[str]] = [None]
         visited: set = set()
+        enqueued: set = {None}
         bfs_started = time.time()
-        max_bfs_sec = 30.0  # Hard cap on catalogue traversal time
+        max_bfs_sec = 75.0  # Allow full ~5,000-market Capital.com navigation tree traversal
         walk_complete = True  # any error, 429 or timeout makes the result partial
 
         while queue and (time.time() - bfs_started) < max_bfs_sec:
@@ -916,9 +917,9 @@ class CapitalClient:
                     nid = node.get('id') or node.get('nodeId') or node.get('identifier') or node.get('name')
                     if not nid:
                         continue
-                    if nid in visited:
+                    if nid in visited or nid in enqueued:
                         continue
-                    visited.add(nid)
+                    enqueued.add(nid)
                     queue.append(nid)
             except Exception as e:
                 logger.error(f"Capital.com navigation error at node {node_id}: {e}")
@@ -927,15 +928,31 @@ class CapitalClient:
         if queue:
             walk_complete = False  # stopped by the time cap
 
-        if not walk_complete or not markets:
-            # Only a fully completed, non-empty walk is cached or saved; a
-            # partial or empty one never replaces a good cache or the disk file.
+        # Deduplicate discovered markets by epic while preserving order
+        if markets:
+            deduped: List[Dict[str, Any]] = []
+            seen_epics: set = set()
+            for m in markets:
+                ep = m.get("epic") if isinstance(m, dict) else None
+                if ep and ep in seen_epics:
+                    continue
+                if ep:
+                    seen_epics.add(ep)
+                deduped.append(m)
+            markets = deduped
+
+        existing_best = self.market_cache or stale_disk_markets or []
+        substantial_partial = len(markets) >= 500 and len(markets) >= len(existing_best)
+
+        if (not walk_complete and not substantial_partial) or not markets:
+            # Only a completed walk (or a substantial >=500-market catalogue larger than any prior cache)
+            # is cached or saved; an empty/tiny partial one never replaces a good cache.
             logger.warning(
                 "Capital.com market catalogue walk incomplete or empty (%d markets); not caching",
                 len(markets),
             )
             self._market_walk_retry_at = time.time() + 300.0
-            fallback = self.market_cache or stale_disk_markets or markets
+            fallback = existing_best or markets
             if fallback and not self.market_index:
                 self._update_market_index(fallback)
             return fallback

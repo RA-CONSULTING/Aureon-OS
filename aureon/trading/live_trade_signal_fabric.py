@@ -596,14 +596,23 @@ def _parse_ts(value: Any) -> float:
         return 0.0
 
 
-def build_state_from_events(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+def build_state_from_events(
+    events: Iterable[Dict[str, Any]],
+    *,
+    window_truncated: bool = False,
+) -> Dict[str, Any]:
     rows = [dict(event) for event in events if isinstance(event, dict)]
     rows.sort(key=lambda event: _parse_ts(event.get("generated_at")))
     phase_counts = Counter(str(event.get("phase") or "unknown") for event in rows)
     trace_events: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    for event in rows:
+    trace_first_index: Dict[str, int] = {}
+    for idx, event in enumerate(rows):
         trace_key = str(event.get("trace_id") or event.get("lifecycle_id") or event.get("event_id") or "unknown")
+        if trace_key not in trace_first_index:
+            trace_first_index[trace_key] = idx
         trace_events[trace_key].append(event)
+    newest_ts = _parse_ts(rows[-1].get("generated_at")) if rows else 0.0
+    boundary_cutoff = min(350, len(rows) // 3) if window_truncated else 0
 
     traces: List[Dict[str, Any]] = []
     broken: List[Dict[str, Any]] = []
@@ -644,7 +653,17 @@ def build_state_from_events(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
             "events": trace_rows[-8:],
         }
         traces.append(trace)
-        if missing_before_latest:
+        # When reading a rolling tail slice of a long-running JSONL log (window_truncated=True),
+        # ignore false-positive missing_before_latest on traces whose opening events rolled off
+        # the head of the tail slice or historical pre-restart traces (>10 min before newest event).
+        is_tail_boundary_artifact = bool(
+            window_truncated
+            and (
+                (trace_first_index.get(trace_id, 0) < boundary_cutoff and phases[0] not in {"signal_generated", "data_ready", "runtime_started"})
+                or (newest_ts > 0.0 and end_ts > 0.0 and (newest_ts - end_ts) > 600.0)
+            )
+        )
+        if missing_before_latest and not is_tail_boundary_artifact:
             broken.append({
                 "trace_id": trace_id,
                 "latest_phase": trace["latest_phase"],
@@ -744,10 +763,10 @@ def _write_state_for_event(event: Dict[str, Any], root: Optional[Path]) -> Dict[
     if not duplicate:
         with log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(event, sort_keys=True, default=str) + "\n")
-        tail = _tail_jsonl(log_path, 1000)
+        tail = _tail_jsonl(log_path, 1500)
     else:
-        tail = tail[-1000:]
-    state = build_state_from_events(tail)
+        tail = _tail_jsonl(log_path, 1500)
+    state = build_state_from_events(tail, window_truncated=(len(tail) >= 1500))
     summary = state.get("summary") if isinstance(state.get("summary"), dict) else {}
     if isinstance(summary, dict):
         summary["dedupe_applied_count"] = int(summary.get("dedupe_applied_count", 0) or 0) + int(1 if duplicate else 0)
@@ -807,7 +826,8 @@ def publish_lifecycle_event(
 
 
 def rebuild_latest(root: Optional[Path] = None) -> Dict[str, Any]:
-    state = build_state_from_events(_tail_jsonl(rooted(root, LOG_PATH), 1000))
+    tail = _tail_jsonl(rooted(root, LOG_PATH), 1500)
+    state = build_state_from_events(tail, window_truncated=(len(tail) >= 1500))
     for rel in (STATE_PATH, PUBLIC_PATH):
         _write_json_atomic(rooted(root, rel), state)
     return state

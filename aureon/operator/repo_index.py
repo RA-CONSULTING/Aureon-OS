@@ -53,6 +53,11 @@ _EXCLUDE = (
     # material — indexing them pollutes retrieval for general prompts.
     "data/research/grants",
     "crash_log",
+    "queen_research",
+    "ws_cache",
+    "docs/audits",
+    "docs/walkthrough",
+    "logs",
 )
 
 _INGEST = (".md", ".py", ".txt", ".pdf")

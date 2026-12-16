@@ -417,6 +417,31 @@ class ResearchCorpusIndex:
                 return
 
             t0 = time.time()
+            # Reuse unchanged document paragraphs (especially expensive PDF parses) from
+            # an existing disk cache when version and PDF backend still match.
+            prev_docs: Dict[str, Dict[str, object]] = {}
+            prev_sources: Dict[str, float] = {}
+            if self.cache_path and os.path.exists(self.cache_path):
+                try:
+                    with open(self.cache_path, encoding="utf-8") as _cf:
+                        _prefix = _cf.read(256)
+                    _m = re.search(r'"version"\s*:\s*(\d+)', _prefix)
+                    if _m is not None and int(_m.group(1)) == CACHE_VERSION:
+                        with open(self.cache_path, encoding="utf-8") as _cf2:
+                            _prev = json.load(_cf2)
+                        if (
+                            isinstance(_prev, dict)
+                            and _prev.get("version") == CACHE_VERSION
+                            and _prev.get("pdf_backend") == self._resolve_pdf_backend()
+                        ):
+                            if isinstance(_prev.get("docs"), dict):
+                                prev_docs = _prev["docs"]
+                            if isinstance(_prev.get("sources"), dict):
+                                prev_sources = {str(k): float(v) for k, v in _prev["sources"].items() if isinstance(v, (int, float))}
+                except Exception:
+                    prev_docs = {}
+                    prev_sources = {}
+
             doc_count = 0
             md_count = 0
             pdf_count = 0
@@ -430,14 +455,25 @@ class ResearchCorpusIndex:
                 # subset. Empty files and PDFs that yield no text must not
                 # make an otherwise valid warm cache look stale.
                 self._source_mtimes[doc_id] = mtime
-                raw = self._load_source(abs_path)
-                if raw is None:
-                    continue
-                cleaned = _strip_markdown(raw)
-                paragraphs = _split_paragraphs(cleaned)
-                if not paragraphs:
-                    continue
-                title = _extract_title(raw, fallback=os.path.basename(abs_path))
+                prev_mtime = prev_sources.get(doc_id)
+                if prev_mtime is not None and float(prev_mtime) >= mtime - 1e-6:
+                    cached_entry = prev_docs.get(doc_id)
+                    if not isinstance(cached_entry, dict):
+                        # Previously attempted and yielded 0 searchable paragraphs; skip re-parse
+                        continue
+                    paragraphs = [str(p) for p in (cached_entry.get("paragraphs") or []) if p]
+                    if not paragraphs:
+                        continue
+                    title = str(cached_entry.get("title") or os.path.basename(abs_path))
+                else:
+                    raw = self._load_source(abs_path)
+                    if raw is None:
+                        continue
+                    cleaned = _strip_markdown(raw)
+                    paragraphs = _split_paragraphs(cleaned)
+                    if not paragraphs:
+                        continue
+                    title = _extract_title(raw, fallback=os.path.basename(abs_path))
                 if abs_path.lower().endswith(".pdf"):
                     pdf_count += 1
                 else:

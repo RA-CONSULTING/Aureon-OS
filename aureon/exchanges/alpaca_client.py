@@ -652,17 +652,26 @@ class AlpacaClient:
                     try:
                         priority = self._classify_request_type(endpoint, method)
                         is_trading = request_type == 'trading'
-                        if not self._global_rate_budget.wait_for_slot(priority, is_trading):
-                            # Request rejected due to high-priority backoff
-                            logger.warning(f"Request rejected by GlobalRateBudget: {priority.name} for {endpoint}")
+                        slot_granted = self._global_rate_budget.wait_for_slot(priority, is_trading)
+                        if not slot_granted and not is_mutation:
+                            # GlobalRateBudget imposes 0.2s-0.5s priority yield windows when higher-priority
+                            # requests execute; wait briefly for the yield window to clear without burning retries.
+                            for _ in range(2):
+                                time.sleep(0.28)
+                                slot_granted = self._global_rate_budget.wait_for_slot(priority, is_trading)
+                                if slot_granted:
+                                    break
+                        if not slot_granted:
                             if is_mutation:
+                                logger.warning(f"Request rejected by GlobalRateBudget: {priority.name} for {endpoint}")
                                 self.last_error = {
                                     "error": "global_rate_budget_denied",
                                     "endpoint": endpoint,
                                     "url": url,
                                 }
                                 return {}
-                            time.sleep(0.1)  # Brief delay before retry
+                            logger.debug(f"GlobalRateBudget priority yield active: {priority.name} for {endpoint}")
+                            time.sleep(0.25)
                             continue
                     except Exception as e:
                         logger.debug(f"GlobalRateBudget check failed: {e}")
@@ -1408,10 +1417,23 @@ class AlpacaClient:
         return self._request("GET", f"/v2/positions/{symbol}", request_type='trading')
 
     def list_assets(self, status: str = "active", asset_class: str = "crypto") -> List[Dict[str, Any]]:
-        """List assets (compatibility helper for wave scanner)."""
+        """List assets (compatibility helper for wave scanner) with 10-minute catalog cache."""
+        cache_attr = "_assets_catalog_cache"
+        cache_store = getattr(self, cache_attr, None)
+        if not isinstance(cache_store, dict):
+            cache_store = {}
+            setattr(self, cache_attr, cache_store)
+        ckey = f"{status}::{asset_class}"
+        now_ts = time.time()
+        hit = cache_store.get(ckey)
+        if isinstance(hit, tuple) and len(hit) == 2 and (now_ts - float(hit[0])) < 600.0 and isinstance(hit[1], list) and hit[1]:
+            return list(hit[1])
         params = {"status": status, "asset_class": asset_class}
         resp = self._request("GET", "/v2/assets", params=params, request_type='data')
-        return resp if isinstance(resp, list) else resp.get("assets", []) if isinstance(resp, dict) else []
+        assets = resp if isinstance(resp, list) else resp.get("assets", []) if isinstance(resp, dict) else []
+        if assets:
+            cache_store[ckey] = (now_ts, list(assets))
+        return assets
 
     def get_clock(self) -> Dict[str, Any]:
         """Get market clock."""

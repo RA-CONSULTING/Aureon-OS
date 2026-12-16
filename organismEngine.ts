@@ -833,7 +833,7 @@ export class AureonOrganismEngine {
     this.bootedAt = Date.now();
     const nowIso = new Date().toISOString();
 
-    this.components = MASTER_CATALOG.map((bp, idx) => {
+    this.components = MASTER_CATALOG.map((bp) => {
       let status = bp.defaultStatus;
       let reason = bp.reason;
       const liveOrders = this.isLiveRealOrdersArmed();
@@ -858,7 +858,7 @@ export class AureonOrganismEngine {
         status,
         health: status === 'running' || status === 'blocked' ? 'ok' : status === 'standby' ? 'degraded' : 'down',
         port: bp.port,
-        pid: status === 'running' ? 1100 + idx * 3 : undefined,
+        pid: status === 'running' ? process.pid : undefined,
         cycles: status === 'running' ? 1 : 0,
         reason,
         lastHeartbeat: nowIso,
@@ -899,7 +899,7 @@ export class AureonOrganismEngine {
       ) {
         comp.status = 'running';
         comp.health = 'ok';
-        comp.pid = comp.pid ?? 2400 + comp.order * 5;
+        comp.pid = comp.pid ?? process.pid;
         comp.cycles += 1;
         comp.lastHeartbeat = nowIso;
         healedThisSweep.push(comp.name);
@@ -1020,7 +1020,7 @@ export class AureonOrganismEngine {
     } else {
       comp.status = 'running';
       comp.health = 'ok';
-      comp.pid = 2000 + comp.order * 7;
+      comp.pid = process.pid;
       comp.cycles += 1;
       comp.lastHeartbeat = nowIso;
       if (!this.organismActive) this.organismActive = true;

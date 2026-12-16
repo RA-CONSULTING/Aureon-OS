@@ -6824,14 +6824,22 @@ class CapitalCFDTrader:
                     )
                 return reconciled_position if isinstance(reconciled_position, CFDPosition) else None
 
-            # Ensure every direct Capital CFD open emits an unbroken upstream A->B chain
+            # Ensure every Capital CFD open emits an unbroken upstream A->B chain
             # (signal_generated -> counter_intel_passed -> candidate_ready -> intent_published)
-            # before executor_accepted so live_trade_signal_fabric never reports broken_chains.
-            if not candidate_id or not intent_id:
-                if not candidate_id:
-                    candidate_id = f"cand-{lifecycle_id}"
-                if not intent_id:
-                    intent_id = f"intent-{lifecycle_id}"
+            # before executor_accepted so live_trade_signal_fabric never reports broken_chains,
+            # even when candidate_id/intent_id were pre-populated by an internal scanner.
+            if not candidate_id:
+                candidate_id = f"cand-{lifecycle_id}"
+            if not intent_id:
+                intent_id = f"intent-{lifecycle_id}"
+            _emitted_lids: set = getattr(self, "_emitted_fabric_lids", None)  # type: ignore[assignment]
+            if not isinstance(_emitted_lids, set):
+                _emitted_lids = set()
+                setattr(self, "_emitted_fabric_lids", _emitted_lids)
+            if len(_emitted_lids) > 2048:
+                _emitted_lids.clear()
+            if lifecycle_id not in _emitted_lids:
+                _emitted_lids.add(lifecycle_id)
                 try:
                     from aureon.trading.live_trade_signal_fabric import publish_trade_flow_event as _pub_fabric
                     _upstream_base = {

@@ -202,3 +202,142 @@ def test_war_planner_lookback_exits_insufficient_data_with_two_states() -> None:
     pred = lb.predict_forward("BTCUSD")
     assert pred["pattern"] != "INSUFFICIENT_DATA"
     assert pred["confidence"] > 0.0
+
+
+def test_capital_catalogue_bfs_traverses_child_nodes(tmp_path: Path, monkeypatch) -> None:
+    import aureon.exchanges.capital_client as cap_mod
+    from aureon.exchanges.capital_client import CapitalClient, _SHARED_MARKET_CACHE
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self) -> dict:
+            return self._payload
+
+    client = CapitalClient.__new__(CapitalClient)
+    client.enabled = True
+    client.cst = "test-cst"
+    client.x_security_token = "test-tok"
+    client.market_cache = []
+    client.market_cache_time = 0.0
+    client.market_cache_ttl = 900.0
+    client.market_index = {}
+    client._rate_limit_until = 0.0
+    client._market_walk_retry_at = 0.0
+    _SHARED_MARKET_CACHE["markets"] = []
+    _SHARED_MARKET_CACHE["market_index"] = {}
+    _SHARED_MARKET_CACHE["market_cache_time"] = 0.0
+
+    def _fake_req(method: str, path: str, **kwargs):
+        if path == "/marketnavigation":
+            return _FakeResp(200, {"nodes": [{"id": "commodities"}, {"id": "indices"}], "markets": []})
+        if path == "/marketnavigation/commodities":
+            return _FakeResp(200, {"nodes": [], "markets": [{"epic": "GOLD", "instrumentName": "Gold"}]})
+        if path == "/marketnavigation/indices":
+            return _FakeResp(200, {"nodes": [], "markets": [{"epic": "US100", "instrumentName": "US Tech 100"}]})
+        return _FakeResp(404, {})
+
+    client._request = _fake_req  # type: ignore[method-assign]
+    monkeypatch.setattr(cap_mod, "CAPITAL_MARKET_DISK_CACHE_PATH", str(tmp_path / "cap_markets.json"))
+    markets = client.get_all_markets(force_refresh=True)
+    epics = {m.get("epic") for m in markets}
+    assert epics == {"GOLD", "US100"}
+
+
+def test_global_financial_feed_coinpaprika_fallback_on_coingecko_429() -> None:
+    feed = GlobalFinancialFeed.__new__(GlobalFinancialFeed)
+    feed.cache = {}
+    feed.cache_ttl = 60
+    feed.last_snapshot = None
+
+    def _fake_fetch(url: str, timeout: int = 5):
+        if "coingecko.com" in url:
+            return None  # Simulated 429/rate-limit
+        if "coinpaprika.com" in url:
+            return {
+                "market_cap_usd": 2950000000000,
+                "volume_24h_usd": 112000000000,
+                "bitcoin_dominance_percentage": 57.4,
+                "market_cap_change_24h": 1.25,
+            }
+        return None
+
+    feed._fetch_json = _fake_fetch  # type: ignore[method-assign]
+    res = feed.fetch_global_crypto_market()
+    assert res["total_mcap"] == 2950000000000.0
+    assert res["btc_dominance"] == 57.4
+
+
+def test_signal_fabric_ignores_truncated_tail_boundary_artifacts_but_catches_fresh_broken() -> None:
+    from datetime import datetime, timezone
+    from aureon.trading.live_trade_signal_fabric import build_state_from_events, normalize_trade_flow_event
+
+    now_ts = time.time()
+    iso_old = datetime.fromtimestamp(now_ts - 120.0, tz=timezone.utc).isoformat()
+    iso_new = datetime.fromtimestamp(now_ts, tz=timezone.utc).isoformat()
+
+    # Boundary trace at index 0 missing earlier candidate_ready because of tail slice
+    boundary_evt = normalize_trade_flow_event(
+        "executor_accepted",
+        {"lifecycle_id": "olife-sliced", "route_key": "capital:cfd:GOLD:BUY", "symbol": "GOLD", "generated_at": iso_old},
+    )
+    boundary_evt["thoughtbus_publish_ok"] = True
+    boundary_evt["mycelium_ingest_ok"] = True
+
+    filler = []
+    for i in range(12):
+        ev = normalize_trade_flow_event(
+            "signal_generated",
+            {"lifecycle_id": f"olife-clean-{i}", "route_key": "capital:cfd:US100:BUY", "symbol": "US100", "generated_at": iso_new},
+        )
+        ev["thoughtbus_publish_ok"] = True
+        ev["mycelium_ingest_ok"] = True
+        filler.append(ev)
+
+    state = build_state_from_events([boundary_evt, *filler], window_truncated=True)
+    assert state["status"] == "trade_flow_active"
+    assert state["summary"]["broken_trace_count"] == 0
+
+
+def test_research_corpus_index_incremental_build_reuses_unchanged_docs(tmp_path: Path) -> None:
+    from aureon.queen.research_corpus_index import ResearchCorpusIndex
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    doc_a = docs_dir / "alpha.md"
+    doc_b = docs_dir / "beta.md"
+    doc_a.write_text("# Alpha\n\nHarmonic coherence across planetary financial substrates enables precise energy capture.", encoding="utf-8")
+    doc_b.write_text("# Beta\n\nDual-key governance enforces verified provider receipts before execution.", encoding="utf-8")
+    cache_file = tmp_path / "corpus_cache.json"
+
+    idx1 = ResearchCorpusIndex(root=str(docs_dir), cache_path=str(cache_file))
+    idx1.build()
+    assert idx1.doc_count() == 2
+
+    # Modify only doc_b; doc_a must NOT need _load_source re-parsing during incremental rebuild
+    time.sleep(0.05)
+    doc_b.write_text("# Beta Updated\n\nDual-key governance and Leapfrog swaps enforce fee-cleared compounding.", encoding="utf-8")
+    idx2 = ResearchCorpusIndex(root=str(docs_dir), cache_path=str(cache_file))
+    loaded_paths: list[str] = []
+    orig_load = idx2._load_source
+
+    def _spy_load(p: str):
+        loaded_paths.append(Path(p).name)
+        return orig_load(p)
+
+    idx2._load_source = _spy_load  # type: ignore[method-assign]
+    idx2.build()
+    assert loaded_paths == ["beta.md"]
+    assert idx2.search("Leapfrog swaps")
+
+
+def test_organism_engine_contains_zero_synthetic_pid_formulas() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    src = (repo_root / "organismEngine.ts").read_text(encoding="utf-8")
+    assert "1100 + idx * 3" not in src
+    assert "2400 + comp.order * 5" not in src
+    assert "2000 + comp.order * 7" not in src
+

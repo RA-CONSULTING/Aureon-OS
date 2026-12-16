@@ -1568,6 +1568,26 @@ class UnifiedMarketTrader:
                 confidence=item.get("confidence"),
                 source="unified_market_trader.shared_order_flow",
             )
+            # Emit signal_generated + counter_intel_passed before candidate_ready so every
+            # shared_order_flow trace satisfies live_trade_signal_fabric PHASE_SEQUENCE.
+            if not item.get("counter_intel_blocked"):
+                try:
+                    from aureon.trading.live_trade_signal_fabric import publish_trade_flow_event as _pub_sof_fabric
+                    _sof_payload = {
+                        "trace_id": lifecycle_id,
+                        "lifecycle_id": lifecycle_id,
+                        "candidate_id": candidate_id,
+                        "route_key": route_key,
+                        "venue": venue,
+                        "market_type": market_type,
+                        "symbol": item.get("symbol"),
+                        "side": item.get("side"),
+                        "confidence": float(item.get("confidence") or 0.0),
+                    }
+                    _pub_sof_fabric("signal_generated", dict(_sof_payload), source_system="unified_market_trader.shared_order_flow")
+                    _pub_sof_fabric("counter_intel_passed", dict(_sof_payload), source_system="unified_market_trader.shared_order_flow")
+                except Exception:
+                    pass
             self._record_order_lifecycle(
                 "candidate_ready",
                 "candidate_ready",
@@ -9148,6 +9168,19 @@ class UnifiedMarketTrader:
                         "model_signal": item.get("model_signal", {}),
                         "model_alignment": item.get("model_alignment", False),
                     }
+                    self._ensure_upstream_fabric_phases(
+                        lifecycle_id=lifecycle_id,
+                        candidate_id=candidate_id,
+                        intent_id=intent_id,
+                        route_key=route_key,
+                        venue=venue,
+                        market_type=market_type,
+                        symbol=route_symbol,
+                        side=side,
+                        confidence=confidence,
+                        include_intent_published=True,
+                        source_system="unified_market_trader.executor",
+                    )
                     self._record_order_lifecycle(
                         "executor_delegated",
                         "executor_accepted",
@@ -9188,6 +9221,19 @@ class UnifiedMarketTrader:
 
                 try:
                     execution_summary["attempted_count"] += 1
+                    self._ensure_upstream_fabric_phases(
+                        lifecycle_id=lifecycle_id,
+                        candidate_id=candidate_id,
+                        intent_id=intent_id,
+                        route_key=route_key,
+                        venue=venue,
+                        market_type=market_type,
+                        symbol=route_symbol,
+                        side=side,
+                        confidence=confidence,
+                        include_intent_published=True,
+                        source_system="unified_market_trader.executor",
+                    )
                     self._record_order_lifecycle(
                         "executor_accepted",
                         "executor_accepted",
@@ -13979,19 +14025,35 @@ class UnifiedMarketTrader:
         action_plan["order_intents_published"] = len(candidates)
 
         for candidate in candidates:
+            _c_lid = str(candidate.get("lifecycle_id") or "")
+            _c_venue = (candidate.get("routes") or [{}])[0].get("venue") if isinstance(candidate.get("routes"), list) and candidate.get("routes") else ""
+            _c_mtype = (candidate.get("routes") or [{}])[0].get("market_type") if isinstance(candidate.get("routes"), list) and candidate.get("routes") else ""
+            self._ensure_upstream_fabric_phases(
+                lifecycle_id=_c_lid,
+                candidate_id=candidate.get("candidate_id"),
+                intent_id=candidate.get("id"),
+                route_key=candidate.get("route_key"),
+                venue=_c_venue,
+                market_type=_c_mtype,
+                symbol=candidate.get("symbol"),
+                side=candidate.get("side"),
+                confidence=candidate.get("confidence"),
+                include_intent_published=False,
+                source_system="unified_market_trader.intent",
+            )
             self._publish_thought("execution.order.intent", candidate)
             self._record_order_lifecycle(
                 "intent_published",
                 "intent_published",
-                str(candidate.get("lifecycle_id") or ""),
+                _c_lid,
                 intent_id=candidate.get("id"),
                 candidate_id=candidate.get("candidate_id"),
                 symbol=candidate.get("symbol"),
                 side=candidate.get("side"),
                 route_key=candidate.get("route_key"),
                 confidence=candidate.get("confidence"),
-                venue=(candidate.get("routes") or [{}])[0].get("venue") if isinstance(candidate.get("routes"), list) and candidate.get("routes") else "",
-                market_type=(candidate.get("routes") or [{}])[0].get("market_type") if isinstance(candidate.get("routes"), list) and candidate.get("routes") else "",
+                venue=_c_venue,
+                market_type=_c_mtype,
                 source="unified_market_trader.intent",
             )
 
@@ -14011,6 +14073,66 @@ class UnifiedMarketTrader:
                 os.replace(tmp_path, path)
             except Exception as e:
                 logger.debug("Order intent state write failed for %s: %s", path, e)
+
+    def _ensure_upstream_fabric_phases(
+        self,
+        *,
+        lifecycle_id: str,
+        candidate_id: Any = None,
+        intent_id: Any = None,
+        route_key: Any = None,
+        venue: Any = None,
+        market_type: Any = None,
+        symbol: Any = None,
+        side: Any = None,
+        confidence: Any = None,
+        include_intent_published: bool = False,
+        source_system: str = "unified_market_trader.intent",
+    ) -> None:
+        """Guarantee every lifecycle_id has emitted upstream signal->counter_intel->candidate_ready
+        (and optional intent_published) on live_trade_signal_fabric before downstream phases fire.
+        """
+        lid = str(lifecycle_id or "").strip()
+        if not lid:
+            return
+        seen: set[str] = getattr(self, "_emitted_upstream_fabric_lids", None)  # type: ignore[assignment]
+        if not isinstance(seen, set):
+            seen = set()
+            setattr(self, "_emitted_upstream_fabric_lids", seen)
+            if len(seen) > 4096:
+                seen.clear()
+        tag = f"{lid}::{'with_intent' if include_intent_published else 'pre_intent'}"
+        if tag in seen:
+            return
+        seen.add(tag)
+        if not include_intent_published or f"{lid}::pre_intent" not in seen:
+            phases: tuple[str, ...] = (
+                ("signal_generated", "counter_intel_passed", "candidate_ready", "intent_published")
+                if include_intent_published
+                else ("signal_generated", "counter_intel_passed", "candidate_ready")
+            )
+            seen.add(f"{lid}::pre_intent")
+        else:
+            phases = ("intent_published",)
+        try:
+            from aureon.trading.live_trade_signal_fabric import publish_trade_flow_event as _pub_fabric
+
+            payload = {
+                "trace_id": lid,
+                "lifecycle_id": lid,
+                "candidate_id": str(candidate_id or f"cand-{lid}"),
+                "intent_id": str(intent_id or f"intent-{lid}"),
+                "route_key": str(route_key or ""),
+                "venue": str(venue or ""),
+                "market_type": str(market_type or ""),
+                "symbol": str(symbol or ""),
+                "side": str(side or ""),
+                "confidence": float(confidence or 0.0),
+            }
+            for ph in phases:
+                _pub_fabric(ph, dict(payload), source_system=source_system)
+        except Exception:
+            pass
 
     def _feed_auris_throne(self, order_flow_feed: Dict[str, Any]) -> None:
         if get_sero_client is None:

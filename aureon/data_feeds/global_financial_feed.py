@@ -269,31 +269,66 @@ class GlobalFinancialFeed:
     # ═══════════════════════════════════════════════════════════════
     
     def fetch_crypto_fear_greed(self) -> Dict[str, Any]:
-        """Fetch Crypto Fear & Greed Index from alternative.me."""
+        """Fetch Crypto Fear & Greed Index from alternative.me (with recent real snapshot fallback on transient outage)."""
         data = self._fetch_json(DATA_SOURCES['FEAR_GREED_CRYPTO'])
         if data and data.get('data'):
             fng = data['data'][0]
-            if fng.get('value') is None or fng.get('value_classification') is None:
-                return {}
-            return {
-                'value': int(fng['value']),
-                'classification': fng['value_classification'],
-                'timestamp': fng.get('timestamp'),
-            }
+            if fng.get('value') is not None and fng.get('value_classification') is not None:
+                return {
+                    'value': int(fng['value']),
+                    'classification': fng['value_classification'],
+                    'timestamp': fng.get('timestamp'),
+                }
+        snap = self.last_snapshot or getattr(GlobalFinancialFeed, '_shared_last_snapshot', None)
+        if snap is not None and getattr(snap, 'crypto_fear_greed', None) is not None:
+            snap_ts = snap.timestamp
+            now_ref = datetime.now(timezone.utc) if getattr(snap_ts, 'tzinfo', None) is not None else datetime.now()
+            if (now_ref - snap_ts).total_seconds() < 3600.0:
+                return {
+                    'value': int(snap.crypto_fear_greed),
+                    'classification': str(snap.crypto_fg_classification),
+                    'timestamp': int(snap_ts.timestamp()),
+                }
         return {}
     
     def fetch_global_crypto_market(self) -> Dict[str, Any]:
-        """Fetch global crypto market data from CoinGecko."""
+        """Fetch global crypto market data from CoinGecko with live CoinPaprika fallback on free-tier 429."""
         data = self._fetch_json(DATA_SOURCES['COINGECKO_GLOBAL'])
         if data and data.get('data'):
             d = data['data']
+            total_mcap = d.get('total_market_cap', {}).get('usd')
+            btc_dom = d.get('market_cap_percentage', {}).get('btc')
+            if total_mcap and btc_dom is not None:
+                return {
+                    'total_mcap': total_mcap,
+                    'total_volume': d.get('total_volume', {}).get('usd', 0),
+                    'btc_dominance': btc_dom,
+                    'eth_dominance': d.get('market_cap_percentage', {}).get('eth', 0.0),
+                    'mcap_change_24h': d.get('market_cap_change_percentage_24h_usd', 0.0),
+                }
+        # Free-tier 429 fallback: CoinPaprika zero-key live global crypto market API
+        paprika = self._fetch_json('https://api.coinpaprika.com/v1/global', timeout=6)
+        if isinstance(paprika, dict) and paprika.get('market_cap_usd') and paprika.get('bitcoin_dominance_percentage') is not None:
             return {
-                'total_mcap': d.get('total_market_cap', {}).get('usd', 0),
-                'total_volume': d.get('total_volume', {}).get('usd', 0),
-                'btc_dominance': d.get('market_cap_percentage', {}).get('btc'),
-                'eth_dominance': d.get('market_cap_percentage', {}).get('eth'),
-                'mcap_change_24h': d.get('market_cap_change_percentage_24h_usd'),
+                'total_mcap': float(paprika['market_cap_usd']),
+                'total_volume': float(paprika.get('volume_24h_usd') or 0.0),
+                'btc_dominance': float(paprika['bitcoin_dominance_percentage']),
+                'eth_dominance': 0.0,
+                'mcap_change_24h': float(paprika.get('market_cap_change_24h') or 0.0),
             }
+        # Last-resort real cached reading (<30 min old) if both public APIs rate-limit simultaneously
+        snap = self.last_snapshot or getattr(GlobalFinancialFeed, '_shared_last_snapshot', None)
+        if snap is not None and getattr(snap, 'total_crypto_mcap', 0) > 0:
+            snap_ts = snap.timestamp
+            now_ref = datetime.now(timezone.utc) if getattr(snap_ts, 'tzinfo', None) is not None else datetime.now()
+            if (now_ref - snap_ts).total_seconds() < 1800.0:
+                return {
+                    'total_mcap': float(snap.total_crypto_mcap),
+                    'total_volume': 0.0,
+                    'btc_dominance': float(snap.btc_dominance),
+                    'eth_dominance': float(getattr(snap, 'eth_dominance', 0.0) or 0.0),
+                    'mcap_change_24h': float(getattr(snap, 'crypto_mcap_change_24h', 0.0) or 0.0),
+                }
         return {}
     
     def fetch_forex_rates(self) -> Dict[str, float]:
