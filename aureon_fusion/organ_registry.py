@@ -819,6 +819,23 @@ ORGANS = {
             "PYTHONUTF8": "1",
         }),
     },
+    "quantum_quackers_mesh": {
+        "module": "aureon.autonomous.quantum_quackers_revival_engine",
+        "match": "aureon.autonomous.quantum_quackers_revival_engine",
+        "args": ["--daemon", "--interval", "45"],
+        "cwd": str(AUREON_UPSTREAM),
+        "mode": "continuous (45s 12-layer Quantum Quackers revival: 9-node Auris, Prism, FireStarter/Inferno, QGITA, V14 Dance, 4 Provincial Duck Commandos, Honey Pot & 22-tier Temporal Ladder; no orders)",
+        "log": str(LOGS / "organ_quantum_quackers_mesh.log"),
+        "env": _launch_env({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+            "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "PYTHONUTF8": "1",
+        }),
+    },
 }
 
 # On-demand tools that are NOT organs (note only — kept out of ORGANS on

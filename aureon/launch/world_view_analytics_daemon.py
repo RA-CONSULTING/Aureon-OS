@@ -1756,6 +1756,22 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
     )
     stage_timings["seer_lyra_metacog"] = round(time.time() - t_cog, 3)
 
+    quantum_quackers_mesh: dict[str, Any] = _run_stage_cached(
+        "quantum_quackers_mesh",
+        45.0,
+        lambda: (
+            __import__(
+                "aureon.autonomous.quantum_quackers_revival_engine",
+                fromlist=["run_quantum_quackers_revival_mesh"],
+            )
+            .run_quantum_quackers_revival_mesh(root=REPO_ROOT, boot_mode=False)
+            .get("summary")
+            or {}
+        ),
+        stage_timings,
+        {},
+    )
+
     repo_legacy_unification: dict[str, Any] = _run_stage_cached(
         "repo_legacy_unification",
         45.0,
@@ -1850,6 +1866,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "whales": whales,
         "cognition": cognition,
         "parallel_strategy_unity": parallel_unity_summary,
+        "quantum_quackers_mesh": quantum_quackers_mesh,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
     }
@@ -1867,16 +1884,31 @@ def main() -> int:
     corpus_meta = index_knowledge_corpus_once()
     last_corpus_at = time.time()
 
-    # Pull all legacy modules and dormant state organs online & calibrated on launch
+    # Pull all Quantum Quackers 12-layer systems, legacy modules, and dormant state organs online & calibrated on launch
     try:
+        from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
         from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
         if args.once:
+            boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
             boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
         else:
             import threading as _boot_threading
 
             def _launch_legacy_boot() -> None:
+                try:
+                    qq_res = boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
+                    qs = qq_res.get("summary") or {}
+                    print(
+                        f"[WORLD-VIEW:BOOT] quantum-quackers revived: "
+                        f"layers={qs.get('layers_online')}/{qs.get('layers_total')} "
+                        f"commandos={qs.get('provincial_commandos_online')}/4 "
+                        f"prism={qs.get('prism_output_hz')}Hz "
+                        f"coherence={qs.get('quackers_coherence')}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Launch quantum-quackers boot pass skipped: %s", exc)
                 try:
                     res = boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
                     s = res.get("summary") or {}
@@ -1905,6 +1937,7 @@ def main() -> int:
             last_corpus_at = time.time()
         summary = run_cycle(corpus_meta)
         rlu = summary.get("repo_legacy_unification") or {}
+        qqm = summary.get("quantum_quackers_mesh") or {}
         print(
             f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
             f"macro={summary['macro_news']['macro_risk']} "
@@ -1915,7 +1948,8 @@ def main() -> int:
             f"whales={summary['whales']['profiled']} "
             f"seer={summary['cognition']['seer_grade']}({summary['cognition']['seer_score']},runes={summary['cognition']['runes']}) "
             f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
-            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 16)} "
+            f"quackers={qqm.get('layers_online', 0)}/{qqm.get('layers_total', 12)} "
+            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 17)} "
             f"metacog={summary['cognition']['self_coherence']}",
             flush=True,
         )

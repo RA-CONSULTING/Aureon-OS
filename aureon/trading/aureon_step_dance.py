@@ -216,9 +216,10 @@ class LighthousePlanner(PlannerSystem):
             logger.debug(f"Lighthouse plan error: {e}")
             
         # Write to mycelium
+        rec = analysis.get('recommendation') or {}
         self.shared.lighthouse_signal = {
-            'action': analysis.get('recommendation', {}).get('action'),
-            'asset': analysis.get('recommendation', {}).get('asset'),
+            'action': rec.get('action'),
+            'asset': rec.get('asset'),
             'confidence': analysis['confidence'],
             'timestamp': time.time()
         }
@@ -265,8 +266,9 @@ class HarmonicPlanner(PlannerSystem):
             logger.debug(f"Harmonic plan error: {e}")
             
         # Write to mycelium
+        rec = analysis.get('recommendation') or {}
         self.shared.harmonic_signal = {
-            'action': analysis.get('recommendation', {}).get('action'),
+            'action': rec.get('action'),
             'frequency': analysis['frequency'],
             'coherence': analysis['coherence'],
             'confidence': analysis['confidence'],

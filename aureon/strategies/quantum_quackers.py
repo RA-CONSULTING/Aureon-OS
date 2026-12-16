@@ -25,11 +25,10 @@ import time
 import json
 from datetime import datetime
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
-import random
+from typing import Any, Dict, List, Optional
 
-sys.path.insert(0, '/workspaces/aureon-trading')
 from aureon.exchanges.kraken_client import KrakenClient, get_kraken_client
+from aureon.strategies.quantum_signals import FEE_RATES, get_total_fee_rate
 
 # =============================================================================
 # CONFIGURATION - CORRECTED FEE MODEL (matches penny profit formula)
@@ -73,9 +72,9 @@ class QuackerTrade:
     result: str  # WIN or LOSS
 
 class QuantumQuackers:
-    """🦆 The Quantum Quacker - Kraken Momentum Hunter 🦆"""
+    """🦆 The Quantum Quacker - Multi-Venue Momentum Hunter (Frontier v2.3 Calibrated) 🦆"""
     
-    def __init__(self, initial_balance: float = 1000.0, dry_run: bool = False):
+    def __init__(self, initial_balance: float = 1000.0, dry_run: bool = False, client: Optional[Any] = None):
         self.initial_balance = initial_balance
         self.balance = initial_balance
         self.dry_run = dry_run
@@ -85,14 +84,78 @@ class QuantumQuackers:
         self.peak_balance = initial_balance
         self.max_drawdown = 0.0
         
-        # Kraken client
-        self.client = get_kraken_client()
+        # Shared-substrate-first client binding (zero duplicate exchange calls when shared-only)
+        shared_only = str(os.getenv("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip().lower() in {"1", "true", "yes", "on"}
+        if client is not None:
+            self.client = client
+        elif shared_only or os.getenv("PYTEST_CURRENT_TEST"):
+            self.client = None
+        else:
+            self.client = get_kraken_client()
         self.ticker_cache: Dict[str, Dict] = {}
         
         # Stats
         self.wins = 0
         self.losses = 0
         self.cycle = 0
+
+    def ingest_shared_quotes(self, quotes: List[Dict[str, Any]]) -> int:
+        """Load live quotes from the shared local market substrate without HTTP calls."""
+        loaded = 0
+        for q in quotes or []:
+            sym = str(q.get("pair") or q.get("symbol") or q.get("base") or "").upper().strip()
+            price = float(q.get("price") or 0.0)
+            if not sym or price <= 0:
+                continue
+            venue = str(q.get("venue") or "kraken").lower().strip()
+            base = str(q.get("base") or sym).upper().strip()
+            quote_key = f"{base}USD" if not sym.endswith(("USD", "USDT", "USDC")) else sym
+            self.ticker_cache[quote_key] = {
+                "price": price,
+                "change24h": float(q.get("change_24h_pct") or 0.0),
+                "volume": float(q.get("volume_24h_quote") or q.get("volume_24h") or 50000.0),
+                "venue": venue,
+                "raw_symbol": sym,
+                "base": base,
+                "age_sec": float(q.get("age_sec") or 0.0),
+                "fee_rate": get_total_fee_rate(venue),
+            }
+            loaded += 1
+        return loaded
+
+    def find_frontier_ducks(self, min_momentum_pct: float = 1.2) -> List[Dict[str, Any]]:
+        """Multi-venue Frontier-calibrated momentum duck scan clearing venue round-trip hurdles."""
+        candidates: List[Dict[str, Any]] = []
+        stables = {"USDC", "USDT", "DAI", "PAX", "FDUSD", "TUSD", "USDE", "USD1", "RLUSD", "EURC"}
+        for symbol, data in self.ticker_cache.items():
+            base = str(data.get("base") or symbol.replace("USDT", "").replace("USDC", "").replace("USD", "")).upper()
+            if base in stables:
+                continue
+            change = float(data.get("change24h") or 0.0)
+            price = float(data.get("price") or 0.0)
+            volume = float(data.get("volume") or 0.0)
+            venue = str(data.get("venue") or "kraken").lower()
+            fee_rate = float(data.get("fee_rate") or get_total_fee_rate(venue))
+            round_trip_pct = fee_rate * 200.0
+            if price > 0 and abs(change) >= max(min_momentum_pct, round_trip_pct * 1.35):
+                side = "BUY" if change > 0 else "SELL"
+                if side == "SELL" and venue in {"binance", "alpaca"}:
+                    continue
+                net_edge_pct = abs(change) * 0.30 - round_trip_pct
+                candidates.append({
+                    "symbol": base,
+                    "pair": data.get("raw_symbol") or symbol,
+                    "venue": venue,
+                    "side": side,
+                    "price": price,
+                    "momentum": round(change, 4),
+                    "volume": round(volume, 2),
+                    "round_trip_hurdle_pct": round(round_trip_pct, 4),
+                    "expected_net_edge_pct": round(net_edge_pct, 4),
+                    "age_sec": float(data.get("age_sec") or 0.0),
+                })
+        candidates.sort(key=lambda x: (x["expected_net_edge_pct"], abs(x["momentum"])), reverse=True)
+        return candidates[:25]
         
     def quack_banner(self):
         print("""
@@ -115,7 +178,9 @@ class QuantumQuackers:
         print()
         
     def update_tickers(self):
-        """Fetch latest Kraken tickers"""
+        """Fetch latest Kraken tickers (skipped when shared-substrate-only without client)."""
+        if self.client is None:
+            return bool(self.ticker_cache)
         try:
             tickers = self.client.get_24h_tickers()
             for t in tickers:

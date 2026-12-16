@@ -236,9 +236,23 @@ def boot() -> dict[str, Any]:
         try:
             import threading
 
+            from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
             from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
             def _legacy_unification_boot() -> None:
+                try:
+                    qq_res = boot_and_calibrate_quantum_quackers()
+                    qs = qq_res.get("summary") or {}
+                    logger.info(
+                        "🦆 quantum quackers revival awake — layers=%s/%s commandos=%s/4 prism=%sHz coherence=%s",
+                        qs.get("layers_online"),
+                        qs.get("layers_total"),
+                        qs.get("provincial_commandos_online"),
+                        qs.get("prism_output_hz"),
+                        qs.get("quackers_coherence"),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("quantum quackers boot skipped: %s", exc)
                 try:
                     res = boot_and_calibrate_repo_legacy_systems()
                     s = res.get("summary") or {}

@@ -31,6 +31,7 @@ PUBLIC_READS = (
     "/api/frontier/global-energy-flow",
     "/api/frontier/full-coverage",
     "/api/frontier/repo-unification",
+    "/api/frontier/quantum-quackers",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",

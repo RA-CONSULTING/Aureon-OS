@@ -6423,6 +6423,63 @@ class UnifiedMarketTrader:
             )
         )
 
+        # 18. Quantum Quackers 12-Layer Revival & Provincial Duck Commandos Mesh
+        qq_raw = _load_daemon_json("state/aureon_quantum_quackers_mesh.json")
+        qq_ts = qq_raw.get("generated_at") or qq_raw.get("updated_at")
+        qq_age = self._timestamp_age_seconds(qq_ts)
+        qq_sum = qq_raw.get("summary") if isinstance(qq_raw.get("summary"), dict) else {}
+        qq_fresh = bool(
+            qq_raw
+            and qq_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= qq_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+            and int(qq_sum.get("layers_online") or 0) > 0
+        )
+        if qq_fresh:
+            for q_item in (qq_raw.get("calibrated_consensus_targets") or [])[:6]:
+                if not isinstance(q_item, dict) or not q_item.get("clears_frontier_hurdle"):
+                    continue
+                q_sym = self._world_route_symbol(str(q_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(q_item.get("symbol"))
+                q_side = str(q_item.get("side") or "BUY").upper()
+                q_conf = self._clamp01(float(q_item.get("calibrated_confidence") or 0.0))
+                if not q_sym or q_side not in {"BUY", "SELL"} or q_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=q_sym,
+                    confidence=q_conf,
+                    side=q_side,
+                    reason="quantum_quackers_12layer_calibrated_consensus",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(q_sym, 0.0),
+                    change_pct=symbol_to_change.get(q_sym, 0.0),
+                    extra={
+                        "layer_support_count": q_item.get("layer_support_count"),
+                        "supporting_layers": q_item.get("supporting_layers", []),
+                        "expected_net_edge_pct": q_item.get("expected_net_edge_pct"),
+                        "w_now": q_item.get("w_now"),
+                        "lion_aggression": qq_sum.get("lion_aggression"),
+                        "prism_output_hz": qq_sum.get("prism_output_hz"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(q_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="QuantumQuackersRevivalMesh",
+                facet="quantum_quackers_12_layers_auris_prism_firestarter_qgita_v14_commandos_temporal_ladder",
+                wire_path="central_beat.world_financial_ecosystem.quantum_quackers_mesh",
+                evidence_source="state/aureon_quantum_quackers_mesh.json",
+                present=bool(qq_raw),
+                active_this_cycle=qq_fresh,
+                fresh=qq_fresh,
+                usable_for_decision=qq_fresh,
+                fed_to_decision_logic=qq_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=qq_ts,
+                blocker="" if qq_fresh else "quantum_quackers_mesh_missing_or_stale",
+            )
+        )
+
         usable_count = sum(1 for row in rows if row.get("usable_for_decision"))
         active_count = sum(1 for row in rows if row.get("active_this_cycle"))
         report = {

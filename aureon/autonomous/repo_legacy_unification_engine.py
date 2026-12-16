@@ -1716,6 +1716,42 @@ def _run_16_calibrated_legacy_families(
     except Exception as exc:
         families["connectome_system_coordinator_and_saas"] = {"active": False, "calibrated": False, "error": str(exc)}
 
+    # 17. Quantum Quackers 12-Layer Revival & Provincial Duck Commandos Mesh
+    try:
+        qq_path = sdir / "aureon_quantum_quackers_mesh.json"
+        qq_data = _read_json(qq_path)
+        qq_age = (time.time() - qq_path.stat().st_mtime) if qq_path.is_file() else 999999.0
+        if not qq_data or qq_age > 60.0 or int((qq_data.get("summary") or {}).get("layers_online") or 0) < 12:
+            from aureon.autonomous.quantum_quackers_revival_engine import run_quantum_quackers_revival_mesh
+
+            qq_data = run_quantum_quackers_revival_mesh(root=root, boot_mode=False)
+        qq_sum = qq_data.get("summary") if isinstance(qq_data.get("summary"), Mapping) else {}
+        for qt in (qq_data.get("calibrated_consensus_targets") or [])[:4]:
+            if isinstance(qt, Mapping) and qt.get("symbol") and qt.get("clears_frontier_hurdle"):
+                _register_calibrated_vote(
+                    family_id="quantum_quackers_12layer",
+                    venue=str(qt.get("venue") or "kraken"),
+                    symbol=str(qt.get("symbol") or ""),
+                    side=str(qt.get("side") or "BUY"),
+                    raw_confidence=_clamp(_finite(qt.get("calibrated_confidence"), 0.72), 0.50, 0.94),
+                    expected_move_pct=max(0.80, _finite(qt.get("expected_net_edge_pct"), 0.5) + 0.5),
+                    age_sec=median_age_sec or 10.0,
+                )
+        families["quantum_quackers_12layer_revival"] = {
+            "active": int(qq_sum.get("layers_online") or 0) >= 12,
+            "calibrated": True,
+            "layers_online": f"{qq_sum.get('layers_online', 0)}/{qq_sum.get('layers_total', 12)}",
+            "quackers_coherence": qq_sum.get("quackers_coherence"),
+            "prism_output_hz": qq_sum.get("prism_output_hz"),
+            "rainbow_bridge_band": qq_sum.get("rainbow_bridge_band"),
+            "fire_starter_stage": qq_sum.get("fire_starter_stage"),
+            "provincial_commandos_online": qq_sum.get("provincial_commandos_online"),
+            "lion_aggression": qq_sum.get("lion_aggression"),
+            "temporal_ladder_active": f"{qq_sum.get('temporal_ladder_tiers_active', 0)}/{qq_sum.get('temporal_ladder_tiers_total', 22)}",
+        }
+    except Exception as exc:
+        families["quantum_quackers_12layer_revival"] = {"active": False, "calibrated": False, "error": str(exc)}
+
     # Synthesize multi-family calibrated consensus targets
     consensus_targets: list[dict[str, Any]] = []
     for (ven, sym), bucket in votes.items():
@@ -1862,6 +1898,8 @@ def run_repo_legacy_unification(
             "operator_repo_index_v6.json",
             "aureon_script_ast_cache.json",
             "soul_company_contracts.json",
+            "dwc_checkpoint.json",
+            "quantum_goal_engine_state.json",
         }
         if sdir.is_dir():
             for sp in sorted(sdir.glob("*.json")):

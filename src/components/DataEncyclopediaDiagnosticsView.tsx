@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   BookOpen,
+  Brain,
   CheckCircle2,
   Database,
   Globe2,
@@ -13,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Waves,
 } from 'lucide-react';
 import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
 
@@ -160,6 +162,8 @@ export function DataEncyclopediaDiagnosticsView({
   const emo = coverage?.emotional_ingestion_summary;
   const rlu = coverage?.repo_legacy_unification;
   const rluSum = rlu?.summary;
+  const qqm = coverage?.quantum_quackers_mesh;
+  const qqSum = qqm?.summary;
 
   const packets = enc?.packets ?? [];
   const domains = useMemo(() => {
@@ -912,6 +916,124 @@ export function DataEncyclopediaDiagnosticsView({
                       </span>
                     </div>
                     <div className="mt-0.5 truncate text-[#8ea6b5]">{sc.use_case.replace(/_/g, ' ')}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Quantum Quackers 12-Layer Revival & Four Provinces Duck Commandos Mesh */}
+      {qqm && qqSum && (
+        <section className="rounded-xl border border-[#2a4a3a] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#162d3e] pb-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#e5be67]" />
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                Quantum Quackers 12-Layer Revival, Four Provinces Duck Commandos &amp; Temporal Ladder
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-[#4fd1b5]">
+              {qqSum.layers_online ?? 0}/{qqSum.layers_total ?? 12} LAYERS · {qqSum.provincial_commandos_online ?? 0}/4 COMMANDOS · COHERENCE {fmt(qqSum.quackers_coherence, 3)}
+            </span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <KpiBox
+              icon={Waves}
+              label="9-Node Auris Λ(t)"
+              value={fmt(qqSum.auris_mean_lambda, 3)}
+              sub={`${qqSum.auris_6of9_consensus_count ?? 0} 6/9 Consensus · V14 Peak ${qqSum.v14_peak_score ?? 0}`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={Sparkles}
+              label="The Prism & Bridge"
+              value={`${fmt(qqSum.prism_output_hz, 1)} Hz`}
+              sub={`${qqSum.rainbow_bridge_band ?? '—'} · 5-Level Love Transform`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={Activity}
+              label="FireStarter / Inferno"
+              value={qqSum.fire_starter_stage ?? '—'}
+              sub={`Velocity ${fmt(qqSum.fire_velocity_factor, 2)}x · Lion ${qqSum.lion_aggression ?? 'normal'}`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={ShieldCheck}
+              label="QGITA |Q| & G_eff"
+              value={`L=${fmt(qqSum.qgita_mean_L_intensity, 3)}`}
+              sub={`|Q| ${fmt(qqSum.qgita_mean_Q_flame, 3)} · G_eff ${fmt(qqSum.qgita_mean_G_eff_brake, 3)}`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={Brain}
+              label="Duck Sauce Kelly"
+              value={`${fmt((qqSum.duck_sauce_quarter_kelly ?? 0) * 100, 2)}%`}
+              sub={`60/20/20 ${qqSum.duck_sauce_action ?? 'HOLD'} · Honey £${fmt(qqSum.honey_pot_equity_gbp, 2)}`}
+            />
+            <KpiBox
+              icon={Layers}
+              label="22-Tier Temporal Ladder"
+              value={`${qqSum.temporal_ladder_tiers_active ?? 0}/${qqSum.temporal_ladder_tiers_total ?? 22}`}
+              sub={`Stargate 12-Node ${fmt(qqSum.stargate_12node_coherence, 3)} · ${qqSum.hurdle_cleared_target_count ?? 0} Cleared`}
+              tone="teal"
+            />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-7">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                12 Calibrated Quantum Quackers Layers (Shared Substrate · 0 Duplicate API Calls)
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {Object.entries(qqm.layers ?? {}).map(([lid, ldata]) => (
+                  <div
+                    key={lid}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2"
+                  >
+                    <span className="truncate font-mono text-[11px] text-[#edf4f7]">
+                      {lid.replace(/_/g, ' ')}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold ${
+                        ldata.active
+                          ? 'bg-emerald-500/15 text-[#4fd1b5]'
+                          : 'bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      {ldata.active ? 'ONLINE' : 'DEGRADED'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 lg:col-span-5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Four Provinces Duck Commandos (Under COMMANDER-Q)
+              </div>
+              <div className="space-y-1.5">
+                {Object.values(
+                  qqm.layers?.provincial_duck_commandos_and_quackers?.provincial_squad ?? {}
+                ).map((c) => (
+                  <div
+                    key={c.codename}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#edf4f7]">
+                        {c.codename} · {c.name} ({c.province})
+                      </span>
+                      <span className={c.online ? 'text-[#4fd1b5]' : 'text-amber-300'}>
+                        {c.venue.toUpperCase()} · {c.quotes_watched}Q
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[#8ea6b5]">
+                      {c.specialty} · Ducks: {c.qualified_ducks} {c.top_target ? `· Top: ${c.top_target}` : ''}
+                    </div>
                   </div>
                 ))}
               </div>

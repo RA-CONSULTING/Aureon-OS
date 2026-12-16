@@ -75,6 +75,8 @@ export function TabLiveDiagnosticsPanel({
   const geo = coverage.climate_geopolitical_landscape?.regional_news_and_geopolitics;
   const rlu = coverage.repo_legacy_unification;
   const rluSum = rlu?.summary;
+  const qqm = coverage.quantum_quackers_mesh;
+  const qqSum = qqm?.summary;
 
   const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
   const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
@@ -114,8 +116,8 @@ export function TabLiveDiagnosticsPanel({
       icon: Activity,
     },
     launcher: {
-      title: 'Whole-Repo Legacy Unification Mesh, 8-Category Feed Audit & 7-Stack Gap-Closer',
-      subtitle: 'Auto-awakened at launch: 57 subpackages, 16 calibrated legacy families, 9 revived organs, 238 verified scripts & 45/45 feeds',
+      title: 'Whole-Repo Legacy Unification, Quantum Quackers 12-Layer Revival & 7-Stack Gap-Closer',
+      subtitle: 'Auto-awakened at launch: 57 subpackages, 17 legacy families, 12 Quantum Quackers layers, 4 Duck Commandos & 45/45 feeds',
       icon: CheckCircle2,
     },
     trading: {
@@ -697,14 +699,14 @@ export function TabLiveDiagnosticsPanel({
             />
             <MetricTile
               label="Whole-Repo Unification"
-              value={`${rluSum?.legacy_families_online ?? 0}/${rluSum?.legacy_families_total ?? 16} · ${fmt(rluSum?.automation_index_pct, 1)}%`}
+              value={`${rluSum?.legacy_families_online ?? 0}/${rluSum?.legacy_families_total ?? 17} · ${fmt(rluSum?.automation_index_pct, 1)}%`}
               sub={`${rluSum?.dormant_organs_revived ?? 0}/${rluSum?.dormant_organs_total ?? 9} Organs · ${rluSum?.state_artifacts_stale_remaining ?? 0} Stale`}
               accent="teal"
             />
             <MetricTile
-              label="Degraded / Unreachable"
-              value={`${aud?.gap_analysis?.unreachable_live_feeds?.length ?? 0}`}
-              sub="All 45 audited feeds + 26 packets operational"
+              label="Quantum Quackers 12-Layer"
+              value={`${qqSum?.layers_online ?? 0}/${qqSum?.layers_total ?? 12} · ${qqSum?.provincial_commandos_online ?? 0}/4 Ducks`}
+              sub={`Prism ${fmt(qqSum?.prism_output_hz, 0)}Hz (${qqSum?.rainbow_bridge_band ?? '—'}) · ${qqSum?.fire_starter_stage ?? '—'} · Ladder ${qqSum?.temporal_ladder_tiers_active ?? 0}/22`}
               accent="gold"
             />
             <div className="rounded-lg border border-[#193346] bg-[#07131d] p-3">

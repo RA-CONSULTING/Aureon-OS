@@ -881,6 +881,7 @@ def run_full_cycle_underwriter(
     temporal_now = _read_json(sdir / "aureon_temporal_now_goal_eta.json")
     legacy_tandem = _read_json(sdir / "aureon_legacy_payloads_tandem.json")
     repo_unification = _read_json(sdir / "aureon_repo_legacy_unification.json")
+    quackers_mesh = _read_json(sdir / "aureon_quantum_quackers_mesh.json")
     encyclopedia = _read_json(sdir / "aureon_data_packet_encyclopedia.json")
     observer_matrix = _read_json(sdir / "aureon_observer_collapse_matrix.json")
     solar_cal = _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
@@ -898,11 +899,20 @@ def run_full_cycle_underwriter(
     seer_score = _finite(seer_snap.get("unified_score"), 0.67)
     lyra_score = _finite(lyra_snap.get("unified_score"), 0.65)
     repo_uni_sum = repo_unification.get("summary") if isinstance(repo_unification.get("summary"), Mapping) else {}
+    qq_sum = quackers_mesh.get("summary") if isinstance(quackers_mesh.get("summary"), Mapping) else {}
     uni_coh = _finite(repo_uni_sum.get("unification_coherence"), 0.0)
+    qq_coh = _finite(qq_sum.get("quackers_coherence"), 0.0)
     tandem_coherence_raw = _finite(legacy_tandem.get("tandem_coherence"), 0.80)
-    tandem_coherence = round(0.65 * tandem_coherence_raw + 0.35 * uni_coh, 4) if uni_coh > 0 else tandem_coherence_raw
-    tandem_active = int(legacy_tandem.get("active_payload_count", 0) or 0) + int(repo_uni_sum.get("legacy_families_online", 0) or 0)
-    tandem_total = int(legacy_tandem.get("total_payload_count", 8) or 8) + int(repo_uni_sum.get("legacy_families_total", 0) or 0)
+    if uni_coh > 0 and qq_coh > 0:
+        tandem_coherence = round(0.50 * tandem_coherence_raw + 0.30 * uni_coh + 0.20 * qq_coh, 4)
+    elif uni_coh > 0:
+        tandem_coherence = round(0.65 * tandem_coherence_raw + 0.35 * uni_coh, 4)
+    elif qq_coh > 0:
+        tandem_coherence = round(0.75 * tandem_coherence_raw + 0.25 * qq_coh, 4)
+    else:
+        tandem_coherence = tandem_coherence_raw
+    tandem_active = int(legacy_tandem.get("active_payload_count", 0) or 0) + int(repo_uni_sum.get("legacy_families_online", 0) or 0) + int(qq_sum.get("layers_online", 0) or 0)
+    tandem_total = int(legacy_tandem.get("total_payload_count", 8) or 8) + int(repo_uni_sum.get("legacy_families_total", 0) or 0) + int(qq_sum.get("layers_total", 0) or 0)
     hard_veto = bool(veto_state.get("hard_veto_active", False))
     solar_vol_buffer = _finite((solar_cal.get("live_probability_field_calibration") or {}).get("volatility_buffer_multiplier"), 1.0)
     ledger_hit_rate = pred_ledger.get("hit_rate")
@@ -1033,6 +1043,30 @@ def run_full_cycle_underwriter(
             u_move, None, u_age, 9.0,
             _venue_notional(u_v, u_mt),
             "repo_legacy_unification",
+        )
+    for q_cand in (quackers_mesh.get("calibrated_consensus_targets") or [])[:6]:
+        if not isinstance(q_cand, Mapping) or not q_cand.get("symbol") or not q_cand.get("clears_frontier_hurdle"):
+            continue
+        q_v = str(q_cand.get("venue") or "kraken").lower()
+        q_side = str(q_cand.get("side") or "BUY").upper()
+        if q_v == "capital":
+            q_mt = "cfd"
+        elif q_v == "kraken" and q_side == "SELL":
+            q_mt = "margin"
+        elif q_v in {"binance", "alpaca"} and q_side == "SELL":
+            continue
+        else:
+            q_mt = "spot"
+        q_net_edge = _finite(q_cand.get("expected_net_edge_pct"), 0.5)
+        q_move = _clamp(q_net_edge + 0.55, 0.45, 3.2)
+        q_w_now = _finite(q_cand.get("w_now"), 0.80)
+        q_age = max(1.0, -NOW_DECAY_TAU_SEC * math.log(max(0.05, min(0.99, q_w_now))))
+        _add_seed(
+            q_v, q_mt, str(q_cand["symbol"]).upper(), q_side,
+            _finite(q_cand.get("calibrated_confidence"), 0.74),
+            q_move, None, q_age, 8.5,
+            _venue_notional(q_v, q_mt),
+            "quantum_quackers_mesh",
         )
 
     # 3. From 5-Wave Observer Collapse actionable waves
@@ -1217,9 +1251,14 @@ def run_full_cycle_underwriter(
             "enigma_recovery_swap_enabled": recovery_enabled,
             "completed_swaps_recorded": len(swap_history.get("swaps") or []) if isinstance(swap_history, Mapping) else 0,
             "repo_legacy_families_online": int(repo_uni_sum.get("legacy_families_online", 0) or 0),
-            "repo_legacy_families_total": int(repo_uni_sum.get("legacy_families_total", 16) or 16),
+            "repo_legacy_families_total": int(repo_uni_sum.get("legacy_families_total", 17) or 17),
             "repo_connectome_coverage_pct": _finite(repo_uni_sum.get("connectome_coverage_pct"), 0.0),
             "repo_unification_coherence": round(uni_coh, 4) if uni_coh > 0 else None,
+            "quantum_quackers_layers_online": int(qq_sum.get("layers_online", 0) or 0),
+            "quantum_quackers_layers_total": int(qq_sum.get("layers_total", 12) or 12),
+            "quantum_quackers_coherence": round(qq_coh, 4) if qq_coh > 0 else None,
+            "quantum_quackers_prism_hz": qq_sum.get("prism_output_hz"),
+            "quantum_quackers_lion_aggression": qq_sum.get("lion_aggression"),
             "top_route": (
                 {
                     "venue": top_underwritten["venue"],

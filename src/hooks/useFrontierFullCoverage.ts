@@ -680,6 +680,90 @@ export interface FrontierFullCoveragePayload {
       >;
     };
   } | null;
+  quantum_quackers_mesh?: {
+    schema_version?: string;
+    generated_at?: string;
+    elapsed_sec?: number;
+    truth_status?: string;
+    generated_values?: boolean;
+    zero_duplicate_api_calls?: boolean;
+    orders_placed?: number;
+    execution_authority?: string;
+    receipt_sha256?: string;
+    summary?: {
+      layers_online?: number;
+      layers_total?: number;
+      layers_calibrated?: number;
+      quackers_coherence?: number;
+      auris_mean_lambda?: number;
+      auris_6of9_consensus_count?: number;
+      prism_output_hz?: number;
+      rainbow_bridge_band?: string;
+      fire_starter_stage?: string;
+      fire_velocity_factor?: number;
+      qgita_mean_Q_flame?: number;
+      qgita_mean_G_eff_brake?: number;
+      qgita_mean_L_intensity?: number;
+      duck_sauce_action?: string;
+      duck_sauce_quarter_kelly?: number;
+      provincial_commandos_online?: number;
+      v14_peak_score?: number;
+      lion_aggression?: string;
+      honey_pot_equity_gbp?: number;
+      temporal_ladder_tiers_active?: number;
+      temporal_ladder_tiers_total?: number;
+      stargate_12node_coherence?: number;
+      shared_substrate_quotes?: number;
+      fresh_venues?: string[];
+      hurdle_cleared_target_count?: number;
+      top_calibrated_target?: {
+        venue: string;
+        symbol: string;
+        side: string;
+        calibrated_confidence: number;
+        expected_net_edge_pct: number;
+        layer_support_count: number;
+        w_now: number;
+        supporting_layers?: string[];
+      } | null;
+    };
+    layers?: Record<
+      string,
+      {
+        active?: boolean;
+        calibrated?: boolean;
+        error?: string;
+        provincial_squad?: Record<
+          string,
+          {
+            codename: string;
+            name: string;
+            nickname: string;
+            province: string;
+            venue: string;
+            specialty: string;
+            online: boolean;
+            quotes_watched: number;
+            qualified_ducks: number;
+            top_target: string | null;
+          }
+        >;
+        [k: string]: unknown;
+      }
+    >;
+    calibrated_consensus_targets?: Array<{
+      venue: string;
+      symbol: string;
+      side: string;
+      calibrated_confidence: number;
+      agreement_ratio: number;
+      layer_support_count: number;
+      expected_net_edge_pct: number;
+      w_now: number;
+      clears_frontier_hurdle: boolean;
+      supporting_layers?: string[];
+    }>;
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {
