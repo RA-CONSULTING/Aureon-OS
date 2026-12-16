@@ -35,6 +35,7 @@ import json
 import time
 import math
 import urllib.request
+import urllib.parse
 import urllib.error
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any, Tuple
@@ -253,7 +254,7 @@ class GlobalFinancialFeed:
         
         try:
             req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'Aureon-Trading/1.0')
+            req.add_header('User-Agent', 'Mozilla/5.0 (compatible; Aureon-Trading/1.0)')
             
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 data = json.loads(response.read().decode())
@@ -314,9 +315,9 @@ class GlobalFinancialFeed:
         return {}
     
     def fetch_yahoo_quotes(self, symbols: str) -> Dict[str, Dict]:
-        """Fetch quotes from Yahoo Finance."""
+        """Fetch quotes from Yahoo Finance (v7 batch with live v8 chart fallback)."""
         url = DATA_SOURCES['YAHOO_QUOTE'] + symbols
-        data = self._fetch_json(url, timeout=10)
+        data = self._fetch_json(url, timeout=8)
         
         results = {}
         if data and data.get('quoteResponse', {}).get('result'):
@@ -330,6 +331,43 @@ class GlobalFinancialFeed:
                     'market_state': quote.get('marketState'),
                     'timestamp': quote.get('regularMarketTime'),
                 }
+
+        # Yahoo v7 quote endpoint frequently returns 401/empty; fetch any missing symbols
+        # via Yahoo's public v8 chart endpoint (live regularMarketPrice + chartPreviousClose).
+        requested = [s.strip() for s in str(symbols or '').split(',') if s.strip()]
+        chart_alias = {'^DXY': 'DX-Y.NYB'}
+        for sym in requested:
+            if sym in results and results[sym].get('price') is not None:
+                continue
+            chart_sym = chart_alias.get(sym, sym)
+            encoded = urllib.parse.quote(chart_sym, safe='')
+            chart_url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?interval=1d&range=5d"
+            chart_data = self._fetch_json(chart_url, timeout=6)
+            if not isinstance(chart_data, dict):
+                continue
+            res_list = (chart_data.get('chart') or {}).get('result')
+            if not isinstance(res_list, list) or not res_list or not isinstance(res_list[0], dict):
+                continue
+            meta = res_list[0].get('meta') or {}
+            px = meta.get('regularMarketPrice')
+            prev = meta.get('chartPreviousClose') or meta.get('previousClose')
+            if px is None:
+                continue
+            try:
+                px_f = float(px)
+                prev_f = float(prev) if prev is not None and float(prev) != 0 else None
+            except (TypeError, ValueError):
+                continue
+            chg = (px_f - prev_f) if prev_f is not None else 0.0
+            chg_pct = ((px_f - prev_f) / prev_f * 100.0) if prev_f is not None else 0.0
+            results[sym] = {
+                'price': px_f,
+                'change': chg,
+                'change_pct': chg_pct,
+                'volume': meta.get('regularMarketVolume'),
+                'market_state': meta.get('marketState'),
+                'timestamp': meta.get('regularMarketTime'),
+            }
         return results
     
     def fetch_macro_indicators(self) -> Dict[str, Any]:

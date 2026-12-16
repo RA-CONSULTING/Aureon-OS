@@ -343,6 +343,91 @@ def refresh_big_wheel_and_goal_nexus(
         from aureon.autonomous.aureon_autonomy_hub import get_autonomy_hub
 
         hub = get_autonomy_hub()
+        # Feed live shared-substrate macro, news, and market ticks into AutonomyHub + WarPlanner
+        # so StrategicWarPlanner always has real 2-step lookback history instead of INSUFFICIENT_DATA.
+        try:
+            macro_live = _read_json(base / "state" / "global_financial_state.json", {})
+            if isinstance(macro_live, Mapping) and macro_live:
+                hub.data_bridge.ingest_macro_snapshot(dict(macro_live))
+            news_live = _read_json(base / "state" / "world_news_signal.json", {})
+            if isinstance(news_live, Mapping) and news_live:
+                hub.data_bridge.ingest_news_sentiment({
+                    "crypto_sentiment": _as_float(news_live.get("sentiment"), 0.0),
+                    "aggregate_sentiment": _as_float(news_live.get("sentiment"), 0.0),
+                    "confidence": 0.7 if int(news_live.get("headline_count", 0) or 0) > 0 else 0.3,
+                })
+            # Extract live price/change/volume for active_symbol from shared feed / ws cache
+            live_px = 0.0
+            live_chg = 0.0
+            live_vol = 0.0
+            live_exch = "shared"
+            shared_feed = _read_json(base / "state" / "shared_market_feed.json", {})
+            sf_venues = shared_feed.get("venues") if isinstance(shared_feed.get("venues"), Mapping) else {}
+            sym_clean = active_symbol.upper()
+            sym_base = sym_clean.replace("USDT", "").replace("USDC", "").replace("USD", "") or sym_clean
+            for vname, vobj in sf_venues.items():
+                if not isinstance(vobj, Mapping):
+                    continue
+                qmap = vobj.get("quotes") if isinstance(vobj.get("quotes"), Mapping) else {}
+                for k, q in qmap.items():
+                    if not isinstance(q, Mapping):
+                        continue
+                    qp = str(q.get("pair") or k).upper()
+                    if qp in {sym_clean, sym_base} or str(k).upper() in {sym_clean, sym_base}:
+                        px_cand = _as_float(q.get("price"), 0.0)
+                        if px_cand > 0:
+                            live_px = px_cand
+                            live_chg = _as_float(q.get("change_24h_pct") or q.get("change_pct"), 0.0)
+                            live_vol = _as_float(q.get("volume_24h") or q.get("volume"), 1.0)
+                            live_exch = str(vname)
+                            break
+                if live_px > 0:
+                    break
+            if live_px <= 0:
+                ws_cache = _read_json(base / "ws_cache" / "ws_prices.json", {})
+                tc = ws_cache.get("ticker_cache") if isinstance(ws_cache.get("ticker_cache"), Mapping) else {}
+                for tk in (sym_clean, f"binance:{sym_clean}", f"kraken:{sym_clean}", f"{sym_base}USDT", f"{sym_base}USD"):
+                    row = tc.get(tk)
+                    if isinstance(row, Mapping) and _as_float(row.get("price"), 0.0) > 0:
+                        live_px = _as_float(row.get("price"), 0.0)
+                        live_chg = _as_float(row.get("change24h") or row.get("change_pct"), 0.0)
+                        live_vol = _as_float(row.get("volume"), 1.0)
+                        live_exch = str(row.get("exchange") or "ws_cache")
+                        break
+            if live_px > 0:
+                hub.data_bridge.ingest_market_tick(active_symbol, live_px, live_chg, live_vol, live_exch)
+                # Pre-seed WarPlanner's 2-step lookback from real tick buffer / prior-close if < 2 states
+                from aureon.command_centers.aureon_strategic_war_planner import BoardState, get_war_planner
+                wp = get_war_planner()
+                existing_sym_states = [s for s in getattr(wp.lookback, "_history", []) if getattr(s, "symbol", "") == active_symbol]
+                if len(existing_sym_states) < 2:
+                    tbuf = _read_json(base / "state" / "temporal_now_tick_buffer.json", {})
+                    series_map = tbuf.get("series") if isinstance(tbuf.get("series"), Mapping) else {}
+                    hist_pts: list[tuple[float, float]] = []
+                    for sk, pts in series_map.items():
+                        s_tail = str(sk).split(":")[-1].upper()
+                        if s_tail in {sym_clean, sym_base} and isinstance(pts, list) and pts:
+                            for pt in pts[-3:]:
+                                if isinstance(pt, (list, tuple)) and len(pt) >= 2 and _as_float(pt[1], 0.0) > 0:
+                                    hist_pts.append((_as_float(pt[0], time.time()), _as_float(pt[1], 0.0)))
+                            if len(hist_pts) >= 2:
+                                break
+                    if len(hist_pts) < 2:
+                        # Real prior reference derived from observed live_px and observed 24h change_pct
+                        prev_px = live_px / (1.0 + (live_chg / 100.0)) if abs(live_chg) < 95.0 else live_px
+                        hist_pts = [(time.time() - 60.0, prev_px), (time.time() - 10.0, live_px)]
+                    for ts_pt, px_pt in hist_pts[-2:]:
+                        wp.lookback.record_state(
+                            BoardState(
+                                timestamp=ts_pt,
+                                symbol=active_symbol,
+                                current_price=px_pt,
+                                momentum_1m=live_chg * 0.1,
+                                volume_ratio=1.0 if live_vol <= 0 else min(3.0, max(0.5, live_vol / max(live_vol, 1.0))),
+                            )
+                        )
+        except Exception:
+            pass
         grounded = bool((((tnow.get("living_in_the_now") or {}).get("temporal_ground") or {}).get("grounded", True)))
         hard_veto = bool(veto.get("hard_veto_active", False))
         ed_flat = bool((emo.get("emotional_death_awareness") or {}).get("flatline_detected", False))

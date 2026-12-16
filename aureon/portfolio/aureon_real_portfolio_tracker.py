@@ -61,6 +61,7 @@ def _operational_io_suppressed() -> bool:
             "AUREON_AUDIT_MODE",
             "AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS",
             "AUREON_OFFLINE",
+            "AUREON_SHARED_SUBSTRATE_ONLY",
         )
     )
 
@@ -700,6 +701,7 @@ class RealPortfolioTracker:
             'starting_capital': f"${snapshot.starting_capital:.2f}",
             
             # The Three PnLs
+            'pnl': f"${snapshot.cumulative_net_pnl:+.2f}",
             'cumulative_net': f"${snapshot.cumulative_net_pnl:+.2f}",
             'floating': f"${snapshot.floating_pnl:+.2f}",
             'lifetime_realized': f"${snapshot.lifetime_realized_pnl:+.2f}",

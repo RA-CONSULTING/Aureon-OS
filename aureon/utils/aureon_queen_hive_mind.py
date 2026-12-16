@@ -1184,8 +1184,11 @@ class QueenHiveMind:
                 self.real_portfolio_tracker = get_real_portfolio_tracker()
                 logger.info("💰👁️ Real Portfolio Tracker CONNECTED - Queen sees THE TRUTH!")
                 real_balance = self.real_portfolio_tracker.get_quick_summary()
-                logger.info(f"   💵 REAL Balance: {real_balance['total_usd']}")
-                logger.info(f"   📊 REAL P&L: {real_balance['pnl']} ({real_balance['pnl_pct']})")
+                _rb_total = real_balance.get('total_usd', 'NO_DATA')
+                _rb_pnl = real_balance.get('pnl', real_balance.get('cumulative_net', 'NO_DATA'))
+                _rb_pnl_pct = real_balance.get('pnl_pct', '0.0%')
+                logger.info(f"   💵 REAL Balance: {_rb_total}")
+                logger.info(f"   📊 REAL P&L: {_rb_pnl} ({_rb_pnl_pct})")
             except Exception as e:
                 logger.warning(f"💰⚠️ Could not connect Real Portfolio Tracker: {e}")
         
@@ -1477,8 +1480,16 @@ class QueenHiveMind:
             self.research_neuron = None
         if self.research_neuron is None and RESEARCH_NEURON_AVAILABLE and create_queen_research_neuron is not None:
             try:
+                _tb = getattr(self, 'thought_bus', None)
+                if _tb is None:
+                    try:
+                        from aureon.core.aureon_thought_bus import get_thought_bus as _get_tb
+                        _tb = _get_tb()
+                        self.thought_bus = _tb
+                    except Exception:
+                        _tb = None
                 self.research_neuron = create_queen_research_neuron(
-                    thought_bus=self.thought_bus
+                    thought_bus=_tb
                 )
                 logger.info("📰🔬👑 Research Neuron AWAKENED - Queen can now research the world!")
                 logger.info("   📰 News feeds: World News API + RSS (Yahoo, Reuters, CoinDesk)")

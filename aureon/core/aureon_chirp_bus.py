@@ -62,6 +62,22 @@ def ring_segment_size(slots: int = 512) -> int:
     return HEADER_SIZE + (slots * CHIRP_SIZE) + VERSION_SIZE
 
 
+def _segment_size_matches(actual: int, expected: int) -> bool:
+    """Validate mapped shared-memory segment size.
+
+    On POSIX, SharedMemory preserves exact byte size. On Windows,
+    CreateFileMapping rounds segment sizes up to a 4096-byte page boundary
+    (e.g., 4116 -> 8192); accept exact or page-aligned expected size on win32
+    while still rejecting empty or mismatched leftover segments.
+    """
+    if actual == expected:
+        return True
+    if sys.platform == "win32" and expected > 0:
+        page_aligned = ((expected + 4095) // 4096) * 4096
+        return actual == page_aligned
+    return False
+
+
 class ChirpType(IntEnum):
     PING = 0
     OPPORTUNITY = 1
@@ -188,7 +204,7 @@ class ChirpRingBuffer:
 
         version_offset = HEADER_SIZE + (self.slots * CHIRP_SIZE)
         if self._owner:
-            if self.shm.size != size:
+            if not _segment_size_matches(self.shm.size, size):
                 self._refuse(
                     f"wrong-size leftover segment {self.name!r}: "
                     f"size {self.shm.size} != {size}"
@@ -255,7 +271,7 @@ class ChirpRingBuffer:
                 if not self._attach_when_ready():
                     return False
                 continue
-            if actual != size:
+            if not _segment_size_matches(actual, size):
                 self._refuse(
                     f"wrong-size leftover segment {self.name!r}: "
                     f"size {actual} != {size}"

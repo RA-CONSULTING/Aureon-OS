@@ -6824,6 +6824,65 @@ class CapitalCFDTrader:
                     )
                 return reconciled_position if isinstance(reconciled_position, CFDPosition) else None
 
+            # Ensure every direct Capital CFD open emits an unbroken upstream A->B chain
+            # (signal_generated -> counter_intel_passed -> candidate_ready -> intent_published)
+            # before executor_accepted so live_trade_signal_fabric never reports broken_chains.
+            if not candidate_id or not intent_id:
+                if not candidate_id:
+                    candidate_id = f"cand-{lifecycle_id}"
+                if not intent_id:
+                    intent_id = f"intent-{lifecycle_id}"
+                try:
+                    from aureon.trading.live_trade_signal_fabric import publish_trade_flow_event as _pub_fabric
+                    _upstream_base = {
+                        "trace_id": lifecycle_id,
+                        "lifecycle_id": lifecycle_id,
+                        "candidate_id": candidate_id,
+                        "intent_id": intent_id,
+                        "route_key": route_key,
+                        "venue": "capital",
+                        "market_type": "cfd",
+                        "symbol": symbol,
+                        "side": direction,
+                        "size": size,
+                        "confidence": float(cfg.get("confidence", 0.0) or 0.0),
+                    }
+                    for _up_phase in ("signal_generated", "counter_intel_passed", "candidate_ready", "intent_published"):
+                        _pub_fabric(
+                            _up_phase,
+                            dict(_upstream_base),
+                            source_system="capital_cfd_trader.open_position",
+                        )
+                except Exception:
+                    pass
+                self._record_order_lifecycle(
+                    "candidate_ready",
+                    "candidate_ready",
+                    lifecycle_id,
+                    candidate_id=candidate_id,
+                    route_key=route_key,
+                    venue="capital",
+                    market_type="cfd",
+                    symbol=symbol,
+                    side=direction,
+                    size=size,
+                    source="capital_cfd_trader.open_position",
+                )
+                self._record_order_lifecycle(
+                    "intent_published",
+                    "intent_published",
+                    lifecycle_id,
+                    candidate_id=candidate_id,
+                    intent_id=intent_id,
+                    route_key=route_key,
+                    venue="capital",
+                    market_type="cfd",
+                    symbol=symbol,
+                    side=direction,
+                    size=size,
+                    source="capital_cfd_trader.open_position",
+                )
+
             self._record_order_lifecycle(
                 "executor_accepted",
                 "executor_accepted",

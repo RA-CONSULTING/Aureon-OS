@@ -278,8 +278,12 @@ class HFTHarmonicEngine:
         self.cache_hits = 0
         self.cache_misses = 0
 
-        # L3: ASYNC THOUGHT BUS - Event loop and queues
-        self.event_loop = asyncio.get_event_loop()
+        # L3: ASYNC THOUGHT BUS - Event loop and queues (Python 3.14 worker-thread safe)
+        try:
+            self.event_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self.event_loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(self.event_loop)
         self.signal_queue: asyncio.Queue[HFTSignal] = asyncio.Queue()
         self.order_queue: asyncio.Queue[HFTOrder] = asyncio.Queue()
         self.thought_handlers: Dict[str, List[Callable]] = {}

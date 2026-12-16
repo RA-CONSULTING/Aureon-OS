@@ -1621,21 +1621,73 @@ def refresh_seer_lyra_and_metacognition(
     }
 
 
+_WV_STAGE_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def _run_stage_cached(
+    stage_name: str,
+    ttl_sec: float,
+    fn: Any,
+    timings: dict[str, float],
+    default: Any,
+) -> Any:
+    """Run a slow external-HTTP stage with TTL caching while tracking exact elapsed seconds."""
+    now = time.time()
+    cached = _WV_STAGE_CACHE.get(stage_name)
+    if cached is not None and (now - cached[0]) < ttl_sec:
+        timings[stage_name] = 0.0
+        return cached[1]
+    t0 = time.time()
+    try:
+        res = fn()
+        _WV_STAGE_CACHE[stage_name] = (time.time(), res)
+        timings[stage_name] = round(time.time() - t0, 3)
+        return res
+    except Exception as exc:
+        timings[stage_name] = round(time.time() - t0, 3)
+        if cached is not None:
+            return cached[1]
+        if isinstance(default, dict):
+            out = dict(default)
+            out["error"] = str(exc)
+            return out
+        return default
+
+
 def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
     started = time.time()
-    substrate = refresh_cosmic_and_planetary_substrate()
-    planetary_hub: dict[str, Any] = {}
-    try:
-        from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
-
-        planetary_hub = sync_planetary_market_substrate()
-    except Exception as exc:
-        planetary_hub = {"error": str(exc), "fresh_venue_count": 0}
+    stage_timings: dict[str, float] = {}
+    substrate = _run_stage_cached(
+        "cosmic_substrate",
+        90.0,
+        refresh_cosmic_and_planetary_substrate,
+        stage_timings,
+        {},
+    )
+    planetary_hub: dict[str, Any] = _run_stage_cached(
+        "planetary_hub",
+        30.0,
+        lambda: __import__(
+            "aureon.data_feeds.planetary_substrate_hub",
+            fromlist=["sync_planetary_market_substrate"],
+        ).sync_planetary_market_substrate(),
+        stage_timings,
+        {"fresh_venue_count": 0},
+    )
+    t_mkt = time.time()
     prices, changes = _collect_live_market_map()
-    macro_news = refresh_macro_and_news(prices, changes)
+    stage_timings["live_market_map"] = round(time.time() - t_mkt, 3)
+    macro_news = _run_stage_cached(
+        "macro_news",
+        90.0,
+        lambda: refresh_macro_and_news(prices, changes),
+        stage_timings,
+        {"macro_risk": "UNKNOWN", "news_headlines": 0},
+    )
     geo_news: dict[str, Any] = {}
     climate: dict[str, Any] = {}
     microstructure: dict[str, Any] = {}
+    t_geo = time.time()
     try:
         from aureon.data_feeds.global_feed_audit_and_landscape import (
             refresh_climate_and_physical_economy,
@@ -1659,30 +1711,40 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             _write_json_atomic(WORLD_NEWS_STATE_PATH, existing_news)
     except Exception as exc:
         geo_news = {"error": str(exc)}
+    stage_timings["geo_climate"] = round(time.time() - t_geo, 3)
+
+    t_wb = time.time()
     war_band = refresh_war_band_tactical_intel(prices, changes)
     veto = refresh_veto_consensus_mesh()
     knowledge = refresh_knowledge_world_view(corpus_meta)
     whales = refresh_whale_orderbook_sonar()
-    try:
-        from aureon.analytics.microstructure_bot_and_collapse_engine import refresh_microstructure_bot_radar
+    stage_timings["warband_veto_whales"] = round(time.time() - t_wb, 3)
 
-        microstructure = refresh_microstructure_bot_radar(root=REPO_ROOT, persist=True)
-    except Exception as exc:
-        microstructure = {"error": str(exc)}
-    solar_cme: dict[str, Any] = {}
-    try:
-        from aureon.analytics.solar_cme_harmonic_calibrator import run_solar_cme_harmonic_calibration
-
-        solar_cme = run_solar_cme_harmonic_calibration(root=REPO_ROOT, persist=True)
-    except Exception as exc:
-        solar_cme = {"error": str(exc)}
-    try:
-        from aureon.data_feeds.planetary_substrate_hub import sync_planetary_market_substrate
-
-        planetary_hub = sync_planetary_market_substrate()
-    except Exception:
-        pass
+    microstructure = _run_stage_cached(
+        "microstructure",
+        45.0,
+        lambda: __import__(
+            "aureon.analytics.microstructure_bot_and_collapse_engine",
+            fromlist=["refresh_microstructure_bot_radar"],
+        ).refresh_microstructure_bot_radar(root=REPO_ROOT, persist=True),
+        stage_timings,
+        {},
+    )
+    solar_cme: dict[str, Any] = _run_stage_cached(
+        "solar_cme",
+        180.0,
+        lambda: __import__(
+            "aureon.analytics.solar_cme_harmonic_calibrator",
+            fromlist=["run_solar_cme_harmonic_calibration"],
+        ).run_solar_cme_harmonic_calibration(root=REPO_ROOT, persist=True),
+        stage_timings,
+        {},
+    )
+    t_tax = time.time()
     taxonomy_corr_bundle = refresh_taxonomy_correlation_and_probability(prices, changes, solar_cme=solar_cme)
+    stage_timings["taxonomy_corr_prob"] = round(time.time() - t_tax, 3)
+
+    t_cog = time.time()
     cognition = refresh_seer_lyra_and_metacognition(
         prices,
         changes,
@@ -1692,7 +1754,9 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         microstructure=microstructure,
         solar_cme=solar_cme,
     )
+    stage_timings["seer_lyra_metacog"] = round(time.time() - t_cog, 3)
 
+    t_fc = time.time()
     full_cycle_underwriter: dict[str, Any] = {}
     try:
         from aureon.trading.full_cycle_now_leapfrog_underwriter import run_full_cycle_underwriter
@@ -1702,6 +1766,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             full_cycle_underwriter = dict(fc_snap.get("summary") or {})
     except Exception as exc:
         full_cycle_underwriter = {"error": str(exc)}
+    stage_timings["full_cycle_underwriter"] = round(time.time() - t_fc, 3)
 
     parallel_unity_summary: dict[str, Any] = {}
     try:
@@ -1734,6 +1799,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "live_trading": False,
         "orders_placed": 0,
         "cycle_elapsed_sec": round(time.time() - started, 3),
+        "stage_timings_sec": stage_timings,
         "substrate": substrate,
         "planetary_hub": {
             "fresh_venues": planetary_hub.get("fresh_venues", []),

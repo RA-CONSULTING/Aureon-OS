@@ -144,6 +144,44 @@ class UnifiedDecisionEngine:
             f"Systems {coordination.all_systems_ready}/{coordination.total_systems} ready"
         )
 
+    def analyze_directional_signals(self, symbol: str) -> Tuple[float, float, str]:
+        """Analyze accumulated signals returning (bullish_score, bearish_score, direction)."""
+        if symbol not in self.signal_buffer or not self.signal_buffer[symbol]:
+            return 0.5, 0.5, "neutral"
+
+        signals = self.signal_buffer[symbol]
+        now = datetime.now().timestamp()
+        weighted_bullish = 0.0
+        weighted_bearish = 0.0
+        total_weight = 0.0
+
+        for signal in signals[-50:]:  # Use last 50 signals
+            time_diff = now - signal.timestamp
+            weight = max(0.1, 1.0 - (time_diff / 3600))  # Decay over 1 hour
+
+            dir_low = str(signal.direction or "").lower()
+            if dir_low == "bullish":
+                weighted_bullish += signal.strength * weight
+            elif dir_low == "bearish":
+                weighted_bearish += signal.strength * weight
+            total_weight += weight
+
+        if total_weight == 0:
+            return 0.5, 0.5, "neutral"
+
+        bullish_score = weighted_bullish / total_weight
+        bearish_score = weighted_bearish / total_weight
+        if bullish_score > 0.55 and bullish_score >= bearish_score:
+            direction = "bullish"
+        elif bearish_score > 0.55 and bearish_score > bullish_score:
+            direction = "bearish"
+        elif bullish_score < 0.45 and bearish_score > 0.0:
+            direction = "bearish"
+        else:
+            direction = "neutral"
+
+        return bullish_score, bearish_score, direction
+
     def analyze_signals(self, symbol: str) -> Tuple[float, str]:
         """
         Analyze accumulated signals for a symbol.
@@ -151,32 +189,8 @@ class UnifiedDecisionEngine:
         Returns:
             (confidence_score: float, direction: str)
         """
-        if symbol not in self.signal_buffer or not self.signal_buffer[symbol]:
-            return 0.5, "neutral"
-
-        signals = self.signal_buffer[symbol]
-
-        # Weight recent signals more heavily
-        now = datetime.now().timestamp()
-        weighted_bullish = 0.0
-        total_weight = 0.0
-
-        for signal in signals[-50:]:  # Use last 50 signals
-            # Time decay: newer signals weighted more
-            time_diff = now - signal.timestamp
-            weight = max(0.1, 1.0 - (time_diff / 3600))  # Decay over 1 hour
-
-            if signal.direction == "bullish":
-                weighted_bullish += signal.strength * weight
-            total_weight += weight
-
-        if total_weight == 0:
-            return 0.5, "neutral"
-
-        confidence = weighted_bullish / total_weight
-        direction = "bullish" if confidence > 0.55 else "bearish" if confidence < 0.45 else "neutral"
-
-        return confidence, direction
+        bullish_score, _bearish_score, direction = self.analyze_directional_signals(symbol)
+        return bullish_score, direction
 
     def check_risk_conditions(self, symbol: str, decision_type: DecisionType) -> Tuple[bool, str]:
         """
@@ -222,8 +236,14 @@ class UnifiedDecisionEngine:
         self.decision_counter += 1
         decision_id = f"dec_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{self.decision_counter}"
 
-        # Analyze signals
-        confidence, direction = self.analyze_signals(symbol)
+        # Analyze signals (directional conviction for BUY vs SELL)
+        bullish_conf, bearish_conf, direction = self.analyze_directional_signals(symbol)
+        if decision_type == DecisionType.SELL:
+            confidence = bearish_conf if bearish_conf > 0.0 else max(0.0, 1.0 - bullish_conf)
+        elif decision_type == DecisionType.BUY:
+            confidence = bullish_conf
+        else:
+            confidence = max(bullish_conf, bearish_conf)
 
         # Check risk conditions
         risk_ok, risk_msg = self.check_risk_conditions(symbol, decision_type)

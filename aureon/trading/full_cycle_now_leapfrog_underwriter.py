@@ -625,6 +625,128 @@ def _extract_shared_feed_quotes(shared_feed: Mapping[str, Any]) -> list[dict[str
     return out
 
 
+def _overlay_ws_cache_quotes(
+    base_quotes: list[dict[str, Any]],
+    ws_prices_path: Path,
+) -> list[dict[str, Any]]:
+    """Overlay strictly fresher real-time WebSocket/stream quotes from ws_cache/ws_prices.json."""
+    if not ws_prices_path.is_file():
+        return base_quotes
+    ws_data = _read_json(ws_prices_path)
+    tc = ws_data.get("ticker_cache")
+    if not isinstance(tc, Mapping) or not tc:
+        return base_quotes
+    now_ts = time.time()
+    ws_gen_age = _ts_age_sec(ws_data.get("generated_at"), now_epoch=now_ts)
+
+    # Index existing quotes by (venue, symbol) so fresher WS readings upgrade age/price/bid/ask in place
+    by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    for q in base_quotes:
+        v = str(q.get("venue") or "").lower().strip()
+        sym = str(q.get("pair") or q.get("symbol") or q.get("base") or "").upper().strip()
+        if v and sym:
+            by_key[(v, sym)] = dict(q)
+
+    # Bound scan to the freshest high-liquidity / active entries per venue so runtime stays <10ms
+    added_per_venue: dict[str, int] = {}
+    for raw_k, info in tc.items():
+        if not isinstance(info, Mapping):
+            continue
+        venue = str(info.get("exchange") or "").lower().strip()
+        if not venue and ":" in str(raw_k):
+            venue = str(raw_k).split(":", 1)[0].lower().strip()
+        if venue not in {"kraken", "binance", "alpaca", "capital"}:
+            continue
+        px = _finite(info.get("price"), 0.0)
+        if px <= 0.0:
+            continue
+        sym = str(info.get("pair") or str(raw_k).split(":")[-1]).upper().replace("/", "").strip()
+        if not sym:
+            continue
+        q_age = _ts_age_sec(info.get("timestamp"), now_epoch=now_ts)
+        if q_age is None:
+            q_age = ws_gen_age if ws_gen_age is not None else 15.0
+        key = (venue, sym)
+        existing = by_key.get(key)
+        if existing is not None:
+            old_age = _finite(existing.get("age_sec"), 9999.0)
+            if q_age < old_age:
+                existing["price"] = px
+                if _finite(info.get("bid"), 0.0) > 0:
+                    existing["bid"] = _finite(info.get("bid"), 0.0)
+                if _finite(info.get("ask"), 0.0) > 0:
+                    existing["ask"] = _finite(info.get("ask"), 0.0)
+                if info.get("change24h") is not None:
+                    existing["change_24h_pct"] = _finite(info.get("change24h"), existing.get("change_24h_pct") or 0.0)
+                existing["age_sec"] = round(q_age, 3)
+                existing["ws_overlaid"] = True
+        elif added_per_venue.get(venue, 0) < 120:
+            added_per_venue[venue] = added_per_venue.get(venue, 0) + 1
+            by_key[key] = {
+                "venue": venue,
+                "pair": sym,
+                "base": str(info.get("base") or sym).upper(),
+                "price": px,
+                "bid": _finite(info.get("bid"), 0.0) or None,
+                "ask": _finite(info.get("ask"), 0.0) or None,
+                "change_24h_pct": _finite(info.get("change24h") or info.get("change_pct"), 0.0),
+                "volume_24h": _finite(info.get("volume"), 0.0),
+                "age_sec": round(q_age, 3),
+                "ws_overlaid": True,
+            }
+
+    # Also overlay live Capital.com CFD two-sided tickers from ws_cache/capital_monitor.json when present
+    cap_mon_path = ws_prices_path.with_name("capital_monitor.json")
+    if cap_mon_path.is_file():
+        cap_data = _read_json(cap_mon_path)
+        cap_tickers = cap_data.get("tickers")
+        if isinstance(cap_tickers, Mapping):
+            try:
+                cap_mtime_age = max(0.0, now_ts - cap_mon_path.stat().st_mtime)
+            except OSError:
+                cap_mtime_age = 15.0
+            for raw_sym, info in cap_tickers.items():
+                if not isinstance(info, Mapping):
+                    continue
+                px = _finite(info.get("price"), 0.0)
+                if px <= 0.0:
+                    continue
+                sym = str(info.get("symbol") or raw_sym).upper().strip()
+                if not sym:
+                    continue
+                q_age = _ts_age_sec(info.get("source_timestamp") or info.get("timestamp"), now_epoch=now_ts)
+                if q_age is None:
+                    q_age = cap_mtime_age
+                key = ("capital", sym)
+                existing = by_key.get(key)
+                if existing is not None:
+                    old_age = _finite(existing.get("age_sec"), 9999.0)
+                    if q_age < old_age:
+                        existing["price"] = px
+                        if _finite(info.get("bid"), 0.0) > 0:
+                            existing["bid"] = _finite(info.get("bid"), 0.0)
+                        if _finite(info.get("ask"), 0.0) > 0:
+                            existing["ask"] = _finite(info.get("ask"), 0.0)
+                        if info.get("change_pct") is not None:
+                            existing["change_24h_pct"] = _finite(info.get("change_pct"), existing.get("change_24h_pct") or 0.0)
+                        existing["age_sec"] = round(q_age, 3)
+                        existing["ws_overlaid"] = True
+                else:
+                    by_key[key] = {
+                        "venue": "capital",
+                        "pair": sym,
+                        "base": sym,
+                        "price": px,
+                        "bid": _finite(info.get("bid"), 0.0) or None,
+                        "ask": _finite(info.get("ask"), 0.0) or None,
+                        "change_24h_pct": _finite(info.get("change_pct"), 0.0),
+                        "volume_24h": 0.0,
+                        "age_sec": round(q_age, 3),
+                        "ws_overlaid": True,
+                    }
+    return list(by_key.values())
+
+
 def build_exchange_layer_matrix(
     *,
     runtime_status: Mapping[str, Any],
@@ -784,7 +906,10 @@ def run_full_cycle_underwriter(
     observer_by_symbol = observer_matrix.get("by_symbol") if isinstance(observer_matrix.get("by_symbol"), Mapping) else {}
 
     # Collect live quotes across all 4 exchanges from shared_market_feed (flat or nested venues format)
+    # and overlay strictly fresher 1-6s real-time quotes from ws_cache/ws_prices.json when present.
     raw_quotes = _extract_shared_feed_quotes(shared_feed)
+    raw_quotes = _overlay_ws_cache_quotes(raw_quotes, sdir.parent / "ws_cache" / "ws_prices.json")
+    shared_feed_effective: dict[str, Any] = {"quotes": raw_quotes}
     quotes_by_venue_sym: dict[tuple[str, str], Mapping[str, Any]] = {}
     quote_ages: list[float] = []
     for q in raw_quotes:
@@ -1010,7 +1135,7 @@ def run_full_cycle_underwriter(
     exchange_matrix = build_exchange_layer_matrix(
         runtime_status=runtime_status,
         equity_pressure=equity_pressure,
-        shared_feed=shared_feed,
+        shared_feed=shared_feed_effective,
         order_lifecycle=order_lifecycle,
         underwritten_candidates=underwritten,
         swap_directives=swap_directives,
