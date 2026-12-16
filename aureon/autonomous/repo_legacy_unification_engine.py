@@ -1752,6 +1752,42 @@ def _run_16_calibrated_legacy_families(
     except Exception as exc:
         families["quantum_quackers_12layer_revival"] = {"active": False, "calibrated": False, "error": str(exc)}
 
+    # 18. Nexus-Earth-Codex & Scientific V&V (HNC/UTRE) 10-Layer Revival Mesh
+    try:
+        nx_path = sdir / "aureon_nexus_earth_codex_mesh.json"
+        nx_data = _read_json(nx_path)
+        nx_age = (time.time() - nx_path.stat().st_mtime) if nx_path.is_file() else 999999.0
+        if not nx_data or nx_age > 60.0 or int((nx_data.get("summary") or {}).get("layers_online") or 0) < 10:
+            from aureon.autonomous.nexus_earth_codex_revival_engine import run_nexus_earth_codex_mesh
+
+            nx_data = run_nexus_earth_codex_mesh(root=root, boot_mode=False, publish_bus=False)
+        nx_sum = nx_data.get("summary") if isinstance(nx_data.get("summary"), Mapping) else {}
+        for nt in (nx_data.get("calibrated_consensus_targets") or [])[:4]:
+            if isinstance(nt, Mapping) and nt.get("symbol") and nt.get("clears_frontier_hurdle"):
+                _register_calibrated_vote(
+                    family_id="nexus_earth_codex_10layer",
+                    venue=str(nt.get("venue") or "kraken"),
+                    symbol=str(nt.get("symbol") or ""),
+                    side=str(nt.get("side") or "BUY"),
+                    raw_confidence=_clamp(_finite(nt.get("calibrated_confidence"), 0.72), 0.50, 0.94),
+                    expected_move_pct=max(0.80, _finite(nt.get("expected_net_edge_pct"), 0.5) + 0.5),
+                    age_sec=median_age_sec or 10.0,
+                )
+        families["nexus_earth_codex_vv_revival"] = {
+            "active": int(nx_sum.get("layers_online") or 0) >= 10,
+            "calibrated": True,
+            "layers_online": f"{nx_sum.get('layers_online', 0)}/{nx_sum.get('layers_total', 10)}",
+            "nexus_codex_coherence": nx_sum.get("nexus_codex_coherence"),
+            "prime_concordance_10_9_1": nx_sum.get("prime_concordance_10_9_1"),
+            "vv_verdict": nx_sum.get("vv_verdict"),
+            "vv_gates": f"{nx_sum.get('vv_gates_passed', 0)}/{nx_sum.get('vv_gates_total', 8)}",
+            "chronicle_chain_verified": nx_sum.get("chronicle_chain_verified"),
+            "aca_gate_status": nx_sum.get("aca_gate_status"),
+            "compiled_codex_hz": nx_sum.get("compiled_codex_hz"),
+        }
+    except Exception as exc:
+        families["nexus_earth_codex_vv_revival"] = {"active": False, "calibrated": False, "error": str(exc)}
+
     # Synthesize multi-family calibrated consensus targets
     consensus_targets: list[dict[str, Any]] = []
     for (ven, sym), bucket in votes.items():

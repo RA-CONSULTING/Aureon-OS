@@ -764,6 +764,60 @@ export interface FrontierFullCoveragePayload {
       supporting_layers?: string[];
     }>;
   } | null;
+  nexus_earth_codex_mesh?: {
+    schema_version?: string;
+    generated_at?: string;
+    elapsed_sec?: number;
+    truth_status?: string;
+    generated_values?: boolean;
+    zero_duplicate_api_calls?: boolean;
+    orders_placed?: number;
+    execution_authority?: string;
+    prime_seal?: string;
+    receipt_sha256?: string;
+    summary?: {
+      layers_online?: number;
+      layers_total?: number;
+      layers_calibrated?: number;
+      nexus_codex_coherence?: number;
+      harmonic_nexus_gamma?: number;
+      observatory_coherence?: number;
+      aca_gate_status?: string;
+      ping_pong_gamma_hat?: number;
+      prime_concordance_10_9_1?: number;
+      calm_index?: number;
+      compiled_codex_hz?: number;
+      active_sacred_symbol?: string;
+      active_rune?: string;
+      chronicle_chain_verified?: boolean;
+      chronicle_sequence?: number;
+      vv_gates_passed?: number;
+      vv_gates_total?: number;
+      vv_acceptance_pass_ratio?: number;
+      vv_verdict?: string;
+      immune_health_score?: number;
+      geopolitical_shock_alert?: boolean;
+      underwater_bleeding_guard?: boolean;
+      shared_substrate_quotes?: number;
+      fresh_venues?: string[];
+      hurdle_cleared_target_count?: number;
+    };
+    layers?: Record<
+      string,
+      {
+        active?: boolean;
+        calibrated?: boolean;
+        error?: string;
+        gates?: Array<{
+          gate: string;
+          doc_ref: string;
+          passed: boolean;
+          observed: string;
+        }>;
+        [k: string]: unknown;
+      }
+    >;
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {

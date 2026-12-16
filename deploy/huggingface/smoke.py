@@ -32,6 +32,7 @@ PUBLIC_READS = (
     "/api/frontier/full-coverage",
     "/api/frontier/repo-unification",
     "/api/frontier/quantum-quackers",
+    "/api/frontier/nexus-earth-codex",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",

@@ -77,6 +77,8 @@ export function TabLiveDiagnosticsPanel({
   const rluSum = rlu?.summary;
   const qqm = coverage.quantum_quackers_mesh;
   const qqSum = qqm?.summary;
+  const nxm = coverage.nexus_earth_codex_mesh;
+  const nxSum = nxm?.summary;
 
   const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
   const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
@@ -116,8 +118,8 @@ export function TabLiveDiagnosticsPanel({
       icon: Activity,
     },
     launcher: {
-      title: 'Whole-Repo Legacy Unification, Quantum Quackers 12-Layer Revival & 7-Stack Gap-Closer',
-      subtitle: 'Auto-awakened at launch: 57 subpackages, 17 legacy families, 12 Quantum Quackers layers, 4 Duck Commandos & 45/45 feeds',
+      title: 'Whole-Repo Legacy Unification, Quantum Quackers 12-Layer & Nexus-Earth-Codex 10-Layer V&V',
+      subtitle: 'Auto-awakened at launch: 57 subpackages, 18 legacy families, 12 Quantum Quackers layers, 10 Nexus-Earth-Codex & UTRE V&V layers & 45/45 feeds',
       icon: CheckCircle2,
     },
     trading: {
@@ -432,8 +434,8 @@ export function TabLiveDiagnosticsPanel({
               <div className="col-span-2 mt-1 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
                 <MetricTile
                   label="Legacy Families"
-                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 16} Online`}
-                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 16} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
+                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 18} Online`}
+                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 18} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
                   accent="teal"
                 />
                 <MetricTile
@@ -464,6 +466,45 @@ export function TabLiveDiagnosticsPanel({
                   value={`${fmtInt(rluSum.registry_systems_ready_or_running)}/${fmtInt(rluSum.registry_systems_total)}`}
                   sub={`${rluSum.hurdle_cleared_target_count ?? 0} Hurdle-Cleared Targets`}
                   accent="gold"
+                />
+              </div>
+            )}
+            {(qqSum || nxSum) && (
+              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
+                <MetricTile
+                  label="Quantum Quackers"
+                  value={`${qqSum?.layers_online ?? 0}/${qqSum?.layers_total ?? 12} Layers`}
+                  sub={`Coh ${fmt(qqSum?.quackers_coherence, 3)} · V14 Peak ${qqSum?.v14_peak_score ?? 0}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Nexus-Earth-Codex"
+                  value={`${nxSum?.layers_online ?? 0}/${nxSum?.layers_total ?? 10} Layers`}
+                  sub={`Coh ${fmt(nxSum?.nexus_codex_coherence, 3)} · 10-9-1 ${fmt(nxSum?.prime_concordance_10_9_1, 3)}`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Scientific V&V (UTRE)"
+                  value={`${nxSum?.vv_gates_passed ?? 0}/${nxSum?.vv_gates_total ?? 8} ${nxSum?.vv_verdict ?? '—'}`}
+                  sub={`Pass ${fmt((nxSum?.vv_acceptance_pass_ratio ?? 0) * 100, 1)}% · ACA ${nxSum?.aca_gate_status ?? '—'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Chronicle V7 SHA-256"
+                  value={nxSum?.chronicle_chain_verified ? 'VERIFIED' : 'CHECK'}
+                  sub={`Seq #${nxSum?.chronicle_sequence ?? 0} · Immune ${fmt((nxSum?.immune_health_score ?? 0) * 100, 0)}%`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Aureon Codex Compiler"
+                  value={`${fmt(nxSum?.compiled_codex_hz, 1)} Hz ${nxSum?.active_sacred_symbol ?? '◊'}`}
+                  sub={`Rune ${nxSum?.active_rune ?? '—'} · Calm ${fmt(nxSum?.calm_index, 3)}`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Observatory & Echo"
+                  value={`Obs ${fmt(nxSum?.observatory_coherence, 3)}`}
+                  sub={`PingPong γ̂ ${fmt(nxSum?.ping_pong_gamma_hat, 3)} · ${nxSum?.hurdle_cleared_target_count ?? 0} Targets`}
                 />
               </div>
             )}

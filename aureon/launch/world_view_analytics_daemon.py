@@ -1772,6 +1772,22 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         {},
     )
 
+    nexus_earth_codex_mesh: dict[str, Any] = _run_stage_cached(
+        "nexus_earth_codex_mesh",
+        45.0,
+        lambda: (
+            __import__(
+                "aureon.autonomous.nexus_earth_codex_revival_engine",
+                fromlist=["run_nexus_earth_codex_mesh"],
+            )
+            .run_nexus_earth_codex_mesh(root=REPO_ROOT, boot_mode=False, publish_bus=True)
+            .get("summary")
+            or {}
+        ),
+        stage_timings,
+        {},
+    )
+
     repo_legacy_unification: dict[str, Any] = _run_stage_cached(
         "repo_legacy_unification",
         45.0,
@@ -1867,6 +1883,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "cognition": cognition,
         "parallel_strategy_unity": parallel_unity_summary,
         "quantum_quackers_mesh": quantum_quackers_mesh,
+        "nexus_earth_codex_mesh": nexus_earth_codex_mesh,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
     }
@@ -1884,13 +1901,15 @@ def main() -> int:
     corpus_meta = index_knowledge_corpus_once()
     last_corpus_at = time.time()
 
-    # Pull all Quantum Quackers 12-layer systems, legacy modules, and dormant state organs online & calibrated on launch
+    # Pull all Quantum Quackers 12-layer, Nexus-Earth-Codex 10-layer, legacy modules, and dormant state organs online & calibrated on launch
     try:
+        from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
         from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
         from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
         if args.once:
             boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
+            boot_and_calibrate_nexus_earth_codex(root=REPO_ROOT)
             boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
         else:
             import threading as _boot_threading
@@ -1909,6 +1928,19 @@ def main() -> int:
                     )
                 except Exception as exc:
                     logger.warning("Launch quantum-quackers boot pass skipped: %s", exc)
+                try:
+                    nx_res = boot_and_calibrate_nexus_earth_codex(root=REPO_ROOT)
+                    ns = nx_res.get("summary") or {}
+                    print(
+                        f"[WORLD-VIEW:BOOT] nexus-earth-codex revived: "
+                        f"layers={ns.get('layers_online')}/{ns.get('layers_total')} "
+                        f"vv={ns.get('vv_gates_passed')}/{ns.get('vv_gates_total')}({ns.get('vv_verdict')}) "
+                        f"10-9-1={ns.get('prime_concordance_10_9_1')} "
+                        f"coherence={ns.get('nexus_codex_coherence')}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Launch nexus-earth-codex boot pass skipped: %s", exc)
                 try:
                     res = boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
                     s = res.get("summary") or {}
@@ -1938,6 +1970,7 @@ def main() -> int:
         summary = run_cycle(corpus_meta)
         rlu = summary.get("repo_legacy_unification") or {}
         qqm = summary.get("quantum_quackers_mesh") or {}
+        nxm = summary.get("nexus_earth_codex_mesh") or {}
         print(
             f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
             f"macro={summary['macro_news']['macro_risk']} "
@@ -1949,7 +1982,8 @@ def main() -> int:
             f"seer={summary['cognition']['seer_grade']}({summary['cognition']['seer_score']},runes={summary['cognition']['runes']}) "
             f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
             f"quackers={qqm.get('layers_online', 0)}/{qqm.get('layers_total', 12)} "
-            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 17)} "
+            f"nexus_codex={nxm.get('layers_online', 0)}/{nxm.get('layers_total', 10)} "
+            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 18)} "
             f"metacog={summary['cognition']['self_coherence']}",
             flush=True,
         )

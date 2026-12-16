@@ -236,6 +236,7 @@ def boot() -> dict[str, Any]:
         try:
             import threading
 
+            from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
             from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
             from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
@@ -253,6 +254,21 @@ def boot() -> dict[str, Any]:
                     )
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("quantum quackers boot skipped: %s", exc)
+                try:
+                    nx_res = boot_and_calibrate_nexus_earth_codex()
+                    ns = nx_res.get("summary") or {}
+                    logger.info(
+                        "🌐 nexus-earth-codex revival awake — layers=%s/%s vv=%s/%s(%s) 10-9-1=%s coherence=%s",
+                        ns.get("layers_online"),
+                        ns.get("layers_total"),
+                        ns.get("vv_gates_passed"),
+                        ns.get("vv_gates_total"),
+                        ns.get("vv_verdict"),
+                        ns.get("prime_concordance_10_9_1"),
+                        ns.get("nexus_codex_coherence"),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("nexus-earth-codex boot skipped: %s", exc)
                 try:
                     res = boot_and_calibrate_repo_legacy_systems()
                     s = res.get("summary") or {}

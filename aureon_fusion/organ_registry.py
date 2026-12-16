@@ -836,6 +836,23 @@ ORGANS = {
             "PYTHONUTF8": "1",
         }),
     },
+    "nexus_earth_codex_mesh": {
+        "module": "aureon.autonomous.nexus_earth_codex_revival_engine",
+        "match": "aureon.autonomous.nexus_earth_codex_revival_engine",
+        "args": ["--interval", "45"],
+        "cwd": str(AUREON_UPSTREAM),
+        "mode": "continuous (45s 10-layer Nexus-Earth-Codex & Scientific V&V revival: Harmonic Nexus operators, Observatory CCI, ACA Gate, Ping-Pong Resonance, Earth 10-9-1 AuraValidator, Aureon Institute Symbolic Compiler, Chronicle V7 SHA-256 ledger, UTRE V&V audit & Kimi Immune/Geopolitical benchmark; no orders)",
+        "log": str(LOGS / "organ_nexus_earth_codex_mesh.log"),
+        "env": _launch_env({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+            "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "PYTHONUTF8": "1",
+        }),
+    },
 }
 
 # On-demand tools that are NOT organs (note only — kept out of ORGANS on

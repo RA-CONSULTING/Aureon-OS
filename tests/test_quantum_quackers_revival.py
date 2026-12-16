@@ -100,6 +100,7 @@ def test_quantum_quackers_12layer_revival_boot_and_underwriter_tandem() -> None:
     assert summary["layers_online"] == 12
     assert summary["layers_total"] == 12
     assert summary["layers_calibrated"] == 12
+    assert summary["v14_peak_score"] > 0
     assert summary["provincial_commandos_online"] >= 3
     assert summary["temporal_ladder_tiers_total"] == 22
     assert summary["temporal_ladder_tiers_active"] >= 16

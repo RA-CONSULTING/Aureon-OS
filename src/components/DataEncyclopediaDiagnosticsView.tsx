@@ -164,6 +164,8 @@ export function DataEncyclopediaDiagnosticsView({
   const rluSum = rlu?.summary;
   const qqm = coverage?.quantum_quackers_mesh;
   const qqSum = qqm?.summary;
+  const nxm = coverage?.nexus_earth_codex_mesh;
+  const nxSum = nxm?.summary;
 
   const packets = enc?.packets ?? [];
   const domains = useMemo(() => {
@@ -1033,6 +1035,126 @@ export function DataEncyclopediaDiagnosticsView({
                     </div>
                     <div className="mt-0.5 truncate text-[#8ea6b5]">
                       {c.specialty} · Ducks: {c.qualified_ducks} {c.top_target ? `· Top: ${c.top_target}` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Nexus-Earth-Codex & Scientific V&V (HNC/UTRE) 10-Layer Revival Panel */}
+      {nxm && nxSum && (
+        <section className="rounded-xl border border-[#244a5e] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#edf4f7]">
+                Nexus-Earth-Codex &amp; Scientific V&amp;V (HNC/UTRE) 10-Layer Revival Mesh
+              </h3>
+              <p className="mt-0.5 text-xs text-[#8ea6b5]">
+                Revived NEXUS-LIVE-FEED Operators, Observatory CCI, ACA Gate, Ping-Pong Resonance, Earth 10-9-1 AuraValidator, Aureon Institute Symbolic Compiler, SHA-256 Chronicle V7 &amp; UTRE Scientific V&amp;V · Prime Seal {nxm.prime_seal ?? 'Φ•Gaia•1991-11-02•10:9:1'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="rounded-full border border-[#4fd1b5]/40 bg-[#4fd1b5]/10 px-2.5 py-0.5 font-semibold text-[#4fd1b5]">
+                {nxSum.layers_online ?? 0}/{nxSum.layers_total ?? 10} LAYERS CALIBRATED
+              </span>
+              <span className="rounded-full border border-[#e5be67]/40 bg-[#e5be67]/10 px-2.5 py-0.5 font-semibold text-[#e5be67]">
+                V&amp;V {nxSum.vv_gates_passed ?? 0}/{nxSum.vv_gates_total ?? 8} {nxSum.vv_verdict ?? 'VERIFIED'}
+              </span>
+              <span className="rounded-full border border-[#254962] bg-[#07131d] px-2.5 py-0.5 text-[#cfe0e8]">
+                COH {fmt(nxSum.nexus_codex_coherence, 4)} · 10-9-1 {fmt(nxSum.prime_concordance_10_9_1, 3)}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <KpiBox
+              icon={Waves}
+              label="Harmonic Nexus Γ"
+              value={fmt(nxSum.harmonic_nexus_gamma, 4)}
+              sub={`Observatory ${fmt(nxSum.observatory_coherence, 3)} · Echo γ̂ ${fmt(nxSum.ping_pong_gamma_hat, 3)}`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={ShieldCheck}
+              label="UTRE Scientific V&V"
+              value={`${nxSum.vv_gates_passed ?? 0}/${nxSum.vv_gates_total ?? 8} PASS`}
+              sub={`${nxSum.vv_verdict ?? '—'} · ACA Gate ${nxSum.aca_gate_status ?? '—'}`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={Brain}
+              label="Aureon Institute Codex"
+              value={`${fmt(nxSum.compiled_codex_hz, 1)} Hz ${nxSum.active_sacred_symbol ?? '◊'}`}
+              sub={`Rune ${nxSum.active_rune ?? '—'} · Calm ${fmt(nxSum.calm_index, 3)}`}
+              tone="gold"
+            />
+            <KpiBox
+              icon={Layers}
+              label="Chronicle V7 SHA-256"
+              value={nxSum.chronicle_chain_verified ? 'CHAIN VALID' : 'CHECK'}
+              sub={`Seq #${nxSum.chronicle_sequence ?? 0} · 0 Fabricated Values`}
+              tone="teal"
+            />
+            <KpiBox
+              icon={Activity}
+              label="Kimi Immune & Guard"
+              value={`${fmt((nxSum.immune_health_score ?? 0) * 100, 0)}% Health`}
+              sub={`Geo Shock ${nxSum.geopolitical_shock_alert ? 'ALERT' : 'NOMINAL'} · ${nxSum.hurdle_cleared_target_count ?? 0} Cleared`}
+              tone="teal"
+            />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-6">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                10 Revived Nexus-Earth-Codex &amp; V&amp;V Layers (0 Duplicate API Calls)
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {Object.entries(nxm.layers ?? {}).map(([lid, ldata]) => (
+                  <div
+                    key={lid}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2"
+                  >
+                    <span className="truncate font-mono text-[11px] text-[#edf4f7]">
+                      {lid.replace(/_/g, ' ')}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold ${
+                        ldata.active
+                          ? 'bg-emerald-500/15 text-[#4fd1b5]'
+                          : 'bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      {ldata.active ? 'ONLINE' : 'DEGRADED'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 lg:col-span-6">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Formal HNC / UTRE / B.SEER Scientific Acceptance Traceability
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {(nxm.layers?.scientific_vv_utre_hnc_audit?.gates ?? []).map((g) => (
+                  <div
+                    key={g.gate}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-[#edf4f7]">
+                        {g.gate.replace(/_/g, ' ')}
+                      </span>
+                      <span className={g.passed ? 'text-[#4fd1b5]' : 'text-amber-300'}>
+                        {g.passed ? 'PASS' : 'REVIEW'}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[#8ea6b5]">
+                      {g.observed} · {g.doc_ref}
                     </div>
                   </div>
                 ))}

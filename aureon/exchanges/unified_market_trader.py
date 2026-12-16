@@ -1179,6 +1179,7 @@ class UnifiedMarketTrader:
         self._queen_exchange_governance_status = status
         self._unity_composition_ref = unity_composition
         self._unity_plan_supplier_ref = unity_plan_supplier
+        self._trusted_unity_plan_supplier_ids_ref = tuple(trusted_unity_plan_supplier_ids or ())
 
     def _governed_client_for(self, exchange: str):
         """Return the canonical mutation brain, never a raw provider client."""
@@ -2408,7 +2409,13 @@ class UnifiedMarketTrader:
         self._last_kraken_init_attempt = now
         _repair_stdio()
         try:
-            self.kraken = KrakenMarginArmyTrader(dry_run=self.dry_run)
+            self.kraken = KrakenMarginArmyTrader(
+                dry_run=self.dry_run,
+                unity_composition=getattr(self, "_unity_composition_ref", None),
+                unity_plan_supplier=getattr(self, "_unity_plan_supplier_ref", None),
+                trusted_unity_plan_supplier_ids=getattr(self, "_trusted_unity_plan_supplier_ids_ref", ()),
+                mycelium_network=getattr(self, "_mycelium", None),
+            )
             self.kraken_error = str(getattr(getattr(self.kraken, "client", None), "last_error", "") or "")
             if not self.kraken_error and not self.kraken_ready:
                 self._startup_kraken(force=True)
@@ -2431,7 +2438,13 @@ class UnifiedMarketTrader:
             if _is_closed_stream_error(e):
                 _repair_stdio()
                 try:
-                    self.kraken = KrakenMarginArmyTrader(dry_run=self.dry_run)
+                    self.kraken = KrakenMarginArmyTrader(
+                        dry_run=self.dry_run,
+                        unity_composition=getattr(self, "_unity_composition_ref", None),
+                        unity_plan_supplier=getattr(self, "_unity_plan_supplier_ref", None),
+                        trusted_unity_plan_supplier_ids=getattr(self, "_trusted_unity_plan_supplier_ids_ref", ()),
+                        mycelium_network=getattr(self, "_mycelium", None),
+                    )
                     self.kraken_error = ""
                     if not self.kraken_ready:
                         self._startup_kraken(force=True)
@@ -6477,6 +6490,62 @@ class UnifiedMarketTrader:
                 downstream_stage="exchange_action_plan",
                 last_timestamp=qq_ts,
                 blocker="" if qq_fresh else "quantum_quackers_mesh_missing_or_stale",
+            )
+        )
+
+        # 19. Nexus-Earth-Codex & Scientific V&V (HNC/UTRE) 10-Layer Revival Mesh
+        nx_raw = _load_daemon_json("state/aureon_nexus_earth_codex_mesh.json")
+        nx_ts = nx_raw.get("generated_at") or nx_raw.get("updated_at")
+        nx_age = self._timestamp_age_seconds(nx_ts)
+        nx_sum = nx_raw.get("summary") if isinstance(nx_raw.get("summary"), dict) else {}
+        nx_fresh = bool(
+            nx_raw
+            and nx_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= nx_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+            and int(nx_sum.get("layers_online") or 0) > 0
+        )
+        if nx_fresh:
+            for n_item in (nx_raw.get("calibrated_consensus_targets") or [])[:6]:
+                if not isinstance(n_item, dict) or not n_item.get("clears_frontier_hurdle"):
+                    continue
+                n_sym = self._world_route_symbol(str(n_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(n_item.get("symbol"))
+                n_side = str(n_item.get("side") or "BUY").upper()
+                n_conf = self._clamp01(float(n_item.get("calibrated_confidence") or 0.0))
+                if not n_sym or n_side not in {"BUY", "SELL"} or n_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=n_sym,
+                    confidence=n_conf,
+                    side=n_side,
+                    reason="nexus_earth_codex_10layer_calibrated_consensus",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(n_sym, 0.0),
+                    change_pct=symbol_to_change.get(n_sym, 0.0),
+                    extra={
+                        "supporting_layers": n_item.get("supporting_layers", []),
+                        "expected_net_edge_pct": n_item.get("expected_net_edge_pct"),
+                        "w_now": n_item.get("w_now"),
+                        "vv_verdict": nx_sum.get("vv_verdict"),
+                        "prime_concordance_10_9_1": nx_sum.get("prime_concordance_10_9_1"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(n_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="NexusEarthCodexRevivalMesh",
+                facet="nexus_live_feed_observatory_earth_10_9_1_aureon_institute_codex_chronicle_v7_utre_vv",
+                wire_path="central_beat.world_financial_ecosystem.nexus_earth_codex_mesh",
+                evidence_source="state/aureon_nexus_earth_codex_mesh.json",
+                present=bool(nx_raw),
+                active_this_cycle=nx_fresh,
+                fresh=nx_fresh,
+                usable_for_decision=nx_fresh,
+                fed_to_decision_logic=nx_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=nx_ts,
+                blocker="" if nx_fresh else "nexus_earth_codex_mesh_missing_or_stale",
             )
         )
 

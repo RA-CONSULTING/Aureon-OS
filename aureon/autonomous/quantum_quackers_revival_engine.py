@@ -1215,7 +1215,29 @@ def run_quantum_quackers_revival_mesh(
 
         v14 = V14ScoringEngine()
         v14_scores: List[Dict[str, Any]] = []
-        for q in sorted(quotes, key=lambda item: abs(_finite(item.get("change_24h_pct"), 0.0)), reverse=True)[:10]:
+        v14_candidates: List[Dict[str, Any]] = []
+        v14_seen: set[str] = set()
+        # Prioritize liquid SQLite-backed anchors first so V14 evaluates real multi-bar waves,
+        # then add top live movers across venues (zero fabricated bars).
+        anchor_order = ("BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "AVAX", "LINK", "LTC", "BNB", "DOT", "ATOM", "SPY", "NVDA")
+        quote_by_base: Dict[str, Dict[str, Any]] = {}
+        for q_item in quotes:
+            b_u = str(q_item.get("base") or "").upper().strip()
+            if b_u and (b_u not in quote_by_base or _finite(q_item.get("volume_24h_quote"), 0.0) > _finite(quote_by_base[b_u].get("volume_24h_quote"), 0.0)):
+                quote_by_base[b_u] = q_item
+        for anchor_sym in anchor_order:
+            if anchor_sym in quote_by_base and anchor_sym not in v14_seen:
+                v14_candidates.append(quote_by_base[anchor_sym])
+                v14_seen.add(anchor_sym)
+        for q_item in sorted(quotes, key=lambda item: abs(_finite(item.get("change_24h_pct"), 0.0)), reverse=True):
+            b_u = str(q_item.get("base") or "").upper().strip()
+            if b_u and b_u not in v14_seen:
+                v14_candidates.append(q_item)
+                v14_seen.add(b_u)
+            if len(v14_candidates) >= 18:
+                break
+
+        for q in v14_candidates[:18]:
             base = str(q.get("base") or "").upper().strip()
             venue = str(q.get("venue") or "kraken").lower().strip()
             bars = _query_indexed_ohlcv(root, base, limit=40)
@@ -1229,6 +1251,7 @@ def run_quantum_quackers_revival_mesh(
             v14_scores.append({
                 "symbol": base,
                 "venue": venue,
+                "bars_used": len(bars),
                 "v14_score": total_pts,
                 "rsi": round(float(v14.calculate_rsi(base)), 2),
                 "wave_pos": round(float(v14.calculate_wave_position(base)), 4),
