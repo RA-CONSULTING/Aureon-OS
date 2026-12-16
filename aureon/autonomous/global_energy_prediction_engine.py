@@ -584,6 +584,38 @@ def _issue_new_global_energy_forecasts(
 
     added = 0
 
+    # Build domain-specific empirical calibrator for global energy flow forecasts (separate from spot fee-hurdle PAVA)
+    ef_graded = ledger.get("graded") if isinstance(ledger.get("graded"), list) else []
+    ef_domain_stats: Dict[str, Tuple[int, int]] = {}
+    ef_target_stats: Dict[str, Tuple[int, int]] = {}
+    for g in ef_graded:
+        if not isinstance(g, Mapping):
+            continue
+        dom = str(g.get("domain") or "bucket_energy")
+        tgt = str(g.get("target") or "")
+        hit_i = 1 if bool(g.get("hit")) else 0
+        dn, dh = ef_domain_stats.get(dom, (0, 0))
+        ef_domain_stats[dom] = (dn + 1, dh + hit_i)
+        tn, th = ef_target_stats.get(f"{dom}:{tgt}", (0, 0))
+        ef_target_stats[f"{dom}:{tgt}"] = (tn + 1, th + hit_i)
+
+    def _calibrate_energy_flow_prob(domain: str, target: str, raw_prob: float) -> float:
+        """Calibrate macro/energy-flow probabilities strictly from energy-flow empirical posteriors (not spot fee-hurdle bins)."""
+        p = _clamp(raw_prob, 0.25, 0.88)
+        dn, dh = ef_domain_stats.get(domain, (0, 0))
+        tn, th = ef_target_stats.get(f"{domain}:{target}", (0, 0))
+        if dn < 4 and tn < 3:
+            return round(p, 4)
+        dom_post = (dh + 3.0 * p) / (dn + 3.0)
+        if tn >= 3:
+            tgt_post = (th + 2.0 * dom_post) / (tn + 2.0)
+            w_t = tn / (tn + 6.0)
+            cal = (1.0 - w_t) * dom_post + w_t * tgt_post
+        else:
+            w_d = dn / (dn + 8.0)
+            cal = (1.0 - w_d) * p + w_d * dom_post
+        return round(_clamp(cal, 0.15, 0.90), 4)
+
     def _enqueue(
         domain: str,
         target: str,
@@ -599,13 +631,7 @@ def _issue_new_global_energy_forecasts(
         key = f"{domain}:{target}:{horizon_sec}"
         if key in existing_keys or len(pending) >= MAX_PENDING_ENERGY_FORECASTS:
             return
-        cal_p = apply_empirical_probability_calibration(
-            raw_prob,
-            calibration_params,
-            bucket=bucket if domain == "bucket_energy" else None,
-        )
-        # Keep energy-flow predictions centered cleanly (never blindly 0.96)
-        cal_p = round(_clamp(cal_p, 0.15, 0.85), 4)
+        cal_p = _calibrate_energy_flow_prob(domain, target, raw_prob)
         fid = hashlib.sha1(f"{key}|{now_ts}".encode("utf-8")).hexdigest()[:16]
         pending.append({
             "id": fid,
