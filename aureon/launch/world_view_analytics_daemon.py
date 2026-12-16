@@ -282,6 +282,29 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
     prices: dict[str, float] = {}
     changes: dict[str, float] = {}
 
+    # 0. Unified multi-venue price cache (preserves real non-zero 24h deltas from Binance/Kraken/Alpaca/Capital)
+    unified_data = _read_json(REPO_ROOT / "ws_cache" / "unified_prices.json")
+    u_tickers = unified_data.get("ticker_cache") or unified_data.get("tickers") or (unified_data if isinstance(unified_data, dict) else {})
+    if isinstance(u_tickers, dict):
+        for sym, info in u_tickers.items():
+            if not isinstance(info, dict):
+                continue
+            raw_sym = str(sym).upper().split(":")[-1]
+            key = raw_sym[:-1] if raw_sym.endswith("USDT") else raw_sym
+            try:
+                p = float(info.get("price") or 0.0)
+                if math.isfinite(p) and p > 0:
+                    prices.setdefault(key, p)
+                    if raw_sym != key:
+                        prices.setdefault(raw_sym, p)
+                ch = float(info.get("change24h") or info.get("change_24h") or info.get("change") or info.get("change_pct") or 0.0)
+                if math.isfinite(ch) and (abs(ch) > 1e-9 or key not in changes):
+                    changes[key] = ch
+                    if raw_sym != key and (abs(ch) > 1e-9 or raw_sym not in changes):
+                        changes[raw_sym] = ch
+            except (TypeError, ValueError):
+                pass
+
     ws_data = _read_json(REPO_ROOT / "ws_cache" / "ws_prices.json")
     raw_prices = ws_data.get("prices") if isinstance(ws_data.get("prices"), dict) else {}
     for sym, val in raw_prices.items():
@@ -307,7 +330,7 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
                 if math.isfinite(p) and p > 0:
                     prices.setdefault(key, p)
                 ch = float(info.get("change24h") or info.get("change") or info.get("change_pct") or 0.0)
-                if math.isfinite(ch):
+                if math.isfinite(ch) and (abs(ch) > 1e-9 or key not in changes):
                     changes[key] = ch
             except (TypeError, ValueError):
                 pass
@@ -340,7 +363,7 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
             if math.isfinite(p) and p > 0:
                 prices[key] = p
             ch = float(info.get("change_pct") or 0.0)
-            if math.isfinite(ch):
+            if math.isfinite(ch) and (abs(ch) > 1e-9 or key not in changes):
                 changes[key] = ch
         except (TypeError, ValueError):
             pass
@@ -356,7 +379,7 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
             if math.isfinite(p) and p > 0:
                 prices[key] = p
             ch = float(info.get("change_pct") or 0.0)
-            if math.isfinite(ch):
+            if math.isfinite(ch) and (abs(ch) > 1e-9 or key not in changes):
                 changes[key] = ch
         except (TypeError, ValueError):
             pass
@@ -1285,6 +1308,7 @@ def refresh_seer_lyra_and_metacognition(
             equity_pressure=ep_raw,
             persist=True,
         )
+        fwf_state_pre = _read_json(STATE_DIR / "aureon_fluid_wave_cycle_forensics.json")
         deep_reasoning_5w_raw = run_narrative_precursor_and_5w_reasoning(
             root=REPO_ROOT,
             prices=prices,
@@ -1298,6 +1322,7 @@ def refresh_seer_lyra_and_metacognition(
             solar_cme=solar_cme_safe,
             temporal_eta=temporal_eta_summary,
             gap_closer=gap_closer_raw,
+            fluid_wave_forensics=fwf_state_pre,
             persist=True,
         )
         sqlite_archive_counts = persist_observations_to_history_sqlite(
@@ -1404,6 +1429,7 @@ def refresh_seer_lyra_and_metacognition(
             "data_packet_encyclopedia_coverage": round(float(enc_sum.get("packet_coverage_ratio", 0.5) or 0.5), 4),
             "cross_phase_kuramoto_coherence": round(float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5), 4),
             "institutional_gap_closer_coverage": round(float(gap_closer_raw.get("coverage_ratio", 0.5) or 0.5), 4),
+            "gary_leckey_fluid_wave_forensics": round(float(((_read_json(STATE_DIR / "aureon_fluid_wave_cycle_forensics.json").get("summary") or {}).get("thinking_pathway_coherence", 0.72)) or 0.72), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1537,6 +1563,7 @@ def refresh_seer_lyra_and_metacognition(
         "global_energy_flow": global_energy_flow_compact,
         "unified_probability_backtest": unified_backtest_compact,
         "cognitive_prediction_self_awareness": (_read_json(STATE_DIR / "aureon_global_energy_prediction_engine.json").get("cognitive_self_understanding") or {}),
+        "fluid_wave_cycle_forensics": (_read_json(STATE_DIR / "aureon_fluid_wave_cycle_forensics.json").get("summary") or {}),
         "equity_energy_pressure": equity_pressure_summary,
         "global_data_feed_audit": audit_sum,
         "climate_geopolitical_landscape": {
@@ -1797,6 +1824,22 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         {},
     )
 
+    fluid_wave_forensics: dict[str, Any] = _run_stage_cached(
+        "fluid_wave_forensics",
+        45.0,
+        lambda: (
+            __import__(
+                "aureon.autonomous.fluid_wave_cycle_forensics_engine",
+                fromlist=["run_fluid_wave_cycle_forensics"],
+            )
+            .run_fluid_wave_cycle_forensics(root=REPO_ROOT, boot_mode=False, publish_bus=True, persist=True)
+            .get("summary")
+            or {}
+        ),
+        stage_timings,
+        {},
+    )
+
     global_energy_predictions: dict[str, Any] = _run_stage_cached(
         "global_energy_predictions",
         45.0,
@@ -1909,6 +1952,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "parallel_strategy_unity": parallel_unity_summary,
         "quantum_quackers_mesh": quantum_quackers_mesh,
         "nexus_earth_codex_mesh": nexus_earth_codex_mesh,
+        "fluid_wave_forensics": fluid_wave_forensics,
         "global_energy_predictions": global_energy_predictions,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
@@ -1929,12 +1973,14 @@ def main() -> int:
 
     # Pull all Quantum Quackers 12-layer, Nexus-Earth-Codex 10-layer, legacy modules, and dormant state organs online & calibrated on launch
     try:
+        from aureon.autonomous.fluid_wave_cycle_forensics_engine import boot_and_calibrate_fluid_wave_forensics
         from aureon.autonomous.global_energy_prediction_engine import boot_and_calibrate_energy_predictions
         from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
         from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
         from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
         if args.once:
+            boot_and_calibrate_fluid_wave_forensics(root=REPO_ROOT)
             boot_and_calibrate_energy_predictions(root=REPO_ROOT)
             boot_and_calibrate_quantum_quackers(root=REPO_ROOT)
             boot_and_calibrate_nexus_earth_codex(root=REPO_ROOT)
@@ -1943,6 +1989,20 @@ def main() -> int:
             import threading as _boot_threading
 
             def _launch_legacy_boot() -> None:
+                try:
+                    fw_res = boot_and_calibrate_fluid_wave_forensics(root=REPO_ROOT)
+                    fs = fw_res.get("summary") or {}
+                    print(
+                        f"[WORLD-VIEW:BOOT] fluid-wave forensics calibrated: "
+                        f"regime={fs.get('fluid_regime')}(Re={fs.get('crypto_reynolds')}) "
+                        f"cymatics={fs.get('cymatic_pattern')} phase={fs.get('live_cycle_phase')} "
+                        f"cycles={fs.get('crypto_cycles_mapped')}({fs.get('live_swing_markers_mapped')} markers) "
+                        f"shaper={fs.get('dominant_energy_shaper')}({fs.get('dominant_energy_shaper_pct')}%) "
+                        f"analog={fs.get('nearest_historical_analog')}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Launch fluid-wave forensics boot pass skipped: %s", exc)
                 try:
                     ep_res = boot_and_calibrate_energy_predictions(root=REPO_ROOT)
                     es = ep_res.get("summary") or {}
@@ -2012,6 +2072,7 @@ def main() -> int:
         rlu = summary.get("repo_legacy_unification") or {}
         qqm = summary.get("quantum_quackers_mesh") or {}
         nxm = summary.get("nexus_earth_codex_mesh") or {}
+        fwm = summary.get("fluid_wave_forensics") or {}
         epm = summary.get("global_energy_predictions") or {}
         print(
             f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
@@ -2025,8 +2086,9 @@ def main() -> int:
             f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
             f"quackers={qqm.get('layers_online', 0)}/{qqm.get('layers_total', 12)} "
             f"nexus_codex={nxm.get('layers_online', 0)}/{nxm.get('layers_total', 10)} "
+            f"fwf=Re:{fwm.get('crypto_reynolds', '?')}/{fwm.get('cymatic_pattern', '?')}/{fwm.get('dominant_energy_shaper', '?')} "
             f"epred=brier:{epm.get('recalibrated_brier_score', '?')}(rew:{epm.get('cumulative_reward_score', 0)}) "
-            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 19)} "
+            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 20)} "
             f"metacog={summary['cognition']['self_coherence']}",
             flush=True,
         )

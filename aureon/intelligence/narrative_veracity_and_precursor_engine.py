@@ -960,15 +960,20 @@ def run_narrative_precursor_and_5w_reasoning(
     solar_cme: Mapping[str, Any],
     temporal_eta: Optional[Mapping[str, Any]] = None,
     gap_closer: Optional[Mapping[str, Any]] = None,
+    fluid_wave_forensics: Optional[Mapping[str, Any]] = None,
     now: Optional[float] = None,
     persist: bool = True,
 ) -> Dict[str, Any]:
     """Run complete Fake-News Veracity, Market-Implied Precursor Forecasting, Validated
-    Prediction Grading, and 5-W + 5-Angle Multi-Perspective Deep Reasoning Synthesis.
+    Prediction Grading, and 5-W + 6-Angle Multi-Perspective Deep Reasoning Synthesis
+    (grounded in Gary Leckey Fluid Dynamics, Wave Dynamics & Historical Cycle Forensics).
     """
     base = (root or REPO_ROOT).resolve()
     now_ts = time.time() if now is None else float(now)
     now_iso = _utc_iso(now_ts)
+    fwf = dict(fluid_wave_forensics) if isinstance(fluid_wave_forensics, Mapping) else _read_json(base / "state" / "aureon_fluid_wave_cycle_forensics.json")
+    fwf_sum = fwf.get("summary") if isinstance(fwf.get("summary"), Mapping) else {}
+    fwf_cal = fwf.get("future_calibration") if isinstance(fwf.get("future_calibration"), Mapping) else {}
 
     veracity = analyze_news_veracity_and_manipulation(
         geo_news=geo_news,
@@ -1055,6 +1060,10 @@ def run_narrative_precursor_and_5w_reasoning(
             "solar_cme_regime": solar_reg,
             "narrative_veracity_regime": veracity["narrative_regime"],
             "dominant_market_implied_precursor": (precursors.get("dominant_precursor") or {}).get("hypothesis_id"),
+            "fluid_wave_cycle_phase": fwf_sum.get("live_cycle_phase"),
+            "dominant_six_factor_energy_shaper": fwf_sum.get("dominant_energy_shaper"),
+            "nearest_historical_cycle_analog": fwf_sum.get("nearest_historical_analog"),
+            "liquid_aluminium_cymatics": fwf_sum.get("cymatic_pattern"),
         },
         "where": {
             "highest_geopolitical_stress_region": hottest_region[0],
@@ -1074,12 +1083,21 @@ def run_narrative_precursor_and_5w_reasoning(
             "transmission_chain": (
                 f"Macro (VIX={vix_v}, DXY_chg={sig['dxy_change_pct']:+.2f}%, F&G={fng:.0f}) + "
                 f"Geopolitics (idx={geo_idx:.2f}, oil={sig['oil_24h_pct']:+.2f}%) + "
-                f"Climate (stress={clim_idx:.2f}) + Solar/CME ({solar_reg}, stress={geomag_stress:.2f}) -> "
+                f"Climate (stress={clim_idx:.2f}) + Solar/CME ({solar_reg}, stress={geomag_stress:.2f}) + "
+                f"Gary Leckey Fluid-Wave Physics (Re={fwf_sum.get('crypto_reynolds', '?')}, "
+                f"divJ={fwf_sum.get('navier_stokes_flux_div', '?')}, cymatics={fwf_sum.get('cymatic_pattern', '?')}, "
+                f"FFT={fwf_sum.get('dominant_fft_cycle_hours', '?')}h, phase={fwf_sum.get('live_cycle_phase', '?')}) -> "
                 f"Global Energy Flow ({sig['flow_regime']}, pressure={global_pressure:+.3f}) + "
                 f"Microstructure Tape (bias={micro_bias:+.3f}, manip={manip_risk:.2f}) -> "
-                f"Calibrated Probability Matrix & 5-Wave Observer Collapse."
+                f"6-Factor Cycle Analog Calibration ({fwf_sum.get('nearest_historical_analog', 'NONE')}) & 5-Wave Observer Collapse."
             ),
             "veracity_filter": f"{veracity['corroborated_story_count']}/{veracity['headlines_audited']} stories corroborated/Tier-1; {veracity['flagged_narrative_count']} flagged for sensationalism or tape divergence.",
+            "fluid_wave_future_calibration": {
+                "bias": fwf_cal.get("fluid_wave_future_bias", 0.0),
+                "fake_narrative_discount": fwf_cal.get("fake_narrative_discount", 1.0),
+                "space_weather_vol_multiplier": fwf_cal.get("space_weather_vol_multiplier", 1.0),
+                "geopolitical_risk_haircut": fwf_cal.get("geopolitical_risk_haircut", 1.0),
+            },
         },
     }
 
@@ -1118,7 +1136,18 @@ def run_narrative_precursor_and_5w_reasoning(
         0.04,
         0.85,
     )
-    total_w = raw_bull + raw_bear + raw_manip + raw_geo_macro + raw_solar
+    fwf_sim = _finite(fwf_sum.get("nearest_analog_similarity"), 0.0)
+    fwf_re = _finite(fwf_sum.get("crypto_reynolds"), 0.0)
+    fwf_bias = _finite(fwf_cal.get("fluid_wave_future_bias"), 0.0)
+    raw_fluid_wave = _clamp(
+        0.14
+        + 0.30 * _clamp(fwf_re / 200.0, 0.0, 1.0)
+        + 0.25 * fwf_sim
+        + 0.20 * min(1.0, abs(fwf_bias) * 5.0),
+        0.08,
+        0.90,
+    )
+    total_w = raw_bull + raw_bear + raw_manip + raw_geo_macro + raw_solar + raw_fluid_wave
 
     angles: Dict[str, Dict[str, Any]] = {
         "bull_expansion_angle": {
@@ -1184,6 +1213,26 @@ def run_narrative_precursor_and_5w_reasoning(
             ],
             "invalidation_trigger": "Solar/CME conditions shift to G2+ storm or X-class flare requiring wider stop/vol buffers.",
         },
+        "fluid_wave_cycle_forensics_angle": {
+            "weight": round(raw_fluid_wave / total_w, 4),
+            "stance": str(fwf_sum.get("live_cycle_phase") or "FLUID_WAVE_CALIBRATION"),
+            "thesis": (
+                f"Gary Leckey Fluid-Wave physics shows {fwf_sum.get('fluid_regime', sig['flow_regime'])} flow "
+                f"(Re={fwf_sum.get('crypto_reynolds', '?')}, divJ={fwf_sum.get('navier_stokes_flux_div', '?')}, "
+                f"cymatics={fwf_sum.get('cymatic_pattern', '?')}, FFT={fwf_sum.get('dominant_fft_cycle_hours', '?')}h) "
+                f"shaped primarily by {fwf_sum.get('dominant_energy_shaper', 'multi_factor')} "
+                f"({fwf_sum.get('dominant_energy_shaper_pct', '?')}%); nearest historical cycle analog "
+                f"{fwf_sum.get('nearest_historical_analog', 'NONE')} (sim={fwf_sim:.3f}) calibrates future bias "
+                f"{fwf_bias:+.4f}, fake-narrative discount {fwf_cal.get('fake_narrative_discount', 1.0)}x, "
+                f"and space-weather volatility envelope {fwf_cal.get('space_weather_vol_multiplier', 1.0)}x."
+            ),
+            "supporting_signals": [
+                f"Crypto Reynolds={fwf_sum.get('crypto_reynolds', '?')}, Strouhal={fwf_sum.get('strouhal_vortex_index', '?')}, D_eff/D_0={fwf_sum.get('thermal_diffusivity_mult', '?')}x",
+                f"Mapped {fwf_sum.get('crypto_cycles_mapped', 0)} live cycles ({fwf_sum.get('live_swing_markers_mapped', 0)} swing markers) + {fwf_sum.get('canonical_historical_markers', 6)} historical benchmarks",
+                f"Dominant energy shaper={fwf_sum.get('dominant_energy_shaper', '?')} ({fwf_sum.get('dominant_energy_shaper_pct', '?')}%), thinking pathways={fwf_sum.get('thinking_pathways_online', '7/7')}",
+            ],
+            "invalidation_trigger": "Fluid regime transitions from TURBULENT to LAMINAR with positive Navier-Stokes flux divergence and spoof alerts clearing.",
+        },
     }
 
     dominant_angle_key = max(angles.keys(), key=lambda k: angles[k]["weight"])
@@ -1191,6 +1240,7 @@ def run_narrative_precursor_and_5w_reasoning(
     # Logic consistency audit checks
     consistency_checks = {
         "tape_vs_headline_coherent": bool(narr_manip < 0.45),
+        "fluid_wave_physics_integrated": bool(fwf_sum.get("gary_leckey_fluid_wave_active", False)),
         "solar_backtest_empirically_bounded": bool(
             abs(_finite(((solar_cme.get("live_probability_field_calibration") or {}).get("bucket_probability_adjustments") or {}).get("crypto_major"), 0.0)) <= 0.05
         ),
@@ -1198,10 +1248,11 @@ def run_narrative_precursor_and_5w_reasoning(
         "prediction_ledger_accuracy_status": pred_ledger["logic_accuracy_status"],
         "logic_coherence_score": round(
             _clamp(
-                0.30 * veracity["mean_veracity_score"]
-                + 0.25 * (1.0 - narr_manip)
-                + 0.25 * _finite(observer_collapse.get("mean_field_coherence"), 0.55)
-                + 0.20 * (1.0 - _finite(pred_ledger.get("brier_score"), 0.22)),
+                0.25 * veracity["mean_veracity_score"]
+                + 0.20 * (1.0 - narr_manip)
+                + 0.20 * _finite(observer_collapse.get("mean_field_coherence"), 0.55)
+                + 0.15 * (1.0 - _finite(pred_ledger.get("brier_score"), 0.22))
+                + 0.20 * _finite(fwf_sum.get("thinking_pathway_coherence"), 0.72),
                 0.10,
                 0.98,
             ),
@@ -1247,9 +1298,13 @@ def run_narrative_precursor_and_5w_reasoning(
             "probability_guard": {
                 "narrative_manipulation_risk": narr_manip,
                 "elevated_fake_news_trap": bool(narr_manip >= 0.45),
+                "fake_narrative_discount": fwf_cal.get("fake_narrative_discount", 1.0),
+                "space_weather_vol_multiplier": fwf_cal.get("space_weather_vol_multiplier", 1.0),
+                "fluid_wave_future_bias": fwf_bias,
                 "recommended_confidence_delta": round(-0.04 if narr_manip >= 0.45 else (+0.015 if veracity["corroborated_story_count"] >= 3 else 0.0), 4),
             },
         },
+        "fluid_wave_cycle_forensics_summary": fwf_sum,
         "narrative_veracity_and_manipulation": veracity_clean,
         "market_implied_event_precursors": precursors,
         "validated_prediction_summary": ledger_compact,

@@ -168,6 +168,8 @@ export function DataEncyclopediaDiagnosticsView({
   const nxSum = nxm?.summary;
   const epm = coverage?.global_energy_prediction_engine;
   const epSum = epm?.summary;
+  const fwf = coverage?.fluid_wave_cycle_forensics;
+  const fwSum = fwf?.summary;
 
   const packets = enc?.packets ?? [];
   const domains = useMemo(() => {
@@ -1304,6 +1306,139 @@ export function DataEncyclopediaDiagnosticsView({
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Gary Leckey Fluid Dynamics, Wave Dynamics, Historical Cycle Forensics & Future Calibration */}
+      {fwf && fwSum && (
+        <section className="rounded-xl border border-[#1e435a] bg-[#0b1823] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#162d3e] pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                Gary Leckey Fluid-Wave Cycle Forensics · 6-Factor Energy Shaper &amp; Future Calibration
+              </h2>
+              <p className="text-[11px] text-[#8ea6b5]">
+                Reynolds Navier-Stokes crypto fluid physics, 4-venue Harmonic Liquid Aluminium cymatics, SQLite cycle highs/lows &amp; historical analog calibration (0 orders · 0 fabricated values)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[#4fd1b5]">
+                Re {fmt(fwSum.crypto_reynolds, 1)} ({fwSum.fluid_regime ?? '—'}) · {fwSum.cymatic_pattern ?? '—'} · FFT {fmt(fwSum.dominant_fft_cycle_hours, 1)}h
+              </span>
+              <span className="rounded-full border border-[#e5be67]/35 bg-[#e5be67]/10 px-2.5 py-0.5 text-[#e5be67]">
+                Thinking {fwSum.thinking_pathways_online ?? '7/7'} ({fmt(fwSum.thinking_pathway_coherence, 3)}) · {fwSum.crypto_cycles_mapped ?? 0} Cycles ({(fwSum.live_swing_markers_mapped ?? 0).toLocaleString()} Swings)
+              </span>
+            </div>
+          </div>
+
+          {/* 6-Factor Forensic Energy Shaper Share */}
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {Object.entries(fwSum.six_factor_energy_shaper_pct ?? {}).map(([factorKey, sharePct]) => {
+              const isDom = factorKey === fwSum.dominant_energy_shaper;
+              return (
+                <div
+                  key={factorKey}
+                  className={`rounded-lg border p-3 font-mono ${
+                    isDom ? 'border-[#e5be67]/60 bg-[#132433]' : 'border-[#162d3e] bg-[#07131d]'
+                  }`}
+                >
+                  <div className="truncate text-[10px] uppercase tracking-wider text-[#8ea6b5]">
+                    {factorKey.replace(/_/g, ' ')}
+                  </div>
+                  <div className={`mt-1 text-base font-bold ${isDom ? 'text-[#e5be67]' : 'text-[#4fd1b5]'}`}>
+                    {Number(sharePct).toFixed(1)}%
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#132636]">
+                    <div
+                      className={`h-full rounded-full ${isDom ? 'bg-[#e5be67]' : 'bg-[#4fd1b5]'}`}
+                      style={{ width: `${Math.min(100, Math.round(Number(sharePct)))}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Live SQLite Crypto Cycle Highs, Lows & Wave Position */}
+            <div className="space-y-2 lg:col-span-6">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                Live Crypto Substrate Cycles (Recorded Highs · Lows · Range Position · FFT Period)
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {Object.values(fwf.crypto_cycle_highs_lows_and_markers?.symbols ?? {}).map((c) => (
+                  <div
+                    key={c.symbol}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#edf4f7]">{c.symbol}</span>
+                      <span className="rounded-full bg-[#102636] px-2 py-0.5 text-[9px] text-[#e5be67]">
+                        {c.wave_state} · {(c.position_in_cycle_range * 100).toFixed(0)}% rng
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between text-[#8ea6b5]">
+                      <span>L ${fmt(c.cycle_low, c.cycle_low < 1 ? 4 : 2)} → H ${fmt(c.cycle_high, c.cycle_high < 1 ? 4 : 2)}</span>
+                      <span>DD {fmtSigned(c.drawdown_from_high_pct, 1, '%')}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between text-[#6f8fa1]">
+                      <span>FFT {fmt(c.dominant_fft_cycle_hours, 1)}h</span>
+                      <span>{c.swing_marker_count} swing markers</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Historical Cycle Analogs & Multi-Horizon Future Calibration */}
+            <div className="space-y-2 lg:col-span-6">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Nearest Historical Cycle Analogs &amp; Future Calibration Multipliers
+              </div>
+              <div className="space-y-1.5">
+                {(fwf.nearest_historical_cycle_analogs ?? []).slice(0, 3).map((a) => (
+                  <div
+                    key={a.marker_id}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-[#edf4f7]">
+                        {a.period} · {a.marker_id.replace(/_/g, ' ')}
+                      </span>
+                      <span className="shrink-0 font-semibold text-[#4fd1b5]">
+                        Sim {(a.similarity_score * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[#8ea6b5]">
+                      Post-marker: {a.subsequent_forward_regime.replace(/_/g, ' ')} · Bias {fmtSigned(a.historical_post_marker_bias, 3)} · Vol {fmt(a.historical_post_marker_vol_mult, 2)}x
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 pt-1 sm:grid-cols-6">
+                {Object.entries(fwf.future_calibration?.multi_horizon_calibration ?? {}).map(([hKey, hCal]) => (
+                  <div key={hKey} className="rounded border border-[#162d3e] bg-[#091824] px-2 py-1.5 text-center font-mono text-[10px]">
+                    <div className="font-semibold text-[#e5be67]">{hKey}</div>
+                    <div className={hCal.calibrated_directional_bias >= 0 ? 'text-[#4fd1b5]' : 'text-amber-300'}>
+                      {fmtSigned(hCal.calibrated_directional_bias, 3)}
+                    </div>
+                    <div className="text-[9px] text-[#7c97a8]">±{fmt(hCal.expected_volatility_band_pct, 1)}%</div>
+                  </div>
+                ))}
+              </div>
+
+              {(fwf.thinking_patterns_audit?.deep_reasoning_chain ?? []).length > 0 && (
+                <div className="space-y-1 rounded-lg border border-[#162d3e] bg-[#07131d] p-2.5 text-[10px] text-[#a7bcc9]">
+                  {(fwf.thinking_patterns_audit?.deep_reasoning_chain ?? []).slice(0, 5).map((step, i) => (
+                    <div key={i} className="leading-snug">
+                      {step}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>

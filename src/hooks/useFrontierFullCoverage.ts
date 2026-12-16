@@ -903,6 +903,134 @@ export interface FrontierFullCoveragePayload {
       metacognitive_narrative?: string;
     };
   } | null;
+  fluid_wave_cycle_forensics?: {
+    schema_version?: string;
+    generated_at?: string;
+    elapsed_sec?: number;
+    truth_status?: string;
+    generated_values?: boolean;
+    zero_duplicate_api_calls?: boolean;
+    orders_placed?: number;
+    execution_authority?: string;
+    receipt_sha256?: string;
+    summary?: {
+      active?: boolean;
+      calibrated?: boolean;
+      gary_leckey_fluid_wave_active?: boolean;
+      fluid_regime?: string;
+      crypto_reynolds?: number;
+      navier_stokes_flux_div?: number;
+      strouhal_vortex_index?: number;
+      thermal_diffusivity_mult?: number;
+      cymatic_pattern?: string;
+      aluminium_coherence?: number;
+      dominant_fft_cycle_hours?: number;
+      qgita_ftcp_active?: boolean;
+      live_cycle_phase?: string;
+      mean_crypto_cycle_position?: number;
+      crypto_cycles_mapped?: number;
+      live_swing_markers_mapped?: number;
+      canonical_historical_markers?: number;
+      dominant_energy_shaper?: string;
+      dominant_energy_shaper_pct?: number;
+      six_factor_energy_shaper_pct?: Record<string, number>;
+      nearest_historical_analog?: string;
+      nearest_analog_similarity?: number;
+      fluid_wave_future_bias?: number;
+      fake_narrative_discount?: number;
+      space_weather_vol_multiplier?: number;
+      institutional_flow_weight?: number;
+      geopolitical_risk_haircut?: number;
+      thinking_pathways_online?: string;
+      thinking_pathway_coherence?: number;
+      hurdle_cleared_target_count?: number;
+    };
+    fluid_dynamics?: {
+      global_fluid_regime?: string;
+      global_reynolds_index?: number;
+      crypto_substrate_reynolds?: number;
+      crypto_viscosity_bps?: number;
+      crypto_turbulence_pct?: number;
+      navier_stokes_flux_divergence?: number;
+      crypto_substrate_energy_usd?: number;
+      crypto_substrate_net_flow_usd?: number;
+      strouhal_vortex_shedding_index?: number;
+      synthetic_pump_pressure_pi?: number;
+      geopolitical_macro_valve?: number;
+      solar_bath_temperature_t?: number;
+      thermal_diffusivity_mult?: number;
+    };
+    wave_dynamics?: {
+      hnc_coherence_gamma?: number;
+      kuramoto_phase_R?: number;
+      liquid_aluminium_cymatic_pattern?: string;
+      liquid_aluminium_interference_coherence?: number;
+      liquid_aluminium_total_wave_energy?: number;
+      mean_crypto_cycle_position?: number;
+      mean_dominant_fft_cycle_hours?: number;
+      sacred_cycle_harmonic_alignment?: number;
+      qgita_phi_ftcp_turning_score?: number;
+      qgita_ftcp_active?: boolean;
+    };
+    crypto_cycle_highs_lows_and_markers?: {
+      source?: string;
+      symbols_mapped?: number;
+      symbols?: Record<
+        string,
+        {
+          symbol: string;
+          cycle_high: number;
+          cycle_low: number;
+          current_price: number;
+          cycle_range_pct: number;
+          position_in_cycle_range: number;
+          drawdown_from_high_pct: number;
+          wave_state: string;
+          dominant_fft_cycle_hours: number;
+          nearest_sacred_cycle?: string | null;
+          swing_marker_count: number;
+          change_24h_pct?: number;
+        }
+      >;
+    };
+    six_factor_energy_shaper_pct?: Record<string, number>;
+    nearest_historical_cycle_analogs?: Array<{
+      marker_id: string;
+      period: string;
+      cycle_type: string;
+      similarity_score: number;
+      subsequent_forward_regime: string;
+      historical_post_marker_bias: number;
+      historical_post_marker_vol_mult: number;
+      fake_or_swayed_narratives?: string;
+      geopolitical_shapers?: string;
+      space_weather_contribution?: string;
+    }>;
+    future_calibration?: {
+      fluid_wave_future_bias?: number;
+      analog_weighted_bias?: number;
+      fake_narrative_discount?: number;
+      space_weather_vol_multiplier?: number;
+      institutional_flow_weight?: number;
+      geopolitical_risk_haircut?: number;
+      multi_horizon_calibration?: Record<
+        string,
+        {
+          calibrated_directional_bias: number;
+          expected_volatility_band_pct: number;
+          probability_confidence_multiplier: number;
+          recommended_posture: string;
+        }
+      >;
+    };
+    thinking_patterns_audit?: {
+      pathways_online?: number;
+      pathways_total?: number;
+      thinking_pathway_coherence?: number;
+      gary_leckey_fluid_wave_active?: boolean;
+      deep_reasoning_chain?: string[];
+    };
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {

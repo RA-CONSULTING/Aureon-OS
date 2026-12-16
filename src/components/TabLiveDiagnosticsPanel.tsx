@@ -81,6 +81,8 @@ export function TabLiveDiagnosticsPanel({
   const nxSum = nxm?.summary;
   const epm = coverage.global_energy_prediction_engine;
   const epSum = epm?.summary;
+  const fwf = coverage.fluid_wave_cycle_forensics;
+  const fwSum = fwf?.summary;
 
   const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
   const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
@@ -120,8 +122,8 @@ export function TabLiveDiagnosticsPanel({
       icon: Activity,
     },
     launcher: {
-      title: 'Whole-Repo Legacy Unification (19/19), Quantum Quackers, Nexus-Earth-Codex & Self-Rewarding Energy Forecaster',
-      subtitle: 'Auto-awakened at launch: 57 subpackages, 19 legacy families, 12 Quackers + 10 Nexus V&V layers, PAVA self-calibrating predictions & 45/45 feeds',
+      title: 'Whole-Repo Legacy Unification (20/20), Fluid-Wave Forensics, Quackers, Nexus V&V & Energy Forecaster',
+      subtitle: 'Auto-awakened at launch: 57 subpackages, 20 legacy families, Fluid-Wave Cycle Forensics, 12 Quackers + 10 Nexus V&V layers & 45/45 feeds',
       icon: CheckCircle2,
     },
     trading: {
@@ -130,8 +132,8 @@ export function TabLiveDiagnosticsPanel({
       icon: CandlestickChart,
     },
     mind: {
-      title: '5-W Deep Reasoning, All-5-Angles Synthesis, Fake-News Veracity & Precursor Forecaster',
-      subtitle: 'Audited 150-headline veracity filter, market-implied geopolitical/macro precursors & graded prediction ledger',
+      title: '5-W Deep Reasoning, All-6-Angles (Fluid-Wave Forensics), Fake-News Veracity & Precursor Forecaster',
+      subtitle: 'Gary Leckey Fluid-Wave physics, 6-factor energy shapers, historical cycle analogs, audited headlines & graded predictions',
       icon: Sparkles,
     },
     hub: {
@@ -266,6 +268,46 @@ export function TabLiveDiagnosticsPanel({
                 sub={`Hit ${fmt((sol?.parallel_backtest_validation?.overall_hit_rate ?? 0) * 100, 1)}% · Brier ${fmt(sol?.parallel_backtest_validation?.overall_brier_score, 4)}`}
               />
             </div>
+            {fwSum && (
+              <div className="grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:grid-cols-6">
+                <MetricTile
+                  label="Fluid Reynolds (Crypto)"
+                  value={`Re ${fmt(fwSum.crypto_reynolds, 1)}`}
+                  sub={`${fwSum.fluid_regime ?? '—'} · div(J) ${fwSum.navier_stokes_flux_div != null ? `${fwSum.navier_stokes_flux_div >= 0 ? '+' : ''}${fwSum.navier_stokes_flux_div.toFixed(3)}` : '—'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Liquid Aluminium Wave"
+                  value={fwSum.cymatic_pattern ?? '—'}
+                  sub={`Coh ${fmt(fwSum.aluminium_coherence, 3)} · FFT ${fmt(fwSum.dominant_fft_cycle_hours, 1)}h`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Cycle Phase & Markers"
+                  value={`${fwSum.crypto_cycles_mapped ?? 0} Cycles`}
+                  sub={`${fwSum.live_swing_markers_mapped ?? 0} Swings · ${fwSum.live_cycle_phase?.replace(/_/g, ' ') ?? '—'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Dominant Energy Shaper"
+                  value={`${fmt(fwSum.dominant_energy_shaper_pct, 1)}%`}
+                  sub={(fwSum.dominant_energy_shaper ?? '—').replace(/_/g, ' ')}
+                  accent="amber"
+                />
+                <MetricTile
+                  label="Nearest Cycle Analog"
+                  value={`Sim ${fmt((fwSum.nearest_analog_similarity ?? 0) * 100, 1)}%`}
+                  sub={(fwSum.nearest_historical_analog ?? '—').replace(/_/g, ' ')}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Future Calibration"
+                  value={`Bias ${fwSum.fluid_wave_future_bias != null ? `${fwSum.fluid_wave_future_bias >= 0 ? '+' : ''}${fwSum.fluid_wave_future_bias.toFixed(3)}` : '—'}`}
+                  sub={`Fake ${fmt(fwSum.fake_narrative_discount, 2)}x · Vol ${fmt(fwSum.space_weather_vol_multiplier, 2)}x`}
+                  accent="teal"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -678,11 +720,12 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'mind' && (
+          <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
             <div className="space-y-2 rounded-lg border border-[#193346] bg-[#07131d] p-3.5 lg:col-span-5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
-                  All-5-Angles Reasoning Weights
+                  All-6-Angles Deep Reasoning Weights
                 </span>
                 <span className="font-mono text-[11px] text-[#4fd1b5]">
                   Logic {fmt(d5?.synthesized_verdict?.logic_coherence_score, 3)}
@@ -740,6 +783,27 @@ export function TabLiveDiagnosticsPanel({
                 <strong>{d5?.validated_prediction_summary?.pending_count ?? 0}</strong> pending
               </div>
             </div>
+          </div>
+          {fwSum && (
+            <div className="rounded-lg border border-[#1a3a4f] bg-[#07141f] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                <span className="font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                  Gary Leckey Fluid-Wave Cycle Forensics · Thinking Pathways {fwSum.thinking_pathways_online ?? '7/7'} ({fmt(fwSum.thinking_pathway_coherence, 3)})
+                </span>
+                <span className="text-[#e5be67]">
+                  Re={fmt(fwSum.crypto_reynolds, 1)} ({fwSum.fluid_regime}) · {fwSum.cymatic_pattern} · Phase {fwSum.live_cycle_phase?.replace(/_/g, ' ')} · Analog {fwSum.nearest_historical_analog?.replace(/_/g, ' ')} ({fmt((fwSum.nearest_analog_similarity ?? 0) * 100, 1)}%)
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {Object.entries(fwSum.six_factor_energy_shaper_pct ?? {}).map(([fk, fpct]) => (
+                  <div key={fk} className="rounded border border-[#162d3e] bg-[#0b1823] px-2 py-1 font-mono text-[10px]">
+                    <div className="truncate text-[#8ea6b5]">{fk.replace(/_/g, ' ')}</div>
+                    <div className="font-semibold text-[#edf4f7]">{Number(fpct).toFixed(1)}%</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           </div>
         )}
 

@@ -567,6 +567,7 @@ def _issue_new_global_energy_forecasts(
     vix: float,
     fear_greed: float,
     now_ts: float,
+    fluid_wave_calibration: Optional[Mapping[str, Any]] = None,
 ) -> int:
     """Issue calibrated multi-horizon forecasts covering ALL 12 global energy buckets, corridors & anchors."""
     pending = ledger["pending"]
@@ -581,6 +582,13 @@ def _issue_new_global_energy_forecasts(
     kinetic_move = _finite((energy_flow.get("kinetic") or {}).get("volume_weighted_move_pct"), 0.0)
     rotation = energy_flow.get("rotation") if isinstance(energy_flow.get("rotation"), Mapping) else {}
     bucket_weights = calibration_params.get("bucket_credibility_weights") if isinstance(calibration_params.get("bucket_credibility_weights"), Mapping) else {}
+
+    fw_cal = fluid_wave_calibration if isinstance(fluid_wave_calibration, Mapping) else {}
+    fw_bias = _clamp(_finite(fw_cal.get("fluid_wave_future_bias"), 0.0), -0.25, 0.25)
+    fw_fake_disc = _clamp(_finite(fw_cal.get("fake_narrative_discount"), 1.0), 0.65, 1.0)
+    fw_geo_haircut = _clamp(_finite(fw_cal.get("geopolitical_risk_haircut"), 1.0), 0.70, 1.0)
+    fw_vol_mult = _clamp(_finite(fw_cal.get("space_weather_vol_multiplier"), 1.0), 1.0, 1.65)
+    fw_conf_scale = _clamp(0.50 * fw_fake_disc + 0.50 * fw_geo_haircut, 0.72, 1.0)
 
     added = 0
 
@@ -652,10 +660,10 @@ def _issue_new_global_energy_forecasts(
         existing_keys.add(key)
         added += 1
 
-    # 1. Global Pressure & Fluid Regime forecasts across all 4 horizons
-    pressure_signal = 0.55 * global_pressure + 0.25 * (breadth - 0.5) * 2.0 + 0.20 * _clamp(kinetic_move / 1.5, -1.0, 1.0)
+    # 1. Global Pressure & Fluid Regime forecasts across all 4 horizons (modulated by Fluid-Wave Forensics)
+    pressure_signal = 0.50 * global_pressure + 0.22 * (breadth - 0.5) * 2.0 + 0.16 * _clamp(kinetic_move / 1.5, -1.0, 1.0) + 0.12 * (fw_bias * 4.0)
     gp_dir = "UP" if pressure_signal >= 0.0 else "DOWN"
-    gp_raw_p = _clamp(0.50 + min(0.28, abs(pressure_signal) * 0.32) * (0.7 + 0.3 * hnc_gamma), 0.45, 0.82)
+    gp_raw_p = _clamp(0.50 + min(0.28, abs(pressure_signal) * 0.32) * (0.7 + 0.3 * hnc_gamma) * fw_conf_scale, 0.45, 0.82)
     for h_sec in HORIZONS_SEC:
         _enqueue(
             "global_pressure",
@@ -665,7 +673,7 @@ def _issue_new_global_energy_forecasts(
             gp_raw_p,
             global_pressure,
             h_sec,
-            f"pressure={global_pressure:+.3f},breadth={breadth:.2f},gamma={hnc_gamma:.2f}",
+            f"pressure={global_pressure:+.3f},breadth={breadth:.2f},gamma={hnc_gamma:.2f},fw_bias={fw_bias:+.3f},vol_x={fw_vol_mult:.2f}",
         )
     _enqueue(
         "fluid_regime",
@@ -747,8 +755,8 @@ def _issue_new_global_energy_forecasts(
             if str(q.get("base") or "").upper().strip() == sym:
                 chg = _finite(q.get("change_24h_pct"), 0.0)
                 break
-        m_dir = "UP" if (chg * 0.6 + global_pressure * 2.0) >= 0.0 else "DOWN"
-        m_raw_p = _clamp(0.50 + min(0.22, abs(chg) * 0.03), 0.46, 0.76)
+        m_dir = "UP" if (chg * 0.55 + global_pressure * 1.8 + fw_bias * 6.0) >= 0.0 else "DOWN"
+        m_raw_p = _clamp((0.50 + min(0.22, abs(chg) * 0.03)) * fw_conf_scale, 0.44, 0.76)
         for h_sec in (300, 900):
             _enqueue(
                 "macro_anchor",
@@ -758,7 +766,7 @@ def _issue_new_global_energy_forecasts(
                 m_raw_p,
                 px,
                 h_sec,
-                f"px={px:.4f},chg24h={chg:+.2f}%",
+                f"px={px:.4f},chg24h={chg:+.2f}%,fw_bias={fw_bias:+.3f},fake_disc={fw_fake_disc:.2f}",
             )
 
     return added
@@ -1354,7 +1362,10 @@ def run_global_energy_prediction_cycle(
         wire_queen_systems=wire_queen_systems,
     )
 
-    # 4. Issue fresh calibrated multi-horizon global energy forecasts
+    # 4. Issue fresh calibrated multi-horizon global energy forecasts (informed by Gary Leckey Fluid-Wave Forensics)
+    fw_state = _read_json(sdir / "aureon_fluid_wave_cycle_forensics.json")
+    fw_cal = fw_state.get("future_calibration") if isinstance(fw_state.get("future_calibration"), Mapping) else {}
+    fw_sum = fw_state.get("summary") if isinstance(fw_state.get("summary"), Mapping) else {}
     recorded_now = _issue_new_global_energy_forecasts(
         ledger=ledger,
         energy_flow=energy_flow,
@@ -1364,6 +1375,7 @@ def run_global_energy_prediction_cycle(
         vix=vix,
         fear_greed=fear_greed,
         now_ts=now_ts,
+        fluid_wave_calibration=fw_cal,
     )
 
     ledger["updated_at"] = round(now_ts, 3)
@@ -1470,6 +1482,10 @@ def run_global_energy_prediction_cycle(
         "dominant_outflow_bucket": (energy_flow_map.get("rotation") or {}).get("dominant_outflow_bucket"),
         "fresh_venues": list(fresh_venues),
         "hurdle_cleared_target_count": sum(1 for t in calibrated_targets if t["clears_frontier_hurdle"]),
+        "fluid_wave_calibration_applied": bool(fw_cal),
+        "fluid_wave_future_bias": fw_cal.get("fluid_wave_future_bias"),
+        "fluid_wave_cycle_phase": fw_sum.get("live_cycle_phase"),
+        "fluid_wave_dominant_shaper": fw_sum.get("dominant_energy_shaper"),
     }
 
     payload: Dict[str, Any] = {

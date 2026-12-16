@@ -236,12 +236,28 @@ def boot() -> dict[str, Any]:
         try:
             import threading
 
+            from aureon.autonomous.fluid_wave_cycle_forensics_engine import boot_and_calibrate_fluid_wave_forensics
             from aureon.autonomous.global_energy_prediction_engine import boot_and_calibrate_energy_predictions
             from aureon.autonomous.nexus_earth_codex_revival_engine import boot_and_calibrate_nexus_earth_codex
             from aureon.autonomous.quantum_quackers_revival_engine import boot_and_calibrate_quantum_quackers
             from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
 
             def _legacy_unification_boot() -> None:
+                try:
+                    fw_res = boot_and_calibrate_fluid_wave_forensics()
+                    fs = fw_res.get("summary") or {}
+                    logger.info(
+                        "🌊 fluid-wave cycle forensics awake — Re=%s(%s) cymatics=%s phase=%s shaper=%s(%s%%) analog=%s",
+                        fs.get("crypto_reynolds"),
+                        fs.get("fluid_regime"),
+                        fs.get("cymatic_pattern"),
+                        fs.get("live_cycle_phase"),
+                        fs.get("dominant_energy_shaper"),
+                        fs.get("dominant_energy_shaper_pct"),
+                        fs.get("nearest_historical_analog"),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("fluid-wave forensics boot skipped: %s", exc)
                 try:
                     ep_res = boot_and_calibrate_energy_predictions()
                     es = ep_res.get("summary") or {}

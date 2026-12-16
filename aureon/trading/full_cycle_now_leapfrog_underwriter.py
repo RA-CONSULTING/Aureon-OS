@@ -884,6 +884,7 @@ def run_full_cycle_underwriter(
     quackers_mesh = _read_json(sdir / "aureon_quantum_quackers_mesh.json")
     nexus_codex_mesh = _read_json(sdir / "aureon_nexus_earth_codex_mesh.json")
     energy_pred_mesh = _read_json(sdir / "aureon_global_energy_prediction_engine.json")
+    fluid_wave_mesh = _read_json(sdir / "aureon_fluid_wave_cycle_forensics.json")
     encyclopedia = _read_json(sdir / "aureon_data_packet_encyclopedia.json")
     observer_matrix = _read_json(sdir / "aureon_observer_collapse_matrix.json")
     solar_cal = _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
@@ -904,12 +905,16 @@ def run_full_cycle_underwriter(
     qq_sum = quackers_mesh.get("summary") if isinstance(quackers_mesh.get("summary"), Mapping) else {}
     nx_sum = nexus_codex_mesh.get("summary") if isinstance(nexus_codex_mesh.get("summary"), Mapping) else {}
     ep_sum = energy_pred_mesh.get("summary") if isinstance(energy_pred_mesh.get("summary"), Mapping) else {}
+    fw_sum = fluid_wave_mesh.get("summary") if isinstance(fluid_wave_mesh.get("summary"), Mapping) else {}
     uni_coh = _finite(repo_uni_sum.get("unification_coherence"), 0.0)
     qq_coh = _finite(qq_sum.get("quackers_coherence"), 0.0)
     nx_coh = _finite(nx_sum.get("nexus_codex_coherence"), 0.0)
     ep_coh = _finite(ep_sum.get("prediction_coherence"), 0.0)
+    fw_coh = _finite(fw_sum.get("thinking_pathway_coherence"), 0.0)
     tandem_coherence_raw = _finite(legacy_tandem.get("tandem_coherence"), 0.80)
-    if uni_coh > 0 and qq_coh > 0 and nx_coh > 0 and ep_coh > 0:
+    if uni_coh > 0 and qq_coh > 0 and nx_coh > 0 and ep_coh > 0 and fw_coh > 0:
+        tandem_coherence = round(0.30 * tandem_coherence_raw + 0.22 * uni_coh + 0.14 * qq_coh + 0.12 * nx_coh + 0.11 * ep_coh + 0.11 * fw_coh, 4)
+    elif uni_coh > 0 and qq_coh > 0 and nx_coh > 0 and ep_coh > 0:
         tandem_coherence = round(0.35 * tandem_coherence_raw + 0.25 * uni_coh + 0.15 * qq_coh + 0.13 * nx_coh + 0.12 * ep_coh, 4)
     elif uni_coh > 0 and qq_coh > 0 and nx_coh > 0:
         tandem_coherence = round(0.45 * tandem_coherence_raw + 0.25 * uni_coh + 0.15 * qq_coh + 0.15 * nx_coh, 4)
@@ -924,7 +929,10 @@ def run_full_cycle_underwriter(
     tandem_active = int(legacy_tandem.get("active_payload_count", 0) or 0) + int(repo_uni_sum.get("legacy_families_online", 0) or 0) + int(qq_sum.get("layers_online", 0) or 0) + int(nx_sum.get("layers_online", 0) or 0)
     tandem_total = int(legacy_tandem.get("total_payload_count", 8) or 8) + int(repo_uni_sum.get("legacy_families_total", 0) or 0) + int(qq_sum.get("layers_total", 0) or 0) + int(nx_sum.get("layers_total", 0) or 0)
     hard_veto = bool(veto_state.get("hard_veto_active", False))
-    solar_vol_buffer = _finite((solar_cal.get("live_probability_field_calibration") or {}).get("volatility_buffer_multiplier"), 1.0)
+    solar_vol_buffer = max(
+        _finite((solar_cal.get("live_probability_field_calibration") or {}).get("volatility_buffer_multiplier"), 1.0),
+        _finite(fw_sum.get("space_weather_vol_multiplier"), 1.0),
+    )
     ledger_hit_rate = pred_ledger.get("hit_rate")
     ledger_hit_f = float(ledger_hit_rate) if isinstance(ledger_hit_rate, (int, float)) and math.isfinite(float(ledger_hit_rate)) else None
     observer_by_symbol = observer_matrix.get("by_symbol") if isinstance(observer_matrix.get("by_symbol"), Mapping) else {}
@@ -1123,6 +1131,27 @@ def run_full_cycle_underwriter(
             e_move, None, 10.0, 9.0,
             _venue_notional(e_v, e_mt),
             "global_energy_prediction_engine",
+        )
+    for f_cand in (fluid_wave_mesh.get("calibrated_consensus_targets") or [])[:6]:
+        if not isinstance(f_cand, Mapping) or not f_cand.get("symbol") or not f_cand.get("clears_frontier_hurdle"):
+            continue
+        f_v = str(f_cand.get("venue") or "kraken").lower()
+        f_side = str(f_cand.get("side") or "BUY").upper()
+        if f_v == "capital":
+            f_mt = "cfd"
+        elif f_v == "kraken" and f_side == "SELL":
+            f_mt = "margin"
+        elif f_v in {"binance", "alpaca"} and f_side == "SELL":
+            continue
+        else:
+            f_mt = "spot"
+        f_move = _clamp(_finite(f_cand.get("expected_move_pct"), 1.0), 0.45, 3.2)
+        _add_seed(
+            f_v, f_mt, str(f_cand["symbol"]).upper(), f_side,
+            _finite(f_cand.get("calibrated_confidence"), 0.62),
+            f_move, None, 10.0, 9.5,
+            _venue_notional(f_v, f_mt),
+            "fluid_wave_cycle_forensics_engine",
         )
 
     # 3. From 5-Wave Observer Collapse actionable waves

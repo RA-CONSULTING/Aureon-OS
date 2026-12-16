@@ -34,6 +34,7 @@ PUBLIC_READS = (
     "/api/frontier/quantum-quackers",
     "/api/frontier/nexus-earth-codex",
     "/api/frontier/energy-predictions",
+    "/api/frontier/fluid-wave-forensics",
     "/api/cognition/field",
     "/api/demo/status",
     "/api/console/status",

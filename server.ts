@@ -882,6 +882,7 @@ async function createApp() {
       quantumQuackersState,
       nexusEarthCodexState,
       energyPredictionState,
+      fluidWaveForensicsState,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
@@ -902,6 +903,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_quantum_quackers_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_nexus_earth_codex_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
     ]);
     if (globalEnergyFlowState) delete globalEnergyFlowState.price_memory;
 
@@ -1016,6 +1018,7 @@ async function createApp() {
       quantum_quackers_summary: quantumQuackersState?.summary ?? null,
       nexus_earth_codex_summary: nexusEarthCodexState?.summary ?? null,
       global_energy_predictions_summary: energyPredictionState?.summary ?? null,
+      fluid_wave_forensics_summary: fluidWaveForensicsState?.summary ?? null,
     });
   });
 
@@ -1056,6 +1059,7 @@ async function createApp() {
       quantumQuackersMesh,
       nexusEarthCodexMesh,
       globalEnergyPredictions,
+      fluidWaveForensics,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
@@ -1077,6 +1081,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_quantum_quackers_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_nexus_earth_codex_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
     ]);
 
     if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
@@ -1118,7 +1123,28 @@ async function createApp() {
       quantum_quackers_mesh: quantumQuackersMesh,
       nexus_earth_codex_mesh: nexusEarthCodexMesh,
       global_energy_prediction_engine: globalEnergyPredictions,
+      fluid_wave_cycle_forensics: fluidWaveForensics,
     });
+  });
+
+  app.get('/api/frontier/fluid-wave-forensics', async (_req: Request, res: Response) => {
+    try {
+      const filePath = path.join(ROOT_DIR, 'state', 'aureon_fluid_wave_cycle_forensics.json');
+      if (!fsSync.existsSync(filePath)) {
+        res.json({ ok: false, available: false, fluid_wave_cycle_forensics: null });
+        return;
+      }
+      const raw = await fs.readFile(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      res.json({
+        ok: true,
+        available: true,
+        timestamp_utc: new Date().toISOString(),
+        fluid_wave_cycle_forensics: parsed,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_read_fluid_wave_cycle_forensics' });
+    }
   });
 
   app.get('/api/frontier/energy-predictions', async (_req: Request, res: Response) => {

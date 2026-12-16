@@ -870,6 +870,23 @@ ORGANS = {
             "PYTHONUTF8": "1",
         }),
     },
+    "fluid_wave_cycle_forensics": {
+        "module": "aureon.autonomous.fluid_wave_cycle_forensics_engine",
+        "match": "aureon.autonomous.fluid_wave_cycle_forensics_engine",
+        "args": ["--daemon", "--interval", "45"],
+        "cwd": str(AUREON_UPSTREAM),
+        "mode": "continuous (45s Gary Leckey Fluid Dynamics & Wave Dynamics on crypto energy substrate, historical cycle highs/lows/markers, 6-factor energy-shaper forensics, analog matching & future calibration; no orders)",
+        "log": str(LOGS / "organ_fluid_wave_cycle_forensics.log"),
+        "env": _launch_env({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+            "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "PYTHONUTF8": "1",
+        }),
+    },
 }
 
 # On-demand tools that are NOT organs (note only — kept out of ORGANS on

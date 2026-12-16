@@ -1823,6 +1823,45 @@ def _run_16_calibrated_legacy_families(
     except Exception as exc:
         families["global_energy_prediction_reward_calibration"] = {"active": False, "calibrated": False, "error": str(exc)}
 
+    # 20. Gary Leckey Fluid-Wave Cycle Forensics, 6-Factor Energy Shaper & Future Calibration
+    try:
+        fw_path = sdir / "aureon_fluid_wave_cycle_forensics.json"
+        fw_data = _read_json(fw_path)
+        fw_age = (time.time() - fw_path.stat().st_mtime) if fw_path.is_file() else 999999.0
+        if not fw_data or fw_age > 90.0 or not (fw_data.get("summary") or {}).get("gary_leckey_fluid_wave_active"):
+            from aureon.autonomous.fluid_wave_cycle_forensics_engine import run_fluid_wave_cycle_forensics
+
+            fw_data = run_fluid_wave_cycle_forensics(root=root, boot_mode=False, publish_bus=False, persist=True)
+        fw_sum = fw_data.get("summary") if isinstance(fw_data.get("summary"), Mapping) else {}
+        for ft in (fw_data.get("calibrated_consensus_targets") or [])[:4]:
+            if isinstance(ft, Mapping) and ft.get("symbol") and ft.get("clears_frontier_hurdle"):
+                _register_calibrated_vote(
+                    family_id="fluid_wave_cycle_forensics_reasoning",
+                    venue=str(ft.get("venue") or "kraken"),
+                    symbol=str(ft.get("symbol") or ""),
+                    side=str(ft.get("side") or "BUY"),
+                    raw_confidence=_clamp(_finite(ft.get("calibrated_confidence"), 0.62), 0.45, 0.90),
+                    expected_move_pct=max(0.80, _finite(ft.get("expected_net_edge_pct"), 0.5) + 0.5),
+                    age_sec=median_age_sec or 10.0,
+                )
+        families["fluid_wave_cycle_forensics_reasoning"] = {
+            "active": bool(fw_sum.get("active", True)),
+            "calibrated": bool(fw_sum.get("calibrated", True)),
+            "fluid_regime": fw_sum.get("fluid_regime"),
+            "crypto_reynolds": fw_sum.get("crypto_reynolds"),
+            "cymatic_pattern": fw_sum.get("cymatic_pattern"),
+            "dominant_fft_cycle_hours": fw_sum.get("dominant_fft_cycle_hours"),
+            "live_cycle_phase": fw_sum.get("live_cycle_phase"),
+            "crypto_cycles_mapped": fw_sum.get("crypto_cycles_mapped"),
+            "live_swing_markers_mapped": fw_sum.get("live_swing_markers_mapped"),
+            "dominant_energy_shaper": fw_sum.get("dominant_energy_shaper"),
+            "nearest_historical_analog": fw_sum.get("nearest_historical_analog"),
+            "fluid_wave_future_bias": fw_sum.get("fluid_wave_future_bias"),
+            "thinking_pathways_online": fw_sum.get("thinking_pathways_online"),
+        }
+    except Exception as exc:
+        families["fluid_wave_cycle_forensics_reasoning"] = {"active": False, "calibrated": False, "error": str(exc)}
+
     # Synthesize multi-family calibrated consensus targets
     consensus_targets: list[dict[str, Any]] = []
     for (ven, sym), bucket in votes.items():

@@ -6605,6 +6605,65 @@ class UnifiedMarketTrader:
             )
         )
 
+        # 21. Gary Leckey Fluid-Wave Cycle Forensics, 6-Factor Energy Shaper & Future Calibration Engine
+        fw_raw = _load_daemon_json("state/aureon_fluid_wave_cycle_forensics.json")
+        fw_ts = fw_raw.get("generated_at") or fw_raw.get("updated_at")
+        fw_age = self._timestamp_age_seconds(fw_ts)
+        fw_sum = fw_raw.get("summary") if isinstance(fw_raw.get("summary"), dict) else {}
+        fw_fresh = bool(
+            fw_raw
+            and fw_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= fw_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+            and bool(fw_sum.get("gary_leckey_fluid_wave_active"))
+        )
+        if fw_fresh:
+            for fw_item in (fw_raw.get("calibrated_consensus_targets") or [])[:6]:
+                if not isinstance(fw_item, dict) or not fw_item.get("clears_frontier_hurdle"):
+                    continue
+                fw_sym = self._world_route_symbol(str(fw_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(fw_item.get("symbol"))
+                fw_side = str(fw_item.get("side") or "BUY").upper()
+                fw_conf = self._clamp01(float(fw_item.get("calibrated_confidence") or 0.0))
+                if not fw_sym or fw_side not in {"BUY", "SELL"} or fw_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=fw_sym,
+                    confidence=fw_conf,
+                    side=fw_side,
+                    reason="gary_leckey_fluid_wave_cycle_forensics_calibrated",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(fw_sym, 0.0),
+                    change_pct=symbol_to_change.get(fw_sym, 0.0),
+                    extra={
+                        "fluid_regime": fw_sum.get("fluid_regime"),
+                        "crypto_reynolds": fw_sum.get("crypto_reynolds"),
+                        "live_cycle_phase": fw_sum.get("live_cycle_phase"),
+                        "dominant_energy_shaper": fw_sum.get("dominant_energy_shaper"),
+                        "nearest_historical_analog": fw_sum.get("nearest_historical_analog"),
+                        "fluid_wave_future_bias": fw_sum.get("fluid_wave_future_bias"),
+                        "fake_narrative_discount": fw_sum.get("fake_narrative_discount"),
+                        "space_weather_vol_multiplier": fw_sum.get("space_weather_vol_multiplier"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(fw_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="FluidWaveCycleForensicsEngine",
+                facet="gary_leckey_fluid_wave_dynamics_cycle_highs_lows_six_factor_forensics_future_calibration",
+                wire_path="central_beat.world_financial_ecosystem.fluid_wave_cycle_forensics_engine",
+                evidence_source="state/aureon_fluid_wave_cycle_forensics.json",
+                present=bool(fw_raw),
+                active_this_cycle=fw_fresh,
+                fresh=fw_fresh,
+                usable_for_decision=fw_fresh,
+                fed_to_decision_logic=fw_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=fw_ts,
+                blocker="" if fw_fresh else "fluid_wave_cycle_forensics_engine_missing_or_stale",
+            )
+        )
+
         usable_count = sum(1 for row in rows if row.get("usable_for_decision"))
         active_count = sum(1 for row in rows if row.get("active_this_cycle"))
         report = {
