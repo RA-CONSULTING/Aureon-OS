@@ -140,6 +140,8 @@ const MASTER_CATALOG: ComponentBlueprint[] = [
   { order: 78, name: 'organ/power_station_governor', kind: 'organ', layer: 'Trading & Markets', dependsOn: ['organ/unified_market_trader', 'organ/_portfolio_writer_loop'], defaultStatus: 'running', reason: 'Aureon Power Station conserving capital energy across BIN, KRK, ALP & CAP relays' },
   { order: 79, name: 'organ/wisdom_cognition_engine', kind: 'organ', layer: 'Cognition & Queen', dependsOn: ['organ/queen_mind', 'organ/knowledge_pulse_feeder'], defaultStatus: 'running', reason: '528 Hz 11-Civilization & 6-Layer Wisdom Synthesis + 10D Historical Pattern Engram Memory feeding Queen Neuron V2' },
   { order: 80, name: 'organ/cognitive_council_ledger', kind: 'organ', layer: 'Cognition & Queen', dependsOn: ['organ/wisdom_cognition_engine', 'organ/queen_neuron_v2', 'organ/mind_thought_action_hub'], defaultStatus: 'running', reason: '963 Hz 7-Seat Real-Time Cognitive Council, 5x5 Markov & 9-Channel Bayesian Matrices, In-House AureonLLM & SHA-256 Ledger' },
+  { order: 81, name: 'organ/world_view_analytics_daemon', kind: 'organ', layer: 'Planetary & Data Ocean', dependsOn: ['organ/market_stream_feeder', 'organ/hnc_live_daemon'], defaultStatus: 'running', reason: '25s Unified World-View Analytics Daemon synthesizing 45/45 planetary feeds, Seer/Lyra/5-W cognition & Full-Cycle Underwriter' },
+  { order: 82, name: 'organ/repo_legacy_unification', kind: 'organ', layer: 'Control Plane', dependsOn: ['organ/world_view_analytics_daemon', 'organ/mycelium_synapse_mesh'], defaultStatus: 'running', reason: 'Whole-Repo Legacy Unification Engine awakening all 57 subpackages, 16 calibrated legacy families, 9 dormant organs & 238 script use-cases in tandem' },
 ];
 
 const EXCHANGES: ExchangeStatus[] = [

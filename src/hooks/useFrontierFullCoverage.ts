@@ -591,6 +591,95 @@ export interface FrontierFullCoveragePayload {
     swap_count?: number;
     swaps?: Array<Record<string, unknown>>;
   } | null;
+  repo_legacy_unification?: {
+    generated_at?: string;
+    truth_status?: string;
+    generated_values?: boolean;
+    orders_placed?: number;
+    receipt_sha256?: string;
+    summary?: {
+      aureon_subpackages_unified?: number;
+      total_repo_python_files?: number;
+      legacy_families_online?: number;
+      legacy_families_total?: number;
+      legacy_families_calibrated?: number;
+      dormant_organs_revived?: number;
+      dormant_organs_total?: number;
+      scripts_cataloged?: number;
+      scripts_syntax_verified?: number;
+      scripts_active_or_unified?: number;
+      registry_systems_total?: number;
+      registry_systems_ready_or_running?: number;
+      connectome_coverage_pct?: number;
+      connectome_woven_nodes?: number;
+      automation_index_pct?: number | null;
+      state_artifacts_fresh_1h?: number;
+      state_artifacts_stale_remaining?: number;
+      shared_substrate_quotes?: number;
+      fresh_venues?: string[];
+      now_freshness_w?: number;
+      unification_coherence?: number;
+      hurdle_cleared_target_count?: number;
+      top_calibrated_target?: {
+        venue: string;
+        symbol: string;
+        side: string;
+        calibrated_confidence: number;
+        expected_net_edge_pct: number;
+        family_support_count: number;
+        w_now: number;
+        supporting_families?: string[];
+      } | null;
+    };
+    revived_state_organs?: Record<
+      string,
+      {
+        active?: boolean;
+        artifact?: string;
+        artifacts?: string[];
+        [k: string]: unknown;
+      }
+    >;
+    legacy_families?: Record<
+      string,
+      {
+        active?: boolean;
+        calibrated?: boolean;
+        error?: string;
+        [k: string]: unknown;
+      }
+    >;
+    calibrated_consensus_targets?: Array<{
+      venue: string;
+      symbol: string;
+      side: string;
+      calibrated_confidence: number;
+      agreement_ratio: number;
+      family_support_count: number;
+      expected_net_edge_pct: number;
+      w_now: number;
+      clears_frontier_hurdle: boolean;
+      supporting_families?: string[];
+    }>;
+    repo_inventory?: {
+      aureon_subpackage_count?: number;
+      aureon_python_modules?: number;
+      aureon_fusion_python_modules?: number;
+      scripts_python_total?: number;
+      scripts_syntax_valid?: number;
+      script_use_case_registry?: Record<
+        string,
+        {
+          category: string;
+          use_case: string;
+          tandem_posture: string;
+          script_count: number;
+          syntax_valid_count: number;
+          sample_scripts?: string[];
+        }
+      >;
+    };
+  } | null;
 }
 
 export function useFrontierFullCoverage(pollMs = 15000) {

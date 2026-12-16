@@ -1756,6 +1756,22 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
     )
     stage_timings["seer_lyra_metacog"] = round(time.time() - t_cog, 3)
 
+    repo_legacy_unification: dict[str, Any] = _run_stage_cached(
+        "repo_legacy_unification",
+        45.0,
+        lambda: (
+            __import__(
+                "aureon.autonomous.repo_legacy_unification_engine",
+                fromlist=["run_repo_legacy_unification"],
+            )
+            .run_repo_legacy_unification(root=REPO_ROOT, boot_mode=False, publish_bus=True)
+            .get("summary")
+            or {}
+        ),
+        stage_timings,
+        {},
+    )
+
     t_fc = time.time()
     full_cycle_underwriter: dict[str, Any] = {}
     try:
@@ -1834,6 +1850,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "whales": whales,
         "cognition": cognition,
         "parallel_strategy_unity": parallel_unity_summary,
+        "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
     }
     _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)
@@ -1850,11 +1867,44 @@ def main() -> int:
     corpus_meta = index_knowledge_corpus_once()
     last_corpus_at = time.time()
 
+    # Pull all legacy modules and dormant state organs online & calibrated on launch
+    try:
+        from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
+
+        if args.once:
+            boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
+        else:
+            import threading as _boot_threading
+
+            def _launch_legacy_boot() -> None:
+                try:
+                    res = boot_and_calibrate_repo_legacy_systems(root=REPO_ROOT)
+                    s = res.get("summary") or {}
+                    print(
+                        f"[WORLD-VIEW:BOOT] whole-repo legacy unified: "
+                        f"families={s.get('legacy_families_online')}/{s.get('legacy_families_total')} "
+                        f"organs={s.get('dormant_organs_revived')}/{s.get('dormant_organs_total')} "
+                        f"connectome={s.get('connectome_coverage_pct')}% "
+                        f"coherence={s.get('unification_coherence')}",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    logger.warning("Launch legacy boot pass skipped: %s", exc)
+
+            _boot_threading.Thread(
+                target=_launch_legacy_boot,
+                name="world-view-legacy-boot",
+                daemon=True,
+            ).start()
+    except Exception as exc:
+        logger.warning("Could not schedule launch legacy boot pass: %s", exc)
+
     while True:
         if time.time() - last_corpus_at >= 600.0:
             corpus_meta = index_knowledge_corpus_once()
             last_corpus_at = time.time()
         summary = run_cycle(corpus_meta)
+        rlu = summary.get("repo_legacy_unification") or {}
         print(
             f"[WORLD-VIEW] elapsed={summary['cycle_elapsed_sec']}s "
             f"macro={summary['macro_news']['macro_risk']} "
@@ -1865,6 +1915,7 @@ def main() -> int:
             f"whales={summary['whales']['profiled']} "
             f"seer={summary['cognition']['seer_grade']}({summary['cognition']['seer_score']},runes={summary['cognition']['runes']}) "
             f"lyra={summary['cognition']['lyra_grade']}({summary['cognition']['lyra_hz']}Hz) "
+            f"legacy={rlu.get('legacy_families_online', 0)}/{rlu.get('legacy_families_total', 16)} "
             f"metacog={summary['cognition']['self_coherence']}",
             flush=True,
         )

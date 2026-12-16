@@ -878,6 +878,7 @@ async function createApp() {
       solarCmeState,
       deep5wState,
       equityPressureState,
+      repoUnificationState,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'world_view_daemon_heartbeat.json')),
@@ -894,6 +895,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_solar_cme_harmonic_calibration.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_deep_reasoning_5w_angles.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_equity_energy_pressure.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_repo_legacy_unification.json')),
     ]);
     if (globalEnergyFlowState) delete globalEnergyFlowState.price_memory;
 
@@ -1004,6 +1006,7 @@ async function createApp() {
           }
         : null,
       equity_energy_pressure: equityPressureState ?? null,
+      repo_legacy_unification_summary: repoUnificationState?.summary ?? null,
     });
   });
 
@@ -1040,6 +1043,7 @@ async function createApp() {
       globalEnergyFlow,
       fullCycleUnderwriter,
       leapfrogSwapHistory,
+      repoLegacyUnification,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
@@ -1057,6 +1061,7 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'global_energy_flow.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_full_cycle_leapfrog_underwriter.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_leapfrog_swap_history.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_repo_legacy_unification.json')),
     ]);
 
     if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
@@ -1094,7 +1099,28 @@ async function createApp() {
       global_energy_flow: globalEnergyFlow,
       full_cycle_underwriter: fullCycleUnderwriter,
       leapfrog_swap_history: leapfrogSwapHistory,
+      repo_legacy_unification: repoLegacyUnification,
     });
+  });
+
+  app.get('/api/frontier/repo-unification', async (_req: Request, res: Response) => {
+    try {
+      const filePath = path.join(ROOT_DIR, 'state', 'aureon_repo_legacy_unification.json');
+      if (!fsSync.existsSync(filePath)) {
+        res.json({ ok: false, available: false, repo_legacy_unification: null });
+        return;
+      }
+      const raw = await fs.readFile(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      res.json({
+        ok: true,
+        available: true,
+        timestamp_utc: new Date().toISOString(),
+        repo_legacy_unification: parsed,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_read_repo_unification' });
+    }
   });
 
   // Unified Global Energy Flow Ledger (category-level, all venues; aggregates only — no trade IDs or firm labels).

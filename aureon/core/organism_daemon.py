@@ -230,6 +230,38 @@ def boot() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - composition failure remains an honest HOLD
         logger.warning("Canonical organism composition unavailable: %s", exc)
 
+    # Whole-repo legacy awakening & calibration pass on boot (read-only shared substrate,
+    # non-blocking daemon thread so organism_daemon breath starts immediately).
+    if os.environ.get("AUREON_LEGACY_UNIFICATION_ON_BOOT", "1") != "0" and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            import threading
+
+            from aureon.autonomous.repo_legacy_unification_engine import boot_and_calibrate_repo_legacy_systems
+
+            def _legacy_unification_boot() -> None:
+                try:
+                    res = boot_and_calibrate_repo_legacy_systems()
+                    s = res.get("summary") or {}
+                    logger.info(
+                        "🔗 whole-repo legacy unification awake — families=%s/%s organs=%s/%s connectome=%s%% coherence=%s",
+                        s.get("legacy_families_online"),
+                        s.get("legacy_families_total"),
+                        s.get("dormant_organs_revived"),
+                        s.get("dormant_organs_total"),
+                        s.get("connectome_coverage_pct"),
+                        s.get("unification_coherence"),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("whole-repo legacy unification boot skipped: %s", exc)
+
+            threading.Thread(
+                target=_legacy_unification_boot,
+                name="repo-legacy-unification-boot",
+                daemon=True,
+            ).start()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("whole-repo legacy unification unavailable: %s", exc)
+
     return organs
 
 

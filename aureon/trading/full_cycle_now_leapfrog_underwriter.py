@@ -880,6 +880,7 @@ def run_full_cycle_underwriter(
     equity_pressure = _read_json(sdir / "aureon_equity_energy_pressure.json")
     temporal_now = _read_json(sdir / "aureon_temporal_now_goal_eta.json")
     legacy_tandem = _read_json(sdir / "aureon_legacy_payloads_tandem.json")
+    repo_unification = _read_json(sdir / "aureon_repo_legacy_unification.json")
     encyclopedia = _read_json(sdir / "aureon_data_packet_encyclopedia.json")
     observer_matrix = _read_json(sdir / "aureon_observer_collapse_matrix.json")
     solar_cal = _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
@@ -896,9 +897,12 @@ def run_full_cycle_underwriter(
     kuramoto_r = _finite((encyclopedia.get("summary") or {}).get("kuramoto_phase_coherence_R"), 0.85)
     seer_score = _finite(seer_snap.get("unified_score"), 0.67)
     lyra_score = _finite(lyra_snap.get("unified_score"), 0.65)
-    tandem_coherence = _finite(legacy_tandem.get("tandem_coherence"), 0.80)
-    tandem_active = int(legacy_tandem.get("active_payload_count", 0) or 0)
-    tandem_total = int(legacy_tandem.get("total_payload_count", 8) or 8)
+    repo_uni_sum = repo_unification.get("summary") if isinstance(repo_unification.get("summary"), Mapping) else {}
+    uni_coh = _finite(repo_uni_sum.get("unification_coherence"), 0.0)
+    tandem_coherence_raw = _finite(legacy_tandem.get("tandem_coherence"), 0.80)
+    tandem_coherence = round(0.65 * tandem_coherence_raw + 0.35 * uni_coh, 4) if uni_coh > 0 else tandem_coherence_raw
+    tandem_active = int(legacy_tandem.get("active_payload_count", 0) or 0) + int(repo_uni_sum.get("legacy_families_online", 0) or 0)
+    tandem_total = int(legacy_tandem.get("total_payload_count", 8) or 8) + int(repo_uni_sum.get("legacy_families_total", 0) or 0)
     hard_veto = bool(veto_state.get("hard_veto_active", False))
     solar_vol_buffer = _finite((solar_cal.get("live_probability_field_calibration") or {}).get("volatility_buffer_multiplier"), 1.0)
     ledger_hit_rate = pred_ledger.get("hit_rate")
@@ -994,7 +998,7 @@ def run_full_cycle_underwriter(
                 "exchange_action_plan",
             )
 
-    # 2. From legacy_tandem top target & rankings
+    # 2. From legacy_tandem top target & rankings + Whole-Repo Legacy Unification Mesh calibrated targets
     top_t = legacy_tandem.get("top_tandem_target") if isinstance(legacy_tandem.get("top_tandem_target"), Mapping) else {}
     if isinstance(top_t, Mapping) and top_t.get("symbol"):
         t_v = str(top_t.get("venue") or "capital").lower()
@@ -1005,6 +1009,30 @@ def run_full_cycle_underwriter(
             1.15, None, 8.0, 10.0,
             _venue_notional(t_v, t_mt),
             "legacy_payloads_tandem",
+        )
+    for u_cand in (repo_unification.get("calibrated_consensus_targets") or [])[:6]:
+        if not isinstance(u_cand, Mapping) or not u_cand.get("symbol") or not u_cand.get("clears_frontier_hurdle"):
+            continue
+        u_v = str(u_cand.get("venue") or "capital").lower()
+        u_side = str(u_cand.get("side") or "BUY").upper()
+        if u_v == "capital":
+            u_mt = "cfd"
+        elif u_v == "kraken" and u_side == "SELL":
+            u_mt = "margin"
+        elif u_v in {"binance", "alpaca"} and u_side == "SELL":
+            continue
+        else:
+            u_mt = "spot"
+        u_net_edge = _finite(u_cand.get("expected_net_edge_pct"), 0.5)
+        u_move = _clamp(u_net_edge + 0.55, 0.45, 3.2)
+        u_w_now = _finite(u_cand.get("w_now"), 0.80)
+        u_age = max(1.0, -NOW_DECAY_TAU_SEC * math.log(max(0.05, min(0.99, u_w_now))))
+        _add_seed(
+            u_v, u_mt, str(u_cand["symbol"]).upper(), u_side,
+            _finite(u_cand.get("calibrated_confidence"), 0.74),
+            u_move, None, u_age, 9.0,
+            _venue_notional(u_v, u_mt),
+            "repo_legacy_unification",
         )
 
     # 3. From 5-Wave Observer Collapse actionable waves
@@ -1188,6 +1216,10 @@ def run_full_cycle_underwriter(
             "executable_leapfrog_swaps": len(executable_swaps),
             "enigma_recovery_swap_enabled": recovery_enabled,
             "completed_swaps_recorded": len(swap_history.get("swaps") or []) if isinstance(swap_history, Mapping) else 0,
+            "repo_legacy_families_online": int(repo_uni_sum.get("legacy_families_online", 0) or 0),
+            "repo_legacy_families_total": int(repo_uni_sum.get("legacy_families_total", 16) or 16),
+            "repo_connectome_coverage_pct": _finite(repo_uni_sum.get("connectome_coverage_pct"), 0.0),
+            "repo_unification_coherence": round(uni_coh, 4) if uni_coh > 0 else None,
             "top_route": (
                 {
                     "venue": top_underwritten["venue"],

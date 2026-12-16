@@ -275,19 +275,43 @@ class CosmicStateEngine:
         # Schumann Power oscillates with lunar
         SR = 17.2 + 12.8 * np.sin(2 * np.pi * t / 7 + PHI) * lunar_torsion
 
-        # Solar flare + Kp: prefer real-time readings from space_weather_bridge.
-        # Fallback to closed-form formula when the live feed is unavailable
-        # AND AUREON_ALLOW_SIM_FALLBACK is set.
+        # Solar flare + Kp: prefer fresh caller-supplied live NOAA observations or
+        # the shared local NOAA SWPC calibration artifact (zero duplicate HTTP),
+        # falling back to get_live_space_weather() if local NOAA telemetry is absent/stale.
         flare = None
         kp = None
-        try:
-            from aureon.data_feeds.aureon_space_weather_bridge import get_live_space_weather
-            sw = get_live_space_weather()
-            if sw is not None:
-                flare = float(sw.solar_flares_24h)
-                kp = float(sw.kp_index)
-        except Exception:
-            pass
+        if isinstance(market_data, dict):
+            if market_data.get("kp") is not None:
+                kp = float(market_data["kp"])
+            if market_data.get("flare") is not None:
+                flare = float(market_data["flare"])
+        if flare is None or kp is None:
+            try:
+                import json as _json
+                from pathlib import Path as _Path
+                _cal_p = _Path(__file__).resolve().parents[2] / "state" / "aureon_solar_cme_harmonic_calibration.json"
+                if _cal_p.is_file() and (time.time() - _cal_p.stat().st_mtime) <= 900.0:
+                    _cal = _json.loads(_cal_p.read_text(encoding="utf-8"))
+                    _sw_live = _cal.get("live_space_weather_telemetry") or {}
+                    if kp is None and _sw_live.get("current_kp") is not None:
+                        kp = float(_sw_live["current_kp"])
+                    if flare is None and _sw_live.get("flares_7d_count") is not None:
+                        flare = float(_sw_live["flares_7d_count"]) / 7.0
+            except Exception:
+                pass
+        if flare is None or kp is None:
+            try:
+                from aureon.data_feeds.aureon_space_weather_bridge import get_live_space_weather
+                sw = get_live_space_weather()
+                if sw is not None:
+                    kp_raw = getattr(sw, "kp_index", None)
+                    fl_raw = getattr(sw, "solar_flares_24h", None)
+                    if kp is None and kp_raw is not None:
+                        kp = float(kp_raw)
+                    if flare is None and fl_raw is not None:
+                        flare = float(fl_raw)
+            except Exception:
+                pass
         if flare is None or kp is None:
             from aureon.observer.live_data_policy import log_blocked_fallback
             log_blocked_fallback("hnc_imperial_predictability", "no_space_weather")

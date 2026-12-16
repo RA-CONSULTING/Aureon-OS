@@ -320,13 +320,14 @@ WORLD_ECOSYSTEM_NEWS_ENABLED = os.getenv("UNIFIED_WORLD_ECOSYSTEM_NEWS", "1").st
     "no",
     "off",
 }
-CENTRAL_BEAT_HEAVY_CONTEXT_ENABLED = os.getenv("UNIFIED_CENTRAL_BEAT_HEAVY_CONTEXT", "0").strip().lower() in {
+_DEFAULT_LIVE_COGNITIVE_CONTEXT = "0" if (_SUPPRESS_IMPORT_SIDE_EFFECTS or os.getenv("PYTEST_CURRENT_TEST")) else "1"
+CENTRAL_BEAT_HEAVY_CONTEXT_ENABLED = os.getenv("UNIFIED_CENTRAL_BEAT_HEAVY_CONTEXT", _DEFAULT_LIVE_COGNITIVE_CONTEXT).strip().lower() in {
     "1",
     "true",
     "yes",
     "on",
 }
-TRADER_COGNITIVE_WIRING_ENABLED = os.getenv("UNIFIED_TRADER_COGNITIVE_WIRING", "0").strip().lower() in {
+TRADER_COGNITIVE_WIRING_ENABLED = os.getenv("UNIFIED_TRADER_COGNITIVE_WIRING", _DEFAULT_LIVE_COGNITIVE_CONTEXT).strip().lower() in {
     "1",
     "true",
     "yes",
@@ -6364,6 +6365,61 @@ class UnifiedMarketTrader:
                 downstream_stage="exchange_action_plan",
                 last_timestamp=wiki_ts,
                 blocker="" if wiki_fresh else "deep_reasoning_wiki_research_missing_or_stale",
+            )
+        )
+
+        # 17. Whole-Repo Legacy & Inactive Systems Unification Mesh (57 subpackages, 16 calibrated families, 238 scripts)
+        uni_raw = _load_daemon_json("state/aureon_repo_legacy_unification.json")
+        uni_ts = uni_raw.get("generated_at") or uni_raw.get("updated_at")
+        uni_age = self._timestamp_age_seconds(uni_ts)
+        uni_sum = uni_raw.get("summary") if isinstance(uni_raw.get("summary"), dict) else {}
+        uni_fresh = bool(
+            uni_raw
+            and uni_age is not None
+            and -PROVIDER_CLOCK_SKEW_SEC <= uni_age <= max(WORLD_ECOSYSTEM_FRESH_SEC, 600.0)
+            and int(uni_sum.get("legacy_families_online") or 0) > 0
+        )
+        if uni_fresh:
+            for u_item in (uni_raw.get("calibrated_consensus_targets") or [])[:6]:
+                if not isinstance(u_item, dict) or not u_item.get("clears_frontier_hurdle"):
+                    continue
+                u_sym = self._world_route_symbol(str(u_item.get("symbol") or ""), normalized_symbols) or self._normalize_symbol(u_item.get("symbol"))
+                u_side = str(u_item.get("side") or "BUY").upper()
+                u_conf = self._clamp01(float(u_item.get("calibrated_confidence") or 0.0))
+                if not u_sym or u_side not in {"BUY", "SELL"} or u_conf <= 0:
+                    continue
+                candidate = self._world_decision_symbol(
+                    symbol=u_sym,
+                    confidence=u_conf,
+                    side=u_side,
+                    reason="repo_legacy_unification_calibrated_consensus",
+                    downstream_stage="exchange_action_plan",
+                    existing_symbols=normalized_symbols,
+                    price=symbol_to_price.get(u_sym, 0.0),
+                    change_pct=symbol_to_change.get(u_sym, 0.0),
+                    extra={
+                        "family_support_count": u_item.get("family_support_count"),
+                        "supporting_families": u_item.get("supporting_families", []),
+                        "expected_net_edge_pct": u_item.get("expected_net_edge_pct"),
+                        "w_now": u_item.get("w_now"),
+                    },
+                )
+                if candidate:
+                    decision_symbols.setdefault(u_sym, candidate)
+        rows.append(
+            self._world_source_row(
+                system="RepoLegacyUnificationEngine",
+                facet="whole_repo_57_subpackages_16_legacy_families_and_238_scripts_calibrated",
+                wire_path="central_beat.world_financial_ecosystem.repo_legacy_unification",
+                evidence_source="state/aureon_repo_legacy_unification.json",
+                present=bool(uni_raw),
+                active_this_cycle=uni_fresh,
+                fresh=uni_fresh,
+                usable_for_decision=uni_fresh,
+                fed_to_decision_logic=uni_fresh,
+                downstream_stage="exchange_action_plan",
+                last_timestamp=uni_ts,
+                blocker="" if uni_fresh else "repo_legacy_unification_missing_or_stale",
             )
         )
 

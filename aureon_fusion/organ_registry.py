@@ -785,6 +785,40 @@ ORGANS = {
             "PYTHONUTF8": "1",
         }),
     },
+    "world_view_analytics_daemon": {
+        "module": "aureon.launch.world_view_analytics_daemon",
+        "match": "aureon.launch.world_view_analytics_daemon",
+        "args": ["--interval", "25"],
+        "cwd": str(AUREON_UPSTREAM),
+        "mode": "continuous (25s unified world-view, full-coverage, Seer/Lyra/5-W & full-cycle underwriter)",
+        "log": str(LOGS / "organ_world_view_analytics_daemon.log"),
+        "env": _launch_env({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+            "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "PYTHONUTF8": "1",
+        }),
+    },
+    "repo_legacy_unification": {
+        "module": "aureon.autonomous.repo_legacy_unification_engine",
+        "match": "aureon.autonomous.repo_legacy_unification_engine",
+        "args": ["--daemon", "--interval", "45"],
+        "cwd": str(AUREON_UPSTREAM),
+        "mode": "continuous (45s whole-repo legacy awakening, dormant-organ revival & Frontier v2.3 calibration; no orders)",
+        "log": str(LOGS / "organ_repo_legacy_unification.log"),
+        "env": _launch_env({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+            "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "PYTHONUTF8": "1",
+        }),
+    },
 }
 
 # On-demand tools that are NOT organs (note only — kept out of ORGANS on

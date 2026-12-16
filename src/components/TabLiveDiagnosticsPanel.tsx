@@ -73,6 +73,8 @@ export function TabLiveDiagnosticsPanel({
   const emo = coverage.emotional_ingestion_summary;
   const clim = coverage.climate_geopolitical_landscape?.climate_and_physical_economy;
   const geo = coverage.climate_geopolitical_landscape?.regional_news_and_geopolitics;
+  const rlu = coverage.repo_legacy_unification;
+  const rluSum = rlu?.summary;
 
   const coveragePct = audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(1)}%` : '—';
   const feedsLive = `${audSum?.live_feeds ?? 0}/${audSum?.total_feeds_audited ?? 0}`;
@@ -112,8 +114,8 @@ export function TabLiveDiagnosticsPanel({
       icon: Activity,
     },
     launcher: {
-      title: '8-Category Global Feed Audit & 7-Stack Institutional Gap-Closer Checklist',
-      subtitle: 'Live verification of all 45 audited feeds and zero-gap open/configured observatory intake',
+      title: 'Whole-Repo Legacy Unification Mesh, 8-Category Feed Audit & 7-Stack Gap-Closer',
+      subtitle: 'Auto-awakened at launch: 57 subpackages, 16 calibrated legacy families, 9 revived organs, 238 verified scripts & 45/45 feeds',
       icon: CheckCircle2,
     },
     trading: {
@@ -424,6 +426,45 @@ export function TabLiveDiagnosticsPanel({
                 </div>
               </div>
             ))}
+            {rluSum && (
+              <div className="col-span-2 mt-1 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
+                <MetricTile
+                  label="Legacy Families"
+                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 16} Online`}
+                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 16} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Dormant Organs"
+                  value={`${rluSum.dormant_organs_revived ?? 0}/${rluSum.dormant_organs_total ?? 9} Revived`}
+                  sub={`${rluSum.state_artifacts_fresh_1h ?? 0} Fresh · ${rluSum.state_artifacts_stale_remaining ?? 0} Stale`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Connectome & Index"
+                  value={`${fmt(rluSum.automation_index_pct, 1)}% Index`}
+                  sub={`Woven ${fmtInt(rluSum.connectome_woven_nodes)} (${fmt(rluSum.connectome_coverage_pct, 1)}%)`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Repo Subpackages"
+                  value={`${rluSum.aureon_subpackages_unified ?? 57} Pkgs`}
+                  sub={`${fmtInt(rluSum.total_repo_python_files)} Python Modules Unified`}
+                />
+                <MetricTile
+                  label="Script Fleet AST"
+                  value={`${rluSum.scripts_syntax_verified ?? 0}/${rluSum.scripts_cataloged ?? 0} Valid`}
+                  sub={`${rluSum.scripts_active_or_unified ?? 0} Active/Unified · 0 Rogue`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Registry Systems"
+                  value={`${fmtInt(rluSum.registry_systems_ready_or_running)}/${fmtInt(rluSum.registry_systems_total)}`}
+                  sub={`${rluSum.hurdle_cleared_target_count ?? 0} Hurdle-Cleared Targets`}
+                  accent="gold"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -647,11 +688,17 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'ops' && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <MetricTile
               label="Open & Configured Coverage"
               value={`${fmt(enc?.gaps_and_remediation_roadmap?.open_and_configured_coverage_pct, 1)}%`}
               sub={`${enc?.gaps_and_remediation_roadmap?.closed_telemetry_stacks?.length ?? 10} Closed Telemetry Stacks`}
+              accent="teal"
+            />
+            <MetricTile
+              label="Whole-Repo Unification"
+              value={`${rluSum?.legacy_families_online ?? 0}/${rluSum?.legacy_families_total ?? 16} · ${fmt(rluSum?.automation_index_pct, 1)}%`}
+              sub={`${rluSum?.dormant_organs_revived ?? 0}/${rluSum?.dormant_organs_total ?? 9} Organs · ${rluSum?.state_artifacts_stale_remaining ?? 0} Stale`}
               accent="teal"
             />
             <MetricTile

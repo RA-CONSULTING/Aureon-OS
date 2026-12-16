@@ -161,11 +161,30 @@ def _dedupe_sort(observations: Iterable[WaveformObservation]) -> List[WaveformOb
     return sorted(by_key.values(), key=lambda item: item.ts_ms)
 
 
+def _candidate_db_symbols(normalized_symbol: str) -> List[str]:
+    """Expand a normalized symbol into exact indexed variants for idx_market_bars_symbol_time."""
+    sym = normalize_symbol(normalized_symbol)
+    if not sym:
+        return []
+    variants = {sym}
+    if sym.endswith("USD") and len(sym) > 3:
+        base = sym[:-3]
+        variants.update({base, f"{base}/USD", f"{base}-USD", f"{base}_USD", f"{base}USDT", f"{base}/USDT"})
+        if base == "BTC":
+            variants.update({"XBTUSD", "XBT/USD", "XXBTZUSD", "XBT"})
+        elif base == "ETH":
+            variants.update({"XETHZUSD"})
+    else:
+        variants.update({f"{sym}USD", f"{sym}/USD", f"{sym}USDT", f"{sym}/USDT"})
+    return sorted(variants)
+
+
 def _query_history_bars(
     *,
     symbols: Sequence[str],
     since_ms: int,
     db_path: str | Path | None = None,
+    max_bars_per_symbol: int = 400,
 ) -> Dict[str, List[WaveformObservation]]:
     if not symbols:
         return {}
@@ -177,20 +196,25 @@ def _query_history_bars(
         return {}
     try:
         result: Dict[str, List[WaveformObservation]] = {symbol: [] for symbol in symbols}
+        per_sym_cap = max(24, int(max_bars_per_symbol))
         for symbol in symbols:
+            variants = _candidate_db_symbols(symbol)
+            if not variants:
+                continue
+            placeholders = ",".join("?" for _ in variants)
+            # Uses idx_market_bars_symbol_time (symbol, time_start_ms) in O(log N) instead of full-table LIKE scans.
             rows = conn.execute(
-                """
+                f"""
                 SELECT symbol, symbol_id, time_start_ms, time_end_ms, open, high, low, close, volume, provider, venue
                 FROM market_bars
-                WHERE time_start_ms >= ?
-                  AND (
-                    UPPER(REPLACE(REPLACE(REPLACE(COALESCE(symbol, ''), '/', ''), '-', ''), '_', '')) = ?
-                    OR UPPER(REPLACE(REPLACE(REPLACE(COALESCE(symbol_id, ''), '/', ''), '-', ''), '_', '')) LIKE ?
-                  )
-                ORDER BY time_start_ms ASC
+                WHERE symbol IN ({placeholders})
+                  AND time_start_ms >= ?
+                ORDER BY time_start_ms DESC
+                LIMIT ?
                 """,
-                (int(since_ms), symbol, f"%{symbol}%"),
+                (*variants, int(since_ms), per_sym_cap),
             ).fetchall()
+            rows.reverse()
             for row in rows:
                 close = _safe_float(row["close"], _safe_float(row["open"], 0.0))
                 if close <= 0:

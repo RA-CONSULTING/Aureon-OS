@@ -14,6 +14,7 @@ from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_lin
 
 import logging
 import math
+import os
 import time
 from collections import defaultdict, deque
 from dataclasses import asdict
@@ -69,7 +70,7 @@ logger = logging.getLogger(__name__)
 
 
 class BotShapeClassifier:
-    def __init__(self, sample_window: int = 128, hop: int = 32):
+    def __init__(self, sample_window: int = 128, hop: int = 32, connect_exchanges: Optional[bool] = None):
         self.thought_bus = get_thought_bus()
         # price history per symbol: deque of (ts, price)
         self.price_hist: Dict[str, deque] = defaultdict(lambda: deque(maxlen=1024))
@@ -81,8 +82,14 @@ class BotShapeClassifier:
         self.binance_ws: Optional[Any] = None
         self.capital_client: Optional[Any] = None
         
-        # Initialize market connections
-        self._init_market_connections()
+        # Initialize market connections only when NOT in shared-substrate-only / test / import-suppressed mode
+        if connect_exchanges is None:
+            shared_only = str(os.getenv("AUREON_SHARED_SUBSTRATE_ONLY", "")).strip().lower() in {"1", "true", "yes", "on"}
+            suppress = str(os.getenv("AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS", "")).strip().lower() in {"1", "true", "yes", "on"}
+            in_pytest = bool(os.getenv("PYTEST_CURRENT_TEST"))
+            connect_exchanges = not (shared_only or suppress or in_pytest)
+        if connect_exchanges:
+            self._init_market_connections()
 
         # 🐦 CHIRP BUS - Emit strong bot patterns to Orca
         self.chirp_bus = None
@@ -318,12 +325,16 @@ class BotShapeClassifier:
         return 'neutral', 0.4, 'no_strong_signal'
 
 
-# Default singleton
+# Default singleton (never opens live exchange sockets/sessions at import time)
 default_bot_shape_classifier: Optional[BotShapeClassifier] = None
-try:
-    default_bot_shape_classifier = BotShapeClassifier()
-except Exception:
-    default_bot_shape_classifier = None
+if not (
+    str(os.getenv("AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS", "")).strip().lower() in {"1", "true", "yes", "on"}
+    or bool(os.getenv("PYTEST_CURRENT_TEST"))
+):
+    try:
+        default_bot_shape_classifier = BotShapeClassifier(connect_exchanges=False)
+    except Exception:
+        default_bot_shape_classifier = None
 
 
 if __name__ == '__main__':

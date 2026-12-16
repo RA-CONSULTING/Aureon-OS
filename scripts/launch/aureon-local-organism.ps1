@@ -1,4 +1,4 @@
-# Start the measured non-model local organism from this checkout.
+﻿# Start the measured non-model local organism from this checkout.
 # No exchange mutation is armed. Model-dependent loops remain blocked until
 # the pinned Aureon model and its HNC evidence are available.
 param(
@@ -80,6 +80,23 @@ function Invoke-EnsureRegistry {
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "system registry refresh failed with exit code $LASTEXITCODE"
+    }
+}
+
+function Invoke-RepoLegacyBoot {
+    $prevShared = $env:AUREON_SHARED_SUBSTRATE_ONLY
+    $env:AUREON_SHARED_SUBSTRATE_ONLY = "1"
+    try {
+        & $Python -B -m aureon.autonomous.repo_legacy_unification_engine --boot --quiet
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "whole-repo legacy unification boot pass exited with code $LASTEXITCODE"
+        }
+    } finally {
+        if ($null -eq $prevShared) {
+            Remove-Item Env:\AUREON_SHARED_SUBSTRATE_ONLY -ErrorAction SilentlyContinue
+        } else {
+            $env:AUREON_SHARED_SUBSTRATE_ONLY = $prevShared
+        }
     }
 }
 
@@ -232,9 +249,10 @@ if ($EnvStatus) {
 Remove-Item -LiteralPath $ServiceStop -Force -ErrorAction SilentlyContinue
 Invoke-RotateLogs
 Invoke-EnsureRegistry -Force:$RefreshRegistry
+Invoke-RepoLegacyBoot
 $env:AUREON_AUTONOMY_MODE = "full"
-$CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
-$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
+$CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/world_view_analytics_daemon,organ/repo_legacy_unification,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
+$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/world_view_analytics_daemon,organ/repo_legacy_unification,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
 $Only = if ($CoreOnly) { $CoreOnlyList } else { $FullOnlyList }
 $Arguments = @(
     "-B", "-m", "aureon.launch.master",

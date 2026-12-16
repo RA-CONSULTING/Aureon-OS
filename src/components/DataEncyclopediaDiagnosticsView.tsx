@@ -158,6 +158,8 @@ export function DataEncyclopediaDiagnosticsView({
   const sol = coverage?.solar_cme_calibration;
   const d5 = coverage?.deep_reasoning_5w;
   const emo = coverage?.emotional_ingestion_summary;
+  const rlu = coverage?.repo_legacy_unification;
+  const rluSum = rlu?.summary;
 
   const packets = enc?.packets ?? [];
   const domains = useMemo(() => {
@@ -843,6 +845,80 @@ export function DataEncyclopediaDiagnosticsView({
           </table>
         </div>
       </section>
+
+      {rlu && rluSum && (
+        <section className="rounded-xl border border-[#1a3346] bg-[#0b1823] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#162d3e] pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                Whole-Repo Legacy Unification &amp; Frontier v2.3 Calibration Mesh
+              </h2>
+              <p className="text-[11px] text-[#8ea6b5]">
+                Auto-awakened at launch across {rluSum.aureon_subpackages_unified ?? 57} subpackages ({(rluSum.total_repo_python_files ?? 0).toLocaleString()} Python modules), {rluSum.legacy_families_online ?? 0}/{rluSum.legacy_families_total ?? 16} calibrated legacy families, {rluSum.dormant_organs_revived ?? 0}/{rluSum.dormant_organs_total ?? 9} revived organs &amp; {rluSum.scripts_syntax_verified ?? 0}/{rluSum.scripts_cataloged ?? 0} verified scripts.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[#4fd1b5]">
+                AUTOMATION INDEX {fmt(rluSum.automation_index_pct, 1)}%
+              </span>
+              <span className="rounded-full border border-[#e5be67]/30 bg-[#e5be67]/10 px-2.5 py-0.5 text-[#e5be67]">
+                COHERENCE {fmt(rluSum.unification_coherence, 4)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-7">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                16 Awakened &amp; Frontier-Calibrated Legacy Subsystem Families
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {Object.entries(rlu.legacy_families ?? {}).map(([fid, fdata]) => (
+                  <div
+                    key={fid}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2"
+                  >
+                    <span className="truncate font-mono text-[11px] text-[#edf4f7]">
+                      {fid.replace(/_/g, ' ')}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold ${
+                        fdata.active
+                          ? 'bg-emerald-500/15 text-[#4fd1b5]'
+                          : 'bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      {fdata.active ? 'CALIBRATED' : 'DEGRADED'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 lg:col-span-5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                Script Use-Case Fleet ({rluSum.scripts_syntax_verified ?? 0}/{rluSum.scripts_cataloged ?? 0} Syntax Verified)
+              </div>
+              <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                {Object.values(rlu.repo_inventory?.script_use_case_registry ?? {}).map((sc) => (
+                  <div
+                    key={sc.category}
+                    className="rounded-lg border border-[#162d3e] bg-[#07131d] px-3 py-2 font-mono text-[10px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#edf4f7]">scripts/{sc.category}</span>
+                      <span className="text-[#4fd1b5]">
+                        {sc.syntax_valid_count}/{sc.script_count} · {sc.tandem_posture.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[#8ea6b5]">{sc.use_case.replace(/_/g, ' ')}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
