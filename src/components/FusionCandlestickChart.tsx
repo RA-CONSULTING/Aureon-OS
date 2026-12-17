@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import {
   Activity,
+  ArrowDownRight,
+  ArrowUpRight,
   BarChart3,
+  Bell,
   CheckCircle2,
   Crosshair,
   Eye,
@@ -165,12 +168,49 @@ export interface FusionSymbolSignalGate {
   multiTfConfluence: Array<{ label: string; bias: 'BULL' | 'BEAR' | 'NEUTRAL'; detail: string }>;
 }
 
+export interface FusionStrategyBacktestTrade {
+  id: string;
+  side: 'LONG' | 'SHORT';
+  entryTime: number;
+  exitTime: number;
+  entryPrice: number;
+  exitPrice: number;
+  grossPct: number;
+  feePct: number;
+  netPct: number;
+  netUsd: number;
+  reason: string;
+}
+
+export interface FusionStrategyBacktestProfile {
+  id: 'AUREON_HARMONIC_CONFLUENCE' | 'FLUID_WAVE_MEAN_REVERSION' | 'ENERGY_FLOW_CVD_BREAKOUT';
+  name: string;
+  description: string;
+  frictionBps: number;
+  metrics: {
+    tradeCount: number;
+    winCount: number;
+    lossCount: number;
+    winRatePct: number;
+    grossReturnPct: number;
+    totalFeesPct: number;
+    netReturnPct: number;
+    finalEquityUsd: number;
+    profitFactor: number;
+    maxDrawdownPct: number;
+    sharpeProxy: number;
+  };
+  equityCurve: Array<{ time: number; equity: number }>;
+  trades: FusionStrategyBacktestTrade[];
+}
+
 export interface FusionAureonOverlays {
   phiHarmonicLevels: FusionPhiLevel[];
   volumeProfile: FusionVolumeProfile;
   liquidityWalls: FusionLiquidityWall[];
   timelineEvents: FusionTimelineEvent[];
   symbolSignalGate: FusionSymbolSignalGate;
+  strategyBacktests?: FusionStrategyBacktestProfile[];
 }
 
 export interface FusionCandlesPayload {
@@ -214,7 +254,7 @@ export interface ChartOrderPreview {
   slPrice: number | null;
 }
 
-type DrawingTool = 'crosshair' | 'trendline' | 'hline' | 'fib' | 'measure';
+type DrawingTool = 'crosshair' | 'trendline' | 'hline' | 'fib' | 'measure' | 'long_rr' | 'short_rr' | 'alert';
 type ChartStyleMode = 'candles' | 'heikin' | 'hollow' | 'area' | 'depth';
 type OscillatorMode = 'RSI' | 'MACD' | 'FLOW' | 'OFF';
 
@@ -225,9 +265,16 @@ interface DrawingPoint {
 
 interface ChartDrawing {
   id: string;
-  kind: 'trendline' | 'hline' | 'fib' | 'measure';
+  kind: 'trendline' | 'hline' | 'fib' | 'measure' | 'long_rr' | 'short_rr';
   p1: DrawingPoint;
   p2?: DrawingPoint;
+}
+
+export interface ChartPriceAlert {
+  id: string;
+  price: number;
+  direction: 'ABOVE' | 'BELOW';
+  triggered: boolean;
 }
 
 interface FusionCandlestickChartProps {
@@ -244,7 +291,10 @@ interface FusionCandlestickChartProps {
   onToggleExpand?: () => void;
   symbolOptions?: string[];
   onSymbolChange?: (sym: string) => void;
+  activeStrategyId?: FusionStrategyBacktestProfile['id'];
 }
+
+const COMPARE_CANDIDATES = ['OFF', 'BTC/USD', 'ETH/USD', 'SOL/USD', 'XAU/USD', 'SPY', 'NVDA'];
 
 const TIMEFRAMES: FusionTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
 const FIB_RATIOS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -421,6 +471,25 @@ function saveDrawings(symbol: string, drawings: ChartDrawing[]): void {
   }
 }
 
+function loadAlerts(symbol: string): ChartPriceAlert[] {
+  try {
+    const raw = window.localStorage.getItem(`aureon_fusion_alerts_v1:${symbol}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as ChartPriceAlert[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAlerts(symbol: string, alerts: ChartPriceAlert[]): void {
+  try {
+    window.localStorage.setItem(`aureon_fusion_alerts_v1:${symbol}`, JSON.stringify(alerts.slice(-12)));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 export function FusionCandlestickChart({
   data,
   symbol,
@@ -435,6 +504,7 @@ export function FusionCandlestickChart({
   onToggleExpand,
   symbolOptions,
   onSymbolChange,
+  activeStrategyId = 'AUREON_HARMONIC_CONFLUENCE',
 }: FusionCandlestickChartProps) {
   const [chartMode, setChartMode] = useState<ChartStyleMode>('candles');
   const [oscillator, setOscillator] = useState<OscillatorMode>(compact ? 'OFF' : 'RSI');
@@ -447,8 +517,11 @@ export function FusionCandlestickChart({
   const [showLiquidityWalls, setShowLiquidityWalls] = useState(!compact);
   const [showForecast, setShowForecast] = useState(true);
   const [showMarkers, setShowMarkers] = useState(true);
+  const [showStratSignals, setShowStratSignals] = useState(!compact);
   const [showEvents, setShowEvents] = useState(!compact);
   const [showCycleBands, setShowCycleBands] = useState(true);
+  const [compareSymbol, setCompareSymbol] = useState<string>('OFF');
+  const [compareCandles, setCompareCandles] = useState<FusionCandlePoint[]>([]);
 
   // Interactive Zoom & Pan viewport state (windowSize candles ending at candles.length - panOffset)
   const [windowSize, setWindowSize] = useState<number>(compact ? 64 : 96);
@@ -461,18 +534,68 @@ export function FusionCandlestickChart({
   const [hoverPriceY, setHoverPriceY] = useState<number | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<FusionChartMarker | null>(null);
   const [hoveredEvent, setHoveredEvent] = useState<FusionTimelineEvent | null>(null);
+  const [hoveredStratTrade, setHoveredStratTrade] = useState<FusionStrategyBacktestTrade | null>(null);
   const [drawings, setDrawings] = useState<ChartDrawing[]>([]);
+  const [priceAlerts, setPriceAlerts] = useState<ChartPriceAlert[]>([]);
   const [pendingPoint, setPendingPoint] = useState<DrawingPoint | null>(null);
 
   useEffect(() => {
     setDrawings(loadDrawings(symbol));
+    setPriceAlerts(loadAlerts(symbol));
     setPendingPoint(null);
     setPanOffset(0);
+    if (compareSymbol === symbol) setCompareSymbol('OFF');
   }, [symbol]);
 
   useEffect(() => {
     saveDrawings(symbol, drawings);
   }, [symbol, drawings]);
+
+  useEffect(() => {
+    saveAlerts(symbol, priceAlerts);
+  }, [symbol, priceAlerts]);
+
+  // Check live price against active crossing alerts
+  useEffect(() => {
+    const curPx = data?.stats.lastPrice ?? 0;
+    if (curPx <= 0 || priceAlerts.length === 0) return;
+    let changed = false;
+    const next = priceAlerts.map((al) => {
+      if (al.triggered) return al;
+      if ((al.direction === 'ABOVE' && curPx >= al.price) || (al.direction === 'BELOW' && curPx <= al.price)) {
+        changed = true;
+        return { ...al, triggered: true };
+      }
+      return al;
+    });
+    if (changed) setPriceAlerts(next);
+  }, [data?.stats.lastPrice, priceAlerts]);
+
+  // Fetch relative comparison symbol OHLCV when selected
+  useEffect(() => {
+    if (compareSymbol === 'OFF' || compareSymbol === symbol) {
+      setCompareCandles([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/frontier/fusion-candles?symbol=${encodeURIComponent(compareSymbol)}&interval=${encodeURIComponent(interval)}&limit=96`,
+          { cache: 'no-store' }
+        );
+        if (res.ok && !cancelled) {
+          const j = (await res.json()) as FusionCandlesPayload;
+          setCompareCandles(j.candles ?? []);
+        }
+      } catch {
+        // ignore transient fetch failure
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [compareSymbol, symbol, interval]);
 
   // Keyboard Escape cancels pending drawing or exits tool back to crosshair
   useEffect(() => {
@@ -735,6 +858,43 @@ export function FusionCandlestickChart({
     });
   }, [overlays?.timelineEvents, showEvents, compact, candles, totalSlots]);
 
+  const activeStrategyProfile = useMemo(() => {
+    const list = overlays?.strategyBacktests ?? [];
+    return list.find((s) => s.id === activeStrategyId) ?? list[0] ?? null;
+  }, [overlays?.strategyBacktests, activeStrategyId]);
+
+  const plottedStratTrades = useMemo(() => {
+    if (!showStratSignals || !activeStrategyProfile || candles.length === 0) return [];
+    const minTs = candles[0].time;
+    const maxTs = candles[candles.length - 1].time;
+    return activeStrategyProfile.trades
+      .filter((tr) => tr.entryTime >= minTs && tr.entryTime <= maxTs)
+      .map((tr) => ({
+        trade: tr,
+        entryX: xForTime(tr.entryTime),
+        entryY: yForPrice(Math.min(bounds.maxP, Math.max(bounds.minP, tr.entryPrice))),
+        exitX: xForTime(tr.exitTime),
+        exitY: yForPrice(Math.min(bounds.maxP, Math.max(bounds.minP, tr.exitPrice))),
+      }));
+  }, [showStratSignals, activeStrategyProfile, candles, bounds, totalSlots, priceH]);
+
+  const compareOverlay = useMemo(() => {
+    if (compareSymbol === 'OFF' || compareCandles.length < 2 || candles.length < 2) return null;
+    const slicedCmp = compareCandles.slice(-candles.length);
+    if (slicedCmp.length < 2) return null;
+    const baseMain = candles[0].close;
+    const baseCmp = slicedCmp[0].close;
+    if (baseMain <= 0 || baseCmp <= 0) return null;
+    const pts = slicedCmp.map((cc, i) => {
+      const idx = Math.min(candles.length - 1, i);
+      const normPrice = baseMain * (cc.close / baseCmp);
+      const clamped = Math.min(bounds.maxP, Math.max(bounds.minP, normPrice));
+      return `${i === 0 ? 'M' : 'L'}${xForIdx(idx).toFixed(1)},${yForPrice(clamped).toFixed(1)}`;
+    });
+    const relPct = ((slicedCmp[slicedCmp.length - 1].close - baseCmp) / baseCmp) * 100;
+    return { path: pts.join(' '), relPct };
+  }, [compareSymbol, compareCandles, candles, bounds, totalSlots, priceH]);
+
   const activeIdx = hoverIdx !== null && rawSlice[hoverIdx] ? hoverIdx : rawSlice.length - 1;
   const activeCandle = rawSlice[activeIdx];
   const activeRsi = activeIdx >= 0 ? rsi14[activeIdx] : data?.stats.rsi14Last ?? null;
@@ -857,6 +1017,34 @@ export function FusionCandlestickChart({
     const pt: DrawingPoint = { time: candles[idx].time, price };
     if (activeTool === 'hline') {
       setDrawings((prev) => [...prev, { id: `hl-${Date.now()}`, kind: 'hline', p1: pt }]);
+      setActiveTool('crosshair');
+      return;
+    }
+    if (activeTool === 'alert') {
+      const curPx = data?.stats.lastPrice ?? candles[candles.length - 1].close;
+      setPriceAlerts((prev) => [
+        ...prev,
+        {
+          id: `al-${Date.now()}`,
+          price: Number(price.toFixed(price >= 100 ? 2 : price >= 1 ? 4 : 6)),
+          direction: price >= curPx ? 'ABOVE' : 'BELOW',
+          triggered: false,
+        },
+      ]);
+      setActiveTool('crosshair');
+      return;
+    }
+    if (activeTool === 'long_rr' || activeTool === 'short_rr') {
+      const endIdx = Math.min(candles.length - 1, idx + 10);
+      setDrawings((prev) => [
+        ...prev,
+        {
+          id: `${activeTool}-${Date.now()}`,
+          kind: activeTool,
+          p1: pt,
+          p2: { time: candles[endIdx].time, price: pt.price },
+        },
+      ]);
       setActiveTool('crosshair');
       return;
     }
@@ -1044,6 +1232,21 @@ export function FusionCandlestickChart({
             ))}
           </div>
 
+          {!compact && chartMode !== 'depth' && (
+            <select
+              value={compareSymbol}
+              onChange={(e) => setCompareSymbol(e.target.value)}
+              title="TradingView Relative % Symbol Compare Overlay"
+              className="rounded-md border border-[#24435a] bg-[#061119] px-2 py-1 font-mono text-[10px] text-[#cfe0e8] focus:border-[#e5be67] focus:outline-none"
+            >
+              {COMPARE_CANDIDATES.filter((c) => c === 'OFF' || c !== symbol).map((c) => (
+                <option key={c} value={c}>
+                  {c === 'OFF' ? '+ Compare' : `vs ${c}`}
+                </option>
+              ))}
+            </select>
+          )}
+
           {chartMode !== 'depth' && (
             <div className="flex items-center rounded-md border border-[#1d364a] bg-[#061119] p-0.5">
               <button
@@ -1152,6 +1355,11 @@ export function FusionCandlestickChart({
                 active: showMarkers,
                 toggle: () => setShowMarkers(!showMarkers),
               },
+              {
+                label: `Strat (${activeStrategyProfile?.trades.length ?? 0})`,
+                active: showStratSignals,
+                toggle: () => setShowStratSignals(!showStratSignals),
+              },
               { label: 'Events', active: showEvents, toggle: () => setShowEvents(!showEvents) },
               { label: 'Cycle H/L', active: showCycleBands, toggle: () => setShowCycleBands(!showCycleBands) },
               {
@@ -1199,6 +1407,9 @@ export function FusionCandlestickChart({
                   ['trendline', 'Trendline (Click 2 Points)', TrendingUp],
                   ['hline', 'Horizontal S/R Line (Click Price)', Minus],
                   ['fib', 'Aureon φ Fibonacci Retracement (2 Points)', GitBranch],
+                  ['long_rr', 'TradingView Long Position R:R Box (Click Entry)', ArrowUpRight],
+                  ['short_rr', 'TradingView Short Position R:R Box (Click Entry)', ArrowDownRight],
+                  ['alert', 'Set Crossing Price Alert Line (Click Price)', Bell],
                   ['measure', 'Price & Bar Ruler (2 Points)', Ruler],
                 ] as const
               ).map(([id, title, Icon]) => (
@@ -1233,12 +1444,13 @@ export function FusionCandlestickChart({
               </button>
               <button
                 type="button"
-                disabled={drawings.length === 0}
+                disabled={drawings.length === 0 && priceAlerts.length === 0}
                 onClick={() => {
                   setDrawings([]);
+                  setPriceAlerts([]);
                   setPendingPoint(null);
                 }}
-                title={`Clear All Drawings (${drawings.length})`}
+                title={`Clear All Drawings (${drawings.length}) & Alerts (${priceAlerts.length})`}
                 className="flex h-7 w-7 items-center justify-center rounded-md text-[#7d97a8] transition hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-30"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -1252,11 +1464,36 @@ export function FusionCandlestickChart({
           {activeTool !== 'crosshair' && chartMode !== 'depth' && (
             <div className="pointer-events-none absolute left-3 top-2.5 z-20 rounded border border-[#e5be67]/50 bg-[#081724]/95 px-2.5 py-1 font-mono text-[10px] text-[#e5be67] shadow-lg">
               TOOL: <strong>{activeTool.toUpperCase()}</strong> —{' '}
-              {activeTool === 'hline'
-                ? 'Click any price level to pin S/R line'
-                : pendingPoint
-                  ? 'Click second anchor point (Esc to cancel)'
-                  : 'Click first anchor point on chart'}
+              {activeTool === 'hline' || activeTool === 'alert'
+                ? 'Click any price level on chart'
+                : activeTool === 'long_rr' || activeTool === 'short_rr'
+                  ? 'Click entry candle to drop 2.0R Position Box'
+                  : pendingPoint
+                    ? 'Click second anchor point (Esc to cancel)'
+                    : 'Click first anchor point on chart'}
+            </div>
+          )}
+
+          {priceAlerts.some((a) => a.triggered) && (
+            <div className="absolute right-24 top-2.5 z-20 flex items-center gap-2 rounded-md border border-cyan-400/60 bg-[#062235]/95 px-2.5 py-1 font-mono text-[10px] text-cyan-200 shadow-lg">
+              <Bell className="h-3 w-3 animate-pulse text-cyan-300" />
+              <span>
+                PRICE ALERT TRIGGERED ({priceAlerts.filter((a) => a.triggered).map((a) => `$${formatPriceAdaptive(a.price)}`).join(', ')})
+              </span>
+              <button
+                type="button"
+                onClick={() => setPriceAlerts((prev) => prev.filter((a) => !a.triggered))}
+                className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[9px] text-cyan-100 hover:bg-cyan-500/35"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {compareOverlay && chartMode !== 'depth' && (
+            <div className="pointer-events-none absolute right-24 top-2.5 z-10 rounded border border-amber-400/40 bg-[#081724]/90 px-2 py-0.5 font-mono text-[10px] text-amber-200">
+              COMPARE vs {compareSymbol}: {compareOverlay.relPct >= 0 ? '+' : ''}
+              {compareOverlay.relPct.toFixed(2)}%
             </div>
           )}
 
@@ -1712,6 +1949,48 @@ export function FusionCandlestickChart({
               {showVwap && vwapPath && (
                 <path d={vwapPath} fill="none" stroke="#c084fc" strokeWidth="1.25" strokeOpacity="0.82" strokeDasharray="4 2" />
               )}
+              {compareOverlay && (
+                <path d={compareOverlay.path} fill="none" stroke="#f59e0b" strokeWidth="1.6" strokeOpacity="0.88" strokeDasharray="6 3" />
+              )}
+
+              {/* ACTIVE CROSSING PRICE ALERTS ON CHART */}
+              {priceAlerts.map((al) => {
+                if (al.price < bounds.minP || al.price > bounds.maxP) return null;
+                const y = yForPrice(al.price);
+                return (
+                  <g key={al.id} pointerEvents="none">
+                    <line
+                      x1={padL}
+                      y1={y}
+                      x2={W - padR}
+                      y2={y}
+                      stroke={al.triggered ? '#22d3ee' : '#38bdf8'}
+                      strokeWidth="1.25"
+                      strokeDasharray="3 3"
+                    />
+                    <rect
+                      x={W - padR + 2}
+                      y={y - 8}
+                      width={padR - 5}
+                      height={15}
+                      rx="3"
+                      fill={al.triggered ? '#155e75' : '#0c4a6e'}
+                      stroke="#22d3ee"
+                      strokeWidth="0.7"
+                    />
+                    <text
+                      x={W - padR + 5}
+                      y={y + 2.5}
+                      fill="#cffafe"
+                      fontSize="7.8"
+                      fontWeight="700"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      🔔 {formatPriceAdaptive(al.price)}
+                    </text>
+                  </g>
+                );
+              })}
 
               {/* USER-DRAWN TRADINGVIEW ANNOTATIONS (Trendlines, H-Lines, φ Fib Retracements, Measure Boxes) */}
               {drawings.map((dr) => {
@@ -1789,6 +2068,52 @@ export function FusionCandlestickChart({
                     </g>
                   );
                 }
+                if (dr.kind === 'long_rr' || dr.kind === 'short_rr') {
+                  const isLong = dr.kind === 'long_rr';
+                  const tpPrice = dr.p1.price * (isLong ? 1.016 : 0.984);
+                  const slPrice = dr.p1.price * (isLong ? 0.992 : 1.008);
+                  const yEnt = yForPrice(dr.p1.price);
+                  const yTp = Math.max(padT, Math.min(padT + priceH, yForPrice(tpPrice)));
+                  const ySl = Math.max(padT, Math.min(padT + priceH, yForPrice(slPrice)));
+                  const boxLeft = x1;
+                  const boxW = Math.max(66, Math.min(W - padR - boxLeft, Math.abs(x2 - x1) || 88));
+                  return (
+                    <g key={dr.id}>
+                      <rect
+                        x={boxLeft}
+                        y={Math.min(yEnt, yTp)}
+                        width={boxW}
+                        height={Math.max(4, Math.abs(yTp - yEnt))}
+                        fill="#4fd1b5"
+                        fillOpacity="0.2"
+                        stroke="#4fd1b5"
+                        strokeWidth="1"
+                      />
+                      <rect
+                        x={boxLeft}
+                        y={Math.min(yEnt, ySl)}
+                        width={boxW}
+                        height={Math.max(4, Math.abs(ySl - yEnt))}
+                        fill="#f43f5e"
+                        fillOpacity="0.2"
+                        stroke="#fb7185"
+                        strokeWidth="1"
+                      />
+                      <line x1={boxLeft} y1={yEnt} x2={boxLeft + boxW} y2={yEnt} stroke="#edf4f7" strokeWidth="1.3" />
+                      <text
+                        x={boxLeft + 4}
+                        y={Math.min(yEnt, yTp) + 10}
+                        fill="#a7f3d0"
+                        fontSize="8"
+                        fontWeight="700"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {isLong ? 'LONG' : 'SHORT'} 2.0R (+1.6% / -0.8%)
+                      </text>
+                    </g>
+                  );
+                }
+
                 // Measure / Price Range Box
                 const diffP = dr.p2.price - dr.p1.price;
                 const diffPct = dr.p1.price > 0 ? (diffP / dr.p1.price) * 100 : 0;
@@ -2023,6 +2348,51 @@ export function FusionCandlestickChart({
                 );
               })()}
 
+              {/* WALK-FORWARD STRATEGY TESTER BACKTEST ENTRY (▲/▼) & EXIT (◆) SIGNALS */}
+              {plottedStratTrades.map(({ trade, entryX, entryY, exitX, exitY }) => {
+                const isLong = trade.side === 'LONG';
+                const isWin = trade.netPct > 0;
+                return (
+                  <g
+                    key={trade.id}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredStratTrade(trade)}
+                    onMouseLeave={() => setHoveredStratTrade(null)}
+                  >
+                    <line
+                      x1={entryX}
+                      y1={entryY}
+                      x2={exitX}
+                      y2={exitY}
+                      stroke={isWin ? '#4fd1b5' : '#fb7185'}
+                      strokeOpacity="0.55"
+                      strokeWidth="1.1"
+                      strokeDasharray="2 2"
+                    />
+                    <polygon
+                      points={
+                        isLong
+                          ? `${entryX},${entryY + 4} ${entryX - 5},${entryY + 13} ${entryX + 5},${entryY + 13}`
+                          : `${entryX},${entryY - 4} ${entryX - 5},${entryY - 13} ${entryX + 5},${entryY - 13}`
+                      }
+                      fill={isLong ? '#38bdf8' : '#f59e0b'}
+                      stroke="#061119"
+                      strokeWidth="0.9"
+                    />
+                    <rect
+                      x={exitX - 3}
+                      y={exitY - 3}
+                      width={6}
+                      height={6}
+                      transform={`rotate(45 ${exitX} ${exitY})`}
+                      fill={isWin ? '#4fd1b5' : '#f43f5e'}
+                      stroke="#061119"
+                      strokeWidth="0.8"
+                    />
+                  </g>
+                );
+              })}
+
               {/* Plotted Historical Right (✓) & Wrong (✕) Prediction Markers */}
               {plottedMarkers.map(({ marker, cx, cy }) => (
                 <g key={marker.id} className="cursor-pointer" onMouseEnter={() => setHoveredMarker(marker)}>
@@ -2144,6 +2514,23 @@ export function FusionCandlestickChart({
                 </text>
               ))}
             </svg>
+          )}
+
+          {/* Hovered Strategy Backtest Trade Tooltip */}
+          {hoveredStratTrade && (
+            <div className="pointer-events-none absolute right-24 top-10 z-30 max-w-xs rounded-lg border border-sky-400/50 bg-[#071521]/95 p-2.5 font-mono text-[10px] shadow-xl backdrop-blur-md">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-sky-300">STRATEGY {hoveredStratTrade.side}</span>
+                <span className={hoveredStratTrade.netPct >= 0 ? 'font-bold text-[#4fd1b5]' : 'font-bold text-rose-300'}>
+                  Net {hoveredStratTrade.netPct >= 0 ? '+' : ''}
+                  {hoveredStratTrade.netPct.toFixed(2)}% ({hoveredStratTrade.netUsd >= 0 ? '+' : ''}${hoveredStratTrade.netUsd.toFixed(2)})
+                </span>
+              </div>
+              <div className="mt-1 text-[#cfe0e8]">
+                ${formatPriceAdaptive(hoveredStratTrade.entryPrice)} → ${formatPriceAdaptive(hoveredStratTrade.exitPrice)} (Fee -{hoveredStratTrade.feePct}%)
+              </div>
+              <div className="mt-0.5 truncate text-[9.5px] text-[#e5be67]">{hoveredStratTrade.reason}</div>
+            </div>
           )}
 
           {/* Hovered Right/Wrong Marker Glass Tooltip */}

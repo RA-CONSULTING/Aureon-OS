@@ -15,6 +15,8 @@ import {
   Globe2,
   Layers,
   LayoutGrid,
+  LineChart,
+  Network,
   Plus,
   Radio,
   RefreshCw,
@@ -36,6 +38,7 @@ import {
   FusionCandlestickChart,
   type ChartOrderPreview,
   type FusionCandlesPayload,
+  type FusionStrategyBacktestProfile,
   type FusionTimeframe,
 } from './FusionCandlestickChart';
 
@@ -392,9 +395,114 @@ interface FusionConsoleApiPayload {
   fluidWaveSixFactor: Record<string, number> | null;
   organismBrainStrip?: OrganismBrainStrip;
   venueFeeSchedule?: VenueFeeScheduleRow[];
+  crossVenueSpreads?: CrossVenueSpreadRow[];
+  correlationAndHarmonics?: CorrelationAndHarmonicsPayload;
+  strategySystemSummary?: StrategySystemSummaryPayload;
+  metabolicGoalDesk?: MetabolicGoalDeskPayload;
 }
 
-type ConsoleDrawerTab = 'open_trades' | 'shadows' | 'predictions' | 'execution_fabric' | 'world_view';
+interface CrossVenueSpreadRow {
+  symbol: string;
+  venueCount: number;
+  bestBuyVenue: string;
+  bestBuyPrice: number;
+  bestSellVenue: string;
+  bestSellPrice: number;
+  grossSpreadBps: number;
+  feeHurdleBps: number;
+  netArbBps: number;
+  actionable: boolean;
+}
+
+interface CorrelationAndHarmonicsPayload {
+  assetsMapped: number;
+  pairCorrelationsCount: number;
+  macroRegime: string;
+  correlationRegime: string;
+  categories: Array<{ category: string; count: number; avgMovePct: number }>;
+  topPositive: Array<{ pair: string; classes: string; correlation: number; hours: number }>;
+  topInverse: Array<{ pair: string; classes: string; correlation: number; hours: number }>;
+  leadLagFlows: Array<{ leader: string; follower: string; leadHours: number; lagCorrelation: number; samples: number }>;
+  solarCmeMatrix: {
+    regime: string;
+    geomagneticStressIndex: number;
+    disturbedHoursN: number;
+    quietHoursN: number;
+    pairs: Array<{
+      pair: string;
+      disturbedCmeCorr: number | null;
+      quietSolarCorr: number | null;
+      overall7dCorr: number | null;
+    }>;
+    bucketAdjustments: Array<{ bucket: string; deltaPct: number }>;
+  };
+  hncField: {
+    coherenceGamma: number;
+    consciousnessPsi: number;
+    lambdaT: number;
+    schumannHz: number;
+    solarWindKms: number;
+    aurisNodesCount: number;
+  };
+}
+
+interface StrategySystemSummaryPayload {
+  probabilityBacktest: {
+    totalGraded: number;
+    pendingCount: number;
+    directionHitRatePct: number;
+    brierScore: number;
+    ece: number;
+    horizonSec: number;
+  };
+  quantumQuackers: {
+    layersOnline: number;
+    layersTotal: number;
+    coherence: number;
+    aurisLambda: number;
+    aurisConsensusCount: number;
+    prismHz: number;
+    rainbowBand: string;
+    fireStage: string;
+    qgitaFlame: number;
+  };
+  parallelUnity: {
+    collisionCount: number;
+    apiLockFamilies: number;
+    pianoCoherenceBlend: number;
+    pianoKeyCount: number;
+  };
+  legacyPayloadsOnline: number;
+  legacyPayloadsSample: Array<{ name: string; active: boolean }>;
+}
+
+interface MetabolicGoalDeskPayload {
+  sessionBand: string;
+  liquidityMultiplier: number;
+  freshQuoteCount: number;
+  deskArchetypes: string[];
+  cloudMonthlyCostGbp: number;
+  dailyBurnGbp: number;
+  dailySurplusTargetGbp: number;
+  totalCapitalGbpEquiv: number;
+  goalLadder: Array<{
+    band: string;
+    title: string;
+    currentGbp: number;
+    targetGbp: number;
+    progressPct: number;
+    windowHours: number;
+  }>;
+}
+
+type ConsoleDrawerTab =
+  | 'open_trades'
+  | 'shadows'
+  | 'predictions'
+  | 'strategy_tester'
+  | 'correlations_arb'
+  | 'execution_fabric'
+  | 'world_view';
 type PredictionFilter = 'ALL' | 'RIGHT' | 'WRONG' | 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'TEMPORAL_PLAN' | 'SHADOW_ENGINE';
 
 function fmtPx(n: number | null | undefined): string {
@@ -427,12 +535,22 @@ export function TradingOrcaView({
   const [timeframe, setTimeframe] = useState<FusionTimeframe>('15m');
   const [candleData, setCandleData] = useState<(FusionCandlesPayload & { orderBook?: FusionOrderBookData }) | null>(null);
   const [loadingCandles, setLoadingCandles] = useState<boolean>(true);
-  const [chartLayout, setChartLayout] = useState<'1x1' | '2x1'>('1x1');
+  const [chartLayout, setChartLayout] = useState<'1x1' | '2x1' | '2x2'>('1x1');
   const [chartExpanded, setChartExpanded] = useState<boolean>(false);
   const [secondarySymbol, setSecondarySymbol] = useState<string>('ETH/USD');
   const [secondaryTimeframe, setSecondaryTimeframe] = useState<FusionTimeframe>('15m');
   const [secondaryCandleData, setSecondaryCandleData] = useState<FusionCandlesPayload | null>(null);
   const [loadingSecondary, setLoadingSecondary] = useState<boolean>(false);
+  const [tertiarySymbol, setTertiarySymbol] = useState<string>('XAU/USD');
+  const [tertiaryTimeframe, setTertiaryTimeframe] = useState<FusionTimeframe>('1h');
+  const [tertiaryCandleData, setTertiaryCandleData] = useState<FusionCandlesPayload | null>(null);
+  const [loadingTertiary, setLoadingTertiary] = useState<boolean>(false);
+  const [quaternarySymbol, setQuaternarySymbol] = useState<string>('NVDA');
+  const [quaternaryTimeframe, setQuaternaryTimeframe] = useState<FusionTimeframe>('15m');
+  const [quaternaryCandleData, setQuaternaryCandleData] = useState<FusionCandlesPayload | null>(null);
+  const [loadingQuaternary, setLoadingQuaternary] = useState<boolean>(false);
+  const [activeStrategyId, setActiveStrategyId] =
+    useState<FusionStrategyBacktestProfile['id']>('AUREON_HARMONIC_CONFLUENCE');
   const [watchlistCategory, setWatchlistCategory] = useState<string>('ALL');
   const [watchlistSearch, setWatchlistSearch] = useState<string>('');
   const [bookPanelMode, setBookPanelMode] = useState<'book' | 'tape'>('book');
@@ -514,11 +632,43 @@ export function TradingOrcaView({
   }, [selectedSymbol, timeframe, fetchCandles]);
 
   useEffect(() => {
-    if (chartLayout !== '2x1') return;
+    if (chartLayout !== '2x1' && chartLayout !== '2x2') return;
     void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe);
     const id = window.setInterval(() => void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe), 18_000);
     return () => window.clearInterval(id);
   }, [chartLayout, secondarySymbol, secondaryTimeframe, fetchSecondaryCandles]);
+
+  useEffect(() => {
+    if (chartLayout !== '2x2') return;
+    let cancelled = false;
+    const loadQuad = async () => {
+      setLoadingTertiary(true);
+      setLoadingQuaternary(true);
+      try {
+        const [r3, r4] = await Promise.all([
+          fetch(`/api/frontier/fusion-candles?symbol=${encodeURIComponent(tertiarySymbol)}&interval=${encodeURIComponent(tertiaryTimeframe)}&limit=96`, { cache: 'no-store' }),
+          fetch(`/api/frontier/fusion-candles?symbol=${encodeURIComponent(quaternarySymbol)}&interval=${encodeURIComponent(quaternaryTimeframe)}&limit=96`, { cache: 'no-store' }),
+        ]);
+        if (!cancelled) {
+          if (r3.ok) setTertiaryCandleData((await r3.json()) as FusionCandlesPayload);
+          if (r4.ok) setQuaternaryCandleData((await r4.json()) as FusionCandlesPayload);
+        }
+      } catch {
+        // retain last bars
+      } finally {
+        if (!cancelled) {
+          setLoadingTertiary(false);
+          setLoadingQuaternary(false);
+        }
+      }
+    };
+    void loadQuad();
+    const id = window.setInterval(() => void loadQuad(), 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [chartLayout, tertiarySymbol, tertiaryTimeframe, quaternarySymbol, quaternaryTimeframe]);
 
   const watchlist = useMemo<WatchlistRow[]>(() => {
     const raw = consoleData?.watchlist ?? [];
@@ -930,6 +1080,11 @@ export function TradingOrcaView({
               Kp {consoleData.organismBrainStrip.kpIndex} · BOTS {consoleData.organismBrainStrip.botActivityPct}% · NEWS{' '}
               {consoleData.organismBrainStrip.newsRiskLevel}
             </span>
+            {consoleData.metabolicGoalDesk && (
+              <span className="hidden rounded-md border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200 2xl:inline-flex">
+                {consoleData.metabolicGoalDesk.sessionBand.replace(/_/g, ' ')} ({consoleData.metabolicGoalDesk.liquidityMultiplier}x)
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -966,6 +1121,22 @@ export function TradingOrcaView({
                 <Columns2 className="h-3 w-3" />
                 2×1 Split
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChartLayout('2x2');
+                  setChartExpanded(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition ${
+                  chartLayout === '2x2'
+                    ? 'bg-[#4fd1b5] text-[#061119]'
+                    : 'text-[#8ea6b5] hover:text-[#edf4f7]'
+                }`}
+                title="Institutional 4-Monitor 2×2 Quad TradingView Grid"
+              >
+                <LayoutGrid className="h-3 w-3" />
+                2×2 Quad
+              </button>
             </div>
           </div>
         </section>
@@ -976,7 +1147,7 @@ export function TradingOrcaView({
         {/* LEFT COLUMN (Capital.com + Alpaca Multi-Asset Watchlist Rail) */}
         <div
           className={`flex flex-col overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl ${
-            chartExpanded ? 'hidden' : 'xl:col-span-3'
+            chartExpanded || chartLayout === '2x2' ? 'hidden' : 'xl:col-span-3'
           }`}
         >
           <div className="border-b border-[#1c3548] bg-[#0a1b29]/90 px-3.5 py-3">
@@ -1075,9 +1246,66 @@ export function TradingOrcaView({
           </div>
         </div>
 
-        {/* CENTER COLUMN (TradingView × Aureon Interactive Chart Engine — Supports 1×1, 2×1 Split & Fullscreen Focus) */}
-        <div className={`flex flex-col space-y-4 ${chartExpanded ? 'xl:col-span-12' : 'xl:col-span-6'}`}>
-          {chartLayout === '2x1' && !chartExpanded ? (
+        {/* CENTER COLUMN (TradingView × Aureon Interactive Chart Engine — Supports 1×1, 2×1 Split, 2×2 Quad & Fullscreen Focus) */}
+        <div
+          className={`flex flex-col space-y-4 ${
+            chartExpanded ? 'xl:col-span-12' : chartLayout === '2x2' ? 'xl:col-span-9' : 'xl:col-span-6'
+          }`}
+        >
+          {chartLayout === '2x2' && !chartExpanded ? (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <FusionCandlestickChart
+                data={candleData}
+                symbol={selectedSymbol}
+                interval={timeframe}
+                loading={loadingCandles}
+                onIntervalChange={setTimeframe}
+                onRefresh={() => void fetchCandles(selectedSymbol, timeframe)}
+                compact
+                orderPreview={orderPreview}
+                onPricePick={handlePickLimitPrice}
+                symbolOptions={watchlist.map((w) => w.symbol)}
+                onSymbolChange={setSelectedSymbol}
+                activeStrategyId={activeStrategyId}
+              />
+              <FusionCandlestickChart
+                data={secondaryCandleData}
+                symbol={secondarySymbol}
+                interval={secondaryTimeframe}
+                loading={loadingSecondary}
+                onIntervalChange={setSecondaryTimeframe}
+                onRefresh={() => void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe)}
+                compact
+                symbolOptions={watchlist.map((w) => w.symbol)}
+                onSymbolChange={setSecondarySymbol}
+                activeStrategyId={activeStrategyId}
+              />
+              <FusionCandlestickChart
+                data={tertiaryCandleData}
+                symbol={tertiarySymbol}
+                interval={tertiaryTimeframe}
+                loading={loadingTertiary}
+                onIntervalChange={setTertiaryTimeframe}
+                onRefresh={() => setTertiarySymbol((s) => s)}
+                compact
+                symbolOptions={watchlist.map((w) => w.symbol)}
+                onSymbolChange={setTertiarySymbol}
+                activeStrategyId={activeStrategyId}
+              />
+              <FusionCandlestickChart
+                data={quaternaryCandleData}
+                symbol={quaternarySymbol}
+                interval={quaternaryTimeframe}
+                loading={loadingQuaternary}
+                onIntervalChange={setQuaternaryTimeframe}
+                onRefresh={() => setQuaternarySymbol((s) => s)}
+                compact
+                symbolOptions={watchlist.map((w) => w.symbol)}
+                onSymbolChange={setQuaternarySymbol}
+                activeStrategyId={activeStrategyId}
+              />
+            </div>
+          ) : chartLayout === '2x1' && !chartExpanded ? (
             <div className="grid grid-cols-1 gap-3">
               <FusionCandlestickChart
                 data={candleData}
@@ -1091,6 +1319,7 @@ export function TradingOrcaView({
                 onPricePick={handlePickLimitPrice}
                 isExpanded={chartExpanded}
                 onToggleExpand={() => setChartExpanded((v) => !v)}
+                activeStrategyId={activeStrategyId}
               />
               <FusionCandlestickChart
                 data={secondaryCandleData}
@@ -1102,6 +1331,7 @@ export function TradingOrcaView({
                 compact
                 symbolOptions={watchlist.map((w) => w.symbol)}
                 onSymbolChange={setSecondarySymbol}
+                activeStrategyId={activeStrategyId}
               />
             </div>
           ) : (
@@ -1116,6 +1346,7 @@ export function TradingOrcaView({
               onPricePick={handlePickLimitPrice}
               isExpanded={chartExpanded}
               onToggleExpand={() => setChartExpanded((v) => !v)}
+              activeStrategyId={activeStrategyId}
             />
           )}
 
@@ -1530,6 +1761,18 @@ export function TradingOrcaView({
                 label: 'Open Shadows & Verifications',
                 badge: `${sh?.openShadows.length ?? 0} Active`,
                 icon: Ghost,
+              },
+              {
+                id: 'strategy_tester' as const,
+                label: 'Strategy Tester & Equity Curve',
+                badge: `${candleData?.aureonOverlays?.strategyBacktests?.find((s) => s.id === activeStrategyId)?.trades.length ?? 0} Trades`,
+                icon: LineChart,
+              },
+              {
+                id: 'correlations_arb' as const,
+                label: 'Correlations, Solar-CME & Arb',
+                badge: `${consoleData?.correlationAndHarmonics?.assetsMapped ?? 91} Assets`,
+                icon: Network,
               },
               {
                 id: 'execution_fabric' as const,
@@ -2220,6 +2463,428 @@ export function TradingOrcaView({
         )}
 
         {/* TAB 4: EXECUTION SIGNAL FABRIC, LIVE ORDER INTENTS, LIFECYCLE GATES & FULL-CYCLE SWAPS */}
+        {/* TAB 4: TRADINGVIEW STRATEGY TESTER, FEE-NET EQUITY CURVE & QUANTUM QUACKERS MESH */}
+        {drawerTab === 'strategy_tester' && (() => {
+          const profiles = candleData?.aureonOverlays?.strategyBacktests ?? [];
+          const activeStrat = profiles.find((s) => s.id === activeStrategyId) ?? profiles[0] ?? null;
+          const eqPts = activeStrat?.equityCurve ?? [];
+          const minEq = eqPts.length > 0 ? Math.min(990, ...eqPts.map((p) => p.equity)) : 990;
+          const maxEq = eqPts.length > 0 ? Math.max(1010, ...eqPts.map((p) => p.equity)) : 1010;
+          const eqSpan = Math.max(1, maxEq - minEq);
+          const svgW = 620;
+          const svgH = 168;
+          const eqPath =
+            eqPts.length >= 2
+              ? eqPts
+                  .map((pt, idx) => {
+                    const x = 16 + (idx / Math.max(1, eqPts.length - 1)) * (svgW - 32);
+                    const y = 14 + (1 - (pt.equity - minEq) / eqSpan) * (svgH - 28);
+                    return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                  })
+                  .join(' ')
+              : '';
+          const baseY = 14 + (1 - (1000 - minEq) / eqSpan) * (svgH - 28);
+          const sys = consoleData?.strategySystemSummary;
+
+          return (
+            <div className="space-y-5 p-5">
+              {/* Strategy Profile Switcher synced directly with on-chart Strategy Arrows */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1d394d] bg-[#06121c] p-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {profiles.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setActiveStrategyId(p.id)}
+                      className={`rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition ${
+                        p.id === activeStrategyId
+                          ? 'border-[#e5be67] bg-[#e5be67]/15 text-[#e5be67]'
+                          : 'border-[#1a3346] bg-[#050f18] text-[#8ea6b5] hover:text-[#edf4f7]'
+                      }`}
+                    >
+                      {p.name} ({p.metrics.netReturnPct >= 0 ? '+' : ''}
+                      {p.metrics.netReturnPct.toFixed(2)}%)
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[10px] text-[#4fd1b5]">
+                  {selectedSymbol} ({timeframe}) · Deducting {activeStrat?.frictionBps ?? 24}bp Real Venue Round-Trip Fee
+                </span>
+              </div>
+
+              {/* Equity Curve SVG + Walk-Forward KPI Scorecard */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-7">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                        Walk-Forward Net-of-Fee Strategy Equity Curve ($1,000 Base)
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-[#8ea6b5]">{activeStrat?.description}</p>
+                    </div>
+                    <span
+                      className={`font-mono text-sm font-bold ${
+                        (activeStrat?.metrics.netReturnPct ?? 0) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'
+                      }`}
+                    >
+                      ${activeStrat?.metrics.finalEquityUsd.toFixed(2) ?? '1000.00'}
+                    </span>
+                  </div>
+
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-[175px] w-full rounded-lg bg-[#040d15]">
+                    <line
+                      x1={16}
+                      y1={baseY}
+                      x2={svgW - 16}
+                      y2={baseY}
+                      stroke="#64748b"
+                      strokeOpacity="0.45"
+                      strokeDasharray="4 4"
+                    />
+                    <text x={20} y={Math.max(12, baseY - 4)} fill="#6f8a9c" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+                      $1,000.00 BREAKEVEN
+                    </text>
+                    {eqPath && (
+                      <path
+                        d={eqPath}
+                        fill="none"
+                        stroke={(activeStrat?.metrics.netReturnPct ?? 0) >= 0 ? '#4fd1b5' : '#fb7185'}
+                        strokeWidth="2.1"
+                      />
+                    )}
+                  </svg>
+
+                  {activeStrat && (
+                    <div className="mt-3 grid grid-cols-3 gap-2 font-mono text-[10px] sm:grid-cols-6">
+                      {[
+                        ['Net Return', `${activeStrat.metrics.netReturnPct >= 0 ? '+' : ''}${activeStrat.metrics.netReturnPct.toFixed(2)}%`, activeStrat.metrics.netReturnPct >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'],
+                        ['Win Rate', `${activeStrat.metrics.winRatePct.toFixed(1)}% (${activeStrat.metrics.winCount}/${activeStrat.metrics.tradeCount})`, 'text-[#edf4f7]'],
+                        ['Profit Factor', `${activeStrat.metrics.profitFactor.toFixed(2)}x`, 'text-[#e5be67]'],
+                        ['Max Drawdown', `-${activeStrat.metrics.maxDrawdownPct.toFixed(2)}%`, 'text-rose-300'],
+                        ['Fee Drag', `-${activeStrat.metrics.totalFeesPct.toFixed(2)}%`, 'text-amber-200'],
+                        ['Sharpe Proxy', activeStrat.metrics.sharpeProxy.toFixed(2), 'text-sky-300'],
+                      ].map(([lbl, val, cls]) => (
+                        <div key={String(lbl)} className="rounded border border-[#162d3f] bg-[#081724] p-2">
+                          <div className="text-[9px] text-[#6f8a9c]">{lbl}</div>
+                          <div className={`mt-0.5 font-bold ${cls}`}>{val}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Organism Multi-Strategy Mesh (3,000-Sample Backtest + Quantum Quackers 12/12 + Parallel Unity) */}
+                <div className="space-y-3 lg:col-span-5">
+                  <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-3.5 font-mono text-[11px]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                      Unified Probability Backtest ({sys?.probabilityBacktest.totalGraded.toLocaleString() ?? 0} Graded)
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-[10px]">
+                      <div className="rounded bg-[#081724] p-2">
+                        <div className="text-[#6f8a9c]">Brier Score</div>
+                        <div className="mt-0.5 font-bold text-[#e5be67]">{sys?.probabilityBacktest.brierScore ?? '—'}</div>
+                      </div>
+                      <div className="rounded bg-[#081724] p-2">
+                        <div className="text-[#6f8a9c]">Dir Hit Rate</div>
+                        <div className="mt-0.5 font-bold text-[#4fd1b5]">{sys?.probabilityBacktest.directionHitRatePct ?? 0}%</div>
+                      </div>
+                      <div className="rounded bg-[#081724] p-2">
+                        <div className="text-[#6f8a9c]">ECE / Horizon</div>
+                        <div className="mt-0.5 font-bold text-[#edf4f7]">
+                          {sys?.probabilityBacktest.ece ?? 0} · {(sys?.probabilityBacktest.horizonSec ?? 900) / 60}m
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-3.5 font-mono text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                        Quantum Quackers Revival Mesh ({sys?.quantumQuackers.layersOnline ?? 12}/{sys?.quantumQuackers.layersTotal ?? 12})
+                      </span>
+                      <span className="rounded bg-[#e5be67]/15 px-1.5 py-0.5 text-[9px] text-[#e5be67]">
+                        {sys?.quantumQuackers.fireStage ?? 'ACTIVE'}
+                      </span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-[#cfe0e8]">
+                      <div>Auris Λ: <strong>{sys?.quantumQuackers.aurisLambda ?? '—'}</strong> ({sys?.quantumQuackers.aurisConsensusCount ?? 0} 6-of-9)</div>
+                      <div>Prism: <strong>{sys?.quantumQuackers.prismHz ?? 432}Hz</strong> ({sys?.quantumQuackers.rainbowBand ?? 'Hope'})</div>
+                      <div>Q-GITA Flame: <strong className="text-[#4fd1b5]">{sys?.quantumQuackers.qgitaFlame ?? 0}</strong></div>
+                      <div>API Piano φ: <strong className="text-[#e5be67]">{sys?.parallelUnity.pianoCoherenceBlend ?? 0.618}</strong> ({sys?.parallelUnity.collisionCount ?? 0} collisions)</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-3.5 font-mono text-[10px]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                      Tandem Legacy Payloads Online ({sys?.legacyPayloadsOnline ?? 20})
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {(sys?.legacyPayloadsSample ?? []).map((lp) => (
+                        <span
+                          key={lp.name}
+                          className="rounded border border-[#1c384c] bg-[#081724] px-1.5 py-0.5 text-[9px] text-[#9cb4c3]"
+                        >
+                          {lp.name.replace(/_/g, ' ')}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Walk-Forward Strategy Trade-by-Trade Execution Table */}
+              <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#edf4f7]">
+                    Walk-Forward Backtest Trade Log ({activeStrat?.trades.length ?? 0} Executed Signals — Plotted on Chart)
+                  </h3>
+                  <span className="font-mono text-[10px] text-[#8ea6b5]">Toggle &ldquo;Strat&rdquo; pill on chart to show/hide arrows</span>
+                </div>
+                <div className="max-h-[220px] overflow-auto">
+                  <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                    <thead className="sticky top-0 bg-[#091825] text-[10px] text-[#6f8a9c]">
+                      <tr>
+                        <th className="py-1.5 pr-3">Side</th>
+                        <th className="py-1.5 pr-3">Entry → Exit Price</th>
+                        <th className="py-1.5 pr-3 text-right">Gross %</th>
+                        <th className="py-1.5 pr-3 text-right">RT Fee</th>
+                        <th className="py-1.5 pr-3 text-right">Net P&amp;L</th>
+                        <th className="py-1.5">Signal &amp; Exit Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {(activeStrat?.trades ?? []).length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-6 text-center text-xs text-[#6f8a9c]">
+                            No completed crossover signals in current {selectedSymbol} ({timeframe}) window — switch strategy profile or timeframe above.
+                          </td>
+                        </tr>
+                      ) : (
+                        [...(activeStrat?.trades ?? [])].reverse().map((tr) => (
+                          <tr key={tr.id} className="hover:bg-[#0d2130]/60">
+                            <td className={tr.side === 'LONG' ? 'py-1.5 pr-3 font-bold text-[#4fd1b5]' : 'py-1.5 pr-3 font-bold text-rose-300'}>
+                              {tr.side}
+                            </td>
+                            <td className="py-1.5 pr-3 text-[#edf4f7]">
+                              {fmtPx(tr.entryPrice)} → {fmtPx(tr.exitPrice)}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right text-[#cfe0e8]">
+                              {tr.grossPct >= 0 ? '+' : ''}
+                              {tr.grossPct.toFixed(2)}%
+                            </td>
+                            <td className="py-1.5 pr-3 text-right text-amber-200">-{tr.feePct.toFixed(2)}%</td>
+                            <td className={`py-1.5 pr-3 text-right font-bold ${tr.netPct >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'}`}>
+                              {tr.netPct >= 0 ? '+' : ''}
+                              {tr.netPct.toFixed(2)}% ({tr.netUsd >= 0 ? '+' : ''}${tr.netUsd.toFixed(2)})
+                            </td>
+                            <td className="py-1.5 text-[10px] text-[#9cb4c3]">{tr.reason}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* TAB 5: CROSS-VENUE ARBITRAGE, 91-ASSET CORRELATIONS, SOLAR/CME HARMONICS & £1M METABOLIC GOAL LADDER */}
+        {drawerTab === 'correlations_arb' && (() => {
+          const spreads = consoleData?.crossVenueSpreads ?? [];
+          const ch = consoleData?.correlationAndHarmonics;
+          const goal = consoleData?.metabolicGoalDesk;
+          return (
+            <div className="space-y-5 p-5">
+              {/* Top Row: Cross-Venue Live Spread & Arbitrage Scanner + Solar/CME 4-Harmonic Bellwether Matrix */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-6">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                      Cross-Venue Spread &amp; Fee-Net Arbitrage Scanner
+                    </h3>
+                    <span className="font-mono text-[10px] text-[#4fd1b5]">Kraken · Binance · Alpaca · Hydro WS</span>
+                  </div>
+                  <div className="max-h-[230px] overflow-auto">
+                    <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                      <thead className="sticky top-0 bg-[#091825] text-[10px] text-[#6f8a9c]">
+                        <tr>
+                          <th className="py-1.5 pr-2">Market</th>
+                          <th className="py-1.5 pr-2">Best Buy</th>
+                          <th className="py-1.5 pr-2">Best Sell</th>
+                          <th className="py-1.5 pr-2 text-right">Spread</th>
+                          <th className="py-1.5 text-right">Net Arb</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#122636]">
+                        {spreads.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-6 text-center text-xs text-[#6f8a9c]">
+                              Syncing concurrent multi-exchange ticker feeds...
+                            </td>
+                          </tr>
+                        ) : (
+                          spreads.map((sp) => (
+                            <tr key={sp.symbol} className="hover:bg-[#0d2130]/60">
+                              <td className="py-1.5 pr-2 font-bold text-[#edf4f7]">
+                                {sp.symbol} <span className="text-[9px] font-normal text-[#6f8a9c]">({sp.venueCount}v)</span>
+                              </td>
+                              <td className="py-1.5 pr-2 text-[#4fd1b5]">
+                                {sp.bestBuyVenue} {fmtPx(sp.bestBuyPrice)}
+                              </td>
+                              <td className="py-1.5 pr-2 text-[#e5be67]">
+                                {sp.bestSellVenue} {fmtPx(sp.bestSellPrice)}
+                              </td>
+                              <td className="py-1.5 pr-2 text-right text-[#cfe0e8]">{sp.grossSpreadBps.toFixed(1)}bp</td>
+                              <td className={`py-1.5 text-right font-semibold ${sp.actionable ? 'text-[#4fd1b5]' : 'text-[#8ea6b5]'}`}>
+                                {sp.netArbBps >= 0 ? '+' : ''}
+                                {sp.netArbBps.toFixed(1)}bp
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Gary Leckey Solar / CME vs Quiet 4-Harmonic Correlation Matrix (BTC, ETH, GOLD, SILVER) */}
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-6">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                      Solar / CME Storm vs Quiet Harmonic Bellwethers (BTC · ETH · GOLD · SILVER)
+                    </h3>
+                    <span className="rounded bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] text-amber-200">
+                      {ch?.solarCmeMatrix.regime ?? 'SOLAR_CALIBRATED'} · Stress {ch?.solarCmeMatrix.geomagneticStressIndex ?? 0}
+                    </span>
+                  </div>
+                  <div className="mb-2 flex flex-wrap gap-3 font-mono text-[10px] text-[#8ea6b5]">
+                    <span>HNC Γ <strong className="text-[#4fd1b5]">{ch?.hncField.coherenceGamma ?? '—'}</strong></span>
+                    <span>Schumann <strong className="text-[#e5be67]">{ch?.hncField.schumannHz ?? 7.83}Hz</strong></span>
+                    <span>Solar Wind <strong className="text-sky-300">{ch?.hncField.solarWindKms ?? 400} km/s</strong></span>
+                    <span>Λ(t) <strong className="text-violet-200">{ch?.hncField.lambdaT ?? 0}</strong></span>
+                  </div>
+                  <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                    <thead className="bg-[#091825] text-[10px] text-[#6f8a9c]">
+                      <tr>
+                        <th className="px-2 py-1">Harmonic Pair</th>
+                        <th className="px-2 py-1 text-right">CME Storm ({ch?.solarCmeMatrix.disturbedHoursN ?? 0}h)</th>
+                        <th className="px-2 py-1 text-right">Quiet ({ch?.solarCmeMatrix.quietHoursN ?? 0}h)</th>
+                        <th className="px-2 py-1 text-right">7d Overall</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {(ch?.solarCmeMatrix.pairs ?? []).map((p) => (
+                        <tr key={p.pair}>
+                          <td className="px-2 py-1 font-semibold text-[#edf4f7]">{p.pair}</td>
+                          <td className="px-2 py-1 text-right text-amber-200">
+                            {p.disturbedCmeCorr !== null ? p.disturbedCmeCorr.toFixed(3) : '—'}
+                          </td>
+                          <td className="px-2 py-1 text-right text-[#4fd1b5]">
+                            {p.quietSolarCorr !== null ? p.quietSolarCorr.toFixed(3) : '—'}
+                          </td>
+                          <td className="px-2 py-1 text-right text-[#cfe0e8]">
+                            {p.overall7dCorr !== null ? p.overall7dCorr.toFixed(3) : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Second Row: 91-Asset Cross-Substrate Correlations + Lead-Lag Flows + £1M Metabolic Goal ETA Ladder */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-7">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                      Global Cross-Asset Correlation &amp; Lead-Lag Flow Map ({ch?.assetsMapped ?? 0} Assets · {ch?.pairCorrelationsCount ?? 0} Pairs)
+                    </h3>
+                    <span className="font-mono text-[10px] text-[#e5be67]">{ch?.correlationRegime ?? 'GLOBAL_FLOW'}</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 font-mono text-[10px]">
+                    <div className="space-y-1">
+                      <div className="text-[9.5px] uppercase text-[#6f8a9c]">Top Co-Moving &amp; Inverse Hedge Pairs</div>
+                      {(ch?.topPositive ?? []).slice(0, 5).map((r) => (
+                        <div key={r.pair} className="flex items-center justify-between rounded bg-[#081724] px-2 py-1">
+                          <span className="text-[#edf4f7]">{r.pair}</span>
+                          <span className="font-bold text-[#4fd1b5]">+{r.correlation.toFixed(3)}</span>
+                        </div>
+                      ))}
+                      {(ch?.topInverse ?? []).slice(0, 3).map((r) => (
+                        <div key={r.pair} className="flex items-center justify-between rounded bg-[#081724] px-2 py-1">
+                          <span className="text-[#edf4f7]">{r.pair}</span>
+                          <span className="font-bold text-rose-300">{r.correlation.toFixed(3)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[9.5px] uppercase text-[#6f8a9c]">Predictive Lead-Lag Flows &amp; Sector Heat</div>
+                      {(ch?.leadLagFlows ?? []).map((ll, i) => (
+                        <div key={`${ll.leader}-${ll.follower}-${i}`} className="flex items-center justify-between rounded border border-[#183144] bg-[#081724] px-2 py-1">
+                          <span className="text-[#e5be67]">
+                            {ll.leader} → {ll.follower} (+{ll.leadHours}h)
+                          </span>
+                          <span className="text-sky-300">r={ll.lagCorrelation.toFixed(3)}</span>
+                        </div>
+                      ))}
+                      {(ch?.categories ?? []).slice(0, 5).map((cat) => (
+                        <div key={cat.category} className="flex items-center justify-between rounded bg-[#071420] px-2 py-1">
+                          <span className="text-[#9cb4c3]">
+                            {cat.category.replace(/_/g, ' ')} ({cat.count})
+                          </span>
+                          <span className={cat.avgMovePct >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'}>
+                            {cat.avgMovePct >= 0 ? '+' : ''}
+                            {cat.avgMovePct.toFixed(2)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* £1M Stepped Metabolic Goal ETA Ladder & Cloud Self-Sustainability */}
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-5 font-mono">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                      Metabolic Sustainability &amp; Goal ETA Ladder
+                    </h3>
+                    <span className="text-[10px] text-[#4fd1b5]">
+                      £{goal?.dailyBurnGbp.toFixed(2) ?? '0.50'}/d Burn · £{goal?.dailySurplusTargetGbp.toFixed(2) ?? '1.50'}/d Surplus
+                    </span>
+                  </div>
+                  <div className="mt-2 text-[10px] text-[#8ea6b5]">
+                    Session: <strong className="text-[#edf4f7]">{goal?.sessionBand.replace(/_/g, ' ') ?? '24/7'}</strong> ({goal?.freshQuoteCount ?? 0} fresh quotes)
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {(goal?.goalLadder ?? []).map((st) => (
+                      <div key={st.band} className="rounded-lg border border-[#173042] bg-[#081724] p-2.5 text-[10px]">
+                        <div className="flex items-center justify-between">
+                          <span className="truncate font-semibold text-[#edf4f7]">{st.title}</span>
+                          <span className="ml-2 shrink-0 text-[#4fd1b5]">{st.progressPct.toFixed(1)}%</span>
+                        </div>
+                        <div className="mt-0.5 flex justify-between text-[9.5px] text-[#8ea6b5]">
+                          <span>£{st.currentGbp.toLocaleString()} → £{st.targetGbp.toLocaleString()}</span>
+                          <span>{st.band.replace(/_/g, ' ')}</span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#102332]">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#4fd1b5] to-[#e5be67]"
+                            style={{ width: `${Math.max(3, Math.min(100, st.progressPct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* TAB 6: EXECUTION FABRIC, INTENTS & SWAPS */}
         {drawerTab === 'execution_fabric' && (
           <div className="space-y-5 p-5">
             {/* Signal-to-Execution Funnel Ribbon */}

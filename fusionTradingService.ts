@@ -143,12 +143,49 @@ export interface FusionSymbolSignalGate {
   multiTfConfluence: Array<{ label: string; bias: 'BULL' | 'BEAR' | 'NEUTRAL'; detail: string }>;
 }
 
+export interface FusionStrategyBacktestTrade {
+  id: string;
+  side: 'LONG' | 'SHORT';
+  entryTime: number;
+  exitTime: number;
+  entryPrice: number;
+  exitPrice: number;
+  grossPct: number;
+  feePct: number;
+  netPct: number;
+  netUsd: number;
+  reason: string;
+}
+
+export interface FusionStrategyBacktestProfile {
+  id: 'AUREON_HARMONIC_CONFLUENCE' | 'FLUID_WAVE_MEAN_REVERSION' | 'ENERGY_FLOW_CVD_BREAKOUT';
+  name: string;
+  description: string;
+  frictionBps: number;
+  metrics: {
+    tradeCount: number;
+    winCount: number;
+    lossCount: number;
+    winRatePct: number;
+    grossReturnPct: number;
+    totalFeesPct: number;
+    netReturnPct: number;
+    finalEquityUsd: number;
+    profitFactor: number;
+    maxDrawdownPct: number;
+    sharpeProxy: number;
+  };
+  equityCurve: Array<{ time: number; equity: number }>;
+  trades: FusionStrategyBacktestTrade[];
+}
+
 export interface FusionAureonOverlays {
   phiHarmonicLevels: FusionPhiLevel[];
   volumeProfile: FusionVolumeProfile;
   liquidityWalls: FusionLiquidityWall[];
   timelineEvents: FusionTimelineEvent[];
   symbolSignalGate: FusionSymbolSignalGate;
+  strategyBacktests: FusionStrategyBacktestProfile[];
 }
 
 export interface FusionCandlesResponse {
@@ -494,6 +531,310 @@ function defaultVenueFrictionBps(venue: string): number {
     default:
       return 25.0;
   }
+}
+
+function runBarByBarStrategyBacktests(
+  candles: FusionCandle[],
+  frictionBps: number
+): FusionStrategyBacktestProfile[] {
+  const feePctPerRoundTrip = Math.max(0.01, frictionBps / 100); // e.g. 20 bps => 0.20%
+  if (candles.length < 22) {
+    return (
+      [
+        [
+          'AUREON_HARMONIC_CONFLUENCE',
+          'Aureon Harmonic Confluence',
+          'EMA 9/21 crossover + session VWAP + RSI momentum filter (net of venue round-trip fees)',
+        ],
+        [
+          'FLUID_WAVE_MEAN_REVERSION',
+          'Fluid-Wave Bollinger & φ Reversion',
+          'Bollinger (20, 2σ) band exhaustion + RSI wave-trough mean reversion to equilibrium',
+        ],
+        [
+          'ENERGY_FLOW_CVD_BREAKOUT',
+          'Energy Flow CVD Breakout',
+          'Cumulative Volume Delta (CVD) buy/sell surge + 5-bar structural range breakout',
+        ],
+      ] as const
+    ).map(([id, name, description]) => ({
+      id,
+      name,
+      description,
+      frictionBps,
+      metrics: {
+        tradeCount: 0,
+        winCount: 0,
+        lossCount: 0,
+        winRatePct: 0,
+        grossReturnPct: 0,
+        totalFeesPct: 0,
+        netReturnPct: 0,
+        finalEquityUsd: 1000,
+        profitFactor: 0,
+        maxDrawdownPct: 0,
+        sharpeProxy: 0,
+      },
+      equityCurve: candles.map((c) => ({ time: c.time, equity: 1000 })),
+      trades: [],
+    }));
+  }
+
+  // Precompute bar-by-bar series cleanly over observed candles
+  const n = candles.length;
+  const ema9: number[] = [candles[0].close];
+  const ema21: number[] = [candles[0].close];
+  const k9 = 2 / 10;
+  const k21 = 2 / 22;
+  const vwapArr: number[] = [];
+  let pv = 0;
+  let vv = 0;
+  const barDelta: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const c = candles[i];
+    if (i > 0) {
+      ema9.push(c.close * k9 + ema9[i - 1] * (1 - k9));
+      ema21.push(c.close * k21 + ema21[i - 1] * (1 - k21));
+    }
+    const tp = (c.high + c.low + c.close) / 3;
+    pv += tp * c.volume;
+    vv += c.volume;
+    vwapArr.push(vv > 0 ? pv / vv : tp);
+
+    const vol = Math.max(0, c.volume);
+    if (typeof c.takerBuyVolume === 'number' && c.takerBuyVolume > 0 && c.takerBuyVolume <= vol) {
+      barDelta.push(2 * c.takerBuyVolume - vol);
+    } else {
+      const rng = Math.max(1e-9, c.high - c.low);
+      barDelta.push(vol * Math.max(-1, Math.min(1, (c.close - c.open) / rng)));
+    }
+  }
+
+  // RSI-14 series
+  const rsiArr: number[] = new Array(n).fill(50);
+  let avgG = 0;
+  let avgL = 0;
+  for (let i = 1; i <= 14 && i < n; i += 1) {
+    const d = candles[i].close - candles[i - 1].close;
+    if (d >= 0) avgG += d;
+    else avgL -= d;
+  }
+  avgG /= 14;
+  avgL /= 14;
+  if (n > 14) {
+    rsiArr[14] = avgL <= 1e-12 ? 100 : 100 - 100 / (1 + avgG / avgL);
+    for (let i = 15; i < n; i += 1) {
+      const d = candles[i].close - candles[i - 1].close;
+      avgG = (avgG * 13 + (d > 0 ? d : 0)) / 14;
+      avgL = (avgL * 13 + (d < 0 ? -d : 0)) / 14;
+      rsiArr[i] = avgL <= 1e-12 ? 100 : 100 - 100 / (1 + avgG / avgL);
+    }
+  }
+
+  // Bollinger 20 series
+  const bbArr: Array<{ upper: number; mid: number; lower: number }> = candles.map((c, idx) => {
+    const start = Math.max(0, idx - 19);
+    const sl = candles.slice(start, idx + 1).map((x) => x.close);
+    const mean = sl.reduce((a, b) => a + b, 0) / sl.length;
+    const sd = Math.sqrt(sl.reduce((a, b) => a + (b - mean) * (b - mean), 0) / sl.length);
+    return { upper: mean + 2 * sd, mid: mean, lower: mean - 2 * sd };
+  });
+
+  function simulate(
+    id: FusionStrategyBacktestProfile['id'],
+    name: string,
+    description: string,
+    signalFn: (idx: number, pos: 'LONG' | 'SHORT' | null, barsHeld: number) => {
+      action: 'ENTER_LONG' | 'ENTER_SHORT' | 'EXIT' | 'HOLD';
+      reason: string;
+    }
+  ): FusionStrategyBacktestProfile {
+    let equity = 1000;
+    let peakEquity = 1000;
+    let maxDdPct = 0;
+    let pos: { side: 'LONG' | 'SHORT'; entryTime: number; entryPrice: number; entryIdx: number; reason: string } | null =
+      null;
+    const equityCurve: Array<{ time: number; equity: number }> = [];
+    const trades: FusionStrategyBacktestTrade[] = [];
+
+    const closePosition = (exitIdx: number, exitReason: string) => {
+      if (!pos) return;
+      const exitC = candles[exitIdx];
+      const rawMovePct =
+        pos.side === 'LONG'
+          ? ((exitC.close - pos.entryPrice) / Math.max(1e-9, pos.entryPrice)) * 100
+          : ((pos.entryPrice - exitC.close) / Math.max(1e-9, pos.entryPrice)) * 100;
+      const netPct = rawMovePct - feePctPerRoundTrip;
+      const netUsd = equity * (netPct / 100);
+      equity = Math.max(10, equity + netUsd);
+      peakEquity = Math.max(peakEquity, equity);
+      const dd = peakEquity > 0 ? ((peakEquity - equity) / peakEquity) * 100 : 0;
+      maxDdPct = Math.max(maxDdPct, dd);
+
+      trades.push({
+        id: `${id}-${trades.length + 1}`,
+        side: pos.side,
+        entryTime: pos.entryTime,
+        exitTime: exitC.time,
+        entryPrice: pos.entryPrice,
+        exitPrice: exitC.close,
+        grossPct: Number(rawMovePct.toFixed(3)),
+        feePct: Number(feePctPerRoundTrip.toFixed(3)),
+        netPct: Number(netPct.toFixed(3)),
+        netUsd: Number(netUsd.toFixed(2)),
+        reason: `${pos.reason} → ${exitReason}`,
+      });
+      pos = null;
+    };
+
+    for (let i = 0; i < n; i += 1) {
+      if (i >= 16) {
+        const barsHeld = pos ? i - pos.entryIdx : 0;
+        const sig = signalFn(i, pos ? pos.side : null, barsHeld);
+        if (pos && (sig.action === 'EXIT' || (sig.action === 'ENTER_LONG' && pos.side === 'SHORT') || (sig.action === 'ENTER_SHORT' && pos.side === 'LONG'))) {
+          closePosition(i, sig.reason);
+        }
+        if (!pos && (sig.action === 'ENTER_LONG' || sig.action === 'ENTER_SHORT') && i < n - 1) {
+          pos = {
+            side: sig.action === 'ENTER_LONG' ? 'LONG' : 'SHORT',
+            entryTime: candles[i].time,
+            entryPrice: candles[i].close,
+            entryIdx: i,
+            reason: sig.reason,
+          };
+        }
+      }
+      // Mark-to-market equity point
+      let mtmEq = equity;
+      if (pos) {
+        const unrealPct =
+          pos.side === 'LONG'
+            ? ((candles[i].close - pos.entryPrice) / Math.max(1e-9, pos.entryPrice)) * 100
+            : ((pos.entryPrice - candles[i].close) / Math.max(1e-9, pos.entryPrice)) * 100;
+        mtmEq = equity * (1 + unrealPct / 100);
+      }
+      peakEquity = Math.max(peakEquity, mtmEq);
+      maxDdPct = Math.max(maxDdPct, peakEquity > 0 ? ((peakEquity - mtmEq) / peakEquity) * 100 : 0);
+      equityCurve.push({ time: candles[i].time, equity: Number(mtmEq.toFixed(2)) });
+    }
+
+    if (pos) {
+      closePosition(n - 1, 'Window Close MTM');
+      equityCurve[equityCurve.length - 1] = { time: candles[n - 1].time, equity: Number(equity.toFixed(2)) };
+    }
+
+    const wins = trades.filter((t) => t.netPct > 0);
+    const losses = trades.filter((t) => t.netPct <= 0);
+    const sumPos = wins.reduce((a, t) => a + t.netUsd, 0);
+    const sumNegAbs = Math.abs(losses.reduce((a, t) => a + t.netUsd, 0));
+    const grossRet = trades.reduce((a, t) => a + t.grossPct, 0);
+    const feesRet = trades.reduce((a, t) => a + t.feePct, 0);
+    const netRet = ((equity - 1000) / 1000) * 100;
+    const meanTrade = trades.length > 0 ? trades.reduce((a, t) => a + t.netPct, 0) / trades.length : 0;
+    const variance =
+      trades.length > 1
+        ? trades.reduce((a, t) => a + (t.netPct - meanTrade) * (t.netPct - meanTrade), 0) / (trades.length - 1)
+        : 0;
+    const sharpe = variance > 1e-9 ? (meanTrade / Math.sqrt(variance)) * Math.sqrt(trades.length) : 0;
+
+    return {
+      id,
+      name,
+      description,
+      frictionBps,
+      metrics: {
+        tradeCount: trades.length,
+        winCount: wins.length,
+        lossCount: losses.length,
+        winRatePct: trades.length > 0 ? Number(((wins.length / trades.length) * 100).toFixed(1)) : 0,
+        grossReturnPct: Number(grossRet.toFixed(2)),
+        totalFeesPct: Number(feesRet.toFixed(2)),
+        netReturnPct: Number(netRet.toFixed(2)),
+        finalEquityUsd: Number(equity.toFixed(2)),
+        profitFactor: sumNegAbs > 1e-6 ? Number((sumPos / sumNegAbs).toFixed(2)) : sumPos > 0 ? 9.99 : 0,
+        maxDrawdownPct: Number(maxDdPct.toFixed(2)),
+        sharpeProxy: Number(sharpe.toFixed(2)),
+      },
+      equityCurve,
+      trades: trades.slice(-24),
+    };
+  }
+
+  // Strategy 1: Aureon Harmonic Confluence (EMA9/21 + VWAP + RSI)
+  const s1 = simulate(
+    'AUREON_HARMONIC_CONFLUENCE',
+    'Aureon Harmonic Confluence',
+    'EMA 9/21 crossover + session VWAP + RSI momentum filter (net of venue round-trip fees)',
+    (i, pos, held) => {
+      const bullCross = ema9[i] > ema21[i] && (ema9[i - 1] <= ema21[i - 1] || (candles[i].close > vwapArr[i] && rsiArr[i] > 53 && !pos));
+      const bearCross = ema9[i] < ema21[i] && (ema9[i - 1] >= ema21[i - 1] || (candles[i].close < vwapArr[i] && rsiArr[i] < 47 && !pos));
+      if (pos === 'LONG' && (ema9[i] < ema21[i] || rsiArr[i] > 74 || held >= 14)) {
+        return { action: 'EXIT', reason: rsiArr[i] > 74 ? 'RSI Overbought Harvest' : 'EMA Wave Cross' };
+      }
+      if (pos === 'SHORT' && (ema9[i] > ema21[i] || rsiArr[i] < 26 || held >= 14)) {
+        return { action: 'EXIT', reason: rsiArr[i] < 26 ? 'RSI Oversold Harvest' : 'EMA Wave Cross' };
+      }
+      if (!pos && bullCross && rsiArr[i] >= 48 && rsiArr[i] <= 70) {
+        return { action: 'ENTER_LONG', reason: 'EMA9>21 + VWAP Bull Confluence' };
+      }
+      if (!pos && bearCross && rsiArr[i] <= 52 && rsiArr[i] >= 30) {
+        return { action: 'ENTER_SHORT', reason: 'EMA9<21 + VWAP Bear Confluence' };
+      }
+      return { action: 'HOLD', reason: '' };
+    }
+  );
+
+  // Strategy 2: Fluid-Wave Bollinger & φ Reversion
+  const s2 = simulate(
+    'FLUID_WAVE_MEAN_REVERSION',
+    'Fluid-Wave Bollinger & φ Reversion',
+    'Bollinger (20, 2σ) band exhaustion + RSI wave-trough mean reversion to equilibrium',
+    (i, pos, held) => {
+      const bb = bbArr[i];
+      const c = candles[i];
+      if (pos === 'LONG' && (c.close >= bb.mid || held >= 10)) {
+        return { action: 'EXIT', reason: c.close >= bb.mid ? 'Equilibrium Mid-Band Reached' : 'Horizon Exit' };
+      }
+      if (pos === 'SHORT' && (c.close <= bb.mid || held >= 10)) {
+        return { action: 'EXIT', reason: c.close <= bb.mid ? 'Equilibrium Mid-Band Reached' : 'Horizon Exit' };
+      }
+      if (!pos && (c.low <= bb.lower || rsiArr[i] <= 35) && c.close > c.open) {
+        return { action: 'ENTER_LONG', reason: 'Lower 2σ Wave Trough Reversal' };
+      }
+      if (!pos && (c.high >= bb.upper || rsiArr[i] >= 65) && c.close < c.open) {
+        return { action: 'ENTER_SHORT', reason: 'Upper 2σ Wave Crest Reversal' };
+      }
+      return { action: 'HOLD', reason: '' };
+    }
+  );
+
+  // Strategy 3: Energy Flow CVD Breakout
+  const s3 = simulate(
+    'ENERGY_FLOW_CVD_BREAKOUT',
+    'Energy Flow CVD Breakout',
+    'Cumulative Volume Delta (CVD) buy/sell surge + 5-bar structural range breakout',
+    (i, pos, held) => {
+      const prev5 = candles.slice(Math.max(0, i - 5), i);
+      const hi5 = Math.max(...prev5.map((x) => x.high));
+      const lo5 = Math.min(...prev5.map((x) => x.low));
+      const dFlow = barDelta[i] + (barDelta[i - 1] ?? 0);
+      if (pos === 'LONG' && (dFlow < 0 && candles[i].close < ema9[i] || held >= 9)) {
+        return { action: 'EXIT', reason: 'Flow Momentum Exhausted' };
+      }
+      if (pos === 'SHORT' && (dFlow > 0 && candles[i].close > ema9[i] || held >= 9)) {
+        return { action: 'EXIT', reason: 'Flow Momentum Exhausted' };
+      }
+      if (!pos && candles[i].close > hi5 && dFlow > 0) {
+        return { action: 'ENTER_LONG', reason: '5-Bar High + Positive CVD Surge' };
+      }
+      if (!pos && candles[i].close < lo5 && dFlow < 0) {
+        return { action: 'ENTER_SHORT', reason: '5-Bar Low + Negative CVD Surge' };
+      }
+      return { action: 'HOLD', reason: '' };
+    }
+  );
+
+  return [s1, s2, s3];
 }
 
 async function fetchRecentMarketTrades(spec: MarketSpec): Promise<{
@@ -1345,6 +1686,11 @@ export async function getFusionCandlesAndDepth(
     ],
   };
 
+  const effectiveFrictionBps = matchedUnderwritten
+    ? Number(num(matchedUnderwritten.full_cycle_friction_bps, defaultVenueFrictionBps(spec.venue)).toFixed(1))
+    : defaultVenueFrictionBps(spec.venue);
+  const strategyBacktests = runBarByBarStrategyBacktests(candles, effectiveFrictionBps);
+
   return {
     ok: true,
     symbol: spec.symbol,
@@ -1382,6 +1728,7 @@ export async function getFusionCandlesAndDepth(
       liquidityWalls,
       timelineEvents: timelineEvents.slice(0, 12),
       symbolSignalGate,
+      strategyBacktests,
     },
   };
 }
@@ -1418,6 +1765,14 @@ export async function getFusionTradingConsolePayload(
     spaceWeatherSnap,
     newsSnap,
     temporalGoalSnap,
+    probBacktestSnap,
+    parallelUnitySnap,
+    categoryCorrSnap,
+    crossAssetMapSnap,
+    solarCmeSnap,
+    hncCoreSnap,
+    quackersSnap,
+    legacyTandemSnap,
   ] = await Promise.all([
     readSafeJson(path.join(rootDir, 'state', 'unified_runtime_status.json')),
     readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
@@ -1445,6 +1800,14 @@ export async function getFusionTradingConsolePayload(
     readSafeJson(path.join(rootDir, 'state', 'sero_space_weather.json')),
     readSafeJson(path.join(rootDir, 'state', 'world_news_signal.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_temporal_now_goal_eta.json')),
+    readSafeJson(path.join(rootDir, 'state', 'unified_probability_backtest.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_parallel_strategy_unity.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_category_correlation_matrix.json')),
+    readSafeJson(path.join(rootDir, 'state', 'cross_asset_global_energy_map.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_solar_cme_harmonic_calibration.json')),
+    readSafeJson(path.join(rootDir, 'state', 'hnc_core_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_quantum_quackers_mesh.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_legacy_payloads_tandem.json')),
   ]);
   const effectiveShadowReport = shadowReport ?? autonomousShadow;
 
@@ -2110,5 +2473,205 @@ export async function getFusionTradingConsolePayload(
         posture: String(mv?.posture ?? 'CONNECTED'),
       };
     }),
+    crossVenueSpreads: (() => {
+      const rows: Array<Record<string, unknown>> = [];
+      for (const spec of FUSION_MARKET_CATALOG.filter((m) => m.assetClass === 'Crypto')) {
+        const base = spec.baseAsset.toUpperCase();
+        const quotes: Array<{ venue: string; price: number; feeBps: number }> = [];
+        const kRow =
+          wsTickerCache[`kraken:${base}USD`] ||
+          (spec.krakenPair ? wsTickerCache[`kraken:${spec.krakenPair}`] : undefined);
+        const bRow = spec.binanceSymbol ? wsTickerCache[`binance:${spec.binanceSymbol}`] : undefined;
+        const aRow = wsTickerCache[`alpaca:${base}USD`];
+
+        if (num(kRow?.price, 0) > 0) quotes.push({ venue: 'Kraken', price: num(kRow?.price, 0), feeBps: 26 });
+        if (num(bRow?.price, 0) > 0) quotes.push({ venue: 'Binance', price: num(bRow?.price, 0), feeBps: 10 });
+        if (num(aRow?.price, 0) > 0) quotes.push({ venue: 'Alpaca', price: num(aRow?.price, 0), feeBps: 15 });
+
+        // Enrich BTC/USD with live BTC Hydro multi-exchange WebSocket mid-quotes (works on HF Space too!)
+        if (spec.symbol === 'BTC/USD' && Array.isArray((snap.btcHydro as unknown as Record<string, unknown>)?.venues)) {
+          const hydroVenues = (snap.btcHydro as unknown as { venues: Array<{ venue: string; midUsd: number }> }).venues;
+          for (const hv of hydroVenues) {
+            if (hv.midUsd > 0 && !quotes.some((q) => q.venue.toLowerCase() === hv.venue.toLowerCase())) {
+              quotes.push({ venue: hv.venue, price: hv.midUsd, feeBps: 18 });
+            }
+          }
+        }
+
+        if (quotes.length < 2) continue;
+        const sorted = [...quotes].sort((x, y) => x.price - y.price);
+        const low = sorted[0];
+        const high = sorted[sorted.length - 1];
+        const grossSpreadBps = low.price > 0 ? ((high.price - low.price) / low.price) * 10000 : 0;
+        const feeHurdleBps = low.feeBps + high.feeBps;
+        const netArbBps = grossSpreadBps - feeHurdleBps;
+        rows.push({
+          symbol: spec.symbol,
+          venueCount: quotes.length,
+          bestBuyVenue: low.venue,
+          bestBuyPrice: Number(low.price.toFixed(low.price >= 10 ? 2 : 5)),
+          bestSellVenue: high.venue,
+          bestSellPrice: Number(high.price.toFixed(high.price >= 10 ? 2 : 5)),
+          grossSpreadBps: Number(grossSpreadBps.toFixed(2)),
+          feeHurdleBps,
+          netArbBps: Number(netArbBps.toFixed(2)),
+          actionable: netArbBps > 0,
+        });
+      }
+      return rows.sort((a, b) => Number(b.grossSpreadBps) - Number(a.grossSpreadBps));
+    })(),
+    correlationAndHarmonics: (() => {
+      const catMoves = (categoryCorrSnap?.category_moves as Record<string, number> | undefined) ?? {};
+      const catCounts = (categoryCorrSnap?.category_counts as Record<string, number> | undefined) ?? {};
+      const topPos = Array.isArray(crossAssetMapSnap?.top_positive_correlations)
+        ? (crossAssetMapSnap.top_positive_correlations as Array<Record<string, unknown>>).slice(0, 8)
+        : [];
+      const topInv = Array.isArray(crossAssetMapSnap?.top_inverse_correlations)
+        ? (crossAssetMapSnap.top_inverse_correlations as Array<Record<string, unknown>>).slice(0, 6)
+        : [];
+      const leadLag = Array.isArray(crossAssetMapSnap?.top_lead_lag_flows)
+        ? (crossAssetMapSnap.top_lead_lag_flows as Array<Record<string, unknown>>).slice(0, 6)
+        : [];
+
+      const solarField = (solarCmeSnap?.live_probability_field_calibration as Record<string, unknown> | undefined) ?? {};
+      const solarHarm = (solarCmeSnap?.harmonic_correlations as Record<string, unknown> | undefined) ?? {};
+      const disturbedDict =
+        (solarHarm.disturbed_solar_cme_regime_hourly as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const overallDict = (solarHarm.overall_7d_hourly as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const quietDict = (solarHarm.quiet_solar_regime_hourly as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const pairKeys = ['BTC_ETH', 'BTC_GOLD', 'BTC_SILVER', 'ETH_GOLD', 'ETH_SILVER', 'GOLD_SILVER'];
+      const solarPairs = pairKeys.map((pk) => ({
+        pair: pk.replace('_', ' ↔ '),
+        disturbedCmeCorr:
+          typeof disturbedDict[pk]?.corr === 'number' ? Number(num(disturbedDict[pk].corr).toFixed(3)) : null,
+        quietSolarCorr:
+          typeof quietDict[pk]?.corr === 'number' ? Number(num(quietDict[pk].corr).toFixed(3)) : null,
+        overall7dCorr:
+          typeof overallDict[pk]?.corr === 'number' ? Number(num(overallDict[pk].corr).toFixed(3)) : null,
+      }));
+      const bucketAdj = (solarField.bucket_probability_adjustments as Record<string, number> | undefined) ?? {};
+      const hncIn = (hncCoreSnap?.inputs as Record<string, unknown> | undefined) ?? {};
+
+      return {
+        assetsMapped: num(crossAssetMapSnap?.assets_mapped, 0),
+        pairCorrelationsCount: num(crossAssetMapSnap?.total_pair_correlations, 0),
+        macroRegime: String(categoryCorrSnap?.macro_regime ?? 'BALANCED'),
+        correlationRegime: String(categoryCorrSnap?.correlation_regime ?? 'OBSERVING'),
+        categories: Object.entries(catMoves).map(([cat, movePct]) => ({
+          category: cat,
+          count: num(catCounts[cat], 0),
+          avgMovePct: Number(num(movePct, 0).toFixed(2)),
+        })),
+        topPositive: topPos.map((r) => ({
+          pair: `${String(r.asset_a ?? '')} ↔ ${String(r.asset_b ?? '')}`,
+          classes: `${String(r.class_a ?? '')}/${String(r.class_b ?? '')}`,
+          correlation: Number(num(r.correlation, 0).toFixed(3)),
+          hours: num(r.overlap_hours, 0),
+        })),
+        topInverse: topInv.map((r) => ({
+          pair: `${String(r.asset_a ?? '')} ↔ ${String(r.asset_b ?? '')}`,
+          classes: `${String(r.class_a ?? '')}/${String(r.class_b ?? '')}`,
+          correlation: Number(num(r.correlation, 0).toFixed(3)),
+          hours: num(r.overlap_hours, 0),
+        })),
+        leadLagFlows: leadLag.map((r) => ({
+          leader: String(r.leader ?? ''),
+          follower: String(r.follower ?? ''),
+          leadHours: num(r.lead_hours, 1),
+          lagCorrelation: Number(num(r.lag_correlation, 0).toFixed(3)),
+          samples: num(r.samples, 0),
+        })),
+        solarCmeMatrix: {
+          regime: String(solarField.regime ?? 'QUIET_SOLAR'),
+          geomagneticStressIndex: Number(num(solarCmeSnap?.geomagnetic_stress_index, 0).toFixed(2)),
+          disturbedHoursN: num(solarHarm.disturbed_solar_cme_hours_n, 0),
+          quietHoursN: num(solarHarm.quiet_hours_n, 0),
+          pairs: solarPairs,
+          bucketAdjustments: Object.entries(bucketAdj).map(([bucket, delta]) => ({
+            bucket,
+            deltaPct: Number((num(delta, 0) * 100).toFixed(2)),
+          })),
+        },
+        hncField: {
+          coherenceGamma: Number(num(hncCoreSnap?.coherence_gamma ?? snap.brain.coherence, 0).toFixed(4)),
+          consciousnessPsi: Number(num(hncCoreSnap?.consciousness_psi, 0.75).toFixed(4)),
+          lambdaT: Number(num(hncCoreSnap?.lambda_t ?? snap.brain.lambda, 0).toFixed(2)),
+          schumannHz: Number(num(hncIn.schumann_hz ?? snap.brain.schumannHz, 7.83).toFixed(2)),
+          solarWindKms: Number(num(hncIn.solar_wind_speed, 400).toFixed(0)),
+          aurisNodesCount: snap.brain.aurisNodes.length,
+        },
+      };
+    })(),
+    strategySystemSummary: (() => {
+      const qqSum = (quackersSnap?.summary as Record<string, unknown> | undefined) ?? {};
+      const gd = (parallelUnitySnap?.ghost_dance as Record<string, unknown> | undefined) ?? {};
+      const piano = (parallelUnitySnap?.harmonic_api_piano as Record<string, unknown> | undefined) ?? {};
+      const legPayloads = (legacyTandemSnap?.payloads as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const payloadList = Object.entries(legPayloads).slice(0, 10).map(([k, v]) => ({
+        name: k,
+        active: Boolean(v?.active ?? true),
+      }));
+      return {
+        probabilityBacktest: {
+          totalGraded: num(probBacktestSnap?.total_graded, 0),
+          pendingCount: num(probBacktestSnap?.pending_count, 0),
+          directionHitRatePct: Number((num(probBacktestSnap?.direction_hit_rate, 0) * 100).toFixed(1)),
+          brierScore: Number(num(probBacktestSnap?.brier_score, 0.25).toFixed(4)),
+          ece: Number(num(probBacktestSnap?.ece, 0).toFixed(4)),
+          horizonSec: num(probBacktestSnap?.horizon_sec, 900),
+        },
+        quantumQuackers: {
+          layersOnline: num(qqSum.layers_online, 12),
+          layersTotal: num(qqSum.layers_total, 12),
+          coherence: Number(num(qqSum.quackers_coherence, 0.8).toFixed(3)),
+          aurisLambda: Number(num(qqSum.auris_mean_lambda, 1).toFixed(3)),
+          aurisConsensusCount: num(qqSum.auris_6of9_consensus_count, 0),
+          prismHz: Number(num(qqSum.prism_output_hz, 432).toFixed(1)),
+          rainbowBand: String(qqSum.rainbow_bridge_band ?? 'Hope'),
+          fireStage: String(qqSum.fire_starter_stage ?? 'ACTIVE'),
+          qgitaFlame: Number(num(qqSum.qgita_mean_Q_flame, 0).toFixed(3)),
+        },
+        parallelUnity: {
+          collisionCount: num(gd.collision_count, 0),
+          apiLockFamilies: num(gd.api_key_lock_family_count, 5),
+          pianoCoherenceBlend: Number(num(piano.coherence_blend, 0.618).toFixed(4)),
+          pianoKeyCount: num(piano.piano_key_count, 7),
+        },
+        legacyPayloadsOnline: Object.keys(legPayloads).length,
+        legacyPayloadsSample: payloadList,
+      };
+    })(),
+    metabolicGoalDesk: (() => {
+      const nowObj = (temporalGoalSnap?.living_in_the_now as Record<string, unknown> | undefined) ?? {};
+      const sessObj = (nowObj.active_global_session as Record<string, unknown> | undefined) ?? {};
+      const ladder = (temporalGoalSnap?.stepped_goal_eta_ladder as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const meta = (temporalGoalSnap?.metabolic_sustainability as Record<string, unknown> | undefined) ?? {};
+      const botSess = (botRadarSnap?.institutional_session as Record<string, unknown> | undefined) ?? {};
+      const steps = ['minute_now', 'hour_intraday', 'week_midterm', 'month_longterm']
+        .map((band) => {
+          const row = ladder[band];
+          if (!row) return null;
+          return {
+            band,
+            title: String(row.title ?? band),
+            currentGbp: Number(num(row.current_capital_gbp, 0).toFixed(2)),
+            targetGbp: Number(num(row.target_capital_gbp, 0).toFixed(2)),
+            progressPct: Number(num(row.progress_pct, 0).toFixed(2)),
+            windowHours: num(row.target_window_hours, 1),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+      return {
+        sessionBand: String(sessObj.session_band ?? botSess.window ?? 'GLOBAL_24X7_CRYPTO_SUBSTRATE'),
+        liquidityMultiplier: Number(num(sessObj.liquidity_multiplier, 1.0).toFixed(2)),
+        freshQuoteCount: num(nowObj.fresh_quote_count, 0),
+        deskArchetypes: Array.isArray(botSess.desk_archetypes) ? (botSess.desk_archetypes as string[]) : [],
+        cloudMonthlyCostGbp: Number(num(meta.cloud_monthly_cost_gbp, 15).toFixed(2)),
+        dailyBurnGbp: Number(num(meta.daily_burn_rate_gbp, 0.5).toFixed(2)),
+        dailySurplusTargetGbp: Number(num(meta.daily_surplus_target_gbp, 1.5).toFixed(2)),
+        totalCapitalGbpEquiv: Number(num(meta.total_capital_gbp_equiv, 0).toFixed(2)),
+        goalLadder: steps,
+      };
+    })(),
   };
 }
