@@ -16,6 +16,7 @@ COPY package.json package-lock.json tsconfig.json vite.config.ts index.html ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY *.ts ./
 COPY src/ ./src/
+COPY public/ ./public/
 RUN npm run lint && npm run build
 
 FROM python:3.12-slim
