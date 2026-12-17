@@ -1,0 +1,1188 @@
+import fsSync from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { OrganismSnapshot } from './src/types.ts';
+
+export type FusionTimeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1d';
+
+export interface FusionCandle {
+  time: number; // unix seconds
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  takerBuyVolume?: number;
+}
+
+export interface FusionOrderBookLevel {
+  price: number;
+  size: number;
+  total: number;
+  depthPct: number;
+}
+
+export interface FusionOrderBook {
+  source: string;
+  midPrice: number;
+  spreadAbs: number;
+  spreadBps: number;
+  imbalance: number; // -1..+1
+  bids: FusionOrderBookLevel[];
+  asks: FusionOrderBookLevel[];
+  updatedAt: string;
+}
+
+export interface FusionChartPredictionMarker {
+  id: string;
+  time: number; // unix seconds
+  price: number;
+  target: string;
+  predictedDirection: string;
+  hit: boolean;
+  brier: number | null;
+  reward: number | null;
+  source: 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'SHADOW_VERIFY' | 'TEMPORAL_PLAN';
+  reason: string;
+}
+
+export interface FusionChartForecastOverlay {
+  direction: 'UP' | 'DOWN' | 'NEUTRAL';
+  probability: number;
+  entryPrice: number;
+  targetPrice: number;
+  expectedMovePct: number;
+  horizonLabel: string;
+  fluidWaveBias: number | null;
+  cycleHigh: number | null;
+  cycleLow: number | null;
+  waveState: string | null;
+  positionInCycleRange: number | null;
+  basis: string;
+}
+
+export interface FusionCandlesResponse {
+  ok: boolean;
+  symbol: string;
+  venue: string;
+  assetClass: string;
+  interval: FusionTimeframe;
+  source: string;
+  updatedAt: string;
+  candles: FusionCandle[];
+  stats: {
+    lastPrice: number;
+    changePct: number;
+    high24h: number;
+    low24h: number;
+    volume: number;
+    ema9Last: number | null;
+    ema21Last: number | null;
+    vwapLast: number | null;
+  };
+  orderBook: FusionOrderBook;
+  markers: FusionChartPredictionMarker[];
+  forecast: FusionChartForecastOverlay | null;
+}
+
+interface MarketSpec {
+  symbol: string;
+  displayName: string;
+  venue: 'Kraken' | 'Binance' | 'Capital' | 'Alpaca';
+  assetClass: 'Crypto' | 'Metals & Energy' | 'US Equities' | 'FX & Indices';
+  binanceSymbol?: string;
+  krakenPair?: string;
+  yahooSymbol?: string;
+  wsCacheKey?: string;
+  cycleKey?: string;
+  baseAsset: string;
+}
+
+export const FUSION_MARKET_CATALOG: MarketSpec[] = [
+  { symbol: 'BTC/USD', displayName: 'Bitcoin', venue: 'Kraken', assetClass: 'Crypto', binanceSymbol: 'BTCUSDT', krakenPair: 'XBTUSD', wsCacheKey: 'BTC', cycleKey: 'BTCUSD', baseAsset: 'BTC' },
+  { symbol: 'ETH/USD', displayName: 'Ethereum', venue: 'Kraken', assetClass: 'Crypto', binanceSymbol: 'ETHUSDT', krakenPair: 'ETHUSD', wsCacheKey: 'ETH', cycleKey: 'ETHUSD', baseAsset: 'ETH' },
+  { symbol: 'SOL/USD', displayName: 'Solana', venue: 'Binance', assetClass: 'Crypto', binanceSymbol: 'SOLUSDT', krakenPair: 'SOLUSD', wsCacheKey: 'SOL', cycleKey: 'SOLUSD', baseAsset: 'SOL' },
+  { symbol: 'XRP/USD', displayName: 'XRP', venue: 'Binance', assetClass: 'Crypto', binanceSymbol: 'XRPUSDT', krakenPair: 'XRPUSD', wsCacheKey: 'XRP', cycleKey: 'XRPUSD', baseAsset: 'XRP' },
+  { symbol: 'ADA/USD', displayName: 'Cardano', venue: 'Binance', assetClass: 'Crypto', binanceSymbol: 'ADAUSDT', krakenPair: 'ADAUSD', wsCacheKey: 'ADA', cycleKey: 'ADAUSD', baseAsset: 'ADA' },
+  { symbol: 'DOGE/USD', displayName: 'Dogecoin', venue: 'Kraken', assetClass: 'Crypto', binanceSymbol: 'DOGEUSDT', krakenPair: 'XDGUSD', wsCacheKey: 'DOGE', cycleKey: 'DOGEUSD', baseAsset: 'DOGE' },
+  { symbol: 'LTC/USD', displayName: 'Litecoin', venue: 'Kraken', assetClass: 'Crypto', binanceSymbol: 'LTCUSDT', krakenPair: 'LTCUSD', wsCacheKey: 'LTC', cycleKey: 'LTCUSD', baseAsset: 'LTC' },
+  { symbol: 'LINK/USD', displayName: 'Chainlink', venue: 'Binance', assetClass: 'Crypto', binanceSymbol: 'LINKUSDT', krakenPair: 'LINKUSD', wsCacheKey: 'LINK', baseAsset: 'LINK' },
+  { symbol: 'AVAX/USD', displayName: 'Avalanche', venue: 'Binance', assetClass: 'Crypto', binanceSymbol: 'AVAXUSDT', krakenPair: 'AVAXUSD', wsCacheKey: 'AVAX', baseAsset: 'AVAX' },
+  { symbol: 'XAU/USD', displayName: 'Gold Spot CFD', venue: 'Capital', assetClass: 'Metals & Energy', yahooSymbol: 'GC=F', wsCacheKey: 'GOLD', baseAsset: 'GOLD' },
+  { symbol: 'XAG/USD', displayName: 'Silver Spot CFD', venue: 'Capital', assetClass: 'Metals & Energy', yahooSymbol: 'SI=F', wsCacheKey: 'SILVER', baseAsset: 'SILVER' },
+  { symbol: 'OIL/USD', displayName: 'WTI Crude Oil', venue: 'Capital', assetClass: 'Metals & Energy', yahooSymbol: 'CL=F', wsCacheKey: 'OIL', baseAsset: 'OIL' },
+  { symbol: 'NVDA', displayName: 'NVIDIA Corp', venue: 'Alpaca', assetClass: 'US Equities', yahooSymbol: 'NVDA', wsCacheKey: 'NVDA', baseAsset: 'NVDA' },
+  { symbol: 'AAPL', displayName: 'Apple Inc', venue: 'Alpaca', assetClass: 'US Equities', yahooSymbol: 'AAPL', wsCacheKey: 'AAPL', baseAsset: 'AAPL' },
+  { symbol: 'TSLA', displayName: 'Tesla Inc', venue: 'Alpaca', assetClass: 'US Equities', yahooSymbol: 'TSLA', wsCacheKey: 'TSLA', baseAsset: 'TSLA' },
+  { symbol: 'SPY', displayName: 'S&P 500 ETF', venue: 'Alpaca', assetClass: 'US Equities', yahooSymbol: 'SPY', wsCacheKey: 'SPY', baseAsset: 'SPY' },
+  { symbol: 'QQQ', displayName: 'Nasdaq 100 ETF', venue: 'Alpaca', assetClass: 'US Equities', yahooSymbol: 'QQQ', wsCacheKey: 'QQQ', baseAsset: 'QQQ' },
+  { symbol: 'EUR/USD', displayName: 'Euro / US Dollar', venue: 'Capital', assetClass: 'FX & Indices', yahooSymbol: 'EURUSD=X', wsCacheKey: 'EUR', baseAsset: 'EUR' },
+];
+
+const CANDLE_CACHE_TTL_MS = 15_000;
+const DEPTH_CACHE_TTL_MS = 6_000;
+
+const candleCache = new Map<string, { fetchedAt: number; source: string; candles: FusionCandle[] }>();
+const depthCache = new Map<string, { fetchedAt: number; book: FusionOrderBook }>();
+
+async function readSafeJson(filePath: string): Promise<Record<string, unknown> | null> {
+  try {
+    if (!fsSync.existsSync(filePath)) return null;
+    const raw = await fs.readFile(filePath, 'utf-8');
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function num(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function findMarketSpec(rawSymbol: string): MarketSpec {
+  const norm = rawSymbol.trim().toUpperCase().replace('-', '/');
+  const exact = FUSION_MARKET_CATALOG.find(
+    (m) =>
+      m.symbol.toUpperCase() === norm ||
+      m.symbol.replace('/', '') === norm ||
+      m.baseAsset === norm ||
+      m.binanceSymbol === norm
+  );
+  if (exact) return exact;
+  return FUSION_MARKET_CATALOG[0];
+}
+
+function computeEma(values: number[], period: number): number | null {
+  if (values.length === 0) return null;
+  const k = 2 / (period + 1);
+  let ema = values[0];
+  for (let i = 1; i < values.length; i += 1) {
+    ema = values[i] * k + ema * (1 - k);
+  }
+  return Number(ema.toFixed(6));
+}
+
+function buildBookLevels(raw: Array<[number, number]>): FusionOrderBookLevel[] {
+  let running = 0;
+  const rows = raw
+    .filter(([p, s]) => Number.isFinite(p) && p > 0 && Number.isFinite(s) && s > 0)
+    .slice(0, 12)
+    .map(([price, size]) => {
+      running += size;
+      return { price, size, total: running, depthPct: 0 };
+    });
+  const maxTotal = rows.length > 0 ? rows[rows.length - 1].total : 1;
+  return rows.map((r) => ({
+    ...r,
+    depthPct: Math.min(100, Math.round((r.total / Math.max(1e-9, maxTotal)) * 100)),
+  }));
+}
+
+async function fetchCryptoCandles(
+  spec: MarketSpec,
+  interval: FusionTimeframe,
+  limit: number
+): Promise<{ source: string; candles: FusionCandle[] }> {
+  // Primary: Binance Vision public klines (free, fast, globally reachable)
+  if (spec.binanceSymbol) {
+    try {
+      const url = `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(
+        spec.binanceSymbol
+      )}&interval=${encodeURIComponent(interval)}&limit=${Math.min(180, Math.max(24, limit))}`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (res.ok) {
+        const rows = (await res.json()) as Array<Array<string | number>>;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const candles: FusionCandle[] = rows
+            .map((r) => ({
+              time: Math.floor(Number(r[0]) / 1000),
+              open: Number(r[1]),
+              high: Number(r[2]),
+              low: Number(r[3]),
+              close: Number(r[4]),
+              volume: Number(r[5]),
+              takerBuyVolume: Number(r[9] ?? 0),
+            }))
+            .filter((c) => c.time > 0 && c.close > 0);
+          if (candles.length > 0) {
+            return { source: `Binance Vision Live OHLCV (${spec.binanceSymbol})`, candles };
+          }
+        }
+      }
+    } catch {
+      // fall through to Kraken OHLC
+    }
+  }
+
+  // Fallback: Kraken public OHLC
+  if (spec.krakenPair) {
+    const krakenIntervalMap: Record<FusionTimeframe, number> = {
+      '1m': 1,
+      '5m': 5,
+      '15m': 15,
+      '1h': 60,
+      '4h': 240,
+      '1d': 1440,
+    };
+    try {
+      const url = `https://api.kraken.com/0/public/OHLC?pair=${encodeURIComponent(
+        spec.krakenPair
+      )}&interval=${krakenIntervalMap[interval]}`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { result?: Record<string, unknown> };
+        const result = json.result ?? {};
+        const pairKey = Object.keys(result).find((k) => k !== 'last');
+        const rows = pairKey ? (result[pairKey] as Array<Array<string | number>>) : [];
+        if (Array.isArray(rows) && rows.length > 0) {
+          const candles: FusionCandle[] = rows
+            .slice(-limit)
+            .map((r) => ({
+              time: Number(r[0]),
+              open: Number(r[1]),
+              high: Number(r[2]),
+              low: Number(r[3]),
+              close: Number(r[4]),
+              volume: Number(r[6]),
+            }))
+            .filter((c) => c.time > 0 && c.close > 0);
+          if (candles.length > 0) {
+            return { source: `Kraken Public Live OHLC (${spec.krakenPair})`, candles };
+          }
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  return { source: 'Unavailable', candles: [] };
+}
+
+async function fetchYahooCandles(
+  spec: MarketSpec,
+  interval: FusionTimeframe,
+  limit: number
+): Promise<{ source: string; candles: FusionCandle[] }> {
+  if (!spec.yahooSymbol) return { source: 'Unavailable', candles: [] };
+  const yahooMap: Record<FusionTimeframe, { interval: string; range: string }> = {
+    '1m': { interval: '1m', range: '1d' },
+    '5m': { interval: '5m', range: '5d' },
+    '15m': { interval: '15m', range: '5d' },
+    '1h': { interval: '60m', range: '1mo' },
+    '4h': { interval: '60m', range: '3mo' },
+    '1d': { interval: '1d', range: '6mo' },
+  };
+  const cfg = yahooMap[interval];
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+      spec.yahooSymbol
+    )}?interval=${cfg.interval}&range=${cfg.range}`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 AureonFusionConsole/2.2' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        chart?: {
+          result?: Array<{
+            timestamp?: number[];
+            indicators?: {
+              quote?: Array<{
+                open?: Array<number | null>;
+                high?: Array<number | null>;
+                low?: Array<number | null>;
+                close?: Array<number | null>;
+                volume?: Array<number | null>;
+              }>;
+            };
+          }>;
+        };
+      };
+      const first = json.chart?.result?.[0];
+      const ts = first?.timestamp ?? [];
+      const q = first?.indicators?.quote?.[0];
+      if (ts.length > 0 && q) {
+        const rawCandles: FusionCandle[] = [];
+        for (let i = 0; i < ts.length; i += 1) {
+          const o = q.open?.[i];
+          const h = q.high?.[i];
+          const l = q.low?.[i];
+          const c = q.close?.[i];
+          const v = q.volume?.[i] ?? 0;
+          if (
+            typeof o === 'number' &&
+            typeof h === 'number' &&
+            typeof l === 'number' &&
+            typeof c === 'number' &&
+            c > 0
+          ) {
+            rawCandles.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: v ?? 0 });
+          }
+        }
+        // Aggregate 60m -> 4h if requested
+        let out = rawCandles;
+        if (interval === '4h' && rawCandles.length > 8) {
+          const grouped: FusionCandle[] = [];
+          for (let i = 0; i < rawCandles.length; i += 4) {
+            const slice = rawCandles.slice(i, i + 4);
+            if (slice.length === 0) continue;
+            grouped.push({
+              time: slice[0].time,
+              open: slice[0].open,
+              high: Math.max(...slice.map((s) => s.high)),
+              low: Math.min(...slice.map((s) => s.low)),
+              close: slice[slice.length - 1].close,
+              volume: slice.reduce((a, s) => a + s.volume, 0),
+            });
+          }
+          out = grouped;
+        }
+        return {
+          source: `Yahoo Finance v8 Live OHLCV (${spec.yahooSymbol})`,
+          candles: out.slice(-limit),
+        };
+      }
+    }
+  } catch {
+    // ignore transient upstream timeout
+  }
+  return { source: 'Unavailable', candles: [] };
+}
+
+async function fetchOrderBook(spec: MarketSpec, fallbackMid: number, fallbackSpreadBps: number): Promise<FusionOrderBook> {
+  const cached = depthCache.get(spec.symbol);
+  if (cached && Date.now() - cached.fetchedAt < DEPTH_CACHE_TTL_MS) {
+    return cached.book;
+  }
+
+  const nowIso = new Date().toISOString();
+  if (spec.binanceSymbol) {
+    try {
+      const url = `https://data-api.binance.vision/api/v3/depth?symbol=${encodeURIComponent(
+        spec.binanceSymbol
+      )}&limit=12`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          bids?: Array<[string, string]>;
+          asks?: Array<[string, string]>;
+        };
+        const bids = buildBookLevels((json.bids ?? []).map(([p, q]) => [Number(p), Number(q)]));
+        const asks = buildBookLevels((json.asks ?? []).map(([p, q]) => [Number(p), Number(q)]));
+        if (bids.length > 0 && asks.length > 0) {
+          const bestBid = bids[0].price;
+          const bestAsk = asks[0].price;
+          const mid = (bestBid + bestAsk) / 2;
+          const spreadAbs = Math.max(0, bestAsk - bestBid);
+          const spreadBps = mid > 0 ? Number(((spreadAbs / mid) * 10000).toFixed(2)) : 0;
+          const bidVol = bids.reduce((a, b) => a + b.size, 0);
+          const askVol = asks.reduce((a, b) => a + b.size, 0);
+          const imbalance =
+            bidVol + askVol > 0 ? Number(((bidVol - askVol) / (bidVol + askVol)).toFixed(4)) : 0;
+          const book: FusionOrderBook = {
+            source: `Binance Vision L2 Depth (${spec.binanceSymbol})`,
+            midPrice: mid,
+            spreadAbs,
+            spreadBps,
+            imbalance,
+            bids,
+            asks,
+            updatedAt: nowIso,
+          };
+          depthCache.set(spec.symbol, { fetchedAt: Date.now(), book });
+          return book;
+        }
+      }
+    } catch {
+      // fall through to Kraken depth
+    }
+  }
+
+  if (spec.krakenPair) {
+    try {
+      const url = `https://api.kraken.com/0/public/Depth?pair=${encodeURIComponent(
+        spec.krakenPair
+      )}&count=12`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { result?: Record<string, { bids?: Array<[string, string]>; asks?: Array<[string, string]> }> };
+        const result = json.result ?? {};
+        const pairKey = Object.keys(result)[0];
+        const entry = pairKey ? result[pairKey] : undefined;
+        const bids = buildBookLevels((entry?.bids ?? []).map(([p, q]) => [Number(p), Number(q)]));
+        const asks = buildBookLevels((entry?.asks ?? []).map(([p, q]) => [Number(p), Number(q)]));
+        if (bids.length > 0 && asks.length > 0) {
+          const bestBid = bids[0].price;
+          const bestAsk = asks[0].price;
+          const mid = (bestBid + bestAsk) / 2;
+          const spreadAbs = Math.max(0, bestAsk - bestBid);
+          const spreadBps = mid > 0 ? Number(((spreadAbs / mid) * 10000).toFixed(2)) : 0;
+          const bidVol = bids.reduce((a, b) => a + b.size, 0);
+          const askVol = asks.reduce((a, b) => a + b.size, 0);
+          const imbalance =
+            bidVol + askVol > 0 ? Number(((bidVol - askVol) / (bidVol + askVol)).toFixed(4)) : 0;
+          const book: FusionOrderBook = {
+            source: `Kraken Public L2 Depth (${spec.krakenPair})`,
+            midPrice: mid,
+            spreadAbs,
+            spreadBps,
+            imbalance,
+            bids,
+            asks,
+            updatedAt: nowIso,
+          };
+          depthCache.set(spec.symbol, { fetchedAt: Date.now(), book });
+          return book;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // Non-L2 equities/CFD venues: return transparent NBBO quote summary without fabricating depth levels
+  const spreadAbs = fallbackMid > 0 ? (fallbackMid * Math.max(1, fallbackSpreadBps)) / 10000 : 0;
+  return {
+    source: `${spec.venue} Public Quote Spread (L2 requires broker session)`,
+    midPrice: fallbackMid,
+    spreadAbs,
+    spreadBps: fallbackSpreadBps,
+    imbalance: 0,
+    bids:
+      fallbackMid > 0
+        ? [{ price: Number((fallbackMid - spreadAbs / 2).toFixed(4)), size: 1, total: 1, depthPct: 100 }]
+        : [],
+    asks:
+      fallbackMid > 0
+        ? [{ price: Number((fallbackMid + spreadAbs / 2).toFixed(4)), size: 1, total: 1, depthPct: 100 }]
+        : [],
+    updatedAt: nowIso,
+  };
+}
+
+function symbolMatchesTarget(spec: MarketSpec, rawTarget: string): boolean {
+  const t = rawTarget.trim().toUpperCase().replace('/', '').replace('-', '');
+  const base = spec.baseAsset.toUpperCase();
+  const compact = spec.symbol.toUpperCase().replace('/', '');
+  if (!t) return false;
+  if (t === base || t === compact || t === spec.binanceSymbol || t === spec.cycleKey) return true;
+  if (base === 'GOLD' && (t === 'XAUUSD' || t === 'XAU' || t === 'GOLD')) return true;
+  if (base === 'SILVER' && (t === 'XAGUSD' || t === 'XAG' || t === 'SILVER')) return true;
+  if (base === 'OIL' && (t === 'OIL_CRUDE' || t === 'WTI' || t === 'CL=F' || t === 'OIL')) return true;
+  return t.startsWith(base) && (t.endsWith('USD') || t.endsWith('USDT'));
+}
+
+export async function getFusionCandlesAndDepth(
+  rootDir: string,
+  snap: OrganismSnapshot,
+  rawSymbol: string,
+  rawInterval: string,
+  rawLimit: number
+): Promise<FusionCandlesResponse> {
+  const spec = findMarketSpec(rawSymbol);
+  const validIntervals: FusionTimeframe[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+  const interval: FusionTimeframe = validIntervals.includes(rawInterval as FusionTimeframe)
+    ? (rawInterval as FusionTimeframe)
+    : '15m';
+  const limit = Math.min(180, Math.max(24, Number.isFinite(rawLimit) ? rawLimit : 96));
+  const cacheKey = `${spec.symbol}:${interval}:${limit}`;
+
+  let candleResult = candleCache.get(cacheKey);
+  if (!candleResult || Date.now() - candleResult.fetchedAt >= CANDLE_CACHE_TTL_MS) {
+    const fresh =
+      spec.assetClass === 'Crypto'
+        ? await fetchCryptoCandles(spec, interval, limit)
+        : await fetchYahooCandles(spec, interval, limit);
+    candleResult = { fetchedAt: Date.now(), ...fresh };
+    if (fresh.candles.length > 0) {
+      candleCache.set(cacheKey, candleResult);
+    }
+  }
+
+  const candles = candleResult.candles;
+  const liveTicker = snap.portfolio.tickers.find(
+    (t) => t.symbol.toUpperCase() === spec.symbol.toUpperCase()
+  );
+  const lastPrice = candles.length > 0 ? candles[candles.length - 1].close : liveTicker?.price ?? 0;
+  const firstOpen = candles.length > 0 ? candles[0].open : lastPrice;
+  const changePct =
+    firstOpen > 0 ? Number((((lastPrice - firstOpen) / firstOpen) * 100).toFixed(2)) : liveTicker?.change24hPct ?? 0;
+  const high24h = candles.length > 0 ? Math.max(...candles.map((c) => c.high)) : lastPrice;
+  const low24h = candles.length > 0 ? Math.min(...candles.map((c) => c.low)) : lastPrice;
+  const volume = candles.reduce((a, c) => a + c.volume, 0);
+  const closes = candles.map((c) => c.close);
+  const ema9Last = computeEma(closes, 9);
+  const ema21Last = computeEma(closes, 21);
+  let pvSum = 0;
+  let vSum = 0;
+  for (const c of candles) {
+    const tp = (c.high + c.low + c.close) / 3;
+    pvSum += tp * c.volume;
+    vSum += c.volume;
+  }
+  const vwapLast = vSum > 0 ? Number((pvSum / vSum).toFixed(6)) : null;
+
+  const [orderBook, energyPred, validatedPred, fluidWave, temporalLedger] = await Promise.all([
+    fetchOrderBook(spec, lastPrice, liveTicker?.spreadBps ?? 2.0),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
+    readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
+  ]);
+
+  // Match real graded right/wrong prediction markers to this chart's symbol
+  const markers: FusionChartPredictionMarker[] = [];
+  const energyGraded = Array.isArray(energyPred?.recent_graded_energy_forecasts)
+    ? (energyPred.recent_graded_energy_forecasts as Array<Record<string, unknown>>)
+    : [];
+  for (const row of energyGraded) {
+    const target = String(row.target ?? '');
+    if (!symbolMatchesTarget(spec, target)) continue;
+    const ts = Math.floor(num(row.graded_at || row.created_at, 0));
+    const px = num(row.observed_value || row.entry_value, 0);
+    if (ts > 0 && px > 0) {
+      markers.push({
+        id: String(row.id ?? `ep-${ts}`),
+        time: ts,
+        price: px,
+        target,
+        predictedDirection: String(row.predicted_direction ?? 'UP'),
+        hit: Boolean(row.hit),
+        brier: typeof row.brier === 'number' ? row.brier : null,
+        reward: typeof row.reward === 'number' ? row.reward : null,
+        source: 'ENERGY_ENGINE',
+        reason: String(row.failure_mode && row.failure_mode !== 'NONE' ? row.failure_mode : row.basis ?? ''),
+      });
+    }
+  }
+
+  const valGraded = Array.isArray(validatedPred?.recent_graded)
+    ? (validatedPred.recent_graded as Array<Record<string, unknown>>)
+    : [];
+  for (const row of valGraded) {
+    const asset = String(row.asset ?? '');
+    if (!symbolMatchesTarget(spec, asset)) continue;
+    const obs = (row.observed_evidence as Record<string, unknown> | undefined) ?? {};
+    const ts = Math.floor(num(row.graded_ts || row.issued_ts, 0));
+    const px = num(obs.observed_price || row.entry_price, 0);
+    if (ts > 0 && px > 0) {
+      markers.push({
+        id: String(row.prediction_id ?? `v5w-${ts}`),
+        time: ts,
+        price: px,
+        target: asset,
+        predictedDirection: String(row.predicted_direction ?? 'UP'),
+        hit: Boolean(row.hit),
+        brier: typeof row.brier === 'number' ? row.brier : null,
+        reward: null,
+        source: 'VALIDATED_5W',
+        reason: String(row.basis ?? ''),
+      });
+    }
+  }
+
+  // Build active live forecast overlay for this symbol from real Fluid-Wave + Temporal + Energy engines
+  let forecast: FusionChartForecastOverlay | null = null;
+  const fwSymbols =
+    ((fluidWave?.crypto_cycle_highs_lows_and_markers as Record<string, unknown> | undefined)?.symbols as
+      | Record<string, Record<string, unknown>>
+      | undefined) ?? {};
+  const cycleRow = spec.cycleKey ? fwSymbols[spec.cycleKey] : undefined;
+  const fwTargets = Array.isArray(fluidWave?.calibrated_consensus_targets)
+    ? (fluidWave.calibrated_consensus_targets as Array<Record<string, unknown>>)
+    : [];
+  const matchedFwTarget = fwTargets.find((t) => symbolMatchesTarget(spec, String(t.symbol ?? '')));
+
+  const activePlans = (temporalLedger?.active_plans as Record<string, Record<string, unknown>> | undefined) ?? {};
+  const matchedTemporal = Object.values(activePlans).find((p) =>
+    symbolMatchesTarget(spec, String(p.ticker_symbol ?? p.pair ?? ''))
+  );
+
+  const fwSummary = (fluidWave?.summary as Record<string, unknown> | undefined) ?? {};
+  const fwBias = typeof fwSummary.fluid_wave_future_bias === 'number' ? fwSummary.fluid_wave_future_bias : null;
+
+  if (lastPrice > 0) {
+    if (matchedFwTarget) {
+      const side = String(matchedFwTarget.side ?? 'BUY').toUpperCase();
+      const movePct = num(matchedFwTarget.expected_move_pct, 1.2);
+      const signedPct = side === 'SELL' ? -Math.abs(movePct) : Math.abs(movePct);
+      forecast = {
+        direction: side === 'SELL' ? 'DOWN' : 'UP',
+        probability: num(matchedFwTarget.calibrated_confidence, 0.58),
+        entryPrice: lastPrice,
+        targetPrice: Number((lastPrice * (1 + signedPct / 100)).toFixed(lastPrice >= 10 ? 2 : 5)),
+        expectedMovePct: Number(signedPct.toFixed(2)),
+        horizonLabel: '1h–4h Fluid-Wave',
+        fluidWaveBias: fwBias,
+        cycleHigh: cycleRow ? num(cycleRow.cycle_high, 0) || null : null,
+        cycleLow: cycleRow ? num(cycleRow.cycle_low, 0) || null : null,
+        waveState: cycleRow ? String(cycleRow.wave_state ?? '') : String(matchedFwTarget.wave_state ?? ''),
+        positionInCycleRange: cycleRow ? num(cycleRow.position_in_cycle_range, 0) : null,
+        basis: `Fluid-Wave Re=${num(fwSummary.crypto_reynolds, 0).toFixed(1)} · ${String(fwSummary.cymatic_pattern ?? '')} · Net Edge +${num(matchedFwTarget.expected_net_edge_pct, 0).toFixed(2)}%`,
+      };
+    } else if (matchedTemporal) {
+      const side = String(matchedTemporal.side ?? 'BUY').toUpperCase();
+      const movePct = num(matchedTemporal.target_move_pct, 0.4);
+      const signedPct = side === 'SELL' ? -Math.abs(movePct) : Math.abs(movePct);
+      forecast = {
+        direction: side === 'SELL' ? 'DOWN' : 'UP',
+        probability: num(matchedTemporal.probability ?? matchedTemporal.confidence, 0.65),
+        entryPrice: lastPrice,
+        targetPrice: Number((lastPrice * (1 + signedPct / 100)).toFixed(lastPrice >= 10 ? 2 : 5)),
+        expectedMovePct: Number(signedPct.toFixed(2)),
+        horizonLabel: `${num(matchedTemporal.eta_minutes, 10).toFixed(0)}m Temporal Plan`,
+        fluidWaveBias: fwBias,
+        cycleHigh: high24h,
+        cycleLow: low24h,
+        waveState: side === 'SELL' ? 'FALLING' : 'RISING',
+        positionInCycleRange: null,
+        basis: `Temporal Forecast Plan ${String(matchedTemporal.pair ?? spec.symbol)} · Prob ${(num(matchedTemporal.probability, 0.65) * 100).toFixed(1)}%`,
+      };
+    } else if (spec.symbol === 'BTC/USD') {
+      const pUp = snap.btcHydro.signal.pUp20s;
+      const pDown = snap.btcHydro.signal.pDown20s;
+      const dir: 'UP' | 'DOWN' | 'NEUTRAL' = pUp > pDown + 0.03 ? 'UP' : pDown > pUp + 0.03 ? 'DOWN' : 'NEUTRAL';
+      const movePct = dir === 'UP' ? 0.35 : dir === 'DOWN' ? -0.35 : 0;
+      forecast = {
+        direction: dir,
+        probability: Math.max(pUp, pDown),
+        entryPrice: lastPrice,
+        targetPrice: Number((lastPrice * (1 + movePct / 100)).toFixed(2)),
+        expectedMovePct: movePct,
+        horizonLabel: '20s Hydro Scanner',
+        fluidWaveBias: fwBias,
+        cycleHigh: cycleRow ? num(cycleRow.cycle_high, 0) || high24h : high24h,
+        cycleLow: cycleRow ? num(cycleRow.cycle_low, 0) || low24h : low24h,
+        waveState: cycleRow ? String(cycleRow.wave_state ?? '') : dir,
+        positionInCycleRange: cycleRow ? num(cycleRow.position_in_cycle_range, 0) : null,
+        basis: `BTC Hydro 528Hz · Brier20s=${snap.btcHydro.signal.rollingBrier20s.toFixed(4)} · OBI=${snap.btcHydro.orderbookImbalance.toFixed(3)}`,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    symbol: spec.symbol,
+    venue: spec.venue,
+    assetClass: spec.assetClass,
+    interval,
+    source: candleResult.source,
+    updatedAt: new Date().toISOString(),
+    candles,
+    stats: {
+      lastPrice,
+      changePct,
+      high24h,
+      low24h,
+      volume,
+      ema9Last,
+      ema21Last,
+      vwapLast,
+    },
+    orderBook,
+    markers: markers.slice(-30),
+    forecast,
+  };
+}
+
+export async function getFusionTradingConsolePayload(
+  rootDir: string,
+  snap: OrganismSnapshot
+): Promise<Record<string, unknown>> {
+  const runtimeDir = process.env.AUREON_RUNTIME_DIR || path.join(rootDir, 'runtime');
+  const [
+    runtimeStatus,
+    liveMirror,
+    krakenSpotPos,
+    shadowReport,
+    capitalShadow,
+    energyPred,
+    validatedPred,
+    temporalLedger,
+    fluidWave,
+    wsCache,
+    underwriter,
+  ] = await Promise.all([
+    readSafeJson(path.join(rootDir, 'state', 'unified_runtime_status.json')),
+    readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
+    readSafeJson(path.join(rootDir, 'state', 'kraken_spot_fast_profit_positions.json')),
+    readSafeJson(path.join(rootDir, 'state', 'unified_shadow_trade_report.json')),
+    readSafeJson(path.join(rootDir, 'state', 'capital_shadow_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
+    readSafeJson(path.join(rootDir, 'ws_cache', 'ws_prices.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_full_cycle_leapfrog_underwriter.json')),
+  ]);
+
+  // 1. Build 18-market multi-venue watchlist enriched with real prices + Fluid-Wave cycle markers
+  const wsPrices = (wsCache?.prices as Record<string, number> | undefined) ?? {};
+  const wsTickerCache = (wsCache?.ticker_cache as Record<string, Record<string, unknown>> | undefined) ?? {};
+  const fwSymbols =
+    ((fluidWave?.crypto_cycle_highs_lows_and_markers as Record<string, unknown> | undefined)?.symbols as
+      | Record<string, Record<string, unknown>>
+      | undefined) ?? {};
+
+  const watchlist = FUSION_MARKET_CATALOG.map((spec) => {
+    const snapTk = snap.portfolio.tickers.find(
+      (t) => t.symbol.toUpperCase() === spec.symbol.toUpperCase()
+    );
+    const wsKey = spec.binanceSymbol ? `binance:${spec.binanceSymbol}` : '';
+    const wsRow = wsKey ? wsTickerCache[wsKey] : undefined;
+    const price =
+      (snapTk && snapTk.price > 0 ? snapTk.price : 0) ||
+      num(wsRow?.price, 0) ||
+      (spec.wsCacheKey ? num(wsPrices[spec.wsCacheKey], 0) : 0);
+    const change24hPct =
+      snapTk && snapTk.price > 0 ? snapTk.change24hPct : num(wsRow?.change24h, 0);
+    const spreadBps = snapTk?.spreadBps ?? 1.8;
+    const cycleRow = spec.cycleKey ? fwSymbols[spec.cycleKey] : undefined;
+    return {
+      symbol: spec.symbol,
+      displayName: spec.displayName,
+      venue: spec.venue,
+      assetClass: spec.assetClass,
+      price,
+      change24hPct: Number(change24hPct.toFixed(2)),
+      spreadBps,
+      waveState: cycleRow ? String(cycleRow.wave_state ?? '') : null,
+      cyclePosPct: cycleRow ? Number((num(cycleRow.position_in_cycle_range, 0) * 100).toFixed(1)) : null,
+      drawdownPct: cycleRow ? Number(num(cycleRow.drawdown_from_high_pct, 0).toFixed(2)) : null,
+    };
+  });
+
+  // 2. Build Real Live Open Trades & Balances across Capital, Kraken, Alpaca, Binance
+  const combined = (runtimeStatus?.combined as Record<string, unknown> | undefined) ?? {};
+  const mirrorPortfolio = (liveMirror?.portfolio_summary as Record<string, unknown> | undefined) ?? {};
+  const liveOpenTrades: Array<Record<string, unknown>> = [];
+  const seenTradeKeys = new Set<string>();
+
+  // From OrganismSnapshot positions (live broker mirror + active paper)
+  for (const pos of snap.portfolio.positions) {
+    const isLive = pos.id.startsWith('live-');
+    const key = `${pos.exchange}:${pos.symbol}:${pos.side}`;
+    if (isLive) {
+      seenTradeKeys.add(key);
+      liveOpenTrades.push({
+        id: pos.id,
+        venue: pos.exchange,
+        symbol: pos.symbol,
+        side: pos.side,
+        qty: pos.qty,
+        entryPrice: pos.entryPrice,
+        currentPrice: pos.currentPrice,
+        notionalUsd: Number((pos.currentPrice * pos.qty).toFixed(2)),
+        pnlUsd: pos.pnlUsd,
+        pnlPct: pos.pnlPct,
+        source: 'LIVE_BROKER_MIRROR',
+        openedAt: pos.openedAt,
+      });
+    }
+  }
+
+  // From Kraken Spot Fast-Profit inventory positions
+  const krakenOpen = Array.isArray(krakenSpotPos?.open_positions)
+    ? (krakenSpotPos.open_positions as Array<Record<string, unknown>>)
+    : [];
+  for (const kp of krakenOpen) {
+    const sym = String(kp.symbol ?? '');
+    const key = `Kraken:${sym}:LONG`;
+    if (seenTradeKeys.has(key)) continue;
+    seenTradeKeys.add(key);
+    const qty = num(kp.quantity, 0);
+    const entry = num(kp.entry_price, 0);
+    const base = String(kp.base_asset ?? '').toUpperCase();
+    const mark = num(kp.current_price, 0) || num(wsPrices[base], 0) || entry;
+    const entryVal = num(kp.entry_value_usd, entry * qty);
+    const curVal = mark * qty;
+    const pnlUsd = Number((curVal - entryVal).toFixed(4));
+    const pnlPct = entryVal > 0 ? Number((((curVal - entryVal) / entryVal) * 100).toFixed(2)) : 0;
+    liveOpenTrades.push({
+      id: String(kp.id ?? `kraken-${sym}`),
+      venue: 'Kraken',
+      symbol: sym,
+      side: 'LONG',
+      qty,
+      entryPrice: entry,
+      currentPrice: mark,
+      notionalUsd: Number(curVal.toFixed(2)),
+      pnlUsd,
+      pnlPct,
+      entryFeeUsd: num(kp.entry_fee_usd, 0),
+      source: 'KRAKEN_SPOT_INVENTORY',
+      openedAt: String(kp.opened_at ?? ''),
+    });
+  }
+
+  // Paper positions held in OrganismSnapshot
+  const paperPositions = snap.portfolio.positions
+    .filter((p) => !p.id.startsWith('live-'))
+    .map((p) => ({
+      id: p.id,
+      venue: p.exchange,
+      symbol: p.symbol,
+      side: p.side,
+      qty: p.qty,
+      entryPrice: p.entryPrice,
+      currentPrice: p.currentPrice,
+      notionalUsd: Number((p.currentPrice * p.qty).toFixed(2)),
+      pnlUsd: p.pnlUsd,
+      pnlPct: p.pnlPct,
+      openedAt: p.openedAt,
+    }));
+
+  // 3. Open Shadow Trades & Prior Shadow Verifications (Right vs Wrong)
+  const rawShadows = Array.isArray(shadowReport?.shadows)
+    ? (shadowReport.shadows as Array<Record<string, unknown>>)
+    : [];
+  const rawActiveShadows = Array.isArray(shadowReport?.active_shadows)
+    ? (shadowReport.active_shadows as Array<Record<string, unknown>>)
+    : [];
+  const rawPriorShadows = Array.isArray(shadowReport?.prior_verifications)
+    ? (shadowReport.prior_verifications as Array<Record<string, unknown>>)
+    : [];
+  const capShadows = Array.isArray(capitalShadow?.shadows)
+    ? (capitalShadow.shadows as Array<Record<string, unknown>>)
+    : [];
+
+  const openShadows: Array<Record<string, unknown>> = [];
+  const seenShadowIds = new Set<string>();
+  for (const s of [...rawActiveShadows, ...rawShadows]) {
+    const id = String(s.id ?? s.route_signature ?? '');
+    if (!id || seenShadowIds.has(id)) continue;
+    seenShadowIds.add(id);
+    const fmp = (s.fast_money_profile as Record<string, unknown> | undefined) ?? {};
+    openShadows.push({
+      id,
+      venue: String(s.venue ?? '').toUpperCase(),
+      marketType: String(s.market_type ?? 'spot'),
+      symbol: String(s.symbol ?? s.route_symbol ?? ''),
+      side: String(s.side ?? 'BUY'),
+      status: String(s.status ?? 'shadow_opened'),
+      confidence: num(s.confidence, 0),
+      profitVelocityScore: num(s.profit_velocity_score, 0),
+      fastMoneyScore: num(s.fast_money_score, 0),
+      volatilityPct: num(fmp.volatility_pct, 0),
+      momentumTier: String(fmp.momentum_tier ?? ''),
+      entryPrice: num(s.entry_price, 0),
+      targetPrice: num(s.target_price, 0),
+      openedAt: String(s.generated_at ?? ''),
+      expectedByEpoch: num(s.expected_by_epoch, 0),
+    });
+  }
+  for (const cs of capShadows) {
+    openShadows.push({
+      id: `cap-shadow-${String(cs.symbol ?? 'CFD')}`,
+      venue: 'CAPITAL',
+      marketType: String(cs.asset_class ?? 'cfd'),
+      symbol: String(cs.symbol ?? ''),
+      side: String(cs.direction ?? 'BUY'),
+      status: cs.validated ? 'shadow_validated' : 'shadow_active',
+      confidence: Number(Math.min(1, num(cs.shadow_utility_score, 0.7)).toFixed(3)),
+      profitVelocityScore: num(cs.shadow_utility_score, 0),
+      fastMoneyScore: num(cs.score, 0),
+      volatilityPct: num(cs.target_move_pct, 0),
+      momentumTier: cs.deadman_ready ? 'deadman_ready' : 'monitoring',
+      entryPrice: num(cs.entry_price, 0),
+      targetPrice: num(cs.entry_price, 0) * (1 + num(cs.target_move_pct, 0.02) / 100),
+      expectedNetProfit: num(cs.expected_net_profit, 0),
+      openedAt: String(capitalShadow?.updated_at ?? ''),
+      expectedByEpoch: 0,
+    });
+  }
+
+  const shadowVerifications = rawPriorShadows.slice(0, 25).map((v) => {
+    const st = String(v.status ?? '').toLowerCase();
+    const isRight = st.includes('valid') || st.includes('hit') || st.includes('pass') || Boolean(v.validated);
+    const isWrong = st.includes('miss') || st.includes('fail') || st.includes('expired');
+    return {
+      id: String(v.id ?? ''),
+      venue: String(v.venue ?? '').toUpperCase(),
+      symbol: String(v.symbol ?? v.route_symbol ?? ''),
+      side: String(v.side ?? 'BUY'),
+      status: String(v.status ?? ''),
+      verdict: isRight ? 'RIGHT' : isWrong ? 'WRONG' : 'PENDING',
+      confidence: num(v.confidence, 0),
+      profitVelocityScore: num(v.profit_velocity_score, 0),
+      openedAt: String(v.generated_at ?? ''),
+      reason: String(v.verification_reason ?? v.reason ?? v.status ?? ''),
+    };
+  });
+
+  // 4. Unified Prediction System Forensics — Right vs Wrong + Active Forecasts
+  const epSummary = (energyPred?.summary as Record<string, unknown> | undefined) ?? {};
+  const epSelfReward = (energyPred?.self_reward_system as Record<string, unknown> | undefined) ?? {};
+  const epCog = (energyPred?.cognitive_self_understanding as Record<string, unknown> | undefined) ?? {};
+
+  interface UnifiedGradedRow {
+    id: string;
+    system: 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'TEMPORAL_PLAN' | 'SHADOW_ENGINE';
+    domain: string;
+    target: string;
+    predictedDirection: string;
+    probability: number;
+    entryValue: number | null;
+    observedValue: number | null;
+    deltaPct: number | null;
+    hit: boolean;
+    brier: number | null;
+    reward: number | null;
+    failureMode: string;
+    horizonLabel: string;
+    gradedAt: string;
+    explanation: string;
+  }
+
+  const gradedLedger: UnifiedGradedRow[] = [];
+
+  const epGraded = Array.isArray(energyPred?.recent_graded_energy_forecasts)
+    ? (energyPred.recent_graded_energy_forecasts as Array<Record<string, unknown>>)
+    : [];
+  for (const row of epGraded) {
+    const hit = Boolean(row.hit);
+    const fm = String(row.failure_mode ?? 'NONE');
+    const basis = String(row.basis ?? '');
+    gradedLedger.push({
+      id: String(row.id ?? ''),
+      system: 'ENERGY_ENGINE',
+      domain: String(row.domain ?? 'energy_flow'),
+      target: String(row.target ?? ''),
+      predictedDirection: String(row.predicted_direction ?? ''),
+      probability: num(row.predicted_prob, 0.5),
+      entryValue: typeof row.entry_value === 'number' ? row.entry_value : null,
+      observedValue: typeof row.observed_value === 'number' ? row.observed_value : null,
+      deltaPct: typeof row.delta_value === 'number' ? Number(row.delta_value.toFixed(4)) : null,
+      hit,
+      brier: typeof row.brier === 'number' ? Number(row.brier.toFixed(4)) : null,
+      reward: typeof row.reward === 'number' ? Number(row.reward.toFixed(4)) : null,
+      failureMode: fm,
+      horizonLabel: String(row.horizon_label ?? `${Math.round(num(row.horizon_sec, 300) / 60)}m`),
+      gradedAt: String(row.graded_iso ?? ''),
+      explanation: hit
+        ? `RIGHT — Realized direction matched (${basis})`
+        : `WRONG (${fm}) — ${basis}`,
+    });
+  }
+
+  const v5wGraded = Array.isArray(validatedPred?.recent_graded)
+    ? (validatedPred.recent_graded as Array<Record<string, unknown>>)
+    : [];
+  for (const row of v5wGraded) {
+    const hit = Boolean(row.hit);
+    const obs = (row.observed_evidence as Record<string, unknown> | undefined) ?? {};
+    const target = String(row.asset ?? row.hypothesis_id ?? '');
+    const ret = typeof obs.realized_return_pct === 'number' ? obs.realized_return_pct : null;
+    gradedLedger.push({
+      id: String(row.prediction_id ?? ''),
+      system: 'VALIDATED_5W',
+      domain: String(row.prediction_type ?? '5w_reasoning'),
+      target,
+      predictedDirection: String(row.predicted_direction ?? 'EVENT'),
+      probability: num(row.predicted_probability, 0.5),
+      entryValue: typeof row.entry_price === 'number' ? row.entry_price : null,
+      observedValue: typeof obs.observed_price === 'number' ? obs.observed_price : null,
+      deltaPct: ret !== null ? Number(ret.toFixed(4)) : null,
+      hit,
+      brier: typeof row.brier === 'number' ? Number(row.brier.toFixed(4)) : null,
+      reward: typeof row.brier === 'number' ? Number((0.25 - row.brier).toFixed(4)) : null,
+      failureMode: hit ? 'NONE' : 'PRECURSOR_OR_DIRECTION_MISS',
+      horizonLabel: `${Math.round(num(row.horizon_sec, 900) / 60)}m`,
+      gradedAt: String(row.graded_at ?? ''),
+      explanation: hit
+        ? `RIGHT — Confirmed ${String(row.basis ?? row.predicted_news_or_event ?? '')}`
+        : `WRONG — Missed expected move/headline (${String(row.predicted_news_or_event ?? row.basis ?? '')})`,
+    });
+  }
+
+  const tempVerified = Array.isArray(temporalLedger?.verified_history)
+    ? (temporalLedger.verified_history as Array<Record<string, unknown>>)
+    : [];
+  for (const row of tempVerified.slice(-15).reverse()) {
+    const st = String(row.status ?? '');
+    const hit = st.includes('hit') || st.includes('target') || st.includes('win');
+    gradedLedger.push({
+      id: String(row.plan_id ?? ''),
+      system: 'TEMPORAL_PLAN',
+      domain: 'temporal_eta',
+      target: String(row.route ?? ''),
+      predictedDirection: String(row.side ?? 'BUY'),
+      probability: 0.65,
+      entryValue: null,
+      observedValue: null,
+      deltaPct: Number((num(row.price_progress, 0) * 100).toFixed(1)),
+      hit,
+      brier: null,
+      reward: null,
+      failureMode: hit ? 'NONE' : st.toUpperCase() || 'MISSED_ETA',
+      horizonLabel: `${Math.round(num(row.eta_seconds, 600) / 60)}m ETA`,
+      gradedAt: String(row.resolved_at ?? ''),
+      explanation: hit
+        ? `RIGHT — Reached target within ${Math.round(num(row.elapsed_seconds, 0))}s`
+        : `WRONG (${st}) — Reached ${(num(row.price_progress, 0) * 100).toFixed(1)}% of target move before ETA expired`,
+    });
+  }
+
+  // Active Pending Forecasts across all 3 engines
+  const activeForecasts: Array<Record<string, unknown>> = [];
+  const epActive = Array.isArray(energyPred?.active_forecasts_sample)
+    ? (energyPred.active_forecasts_sample as Array<Record<string, unknown>>)
+    : [];
+  for (const f of epActive.slice(0, 16)) {
+    activeForecasts.push({
+      id: String(f.id ?? ''),
+      system: 'ENERGY_ENGINE',
+      target: String(f.target ?? ''),
+      domain: String(f.domain ?? ''),
+      direction: String(f.predicted_direction ?? ''),
+      probability: num(f.predicted_prob, 0.5),
+      horizonLabel: String(f.horizon_label ?? '5m'),
+      entryValue: typeof f.entry_value === 'number' ? f.entry_value : null,
+      issuedAt: String(f.issued_iso ?? ''),
+      basis: String(f.basis ?? ''),
+    });
+  }
+
+  const tempActive = (temporalLedger?.active_plans as Record<string, Record<string, unknown>> | undefined) ?? {};
+  for (const plan of Object.values(tempActive)) {
+    activeForecasts.push({
+      id: String(plan.plan_id ?? ''),
+      system: 'TEMPORAL_PLAN',
+      target: String(plan.pair ?? plan.ticker_symbol ?? ''),
+      domain: 'trade_eta_plan',
+      direction: String(plan.side ?? 'BUY'),
+      probability: num(plan.probability ?? plan.confidence, 0.65),
+      horizonLabel: `${num(plan.eta_minutes, 10).toFixed(0)}m ETA`,
+      entryValue: num(plan.entry_price, 0),
+      targetValue: num(plan.target_price, 0),
+      expectedMovePct: num(plan.target_move_pct, 0),
+      issuedAt: String(((plan.opened_at as Record<string, unknown> | undefined)?.iso) ?? ''),
+      basis: `Required +${num(plan.required_move_pct, 0).toFixed(2)}% · Profit target $${num(plan.profit_target_usd, 0).toFixed(3)}`,
+    });
+  }
+
+  const v5wPending = Array.isArray(validatedPred?.pending)
+    ? (validatedPred.pending as Array<Record<string, unknown>>)
+    : [];
+  for (const p of v5wPending.slice(0, 10)) {
+    activeForecasts.push({
+      id: String(p.prediction_id ?? ''),
+      system: 'VALIDATED_5W',
+      target: String(p.asset ?? p.hypothesis_id ?? ''),
+      domain: String(p.prediction_type ?? '5w_precursor'),
+      direction: String(p.predicted_direction ?? 'EVENT'),
+      probability: num(p.predicted_probability, 0.5),
+      horizonLabel: `${Math.round(num(p.horizon_sec, 1800) / 60)}m`,
+      entryValue: typeof p.entry_price === 'number' ? p.entry_price : null,
+      issuedAt: String(p.issued_at ?? ''),
+      basis: String(p.predicted_news_or_event ?? p.basis ?? ''),
+    });
+  }
+
+  // Right vs Wrong statistics
+  const sampleRight = gradedLedger.filter((r) => r.hit).length;
+  const sampleWrong = gradedLedger.filter((r) => !r.hit).length;
+  const failureModeCounts: Record<string, number> = {};
+  for (const r of gradedLedger) {
+    if (!r.hit) {
+      const key = r.failureMode || 'DIRECTION_MISS';
+      failureModeCounts[key] = (failureModeCounts[key] ?? 0) + 1;
+    }
+  }
+
+  const actionVenues = ((runtimeStatus?.exchange_action_plan as Record<string, unknown> | undefined)?.venues as
+    | Record<string, Record<string, unknown>>
+    | undefined) ?? {};
+
+  return {
+    ok: true,
+    timestamp_utc: new Date().toISOString(),
+    public_read_only_mirror: process.env.AUREON_PUBLIC_READ_ONLY === '1',
+    watchlist,
+    balances: {
+      capitalEquityGbp: num(mirrorPortfolio.capital_equity_gbp ?? combined.capital_equity_gbp, 0),
+      alpacaEquityUsd: num(mirrorPortfolio.alpaca_equity_usd ?? combined.alpaca_equity, 0),
+      krakenEquityUsd: num(combined.kraken_equity, 0),
+      realized24hGbp: num(mirrorPortfolio.realized_24h_gbp, 0),
+      combinedEquityUsd: snap.portfolio.totalEquityUsd,
+      cashAvailableUsd: snap.portfolio.cashAvailableUsd,
+      openUnrealizedPnlUsd: snap.portfolio.pnlTotalUsd,
+      harvesterTreasuryUsd: snap.portfolio.harvesterTreasuryUsd,
+    },
+    liveOpenTrades,
+    paperPositions,
+    shadowTrading: {
+      enabled: Boolean(shadowReport?.enabled ?? true),
+      status: String(shadowReport?.status ?? 'shadow_reporting_active'),
+      candidatesSeen: num(shadowReport?.candidates_seen, 0),
+      shadowCount: num(shadowReport?.shadow_count, openShadows.length),
+      shadowOpenedCount: num(shadowReport?.shadow_opened_count, 0),
+      shadowHeldCount: num(shadowReport?.shadow_held_count, 0),
+      activeShadowCount: num(shadowReport?.active_shadow_count, openShadows.length),
+      validatedShadowCount: num(shadowReport?.validated_shadow_count, 0),
+      missedShadowCount: num(shadowReport?.missed_shadow_count, 0),
+      minConfidence: num(shadowReport?.min_confidence, 0.35),
+      targetMovePct: num(shadowReport?.target_move_pct, 0.18),
+      validationHorizonSec: num(shadowReport?.validation_horizon_sec, 90),
+      selfMeasurement: shadowReport?.self_measurement ?? null,
+      openShadows,
+      priorVerifications: shadowVerifications,
+    },
+    predictions: {
+      totalGradedTracked: num(epSummary.total_graded_predictions_tracked, gradedLedger.length),
+      unifiedProbabilityGraded: num(epSummary.unified_probability_graded, 0),
+      validated5wGraded: num(epSummary.validated_5w_graded ?? validatedPred?.total_graded, 0),
+      energyFlowGraded: num(epSummary.energy_flow_graded, 0),
+      pendingCount: num(epSummary.energy_flow_pending, 0) + num(validatedPred?.pending_count, 0) + Object.keys(tempActive).length,
+      recalibratedBrier: num(epSummary.recalibrated_brier_score, 0.25),
+      rawBrier: num(epSummary.raw_brier_score, 0.25),
+      brierReductionPct: num(epSummary.brier_reduction_pct, 0),
+      recalibratedEce: num(epSummary.recalibrated_ece, 0),
+      cumulativeRewardScore: num(epSummary.cumulative_reward_score, 0),
+      winStreak: num(epSummary.win_streak, 0),
+      bestWinStreak: num(epSummary.best_win_streak, 0),
+      validated5wHitRatePct: Number((num(validatedPred?.hit_rate, 0) * 100).toFixed(1)),
+      sampleRightCount: sampleRight,
+      sampleWrongCount: sampleWrong,
+      sampleHitRatePct:
+        sampleRight + sampleWrong > 0
+          ? Number(((sampleRight / (sampleRight + sampleWrong)) * 100).toFixed(1))
+          : 0,
+      failureModeCounts,
+      selfRewardSummary: epSelfReward,
+      cognitiveSelfUnderstanding: epCog,
+      gradedLedger: gradedLedger.slice(0, 60),
+      activeForecasts: activeForecasts.slice(0, 32),
+    },
+    venueActionPlan: Object.entries(actionVenues).map(([k, v]) => ({
+      routeKey: k,
+      venue: String(v.venue ?? k),
+      marketType: String(v.market_type ?? ''),
+      ready: Boolean(v.ready),
+      candidateCount: num(v.candidate_count, 0),
+      readyCandidateCount: num(v.ready_candidate_count, 0),
+      tradePathState: String(v.trade_path_state ?? ''),
+      blockers: Array.isArray(v.blockers) ? v.blockers : [],
+    })),
+    exchangeLayerMatrix: (underwriter?.exchange_layer_matrix as Record<string, unknown> | undefined) ?? null,
+    fluidWaveSummary: (fluidWave?.summary as Record<string, unknown> | undefined) ?? null,
+    fluidWaveSixFactor: (fluidWave?.six_factor_energy_shaper_pct as Record<string, number> | undefined) ?? null,
+  };
+}

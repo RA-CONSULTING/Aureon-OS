@@ -142,8 +142,8 @@ export function TabLiveDiagnosticsPanel({
       icon: CheckCircle2,
     },
     trading: {
-      title: 'Live Microstructure Bot Radar, 5-Wave Observer Collapse, Deribit Options & CFTC COT',
-      subtitle: 'Real-time spoof/sweep radar, institutional futures positioning, stablecoin mint flows & equity pressure',
+      title: 'Aureon Fusion Trading Console — Microstructure Radar, 5-Wave Collapse, Options & CFTC COT',
+      subtitle: 'Real-time Kraken/Binance/Capital/Alpaca execution telemetry, spoof/sweep radar, derivatives positioning & 4×5 matrix',
       icon: CandlestickChart,
     },
     mind: {

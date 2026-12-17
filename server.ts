@@ -17,6 +17,10 @@ import type {
 } from './src/types.ts';
 import { verifySiliconEegChain } from './siliconEegEngine.ts';
 import { verifySiliconGenomeChain } from './siliconGenomeEngine.ts';
+import {
+  getFusionCandlesAndDepth,
+  getFusionTradingConsolePayload,
+} from './fusionTradingService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1174,6 +1178,31 @@ async function createApp() {
       });
     } catch {
       res.status(500).json({ ok: false, error: 'failed_to_read_fluid_wave_cycle_forensics' });
+    }
+  });
+
+  // Aureon Fusion Trading Console: real OHLCV candles, L2 depth, prediction markers & forecast cone
+  app.get('/api/frontier/fusion-candles', async (req: Request, res: Response) => {
+    try {
+      const symbol = String(req.query.symbol ?? 'BTC/USD');
+      const interval = String(req.query.interval ?? '15m');
+      const limit = Number(req.query.limit ?? 96);
+      const snap = organism.getSnapshot();
+      const payload = await getFusionCandlesAndDepth(ROOT_DIR, snap, symbol, interval, limit);
+      res.json(payload);
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_fetch_fusion_candles' });
+    }
+  });
+
+  // Aureon Fusion Trading Console: multi-venue watchlist, open live & shadow trades, right/wrong prediction forensics
+  app.get('/api/frontier/fusion-trading-console', async (_req: Request, res: Response) => {
+    try {
+      const snap = organism.getSnapshot();
+      const payload = await getFusionTradingConsolePayload(ROOT_DIR, snap);
+      res.json(payload);
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_build_fusion_trading_console' });
     }
   });
 

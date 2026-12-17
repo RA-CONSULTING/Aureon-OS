@@ -382,11 +382,11 @@ const SYSTEM_GUIDE_STEPS: Array<{
   },
   {
     step: '05',
-    title: 'Trading, Live Telemetry Mirror & Orca Kill-Chain',
+    title: 'Aureon Fusion Trading Console (Candles, Shadows & Predictions)',
     view: 'trading',
     summary:
-      'Monitor live Capital.com GBP & Alpaca USD balances, real open broker positions, 24h realized P&L, verified multi-exchange whale proofs, and dual-key governance status.',
-    highlight: 'Live Capital.com + Alpaca Mirror',
+      'Glass multi-exchange desk inspired by Kraken Pro, Binance, Capital.com & Alpaca: live OHLCV candlesticks, L2 depth, open live & shadow trades, and Right-vs-Wrong prediction forensics.',
+    highlight: 'Aureon Fusion Glass Console',
   },
   {
     step: '06',

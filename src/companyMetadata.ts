@@ -37,6 +37,14 @@ export interface CompanyMetadata {
     githubCloneOperations: number;
     githubPeriod: string;
   };
+  brandAssets: {
+    zorzaLogoUrl: string;
+    raConsultingLogoUrl: string;
+    innovateNiBadgeUrl: string;
+    tradingOceanBackdropUrl: string;
+    tradingHiveBackdropUrl: string;
+    phiSealUrl: string;
+  };
   disclaimer: string;
   citationCff: string;
 }
@@ -80,6 +88,14 @@ export const COMPANY_METADATA: CompanyMetadata = {
     githubUniqueCloners: 4559,
     githubCloneOperations: 51287,
     githubPeriod: 'Dec 2025 – Mar 2026',
+  },
+  brandAssets: {
+    zorzaLogoUrl: '/brand/aureon-zorza-logo.webp',
+    raConsultingLogoUrl: '/brand/ra-consulting-logo.jpg',
+    innovateNiBadgeUrl: '/brand/innovate-ni-silver.webp',
+    tradingOceanBackdropUrl: '/brand/trading-ai-ocean-map.webp',
+    tradingHiveBackdropUrl: '/brand/aureon-trading-crypto-hive.webp',
+    phiSealUrl: '/brand/aureon-phi-seal.svg',
   },
   disclaimer:
     'Nothing in this platform is an offer of securities or a promise of investment returns. Company registration and recognition details are verifiable public facts. Release boundary remains HOLD.',

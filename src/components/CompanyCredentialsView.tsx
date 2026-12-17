@@ -18,22 +18,36 @@ export function CompanyCredentialsView() {
   return (
     <div className="space-y-6">
       {/* Corporate Identity Header */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">
+      <section className="relative overflow-hidden rounded-xl border border-[#244359] bg-[#0b1823] p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1a2f40] pb-5">
-          <div>
-            <div className="font-mono text-xs text-[#e5be67]">
-              {COMPANY_METADATA.tradingName} · {COMPANY_METADATA.researchIdentity}
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={COMPANY_METADATA.brandAssets.zorzaLogoUrl}
+                alt={COMPANY_METADATA.tradingName}
+                className="h-14 w-24 rounded-lg border border-[#e5be67]/35 bg-[#050d14] object-contain p-1"
+              />
+              <img
+                src={COMPANY_METADATA.brandAssets.raConsultingLogoUrl}
+                alt={COMPANY_METADATA.registeredName}
+                className="h-14 w-16 rounded-lg border border-[#244359] bg-[#050d14] object-cover"
+              />
             </div>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#edf4f7]">
-              {COMPANY_METADATA.registeredName}
-            </h1>
-            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#8ea6b5]">
-              Registered in Northern Ireland ({COMPANY_METADATA.registry}, Company No.{' '}
-              <span className="font-mono font-semibold text-[#edf4f7]">{COMPANY_METADATA.companyNumber}</span>).
-              Trading as <strong className="text-[#edf4f7]">{COMPANY_METADATA.tradingName}</strong>, with Harmonic
-              Nexus Core (HNC) research published under{' '}
-              <strong className="text-[#edf4f7]">{COMPANY_METADATA.researchIdentity}</strong>.
-            </p>
+            <div>
+              <div className="font-mono text-xs text-[#e5be67]">
+                {COMPANY_METADATA.tradingName} · {COMPANY_METADATA.researchIdentity}
+              </div>
+              <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[#edf4f7]">
+                {COMPANY_METADATA.registeredName}
+              </h1>
+              <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[#8ea6b5]">
+                Registered in Northern Ireland ({COMPANY_METADATA.registry}, Company No.{' '}
+                <span className="font-mono font-semibold text-[#edf4f7]">{COMPANY_METADATA.companyNumber}</span>).
+                Trading as <strong className="text-[#edf4f7]">{COMPANY_METADATA.tradingName}</strong>, with Harmonic
+                Nexus Core (HNC) research published under{' '}
+                <strong className="text-[#edf4f7]">{COMPANY_METADATA.researchIdentity}</strong>.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +140,12 @@ export function CompanyCredentialsView() {
               <Award className="h-4 w-4 text-[#e5be67]" />
               {COMPANY_METADATA.recognition.award}
             </h2>
-            <div className="mt-3 space-y-2 text-xs leading-relaxed text-[#a9bfcd]">
+            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#a9bfcd]">
+              <img
+                src={COMPANY_METADATA.brandAssets.innovateNiBadgeUrl}
+                alt="Certificate of Recognition — Silver Level Innovator"
+                className="w-full rounded-lg border border-[#213b4f] object-cover"
+              />
               <p>{COMPANY_METADATA.recognition.summary}</p>
               <div className="border-t border-[#142635] pt-2.5 space-y-1">
                 <div>

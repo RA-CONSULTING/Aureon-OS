@@ -1,20 +1,39 @@
-import { Fragment, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Activity,
   ArrowDownRight,
   ArrowUpRight,
+  Award,
   Check,
+  CheckCircle2,
   Copy,
+  Flame,
+  Ghost,
+  Globe2,
+  Layers,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  Target,
+  Waves,
   X,
+  XCircle,
 } from 'lucide-react';
+import { COMPANY_METADATA } from '../companyMetadata';
 import type { OrganismSnapshot, WhaleBotSignal } from '../types';
+import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
 import { BtcHydroPipelinePanel } from './BtcHydroPipelinePanel';
+import {
+  FusionCandlestickChart,
+  type FusionCandlesPayload,
+  type FusionTimeframe,
+} from './FusionCandlestickChart';
 
 interface TradingOrcaViewProps {
   snapshot: OrganismSnapshot;
+  coverage?: FrontierFullCoveragePayload | null;
   onPlacePaperOrder: (payload: {
     exchange: 'Kraken' | 'Binance' | 'Alpaca' | 'Capital';
     symbol: string;
@@ -25,23 +44,385 @@ interface TradingOrcaViewProps {
   onRefreshWhaleProofs: () => Promise<void>;
 }
 
+interface WatchlistRow {
+  symbol: string;
+  displayName: string;
+  venue: 'Kraken' | 'Binance' | 'Capital' | 'Alpaca';
+  assetClass: string;
+  price: number;
+  change24hPct: number;
+  spreadBps: number;
+  waveState: string | null;
+  cyclePosPct: number | null;
+  drawdownPct: number | null;
+}
+
+interface OrderBookLevel {
+  price: number;
+  size: number;
+  total: number;
+  depthPct: number;
+}
+
+interface FusionOrderBookData {
+  source: string;
+  midPrice: number;
+  spreadAbs: number;
+  spreadBps: number;
+  imbalance: number;
+  bids: OrderBookLevel[];
+  asks: OrderBookLevel[];
+  updatedAt: string;
+}
+
+interface LiveOpenTradeRow {
+  id: string;
+  venue: string;
+  symbol: string;
+  side: string;
+  qty: number;
+  entryPrice: number;
+  currentPrice: number;
+  notionalUsd: number;
+  pnlUsd: number;
+  pnlPct: number;
+  entryFeeUsd?: number;
+  source: string;
+  openedAt: string;
+}
+
+interface ShadowTradeRow {
+  id: string;
+  venue: string;
+  marketType: string;
+  symbol: string;
+  side: string;
+  status: string;
+  confidence: number;
+  profitVelocityScore: number;
+  fastMoneyScore: number;
+  volatilityPct: number;
+  momentumTier: string;
+  entryPrice: number;
+  targetPrice: number;
+  expectedNetProfit?: number;
+  openedAt: string;
+}
+
+interface ShadowVerificationRow {
+  id: string;
+  venue: string;
+  symbol: string;
+  side: string;
+  status: string;
+  verdict: 'RIGHT' | 'WRONG' | 'PENDING';
+  confidence: number;
+  profitVelocityScore: number;
+  openedAt: string;
+  reason: string;
+}
+
+interface GradedPredictionRow {
+  id: string;
+  system: string;
+  domain: string;
+  target: string;
+  predictedDirection: string;
+  probability: number;
+  entryValue: number | null;
+  observedValue: number | null;
+  deltaPct: number | null;
+  hit: boolean;
+  brier: number | null;
+  reward: number | null;
+  failureMode: string;
+  horizonLabel: string;
+  gradedAt: string;
+  explanation: string;
+}
+
+interface ActiveForecastRow {
+  id: string;
+  system: string;
+  target: string;
+  domain: string;
+  direction: string;
+  probability: number;
+  horizonLabel: string;
+  entryValue: number | null;
+  targetValue?: number;
+  expectedMovePct?: number;
+  issuedAt: string;
+  basis: string;
+}
+
+interface VenueActionRow {
+  routeKey: string;
+  venue: string;
+  marketType: string;
+  ready: boolean;
+  candidateCount: number;
+  readyCandidateCount: number;
+  tradePathState: string;
+  blockers: string[];
+}
+
+interface FusionConsoleApiPayload {
+  ok: boolean;
+  timestamp_utc: string;
+  public_read_only_mirror: boolean;
+  watchlist: WatchlistRow[];
+  balances: {
+    capitalEquityGbp: number;
+    alpacaEquityUsd: number;
+    krakenEquityUsd: number;
+    realized24hGbp: number;
+    combinedEquityUsd: number;
+    cashAvailableUsd: number;
+    openUnrealizedPnlUsd: number;
+    harvesterTreasuryUsd: number;
+  };
+  liveOpenTrades: LiveOpenTradeRow[];
+  paperPositions: LiveOpenTradeRow[];
+  shadowTrading: {
+    enabled: boolean;
+    status: string;
+    candidatesSeen: number;
+    shadowCount: number;
+    shadowOpenedCount: number;
+    shadowHeldCount: number;
+    activeShadowCount: number;
+    validatedShadowCount: number;
+    missedShadowCount: number;
+    minConfidence: number;
+    targetMovePct: number;
+    validationHorizonSec: number;
+    selfMeasurement: {
+      agent_validated_count?: number;
+      agent_average_score?: number;
+      all_four_exchange_routes_seen?: boolean;
+      real_exchange_mutation?: boolean;
+    } | null;
+    openShadows: ShadowTradeRow[];
+    priorVerifications: ShadowVerificationRow[];
+  };
+  predictions: {
+    totalGradedTracked: number;
+    unifiedProbabilityGraded: number;
+    validated5wGraded: number;
+    energyFlowGraded: number;
+    pendingCount: number;
+    recalibratedBrier: number;
+    rawBrier: number;
+    brierReductionPct: number;
+    recalibratedEce: number;
+    cumulativeRewardScore: number;
+    winStreak: number;
+    bestWinStreak: number;
+    validated5wHitRatePct: number;
+    sampleRightCount: number;
+    sampleWrongCount: number;
+    sampleHitRatePct: number;
+    failureModeCounts: Record<string, number>;
+    cognitiveSelfUnderstanding: {
+      self_awareness_statement?: string;
+      calibration_posture?: string;
+      strongest_domain?: string;
+      weakest_domain?: string;
+    } | null;
+    gradedLedger: GradedPredictionRow[];
+    activeForecasts: ActiveForecastRow[];
+  };
+  venueActionPlan: VenueActionRow[];
+  fluidWaveSummary: {
+    crypto_reynolds?: number;
+    fluid_regime?: string;
+    cymatic_pattern?: string;
+    live_cycle_phase?: string;
+    dominant_energy_shaper?: string;
+    dominant_energy_shaper_pct?: number;
+    thinking_pathways_online?: string;
+  } | null;
+  fluidWaveSixFactor: Record<string, number> | null;
+}
+
+type ConsoleDrawerTab = 'open_trades' | 'shadows' | 'predictions' | 'world_view';
+type PredictionFilter = 'ALL' | 'RIGHT' | 'WRONG' | 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'TEMPORAL_PLAN';
+
+function fmtPx(n: number | null | undefined): string {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n === 0) return '—';
+  const abs = Math.abs(n);
+  if (abs >= 1000) return `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (abs >= 1) return `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+  return `$${n.toFixed(6)}`;
+}
+
+const VENUE_STYLES: Record<string, string> = {
+  Kraken: 'border-violet-400/35 bg-violet-500/10 text-violet-200',
+  Binance: 'border-amber-400/35 bg-amber-500/10 text-amber-200',
+  Capital: 'border-sky-400/35 bg-sky-500/10 text-sky-200',
+  Alpaca: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
+};
+
 export function TradingOrcaView({
   snapshot,
+  coverage,
   onPlacePaperOrder,
   onClosePosition,
   onRefreshWhaleProofs,
 }: TradingOrcaViewProps) {
   const { portfolio } = snapshot;
+
+  // Fusion Console live data state
+  const [consoleData, setConsoleData] = useState<FusionConsoleApiPayload | null>(null);
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('BTC/USD');
+  const [timeframe, setTimeframe] = useState<FusionTimeframe>('15m');
+  const [candleData, setCandleData] = useState<(FusionCandlesPayload & { orderBook?: FusionOrderBookData }) | null>(null);
+  const [loadingCandles, setLoadingCandles] = useState<boolean>(true);
+  const [watchlistCategory, setWatchlistCategory] = useState<string>('ALL');
+  const [watchlistSearch, setWatchlistSearch] = useState<string>('');
+  const [drawerTab, setDrawerTab] = useState<ConsoleDrawerTab>('predictions');
+  const [predFilter, setPredFilter] = useState<PredictionFilter>('ALL');
+
+  // Order ticket state (synced with selected watchlist symbol)
   const [exchange, setExchange] = useState<'Kraken' | 'Binance' | 'Alpaca' | 'Capital'>('Kraken');
-  const [symbol, setSymbol] = useState('BTC/USD');
   const [side, setSide] = useState<'LONG' | 'SHORT'>('LONG');
-  const [qty, setQty] = useState('0.1');
+  const [qty, setQty] = useState('0.05');
   const [submitting, setSubmitting] = useState(false);
 
+  // Orca sonar state
   const [sonarQuery, setSonarQuery] = useState('');
   const [refreshingProof, setRefreshingProof] = useState(false);
   const [expandedProofId, setExpandedProofId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const fetchConsole = useCallback(async () => {
+    try {
+      const res = await fetch('/api/frontier/fusion-trading-console', { cache: 'no-store' });
+      if (res.ok) {
+        setConsoleData((await res.json()) as FusionConsoleApiPayload);
+      }
+    } catch {
+      // retain last live snapshot
+    }
+  }, []);
+
+  const fetchCandles = useCallback(async (sym: string, tf: FusionTimeframe) => {
+    setLoadingCandles(true);
+    try {
+      const res = await fetch(
+        `/api/frontier/fusion-candles?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&limit=96`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        setCandleData((await res.json()) as FusionCandlesPayload & { orderBook?: FusionOrderBookData });
+      }
+    } catch {
+      // retain previous bars on transient error
+    } finally {
+      setLoadingCandles(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchConsole();
+    const id = window.setInterval(() => void fetchConsole(), 12_000);
+    return () => window.clearInterval(id);
+  }, [fetchConsole]);
+
+  useEffect(() => {
+    void fetchCandles(selectedSymbol, timeframe);
+    const id = window.setInterval(() => void fetchCandles(selectedSymbol, timeframe), 16_000);
+    return () => window.clearInterval(id);
+  }, [selectedSymbol, timeframe, fetchCandles]);
+
+  const watchlist = useMemo(() => {
+    const raw = consoleData?.watchlist ?? [];
+    if (raw.length > 0) return raw;
+    return portfolio.tickers.map((t) => ({
+      symbol: t.symbol,
+      displayName: t.symbol,
+      venue: t.exchange as 'Kraken' | 'Binance' | 'Capital' | 'Alpaca',
+      assetClass: t.symbol.includes('/') ? 'Crypto' : 'US Equities',
+      price: t.price,
+      change24hPct: t.change24hPct,
+      spreadBps: t.spreadBps,
+      waveState: null,
+      cyclePosPct: null,
+      drawdownPct: null,
+    }));
+  }, [consoleData?.watchlist, portfolio.tickers]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(['ALL']);
+    for (const w of watchlist) set.add(w.assetClass);
+    return Array.from(set);
+  }, [watchlist]);
+
+  const filteredWatchlist = useMemo(() => {
+    const q = watchlistSearch.trim().toLowerCase();
+    return watchlist.filter((w) => {
+      if (watchlistCategory !== 'ALL' && w.assetClass !== watchlistCategory) return false;
+      if (!q) return true;
+      return (
+        w.symbol.toLowerCase().includes(q) ||
+        w.displayName.toLowerCase().includes(q) ||
+        w.venue.toLowerCase().includes(q)
+      );
+    });
+  }, [watchlist, watchlistCategory, watchlistSearch]);
+
+  const activeWatchItem = useMemo(
+    () => watchlist.find((w) => w.symbol === selectedSymbol) ?? watchlist[0],
+    [watchlist, selectedSymbol]
+  );
+
+  const activePrice = candleData?.stats.lastPrice || activeWatchItem?.price || 0;
+  const estNotional = useMemo(() => {
+    const q = Number(qty);
+    return Number.isFinite(q) && q > 0 && activePrice > 0 ? q * activePrice : 0;
+  }, [qty, activePrice]);
+
+  function handleSelectMarket(item: WatchlistRow) {
+    setSelectedSymbol(item.symbol);
+    setExchange(item.venue);
+  }
+
+  function applyNotionalPreset(usdTarget: number) {
+    if (activePrice <= 0) return;
+    const rawQty = usdTarget / activePrice;
+    const decimals = activePrice >= 1000 ? 5 : activePrice >= 10 ? 3 : 1;
+    setQty(Math.max(0.001, Number(rawQty.toFixed(decimals))).toString());
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const numericQty = Number(qty);
+    if (!Number.isFinite(numericQty) || numericQty <= 0) return;
+    setSubmitting(true);
+    try {
+      const supportedSymbol =
+        portfolio.tickers.find((t) => t.symbol.toUpperCase() === selectedSymbol.toUpperCase())?.symbol ??
+        portfolio.tickers[0]?.symbol ??
+        'BTC/USD';
+      await onPlacePaperOrder({ exchange, symbol: supportedSymbol, side, qty: numericQty });
+      await fetchConsole();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const filteredPredictions = useMemo(() => {
+    const list = consoleData?.predictions.gradedLedger ?? [];
+    return list.filter((row) => {
+      if (predFilter === 'RIGHT') return row.hit;
+      if (predFilter === 'WRONG') return !row.hit;
+      if (predFilter === 'ENERGY_ENGINE' || predFilter === 'VALIDATED_5W' || predFilter === 'TEMPORAL_PLAN') {
+        return row.system === predFilter;
+      }
+      return true;
+    });
+  }, [consoleData?.predictions.gradedLedger, predFilter]);
 
   const filteredSignals = useMemo(() => {
     const q = sonarQuery.trim().toLowerCase();
@@ -55,18 +436,6 @@ export function TradingOrcaView({
         s.receiptHash.toLowerCase().includes(q)
     );
   }, [portfolio.whaleSignals, sonarQuery]);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const numericQty = Number(qty);
-    if (!Number.isFinite(numericQty) || numericQty <= 0) return;
-    setSubmitting(true);
-    try {
-      await onPlacePaperOrder({ exchange, symbol, side, qty: numericQty });
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   async function handleRefreshProof() {
     setRefreshingProof(true);
@@ -102,517 +471,1363 @@ export function TradingOrcaView({
       setCopiedId(sig.id);
       setTimeout(() => setCopiedId((curr) => (curr === sig.id ? null : curr)), 1800);
     } catch {
-      // Clipboard unavailable in restricted context
+      // Clipboard unavailable
     }
   }
 
+  const orderBook = candleData?.orderBook;
+  const bal = consoleData?.balances;
+  const sh = consoleData?.shadowTrading;
+  const pr = consoleData?.predictions;
+  const liveOpenTrades = consoleData?.liveOpenTrades ?? [];
+  const paperPositions = consoleData?.paperPositions ?? portfolio.positions.filter((p) => !p.id.startsWith('live-'));
+
   return (
-    <div className="space-y-6">
-      {/* Portfolio KPIs */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 lg:grid-cols-4">
-        <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/')
-              ? 'Live Multi-Exchange Equity'
-              : 'Paper Portfolio Equity'}
-          </div>
-          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
-            ${portfolio.totalEquityUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-          <div className="mt-1 text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/')
-              ? snapshot.tradingMode
-              : 'Paper mode · Live public quotes'}
-          </div>
-        </div>
+    <div className="space-y-5">
+      {/* AUREON ZORZA GLASS HERO HEADER — Brand Identity, Official Logos & Multi-Exchange Telemetry */}
+      <section className="relative overflow-hidden rounded-2xl border border-[#2b4c63]/80 bg-[#06131e] shadow-[0_18px_50px_rgba(0,0,0,0.5)]">
+        {/* Official Brand Art Glass Backdrop */}
+        <img
+          src={COMPANY_METADATA.brandAssets.tradingOceanBackdropUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-25 mix-blend-screen"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#051019]/95 via-[#071825]/85 to-[#06131d]/92"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e5be67]/70 to-transparent"
+        />
 
-        <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Cash Available</div>
-          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
-            ${portfolio.cashAvailableUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-          <div className="mt-1 text-xs text-[#8ea6b5]">
-            {snapshot.tradingMode.startsWith('live/')
-              ? '45% Capital reserve + $2 Alpaca reserve · Single-executor lock'
-              : 'Margin stress buffer nominal'}
-          </div>
-        </div>
+        <div className="relative z-10 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#203c50]/70 pb-4">
+            {/* Official Company Logos & Title */}
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="relative flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#e5be67]/40 bg-[#050d14]/90 p-1 shadow-[0_0_24px_rgba(79,209,181,0.18)] backdrop-blur-md">
+                <img
+                  src={COMPANY_METADATA.brandAssets.zorzaLogoUrl}
+                  alt={COMPANY_METADATA.tradingName}
+                  className="h-full w-full object-contain"
+                />
+              </div>
 
-        <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Open Unrealized P&amp;L</div>
-          <div
-            className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
-              portfolio.pnlTotalUsd >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'
-            }`}
-          >
-            {portfolio.pnlTotalUsd >= 0 ? '+' : ''}${portfolio.pnlTotalUsd.toFixed(2)}
-          </div>
-          <div className="mt-1 font-mono text-xs tabular-nums text-[#8ea6b5]">
-            Today: {portfolio.pnlTodayUsd >= 0 ? '+' : ''}${portfolio.pnlTodayUsd.toFixed(2)}
-          </div>
-        </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e5be67]/40 bg-[#e5be67]/12 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#e5be67] backdrop-blur-sm">
+                    <img
+                      src={COMPANY_METADATA.brandAssets.phiSealUrl}
+                      alt=""
+                      className="h-3.5 w-3.5 rounded-full"
+                    />
+                    AUREON FUSION TRADING CONSOLE
+                  </span>
+                  <span className="rounded-full border border-[#4fd1b5]/35 bg-[#4fd1b5]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
+                    {snapshot.tradingMode.startsWith('live/real-orders')
+                      ? 'LIVE MULTI-EXCHANGE ARMED'
+                      : snapshot.tradingMode.startsWith('live/')
+                        ? 'LIVE TELEMETRY MIRROR'
+                        : 'PAPER / SHADOW GOVERNANCE'}
+                  </span>
+                </div>
 
-        <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Avalanche Harvester Treasury</div>
-          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#e5be67]">
-            ${portfolio.harvesterTreasuryUsd.toFixed(2)}
+                <h1 className="mt-1.5 text-xl font-bold tracking-tight text-[#edf4f7] sm:text-2xl">
+                  {COMPANY_METADATA.tradingName}{' '}
+                  <span className="font-normal text-[#8ea6b5]">· Fusion Execution &amp; Forecast Desk</span>
+                </h1>
+                <p className="mt-0.5 text-xs text-[#9cb4c3]">
+                  {COMPANY_METADATA.registeredName} · Co.{' '}
+                  <span className="font-mono text-[#e5be67]">{COMPANY_METADATA.companyNumber}</span> ·{' '}
+                  {COMPANY_METADATA.registeredOffice} · Director: {COMPANY_METADATA.director}
+                </p>
+              </div>
+            </div>
+
+            {/* R&A Crest + Innovate NI Silver Recognition Glass Pills */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2 rounded-xl border border-[#244359]/80 bg-[#071623]/75 px-3 py-1.5 backdrop-blur-md">
+                <img
+                  src={COMPANY_METADATA.brandAssets.raConsultingLogoUrl}
+                  alt={COMPANY_METADATA.registeredName}
+                  className="h-8 w-10 rounded object-cover ring-1 ring-[#e5be67]/35"
+                />
+                <div className="text-[10px]">
+                  <div className="font-semibold text-[#edf4f7]">R&amp;A Consulting</div>
+                  <div className="font-mono text-[#e5be67]">NI696693 · UK</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-xl border border-[#244359]/80 bg-[#071623]/75 px-3 py-1.5 backdrop-blur-md">
+                <img
+                  src={COMPANY_METADATA.brandAssets.innovateNiBadgeUrl}
+                  alt="Innovate NI Silver Level Innovator"
+                  className="h-8 w-11 rounded object-cover ring-1 ring-[#4fd1b5]/35"
+                />
+                <div className="text-[10px]">
+                  <div className="flex items-center gap-1 font-semibold text-[#4fd1b5]">
+                    <Award className="h-3 w-3 text-[#e5be67]" />
+                    Innovate NI Silver
+                  </div>
+                  <div className="font-mono text-[#8ea6b5]">{COMPANY_METADATA.recognition.date}</div>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="mt-1 text-xs text-[#8ea6b5]">10% realized profit reserve</div>
+
+          {/* Glass Multi-Venue Equity, Shadow & Prediction Right/Wrong Ribbon */}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                Unified Portfolio
+              </div>
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#edf4f7]">
+                ${(bal?.combinedEquityUsd ?? portfolio.totalEquityUsd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+              <div className={`mt-0.5 font-mono text-[10px] tabular-nums ${(bal?.openUnrealizedPnlUsd ?? portfolio.pnlTotalUsd) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'}`}>
+                Open P&amp;L {(bal?.openUnrealizedPnlUsd ?? portfolio.pnlTotalUsd) >= 0 ? '+' : ''}${(bal?.openUnrealizedPnlUsd ?? portfolio.pnlTotalUsd).toFixed(2)}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                4-Venue Balances
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold tabular-nums text-[#e5be67]">
+                £{(bal?.capitalEquityGbp ?? 0).toFixed(2)} Cap · ${(bal?.krakenEquityUsd ?? 0).toFixed(2)} Krk
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] tabular-nums text-[#8ea6b5]">
+                Alpaca ${(bal?.alpacaEquityUsd ?? 0).toFixed(2)} · Harvester ${(bal?.harvesterTreasuryUsd ?? portfolio.harvesterTreasuryUsd).toFixed(2)}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                Open Live / Paper
+              </div>
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#4fd1b5]">
+                {liveOpenTrades.length} Live · {paperPositions.length} Paper
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#8ea6b5]">
+                {portfolio.exchanges.filter((e) => e.credentials === 'configured_env').length}/4 Venues Verified
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                Open Shadow Trades
+              </div>
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-sky-300">
+                {sh?.openShadows.length ?? 0} Active
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#8ea6b5]">
+                <span className="text-[#4fd1b5]">{sh?.validatedShadowCount ?? 0}✓ Right</span> ·{' '}
+                <span className="text-rose-300">{sh?.missedShadowCount ?? 0}✕ Missed</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                Predictions Right / Wrong
+              </div>
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#4fd1b5]">
+                {pr ? `${pr.sampleHitRatePct.toFixed(1)}%` : '—'}{' '}
+                <span className="text-xs font-normal text-[#8ea6b5]">
+                  ({pr?.sampleRightCount ?? 0}✓/{pr?.sampleWrongCount ?? 0}✕)
+                </span>
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#8ea6b5]">
+                {(pr?.totalGradedTracked ?? 0).toLocaleString()} Graded · {pr?.pendingCount ?? 0} Live Pending
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#234157]/70 bg-[#071522]/75 p-3 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">
+                Brier &amp; Self-Reward
+              </div>
+              <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#e5be67]">
+                {pr ? pr.recalibratedBrier.toFixed(4) : '—'}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px] text-[#4fd1b5]">
+                Reward {pr && pr.cumulativeRewardScore >= 0 ? '+' : ''}
+                {pr?.cumulativeRewardScore.toFixed(1) ?? '0'} · Streak {pr?.winStreak ?? 0}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Live BTC Hydrodynamic Flow & 20-Second Probability Pipeline (Scanner 528 -> Kelly -> Unified Margin) */}
-      <BtcHydroPipelinePanel hydro={snapshot.btcHydro} />
-
-      {/* Orca Command Center: Whale & Firm Sonar with Verified Trade ID Proofs */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1a2f40] pb-4">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[#edf4f7]">
-              <ShieldCheck className="h-4 w-4 text-[#4fd1b5]" />
-              Orca Command Center — Whale &amp; Firm Sonar (Verified Trade ID Ledger)
-            </h2>
-            <p className="mt-1 text-xs text-[#8ea6b5]">
-              Every row binds real Kraken, Coinbase, and Bitstamp public exchange <code className="text-[#4fd1b5]">trade_id</code> prints (with SHA-256 receipt hash) against behavioral firm fingerprint attribution. Public exchange feeds are anonymous and do not legally disclose counterparty firm identity.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#6f8a9c]" />
+      {/* PRO EXCHANGE 3-COLUMN WORKSTATION: Watchlist | Interactive Candles & Forecasts | L2 Depth + Order Ticket */}
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* LEFT COLUMN (Capital.com + Alpaca Multi-Asset Watchlist Rail) */}
+        <div className="flex flex-col overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl xl:col-span-3">
+          <div className="border-b border-[#1c3548] bg-[#0a1b29]/90 px-3.5 py-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                Multi-Venue Markets ({filteredWatchlist.length})
+              </h2>
+              <span className="font-mono text-[10px] text-[#4fd1b5]">4 EXCHANGES</span>
+            </div>
+            <div className="relative mt-2">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#6f8a9c]" />
               <input
                 type="text"
-                value={sonarQuery}
-                onChange={(e) => setSonarQuery(e.target.value)}
-                placeholder="Search Trade ID or firm..."
-                className="w-52 rounded-md border border-[#22394c] bg-[#061119] py-2 pl-8 pr-3 text-xs text-[#edf4f7] placeholder-[#6f8a9c] focus:border-[#4fd1b5] focus:outline-none"
+                value={watchlistSearch}
+                onChange={(e) => setWatchlistSearch(e.target.value)}
+                placeholder="Filter pair, stock, venue..."
+                className="w-full rounded-md border border-[#203b4f] bg-[#050f18] py-1.5 pl-8 pr-2.5 text-xs text-[#edf4f7] placeholder-[#6f8a9c] focus:border-[#4fd1b5] focus:outline-none"
               />
             </div>
-            <button
-              type="button"
-              disabled={refreshingProof}
-              onClick={() => void handleRefreshProof()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#2a4559] bg-[#0f202e] px-3 py-2 text-xs font-medium text-[#edf4f7] transition hover:border-[#4fd1b5] disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshingProof ? 'animate-spin' : ''}`} />
-              {refreshingProof ? 'Fetching Prints...' : 'Refresh Trade IDs'}
-            </button>
-          </div>
-        </div>
-
-        {filteredSignals.length === 0 ? (
-          <div className="py-10 text-center text-xs text-[#8ea6b5]">
-            {portfolio.whaleSignals.length === 0
-              ? 'Pulling live verified trade IDs from Kraken public Trades API...'
-              : 'No trade ID receipts match your filter.'}
-          </div>
-        ) : (
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#1a2f40] text-[#8ea6b5]">
-                  <th className="py-2.5 pr-4 font-medium">Verified Exchange Trade ID(s)</th>
-                  <th className="py-2.5 pr-4 font-medium">Venue / Pair</th>
-                  <th className="py-2.5 pr-4 font-medium">Execution</th>
-                  <th className="py-2.5 pr-4 text-right font-medium">Executed Value</th>
-                  <th className="py-2.5 pr-4 font-medium">Attributed Firm (Behavioral)</th>
-                  <th className="py-2.5 pr-4 font-medium">Receipt Hash</th>
-                  <th className="py-2.5 text-right font-medium">Proof</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#132433]">
-                {filteredSignals.map((sig) => {
-                  const isExpanded = expandedProofId === sig.id;
-                  return (
-                    <Fragment key={sig.id}>
-                      <tr className="hover:bg-[#0f202e]/60">
-                        <td className="py-3 pr-4 font-mono tabular-nums">
-                          <div className="font-semibold text-[#4fd1b5]">#{sig.primaryTradeId}</div>
-                          {sig.tradeIds.length > 1 && (
-                            <div className="mt-0.5 text-[11px] text-[#8ea6b5]">
-                              +{sig.tradeIds.length - 1} clustered fills ({sig.tradeIds[sig.tradeIds.length - 1]})
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <div className="font-semibold text-[#edf4f7]">{sig.symbol}</div>
-                          <div className="mt-0.5 font-mono text-[11px] text-[#6f8a9c]">
-                            {sig.venue} · {sig.pair}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-[11px]">
-                          <span className={sig.side === 'BUY' ? 'text-[#4fd1b5]' : 'text-rose-400'}>
-                            {sig.side} {sig.orderType}
-                          </span>
-                          <div className="mt-0.5 tabular-nums text-[#8ea6b5]">
-                            {new Date(sig.executedAt).toLocaleTimeString('en-GB', { hour12: false })} UTC
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4 text-right font-mono tabular-nums">
-                          <div className="font-semibold text-[#edf4f7]">
-                            ${sig.impactUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-[#8ea6b5]">
-                            {sig.totalVolume} @ ${sig.price.toLocaleString()}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <div className="font-medium text-[#e5be67]">
-                            {sig.firm} <span className="font-mono text-[11px] text-[#8ea6b5]">({Math.round(sig.confidence * 100)}% inferred)</span>
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-[#8ea6b5]">
-                            {sig.pattern} · {sig.office}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-[11px] tabular-nums text-[#8ea6b5]">
-                          {sig.receiptHash}
-                        </td>
-                        <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedProofId(isExpanded ? null : sig.id)}
-                            className="whitespace-nowrap rounded border border-[#243d50] bg-[#061119] px-2.5 py-1 font-mono text-[11px] text-[#edf4f7] transition hover:border-[#4fd1b5]"
-                          >
-                            {isExpanded ? 'Hide Proof' : 'Inspect Proof'}
-                          </button>
-                        </td>
-                      </tr>
-
-                      {isExpanded && (
-                        <tr className="bg-[#061119]">
-                          <td colSpan={7} className="p-4">
-                            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#142635] pb-3">
-                              <div className="space-y-1 text-xs">
-                                <div className="font-semibold text-[#edf4f7]">
-                                  Trade ID Provenance Receipt · SHA-256 <code className="text-[#4fd1b5]">{sig.receiptHash}</code>
-                                </div>
-                                <div className="font-mono text-[11px] text-[#8ea6b5]">
-                                  Source: {sig.proofSource} · Trade IDs: {sig.tradeIds.map((id) => `#${id}`).join(', ')}
-                                </div>
-                                <div className="text-[11px] text-amber-300">
-                                  Evidence split: Trade IDs above are verified {sig.venue} exchange executions. Firm name (“{sig.firm}”) is a behavioral fingerprint attribution — public exchange feeds never expose legal counterparty names.
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => void handleCopyReceipt(sig)}
-                                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#2a4559] bg-[#0b1823] px-3 py-1.5 font-mono text-[11px] text-[#edf4f7] hover:border-[#4fd1b5]"
-                              >
-                                {copiedId === sig.id ? (
-                                  <>
-                                    <Check className="h-3.5 w-3.5 text-[#4fd1b5]" />
-                                    Copied JSON
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3.5 w-3.5" />
-                                    Copy Proof JSON
-                                  </>
-                                )}
-                              </button>
-                            </div>
-
-                            <div className="mt-3 overflow-x-auto">
-                              <table className="w-full border-collapse text-left font-mono text-[11px]">
-                                <thead>
-                                  <tr className="border-b border-[#142635] text-[#6f8a9c]">
-                                    <th className="py-1.5 pr-4">{sig.venue} Trade ID</th>
-                                    <th className="py-1.5 pr-4">Side / Type</th>
-                                    <th className="py-1.5 pr-4 text-right">Price</th>
-                                    <th className="py-1.5 pr-4 text-right">Volume</th>
-                                    <th className="py-1.5 pr-4 text-right">Notional USD</th>
-                                    <th className="py-1.5 text-right">Executed UTC</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#10202e]">
-                                  {sig.fills.map((fill) => (
-                                    <tr key={fill.tradeId}>
-                                      <td className="py-1.5 pr-4 text-[#4fd1b5]">#{fill.tradeId}</td>
-                                      <td className="py-1.5 pr-4 text-[#edf4f7]">
-                                        {fill.side} {fill.orderType}
-                                      </td>
-                                      <td className="py-1.5 pr-4 text-right tabular-nums text-[#edf4f7]">
-                                        ${fill.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                      </td>
-                                      <td className="py-1.5 pr-4 text-right tabular-nums text-[#a9bfcd]">
-                                        {fill.volume}
-                                      </td>
-                                      <td className="py-1.5 pr-4 text-right tabular-nums text-[#edf4f7]">
-                                        ${fill.notionalUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                      </td>
-                                      <td className="py-1.5 text-right tabular-nums text-[#8ea6b5]">
-                                        {fill.executedAt}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-
-                            <div className="mt-3 font-mono text-[11px] text-[#6f8a9c] break-all">
-                              Verify endpoint: {sig.proofEndpoint}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Live Multi-Exchange Public Feed Strip */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a2f40] pb-3">
-          <h2 className="text-sm font-semibold text-[#edf4f7]">Multi-Exchange Market Stream</h2>
-          <span className="text-xs text-[#8ea6b5]">
-            Kraken · Binance · Alpaca · Capital (real orders blocked without API keys)
-          </span>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {portfolio.tickers.map((tk) => (
-            <div key={tk.symbol} className="rounded border border-[#172b3b] bg-[#061119] p-3.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#edf4f7]">{tk.symbol}</span>
-                <span className="text-[11px] text-[#8ea6b5]">{tk.exchange}</span>
-              </div>
-              <div className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#edf4f7]">
-                {tk.price > 0
-                  ? `$${tk.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                  : 'Connecting...'}
-              </div>
-              <div className="mt-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
-                <span className={tk.change24hPct >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'}>
-                  {tk.price > 0 ? `${tk.change24hPct >= 0 ? '+' : ''}${tk.change24hPct.toFixed(2)}%` : 'Live WS'}
-                </span>
-                <span className="text-[#6f8a9c]">{tk.price > 0 ? `${tk.spreadBps} bps` : 'syncing'}</span>
-              </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setWatchlistCategory(cat)}
+                  className={`rounded border px-2 py-0.5 font-mono text-[10px] transition ${
+                    watchlistCategory === cat
+                      ? 'border-[#e5be67]/60 bg-[#e5be67]/15 text-[#e5be67]'
+                      : 'border-[#1a3142] bg-[#061119] text-[#8ea6b5] hover:text-[#edf4f7]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Active Positions + Paper Order Ticket */}
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5 xl:col-span-8">
-          <div className="flex items-center justify-between border-b border-[#1a2f40] pb-3">
-            <h2 className="text-sm font-semibold text-[#edf4f7]">
-              Active Paper Positions ({portfolio.positions.length})
-            </h2>
-            <span className="font-mono text-xs text-[#e5be67]">COST BASIS TRACKER ACTIVE</span>
           </div>
 
-          {portfolio.positions.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#8ea6b5]">
-              No open paper positions. Submit an order on the right to open a tracked paper position.
-            </div>
-          ) : (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#1a2f40] text-[#8ea6b5]">
-                    <th className="py-2.5 pr-3 font-medium">Venue</th>
-                    <th className="py-2.5 pr-3 font-medium">Symbol</th>
-                    <th className="py-2.5 pr-3 font-medium">Side</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">Qty</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">Entry</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">Current</th>
-                    <th className="py-2.5 pr-3 text-right font-medium">P&amp;L</th>
-                    <th className="py-2.5 text-right font-medium">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#132433]">
-                  {portfolio.positions.map((pos) => (
-                    <tr key={pos.id} className="hover:bg-[#0f202e]/60">
-                      <td className="py-2.5 pr-3 text-[#8ea6b5]">{pos.exchange}</td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-[#edf4f7]">
-                        {pos.symbol}
-                      </td>
-                      <td className="py-2.5 pr-3 font-mono">
-                        <span
-                          className={`inline-flex items-center gap-0.5 ${
-                            pos.side === 'LONG' ? 'text-[#4fd1b5]' : 'text-rose-400'
-                          }`}
-                        >
-                          {pos.side === 'LONG' ? (
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowDownRight className="h-3.5 w-3.5" />
-                          )}
-                          {pos.side}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#edf4f7]">
-                        {pos.qty}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#8ea6b5]">
-                        ${pos.entryPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#edf4f7]">
-                        ${pos.currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </td>
-                      <td
-                        className={`py-2.5 pr-3 text-right font-mono tabular-nums ${
-                          pos.pnlUsd >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'
+          <div className="max-h-[530px] flex-1 divide-y divide-[#122636] overflow-y-auto">
+            {filteredWatchlist.map((item) => {
+              const active = item.symbol === selectedSymbol;
+              return (
+                <button
+                  key={item.symbol}
+                  type="button"
+                  onClick={() => handleSelectMarket(item)}
+                  className={`flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition ${
+                    active
+                      ? 'bg-gradient-to-r from-[#123144] to-[#0a1d2b] ring-1 ring-inset ring-[#4fd1b5]/40'
+                      : 'hover:bg-[#0c1f2e]/70'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-[#edf4f7]">{item.symbol}</span>
+                      <span
+                        className={`rounded border px-1 py-0.2 font-mono text-[9px] ${
+                          VENUE_STYLES[item.venue] ?? 'border-[#25455c] text-[#8ea6b5]'
                         }`}
                       >
-                        {pos.pnlUsd >= 0 ? '+' : ''}${pos.pnlUsd.toFixed(2)} ({pos.pnlPct >= 0 ? '+' : ''}
-                        {pos.pnlPct.toFixed(2)}%)
-                      </td>
-                      <td className="py-2.5 text-right">
-                        {pos.id.startsWith('live-') ? (
-                          <span className="inline-flex items-center rounded border border-[#1e4d48] bg-[#0e2a29] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
-                            LIVE BROKER
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => void onClosePosition(pos.id)}
-                            className="inline-flex items-center gap-1 rounded border border-[#243d50] px-2 py-1 text-[11px] text-[#c2d4df] hover:border-rose-400/60 hover:text-rose-200"
-                          >
-                            <X className="h-3 w-3" />
-                            Close
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {item.venue}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-[#6f8a9c]">
+                      <span className="truncate">{item.displayName}</span>
+                      {item.waveState && (
+                        <span className="font-mono text-[9px] text-[#4fd1b5]">· {item.waveState}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <div className="text-xs font-semibold text-[#edf4f7]">
+                      {item.price > 0 ? fmtPx(item.price) : 'Live WS'}
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10px]">
+                      <span className={item.change24hPct >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'}>
+                        {item.change24hPct >= 0 ? '+' : ''}
+                        {item.change24hPct.toFixed(2)}%
+                      </span>
+                      <span className="text-[#5d798c]">{item.spreadBps}bp</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* CENTER COLUMN (Kraken Pro + Binance Interactive Candlestick & Forecast Cone Chart) */}
+        <div className="flex flex-col space-y-4 xl:col-span-6">
+          <FusionCandlestickChart
+            data={candleData}
+            symbol={selectedSymbol}
+            interval={timeframe}
+            loading={loadingCandles}
+            onIntervalChange={setTimeframe}
+            onRefresh={() => void fetchCandles(selectedSymbol, timeframe)}
+          />
+
+          {/* Gary Leckey Fluid-Wave 6-Factor Energy Shaper Strip (Under Chart) */}
+          {consoleData?.fluidWaveSixFactor && (
+            <div className="rounded-xl border border-[#213f55]/80 bg-[#071420]/85 p-3.5 backdrop-blur-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                  <Waves className="h-3.5 w-3.5 text-[#e5be67]" />
+                  Inner Market Physics · 6-Factor Energy Shaper
+                </span>
+                <span className="text-[#e5be67]">
+                  Re={consoleData.fluidWaveSummary?.crypto_reynolds?.toFixed(1) ?? '—'} (
+                  {consoleData.fluidWaveSummary?.fluid_regime ?? '—'}) ·{' '}
+                  {consoleData.fluidWaveSummary?.cymatic_pattern ?? '—'} ·{' '}
+                  {consoleData.fluidWaveSummary?.thinking_pathways_online ?? '7/7'} Paths
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {Object.entries(consoleData.fluidWaveSixFactor).map(([k, pct]) => (
+                  <div key={k} className="rounded-lg border border-[#183144] bg-[#06111a] p-2 font-mono">
+                    <div className="truncate text-[9px] text-[#8ea6b5]">{k.replace(/_/g, ' ')}</div>
+                    <div className="mt-0.5 text-xs font-bold text-[#edf4f7]">{Number(pct).toFixed(1)}%</div>
+                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#132636]">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#4fd1b5] to-[#e5be67]"
+                        style={{ width: `${Math.min(100, Math.round(Number(pct) * 2.4))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
 
-        {/* Paper Order Simulator */}
-        <div className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5 xl:col-span-4">
-          <h2 className="text-sm font-semibold text-[#edf4f7]">Paper Order Ticket</h2>
-          <p className="mt-1 text-xs text-[#8ea6b5]">
-            Routes live-priced paper order intents through organ/unified_market_trader without touching real exchange funds.
-          </p>
-
-          <form onSubmit={handleSubmit} className="mt-4 space-y-3 text-xs">
-            <label className="block">
-              <span className="text-[#8ea6b5]">Venue</span>
-              <select
-                value={exchange}
-                onChange={(e) => setExchange(e.target.value as 'Kraken' | 'Binance' | 'Alpaca' | 'Capital')}
-                className="mt-1 w-full rounded-md border border-[#22394c] bg-[#061119] px-3 py-2 text-[#edf4f7] focus:border-[#4fd1b5] focus:outline-none"
-              >
-                <option value="Kraken">Kraken</option>
-                <option value="Binance">Binance</option>
-                <option value="Alpaca">Alpaca</option>
-                <option value="Capital">Capital</option>
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="text-[#8ea6b5]">Instrument</span>
-              <select
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#22394c] bg-[#061119] px-3 py-2 font-mono text-[#edf4f7] focus:border-[#4fd1b5] focus:outline-none"
-              >
-                {portfolio.tickers.map((tk) => (
-                  <option key={tk.symbol} value={tk.symbol}>
-                    {tk.symbol} ({tk.price > 0 ? `$${tk.price.toLocaleString()}` : 'Connecting...'})
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setSide('LONG')}
-                className={`rounded-md border py-2 font-mono font-semibold transition ${
-                  side === 'LONG'
-                    ? 'border-[#4fd1b5] bg-[#123036] text-[#4fd1b5]'
-                    : 'border-[#1f3649] bg-[#061119] text-[#8ea6b5]'
-                }`}
-              >
-                LONG
-              </button>
-              <button
-                type="button"
-                onClick={() => setSide('SHORT')}
-                className={`rounded-md border py-2 font-mono font-semibold transition ${
-                  side === 'SHORT'
-                    ? 'border-rose-400 bg-rose-500/15 text-rose-300'
-                    : 'border-[#1f3649] bg-[#061119] text-[#8ea6b5]'
-                }`}
-              >
-                SHORT
-              </button>
+        {/* RIGHT COLUMN (Kraken Pro L2 Depth Book + Alpaca/Binance Unified Execution Ticket) */}
+        <div className="flex flex-col space-y-4 xl:col-span-3">
+          {/* Live L2 Order Book Depth Ladder */}
+          <div className="overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl">
+            <div className="flex items-center justify-between border-b border-[#1c3548] bg-[#0a1b29]/90 px-3.5 py-2.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#edf4f7]">
+                Order Book · {selectedSymbol}
+              </span>
+              <span className="font-mono text-[10px] text-[#4fd1b5]">
+                {orderBook ? `Spread ${orderBook.spreadBps.toFixed(2)}bp` : 'Syncing'}
+              </span>
             </div>
 
-            <label className="block">
-              <span className="text-[#8ea6b5]">Quantity</span>
-              <input
-                type="number"
-                step="any"
-                min="0.001"
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-                required
-                className="mt-1 w-full rounded-md border border-[#22394c] bg-[#061119] px-3 py-2 font-mono text-[#edf4f7] focus:border-[#4fd1b5] focus:outline-none"
-              />
-            </label>
+            <div className="p-2.5 font-mono text-[10px] tabular-nums">
+              <div className="grid grid-cols-3 pb-1 text-[9px] uppercase text-[#6f8a9c]">
+                <span>Price</span>
+                <span className="text-right">Size</span>
+                <span className="text-right">Total</span>
+              </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#e5be67] px-4 py-2.5 text-xs font-semibold text-[#061119] transition hover:bg-[#f0ce81] disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {submitting ? 'Routing Paper Intent...' : 'Submit Paper Order'}
-            </button>
-          </form>
-        </div>
-      </section>
+              {/* Asks (Reversed so best ask sits above mid) */}
+              <div className="space-y-0.5">
+                {(orderBook?.asks ?? []).slice(0, 6).reverse().map((lvl, idx) => (
+                  <div key={`a-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                    <div
+                      className="pointer-events-none absolute inset-y-0 right-0 rounded bg-rose-500/15"
+                      style={{ width: `${lvl.depthPct}%` }}
+                    />
+                    <span className="relative z-10 text-rose-300">{fmtPx(lvl.price).replace('$', '')}</span>
+                    <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
+                    <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
+                  </div>
+                ))}
+              </div>
 
-      {/* Exchange Adapter Readiness */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
-        <div className="flex items-center justify-between border-b border-[#1a2f40] pb-3">
-          <h3 className="text-sm font-semibold text-[#edf4f7]">Exchange Adapter Readiness</h3>
-          <span
-            className={`font-mono text-xs ${
-              portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED' || e.credentials === 'configured_env')
-                ? 'text-[#4fd1b5]'
-                : 'text-amber-400'
-            }`}
-          >
-            {portfolio.exchanges.some((e) => e.orderGate === 'LIVE_ARMED')
-              ? `REAL ORDERS ARMED · ${portfolio.exchanges.filter((e) => e.orderGate === 'LIVE_ARMED').length}/4 EXCHANGES LIVE`
-              : portfolio.exchanges.some((e) => e.credentials === 'configured_env')
-                ? `VAULT KEYS VERIFIED · ${portfolio.exchanges.filter((e) => e.credentials === 'configured_env').length}/4 LIVE TELEMETRY MIRROR`
-                : 'ENV KEYS UNSET · PAPER ONLY'}
-          </span>
-        </div>
-        <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {portfolio.exchanges.map((ex) => (
-            <div key={ex.exchange} className="border-b border-[#132433] pb-3 text-xs last:border-b-0">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#edf4f7]">{ex.exchange}</span>
-                <span className="font-mono text-[11px] text-[#4fd1b5]">
-                  {ex.credentials === 'configured_env' ? 'ENV READY' : ex.feedHealth} · {ex.orderGate}
+              {/* Mid-Price & Orderbook Imbalance Bar */}
+              <div className="my-1.5 flex items-center justify-between rounded border border-[#1d3a4e] bg-[#061119] px-2 py-1">
+                <span className="text-xs font-bold text-[#e5be67]">
+                  {activePrice > 0 ? fmtPx(activePrice) : '—'}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold ${
+                    (orderBook?.imbalance ?? 0) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'
+                  }`}
+                >
+                  OBI {(orderBook?.imbalance ?? 0) >= 0 ? '+' : ''}
+                  {((orderBook?.imbalance ?? 0) * 100).toFixed(1)}%
                 </span>
               </div>
-              <p className="mt-1 text-[#8ea6b5]">{ex.role}</p>
-              {ex.readOnlyBalanceSummary && (
-                <p className="mt-1 text-[11px] text-[#a9bfcd]">{ex.readOnlyBalanceSummary}</p>
-              )}
-              <div className="mt-1 font-mono text-[11px] text-[#6f8a9c]">
-                {ex.channels.join(' · ')}
+
+              {/* Bids */}
+              <div className="space-y-0.5">
+                {(orderBook?.bids ?? []).slice(0, 6).map((lvl, idx) => (
+                  <div key={`b-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                    <div
+                      className="pointer-events-none absolute inset-y-0 right-0 rounded bg-emerald-500/15"
+                      style={{ width: `${lvl.depthPct}%` }}
+                    />
+                    <span className="relative z-10 text-[#4fd1b5]">{fmtPx(lvl.price).replace('$', '')}</span>
+                    <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
+                    <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-1.5 truncate border-t border-[#152a3a] pt-1 text-[9px] text-[#6f8a9c]">
+                {orderBook?.source ?? 'Live exchange orderbook'}
               </div>
             </div>
-          ))}
+          </div>
+
+          {/* Unified Paper / Shadow Execution Ticket (Alpaca + Kraken Pro Style) */}
+          <div className="rounded-xl border border-[#24435a]/80 bg-[#071420]/85 p-3.5 backdrop-blur-xl">
+            <div className="flex items-center justify-between border-b border-[#1c3548] pb-2.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                Fusion Order Ticket
+              </span>
+              <span className="rounded border border-[#4fd1b5]/30 bg-[#4fd1b5]/10 px-1.5 py-0.5 font-mono text-[9px] text-[#4fd1b5]">
+                SHADOW / PAPER SAFE
+              </span>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-3 space-y-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSide('LONG')}
+                  className={`rounded-lg border py-2 font-mono text-xs font-bold transition ${
+                    side === 'LONG'
+                      ? 'border-[#4fd1b5] bg-[#10383a] text-[#4fd1b5] shadow-[0_0_16px_rgba(79,209,181,0.2)]'
+                      : 'border-[#1d3548] bg-[#061119] text-[#8ea6b5]'
+                  }`}
+                >
+                  BUY / LONG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSide('SHORT')}
+                  className={`rounded-lg border py-2 font-mono text-xs font-bold transition ${
+                    side === 'SHORT'
+                      ? 'border-rose-400 bg-rose-500/20 text-rose-300 shadow-[0_0_16px_rgba(244,63,94,0.2)]'
+                      : 'border-[#1d3548] bg-[#061119] text-[#8ea6b5]'
+                  }`}
+                >
+                  SELL / SHORT
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-[10px] text-[#8ea6b5]">Venue</span>
+                  <select
+                    value={exchange}
+                    onChange={(e) => setExchange(e.target.value as 'Kraken' | 'Binance' | 'Alpaca' | 'Capital')}
+                    className="mt-1 w-full rounded-md border border-[#22394c] bg-[#050f18] px-2.5 py-1.5 font-mono text-xs text-[#edf4f7] focus:border-[#4fd1b5] focus:outline-none"
+                  >
+                    <option value="Kraken">Kraken</option>
+                    <option value="Binance">Binance</option>
+                    <option value="Capital">Capital.com</option>
+                    <option value="Alpaca">Alpaca</option>
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="text-[10px] text-[#8ea6b5]">Quantity ({selectedSymbol.split('/')[0]})</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    value={qty}
+                    onChange={(e) => setQty(e.target.value)}
+                    required
+                    className="mt-1 w-full rounded-md border border-[#22394c] bg-[#050f18] px-2.5 py-1.5 font-mono text-xs text-[#edf4f7] focus:border-[#4fd1b5] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {/* Quick Notional Presets (Binance / Kraken style) */}
+              <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
+                {[10, 25, 100, 500].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => applyNotionalPreset(amt)}
+                    className="rounded border border-[#1d374a] bg-[#061119] py-1 text-[#9cb4c3] transition hover:border-[#e5be67] hover:text-[#e5be67]"
+                  >
+                    ${amt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1 rounded-lg border border-[#172e40] bg-[#050f18] p-2.5 font-mono text-[10px]">
+                <div className="flex justify-between">
+                  <span className="text-[#6f8a9c]">Est. Notional</span>
+                  <span className="text-[#edf4f7]">${estNotional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6f8a9c]">Live Brier Gate</span>
+                  <span className="text-[#4fd1b5]">
+                    {pr ? `${pr.recalibratedBrier.toFixed(4)} (${pr.sampleHitRatePct.toFixed(0)}% hit)` : 'CALIBRATING'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 font-mono text-xs font-bold transition disabled:opacity-50 ${
+                  side === 'LONG'
+                    ? 'bg-gradient-to-r from-[#4fd1b5] to-[#e5be67] text-[#061119] hover:brightness-110'
+                    : 'bg-gradient-to-r from-rose-500 to-amber-400 text-[#061119] hover:brightness-110'
+                }`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {submitting ? 'Routing Intent...' : `Submit ${side} Paper Intent`}
+              </button>
+            </form>
+          </div>
         </div>
       </section>
+
+      {/* BOTTOM TABBED CONSOLE DRAWER — Open Trades | Open Shadows | Predictions Right vs Wrong | Inner World View */}
+      <section className="overflow-hidden rounded-2xl border border-[#24435a]/80 bg-[#071420]/90 backdrop-blur-xl shadow-[0_14px_45px_rgba(0,0,0,0.45)]">
+        {/* Drawer Navigation Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c3548] bg-[#0a1b29]/95 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              {
+                id: 'predictions' as const,
+                label: 'Predictions: Right vs Wrong',
+                badge: `${pr?.sampleRightCount ?? 0}✓ / ${pr?.sampleWrongCount ?? 0}✕`,
+                icon: Target,
+              },
+              {
+                id: 'open_trades' as const,
+                label: 'Open Live & Paper Trades',
+                badge: `${liveOpenTrades.length + paperPositions.length}`,
+                icon: Layers,
+              },
+              {
+                id: 'shadows' as const,
+                label: 'Open Shadows & Verifications',
+                badge: `${sh?.openShadows.length ?? 0} Active`,
+                icon: Ghost,
+              },
+              {
+                id: 'world_view' as const,
+                label: 'Inner Trading World View & Orca Sonar',
+                badge: `${portfolio.whaleSignals.length} Proofs`,
+                icon: Globe2,
+              },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = drawerTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDrawerTab(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-gradient-to-r from-[#163449] to-[#0e2638] text-[#edf4f7] ring-1 ring-[#e5be67]/50'
+                      : 'text-[#8ea6b5] hover:bg-[#0c2030] hover:text-[#edf4f7]'
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#e5be67]' : 'text-[#6f8a9c]'}`} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                      active ? 'bg-[#e5be67]/20 text-[#e5be67]' : 'bg-[#061119] text-[#8ea6b5]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void fetchConsole()}
+            className="inline-flex items-center gap-1 rounded-md border border-[#24435a] bg-[#071420] px-2.5 py-1 font-mono text-[10px] text-[#9cb4c3] hover:border-[#4fd1b5] hover:text-[#4fd1b5]"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Sync Desk
+          </button>
+        </div>
+
+        {/* TAB 1: PREDICTION SYSTEM FORECASTS — RIGHT VS WRONG FORENSICS */}
+        {drawerTab === 'predictions' && (
+          <div className="space-y-5 p-5">
+            {/* Right vs Wrong Scorecard + Failure Mode Forensics */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                    Self-Rewarding Prediction Accuracy
+                  </span>
+                  <span className="font-mono text-[11px] text-[#4fd1b5]">
+                    {(pr?.totalGradedTracked ?? 0).toLocaleString()} Total Graded
+                  </span>
+                </div>
+
+                {/* Right vs Wrong Visual Ratio Bar */}
+                <div className="mt-3">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className="flex items-center gap-1 font-bold text-[#4fd1b5]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      RIGHT: {pr?.sampleRightCount ?? 0} ({pr?.sampleHitRatePct.toFixed(1) ?? '0.0'}%)
+                    </span>
+                    <span className="flex items-center gap-1 font-bold text-rose-300">
+                      <XCircle className="h-3.5 w-3.5" />
+                      WRONG: {pr?.sampleWrongCount ?? 0}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-rose-500/30">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#4fd1b5] to-emerald-400 transition-all"
+                      style={{ width: `${Math.min(100, Math.max(0, pr?.sampleHitRatePct ?? 0))}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="rounded border border-[#172f40] bg-[#091825] p-2">
+                    <div className="text-[9px] text-[#6f8a9c]">PAVA BRIER</div>
+                    <div className="font-bold text-[#e5be67]">{pr?.recalibratedBrier.toFixed(4) ?? '—'}</div>
+                    <div className="text-[9px] text-[#4fd1b5]">-{pr?.brierReductionPct.toFixed(1) ?? '0'}% err</div>
+                  </div>
+                  <div className="rounded border border-[#172f40] bg-[#091825] p-2">
+                    <div className="text-[9px] text-[#6f8a9c]">SELF-REWARD</div>
+                    <div className="font-bold text-[#4fd1b5]">
+                      {pr && pr.cumulativeRewardScore >= 0 ? '+' : ''}
+                      {pr?.cumulativeRewardScore.toFixed(1) ?? '0'}
+                    </div>
+                    <div className="text-[9px] text-[#8ea6b5]">Best streak {pr?.bestWinStreak ?? 0}</div>
+                  </div>
+                  <div className="rounded border border-[#172f40] bg-[#091825] p-2">
+                    <div className="text-[9px] text-[#6f8a9c]">5-W LEDGER</div>
+                    <div className="font-bold text-[#edf4f7]">{pr?.validated5wHitRatePct.toFixed(1) ?? '0'}%</div>
+                    <div className="text-[9px] text-[#8ea6b5]">{pr?.validated5wGraded ?? 0} graded</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Cognitive Self-Understanding & Why Wrong Breakdown */}
+              <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                    <Sparkles className="h-3.5 w-3.5 text-[#e5be67]" />
+                    Why Predictions Were Right vs Wrong · Organism Self-Calibration
+                  </span>
+                  <span className="font-mono text-[10px] text-[#e5be67]">
+                    {pr?.cognitiveSelfUnderstanding?.calibration_posture ?? 'CLOSED_LOOP_CALIBRATING'}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-[#cfe0e8]">
+                  {pr?.cognitiveSelfUnderstanding?.self_awareness_statement ??
+                    'Continuously grading every multi-horizon energy, harmonic, temporal, and shadow forecast against observed exchange prices, rewarding accurate probability calibration and isolating failure modes.'}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10px] text-[#6f8a9c]">Failure-Mode Audit:</span>
+                  {Object.keys(pr?.failureModeCounts ?? {}).length === 0 ? (
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-[#4fd1b5]">
+                      0 Recent Failure Modes
+                    </span>
+                  ) : (
+                    Object.entries(pr?.failureModeCounts ?? {}).map(([mode, count]) => (
+                      <span
+                        key={mode}
+                        className="rounded border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] text-rose-200"
+                      >
+                        {mode.replace(/_/g, ' ')}: {count}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Active Live Pending Forecasts Strip */}
+            {(pr?.activeForecasts.length ?? 0) > 0 && (
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                    Live Pending Forecasts ({pr?.pendingCount ?? 0} Active Across Energy · Temporal · 5-W)
+                  </h3>
+                  <span className="font-mono text-[10px] text-[#8ea6b5]">Real-time ungraded queue</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {(pr?.activeForecasts ?? []).slice(0, 8).map((af) => (
+                    <div
+                      key={`${af.system}-${af.id}`}
+                      className="rounded-lg border border-[#1a3346] bg-[#06121c] p-2.5 font-mono text-[10px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-bold text-[#edf4f7]">{af.target}</span>
+                        <span className="shrink-0 rounded bg-[#10293a] px-1.5 py-0.5 text-[9px] text-[#4fd1b5]">
+                          {af.direction} · {(af.probability * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-[#8ea6b5]">
+                        <span>{af.system.replace(/_/g, ' ')}</span>
+                        <span className="text-[#e5be67]">{af.horizonLabel}</span>
+                      </div>
+                      <div className="mt-1 truncate text-[9px] text-[#6f8a9c]" title={af.basis}>
+                        {af.basis}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Filterable Graded Right vs Wrong Ledger */}
+            <div>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#edf4f7]">
+                  Graded Prediction Outcomes — Where Aureon Was Right vs Wrong ({filteredPredictions.length})
+                </h3>
+                <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
+                  {(
+                    [
+                      ['ALL', 'All'],
+                      ['RIGHT', '✓ Right Only'],
+                      ['WRONG', '✕ Wrong Only'],
+                      ['ENERGY_ENGINE', 'Energy Engine'],
+                      ['VALIDATED_5W', '5-W Validated'],
+                      ['TEMPORAL_PLAN', 'Temporal ETA'],
+                    ] as Array<[PredictionFilter, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPredFilter(id)}
+                      className={`rounded border px-2 py-1 transition ${
+                        predFilter === id
+                          ? 'border-[#4fd1b5] bg-[#11313d] text-[#4fd1b5]'
+                          : 'border-[#1a3142] bg-[#061119] text-[#8ea6b5] hover:text-[#edf4f7]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="max-h-[380px] overflow-auto rounded-lg border border-[#183042]">
+                <table className="w-full min-w-[920px] border-collapse text-left font-mono text-[11px] tabular-nums">
+                  <thead className="sticky top-0 bg-[#091825] text-[10px] text-[#8ea6b5]">
+                    <tr className="border-b border-[#1c3548]">
+                      <th className="py-2 pl-3 pr-2">Verdict</th>
+                      <th className="py-2 pr-3">Engine</th>
+                      <th className="py-2 pr-3">Target</th>
+                      <th className="py-2 pr-3">Call / Prob</th>
+                      <th className="py-2 pr-3 text-right">Entry → Observed</th>
+                      <th className="py-2 pr-3 text-right">Delta / Progress</th>
+                      <th className="py-2 pr-3 text-right">Brier / Reward</th>
+                      <th className="py-2 pr-3">Why Right or Wrong</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#122636]">
+                    {filteredPredictions.map((row, idx) => (
+                      <tr key={`${row.id}-${idx}`} className="hover:bg-[#0d2130]/70">
+                        <td className="py-2 pl-3 pr-2">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                              row.hit
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-[#4fd1b5]'
+                                : 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+                            }`}
+                          >
+                            {row.hit ? '✓ RIGHT' : '✕ WRONG'}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 text-[10px] text-[#8ea6b5]">
+                          {row.system.replace(/_/g, ' ')} · {row.horizonLabel}
+                        </td>
+                        <td className="py-2 pr-3 font-semibold text-[#edf4f7]">{row.target}</td>
+                        <td className="py-2 pr-3 text-[#e5be67]">
+                          {row.predictedDirection} ({(row.probability * 100).toFixed(0)}%)
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[#cfe0e8]">
+                          {row.entryValue !== null && row.observedValue !== null
+                            ? `${row.entryValue.toFixed(row.entryValue >= 100 ? 2 : 4)} → ${row.observedValue.toFixed(
+                                row.observedValue >= 100 ? 2 : 4
+                              )}`
+                            : '—'}
+                        </td>
+                        <td
+                          className={`py-2 pr-3 text-right font-semibold ${
+                            (row.deltaPct ?? 0) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'
+                          }`}
+                        >
+                          {row.deltaPct !== null
+                            ? `${row.deltaPct >= 0 ? '+' : ''}${row.deltaPct.toFixed(2)}%`
+                            : '—'}
+                        </td>
+                        <td className="py-2 pr-3 text-right">
+                          <span className="text-[#cfe0e8]">{row.brier !== null ? row.brier.toFixed(3) : '—'}</span>
+                          {row.reward !== null && (
+                            <span className={row.reward >= 0 ? ' text-[#4fd1b5]' : ' text-rose-300'}>
+                              {' '}
+                              ({row.reward >= 0 ? '+' : ''}
+                              {row.reward.toFixed(3)})
+                            </span>
+                          )}
+                        </td>
+                        <td className="max-w-[280px] truncate py-2 pr-3 text-[10px] text-[#9cb4c3]" title={row.explanation}>
+                          {row.explanation}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: OPEN LIVE TRADES & PAPER POSITIONS */}
+        {drawerTab === 'open_trades' && (
+          <div className="space-y-5 p-5">
+            <div>
+              <div className="mb-2.5 flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                  Open Live Exchange Trades &amp; Broker Inventory ({liveOpenTrades.length})
+                </h3>
+                <span className="font-mono text-[10px] text-[#8ea6b5]">
+                  Live Capital.com · Kraken Spot Fast-Profit · Alpaca Mirror
+                </span>
+              </div>
+              {liveOpenTrades.length === 0 ? (
+                <div className="rounded-lg border border-[#183042] bg-[#06121c] py-8 text-center text-xs text-[#8ea6b5]">
+                  No open live broker positions currently mirrored.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-lg border border-[#183042]">
+                  <table className="w-full min-w-[780px] border-collapse text-left font-mono text-xs tabular-nums">
+                    <thead className="bg-[#091825] text-[10px] text-[#8ea6b5]">
+                      <tr className="border-b border-[#1c3548]">
+                        <th className="py-2.5 pl-3 pr-3">Venue</th>
+                        <th className="py-2.5 pr-3">Symbol</th>
+                        <th className="py-2.5 pr-3">Side</th>
+                        <th className="py-2.5 pr-3 text-right">Quantity</th>
+                        <th className="py-2.5 pr-3 text-right">Entry</th>
+                        <th className="py-2.5 pr-3 text-right">Current Mark</th>
+                        <th className="py-2.5 pr-3 text-right">Notional</th>
+                        <th className="py-2.5 pr-3 text-right">Unrealized P&amp;L</th>
+                        <th className="py-2.5 pr-3 text-right">Authority</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {liveOpenTrades.map((pos) => (
+                        <tr key={pos.id} className="hover:bg-[#0d2130]/70">
+                          <td className="py-2.5 pl-3 pr-3 text-[#e5be67]">{pos.venue}</td>
+                          <td className="py-2.5 pr-3 font-bold text-[#edf4f7]">{pos.symbol}</td>
+                          <td className="py-2.5 pr-3">
+                            <span
+                              className={`inline-flex items-center gap-0.5 ${
+                                pos.side === 'LONG' ? 'text-[#4fd1b5]' : 'text-rose-400'
+                              }`}
+                            >
+                              {pos.side === 'LONG' ? (
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              ) : (
+                                <ArrowDownRight className="h-3.5 w-3.5" />
+                              )}
+                              {pos.side}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pr-3 text-right text-[#cfe0e8]">
+                            {pos.qty >= 100 ? pos.qty.toLocaleString(undefined, { maximumFractionDigits: 2 }) : pos.qty}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right text-[#8ea6b5]">{fmtPx(pos.entryPrice)}</td>
+                          <td className="py-2.5 pr-3 text-right text-[#edf4f7]">{fmtPx(pos.currentPrice)}</td>
+                          <td className="py-2.5 pr-3 text-right text-[#edf4f7]">${pos.notionalUsd.toFixed(2)}</td>
+                          <td
+                            className={`py-2.5 pr-3 text-right font-semibold ${
+                              pos.pnlUsd >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'
+                            }`}
+                          >
+                            {pos.pnlUsd >= 0 ? '+' : ''}${pos.pnlUsd.toFixed(2)} ({pos.pnlPct >= 0 ? '+' : ''}
+                            {pos.pnlPct.toFixed(2)}%)
+                          </td>
+                          <td className="py-2.5 pr-3 text-right">
+                            <span className="rounded border border-[#1e4d48] bg-[#0e2a29] px-2 py-0.5 text-[10px] font-semibold text-[#4fd1b5]">
+                              {pos.source.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Tracked Paper / Console Positions */}
+            <div>
+              <div className="mb-2.5 flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                  Console Paper Positions ({paperPositions.length})
+                </h3>
+                <span className="font-mono text-[10px] text-[#8ea6b5]">COST BASIS TRACKER ACTIVE</span>
+              </div>
+              {paperPositions.length === 0 ? (
+                <div className="rounded-lg border border-[#183042] bg-[#06121c] py-6 text-center text-xs text-[#8ea6b5]">
+                  No manual console paper positions open. Use the Fusion Order Ticket above to route a live-priced paper intent.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-lg border border-[#183042]">
+                  <table className="w-full min-w-[680px] border-collapse text-left font-mono text-xs tabular-nums">
+                    <thead className="bg-[#091825] text-[10px] text-[#8ea6b5]">
+                      <tr className="border-b border-[#1c3548]">
+                        <th className="py-2 pl-3 pr-3">Venue</th>
+                        <th className="py-2 pr-3">Symbol</th>
+                        <th className="py-2 pr-3">Side</th>
+                        <th className="py-2 pr-3 text-right">Qty</th>
+                        <th className="py-2 pr-3 text-right">Entry</th>
+                        <th className="py-2 pr-3 text-right">Mark</th>
+                        <th className="py-2 pr-3 text-right">P&amp;L</th>
+                        <th className="py-2 pr-3 text-right">Close</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {paperPositions.map((pos) => (
+                        <tr key={pos.id} className="hover:bg-[#0d2130]/70">
+                          <td className="py-2 pl-3 pr-3 text-[#8ea6b5]">{'venue' in pos ? pos.venue : pos.exchange}</td>
+                          <td className="py-2 pr-3 font-semibold text-[#edf4f7]">{pos.symbol}</td>
+                          <td className={`py-2 pr-3 ${pos.side === 'LONG' ? 'text-[#4fd1b5]' : 'text-rose-400'}`}>
+                            {pos.side}
+                          </td>
+                          <td className="py-2 pr-3 text-right text-[#edf4f7]">{pos.qty}</td>
+                          <td className="py-2 pr-3 text-right text-[#8ea6b5]">{fmtPx(pos.entryPrice)}</td>
+                          <td className="py-2 pr-3 text-right text-[#edf4f7]">{fmtPx(pos.currentPrice)}</td>
+                          <td
+                            className={`py-2 pr-3 text-right ${
+                              pos.pnlUsd >= 0 ? 'text-[#4fd1b5]' : 'text-rose-400'
+                            }`}
+                          >
+                            {pos.pnlUsd >= 0 ? '+' : ''}${pos.pnlUsd.toFixed(2)} ({pos.pnlPct.toFixed(2)}%)
+                          </td>
+                          <td className="py-2 pr-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => void onClosePosition(pos.id)}
+                              className="inline-flex items-center gap-1 rounded border border-[#243d50] px-2 py-0.5 text-[10px] text-[#c2d4df] hover:border-rose-400 hover:text-rose-200"
+                            >
+                              <X className="h-3 w-3" />
+                              Close
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: OPEN SHADOW TRADES & PRIOR SHADOW VERIFICATIONS */}
+        {drawerTab === 'shadows' && (
+          <div className="space-y-5 p-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">Candidates Seen</div>
+                <div className="mt-1 text-base font-bold text-[#edf4f7]">{sh?.candidatesSeen ?? 0}</div>
+                <div className="text-[10px] text-[#6f8a9c]">Horizon {sh?.validationHorizonSec ?? 90}s</div>
+              </div>
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">Open Shadows</div>
+                <div className="mt-1 text-base font-bold text-sky-300">{sh?.openShadows.length ?? 0}</div>
+                <div className="text-[10px] text-[#6f8a9c]">{sh?.shadowOpenedCount ?? 0} opened · {sh?.shadowHeldCount ?? 0} held</div>
+              </div>
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">Validated (Right)</div>
+                <div className="mt-1 text-base font-bold text-[#4fd1b5]">{sh?.validatedShadowCount ?? 0}</div>
+                <div className="text-[10px] text-[#4fd1b5]">Target ≥ +{sh?.targetMovePct ?? 0.18}%</div>
+              </div>
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">Missed (Wrong)</div>
+                <div className="mt-1 text-base font-bold text-rose-300">{sh?.missedShadowCount ?? 0}</div>
+                <div className="text-[10px] text-[#8ea6b5]">Auto-calibrated</div>
+              </div>
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">Agent Avg Score</div>
+                <div className="mt-1 text-base font-bold text-[#e5be67]">
+                  {sh?.selfMeasurement?.agent_average_score
+                    ? `${(sh.selfMeasurement.agent_average_score * 100).toFixed(1)}%`
+                    : '—'}
+                </div>
+                <div className="text-[10px] text-[#8ea6b5]">
+                  {sh?.selfMeasurement?.agent_validated_count ?? 0} agents verified
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#1a3346] bg-[#06121c] p-3 font-mono">
+                <div className="text-[10px] text-[#8ea6b5]">4-Venue Routes</div>
+                <div className="mt-1 text-base font-bold text-[#4fd1b5]">
+                  {sh?.selfMeasurement?.all_four_exchange_routes_seen ? '4/4 SEEN' : 'SYNCING'}
+                </div>
+                <div className="text-[10px] text-[#6f8a9c]">Non-mutating proof</div>
+              </div>
+            </div>
+
+            {/* Active Open Shadows Table */}
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-sky-300">
+                Active Open Shadow Trades ({sh?.openShadows.length ?? 0})
+              </h3>
+              <div className="overflow-x-auto rounded-lg border border-[#183042]">
+                <table className="w-full min-w-[820px] border-collapse text-left font-mono text-[11px] tabular-nums">
+                  <thead className="bg-[#091825] text-[10px] text-[#8ea6b5]">
+                    <tr className="border-b border-[#1c3548]">
+                      <th className="py-2 pl-3 pr-3">Venue / Market</th>
+                      <th className="py-2 pr-3">Symbol</th>
+                      <th className="py-2 pr-3">Side</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3 text-right">Confidence</th>
+                      <th className="py-2 pr-3 text-right">Velocity / Fast</th>
+                      <th className="py-2 pr-3 text-right">Vol %</th>
+                      <th className="py-2 pr-3">Momentum Tier</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#122636]">
+                    {(sh?.openShadows ?? []).map((s) => (
+                      <tr key={s.id} className="hover:bg-[#0d2130]/70">
+                        <td className="py-2 pl-3 pr-3 text-[#e5be67]">
+                          {s.venue} · {s.marketType}
+                        </td>
+                        <td className="py-2 pr-3 font-bold text-[#edf4f7]">{s.symbol}</td>
+                        <td className={`py-2 pr-3 ${s.side === 'BUY' ? 'text-[#4fd1b5]' : 'text-rose-400'}`}>
+                          {s.side}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span className="rounded border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-200">
+                            {s.status.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[#4fd1b5]">{(s.confidence * 100).toFixed(0)}%</td>
+                        <td className="py-2 pr-3 text-right text-[#cfe0e8]">
+                          {s.profitVelocityScore.toFixed(3)} / {s.fastMoneyScore.toFixed(3)}
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[#e5be67]">{s.volatilityPct.toFixed(2)}%</td>
+                        <td className="py-2 pr-3 text-[#8ea6b5]">{s.momentumTier || 'standard'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Prior Shadow Verifications (Right vs Wrong) */}
+            {(sh?.priorVerifications.length ?? 0) > 0 && (
+              <div>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                  Prior Shadow Verifications ({sh?.priorVerifications.length ?? 0})
+                </h3>
+                <div className="overflow-x-auto rounded-lg border border-[#183042]">
+                  <table className="w-full min-w-[740px] border-collapse text-left font-mono text-[11px] tabular-nums">
+                    <thead className="bg-[#091825] text-[10px] text-[#8ea6b5]">
+                      <tr className="border-b border-[#1c3548]">
+                        <th className="py-2 pl-3 pr-3">Verdict</th>
+                        <th className="py-2 pr-3">Venue</th>
+                        <th className="py-2 pr-3">Symbol</th>
+                        <th className="py-2 pr-3">Side</th>
+                        <th className="py-2 pr-3 text-right">Conf / Velocity</th>
+                        <th className="py-2 pr-3">Status / Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {(sh?.priorVerifications ?? []).map((pv) => (
+                        <tr key={pv.id} className="hover:bg-[#0d2130]/70">
+                          <td className="py-2 pl-3 pr-3">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                pv.verdict === 'RIGHT'
+                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-[#4fd1b5]'
+                                  : pv.verdict === 'WRONG'
+                                    ? 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+                                    : 'border-amber-400/35 bg-amber-500/10 text-amber-200'
+                              }`}
+                            >
+                              {pv.verdict === 'RIGHT' ? '✓ RIGHT' : pv.verdict === 'WRONG' ? '✕ WRONG' : 'PENDING'}
+                            </span>
+                          </td>
+                          <td className="py-2 pr-3 text-[#e5be67]">{pv.venue}</td>
+                          <td className="py-2 pr-3 font-semibold text-[#edf4f7]">{pv.symbol}</td>
+                          <td className="py-2 pr-3 text-[#4fd1b5]">{pv.side}</td>
+                          <td className="py-2 pr-3 text-right text-[#cfe0e8]">
+                            {(pv.confidence * 100).toFixed(0)}% / {pv.profitVelocityScore.toFixed(3)}
+                          </td>
+                          <td className="py-2 pr-3 text-[#8ea6b5]">{pv.reason.replace(/_/g, ' ')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: INNER TRADING WORLD VIEW, 4-EXCHANGE READINESS, BTC HYDRO & ORCA WHALE SONAR */}
+        {drawerTab === 'world_view' && (
+          <div className="space-y-6 p-5">
+            {/* Branded Crypto Hive Glass Banner */}
+            <div className="relative overflow-hidden rounded-xl border border-[#26475f] bg-[#06121d] p-5">
+              <img
+                src={COMPANY_METADATA.brandAssets.tradingHiveBackdropUrl}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-screen"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#051019]/92 via-[#071826]/82 to-[#051019]/92"
+              />
+              <div className="relative z-10">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d394d] pb-3">
+                  <div className="flex items-center gap-2">
+                    <Flame className="h-4 w-4 text-[#e5be67]" />
+                    <h3 className="text-sm font-semibold text-[#edf4f7]">
+                      Inner Trading World View — 4-Exchange Execution Matrix &amp; Route Readiness
+                    </h3>
+                  </div>
+                  <span className="font-mono text-xs text-[#4fd1b5]">
+                    {coverage?.full_cycle_underwriter?.summary?.exchange_layers_operational ?? 20}/
+                    {coverage?.full_cycle_underwriter?.summary?.exchange_layers_total ?? 20} EXCHANGE LAYERS ONLINE
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                  {portfolio.exchanges.map((ex) => {
+                    const matchedPlan = (consoleData?.venueActionPlan ?? []).find(
+                      (p) => p.venue.toLowerCase() === ex.exchange.toLowerCase()
+                    );
+                    return (
+                      <div
+                        key={ex.exchange}
+                        className="rounded-xl border border-[#224156]/80 bg-[#06131e]/80 p-3.5 backdrop-blur-md"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-[#edf4f7]">{ex.exchange}</span>
+                          <span className="font-mono text-[10px] font-semibold text-[#4fd1b5]">
+                            {ex.orderGate}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#9cb4c3]">{ex.role}</p>
+                        {matchedPlan && (
+                          <div className="mt-2 flex items-center justify-between rounded border border-[#193346] bg-[#050f18] px-2 py-1 font-mono text-[10px]">
+                            <span className="text-[#8ea6b5]">{matchedPlan.marketType.toUpperCase()}</span>
+                            <span className={matchedPlan.ready ? 'text-[#4fd1b5]' : 'text-amber-300'}>
+                              {matchedPlan.readyCandidateCount}/{matchedPlan.candidateCount} ready
+                            </span>
+                          </div>
+                        )}
+                        <div className="mt-2 font-mono text-[10px] text-[#6f8a9c]">
+                          {ex.channels.join(' · ')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Live BTC Hydrodynamic Flow & 20-Second Probability Pipeline */}
+            <BtcHydroPipelinePanel hydro={snapshot.btcHydro} />
+
+            {/* Orca Command Center: Whale & Firm Sonar with Verified Trade ID Proofs */}
+            <div className="rounded-xl border border-[#1a2f40] bg-[#06121c] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1a2f40] pb-4">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-[#edf4f7]">
+                    <ShieldCheck className="h-4 w-4 text-[#4fd1b5]" />
+                    Orca Command Center — Whale &amp; Firm Sonar (Verified Trade ID Ledger)
+                  </h3>
+                  <p className="mt-1 text-xs text-[#8ea6b5]">
+                    Binds real Kraken, Coinbase, and Bitstamp public exchange <code className="text-[#4fd1b5]">trade_id</code> prints (with SHA-256 receipt hash) against behavioral firm attribution.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#6f8a9c]" />
+                    <input
+                      type="text"
+                      value={sonarQuery}
+                      onChange={(e) => setSonarQuery(e.target.value)}
+                      placeholder="Search Trade ID or firm..."
+                      className="w-48 rounded-md border border-[#22394c] bg-[#050f18] py-1.5 pl-8 pr-3 text-xs text-[#edf4f7] placeholder-[#6f8a9c] focus:border-[#4fd1b5] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={refreshingProof}
+                    onClick={() => void handleRefreshProof()}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#2a4559] bg-[#0f202e] px-3 py-1.5 text-xs font-medium text-[#edf4f7] transition hover:border-[#4fd1b5] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshingProof ? 'animate-spin' : ''}`} />
+                    {refreshingProof ? 'Fetching Prints...' : 'Refresh Trade IDs'}
+                  </button>
+                </div>
+              </div>
+
+              {filteredSignals.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#8ea6b5]">
+                  {portfolio.whaleSignals.length === 0
+                    ? 'Pulling live verified trade IDs from Kraken public Trades API...'
+                    : 'No trade ID receipts match your filter.'}
+                </div>
+              ) : (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#1a2f40] text-[#8ea6b5]">
+                        <th className="py-2 pr-4 font-medium">Verified Trade ID(s)</th>
+                        <th className="py-2 pr-4 font-medium">Venue / Pair</th>
+                        <th className="py-2 pr-4 font-medium">Execution</th>
+                        <th className="py-2 pr-4 text-right font-medium">Executed Value</th>
+                        <th className="py-2 pr-4 font-medium">Attributed Firm</th>
+                        <th className="py-2 pr-4 font-medium">Receipt Hash</th>
+                        <th className="py-2 text-right font-medium">Proof</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#132433]">
+                      {filteredSignals.map((sig) => {
+                        const isExpanded = expandedProofId === sig.id;
+                        return (
+                          <Fragment key={sig.id}>
+                            <tr className="hover:bg-[#0f202e]/60">
+                              <td className="py-2.5 pr-4 font-mono tabular-nums">
+                                <div className="font-semibold text-[#4fd1b5]">#{sig.primaryTradeId}</div>
+                                {sig.tradeIds.length > 1 && (
+                                  <div className="text-[10px] text-[#8ea6b5]">+{sig.tradeIds.length - 1} fills</div>
+                                )}
+                              </td>
+                              <td className="py-2.5 pr-4">
+                                <div className="font-semibold text-[#edf4f7]">{sig.symbol}</div>
+                                <div className="font-mono text-[10px] text-[#6f8a9c]">
+                                  {sig.venue} · {sig.pair}
+                                </div>
+                              </td>
+                              <td className="py-2.5 pr-4 font-mono text-[11px]">
+                                <span className={sig.side === 'BUY' ? 'text-[#4fd1b5]' : 'text-rose-400'}>
+                                  {sig.side} {sig.orderType}
+                                </span>
+                                <div className="text-[10px] text-[#8ea6b5]">
+                                  {new Date(sig.executedAt).toLocaleTimeString('en-GB', { hour12: false })} UTC
+                                </div>
+                              </td>
+                              <td className="py-2.5 pr-4 text-right font-mono tabular-nums">
+                                <div className="font-semibold text-[#edf4f7]">
+                                  ${sig.impactUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                                <div className="text-[10px] text-[#8ea6b5]">
+                                  {sig.totalVolume} @ ${sig.price.toLocaleString()}
+                                </div>
+                              </td>
+                              <td className="py-2.5 pr-4">
+                                <div className="font-medium text-[#e5be67]">
+                                  {sig.firm}{' '}
+                                  <span className="font-mono text-[10px] text-[#8ea6b5]">
+                                    ({Math.round(sig.confidence * 100)}%)
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-[#8ea6b5]">
+                                  {sig.pattern} · {sig.office}
+                                </div>
+                              </td>
+                              <td className="py-2.5 pr-4 font-mono text-[10px] text-[#8ea6b5]">{sig.receiptHash}</td>
+                              <td className="py-2.5 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedProofId(isExpanded ? null : sig.id)}
+                                  className="whitespace-nowrap rounded border border-[#243d50] bg-[#050f18] px-2 py-1 font-mono text-[10px] text-[#edf4f7] hover:border-[#4fd1b5]"
+                                >
+                                  {isExpanded ? 'Hide' : 'Inspect'}
+                                </button>
+                              </td>
+                            </tr>
+
+                            {isExpanded && (
+                              <tr className="bg-[#050e17]">
+                                <td colSpan={7} className="p-4">
+                                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#142635] pb-3">
+                                    <div className="space-y-1 text-xs">
+                                      <div className="font-semibold text-[#edf4f7]">
+                                        Provenance Receipt · SHA-256 <code className="text-[#4fd1b5]">{sig.receiptHash}</code>
+                                      </div>
+                                      <div className="font-mono text-[10px] text-[#8ea6b5]">
+                                        Source: {sig.proofSource} · Trade IDs: {sig.tradeIds.map((id) => `#${id}`).join(', ')}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleCopyReceipt(sig)}
+                                      className="inline-flex items-center gap-1.5 rounded border border-[#2a4559] bg-[#0b1823] px-3 py-1 font-mono text-[10px] text-[#edf4f7] hover:border-[#4fd1b5]"
+                                    >
+                                      {copiedId === sig.id ? (
+                                        <>
+                                          <Check className="h-3 w-3 text-[#4fd1b5]" />
+                                          Copied JSON
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="h-3 w-3" />
+                                          Copy Proof JSON
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+
+                                  <div className="mt-3 overflow-x-auto">
+                                    <table className="w-full border-collapse text-left font-mono text-[11px]">
+                                      <thead>
+                                        <tr className="border-b border-[#142635] text-[#6f8a9c]">
+                                          <th className="py-1 pr-4">{sig.venue} Trade ID</th>
+                                          <th className="py-1 pr-4">Side</th>
+                                          <th className="py-1 pr-4 text-right">Price</th>
+                                          <th className="py-1 pr-4 text-right">Volume</th>
+                                          <th className="py-1 pr-4 text-right">Notional USD</th>
+                                          <th className="py-1 text-right">UTC</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-[#10202e]">
+                                        {sig.fills.map((fill) => (
+                                          <tr key={fill.tradeId}>
+                                            <td className="py-1 pr-4 text-[#4fd1b5]">#{fill.tradeId}</td>
+                                            <td className="py-1 pr-4 text-[#edf4f7]">
+                                              {fill.side} {fill.orderType}
+                                            </td>
+                                            <td className="py-1 pr-4 text-right text-[#edf4f7]">
+                                              ${fill.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="py-1 pr-4 text-right text-[#a9bfcd]">{fill.volume}</td>
+                                            <td className="py-1 pr-4 text-right text-[#edf4f7]">
+                                              ${fill.notionalUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="py-1 text-right text-[#8ea6b5]">{fill.executedAt}</td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Bottom Governance Watermark Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#172f40] bg-[#061119]/80 px-4 py-2 text-[10px] text-[#6f8a9c]">
+        <div className="flex items-center gap-2">
+          <Activity className="h-3 w-3 text-[#4fd1b5]" />
+          <span>
+            {COMPANY_METADATA.tradingName} · {COMPANY_METADATA.registeredName} (Co. {COMPANY_METADATA.companyNumber}) · {COMPANY_METADATA.researchIdentity}
+          </span>
+        </div>
+        <span className="font-mono text-[#8ea6b5]">
+          Zero Fabricated Prices · Live Public + Vault Telemetry · Release Boundary {COMPANY_METADATA.releaseBoundary}
+        </span>
+      </div>
     </div>
   );
 }

@@ -45,7 +45,7 @@ const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity; badge
   { id: 'goals', label: 'Emotional, Goals & Guide', icon: Compass },
   { id: 'pulse', label: 'Organism Pulse', icon: Activity },
   { id: 'launcher', label: 'Master Launcher', icon: Rocket },
-  { id: 'trading', label: 'Trading & Orca', icon: CandlestickChart },
+  { id: 'trading', label: 'Aureon Fusion Trading Console', icon: CandlestickChart, badge: 'FUSION' },
   { id: 'mind', label: 'Queen & HNC Mind', icon: Brain },
   { id: 'hub', label: 'System Hub', icon: Network },
   { id: 'ops', label: 'Operations & Docs', icon: FolderKanban },
@@ -244,8 +244,12 @@ export default function App() {
       {/* Fixed Workspace Sidebar */}
       <aside className="hidden w-[284px] shrink-0 flex-col border-r border-[#1a2f40] bg-[#07131d] lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-[#1a2f40] px-5">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#4fd1b5] shadow-[0_0_8px_#4fd1b5]" />
+          <div className="flex items-center gap-2.5">
+            <img
+              src={COMPANY_METADATA.brandAssets.phiSealUrl}
+              alt="Aureon"
+              className="h-6 w-6 rounded-md ring-1 ring-[#e5be67]/40"
+            />
             <span className="text-base font-bold tracking-tight text-[#edf4f7]">Aureon OS</span>
           </div>
           <span className="rounded border border-[#e5be67]/30 bg-[#e5be67]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#e5be67]">
@@ -273,8 +277,16 @@ export default function App() {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge && (
-                  <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#4fd1b5]">
-                    {audSum?.coverage_ratio != null ? `${(audSum.coverage_ratio * 100).toFixed(0)}%` : item.badge}
+                  <span
+                    className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                      item.id === 'trading'
+                        ? 'border border-[#e5be67]/40 bg-[#e5be67]/15 text-[#e5be67]'
+                        : 'bg-emerald-500/15 text-[#4fd1b5]'
+                    }`}
+                  >
+                    {item.id === 'encyclopedia' && audSum?.coverage_ratio != null
+                      ? `${(audSum.coverage_ratio * 100).toFixed(0)}%`
+                      : item.badge}
                   </span>
                 )}
               </button>
@@ -581,6 +593,7 @@ export default function App() {
               {view === 'trading' && (
                 <TradingOrcaView
                   snapshot={snapshot}
+                  coverage={fullCoverage}
                   onPlacePaperOrder={handlePlacePaperOrder}
                   onClosePosition={handleClosePosition}
                   onRefreshWhaleProofs={handleRefreshWhaleProofs}
