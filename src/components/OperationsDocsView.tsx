@@ -23,7 +23,8 @@ export function OperationsDocsView() {
 
   const [docs, setDocs] = useState<RepoDocMeta[]>([]);
   const [docQuery, setDocQuery] = useState('');
-  const [selectedDoc, setSelectedDoc] = useState('LAUNCHER_INVENTORY.md');
+  const [docCategory, setDocCategory] = useState<string>('ALL');
+  const [selectedDoc, setSelectedDoc] = useState('docs/HNC_UNIFIED_WHITE_PAPER.md');
   const [docContent, setDocContent] = useState('');
   const [loadingDoc, setLoadingDoc] = useState(false);
 
@@ -43,7 +44,7 @@ export function OperationsDocsView() {
       .then((d) => {
         const list: RepoDocMeta[] = d.docs ?? [];
         setDocs(list);
-        if (list.length > 0 && !list.some((x) => x.path === 'LAUNCHER_INVENTORY.md')) {
+        if (list.length > 0 && !list.some((x) => x.path === 'docs/HNC_UNIFIED_WHITE_PAPER.md')) {
           setSelectedDoc(list[0].path);
         }
       })
@@ -88,16 +89,24 @@ export function OperationsDocsView() {
     await loadTasks();
   }
 
+  const docCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of docs) set.add(d.category);
+    return ['ALL', ...Array.from(set)];
+  }, [docs]);
+
   const filteredDocs = useMemo(() => {
     const q = docQuery.trim().toLowerCase();
-    if (!q) return docs;
-    return docs.filter(
-      (d) =>
+    return docs.filter((d) => {
+      if (docCategory !== 'ALL' && d.category !== docCategory) return false;
+      if (!q) return true;
+      return (
         d.name.toLowerCase().includes(q) ||
         d.path.toLowerCase().includes(q) ||
         d.category.toLowerCase().includes(q)
-    );
-  }, [docs, docQuery]);
+      );
+    });
+  }, [docs, docQuery, docCategory]);
 
   return (
     <div className="space-y-6">
@@ -183,9 +192,25 @@ export function OperationsDocsView() {
               type="text"
               value={docQuery}
               onChange={(e) => setDocQuery(e.target.value)}
-              placeholder="Search repository docs..."
+              placeholder="Search repository docs & white papers..."
               className="w-full rounded-md border border-[#22394c] bg-[#061119] py-2 pl-9 pr-3 text-xs text-[#edf4f7] placeholder-[#6f8a9c] focus:border-[#4fd1b5] focus:outline-none"
             />
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1">
+            {docCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setDocCategory(cat)}
+                className={`rounded border px-2 py-0.5 font-mono text-[10px] transition ${
+                  docCategory === cat
+                    ? 'border-[#4fd1b5] bg-[#12303c] text-[#4fd1b5]'
+                    : 'border-[#1a2f40] bg-[#061119] text-[#8ea6b5] hover:text-[#edf4f7]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
           <ul className="mt-3 max-h-[420px] divide-y divide-[#132433] overflow-y-auto pr-1">
             {filteredDocs.map((doc) => (

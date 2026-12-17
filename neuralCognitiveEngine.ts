@@ -79,6 +79,7 @@ export interface NeuralCognitiveStepInput {
   totalEquityUsd: number;
   pnlTotalUsd: number;
   positionsCount: number;
+  liveOrdersArmed?: boolean;
   nowIso?: string;
 }
 
@@ -1622,7 +1623,9 @@ export class AureonNeuralCognitiveEngine {
     ): DeepIntelligenceLayerState => {
       const organLive = isOrganRunning(organDep);
       const effectiveActs = acts.map((v) => (inp.organismActive && organLive ? v : 0));
-      const activeCount = effectiveActs.filter((v) => Math.abs(v) > 0.08).length;
+      const fireThreshold =
+        activationFn === 'GRAPH_SOFTMAX' ? 0.35 / Math.max(1, acts.length) : 0.08;
+      const activeCount = effectiveActs.filter((v) => Math.abs(v) > fireThreshold).length;
       const meanAct =
         effectiveActs.reduce((a, v) => a + Math.abs(v), 0) / Math.max(1, effectiveActs.length);
       const maxAct = Math.max(0, ...effectiveActs.map((v) => Math.abs(v)));
@@ -1649,7 +1652,10 @@ export class AureonNeuralCognitiveEngine {
         weightNorm: wMat ? matNorm(wMat) : 1.0,
         status: !inp.organismActive
           ? 'HALTED'
-          : organLive && activeCount >= Math.ceil(acts.length * 0.5)
+          : organLive &&
+              Number.isFinite(meanAct) &&
+              maxAct > fireThreshold &&
+              activeCount >= Math.max(1, Math.floor(acts.length * 0.35))
             ? 'FIRING_VERIFIED'
             : 'ATTENUATED',
         layerSummary,
@@ -2449,16 +2455,17 @@ export class AureonNeuralCognitiveEngine {
       mkStage(
         9,
         'S9_EXECUTION_MEMORY_LOOP',
-        'Paper-Safe Orca Gate & Elephant Memory Backpropagation',
+        'Governed Orca Gate & Elephant Memory Backpropagation',
         'queen_orca_bridge.py · aureon_elephant_learning.py',
         'organ/power_station_governor',
         this.backpropUpdatesCompleted + this.dreamCyclesCompleted,
         Math.max(0.5, loopLat * 0.4),
         clamp(inp.grandUnified.powerStation.efficiencyPct / 100, 0, 1),
         `4-Relay Power Station ($${inp.grandUnified.powerStation.totalSystemEnergyUsd.toLocaleString()}) + Matured +20s Outcomes`,
-        `${this.backpropUpdatesCompleted} neural updates · ${this.dreamCyclesCompleted} Dream Cycles · 2 live kill-chains held PAPER_ONLY`,
-        'Live exchange kill-chains held PAPER_ONLY & outcome backprop loop active',
-        inp.components.filter((c) => c.status === 'blocked').length >= 2 &&
+        `${this.backpropUpdatesCompleted} neural updates · ${this.dreamCyclesCompleted} Dream Cycles · ${inp.components.filter((c) => c.status === 'blocked').length >= 2 ? '2 live kill-chains held PAPER_ONLY' : inp.liveOrdersArmed ? '2 live kill-chains governed LIVE_ARMED' : 'kill-chain gate syncing'}`,
+        'Live exchange kill-chains governed (PAPER_ONLY or env LIVE_ARMED) & outcome backprop loop active',
+        (inp.components.filter((c) => c.status === 'blocked').length >= 2 ||
+          Boolean(inp.liveOrdersArmed)) &&
           this.backpropUpdatesCompleted >= 1,
         true
       ),

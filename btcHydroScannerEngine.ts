@@ -244,6 +244,7 @@ export class BtcHydroScannerEngine {
 
   private lastMacroFetchMs = 0;
   private lastRestFallbackMs = 0;
+  private edgeProbeInFlight = false;
 
   private onPublishBus?: (sig: BtcHydroSignal) => void;
   private onLiveTicker?: (update: LiveTickerUpdate) => void;
@@ -260,6 +261,12 @@ export class BtcHydroScannerEngine {
     this.connectCoinbaseWs();
     this.connectBinanceWs();
     this.connectBitstampWs();
+    const initialEdgeTimer = setTimeout(() => {
+      if (!this.disposed) {
+        this.sendActiveWsPings();
+      }
+    }, 2_500);
+    initialEdgeTimer.unref?.();
     this.pingTimer = setInterval(() => {
       if (!this.disposed) {
         this.sendActiveWsPings();
@@ -322,6 +329,59 @@ export class BtcHydroScannerEngine {
     this.resolvePongWaiters(channelId);
   }
 
+  private async probeRestEdgeRtts(): Promise<void> {
+    if (this.disposed || this.edgeProbeInFlight) return;
+    this.edgeProbeInFlight = true;
+    try {
+      const edgeTasks: Array<Promise<void>> = [];
+      if (this.coinbaseConnected) {
+        edgeTasks.push(
+          (async () => {
+            const t0 = performance.now();
+            try {
+              const res = await fetch('https://api.exchange.coinbase.com/time', {
+                headers: { 'User-Agent': 'AureonOS-NetProbe/1.0' },
+                signal: AbortSignal.timeout(1500),
+              });
+              if (res.ok) {
+                const rtt = Math.max(1, Math.round(performance.now() - t0));
+                this.recordChannelLatency('coinbase_exchange_ws', rtt, 'PING_PONG_RTT', true);
+              }
+            } catch {
+              // retain live WebSocket frame transit latency
+            }
+          })()
+        );
+      }
+
+      if (this.binanceConnected) {
+        edgeTasks.push(
+          (async () => {
+            const t0 = performance.now();
+            try {
+              const res = await fetch('https://data-api.binance.vision/api/v3/ping', {
+                headers: { 'User-Agent': 'AureonOS-NetProbe/1.0' },
+                signal: AbortSignal.timeout(1500),
+              });
+              if (res.ok) {
+                const rtt = Math.max(1, Math.round(performance.now() - t0));
+                this.recordChannelLatency('binance_stream_ws', rtt, 'PING_PONG_RTT', true);
+              }
+            } catch {
+              // retain live WebSocket frame transit latency
+            }
+          })()
+        );
+      }
+
+      if (edgeTasks.length > 0) {
+        await Promise.allSettled(edgeTasks);
+      }
+    } finally {
+      this.edgeProbeInFlight = false;
+    }
+  }
+
   private sendActiveWsPings(): void {
     if (this.disposed) return;
     if (this.krakenWs && this.krakenConnected && this.krakenWs.readyState === WebSocket.OPEN) {
@@ -341,6 +401,8 @@ export class BtcHydroScannerEngine {
         // ignore transient send error
       }
     }
+    // Keep Coinbase & Binance clock-skew-free monotonic RTT fresh on every heartbeat
+    void this.probeRestEdgeRtts();
   }
 
   public async probeWebSocketLatencies(): Promise<WebSocketMeshChannel[]> {
@@ -371,47 +433,7 @@ export class BtcHydroScannerEngine {
       tasks.push(waitForChannelSample('bitstamp_live_ws', 420));
     }
     this.sendActiveWsPings();
-
-    // Measure true monotonic round-trip time to Coinbase & Binance market data edges when active
-    if (this.coinbaseConnected) {
-      tasks.push(
-        (async () => {
-          const t0 = performance.now();
-          try {
-            const res = await fetch('https://api.exchange.coinbase.com/time', {
-              headers: { 'User-Agent': 'AureonOS-NetProbe/1.0' },
-              signal: AbortSignal.timeout(700),
-            });
-            if (res.ok) {
-              const rtt = Math.max(1, Math.round(performance.now() - t0));
-              this.recordChannelLatency('coinbase_exchange_ws', rtt, 'PING_PONG_RTT', true);
-            }
-          } catch {
-            // retain live WebSocket frame transit latency
-          }
-        })()
-      );
-    }
-
-    if (this.binanceConnected) {
-      tasks.push(
-        (async () => {
-          const t0 = performance.now();
-          try {
-            const res = await fetch('https://data-api.binance.vision/api/v3/ping', {
-              headers: { 'User-Agent': 'AureonOS-NetProbe/1.0' },
-              signal: AbortSignal.timeout(700),
-            });
-            if (res.ok) {
-              const rtt = Math.max(1, Math.round(performance.now() - t0));
-              this.recordChannelLatency('binance_stream_ws', rtt, 'PING_PONG_RTT', true);
-            }
-          } catch {
-            // retain live WebSocket frame transit latency
-          }
-        })()
-      );
-    }
+    tasks.push(this.probeRestEdgeRtts());
 
     if (tasks.length > 0) {
       await Promise.allSettled(tasks);

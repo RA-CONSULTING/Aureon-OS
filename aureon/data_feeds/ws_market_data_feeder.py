@@ -573,7 +573,7 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     encoded = json.dumps(payload, ensure_ascii=False)
     last_error: Optional[BaseException] = None
-    for attempt in range(24):
+    for attempt in range(8):
         tmp = path.with_name(f"{path.name}.{os.getpid()}.{int(time.time() * 1000)}.{attempt}.tmp")
         try:
             tmp.write_text(encoded, encoding="utf-8")
@@ -587,7 +587,16 @@ def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
                 pass
             if getattr(exc, "winerror", None) != 5 and not isinstance(exc, PermissionError):
                 raise
-            time.sleep(min(0.35, 0.025 * (attempt + 1)))
+            time.sleep(min(0.15, 0.02 * (attempt + 1)))
+    # Windows concurrent readers can block atomic replace (WinError 5) while still permitting shared write.
+    if sys.platform == "win32":
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(encoded)
+                handle.flush()
+            return
+        except OSError as fallback_exc:
+            last_error = fallback_exc
     if last_error is not None:
         raise last_error
 

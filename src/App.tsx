@@ -55,6 +55,7 @@ const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof Activity; badge
 export default function App() {
   const [view, setView] = useState<ViewId>('radar');
   const [snapshot, setSnapshot] = useState<OrganismSnapshot | null>(null);
+  const [sseConnected, setSseConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const {
@@ -84,7 +85,11 @@ export default function App() {
   useEffect(() => {
     void fetchState();
     const es = new EventSource('/api/organism/stream');
+    es.onopen = () => {
+      setSseConnected(true);
+    };
     es.onmessage = (event) => {
+      setSseConnected(true);
       try {
         const parsed: OrganismSnapshot = JSON.parse(event.data);
         setSnapshot(parsed);
@@ -93,10 +98,12 @@ export default function App() {
       }
     };
     es.onerror = () => {
+      setSseConnected(false);
       // EventSource automatically reconnects
     };
     return () => {
       es.close();
+      setSseConnected(false);
     };
   }, [fetchState]);
 
@@ -222,8 +229,15 @@ export default function App() {
   const currentNav = NAV_ITEMS.find((n) => n.id === view) ?? NAV_ITEMS[0];
   const audSum = fullCoverage?.global_data_feed_audit?.summary;
   const encSum = fullCoverage?.data_packet_encyclopedia?.summary;
+  const fwSum = fullCoverage?.fluid_wave_cycle_forensics?.summary;
+  const epSum = fullCoverage?.global_energy_prediction_engine?.summary;
   const emoLayers = fullCoverage?.emotional_ingestion_summary?.data_ingestion_awareness ?? [];
   const emoFreshCount = emoLayers.filter((l) => l.fresh).length;
+  const wsConnectedCount = snapshot?.grandUnified.wsMesh.connectedStreams ?? 0;
+  const wsTotalCount = snapshot?.grandUnified.wsMesh.totalStreams ?? 4;
+  const wsMeanLatency = snapshot?.networkIntegrity.meanWsLatencyMs ?? null;
+  const layersOperationalCount =
+    snapshot?.metacognition.layerMatrix.filter((l) => l.status === 'OPERATIONAL_100').length ?? 0;
 
   return (
     <div className="flex min-h-screen bg-[#061119] text-[#edf4f7]">
@@ -340,9 +354,31 @@ export default function App() {
             </span>
           </div>
           <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>WS &amp; SSE</span>
+            <span className={wsConnectedCount === wsTotalCount && sseConnected ? 'text-[#4fd1b5]' : 'text-amber-400'}>
+              {snapshot
+                ? `${wsConnectedCount}/${wsTotalCount} WS${wsMeanLatency != null ? ` (${wsMeanLatency}ms)` : ''} · ${sseConnected ? 'SSE' : 'POLL'}`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Fluid-Wave</span>
+            <span className="text-[#4fd1b5]">
+              {fwSum ? `Re ${fwSum.crypto_reynolds?.toFixed(0) ?? '—'} · ${fwSum.cymatic_pattern ?? '—'}` : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
+            <span>Energy Brier</span>
+            <span className="text-[#e5be67]">
+              {epSum?.recalibrated_brier_score != null
+                ? `${epSum.recalibrated_brier_score.toFixed(4)} (${(epSum.cumulative_reward_score ?? 0) >= 0 ? '+' : ''}${(epSum.cumulative_reward_score ?? 0).toFixed(0)})`
+                : '—'}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-mono tabular-nums">
             <span>Integrity</span>
             <span className={snapshot?.metacognition.overallIntegrityPct === 100 ? 'text-[#4fd1b5]' : 'text-amber-400'}>
-              {snapshot ? `${snapshot.metacognition.overallIntegrityPct}% (12/12)` : '—'}
+              {snapshot ? `${snapshot.metacognition.overallIntegrityPct}% (${layersOperationalCount}/12)` : '—'}
             </span>
           </div>
           <button
@@ -390,6 +426,28 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            {snapshot && (
+              <button
+                type="button"
+                onClick={() => setView('hub')}
+                title="Inspect live WebSocket RTT & SSE transport health in System Hub"
+                className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition lg:inline-flex ${
+                  wsConnectedCount === wsTotalCount && sseConnected
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-[#4fd1b5] hover:border-[#4fd1b5]'
+                    : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:border-amber-300'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    wsConnectedCount === wsTotalCount && sseConnected
+                      ? 'animate-pulse bg-[#4fd1b5]'
+                      : 'bg-amber-400'
+                  }`}
+                />
+                WS {wsConnectedCount}/{wsTotalCount}
+                {wsMeanLatency != null ? ` (${wsMeanLatency}ms)` : ''} · SSE {sseConnected ? 'LIVE' : 'SYNC'}
+              </button>
+            )}
             {audSum && (
               <button
                 type="button"
@@ -464,6 +522,8 @@ export default function App() {
               <TabLiveDiagnosticsPanel
                 variant={view}
                 coverage={fullCoverage}
+                snapshot={snapshot}
+                sseConnected={sseConnected}
                 onOpenEncyclopedia={() => setView('encyclopedia')}
               />
               {view === 'radar' && (
@@ -475,6 +535,7 @@ export default function App() {
               {view === 'thermo' && (
                 <ThermoFluidObservatoryView
                   snapshot={snapshot}
+                  coverage={fullCoverage}
                   onRefreshThermoFluid={handleRefreshThermoFluid}
                 />
               )}
@@ -537,6 +598,8 @@ export default function App() {
               {view === 'hub' && (
                 <SystemHubView
                   snapshot={snapshot}
+                  coverage={fullCoverage}
+                  sseConnected={sseConnected}
                   onToggleComponent={handleToggleComponent}
                   onRunMetacognitiveAudit={handleRunMetacognitiveAudit}
                   onSnapshotUpdate={setSnapshot}

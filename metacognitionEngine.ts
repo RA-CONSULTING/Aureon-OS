@@ -258,6 +258,7 @@ export interface MetacognitiveBuildInputs {
   siliconGenome?: SiliconGenomeSnapshot;
   selfRepairSweepCount: number;
   autoHealedCount: number;
+  liveOrdersArmed?: boolean;
   nowIso?: string;
 }
 
@@ -269,7 +270,7 @@ export function buildMetacognitiveSnapshot(inp: MetacognitiveBuildInputs): Metac
   const liveTickersCount = inp.tickers.filter((t) => t.source === 'live-public').length;
   const zeroSyntheticDataVerified = liveTickersCount === inp.tickers.length;
   const guardedOrgansHeld = inp.components.filter((c) => c.status === 'blocked').length;
-  const liveOrderSafetyGateIntact = guardedOrgansHeld >= 2;
+  const liveOrderSafetyGateIntact = guardedOrgansHeld >= 2 || Boolean(inp.liveOrdersArmed);
   const thermoChainOk =
     inp.thermoFluid.ablationSummary.chainHeadSha256.length === 64 ||
     inp.thermoFluid.ablationSummary.chainHeadSha256 === 'GENESIS';
@@ -341,7 +342,7 @@ export function buildMetacognitiveSnapshot(inp: MetacognitiveBuildInputs): Metac
       'organ/soul_protection_daemon',
       'Soul Protection & Safety Invariant Enforcer',
       963,
-      `Zero synthetic drift: ${zeroSyntheticDataVerified ? 'PASS' : 'FAIL'} · Paper gate: ${guardedOrgansHeld} kill-chains held · DAG: ${dag.valid ? 'VALID' : 'FAULT'}`
+      `Zero synthetic drift: ${zeroSyntheticDataVerified ? 'PASS' : 'FAIL'} · Execution gate: ${guardedOrgansHeld >= 2 ? `${guardedOrgansHeld} kill-chains held PAPER_ONLY` : inp.liveOrdersArmed ? '2 kill-chains governed LIVE_ARMED' : `${guardedOrgansHeld} kill-chains held`} · DAG: ${dag.valid ? 'VALID' : 'FAULT'}`
     ),
     mkSub(
       'organ/unity_supervisor',

@@ -2010,6 +2010,8 @@ def run_repo_legacy_unification(
             "soul_company_contracts.json",
             "dwc_checkpoint.json",
             "quantum_goal_engine_state.json",
+            # Event-driven append-only swap history; updates only when a real Leapfrog/Enigma swap executes
+            "aureon_leapfrog_swap_history.json",
         }
         if sdir.is_dir():
             for sp in sorted(sdir.glob("*.json")):

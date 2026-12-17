@@ -148,7 +148,7 @@ let taskCounter = 3;
 const tasks: TaskItem[] = [
   {
     id: 'task-001',
-    title: 'Synchronize 80-component Master Launcher dependency DAG & 48-adapter Mycelium mesh across 12 layers',
+    title: 'Synchronize 86-component Master Launcher dependency DAG & 48-adapter Mycelium mesh across 12 layers',
     owner: 'Unity Supervisor',
     status: 'ready',
     created_at: new Date(Date.now() - 240000).toISOString(),
@@ -219,17 +219,14 @@ function summarizeTasks(): TaskSummary {
   };
 }
 
-async function listRepoDocs(): Promise<RepoDocMeta[]> {
-  const docs: RepoDocMeta[] = [];
-  const rootEntries = await fs.readdir(ROOT_DIR, { withFileTypes: true });
-  for (const entry of rootEntries) {
-    if (entry.isFile() && entry.name.endsWith('.md')) {
-      const stat = await fs.stat(path.join(ROOT_DIR, entry.name));
-      docs.push({ path: entry.name, name: entry.name, category: 'Root', sizeBytes: stat.size });
-    }
-  }
+const REPO_DOCS_CACHE_TTL_MS = 300_000;
+let repoDocsCache: { fetchedAt: number; docs: RepoDocMeta[] } | null = null;
+let repoDocsInFlight: Promise<RepoDocMeta[]> | null = null;
 
-  const subDirs = [
+async function scanRepoDocsFresh(): Promise<RepoDocMeta[]> {
+  const dirsToScan = [
+    { rel: '', category: 'Root' },
+    { rel: 'docs', category: 'White Papers' },
     { rel: 'docs/architecture', category: 'Architecture' },
     { rel: 'aureon-trading/docs', category: 'Docs' },
     { rel: 'aureon-trading/docs/architecture', category: 'Architecture' },
@@ -238,26 +235,41 @@ async function listRepoDocs(): Promise<RepoDocMeta[]> {
     { rel: 'aureon-trading/docs/research', category: 'Research' },
   ];
 
-  for (const dir of subDirs) {
-    try {
-      const entries = await fs.readdir(path.join(ROOT_DIR, dir.rel), { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isFile() && entry.name.endsWith('.md')) {
-          const stat = await fs.stat(path.join(ROOT_DIR, dir.rel, entry.name));
-          docs.push({
-            path: `${dir.rel}/${entry.name}`,
-            name: entry.name,
-            category: dir.category,
-            sizeBytes: stat.size,
-          });
-        }
+  const perDirResults = await Promise.all(
+    dirsToScan.map(async (dir) => {
+      const targetDir = dir.rel ? path.join(ROOT_DIR, dir.rel) : ROOT_DIR;
+      try {
+        const entries = await fs.readdir(targetDir, { withFileTypes: true });
+        const mdFiles = entries.filter((e) => e.isFile() && e.name.endsWith('.md'));
+        const items = await Promise.all(
+          mdFiles.map(async (entry) => {
+            try {
+              const stat = await fs.stat(path.join(targetDir, entry.name));
+              return {
+                path: dir.rel ? `${dir.rel}/${entry.name}` : entry.name,
+                name: entry.name,
+                category: dir.category,
+                sizeBytes: stat.size,
+              } satisfies RepoDocMeta;
+            } catch {
+              return null;
+            }
+          })
+        );
+        return items.filter((item): item is RepoDocMeta => item !== null);
+      } catch {
+        return [] as RepoDocMeta[];
       }
-    } catch {
-      // ignore missing subdir
-    }
-  }
+    })
+  );
+
+  const docs = perDirResults.flat();
 
   const priority = [
+    'docs/HNC_UNIFIED_WHITE_PAPER.md',
+    'docs/AURIS_HNC_FIELD_MECHANICS.md',
+    'docs/HNC_WAVE_SWARM.md',
+    'docs/HARMONIC_RAINBOW.md',
     'docs/architecture/SILICON_GENOMICS.md',
     'docs/architecture/SILICON_ELECTROPHYSIOLOGY.md',
     'LAUNCHER_INVENTORY.md',
@@ -274,6 +286,24 @@ async function listRepoDocs(): Promise<RepoDocMeta[]> {
     return a.path.localeCompare(b.path);
   });
   return docs;
+}
+
+async function listRepoDocs(): Promise<RepoDocMeta[]> {
+  const now = Date.now();
+  if (repoDocsCache && now - repoDocsCache.fetchedAt < REPO_DOCS_CACHE_TTL_MS) {
+    return repoDocsCache.docs;
+  }
+  if (!repoDocsInFlight) {
+    repoDocsInFlight = scanRepoDocsFresh()
+      .then((docs) => {
+        repoDocsCache = { fetchedAt: Date.now(), docs };
+        return docs;
+      })
+      .finally(() => {
+        repoDocsInFlight = null;
+      });
+  }
+  return repoDocsInFlight;
 }
 
 function isSafeExternalUrl(rawUrl: string): boolean {

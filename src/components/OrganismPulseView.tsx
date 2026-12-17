@@ -44,7 +44,12 @@ export function OrganismPulseView({
             <span className="text-base font-normal text-[#6f8a9c]"> / {summary.totalComponents}</span>
           </div>
           <div className="mt-1.5 text-xs text-[#4fd1b5]">
-            {snapshot.metacognition.overallIntegrityPct}% operational · {summary.blocked} safety-gated
+            {snapshot.metacognition.overallIntegrityPct}% operational ·{' '}
+            {summary.blocked > 0
+              ? `${summary.blocked} safety-gated`
+              : snapshot.tradingMode.startsWith('live/real-orders')
+                ? 'live execution governed'
+                : '0 halted'}
           </div>
         </div>
 
@@ -59,7 +64,9 @@ export function OrganismPulseView({
         </div>
 
         <div className="bg-[#0b1823] p-5">
-          <div className="text-xs text-[#8ea6b5]">Unified Paper Portfolio</div>
+          <div className="text-xs text-[#8ea6b5]">
+            {snapshot.tradingMode.startsWith('live/') ? 'Unified Organism Equity' : 'Unified Paper Portfolio'}
+          </div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             ${portfolio.totalEquityUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>

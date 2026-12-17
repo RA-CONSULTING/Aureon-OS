@@ -2363,6 +2363,8 @@ export class AureonOrganismEngine {
       lastProbeAt: this.lastNetworkProbeAt,
     });
 
+    const liveOrdersArmed = this.isLiveRealOrdersArmed();
+
     const neuralCognition = this.neuralCognitive.step({
       organismActive: this.organismActive,
       cycle: this.cycle,
@@ -2385,6 +2387,7 @@ export class AureonOrganismEngine {
       totalEquityUsd,
       pnlTotalUsd,
       positionsCount: this.positions.length,
+      liveOrdersArmed,
     });
 
     const siliconElectrophysiology = this.siliconEeg.getSnapshot();
@@ -2414,6 +2417,7 @@ export class AureonOrganismEngine {
       siliconGenome,
       selfRepairSweepCount: this.selfRepairSweepCount,
       autoHealedCount: this.autoHealedCount,
+      liveOrdersArmed,
     });
 
     return {

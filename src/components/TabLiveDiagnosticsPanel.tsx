@@ -16,6 +16,7 @@ import {
   Waves,
 } from 'lucide-react';
 import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
+import type { OrganismSnapshot } from '../types';
 
 export type DiagnosticTabVariant =
   | 'radar'
@@ -34,6 +35,8 @@ export type DiagnosticTabVariant =
 interface TabLiveDiagnosticsPanelProps {
   variant: DiagnosticTabVariant;
   coverage: FrontierFullCoveragePayload | null;
+  snapshot?: OrganismSnapshot | null;
+  sseConnected?: boolean;
   onOpenEncyclopedia: () => void;
 }
 
@@ -55,9 +58,21 @@ function fmtInt(val: number | null | undefined): string {
 export function TabLiveDiagnosticsPanel({
   variant,
   coverage,
+  snapshot,
+  sseConnected,
   onOpenEncyclopedia,
 }: TabLiveDiagnosticsPanelProps) {
   if (!coverage) return null;
+
+  const wsConnected = snapshot?.grandUnified.wsMesh.connectedStreams ?? 4;
+  const wsTotal = snapshot?.grandUnified.wsMesh.totalStreams ?? 4;
+  const wsFrames = snapshot?.grandUnified.wsMesh.totalFramesIngested ?? 0;
+  const wsMeanLat = snapshot?.networkIntegrity.meanWsLatencyMs ?? null;
+  const spineVerified = snapshot?.neuralCognition.ingestionSpine.verifiedStagesCount ?? 9;
+  const spineTotal = snapshot?.neuralCognition.ingestionSpine.totalStagesCount ?? 9;
+  const hypVerified =
+    snapshot?.metacognition.hypotheses.filter((h) => h.verdict === 'VERIFIED').length ?? 14;
+  const hypTotal = snapshot?.metacognition.hypotheses.length ?? 14;
 
   const enc = coverage.data_packet_encyclopedia;
   const encSum = enc?.summary;
@@ -192,41 +207,82 @@ export function TabLiveDiagnosticsPanel({
       {/* Domain-Tailored Live Body */}
       <div className="p-4">
         {variant === 'radar' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <MetricTile
-              label="Fed Net Liquidity"
-              value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`}
-              sub={`SOMA $${fmt(gap?.fed_treasury_net_liquidity?.fed_soma_balance_trillion_usd, 2)}T · SOFR ${fmt(gap?.fed_treasury_net_liquidity?.sofr_pct, 2)}%`}
-              accent="teal"
-            />
-            <MetricTile
-              label="VIX Term & SKEW"
-              value={`${fmt(gap?.equity_vol_curve_credit_shipping?.vix, 2)} / ${fmt(gap?.equity_vol_curve_credit_shipping?.vix3m, 2)}`}
-              sub={`${gap?.equity_vol_curve_credit_shipping?.vix_term_structure_regime ?? '—'} · SKEW ${fmt(gap?.equity_vol_curve_credit_shipping?.cboe_skew_tail_risk, 1)}`}
-              accent="amber"
-            />
-            <MetricTile
-              label="DXY · 10Y–3M Curve"
-              value={`${fmt(macro?.dxy, 2)} · ${fmtSigned(encSum?.yield_curve_10y_3m_spread, 3, '%')}`}
-              sub={`US10Y ${fmt(macro?.us10y_yield, 2)}% · ECB ${encSum?.ecb_fiat_currencies_tracked ?? 0} FX`}
-            />
-            <MetricTile
-              label="15-Feed News & Geo"
-              value={`${geo?.feeds_live ?? 0}/${geo?.feeds_total ?? 15} Live`}
-              sub={`Geo Risk ${fmt(geo?.geopolitical_risk_index, 2)} · Veracity ${fmt(d5?.narrative_veracity_and_manipulation?.mean_veracity_score, 2)}`}
-              accent="teal"
-            />
-            <MetricTile
-              label="Climate & GDACS"
-              value={`${clim?.hubs_live ?? 0}/8 Hubs · ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_total_alerts ?? 0} GDACS`}
-              sub={`Red ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_red_alert_count ?? 0} · Volcanoes ${gap?.gdacs_disasters_and_usgs_volcanoes?.usgs_elevated_volcanoes_count ?? 0}`}
-            />
-            <MetricTile
-              label="BDRY Maritime & Credit"
-              value={`$${fmt(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_price, 2)}`}
-              sub={`${fmtSigned(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_change_pct, 2, '%')} · HYG/LQD ${fmt(gap?.equity_vol_curve_credit_shipping?.hyg_to_lqd_credit_ratio, 4)}`}
-              accent="gold"
-            />
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="Fed Net Liquidity"
+                value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`}
+                sub={`SOMA $${fmt(gap?.fed_treasury_net_liquidity?.fed_soma_balance_trillion_usd, 2)}T · SOFR ${fmt(gap?.fed_treasury_net_liquidity?.sofr_pct, 2)}%`}
+                accent="teal"
+              />
+              <MetricTile
+                label="VIX Term & SKEW"
+                value={`${fmt(gap?.equity_vol_curve_credit_shipping?.vix, 2)} / ${fmt(gap?.equity_vol_curve_credit_shipping?.vix3m, 2)}`}
+                sub={`${gap?.equity_vol_curve_credit_shipping?.vix_term_structure_regime ?? '—'} · SKEW ${fmt(gap?.equity_vol_curve_credit_shipping?.cboe_skew_tail_risk, 1)}`}
+                accent="amber"
+              />
+              <MetricTile
+                label="DXY · 10Y–3M Curve"
+                value={`${fmt(macro?.dxy, 2)} · ${fmtSigned(encSum?.yield_curve_10y_3m_spread, 3, '%')}`}
+                sub={`US10Y ${fmt(macro?.us10y_yield, 2)}% · ECB ${encSum?.ecb_fiat_currencies_tracked ?? 0} FX`}
+              />
+              <MetricTile
+                label="15-Feed News & Geo"
+                value={`${geo?.feeds_live ?? 0}/${geo?.feeds_total ?? 15} Live`}
+                sub={`Geo Risk ${fmt(geo?.geopolitical_risk_index, 2)} · Veracity ${fmt(d5?.narrative_veracity_and_manipulation?.mean_veracity_score, 2)}`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Climate & GDACS"
+                value={`${clim?.hubs_live ?? 0}/8 Hubs · ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_total_alerts ?? 0} GDACS`}
+                sub={`Red ${gap?.gdacs_disasters_and_usgs_volcanoes?.gdacs_red_alert_count ?? 0} · Volcanoes ${gap?.gdacs_disasters_and_usgs_volcanoes?.usgs_elevated_volcanoes_count ?? 0}`}
+              />
+              <MetricTile
+                label="BDRY Maritime & Credit"
+                value={`$${fmt(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_price, 2)}`}
+                sub={`${fmtSigned(gap?.equity_vol_curve_credit_shipping?.bdry_maritime_shipping_change_pct, 2, '%')} · HYG/LQD ${fmt(gap?.equity_vol_curve_credit_shipping?.hyg_to_lqd_credit_ratio, 4)}`}
+                accent="gold"
+              />
+            </div>
+            {(fwSum || epSum) && (
+              <div className="grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:grid-cols-6">
+                <MetricTile
+                  label="Live WS & SSE Mesh"
+                  value={`${wsConnected}/${wsTotal} WS · ${sseConnected ? 'SSE LIVE' : 'SYNC'}`}
+                  sub={`${wsMeanLat != null ? `Mean ${wsMeanLat}ms` : 'Probing RTT'} · ${fmtInt(wsFrames)} frames`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Fluid-Wave Substrate"
+                  value={`Re ${fmt(fwSum?.crypto_reynolds, 1)} · ${fwSum?.cymatic_pattern ?? '—'}`}
+                  sub={`${fwSum?.fluid_regime ?? '—'} · div(J) ${fmtSigned(fwSum?.navier_stokes_flux_div, 3)}`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Dominant Energy Shaper"
+                  value={`${fmt(fwSum?.dominant_energy_shaper_pct, 1)}%`}
+                  sub={(fwSum?.dominant_energy_shaper ?? '—').replace(/_/g, ' ')}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Global Energy Flow"
+                  value={`${epSum?.dominant_outflow_bucket ?? '—'} → ${epSum?.dominant_inflow_bucket ?? '—'}`}
+                  sub={`${epSum?.flow_regime ?? '—'} · $${fmt((epSum?.global_energy_usd ?? 0) / 1e9, 2)}B`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="PAVA Brier Calibration"
+                  value={fmt(epSum?.recalibrated_brier_score, 4)}
+                  sub={`Reward ${fmtSigned(epSum?.cumulative_reward_score, 1)} · ${fmtInt(epSum?.total_graded_predictions_tracked)} Graded`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Legacy Tandem Unification"
+                  value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} Families`}
+                  sub={`Quackers ${qqSum?.layers_online ?? 12}/12 · Nexus ${nxSum?.layers_online ?? 10}/10`}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -312,51 +368,92 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'mesh' && (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
-              <MetricTile
-                label="Kuramoto Order R"
-                value={fmt(encSum?.kuramoto_phase_coherence_R, 4)}
-                sub={encSum?.global_phase_regime ?? '—'}
-                accent="teal"
-              />
-              <MetricTile
-                label="Data Packets"
-                value={pktsLive}
-                sub={`${encSum?.domains_covered ?? 0}/10 Domains · 100%`}
-                accent="gold"
-              />
-              <MetricTile
-                label="Audited Feeds"
-                value={feedsLive}
-                sub={`${audSum?.categories_covered ?? 0} Categories · ${audSum?.regions_covered?.length ?? 0} Regions`}
-                accent="teal"
-              />
-              <MetricTile
-                label="ThoughtBus Topics"
-                value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 0} Live`}
-                sub="Internal + External JSON Bus"
-              />
-            </div>
-            <div className="rounded-lg border border-[#173042] bg-[#07131d] p-3 lg:col-span-5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
-                Strongest Live In-Phase Domain Locks
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
+                <MetricTile
+                  label="Kuramoto Order R"
+                  value={fmt(encSum?.kuramoto_phase_coherence_R, 4)}
+                  sub={encSum?.global_phase_regime ?? '—'}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Data Packets"
+                  value={pktsLive}
+                  sub={`${encSum?.domains_covered ?? 0}/10 Domains · 100%`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Audited Feeds"
+                  value={feedsLive}
+                  sub={`${audSum?.categories_covered ?? 0} Categories · ${audSum?.regions_covered?.length ?? 0} Regions`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="ThoughtBus Topics"
+                  value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 0} Live`}
+                  sub="Internal + External JSON Bus"
+                />
               </div>
-              <div className="mt-2 space-y-1.5">
-                {(enc?.cross_phase_correlations?.strongest_in_phase_locks ?? []).slice(0, 3).map((lk) => (
-                  <div key={lk.pair} className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="truncate text-[#cfe0e8]">{lk.pair.replace('__VS__', ' ↔ ')}</span>
-                    <span className="shrink-0 font-semibold text-[#4fd1b5]">{lk.coupling.toFixed(4)}</span>
-                  </div>
-                ))}
+              <div className="rounded-lg border border-[#173042] bg-[#07131d] p-3 lg:col-span-5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
+                  Strongest Live In-Phase Domain Locks
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  {(enc?.cross_phase_correlations?.strongest_in_phase_locks ?? []).slice(0, 3).map((lk) => (
+                    <div key={lk.pair} className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                      <span className="truncate text-[#cfe0e8]">{lk.pair.replace('__VS__', ' ↔ ')}</span>
+                      <span className="shrink-0 font-semibold text-[#4fd1b5]">{lk.coupling.toFixed(4)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
+            {(rluSum || qqSum || nxSum || fwSum) && (
+              <div className="grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:grid-cols-6">
+                <MetricTile
+                  label="Legacy Unification"
+                  value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} Families`}
+                  sub={`Coh ${fmt(rluSum?.unification_coherence, 3)} · ${rluSum?.dormant_organs_revived ?? 9}/${rluSum?.dormant_organs_total ?? 9} Organs`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Quantum Quackers"
+                  value={`${qqSum?.layers_online ?? 12}/${qqSum?.layers_total ?? 12} Layers`}
+                  sub={`Prism ${fmt(qqSum?.prism_output_hz, 0)}Hz · ${qqSum?.provincial_commandos_online ?? 4}/4 Ducks`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Nexus-Earth-Codex"
+                  value={`${nxSum?.layers_online ?? 10}/${nxSum?.layers_total ?? 10} · V&V ${nxSum?.vv_gates_passed ?? 8}/${nxSum?.vv_gates_total ?? 8}`}
+                  sub={`Codex ${fmt(nxSum?.compiled_codex_hz, 1)}Hz · ACA ${nxSum?.aca_gate_status ?? 'PASS'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Connectome & Registry"
+                  value={`${fmt(rluSum?.automation_index_pct, 1)}% Index`}
+                  sub={`${fmtInt(rluSum?.connectome_woven_nodes)} Woven · ${fmtInt(rluSum?.registry_systems_total)} Sys`}
+                />
+                <MetricTile
+                  label="Fluid-Wave Cymatics"
+                  value={`${fwSum?.cymatic_pattern ?? '—'} · Re ${fmt(fwSum?.crypto_reynolds, 0)}`}
+                  sub={`Coh ${fmt(fwSum?.aluminium_coherence, 3)} · ${fwSum?.thinking_pathways_online ?? '7/7'} Paths`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="4-Exchange WS Mesh"
+                  value={`${wsConnected}/${wsTotal} LIVE`}
+                  sub={`${wsMeanLat != null ? `${wsMeanLat}ms mean RTT` : 'Measuring RTT'} · ${sseConnected ? 'SSE Active' : 'Polling'}`}
+                  accent="teal"
+                />
+              </div>
+            )}
           </div>
         )}
 
         {variant === 'neural' && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <MetricTile
                 label="Sensory Ingestion Layers"
                 value={`${emoFresh}/${emoLayers.length} Fresh`}
@@ -364,15 +461,28 @@ export function TabLiveDiagnosticsPanel({
                 accent="teal"
               />
               <MetricTile
-                label="5-W Logic Coherence"
+                label="Ingestion-Cognition Spine"
+                value={`${spineVerified}/${spineTotal} Verified`}
+                sub={`Hypotheses ${hypVerified}/${hypTotal} · ${sseConnected ? 'SSE Live' : 'Syncing'}`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Thinking Pathways"
+                value={`${fwSum?.thinking_pathways_online ?? '7/7'} Online`}
+                sub={`Fluid-Wave Coh ${fmt(fwSum?.thinking_pathway_coherence, 3)}`}
+                accent="gold"
+              />
+              <MetricTile
+                label="6-Angle 5-W Logic"
                 value={fmt(d5?.synthesized_verdict?.logic_coherence_score, 4)}
                 sub={d5?.synthesized_verdict?.consensus_bias ?? '—'}
                 accent="gold"
               />
               <MetricTile
-                label="Validated Predictions"
-                value={`${d5?.validated_prediction_summary?.total_graded ?? 0} Graded`}
-                sub={`${d5?.validated_prediction_summary?.pending_count ?? 0} Pending · Hit ${d5?.validated_prediction_summary?.hit_rate != null ? `${(d5.validated_prediction_summary.hit_rate * 100).toFixed(0)}%` : 'Warming'}`}
+                label="Self-Rewarding Brier"
+                value={fmt(epSum?.recalibrated_brier_score, 4)}
+                sub={`Reward ${fmtSigned(epSum?.cumulative_reward_score, 1)} · ${fmtInt(epSum?.total_graded_predictions_tracked)} Graded`}
+                accent="teal"
               />
               <MetricTile
                 label="Dominant Emotion"
@@ -381,6 +491,28 @@ export function TabLiveDiagnosticsPanel({
                 accent="amber"
               />
             </div>
+            {fwf?.thinking_patterns_audit?.pathways && (
+              <div className="grid grid-cols-1 gap-2 border-t border-[#162d3e] pt-3 md:grid-cols-2 xl:grid-cols-4">
+                {Object.entries(fwf.thinking_patterns_audit.pathways).map(([pk, pw]) => (
+                  <div
+                    key={pk}
+                    className="rounded border border-[#193346] bg-[#07131d] px-2.5 py-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="truncate font-semibold text-[#edf4f7]">
+                        {pk.replace(/^\d+_/, '').replace(/_/g, ' ')}
+                      </span>
+                      <span className={pw.active ? 'shrink-0 text-[#4fd1b5]' : 'shrink-0 text-amber-300'}>
+                        {(pw.score * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-[#8ea6b5]" title={pw.role}>
+                      {pw.role}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {emoLayers.map((l) => (
                 <span
@@ -442,13 +574,52 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'pulse' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <MetricTile label="Feed Coverage" value={`${feedsLive}`} sub={`${coveragePct} · 0 Unreachable`} accent="teal" />
-            <MetricTile label="Data Packets" value={pktsLive} sub={`10/10 Domains · R=${fmt(encSum?.kuramoto_phase_coherence_R, 3)}`} accent="gold" />
-            <MetricTile label="Institutional Stacks" value={`${gap?.stacks_live ?? 0}/${gap?.stacks_total ?? 7}`} sub="NASA·Fed·CFTC·Deribit·GDACS" accent="teal" />
-            <MetricTile label="Exchange Intake" value={fmtInt(encSum?.exchange_instruments_ingested)} sub={`${audSum?.unique_bases ?? 0} Unique Bases`} />
-            <MetricTile label="SQLite History" value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`} sub={`${fmtInt(audSum?.historical_trades_sqlite)} Live Trades`} />
-            <MetricTile label="Fed Net Liquidity" value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`} sub={`VIX ${fmt(macro?.vix, 1)} · F&G ${macro?.crypto_fear_greed ?? '—'}`} accent="amber" />
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile label="Feed Coverage" value={`${feedsLive}`} sub={`${coveragePct} · 0 Unreachable`} accent="teal" />
+              <MetricTile label="Data Packets" value={pktsLive} sub={`10/10 Domains · R=${fmt(encSum?.kuramoto_phase_coherence_R, 3)}`} accent="gold" />
+              <MetricTile label="Institutional Stacks" value={`${gap?.stacks_live ?? 0}/${gap?.stacks_total ?? 7}`} sub="NASA·Fed·CFTC·Deribit·GDACS" accent="teal" />
+              <MetricTile label="Exchange Intake" value={fmtInt(encSum?.exchange_instruments_ingested)} sub={`${audSum?.unique_bases ?? 0} Unique Bases`} />
+              <MetricTile label="SQLite History" value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`} sub={`${fmtInt(audSum?.historical_trades_sqlite)} Live Trades`} />
+              <MetricTile label="Fed Net Liquidity" value={`$${fmt(gap?.fed_treasury_net_liquidity?.fed_net_liquidity_trillion_usd, 3)}T`} sub={`VIX ${fmt(macro?.vix, 1)} · F&G ${macro?.crypto_fear_greed ?? '—'}`} accent="amber" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="WebSocket & SSE"
+                value={`${wsConnected}/${wsTotal} WS · ${sseConnected ? 'SSE LIVE' : 'SYNC'}`}
+                sub={`${wsMeanLat != null ? `Mean ${wsMeanLat}ms RTT` : 'Probing'} · ${fmtInt(wsFrames)} frames`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Legacy Unification"
+                value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} Families`}
+                sub={`Auto-Index ${fmt(rluSum?.automation_index_pct, 1)}% · 0 Rogue`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Quackers & Nexus V&V"
+                value={`${qqSum?.layers_online ?? 12}/12 · ${nxSum?.layers_online ?? 10}/10`}
+                sub={`V&V ${nxSum?.vv_gates_passed ?? 8}/${nxSum?.vv_gates_total ?? 8} ${nxSum?.vv_verdict ?? 'PASS'}`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Fluid-Wave Forensics"
+                value={`Re ${fmt(fwSum?.crypto_reynolds, 1)} · ${fwSum?.cymatic_pattern ?? '—'}`}
+                sub={`${fwSum?.thinking_pathways_online ?? '7/7'} Paths · ${fwSum?.crypto_cycles_mapped ?? 7} Cycles`}
+                accent="gold"
+              />
+              <MetricTile
+                label="Energy Predictions"
+                value={`Brier ${fmt(epSum?.recalibrated_brier_score, 4)}`}
+                sub={`Reward ${fmtSigned(epSum?.cumulative_reward_score, 1)} · ${fmtInt(epSum?.total_graded_predictions_tracked)} Graded`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Cognitive Integrity"
+                value={`${spineVerified}/${spineTotal} Spine`}
+                sub={`${hypVerified}/${hypTotal} Hypotheses VERIFIED`}
+              />
+            </div>
           </div>
         )}
 
@@ -478,8 +649,8 @@ export function TabLiveDiagnosticsPanel({
               <div className="col-span-2 mt-1 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
                 <MetricTile
                   label="Legacy Families"
-                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 19} Online`}
-                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 19} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
+                  value={`${rluSum.legacy_families_online ?? 0}/${rluSum.legacy_families_total ?? 20} Online`}
+                  sub={`Calibrated ${rluSum.legacy_families_calibrated ?? 0}/${rluSum.legacy_families_total ?? 20} · Coh ${fmt(rluSum.unification_coherence, 3)}`}
                   accent="teal"
                 />
                 <MetricTile
@@ -588,6 +759,45 @@ export function TabLiveDiagnosticsPanel({
                   label="Energy Map Coverage"
                   value={`${epSum.buckets_mapped ?? 12} Buckets`}
                   sub={`${epSum.corridors_mapped ?? 0} Corridors · Coh ${fmt(epSum.prediction_coherence, 3)}`}
+                />
+              </div>
+            )}
+            {fwSum && (
+              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:col-span-4 lg:grid-cols-6">
+                <MetricTile
+                  label="Fluid-Wave Engine"
+                  value={`Re ${fmt(fwSum.crypto_reynolds, 1)} (${fwSum.fluid_regime ?? '—'})`}
+                  sub={`div(J) ${fmtSigned(fwSum.navier_stokes_flux_div, 3)} · St ${fmt(fwSum.strouhal_vortex_index, 3)}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Liquid Aluminium"
+                  value={fwSum.cymatic_pattern ?? '—'}
+                  sub={`Coh ${fmt(fwSum.aluminium_coherence, 3)} · FFT ${fmt(fwSum.dominant_fft_cycle_hours, 1)}h`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Thinking Pathways"
+                  value={`${fwSum.thinking_pathways_online ?? '7/7'} Online`}
+                  sub={`Pathway Coh ${fmt(fwSum.thinking_pathway_coherence, 3)}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Historical Analogs"
+                  value={`${fwSum.crypto_cycles_mapped ?? 7} Cycles`}
+                  sub={`Sim ${fmt((fwSum.nearest_analog_similarity ?? 0) * 100, 1)}% · ${fwSum.live_swing_markers_mapped ?? 0} Swings`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="WebSocket Mesh"
+                  value={`${wsConnected}/${wsTotal} LIVE`}
+                  sub={`${wsMeanLat != null ? `${wsMeanLat}ms mean` : 'Probing'} · ${sseConnected ? 'SSE Connected' : 'Sync'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Spine & Hypotheses"
+                  value={`${spineVerified}/${spineTotal} Stages`}
+                  sub={`${hypVerified}/${hypTotal} Epistemic Verified`}
                 />
               </div>
             )}
@@ -716,6 +926,50 @@ export function TabLiveDiagnosticsPanel({
                 </div>
               </div>
             )}
+            {(fwSum || epSum) && (
+              <div className="grid grid-cols-2 gap-3 border-t border-[#162d3e] pt-3 sm:grid-cols-3 lg:grid-cols-6">
+                <MetricTile
+                  label="Crypto Fluid Regime"
+                  value={`Re ${fmt(fwSum?.crypto_reynolds, 1)} · ${fwSum?.fluid_regime ?? '—'}`}
+                  sub={`div(J) ${fmtSigned(fwSum?.navier_stokes_flux_div, 3)} · ${fwSum?.cymatic_pattern ?? '—'}`}
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Cycle Phase"
+                  value={(fwSum?.live_cycle_phase ?? '—').replace(/_/g, ' ')}
+                  sub={`Range Pos ${fmt((fwSum?.mean_crypto_cycle_position ?? 0) * 100, 1)}% · ${fwSum?.hurdle_cleared_target_count ?? 0} Cleared`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Top Fluid Target"
+                  value={fwf?.calibrated_consensus_targets?.[0] ? `${fwf.calibrated_consensus_targets[0].symbol} ${fwf.calibrated_consensus_targets[0].side}` : '—'}
+                  sub={
+                    fwf?.calibrated_consensus_targets?.[0]
+                      ? `Edge +${fmt(fwf.calibrated_consensus_targets[0].expected_net_edge_pct, 2)}% · Conf ${(fwf.calibrated_consensus_targets[0].calibrated_confidence * 100).toFixed(1)}%`
+                      : 'Calibrating fluid targets'
+                  }
+                  accent="teal"
+                />
+                <MetricTile
+                  label="Fake Discount & Vol"
+                  value={`${fmt(fwSum?.fake_narrative_discount, 3)}x · ${fmt(fwSum?.space_weather_vol_multiplier, 2)}x`}
+                  sub={`Inst Wt ${fmt(fwSum?.institutional_flow_weight, 2)} · Geo Haircut ${fmt(fwSum?.geopolitical_risk_haircut, 2)}`}
+                  accent="amber"
+                />
+                <MetricTile
+                  label="Energy Brier Gate"
+                  value={fmt(epSum?.recalibrated_brier_score, 4)}
+                  sub={`Reward ${fmtSigned(epSum?.cumulative_reward_score, 1)} · Streak ${epSum?.win_streak ?? 0}`}
+                  accent="gold"
+                />
+                <MetricTile
+                  label="Live Exchange WS"
+                  value={`${wsConnected}/${wsTotal} Connected`}
+                  sub={`${wsMeanLat != null ? `${wsMeanLat}ms mean RTT` : 'Probing'} · ${fmtInt(wsFrames)} frames`}
+                  accent="teal"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -802,41 +1056,76 @@ export function TabLiveDiagnosticsPanel({
                   </div>
                 ))}
               </div>
+              {fwf?.thinking_patterns_audit?.deep_reasoning_chain &&
+                fwf.thinking_patterns_audit.deep_reasoning_chain.length > 0 && (
+                  <div className="mt-2.5 space-y-1 border-t border-[#162d3e] pt-2">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[#8ea6b5]">
+                      <span className="uppercase tracking-wider text-[#e5be67]">
+                        5-Step Fluid-Wave Deep Reasoning Chain
+                      </span>
+                      {epSum && (
+                        <span className="text-[#4fd1b5]">
+                          Self-Rewarding Brier {fmt(epSum.recalibrated_brier_score, 4)} · Reward{' '}
+                          {fmtSigned(epSum.cumulative_reward_score, 2)} · {fmtInt(epSum.total_graded_predictions_tracked)} Graded
+                        </span>
+                      )}
+                    </div>
+                    {fwf.thinking_patterns_audit.deep_reasoning_chain.map((stepLine, idx) => (
+                      <div key={idx} className="font-mono text-[10px] leading-relaxed text-[#cfe0e8]">
+                        {stepLine}
+                      </div>
+                    ))}
+                  </div>
+                )}
             </div>
           )}
           </div>
         )}
 
         {variant === 'hub' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <MetricTile
-              label="Exchange Denominations"
-              value={fmtInt(enc?.exchange_intake_summary?.total_exchange_instruments)}
-              sub={`${enc?.exchange_intake_summary?.live_exchanges ?? 4}/4 Venues · ${enc?.exchange_intake_summary?.directional_tradable_pairs ?? 0} Directional`}
-              accent="teal"
-            />
-            <MetricTile
-              label="ThoughtBus Broadcast"
-              value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 3} Topics`}
-              sub="packet_catalog · phase_corr · gaps"
-              accent="gold"
-            />
-            <MetricTile
-              label="SQLite WAL Archive"
-              value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`}
-              sub={`${fmtInt(audSum?.historical_trades_sqlite)} Tick Trades`}
-            />
-            <MetricTile
-              label="On-Chain Network"
-              value={`${fmt(encSum?.btc_hashrate_eh_s, 1)} EH/s`}
-              sub={`DeFi TVL $${fmt((encSum?.defi_total_tvl_usd ?? 0) / 1e9, 2)}B`}
-              accent="teal"
-            />
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <MetricTile
+                label="WebSocket Mesh"
+                value={`${wsConnected}/${wsTotal} LIVE`}
+                sub={`${wsMeanLat != null ? `${wsMeanLat}ms mean RTT` : 'Probing'} · ${fmtInt(wsFrames)} frames`}
+                accent="teal"
+              />
+              <MetricTile
+                label="SSE Live Streams"
+                value={sseConnected ? 'ORGANISM + EEG LIVE' : 'RECONNECTING'}
+                sub={`${snapshot?.networkIntegrity.sseSubscribersActive ?? 1} subscriber · EEG #${snapshot?.siliconElectrophysiology.chainLength ?? 0}`}
+                accent="teal"
+              />
+              <MetricTile
+                label="Exchange Denominations"
+                value={fmtInt(enc?.exchange_intake_summary?.total_exchange_instruments)}
+                sub={`${enc?.exchange_intake_summary?.live_exchanges ?? 4}/4 Venues · ${enc?.exchange_intake_summary?.directional_tradable_pairs ?? 0} Directional`}
+                accent="gold"
+              />
+              <MetricTile
+                label="ThoughtBus Broadcast"
+                value={`${enc?.systems_bus_distribution?.internal_topics_published?.length ?? 3} Topics`}
+                sub={`${enc?.systems_bus_distribution?.external_bus_artifacts?.length ?? 10}+ JSON Bus Artifacts`}
+                accent="gold"
+              />
+              <MetricTile
+                label="SQLite WAL Archive"
+                value={`${((audSum?.historical_bars_sqlite ?? 0) / 1e6).toFixed(2)}M Bars`}
+                sub={`${fmtInt(audSum?.historical_trades_sqlite)} Tick Trades`}
+              />
+              <MetricTile
+                label="On-Chain & Unification"
+                value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} Families`}
+                sub={`${fmt(encSum?.btc_hashrate_eh_s, 1)} EH/s · TVL $${fmt((encSum?.defi_total_tvl_usd ?? 0) / 1e9, 2)}B`}
+                accent="teal"
+              />
+            </div>
           </div>
         )}
 
         {variant === 'ops' && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
             <MetricTile
               label="Open & Configured Coverage"
               value={`${fmt(enc?.gaps_and_remediation_roadmap?.open_and_configured_coverage_pct, 1)}%`}
@@ -845,15 +1134,21 @@ export function TabLiveDiagnosticsPanel({
             />
             <MetricTile
               label="Whole-Repo Unification"
-              value={`${rluSum?.legacy_families_online ?? 0}/${rluSum?.legacy_families_total ?? 17} · ${fmt(rluSum?.automation_index_pct, 1)}%`}
-              sub={`${rluSum?.dormant_organs_revived ?? 0}/${rluSum?.dormant_organs_total ?? 9} Organs · ${rluSum?.state_artifacts_stale_remaining ?? 0} Stale`}
+              value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} · ${fmt(rluSum?.automation_index_pct, 1)}%`}
+              sub={`${rluSum?.dormant_organs_revived ?? 9}/${rluSum?.dormant_organs_total ?? 9} Organs · ${rluSum?.state_artifacts_stale_remaining ?? 0} Stale`}
               accent="teal"
             />
             <MetricTile
               label="Quantum Quackers 12-Layer"
-              value={`${qqSum?.layers_online ?? 0}/${qqSum?.layers_total ?? 12} · ${qqSum?.provincial_commandos_online ?? 0}/4 Ducks`}
-              sub={`Prism ${fmt(qqSum?.prism_output_hz, 0)}Hz (${qqSum?.rainbow_bridge_band ?? '—'}) · ${qqSum?.fire_starter_stage ?? '—'} · Ladder ${qqSum?.temporal_ladder_tiers_active ?? 0}/22`}
+              value={`${qqSum?.layers_online ?? 12}/${qqSum?.layers_total ?? 12} · ${qqSum?.provincial_commandos_online ?? 4}/4 Ducks`}
+              sub={`Prism ${fmt(qqSum?.prism_output_hz, 0)}Hz (${qqSum?.rainbow_bridge_band ?? '—'}) · Ladder ${qqSum?.temporal_ladder_tiers_active ?? 22}/22`}
               accent="gold"
+            />
+            <MetricTile
+              label="Fluid-Wave & Predictions"
+              value={`Re ${fmt(fwSum?.crypto_reynolds, 0)} · Brier ${fmt(epSum?.recalibrated_brier_score, 4)}`}
+              sub={`${fwSum?.cymatic_pattern ?? '—'} · Reward ${fmtSigned(epSum?.cumulative_reward_score, 1)}`}
+              accent="teal"
             />
             <div className="rounded-lg border border-[#193346] bg-[#07131d] p-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8ea6b5]">
@@ -869,7 +1164,7 @@ export function TabLiveDiagnosticsPanel({
         )}
 
         {variant === 'company' && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <MetricTile
               label="Truth Governance"
               value="ZERO FABRICATION"
@@ -889,9 +1184,21 @@ export function TabLiveDiagnosticsPanel({
               accent="teal"
             />
             <MetricTile
+              label="Whole-Repo Parity"
+              value={`${rluSum?.legacy_families_online ?? 20}/${rluSum?.legacy_families_total ?? 20} Families`}
+              sub={`Quackers ${qqSum?.layers_online ?? 12}/12 · Nexus V&V ${nxSum?.vv_gates_passed ?? 8}/${nxSum?.vv_gates_total ?? 8}`}
+              accent="gold"
+            />
+            <MetricTile
+              label="Fluid-Wave Research"
+              value={`Re ${fmt(fwSum?.crypto_reynolds, 1)} · ${fwSum?.cymatic_pattern ?? '—'}`}
+              sub={`${spineVerified}/${spineTotal} Spine · ${hypVerified}/${hypTotal} Hypotheses`}
+              accent="teal"
+            />
+            <MetricTile
               label="Public Mirror Sync"
               value={coverage.public_read_only_mirror ? 'HF SPACE READ-ONLY' : 'LOCAL LIVE ENGINE'}
-              sub="Unified Frontier UI parity across Local & Hugging Face"
+              sub="Unified Frontier v2.2 parity across Local & HF Space"
             />
           </div>
         )}

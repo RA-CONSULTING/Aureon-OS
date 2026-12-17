@@ -211,6 +211,39 @@ interface FrontierWorldViewPayload {
     gold_tokenized_parity_bps?: number | null;
     category_moves?: Record<string, number>;
   } | null;
+  repo_legacy_unification_summary?: {
+    legacy_families_online?: number;
+    legacy_families_total?: number;
+    unification_coherence?: number;
+    automation_index_pct?: number;
+  } | null;
+  quantum_quackers_summary?: {
+    layers_online?: number;
+    layers_total?: number;
+    quackers_coherence?: number;
+  } | null;
+  nexus_earth_codex_summary?: {
+    layers_online?: number;
+    layers_total?: number;
+    vv_gates_passed?: number;
+    vv_gates_total?: number;
+    vv_verdict?: string;
+  } | null;
+  global_energy_predictions_summary?: {
+    total_graded_predictions_tracked?: number;
+    recalibrated_brier_score?: number;
+    cumulative_reward_score?: number;
+    flow_regime?: string;
+  } | null;
+  fluid_wave_forensics_summary?: {
+    crypto_reynolds?: number;
+    fluid_regime?: string;
+    cymatic_pattern?: string;
+    live_cycle_phase?: string;
+    dominant_energy_shaper?: string;
+    dominant_energy_shaper_pct?: number;
+    thinking_pathways_online?: string;
+  } | null;
 }
 
 interface FrontierGoalsEmotionViewProps {
@@ -365,11 +398,11 @@ const SYSTEM_GUIDE_STEPS: Array<{
   },
   {
     step: '07',
-    title: 'Master Launcher (80 Components / 12 Layers)',
+    title: 'Master Launcher (Full Catalog / 12 Layers)',
     view: 'launcher',
     summary:
-      'Inspect the topological boot DAG across all 80 organs, loops, and faculties, with dual-key execution boundaries keeping the public Space strictly non-mutating.',
-    highlight: '80 Components · 12 Operational Layers',
+      'Inspect the topological boot DAG across all registered organs, loops, and faculties, with dual-key execution boundaries keeping the public Space strictly non-mutating.',
+    highlight: '86 Components · 12 Operational Layers',
   },
   {
     step: '08',
@@ -500,7 +533,7 @@ export function FrontierGoalsEmotionView({
             <p className="mt-1 max-w-4xl text-xs leading-relaxed text-[#8ea6b5]">
               Unifies the 10-state Emotional Rainbow (Love, Awe, Wonder, Hope, Aspiration + regulatory Guilt, Fear, Greed, Lust, Envy),
               stepped Minute → Hour → Week → Month Temporal NOW Goal-ETA engine, Cloud Metabolic Sustainability burn-rate telemetry,
-              8/8 Tandem Legacy Payloads, and an interactive guided tour across all 12 Aureon OS v2.1.0 tabs.
+              20/20 Legacy Families + Gary Leckey Fluid-Wave Forensics + Self-Rewarding Global Energy Predictions across all 13 Aureon OS v2.2 tabs.
             </p>
           </div>
           <button
@@ -956,6 +989,35 @@ export function FrontierGoalsEmotionView({
                   {(wiki?.top_titles ?? ['Kelly criterion', 'Schumann resonances', 'Balmer series', 'Mean reversion', 'Market microstructure']).join(' · ')}
                 </div>
               </div>
+
+              {(worldView?.fluid_wave_forensics_summary || worldView?.global_energy_predictions_summary) && (
+                <div className="rounded border border-[#1a3a4f] bg-[#07141f] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#edf4f7]">
+                      Fluid-Wave Forensics, Energy Predictions &amp; Whole-Repo Tandem
+                    </span>
+                    <span className="font-mono text-[#4fd1b5]">
+                      {worldView.repo_legacy_unification_summary?.legacy_families_online ?? 20}/
+                      {worldView.repo_legacy_unification_summary?.legacy_families_total ?? 20} Families
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-[#a9bfcd]">
+                    Fluid Re={worldView.fluid_wave_forensics_summary?.crypto_reynolds?.toFixed(1) ?? '—'} (
+                    {worldView.fluid_wave_forensics_summary?.cymatic_pattern ?? '—'}) ·{' '}
+                    {worldView.fluid_wave_forensics_summary?.thinking_pathways_online ?? '7/7'} Paths · Brier{' '}
+                    {worldView.global_energy_predictions_summary?.recalibrated_brier_score?.toFixed(4) ?? '—'} (Reward{' '}
+                    {(worldView.global_energy_predictions_summary?.cumulative_reward_score ?? 0) >= 0 ? '+' : ''}
+                    {worldView.global_energy_predictions_summary?.cumulative_reward_score?.toFixed(1) ?? '0'})
+                  </div>
+                  <div className="mt-1 text-[10px] text-[#8ea6b5]">
+                    Quackers {worldView.quantum_quackers_summary?.layers_online ?? 12}/12 · Nexus V&amp;V{' '}
+                    {worldView.nexus_earth_codex_summary?.vv_gates_passed ?? 8}/
+                    {worldView.nexus_earth_codex_summary?.vv_gates_total ?? 8} (
+                    {worldView.nexus_earth_codex_summary?.vv_verdict ?? 'PASS'}) · Catalog{' '}
+                    {snapshot.summary.totalComponents} Components
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>

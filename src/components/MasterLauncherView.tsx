@@ -11,9 +11,9 @@ interface MasterLauncherViewProps {
 }
 
 const KIND_FILTERS = [
-  { id: 'all', label: 'All (66)' },
-  { id: 'organ', label: 'Organs (38)' },
-  { id: 'faculty', label: 'Faculties (11)' },
+  { id: 'all', label: 'All' },
+  { id: 'organ', label: 'Organs' },
+  { id: 'faculty', label: 'Faculties' },
   { id: 'infra', label: 'Deps & Compose' },
   { id: 'control', label: 'Seats & Loops' },
   { id: 'blocked', label: 'Safety Gated / Stopped' },
@@ -31,6 +31,29 @@ export function MasterLauncherView({
   const [filter, setFilter] = useState<FilterId>('all');
   const [query, setQuery] = useState('');
   const [togglingName, setTogglingName] = useState<string | null>(null);
+
+  const kindCounts = useMemo(() => {
+    let organ = 0;
+    let faculty = 0;
+    let infra = 0;
+    let control = 0;
+    let blocked = 0;
+    for (const c of snapshot.components) {
+      if (c.kind === 'organ') organ += 1;
+      else if (c.kind === 'faculty') faculty += 1;
+      else if (['env_deps', 'python_deps', 'node_deps', 'docker_deps', 'stdio', 'compose'].includes(c.kind)) infra += 1;
+      else if (['seat', 'repair', 'coder', 'dashboards'].includes(c.kind)) control += 1;
+      if (c.status === 'blocked' || c.status === 'stopped' || c.status === 'standby') blocked += 1;
+    }
+    return {
+      all: snapshot.components.length,
+      organ,
+      faculty,
+      infra,
+      control,
+      blocked,
+    };
+  }, [snapshot.components]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -77,7 +100,7 @@ export function MasterLauncherView({
               Aureon Master Launcher — {snapshot.summary.totalComponents}-Component Dependency Catalog ({snapshot.metacognition.overallIntegrityPct}% Operational)
             </h2>
             <p className="mt-1 text-xs text-[#8ea6b5]">
-              Boots bootstrap dependencies, seats, 38 live organs, 11 faculty recorders, autonomous self-repair loops, and unified dashboards in canonical DAG order.
+              Boots bootstrap dependencies, seats, {kindCounts.organ} live organs, {kindCounts.faculty} faculty recorders, autonomous self-repair loops, and unified dashboards in canonical DAG order.
             </p>
           </div>
 
@@ -126,7 +149,7 @@ export function MasterLauncherView({
                     : 'text-[#8ea6b5] hover:text-[#edf4f7]'
                 }`}
               >
-                {item.label}
+                {item.label} ({kindCounts[item.id]})
               </button>
             ))}
           </div>
@@ -144,7 +167,7 @@ export function MasterLauncherView({
         </div>
       </section>
 
-      {/* 64-Component Live Health Table */}
+      {/* Full Master Launcher Live Health Table */}
       <section className="overflow-hidden rounded-lg border border-[#1a2f40] bg-[#0b1823]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] border-collapse text-left text-xs">

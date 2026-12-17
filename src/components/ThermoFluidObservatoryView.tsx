@@ -11,9 +11,11 @@ import {
   Waves,
 } from 'lucide-react';
 import type { OrganismSnapshot, ThermoFluidLedgerRecord, ThermoFluidRegime } from '../types';
+import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
 
 interface ThermoFluidObservatoryViewProps {
   snapshot: OrganismSnapshot;
+  coverage?: FrontierFullCoveragePayload | null;
   onRefreshThermoFluid: () => Promise<void>;
 }
 
@@ -39,9 +41,11 @@ function formatPrice(symbol: string, price: number): string {
 
 export function ThermoFluidObservatoryView({
   snapshot,
+  coverage,
   onRefreshThermoFluid,
 }: ThermoFluidObservatoryViewProps) {
   const tf = snapshot.thermoFluid;
+  const fwf = coverage?.fluid_wave_cycle_forensics ?? null;
   const [refreshing, setRefreshing] = useState(false);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
@@ -505,6 +509,134 @@ export function ThermoFluidObservatoryView({
           </div>
         </div>
       </section>
+
+      {/* Gary Leckey Fluid-Wave Crypto Substrate, Liquid Aluminium Exchange Interference & Cycle Highs/Lows */}
+      {fwf && (
+        <section className="rounded-lg border border-[#1a3a4f] bg-[#0b1823] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a2f40] pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#edf4f7]">
+                Gary Leckey Fluid-Wave Crypto Substrate &amp; Historical Cycle Forensics
+              </h2>
+              <p className="mt-0.5 text-xs text-[#8ea6b5]">
+                Navier-Stokes crypto Reynolds turbulence, 4-venue Liquid Aluminium cymatics (174–528 Hz), live SQLite cycle highs/lows, and 5m→7d calibrated horizons.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="rounded border border-[#4fd1b5]/30 bg-[#0d272b] px-2.5 py-0.5 text-[#4fd1b5]">
+                Re {fwf.summary?.crypto_reynolds?.toFixed(2) ?? '—'} · {fwf.summary?.fluid_regime ?? '—'}
+              </span>
+              <span className="rounded border border-[#e5be67]/30 bg-[#211c11] px-2.5 py-0.5 text-[#e5be67]">
+                {fwf.summary?.cymatic_pattern ?? '—'} (Coh {fwf.summary?.aluminium_coherence?.toFixed(3) ?? '—'})
+              </span>
+            </div>
+          </div>
+
+          {/* 4-Venue Liquid Aluminium Exchange Wave Layers */}
+          {fwf.wave_dynamics?.liquid_aluminium_exchange_layers &&
+            fwf.wave_dynamics.liquid_aluminium_exchange_layers.length > 0 && (
+              <div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                  4-Venue Liquid Aluminium Exchange Interference Field
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {fwf.wave_dynamics.liquid_aluminium_exchange_layers.map((layer) => (
+                    <div
+                      key={layer.exchange}
+                      className="rounded border border-[#162d3e] bg-[#07131d] p-3 font-mono text-[11px]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold uppercase text-[#edf4f7]">{layer.exchange}</span>
+                        <span className="text-[#4fd1b5]">{layer.effective_hz.toFixed(1)} Hz</span>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between text-[#8ea6b5]">
+                        <span>Base {layer.base_hz.toFixed(0)}Hz · φ {layer.phase_deg.toFixed(1)}°</span>
+                        <span className="text-[#e5be67]">E={layer.wave_energy.toFixed(1)}</span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-[#6f8a9c]">
+                        Amp {layer.amplitude.toFixed(3)} · Press {layer.venue_pressure.toFixed(3)} · {layer.instruments.toLocaleString()} inst
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          {/* SQLite Crypto Cycle Highs/Lows & Multi-Horizon Future Calibration */}
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+            {fwf.crypto_cycle_highs_lows_and_markers?.symbols && (
+              <div className="overflow-x-auto xl:col-span-8">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                  Live SQLite Crypto Cycle Highs, Lows &amp; Swing Markers ({fwf.crypto_cycle_highs_lows_and_markers.symbols_mapped ?? 0} Assets)
+                </div>
+                <table className="w-full min-w-[600px] border-collapse text-left font-mono text-[11px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-[#1a2f40] text-[#6f8a9c]">
+                      <th className="py-1.5 pr-3">Symbol</th>
+                      <th className="py-1.5 pr-3 text-right">Live</th>
+                      <th className="py-1.5 pr-3 text-right">Cycle Low → High</th>
+                      <th className="py-1.5 pr-3 text-right">Range Pos</th>
+                      <th className="py-1.5 pr-3 text-right">DD High</th>
+                      <th className="py-1.5 pr-3">Wave / FFT</th>
+                      <th className="py-1.5 text-right">Swings</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#132433]">
+                    {Object.values(fwf.crypto_cycle_highs_lows_and_markers.symbols).map((row) => (
+                      <tr key={row.symbol} className="hover:bg-[#0f202e]/60">
+                        <td className="py-1.5 pr-3 font-semibold text-[#edf4f7]">{row.symbol}</td>
+                        <td className="py-1.5 pr-3 text-right text-[#edf4f7]">
+                          ${row.current_price >= 100 ? row.current_price.toLocaleString(undefined, { maximumFractionDigits: 2 }) : row.current_price.toFixed(4)}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right text-[#8ea6b5]">
+                          ${row.cycle_low >= 100 ? row.cycle_low.toLocaleString(undefined, { maximumFractionDigits: 0 }) : row.cycle_low.toFixed(3)} → $
+                          {row.cycle_high >= 100 ? row.cycle_high.toLocaleString(undefined, { maximumFractionDigits: 0 }) : row.cycle_high.toFixed(3)}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right text-[#4fd1b5]">
+                          {(row.position_in_cycle_range * 100).toFixed(1)}%
+                        </td>
+                        <td className="py-1.5 pr-3 text-right text-amber-300">
+                          {row.drawdown_from_high_pct.toFixed(2)}%
+                        </td>
+                        <td className="py-1.5 pr-3 text-[#e5be67]">
+                          {row.wave_state} ({row.dominant_fft_cycle_hours.toFixed(0)}h)
+                        </td>
+                        <td className="py-1.5 text-right text-[#cfe0e8]">{row.swing_marker_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {fwf.future_calibration?.multi_horizon_calibration && (
+              <div className="xl:col-span-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#e5be67]">
+                  Multi-Horizon Future Calibration (5m → 7d)
+                </div>
+                <div className="space-y-1.5">
+                  {Object.entries(fwf.future_calibration.multi_horizon_calibration).map(([horizon, cal]) => (
+                    <div
+                      key={horizon}
+                      className="flex items-center justify-between gap-2 rounded border border-[#162d3e] bg-[#07131d] px-3 py-1.5 font-mono text-[11px]"
+                    >
+                      <span className="font-semibold text-[#edf4f7]">{horizon}</span>
+                      <span className={cal.calibrated_directional_bias >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'}>
+                        {cal.calibrated_directional_bias >= 0 ? '+' : ''}
+                        {cal.calibrated_directional_bias.toFixed(4)}
+                      </span>
+                      <span className="text-[#8ea6b5]">±{cal.expected_volatility_band_pct.toFixed(2)}%</span>
+                      <span className="truncate text-[10px] text-[#e5be67]">
+                        {cal.recommended_posture.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Append-Only SHA-256 Hash Chain Audit Ledger */}
       <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">

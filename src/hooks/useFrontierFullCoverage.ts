@@ -966,6 +966,16 @@ export interface FrontierFullCoveragePayload {
       liquid_aluminium_cymatic_pattern?: string;
       liquid_aluminium_interference_coherence?: number;
       liquid_aluminium_total_wave_energy?: number;
+      liquid_aluminium_exchange_layers?: Array<{
+        exchange: string;
+        base_hz: number;
+        effective_hz: number;
+        amplitude: number;
+        phase_deg: number;
+        wave_energy: number;
+        venue_pressure: number;
+        instruments: number;
+      }>;
       mean_crypto_cycle_position?: number;
       mean_dominant_fft_cycle_hours?: number;
       sacred_cycle_harmonic_alignment?: number;
@@ -1028,8 +1038,30 @@ export interface FrontierFullCoveragePayload {
       pathways_total?: number;
       thinking_pathway_coherence?: number;
       gary_leckey_fluid_wave_active?: boolean;
+      pathways?: Record<
+        string,
+        {
+          active: boolean;
+          score: number;
+          role: string;
+        }
+      >;
       deep_reasoning_chain?: string[];
     };
+    calibrated_consensus_targets?: Array<{
+      venue: string;
+      symbol: string;
+      side: string;
+      calibrated_confidence: number;
+      expected_move_pct: number;
+      expected_net_edge_pct: number;
+      hurdle_pct: number;
+      clears_frontier_hurdle: boolean;
+      wave_state: string;
+      position_in_cycle_range: number;
+      qgita_phi_ftcp_score: number;
+      spoof_trap_detected: boolean;
+    }>;
   } | null;
 }
 

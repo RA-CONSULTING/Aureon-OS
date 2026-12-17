@@ -563,7 +563,7 @@ export function NetworkIntegrityPanel({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search 80 components or streams..."
+                placeholder={`Search ${networkIntegrity.totalComponents} components or streams...`}
                 className="w-56 rounded-md border border-[#1f3649] bg-[#061119] py-1.5 pl-8 pr-3 text-xs text-[#edf4f7] placeholder-[#6f8a9c] focus:border-[#4fd1b5] focus:outline-none sm:w-64"
               />
             </div>
@@ -643,7 +643,7 @@ export function NetworkIntegrityPanel({
         )}
       </div>
 
-      {/* Master Launcher 80-Component Heartbeat & Data-Flow Table */}
+      {/* Master Launcher Full-Catalog Heartbeat & Data-Flow Table */}
       {filteredComponents.length === 0 ? (
         <div className="p-8 text-center">
           <p className="text-sm font-medium text-[#edf4f7]">
