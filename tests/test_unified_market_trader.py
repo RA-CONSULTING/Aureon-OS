@@ -1536,7 +1536,8 @@ class UnifiedMarketTraderTests(unittest.TestCase):
                 result = trader._execute_kraken_spot_route("BUY", "XBTUSD", 65.0)
 
                 self.assertTrue(result["ok"], result)
-                self.assertEqual(result["cost_profile"]["estimated_round_trip_cost_usd"], 0.52)
+                expected_rt = round(65.0 * trader_mod.KRAKEN_SPOT_TAKER_FEE_RATE * 2.0, 8)
+                self.assertEqual(result["cost_profile"]["estimated_round_trip_cost_usd"], expected_rt)
                 self.assertEqual(result["fast_profit_position"]["id"], "KB1")
                 state = trader._load_kraken_spot_fast_profit_state()
                 self.assertEqual(len(state["open_positions"]), 1)

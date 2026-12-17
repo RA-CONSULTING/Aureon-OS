@@ -19,6 +19,7 @@ Key guarantees:
 from __future__ import annotations
 
 import math
+import os
 import time
 from collections import Counter
 from typing import Any, Mapping
@@ -1175,8 +1176,12 @@ def compute_pair_pricing_structure(
             taker_fee_bps = 20.0
             fee_schedule_type = "kraken_stable_fx"
         else:
-            maker_fee_bps = 25.0
-            taker_fee_bps = 40.0
+            # Reflect real observed Kraken retail/account taker fee (80 bps default, env-overridable)
+            # so breakeven & EV gates never underestimate round-trip fee friction.
+            krk_taker = _finite_float(os.getenv("KRAKEN_TAKER_FEE_BPS", "80.0"), 80.0)
+            krk_maker = _finite_float(os.getenv("KRAKEN_MAKER_FEE_BPS", "50.0"), 50.0)
+            maker_fee_bps = max(10.0, krk_maker)
+            taker_fee_bps = max(20.0, krk_taker)
             fee_schedule_type = "kraken_spot_crypto"
         if mt == "margin":
             margin_open_fee_bps = 1.0 if is_stable_fx else 2.0

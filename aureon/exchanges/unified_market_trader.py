@@ -367,7 +367,35 @@ KRAKEN_SPOT_QUOTE_USD = max(KRAKEN_SPOT_MIN_QUOTE_USD, _env_float("UNIFIED_KRAKE
 KRAKEN_SPOT_FAST_PROFIT_CAPTURE_ENABLED = os.getenv("KRAKEN_SPOT_FAST_PROFIT_CAPTURE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
 KRAKEN_SPOT_FAST_PROFIT_MIN_USD = max(0.0, _env_float("KRAKEN_SPOT_FAST_PROFIT_MIN_USD", 0.01))
 KRAKEN_SPOT_FAST_PROFIT_MIN_HOLD_SEC = max(0.0, _env_float("KRAKEN_SPOT_FAST_PROFIT_MIN_HOLD_SEC", 1.0))
-KRAKEN_SPOT_TAKER_FEE_RATE = max(0.0, _env_float("KRAKEN_SPOT_TAKER_FEE_RATE", 0.004))
+KRAKEN_SPOT_TAKER_FEE_RATE = max(0.0, _env_float("KRAKEN_SPOT_TAKER_FEE_RATE", 0.008))
+KRAKEN_SPOT_MAX_SPREAD_BPS = max(5.0, _env_float("KRAKEN_SPOT_MAX_SPREAD_BPS", 35.0))
+KRAKEN_SPOT_ALLOW_ALL_PAIRS = os.getenv("KRAKEN_SPOT_ALLOW_ALL_PAIRS", "0").strip().lower() in {"1", "true", "yes", "on"}
+KRAKEN_SPOT_ALLOW_LOSS_SWAP = os.getenv("KRAKEN_SPOT_ALLOW_LOSS_SWAP", "0").strip().lower() in {"1", "true", "yes", "on"}
+KRAKEN_SPOT_PROFIT_RATCHET_ENABLED = os.getenv("KRAKEN_SPOT_PROFIT_RATCHET_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+KRAKEN_SPOT_PROFIT_RATCHET_KEEP_FRACTION = max(0.35, min(0.95, _env_float("KRAKEN_SPOT_PROFIT_RATCHET_KEEP_FRACTION", 0.65)))
+KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT = max(120.0, _env_float("KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT", 220.0))
+KRAKEN_SPOT_LIQUID_MAJORS = {
+    "AAVE",
+    "ADA",
+    "ATOM",
+    "AVAX",
+    "BCH",
+    "BTC",
+    "DOGE",
+    "DOT",
+    "ETH",
+    "HBAR",
+    "LINK",
+    "LTC",
+    "NEAR",
+    "PAXG",
+    "SOL",
+    "SUI",
+    "UNI",
+    "XBT",
+    "XLM",
+    "XRP",
+}
 KRAKEN_SPOT_COLLATERAL_RESERVE_USD = max(0.0, _env_float("KRAKEN_SPOT_COLLATERAL_RESERVE_USD", 5.0))
 KRAKEN_SPOT_POSTURE_CACHE_TTL_SEC = max(10.0, _env_float("KRAKEN_SPOT_POSTURE_CACHE_TTL_SEC", 300.0))
 KRAKEN_SPOT_MANAGED_MIN_USD = max(0.0, _env_float("KRAKEN_SPOT_MANAGED_MIN_USD", 1.0))
@@ -7198,6 +7226,10 @@ class UnifiedMarketTrader:
             return {}
         return history if isinstance(history, dict) else {}
 
+    def _effective_kraken_spot_fee_rate(self) -> float:
+        observed = float(getattr(self, "_observed_kraken_spot_fee_rate", 0.0) or 0.0)
+        return max(float(KRAKEN_SPOT_TAKER_FEE_RATE), observed)
+
     def _kraken_spot_cost_basis_from_trades(self, symbol: str, trades: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(trades, dict) or not trades:
             return {}
@@ -7215,16 +7247,57 @@ class UnifiedMarketTrader:
                 target_pairs.add(f"X{base_candidate}Z{quote}")
                 target_pairs.add(f"XX{base_candidate}Z{quote}")
 
+        # Sort chronologically oldest -> newest so historical closeouts reset
+        # prior cost basis instead of reverse-order subtraction corrupting avg_entry.
+        def _trade_sort_key(item: Any) -> float:
+            if not isinstance(item, dict):
+                return 0.0
+            try:
+                return float(item.get("time", 0.0) or 0.0)
+            except Exception:
+                return 0.0
+
+        ordered_trades = sorted(
+            (t for t in trades.values() if isinstance(t, dict)),
+            key=_trade_sort_key,
+        )
+
+        # Auto-calibrate observed Kraken spot taker fee ratio from real fills
+        recent_spot_ratios: List[float] = []
+        for t in ordered_trades[-25:]:
+            try:
+                if float(t.get("margin", 0.0) or 0.0) > 0.0:
+                    continue
+                t_cost = float(t.get("cost", 0.0) or 0.0)
+                t_fee = float(t.get("fee", 0.0) or 0.0)
+                if t_cost > 0.0 and t_fee > 0.0:
+                    ratio = t_fee / t_cost
+                    if 0.0005 <= ratio <= 0.025:
+                        recent_spot_ratios.append(ratio)
+            except Exception:
+                continue
+        if recent_spot_ratios:
+            recent_spot_ratios.sort()
+            median_ratio = recent_spot_ratios[len(recent_spot_ratios) // 2]
+            prev_obs = float(getattr(self, "_observed_kraken_spot_fee_rate", 0.0) or 0.0)
+            if median_ratio > prev_obs:
+                self._observed_kraken_spot_fee_rate = round(median_ratio, 6)
+
         total_qty = 0.0
         total_cost = 0.0
         total_fees = 0.0
         buy_count = 0
         latest_buy_timestamp: Optional[float] = None
-        for trade in trades.values():
-            if not isinstance(trade, dict):
-                continue
+        for trade in ordered_trades:
+            # Skip leveraged margin fills so margin legs never contaminate spot cost basis
+            try:
+                if float(trade.get("margin", 0.0) or 0.0) > 0.0:
+                    continue
+            except Exception:
+                pass
             pair = str(trade.get("pair", "") or "").upper().replace("/", "")
-            if pair not in target_pairs and symbol_norm not in pair:
+            # Exact pair match only — never substring-match (e.g. STUSD vs AVAXSTUSD)
+            if pair not in target_pairs:
                 continue
             side = str(trade.get("type", "") or "").lower()
             try:
@@ -7246,12 +7319,16 @@ class UnifiedMarketTrader:
             elif side == "sell":
                 previous_qty = total_qty
                 total_qty -= qty
-                if total_qty > 0 and previous_qty > 0:
-                    avg_price = total_cost / previous_qty
-                    total_cost = total_qty * avg_price
-                elif total_qty <= 0:
+                if total_qty > 1e-12 and previous_qty > 0:
+                    remaining_ratio = total_qty / previous_qty
+                    total_cost *= remaining_ratio
+                    total_fees *= remaining_ratio
+                else:
                     total_qty = 0.0
                     total_cost = 0.0
+                    total_fees = 0.0
+                    buy_count = 0
+                    latest_buy_timestamp = None
         if total_qty <= 0 or buy_count <= 0:
             return {}
         avg_entry = total_cost / total_qty if total_qty > 0 else 0.0
@@ -7263,6 +7340,7 @@ class UnifiedMarketTrader:
             "total_fees": total_fees,
             "trade_count": buy_count,
             "latest_buy_timestamp": latest_buy_timestamp,
+            "observed_fee_rate": self._effective_kraken_spot_fee_rate(),
             "source": "provider_trade_history_derived",
         }
 
@@ -7431,14 +7509,14 @@ class UnifiedMarketTrader:
                 state = "cost_basis_missing"
                 entry_value = 0.0
                 entry_fee = 0.0
-                exit_fee = usd_value * KRAKEN_SPOT_TAKER_FEE_RATE
+                exit_fee = usd_value * self._effective_kraken_spot_fee_rate()
                 true_net = 0.0
                 posture["unknown_cost_basis_count"] += 1
             else:
                 fee_ratio = min(1.0, amount / total_qty) if total_qty > 0 else 1.0
                 entry_value = avg_entry * amount
                 entry_fee = max(0.0, total_fees * fee_ratio)
-                exit_fee = usd_value * KRAKEN_SPOT_TAKER_FEE_RATE
+                exit_fee = usd_value * self._effective_kraken_spot_fee_rate()
                 true_net = usd_value - entry_value - entry_fee - exit_fee
                 if true_net >= KRAKEN_SPOT_FAST_PROFIT_MIN_USD:
                     state = "profitable_spot_position"
@@ -7496,7 +7574,7 @@ class UnifiedMarketTrader:
 
     def _kraken_spot_cost_profile(self, side: str, symbol: str, quote_usd: float, price: float) -> Dict[str, Any]:
         quote_value = max(0.0, float(quote_usd or 0.0))
-        fee_rate = KRAKEN_SPOT_TAKER_FEE_RATE
+        fee_rate = self._effective_kraken_spot_fee_rate()
         entry_fee = quote_value * fee_rate
         exit_fee = quote_value * fee_rate
         min_profit = KRAKEN_SPOT_FAST_PROFIT_MIN_USD
@@ -7783,7 +7861,8 @@ class UnifiedMarketTrader:
         entry_value = max(0.0, float(position.get("entry_value_usd", 0.0) or 0.0))
         entry_fee = max(0.0, float(position.get("entry_fee_usd", 0.0) or 0.0))
         exit_value = max(0.0, quantity * max(0.0, float(current_price or 0.0)))
-        exit_fee = exit_value * KRAKEN_SPOT_TAKER_FEE_RATE
+        fee_rate = self._effective_kraken_spot_fee_rate()
+        exit_fee = exit_value * fee_rate
         gross_pnl = exit_value - entry_value
         true_net = gross_pnl - entry_fee - exit_fee
         blockers: List[str] = []
@@ -7799,6 +7878,27 @@ class UnifiedMarketTrader:
             blockers.append("true_profit_below_minimum_after_spot_fees")
         if not self._runtime_real_orders_allowed():
             blockers.append("live_exchange_mutation_not_enabled")
+        ratchet_info: Dict[str, Any] = {"enabled": False}
+        ratchet_enabled = os.getenv(
+            "KRAKEN_SPOT_PROFIT_RATCHET_ENABLED",
+            "1" if KRAKEN_SPOT_PROFIT_RATCHET_ENABLED else "0",
+        ).strip().lower() not in {"0", "false", "no", "off"}
+        if ratchet_enabled and not blockers:
+            prev_peak = float(position.get("peak_net_profit_usd", 0.0) or 0.0)
+            peak_net = max(prev_peak, true_net)
+            position["peak_net_profit_usd"] = round(peak_net, 8)
+            locked_floor = max(KRAKEN_SPOT_FAST_PROFIT_MIN_USD, peak_net * KRAKEN_SPOT_PROFIT_RATCHET_KEEP_FRACTION)
+            windfall_usd = max(KRAKEN_SPOT_FAST_PROFIT_MIN_USD * 6.0, 0.08)
+            ratchet_info = {
+                "enabled": True,
+                "prev_peak_usd": round(prev_peak, 8),
+                "peak_net_usd": round(peak_net, 8),
+                "locked_floor_usd": round(locked_floor, 8),
+                "keep_fraction": KRAKEN_SPOT_PROFIT_RATCHET_KEEP_FRACTION,
+                "windfall_usd": round(windfall_usd, 8),
+            }
+            if true_net < windfall_usd and (prev_peak <= 0.0 or true_net > locked_floor):
+                blockers.append("profit_ratchet_riding_winner")
         return {
             "schema_version": 1,
             "generated_at": datetime.now().isoformat(),
@@ -7810,10 +7910,12 @@ class UnifiedMarketTrader:
             "gross_pnl_usd": round(gross_pnl, 8),
             "true_net_profit_usd": round(true_net, 8),
             "costs": {
+                "fee_rate": round(fee_rate, 6),
                 "entry_fee_usd": round(entry_fee, 8),
                 "estimated_exit_fee_usd": round(exit_fee, 8),
                 "round_trip_cost_usd": round(entry_fee + exit_fee, 8),
             },
+            "profit_ratchet": ratchet_info,
             "ready_to_capture": bool(not blockers),
             "blockers": blockers,
             "reason": "capture_spot_true_profit_after_costs" if not blockers else ",".join(blockers),
@@ -8236,6 +8338,77 @@ class UnifiedMarketTrader:
                 "price_evidence": price_receipt,
             }
         if side_norm == "buy":
+            allow_all_pairs = os.getenv(
+                "KRAKEN_SPOT_ALLOW_ALL_PAIRS",
+                "1" if KRAKEN_SPOT_ALLOW_ALL_PAIRS else "0",
+            ).strip().lower() in {"1", "true", "yes", "on"}
+            buy_base = self._base_from_route_symbol(price_symbol)
+            if not allow_all_pairs and buy_base not in KRAKEN_SPOT_LIQUID_MAJORS:
+                return {
+                    "ok": False,
+                    "submitted": False,
+                    "status": "held",
+                    "venue": "kraken",
+                    "market_type": "spot",
+                    "symbol": symbol,
+                    "side": side_norm,
+                    "reason": f"kraken_spot_illiquid_microcap_blocked:{buy_base}",
+                }
+            # Enforce tight bid/ask spread ceiling so thin books don't compound Kraken's 160 bps taker fee
+            live_bid = self._finite_number(price_receipt.get("bid"), positive=True)
+            live_ask = self._finite_number(price_receipt.get("ask"), positive=True)
+            if (live_bid is None or live_ask is None) and hasattr(client, "get_ticker"):
+                try:
+                    tkr = client.get_ticker(price_symbol)
+                    if isinstance(tkr, dict):
+                        live_bid = self._finite_number(tkr.get("bid"), positive=True) or live_bid
+                        live_ask = self._finite_number(tkr.get("ask"), positive=True) or live_ask
+                except Exception:
+                    pass
+            if live_bid is not None and live_ask is not None and live_ask >= live_bid:
+                mid = (live_bid + live_ask) / 2.0
+                spread_bps = ((live_ask - live_bid) / mid) * 10000.0 if mid > 0 else 0.0
+                if spread_bps > KRAKEN_SPOT_MAX_SPREAD_BPS:
+                    return {
+                        "ok": False,
+                        "submitted": False,
+                        "status": "held",
+                        "venue": "kraken",
+                        "market_type": "spot",
+                        "symbol": symbol,
+                        "side": side_norm,
+                        "reason": f"kraken_spot_spread_too_wide:{round(spread_bps, 2)}bps>{KRAKEN_SPOT_MAX_SPREAD_BPS}bps",
+                        "spread_bps": round(spread_bps, 2),
+                    }
+            # Shared-collateral safety gate: never spend Kraken spot cash while margin level is stressed
+            if hasattr(client, "get_trade_balance"):
+                try:
+                    tb = client.get_trade_balance()
+                    if isinstance(tb, dict) and tb:
+                        margin_used = float(tb.get("margin", tb.get("m", 0.0)) or 0.0)
+                        margin_level = float(tb.get("margin_level", tb.get("ml", 0.0)) or 0.0)
+                        free_margin = float(tb.get("free_margin", tb.get("mf", 0.0)) or 0.0)
+                        if margin_used > 0.0 and (
+                            free_margin <= 0.0
+                            or (0.0 < margin_level < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT)
+                        ):
+                            return {
+                                "ok": False,
+                                "submitted": False,
+                                "status": "held",
+                                "venue": "kraken",
+                                "market_type": "spot",
+                                "symbol": symbol,
+                                "side": side_norm,
+                                "reason": (
+                                    f"kraken_shared_collateral_margin_level_below_safety_floor"
+                                    f"(ml={margin_level:.1f}%,mf={free_margin:.2f},floor={KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT:.1f}%)"
+                                ),
+                                "margin_level_pct": round(margin_level, 2),
+                                "free_margin_usd": round(free_margin, 4),
+                            }
+                except Exception:
+                    pass
             posture = self._kraken_spot_portfolio_posture(force=False)
             if not bool(posture.get("spot_buy_allowed")):
                 return {
@@ -8304,7 +8477,7 @@ class UnifiedMarketTrader:
                         min_quote_usd=min_quote_usd,
                         max_quote_usd=max_quote_usd,
                         price=price,
-                        entry_fee_rate=KRAKEN_SPOT_TAKER_FEE_RATE,
+                        entry_fee_rate=self._effective_kraken_spot_fee_rate(),
                         round_trip_cost_pct=float(cost_profile.get("full_break_even_move_pct") or cost_profile.get("required_move_pct") or 0.0),
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "crypto_major_pair"),
@@ -9084,6 +9257,60 @@ class UnifiedMarketTrader:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "kraken", "market_type": "margin", "symbol": symbol, "side": side_norm, "reason": "margin_pair_leverage_unavailable"}
         margin_quote_usd = max(float(quote_usd or 0.0), KRAKEN_MARGIN_QUOTE_USD)
         cost_profile = self._kraken_margin_cost_profile(side_norm, symbol, margin_quote_usd, price, leverage=leverage)
+        # Hard shared-collateral & anti-stacking gate before placing any new Kraken margin order
+        if hasattr(client, "get_trade_balance"):
+            try:
+                tb_guard = client.get_trade_balance()
+                if isinstance(tb_guard, dict) and tb_guard:
+                    m_used = float(tb_guard.get("margin", tb_guard.get("m", 0.0)) or 0.0)
+                    m_level = float(tb_guard.get("margin_level", tb_guard.get("ml", 0.0)) or 0.0)
+                    m_free = float(tb_guard.get("free_margin", tb_guard.get("mf", 0.0)) or 0.0)
+                    m_eq = float(tb_guard.get("equity", tb_guard.get("e", 0.0)) or 0.0)
+                    req_m = margin_quote_usd / max(1, leverage)
+                    proj_m = m_used + req_m
+                    proj_ml = (m_eq / proj_m) * 100.0 if proj_m > 0 and m_eq > 0 else m_level
+                    if (m_used > 0.0 and (m_free <= 0.0 or (0.0 < m_level < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT))) or (
+                        proj_m > 0.0 and m_eq > 0.0 and proj_ml < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT
+                    ):
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "kraken",
+                            "market_type": "margin",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": (
+                                f"kraken_margin_level_below_safety_floor"
+                                f"(ml={m_level:.1f}%,proj={proj_ml:.1f}%,mf={m_free:.2f},floor={KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT:.1f}%)"
+                            ),
+                            "cost_profile": cost_profile,
+                        }
+            except Exception:
+                pass
+        if hasattr(client, "get_open_margin_positions"):
+            try:
+                open_m_pos = client.get_open_margin_positions(do_calcs=False) or []
+                req_norm = self._normalize_symbol(symbol)
+                for mp in open_m_pos:
+                    if not isinstance(mp, dict):
+                        continue
+                    mp_pair = str(mp.get("pair") or "").upper()
+                    mp_alt = str(getattr(client, "_int_to_alt", {}).get(mp_pair, mp_pair) or "").upper()
+                    if self._normalize_symbol(mp_alt) == req_norm or self._normalize_symbol(mp_pair) == req_norm:
+                        return {
+                            "ok": False,
+                            "submitted": False,
+                            "status": "held",
+                            "venue": "kraken",
+                            "market_type": "margin",
+                            "symbol": symbol,
+                            "side": side_norm,
+                            "reason": f"kraken_margin_same_pair_stack_blocked:{symbol}",
+                            "cost_profile": cost_profile,
+                        }
+            except Exception:
+                pass
         sizing_plan_dict: Dict[str, Any] = {}
         quantity = max(0.0, margin_quote_usd / price)
         krk_margin_dyn = os.getenv("KRAKEN_MARGIN_DYNAMIC_SIZING", "0").strip().lower() in {"1", "true", "yes", "on"}
@@ -10332,6 +10559,10 @@ class UnifiedMarketTrader:
 
     def _kraken_spot_tradable_symbols(self) -> Dict[str, str]:
         tradables: Dict[str, str] = {}
+        allow_all_pairs = os.getenv(
+            "KRAKEN_SPOT_ALLOW_ALL_PAIRS",
+            "1" if KRAKEN_SPOT_ALLOW_ALL_PAIRS else "0",
+        ).strip().lower() in {"1", "true", "yes", "on"}
         client = self._kraken_spot_client()
         if client is not None and hasattr(client, "exchange_info"):
             try:
@@ -10355,10 +10586,14 @@ class UnifiedMarketTrader:
                     raw_symbol = str(item.get("symbol") or "").upper()
                     if quote not in {"USD", "USDT", "USDC"} or not raw_symbol:
                         continue
+                    base_canonical = "BTC" if base in {"XBT", "XXBT"} else base
+                    if not allow_all_pairs and base_canonical not in KRAKEN_SPOT_LIQUID_MAJORS:
+                        continue
                     normalized = self._normalize_symbol(raw_symbol)
                     if normalized and base not in {"USD", "USDT", "USDC"}:
                         tradables.setdefault(normalized, raw_symbol)
-        for base in sorted(KRAKEN_SPOT_CRYPTO_BASES):
+        allowed_bases = KRAKEN_SPOT_CRYPTO_BASES if allow_all_pairs else (KRAKEN_SPOT_CRYPTO_BASES & KRAKEN_SPOT_LIQUID_MAJORS)
+        for base in sorted(allowed_bases):
             normalized = f"{base}USD"
             tradables.setdefault(normalized, self._to_kraken_spot_symbol(normalized) or normalized)
         return tradables
@@ -15152,6 +15387,14 @@ class UnifiedMarketTrader:
 
         # Case 2: Executable PROFIT_LEAPFROG_SWAP or armed ENIGMA_ENERGY_SWAP directives
         recovery_armed = self._env_enabled("AUREON_ENIGMA_RECOVERY_SWAP_ENABLED", True)
+        kraken_loss_swap_allowed = os.getenv(
+            "KRAKEN_SPOT_ALLOW_LOSS_SWAP",
+            "1" if KRAKEN_SPOT_ALLOW_LOSS_SWAP else "0",
+        ).strip().lower() in {"1", "true", "yes", "on"}
+        allow_all_pairs = os.getenv(
+            "KRAKEN_SPOT_ALLOW_ALL_PAIRS",
+            "1" if KRAKEN_SPOT_ALLOW_ALL_PAIRS else "0",
+        ).strip().lower() in {"1", "true", "yes", "on"}
         for directive in (swap_plan.get("directives") or []) if isinstance(swap_plan.get("directives"), list) else []:
             if not isinstance(directive, dict) or not bool(directive.get("executable_now")):
                 continue
@@ -15166,8 +15409,14 @@ class UnifiedMarketTrader:
             target = directive.get("target") if isinstance(directive.get("target"), dict) else None
             if venue != "kraken" or mtype != "spot" or not from_sym or not target:
                 continue
+            # Never churn underwater Kraken Spot lots across 160 bps RT fees unless explicitly enabled
+            if action == "ENIGMA_ENERGY_SWAP" and not kraken_loss_swap_allowed:
+                continue
             to_sym = str(target.get("symbol") or "").upper()
             if not to_sym or to_sym == from_sym:
+                continue
+            to_base = self._base_from_route_symbol(to_sym)
+            if not allow_all_pairs and to_base not in KRAKEN_SPOT_LIQUID_MAJORS:
                 continue
             if float(directive.get("current_value_usd", 0.0) or 0.0) < max(5.0, KRAKEN_SPOT_MIN_QUOTE_USD):
                 continue

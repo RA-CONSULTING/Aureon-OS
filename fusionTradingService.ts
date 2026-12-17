@@ -523,7 +523,7 @@ function defaultVenueFrictionBps(venue: string): number {
     case 'binance':
       return 20.0;
     case 'kraken':
-      return 34.0;
+      return 184.0;
     case 'capital':
       return 12.0;
     case 'alpaca':
@@ -2484,7 +2484,7 @@ export async function getFusionTradingConsolePayload(
         const bRow = spec.binanceSymbol ? wsTickerCache[`binance:${spec.binanceSymbol}`] : undefined;
         const aRow = wsTickerCache[`alpaca:${base}USD`];
 
-        if (num(kRow?.price, 0) > 0) quotes.push({ venue: 'Kraken', price: num(kRow?.price, 0), feeBps: 26 });
+        if (num(kRow?.price, 0) > 0) quotes.push({ venue: 'Kraken', price: num(kRow?.price, 0), feeBps: 80 });
         if (num(bRow?.price, 0) > 0) quotes.push({ venue: 'Binance', price: num(bRow?.price, 0), feeBps: 10 });
         if (num(aRow?.price, 0) > 0) quotes.push({ venue: 'Alpaca', price: num(aRow?.price, 0), feeBps: 15 });
 

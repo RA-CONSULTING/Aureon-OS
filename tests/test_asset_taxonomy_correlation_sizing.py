@@ -181,7 +181,7 @@ def test_pricing_structure_reflects_venue_schedules_spot_and_margin():
     cap_gold = compute_pair_pricing_structure("capital", "cfd", "GOLD", price=3712.0, bid=3711.8, ask=3712.2, quote_usd=10.0)
 
     assert krk_crypto["fee_schedule_type"] == "kraken_spot_crypto"
-    assert krk_crypto["taker_fee_bps"] == 40.0
+    assert krk_crypto["taker_fee_bps"] == 80.0
     assert krk_fx["fee_schedule_type"] == "kraken_stable_fx"
     assert krk_fx["taker_fee_bps"] == 20.0
     assert krk_margin["margin_open_fee_bps"] > 0.0

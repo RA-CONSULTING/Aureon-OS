@@ -2052,7 +2052,7 @@ class KrakenClient:
             pass
         return 0.0
 
-    def get_trades_history_dict(self, start: int = None, end: int = None, ofs: int = 0) -> Dict[str, Any]:
+    def get_trades_history_dict(self, start: int = None, end: int = None, ofs: int = 0, max_pages: int = 6) -> Dict[str, Any]:
         """Get trade history from Kraken.
         
         Returns dict of trades with entry prices, quantities, fees etc.
@@ -2067,12 +2067,12 @@ class KrakenClient:
             params["end"] = end
 
         try:
-            # Kraken returns paginated results (default ~50 per call).
-            # Aggregate pages by default so downstream cost-basis calculations
-            # are based on full ledger-backed trade history.
+            # Kraken returns paginated results (default ~50 per call, newest first).
+            # Bound default pagination to recent pages so cost-basis sync stays
+            # fast and avoids rate-limit saturation.
             all_trades: Dict[str, Any] = {}
             page_size = 50
-            max_pages = 200
+            max_pages = max(1, int(max_pages or 6))
             page = 0
             next_ofs = ofs
 
@@ -2118,50 +2118,85 @@ class KrakenClient:
         if not trades:
             return None
         
-        # Kraken uses different pair naming, normalize
-        target_pairs = set()
-        # Try various Kraken naming conventions
-        base = symbol[:-3] if len(symbol) > 3 else symbol
-        for quote in ['USD', 'USDC', 'USDT', 'EUR', 'GBP']:
-            target_pairs.add(f"{base}{quote}")
-            target_pairs.add(f"X{base}Z{quote}")
-            target_pairs.add(f"XX{base}Z{quote}")
-        
+        # Kraken uses different pair naming, normalize strictly (no substring matching!)
+        symbol_norm = str(symbol or "").upper().strip().replace("/", "")
+        base = symbol_norm
+        for q_suf in ("USDT", "USDC", "ZUSD", "ZEUR", "ZGBP", "USD", "EUR", "GBP"):
+            if symbol_norm.endswith(q_suf) and len(symbol_norm) > len(q_suf):
+                base = symbol_norm[:-len(q_suf)]
+                break
+        base_variants = {base}
+        if base in {"BTC", "XBT", "XXBT"}:
+            base_variants.update({"BTC", "XBT", "XXBT"})
+        elif base in {"ETH", "XETH"}:
+            base_variants.update({"ETH", "XETH"})
+        elif base in {"LTC", "XLTC"}:
+            base_variants.update({"LTC", "XLTC"})
+        elif base in {"DOGE", "XDG", "XXDG"}:
+            base_variants.update({"DOGE", "XDG", "XXDG"})
+        target_pairs = {symbol_norm}
+        for bv in base_variants:
+            for quote in ['USD', 'USDC', 'USDT', 'EUR', 'GBP']:
+                target_pairs.add(f"{bv}{quote}")
+                target_pairs.add(f"X{bv}Z{quote}")
+                target_pairs.add(f"XX{bv}Z{quote}")
+                target_pairs.add(f"{bv}Z{quote}")
+
         total_qty = Decimal("0")
         total_cost = Decimal("0")
         total_fees = Decimal("0")
         buy_trades = 0
-        
-        for trade_id, trade in trades.items():
+
+        # CRITICAL: Kraken returns TradesHistory NEWEST-FIRST. Sort strictly
+        # chronologically (oldest -> newest) before running weighted-average cost basis!
+        def _trade_sort_key(item):
+            tid, tr = item
+            try:
+                ts = float((tr or {}).get("time", 0.0) or 0.0)
+            except Exception:
+                ts = 0.0
+            return (ts, str(tid))
+
+        for trade_id, trade in sorted(trades.items(), key=_trade_sort_key):
             if not isinstance(trade, dict) or _valid_kraken_id(trade_id) is None:
                 return None
+            # Skip margin fills so margin positions never contaminate spot cost basis.
+            try:
+                if float(trade.get("margin", 0.0) or 0.0) > 0.0:
+                    continue
+            except Exception:
+                pass
             pair = trade.get('pair')
-            # Check if this trade matches our target symbol
-            if not isinstance(pair, str) or (
-                pair not in target_pairs and symbol not in pair
-            ):
+            if not isinstance(pair, str):
                 continue
-            
+            pair_norm = pair.upper().replace("/", "").strip()
+            if pair_norm not in target_pairs:
+                continue
+
             trade_type = trade.get('type')
             qty = _finite_decimal(trade.get('vol'), positive=True)
             price = _finite_decimal(trade.get('price'), positive=True)
             fee = _finite_decimal(trade.get('fee'), nonnegative=True)
             if trade_type not in {'buy', 'sell'} or qty is None or price is None or fee is None:
                 return None
-            
+
             if trade_type == 'buy':
                 total_qty += qty
                 total_cost += qty * price
                 total_fees += fee
                 buy_trades += 1
             elif trade_type == 'sell':
+                prior_quantity = total_qty
                 total_qty -= qty
-                if total_qty > 0:
-                    prior_quantity = total_qty + qty
-                    if prior_quantity <= 0:
-                        return None
-                    avg_price = total_cost / prior_quantity
-                    total_cost = total_qty * avg_price
+                if total_qty > 0 and prior_quantity > 0:
+                    remaining_ratio = total_qty / prior_quantity
+                    total_cost = total_cost * remaining_ratio
+                    total_fees = total_fees * remaining_ratio
+                else:
+                    total_qty = Decimal("0")
+                    total_cost = Decimal("0")
+                    total_fees = Decimal("0")
+                    buy_trades = 0
         
         if total_qty <= 0 or buy_trades == 0:
             return None

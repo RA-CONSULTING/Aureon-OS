@@ -52,18 +52,18 @@ NOW_DECAY_TAU_SEC = 45.0
 
 VENUE_FRICTION_MODELS: dict[str, dict[str, float]] = {
     "kraken_spot": {
-        "entry_fee_pct": 0.26,
-        "exit_fee_pct": 0.26,
-        "default_spread_pct": 0.08,
-        "slippage_per_leg_pct": 0.04,
+        "entry_fee_pct": max(0.26, float(os.getenv("KRAKEN_SPOT_TAKER_FEE_PCT", "0.80") or 0.80)),
+        "exit_fee_pct": max(0.26, float(os.getenv("KRAKEN_SPOT_TAKER_FEE_PCT", "0.80") or 0.80)),
+        "default_spread_pct": 0.12,
+        "slippage_per_leg_pct": 0.06,
         "carry_per_hour_pct": 0.0,
         "min_notional_usd": 5.0,
     },
     "kraken_margin": {
-        "entry_fee_pct": 0.26,
-        "exit_fee_pct": 0.26,
-        "default_spread_pct": 0.06,
-        "slippage_per_leg_pct": 0.04,
+        "entry_fee_pct": max(0.26, float(os.getenv("KRAKEN_MARGIN_OPEN_FEE_PCT", "0.82") or 0.82)),
+        "exit_fee_pct": max(0.26, float(os.getenv("KRAKEN_MARGIN_CLOSE_FEE_PCT", "0.80") or 0.80)),
+        "default_spread_pct": 0.08,
+        "slippage_per_leg_pct": 0.05,
         "carry_per_hour_pct": 0.005,
         "min_notional_usd": 5.0,
     },
@@ -454,6 +454,12 @@ def evaluate_leapfrog_enigma_swap(
             "underwritten_ev_net_usd": round(b_ev_usd, 6),
             "energy_velocity_usd_per_min": round(b_vel, 6),
         }
+        kraken_loss_swap_allowed = os.getenv("KRAKEN_SPOT_ALLOW_LOSS_SWAP", "0").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         # Mode 1: Profit-Harvest Leapfrog Swap
         if true_net_profit_usd >= 0.01 and b_vel > max(0.0, remaining_now_velocity) * 1.35:
             action = "PROFIT_LEAPFROG_SWAP"
@@ -463,19 +469,22 @@ def evaluate_leapfrog_enigma_swap(
                 f"{best_b.get('symbol')}_vel_${b_vel:.5f}/m"
             )
         # Mode 2: Enigma Quantum-Frog Energy Recovery Swap (sunk-cost detached in the NOW)
+        # Never churn high-fee Kraken Spot positions at a realized loss unless explicitly armed,
+        # because Kraken's 1.60%+ round-trip taker fee + spread destroys capital on loss rotations.
         elif (
             recovery_swap_enabled
+            and not (venue == "kraken" and market_type == "spot" and true_net_profit_usd < 0.0 and not kraken_loss_swap_allowed)
             and hold_sec >= 1800.0
             and (a_is_outflow or true_net_profit_usd < 0.0)
-            and b_prob >= 0.70
-            and tandem_coherence >= 0.78
-            and (b_ev_usd - max(0.0, remaining_now_ev_usd)) > (switching_cost_usd * 1.50)
+            and b_prob >= 0.72
+            and tandem_coherence >= 0.80
+            and (b_ev_usd - max(0.0, remaining_now_ev_usd)) > (switching_cost_usd * 2.0)
         ):
             action = "ENIGMA_ENERGY_SWAP"
             executable_now = True
             reason = (
                 f"stagnant_lot_age_{int(hold_sec)}s_enigma_swap_to_{best_b.get('symbol')}_"
-                f"ev_${b_ev_usd:.4f}_clears_1.5x_switch_cost_${switching_cost_usd:.4f}"
+                f"ev_${b_ev_usd:.4f}_clears_2.0x_switch_cost_${switching_cost_usd:.4f}"
             )
         elif true_net_profit_usd >= 0.01:
             action = "PROFIT_HARVEST_CLOSE"

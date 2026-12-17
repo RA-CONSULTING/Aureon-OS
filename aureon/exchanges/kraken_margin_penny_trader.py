@@ -612,10 +612,11 @@ LIQUIDATION_FORCE = 110       # Margin level % force-close (Kraken liquidates at
 MARGIN_WAVE_ENTRY_PCT = 250.0 # Minimum PROJECTED margin % before entering any position
                               # Gives ~28% wave cushion at 5x, ~47% at 3x, ~14% at 10x
 MIN_TRADE_USD = 25.0          # Minimum trade notional (fee gate)
-KRAKEN_TAKER_FEE = 0.004      # 0.40% per side CONSERVATIVE (actual: opens ~0.376%, closes ~0.35%)
-KRAKEN_OPEN_FEE = 0.00376     # Actual observed opening fee rate
-KRAKEN_CLOSE_FEE = 0.0035     # Actual observed closing fee rate
-KRAKEN_ROLLOVER_RATE = 0.0001 # 0.01% per 4 hours (Kraken margin rollover)
+KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT = max(120.0, float(os.getenv("KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT", "220.0")))
+KRAKEN_TAKER_FEE = max(0.002, float(os.getenv("KRAKEN_TAKER_FEE_RATE", "0.0080")))      # Real observed Kraken taker fee: 0.80% per side
+KRAKEN_OPEN_FEE = max(0.002, float(os.getenv("KRAKEN_MARGIN_OPEN_FEE_RATE", "0.0082"))) # Real observed Kraken margin open fee: 0.80% taker + 0.02% margin open
+KRAKEN_CLOSE_FEE = max(0.002, float(os.getenv("KRAKEN_MARGIN_CLOSE_FEE_RATE", "0.0080"))) # Real observed Kraken margin close fee: 0.80%
+KRAKEN_ROLLOVER_RATE = max(0.0001, float(os.getenv("KRAKEN_ROLLOVER_RATE", "0.0002")))  # Real Kraken margin rollover: 0.02% per 4 hours
 KRAKEN_ROLLOVER_INTERVAL = 4 * 3600  # 4 hours in seconds
 MARGIN_BUFFER = 0.70          # Use 70% of free margin (30% safety for margin level)
 KRAKEN_FAST_PROFIT_CAPTURE_ENABLED = os.getenv("KRAKEN_FAST_PROFIT_CAPTURE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
@@ -3633,7 +3634,7 @@ class KrakenMarginArmyTrader:
             "pair_type": "fallback",
             "source": "fallback",
         }
-        if self.kraken_fee_tracker is None:
+        if getattr(self, "kraken_fee_tracker", None) is None:
             self._fee_snapshot = dict(fallback)
             return fallback
         try:
@@ -3649,8 +3650,10 @@ class KrakenMarginArmyTrader:
     def _get_open_close_fee_rates(self, symbol: str = "") -> Tuple[float, float]:
         """Return effective open/close fee rates for selector and monitor math."""
         taker_rates = self._get_fee_rates(symbol=symbol, is_taker=True)
-        open_fee = float(taker_rates.get("current", KRAKEN_OPEN_FEE) or KRAKEN_OPEN_FEE)
-        close_fee = float(taker_rates.get("current", KRAKEN_CLOSE_FEE) or KRAKEN_CLOSE_FEE)
+        tracked_rate = float(taker_rates.get("current", KRAKEN_TAKER_FEE) or KRAKEN_TAKER_FEE)
+        # Never underestimate real Kraken margin billing (0.82% open / 0.80% close observed).
+        open_fee = max(tracked_rate + 0.0002, KRAKEN_OPEN_FEE)
+        close_fee = max(tracked_rate, KRAKEN_CLOSE_FEE)
         return open_fee, close_fee
 
     def _estimate_round_trip_fee(self, trade_value: float, symbol: str = "") -> Tuple[float, float, float]:
@@ -5589,7 +5592,7 @@ class KrakenMarginArmyTrader:
             observed["equity_value"] < 0
             or observed["trade_balance"] < 0
             or observed["margin_amount"] < 0
-            or observed["free_margin"] < 0
+            or (observed["free_margin"] < 0 and observed["margin_amount"] <= 0)
             or (observed["margin_level"] is not None and observed["margin_level"] < 0)
         ):
             raise RuntimeError("Kraken margin account receipt contains invalid negative balances")
@@ -5658,10 +5661,18 @@ class KrakenMarginArmyTrader:
         return self.dynamic_sizer.profit_target_usd(equity, PROFIT_TARGET_USD)
 
     def _dynamic_profit_target_for_trade(self, trade_value: float = 0.0) -> float:
+        tv = max(0.0, float(trade_value or 0.0))
         try:
-            return self._dynamic_profit_target_for_equity(self._get_margin_capital().equity)
+            target = float(self._dynamic_profit_target_for_equity(self._get_margin_capital().equity))
         except Exception:
-            return PROFIT_TARGET_USD
+            target = (
+                max(DYNAMIC_MIN_PROFIT_USD, min(PROFIT_TARGET_USD, tv * 0.015))
+                if tv > 0.0
+                else PROFIT_TARGET_USD
+            )
+        if tv > 0.0:
+            target = max(DYNAMIC_MIN_PROFIT_USD, min(target, max(DYNAMIC_MIN_PROFIT_USD, tv * 0.025)))
+        return round(target, 6)
 
     def _trade_profit_target(self, trade: ActiveTrade) -> float:
         stored = float(getattr(trade, "profit_target_usd", 0.0) or 0.0)
@@ -7119,6 +7130,50 @@ class KrakenMarginArmyTrader:
                 "position_committed": False,
             }
             return None
+        required_margin = (quantity * quote["price"]) / max(1, leverage_value)
+        used_margin_val = max(
+            0.0,
+            float(getattr(account, "margin_used", getattr(account, "used_margin", 0.0)) or 0.0),
+        )
+        equity_val = float(getattr(account, "equity", 0.0) or 0.0)
+        margin_level_val = float(getattr(account, "margin_level", 0.0) or 0.0)
+        projected_used_margin = used_margin_val + required_margin
+        projected_margin_level = (
+            (equity_val / projected_used_margin) * 100.0
+            if projected_used_margin > 0 and equity_val > 0
+            else 9999.0
+        )
+        if float(account.free_margin) <= 0.0 or (
+            projected_used_margin > 0
+            and equity_val > 0
+            and projected_margin_level < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT
+        ):
+            self._last_execution_receipt = {
+                "status": "NOT_SUBMITTED",
+                "data_status": "live",
+                "reason": (
+                    f"kraken_margin_level_below_safety_floor"
+                    f"(ml={margin_level_val:.1f}%,proj={projected_margin_level:.1f}%,"
+                    f"floor={KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT:.1f}%)"
+                ),
+                "position_committed": False,
+            }
+            return None
+        try:
+            live_open = self.client.get_open_margin_positions(do_calcs=False) if hasattr(self.client, "get_open_margin_positions") else []
+            for kp in (live_open or []):
+                kp_pair = str(kp.get("pair") or "").upper()
+                kp_alt = str(getattr(self.client, "_int_to_alt", {}).get(kp_pair, kp_pair) or "").upper()
+                if kp_pair == str(pair_info.pair).upper() or kp_alt == str(pair_info.pair).upper():
+                    self._last_execution_receipt = {
+                        "status": "NOT_SUBMITTED",
+                        "data_status": "live",
+                        "reason": f"kraken_margin_same_pair_stack_blocked({pair_info.pair})",
+                        "position_committed": False,
+                    }
+                    return None
+        except Exception:
+            pass
         try:
             submission = self.client.place_margin_order(
                 symbol=pair_info.pair,
@@ -8144,11 +8199,17 @@ class KrakenMarginArmyTrader:
 
                 breakeven_price = entry_price
                 target_usd = self._dynamic_profit_target_for_trade(cost)
+                _, close_fee_rate = self._get_open_close_fee_rates(alt_pair)
+                open_ts = float(kp.get("open_time", time.time()) or time.time())
+                rollover_periods = max(0, int((time.time() - open_ts) // KRAKEN_ROLLOVER_INTERVAL))
+                est_rollover = cost * KRAKEN_ROLLOVER_RATE * rollover_periods
+                est_close_fee = cost * close_fee_rate
+                total_cost_usd = fee_total + est_close_fee + est_rollover
                 if volume > 0 and entry_price > 0:
                     if side == "buy":
-                        breakeven_price = entry_price + (fee_total + target_usd) / volume
+                        breakeven_price = entry_price + (total_cost_usd + target_usd) / volume
                     elif side == "sell":
-                        breakeven_price = entry_price - (fee_total + target_usd) / volume
+                        breakeven_price = max(0.0, entry_price - (total_cost_usd + target_usd) / volume)
 
                 trade = ActiveTrade(
                     pair=alt_pair,
@@ -8157,11 +8218,12 @@ class KrakenMarginArmyTrader:
                     entry_price=entry_price,
                     leverage=leverage,
                     entry_fee=fee_total,
-                    entry_time=float(kp.get("open_time", time.time()) or time.time()),
+                    entry_time=open_ts,
                     order_id=str(kp.get("position_id", "")),
                     cost=cost,
                     breakeven_price=breakeven_price,
                     binance_symbol=self._binance_symbol_for_pair(alt_pair),
+                    rollover_fees=round(est_rollover, 6),
                     profit_target_usd=target_usd,
                 )
                 primary_trade = live_positions_by_slot[slot]
@@ -8216,12 +8278,28 @@ class KrakenMarginArmyTrader:
                 td = state.get(slot)
                 reconciled = live_positions_by_slot.get(slot)
                 if reconciled is not None:
-                    if td:
+                    if td and str(td.get("pair") or "") == str(reconciled.pair) and (
+                        not td.get("order_id") or str(td.get("order_id")) == str(reconciled.order_id)
+                    ):
                         filtered = {k: v for k, v in td.items() if k in valid_fields}
-                        for key in ("breakeven_price", "rollover_fees", "last_rollover_check", "profit_target_usd", "cognition_plan"):
+                        for key in ("rollover_fees", "last_rollover_check", "profit_target_usd", "cognition_plan"):
                             value = filtered.get(key)
                             if value not in (None, "", 0):
                                 setattr(reconciled, key, value)
+                        # Only accept persisted breakeven_price if it is sane (within 25% of live entry_price)
+                        # so stale BTC prices can never contaminate ETH/SOL positions.
+                        saved_be = filtered.get("breakeven_price")
+                        if (
+                            isinstance(saved_be, (int, float))
+                            and saved_be > 0
+                            and reconciled.entry_price > 0
+                            and abs(float(saved_be) - reconciled.entry_price) / reconciled.entry_price <= 0.25
+                        ):
+                            # Prefer the stricter fee-honest breakeven computed from live position
+                            if reconciled.side == "buy":
+                                reconciled.breakeven_price = max(reconciled.breakeven_price, float(saved_be))
+                            else:
+                                reconciled.breakeven_price = min(reconciled.breakeven_price, float(saved_be))
                     setattr(self, attr, reconciled)
                     logger.info(f"Resumed {slot} from Kraken: {reconciled.pair} {reconciled.side.upper()}")
                     if reconciled.binance_symbol:
@@ -8254,7 +8332,7 @@ class KrakenMarginArmyTrader:
             self.active_trade = self.active_long or self.active_short
 
             # Register restored positions with orchestrator for cross-system awareness
-            if self.orchestrator is not None:
+            if getattr(self, "orchestrator", None) is not None:
                 for pos in (self.active_long, self.active_short, *self.extra_active_longs, *self.extra_active_shorts):
                     if pos is not None:
                         try:

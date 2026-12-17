@@ -152,8 +152,8 @@ def test_leapfrog_and_enigma_swap_respects_min_notional_and_profit_modes() -> No
     assert profit_swap["executable_now"] is True
     assert profit_swap["target"]["symbol"] == "SOLUSD"
 
-    # Stagnant lot >= $5.00 triggers ENIGMA_ENERGY_SWAP when target EV clears 1.5x switching cost
-    enigma_swap = evaluate_leapfrog_enigma_swap(
+    # High-fee Kraken Spot loss churn is blocked by default (KRAKEN_SPOT_ALLOW_LOSS_SWAP=0)
+    enigma_blocked = evaluate_leapfrog_enigma_swap(
         position={
             "id": "kraken-spot-CRO",
             "venue": "kraken",
@@ -167,6 +167,29 @@ def test_leapfrog_and_enigma_swap_respects_min_notional_and_profit_modes() -> No
         },
         same_venue_targets=[target_b],
         cross_venue_targets=[target_b],
+        observer_collapse_by_symbol={"CROUSD": {"action": "SELL", "net_collapse_vector": -0.5}},
+        tandem_coherence=0.92,
+        recovery_swap_enabled=True,
+    )
+    assert enigma_blocked["action"] == "HOLD_WAIT_NOW"
+    assert enigma_blocked["executable_now"] is False
+
+    # Low-fee venue stagnant lot >= $5.00 triggers ENIGMA_ENERGY_SWAP when target EV clears 2.0x switching cost
+    binance_target = dict(target_b, venue="binance", underwritten_ev_net_usd=0.22)
+    enigma_swap = evaluate_leapfrog_enigma_swap(
+        position={
+            "id": "binance-spot-CRO",
+            "venue": "binance",
+            "market_type": "spot",
+            "symbol": "CROUSD",
+            "base_asset": "CRO",
+            "current_value_usd": 5.87,
+            "entry_value_usd": 10.87,
+            "true_net_profit_usd": -5.11,
+            "hold_seconds": 122000.0,
+        },
+        same_venue_targets=[binance_target],
+        cross_venue_targets=[binance_target],
         observer_collapse_by_symbol={"CROUSD": {"action": "SELL", "net_collapse_vector": -0.5}},
         tandem_coherence=0.92,
         recovery_swap_enabled=True,
