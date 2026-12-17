@@ -10136,8 +10136,12 @@ class KrakenMarginArmyTrader:
             except Exception:
                 pass
 
-        # ── PHASE 1: Monitor active positions ─────────────────────────────
-        for label, trade in [("LONG", self.active_long), ("SHORT", self.active_short)]:
+        # ── PHASE 1: Monitor ALL active positions (primary + any stacked extras) ──
+        monitored_slots = (
+            [("LONG", t) for t in ([self.active_long] if self.active_long else []) + list(getattr(self, "extra_active_longs", []) or []) if t]
+            + [("SHORT", t) for t in ([self.active_short] if self.active_short else []) + list(getattr(self, "extra_active_shorts", []) or []) if t]
+        )
+        for label, trade in monitored_slots:
             if trade:
                 result = self.monitor_position(trade=trade)
                 if result:
@@ -10150,9 +10154,24 @@ class KrakenMarginArmyTrader:
                     closed_this_tick.append(result)
                     self._save_results()
 
+        # Check cached/live margin collateral health BEFORE running 75s entry scans or shadow promotions
+        margin_entry_allowed = True
+        try:
+            cap_snap = self._get_margin_capital(force=False)
+            m_used = float(getattr(cap_snap, "margin_used", getattr(cap_snap, "used_margin", 0.0)) or 0.0)
+            m_free = float(getattr(cap_snap, "free_margin", 0.0) or 0.0)
+            m_lvl = float(getattr(cap_snap, "margin_level", 0.0) or 0.0)
+            if m_free < 2.5 or (m_used > 0.0 and 0.0 < m_lvl < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT):
+                margin_entry_allowed = False
+        except Exception:
+            pass
+
         # ── PHASE 2: Update validation shadows ────────────────────────────
         if self.shadow_trades:
             self.update_shadows()
+
+        if not margin_entry_allowed:
+            return closed_this_tick
 
         # ── PHASE 3: Promote validated shadows (Orchestrator gated) ───────
         for shadow in list(self.shadow_trades):

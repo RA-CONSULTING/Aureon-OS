@@ -1202,7 +1202,8 @@ def compute_pair_pricing_structure(
         if asset_cat in {"equity", "global_index"}:
             maker_fee_bps = 0.0
             taker_fee_bps = 0.0
-            regulatory_exit_usd = 0.01
+            # SEC ($27.80/$1M) + FINRA TAF ($0.000166/sh) proportional on fractional shares, capped at $0.01
+            regulatory_exit_usd = round(max(0.0005, min(0.01, quote_val * 0.0003)), 6) if quote_val > 0 else 0.0005
             fee_schedule_type = "alpaca_us_equity"
             min_notional_usd = 1.0
         else:

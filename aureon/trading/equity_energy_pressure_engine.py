@@ -369,56 +369,46 @@ def compute_organism_energy_pressure(
     bt = _read_json(sdir / "unified_probability_backtest.json")
     eflow = _read_json(sdir / "global_energy_flow.json")
 
-    # 1. Real per-venue equity & free cash (ZERO fabricated balances)
-    krk_bal = pbal.get("kraken") if isinstance(pbal.get("kraken"), Mapping) else {}
-    kraken_equity_usd = max(
-        0.0,
-        _finite(combined.get("kraken_equity"), 0.0)
-        or _finite(krk_bal.get("total_usd_estimate"), 0.0),
-    )
-    kraken_free_usd = max(
-        0.0,
-        _finite(krk_bal.get("tradable_cash_usd"), 0.0) or kraken_equity_usd,
-    )
-    kraken_reserve_usd = min(kraken_free_usd, max(0.0, _finite(os.getenv("KRAKEN_SPOT_COLLATERAL_RESERVE_USD", "3.0"), 3.0)))
-    kraken_deployable_usd = max(0.0, kraken_free_usd - kraken_reserve_usd)
+    # 1. Real per-venue equity, used margin/positions & free cash (ZERO fabricated balances)
+    from aureon.trading.exchange_metadata_energy_playbook import audit_four_exchange_ground_truth
 
-    capital_equity_gbp = max(
-        0.0,
-        _finite(combined.get("capital_equity_gbp"), 0.0)
-        or _finite(cap_mon.get("balance_gbp"), 0.0)
-        or _finite(king.get("current_capital_gbp"), 0.0),
-    )
-    capital_used_gbp = max(
-        0.0,
-        _finite(combined.get("capital_used_gbp"), 0.0)
-        or _finite(cap_mon.get("used_margin_gbp"), 0.0),
-    )
-    capital_free_gbp = max(0.0, _finite(cap_mon.get("free_gbp"), 0.0) or (capital_equity_gbp - capital_used_gbp))
-    capital_reserve_gbp = min(capital_equity_gbp, max(10.0, capital_equity_gbp * 0.45)) if capital_equity_gbp > 0 else 0.0
-    capital_deployable_gbp = max(0.0, capital_free_gbp - capital_reserve_gbp)
-    capital_equity_usd = capital_equity_gbp * gbp_to_usd
-    capital_free_usd = capital_free_gbp * gbp_to_usd
-    capital_used_usd = capital_used_gbp * gbp_to_usd
-    capital_deployable_usd = capital_deployable_gbp * gbp_to_usd
+    gt = audit_four_exchange_ground_truth(state_dir=sdir, gbp_to_usd=gbp_to_usd)
+    gt_venues = gt.get("venues") if isinstance(gt.get("venues"), Mapping) else {}
 
-    alpaca_equity_usd = max(0.0, _finite(combined.get("alpaca_equity"), 0.0))
-    alpaca_reserve_usd = min(alpaca_equity_usd, 2.0)
-    alpaca_deployable_usd = max(0.0, alpaca_equity_usd - alpaca_reserve_usd)
+    krk_gt = gt_venues.get("kraken") if isinstance(gt_venues.get("kraken"), Mapping) else {}
+    cap_gt = gt_venues.get("capital") if isinstance(gt_venues.get("capital"), Mapping) else {}
+    alp_gt = gt_venues.get("alpaca") if isinstance(gt_venues.get("alpaca"), Mapping) else {}
+    bin_gt = gt_venues.get("binance") if isinstance(gt_venues.get("binance"), Mapping) else {}
 
-    bin_bal = pbal.get("binance") if isinstance(pbal.get("binance"), Mapping) else {}
-    binance_equity_usd = max(
-        0.0,
-        _finite(combined.get("binance_equity"), 0.0)
-        or _finite(bin_bal.get("tradable_cash_usd"), 0.0),
-    )
-    binance_reserve_usd = min(binance_equity_usd, 1.0)
-    binance_deployable_usd = max(0.0, binance_equity_usd - binance_reserve_usd)
+    kraken_equity_usd = _finite(krk_gt.get("equity_usd"), 0.0)
+    kraken_free_usd = _finite(krk_gt.get("free_usd"), 0.0)
+    kraken_used_usd = _finite(krk_gt.get("used_usd"), 0.0)
+    kraken_reserve_usd = _finite(krk_gt.get("reserve_usd"), 0.0)
+    kraken_deployable_usd = _finite(krk_gt.get("deployable_pressure_usd"), 0.0)
+
+    capital_equity_gbp = _finite(cap_gt.get("equity_gbp"), 0.0)
+    capital_reserve_gbp = _finite(cap_gt.get("reserve_usd"), 0.0) / max(gbp_to_usd, 0.01)
+    capital_equity_usd = _finite(cap_gt.get("equity_usd"), 0.0)
+    capital_free_usd = _finite(cap_gt.get("free_usd"), 0.0)
+    capital_used_usd = _finite(cap_gt.get("used_usd"), 0.0)
+    capital_deployable_usd = _finite(cap_gt.get("deployable_pressure_usd"), 0.0)
+
+    alpaca_equity_usd = _finite(alp_gt.get("equity_usd"), 0.0)
+    alpaca_free_usd = _finite(alp_gt.get("free_usd"), 0.0)
+    alpaca_used_usd = _finite(alp_gt.get("used_usd"), 0.0)
+    alpaca_reserve_usd = _finite(alp_gt.get("reserve_usd"), 0.0)
+    alpaca_deployable_usd = _finite(alp_gt.get("deployable_pressure_usd"), 0.0)
+
+    binance_equity_usd = _finite(bin_gt.get("equity_usd"), 0.0)
+    binance_free_usd = _finite(bin_gt.get("free_usd"), 0.0)
+    binance_used_usd = _finite(bin_gt.get("used_usd"), 0.0)
+    binance_reserve_usd = _finite(bin_gt.get("reserve_usd"), 0.0)
+    binance_deployable_usd = _finite(bin_gt.get("deployable_pressure_usd"), 0.0)
 
     total_equity_usd = kraken_equity_usd + capital_equity_usd + alpaca_equity_usd + binance_equity_usd
     total_equity_gbp = total_equity_usd / max(gbp_to_usd, 0.01)
-    total_free_usd = kraken_free_usd + capital_free_usd + alpaca_equity_usd + binance_equity_usd
-    total_used_usd = capital_used_usd + max(0.0, kraken_equity_usd - kraken_free_usd)
+    total_free_usd = kraken_free_usd + capital_free_usd + alpaca_free_usd + binance_free_usd
+    total_used_usd = capital_used_usd + kraken_used_usd + alpaca_used_usd + binance_used_usd
     total_deployable_usd = kraken_deployable_usd + capital_deployable_usd + alpaca_deployable_usd + binance_deployable_usd
     utilization_ratio = _clamp(total_used_usd / max(total_equity_usd, 1e-6), 0.0, 1.0) if total_equity_usd > 0 else 0.0
     idle_pressure_ratio = _clamp(1.0 - utilization_ratio, 0.0, 1.0)
@@ -514,16 +504,16 @@ def compute_organism_energy_pressure(
         "alpaca": _venue_row(
             "alpaca",
             alpaca_equity_usd,
-            alpaca_equity_usd,
+            alpaca_free_usd,
             alpaca_reserve_usd,
             alpaca_deployable_usd,
             max_lev=1,
-            note="US Equities Spot (UK crypto inactive; arms during 14:30-21:00 UTC US session)",
+            note="US Equities Spot ($1.00 fractional min; UK crypto inactive; arms during 14:30-21:00 UTC US session)",
         ),
         "binance": _venue_row(
             "binance",
             binance_equity_usd,
-            binance_equity_usd,
+            binance_free_usd,
             binance_reserve_usd,
             binance_deployable_usd,
             max_lev=1,

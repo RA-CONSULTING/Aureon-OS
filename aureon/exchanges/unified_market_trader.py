@@ -3402,15 +3402,120 @@ class UnifiedMarketTrader:
                 "capital_unified_waveform_check": capital_payload.get("capital_unified_waveform_check", {}) if isinstance(capital_payload, dict) else {},
                 "capital_no_loss_hold_queue": capital_payload.get("capital_no_loss_hold_queue", {}) if isinstance(capital_payload, dict) else {},
                 "kraken_asset_registry": self._load_kraken_asset_registry_summary(),
-                "portfolio_balances": {
-                    "kraken": kraken_payload.get("portfolio_balances") or kraken_payload.get("balance_snapshot") or {},
-                    "capital": capital_payload.get("portfolio_balances") or capital_payload.get("balance_snapshot") or {},
-                },
+                "portfolio_balances": self._four_exchange_portfolio_balances_snapshot(
+                    kraken_payload,
+                    capital_payload,
+                ),
             },
         }
         self._latest_dashboard_payload = self._copy_payload(payload)
         self._write_runtime_status_file()
         return payload
+
+    def _four_exchange_portfolio_balances_snapshot(
+        self,
+        kraken_payload: Dict[str, Any],
+        capital_payload: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Ground-truth per-exchange balance, free cash, used margin, and restriction metadata."""
+        # 1. Kraken (Spot + shared-collateral Margin)
+        krk_base = dict(kraken_payload.get("portfolio_balances") or kraken_payload.get("balance_snapshot") or {})
+        if self.kraken is not None:
+            try:
+                cap_snap = getattr(self.kraken, "_last_margin_capital", None)
+                if cap_snap is not None:
+                    krk_base["margin_used_usd"] = round(
+                        float(getattr(cap_snap, "margin_used", getattr(cap_snap, "used_margin", 0.0)) or 0.0), 4
+                    )
+                    krk_base["free_margin_usd"] = round(float(getattr(cap_snap, "free_margin", 0.0) or 0.0), 4)
+                    krk_base["margin_level_pct"] = round(float(getattr(cap_snap, "margin_level", 0.0) or 0.0), 2)
+                    krk_base["margin_equity_usd"] = round(float(getattr(cap_snap, "equity", 0.0) or 0.0), 4)
+            except Exception:
+                pass
+            try:
+                k_open = []
+                for attr in ("active_long", "active_short"):
+                    tr = getattr(self.kraken, attr, None)
+                    if tr is not None and getattr(tr, "pair", None):
+                        k_open.append(str(tr.pair))
+                for attr in ("extra_active_longs", "extra_active_shorts"):
+                    for tr in (getattr(self.kraken, attr, None) or []):
+                        if tr is not None and getattr(tr, "pair", None):
+                            k_open.append(str(tr.pair))
+                krk_base["open_margin_pairs"] = sorted(set(k_open))
+            except Exception:
+                pass
+
+        # 2. Capital.com CFD (GBP equity, available cash, used margin)
+        cap_base = dict(capital_payload.get("portfolio_balances") or capital_payload.get("balance_snapshot") or {})
+        if isinstance(capital_payload, dict):
+            if "equity_gbp" in capital_payload:
+                cap_base["equity_gbp"] = round(float(capital_payload.get("equity_gbp") or 0.0), 4)
+            for k_src, k_dst in (
+                ("available_gbp", "available_gbp"),
+                ("free_gbp", "available_gbp"),
+                ("used_margin_gbp", "used_margin_gbp"),
+            ):
+                if k_src in capital_payload and capital_payload.get(k_src) is not None:
+                    cap_base[k_dst] = round(float(capital_payload.get(k_src) or 0.0), 4)
+            risk_env = capital_payload.get("capital_risk_envelope")
+            if isinstance(risk_env, dict):
+                if "available_gbp" not in cap_base and risk_env.get("free_gbp") is not None:
+                    cap_base["available_gbp"] = round(float(risk_env.get("free_gbp") or 0.0), 4)
+                if "used_margin_gbp" not in cap_base and risk_env.get("used_margin_gbp") is not None:
+                    cap_base["used_margin_gbp"] = round(float(risk_env.get("used_margin_gbp") or 0.0), 4)
+
+        # 3. Alpaca (explicit cash_usd vs equity_usd + crypto_status + open symbols)
+        alp_base: Dict[str, Any] = {
+            "available": bool(self.alpaca is not None and not self.alpaca_error),
+            "crypto_status": str(getattr(self, "_alpaca_crypto_status", "") or "INACTIVE").upper(),
+            "open_symbols": sorted(self._alpaca_open_long_symbols()) if self.alpaca is not None and not self.alpaca_error else [],
+        }
+        if self.alpaca is not None and not self.alpaca_error:
+            try:
+                now_ts = time.time()
+                cached_acct = getattr(self, "_alpaca_account_meta_cache", None)
+                cached_at = float(getattr(self, "_alpaca_account_meta_at", 0.0) or 0.0)
+                if not isinstance(cached_acct, dict) or (now_ts - cached_at) >= 15.0:
+                    acct = self.alpaca.get_account() if hasattr(self.alpaca, "get_account") else {}
+                    if isinstance(acct, dict) and acct:
+                        cached_acct = acct
+                        self._alpaca_account_meta_cache = acct
+                        self._alpaca_account_meta_at = now_ts
+                if isinstance(cached_acct, dict) and cached_acct:
+                    alp_base["cash_usd"] = round(float(cached_acct.get("cash") or 0.0), 4)
+                    alp_base["equity_usd"] = round(float(cached_acct.get("equity") or 0.0), 4)
+                    alp_base["buying_power_usd"] = round(float(cached_acct.get("buying_power") or 0.0), 4)
+                    if cached_acct.get("crypto_status"):
+                        alp_base["crypto_status"] = str(cached_acct.get("crypto_status")).upper()
+            except Exception:
+                pass
+
+        # 4. Binance (UK Spot + Simple Earn locked asset metadata)
+        bin_diag = getattr(self, "_binance_diag", {}) or {}
+        free_quotes = bin_diag.get("free_quote_balances") if isinstance(bin_diag.get("free_quote_balances"), dict) else {}
+        bin_free_usd = 0.0
+        for q_asset, q_amt in free_quotes.items():
+            try:
+                val = float(q_amt or 0.0)
+            except Exception:
+                val = 0.0
+            if val > 0:
+                bin_free_usd += val * (1.27 if str(q_asset).upper() == "GBP" else 1.0)
+        bin_base: Dict[str, Any] = {
+            "available": bool(bin_diag.get("account_ok", False)),
+            "uk_mode": bool(bin_diag.get("uk_mode", getattr(self.binance, "uk_mode", True) if self.binance is not None else True)),
+            "margin_available": bool(bin_diag.get("margin_available", False)),
+            "free_quote_usd": round(bin_free_usd, 4),
+            "free_quote_balances": dict(free_quotes),
+            "earn_locked_assets": list(bin_diag.get("earn_locked_assets") or []),
+        }
+        return {
+            "kraken": krk_base,
+            "capital": cap_base,
+            "alpaca": alp_base,
+            "binance": bin_base,
+        }
 
     def _load_kraken_asset_registry_summary(self) -> Dict[str, Any]:
         """Read the Kraken tradable asset registry without dragging the full book into runtime."""
@@ -8647,10 +8752,10 @@ class UnifiedMarketTrader:
         quote_value = max(0.0, float(quote_usd or 0.0))
         is_crypto = self._is_alpaca_crypto_symbol(symbol, asset_class)
         # Alpaca Crypto Tier 1: 0.25% taker per side + 0.08% spread + 0.05% slippage.
-        # Alpaca US Equities: $0 commission + 0.05% spread + 0.03% slippage + $0.01 FINRA/SEC TAF buffer.
+        # Alpaca US Equities: $0 commission + 0.05% spread + 0.03% slippage + proportional SEC/FINRA TAF buffer.
         taker_fee_rate = 0.0025 if is_crypto else 0.0
         spread_slippage_rate = 0.0013 if is_crypto else 0.0008
-        regulatory_exit_usd = 0.0 if is_crypto else 0.01
+        regulatory_exit_usd = 0.0 if is_crypto else round(max(0.0005, min(0.01, quote_value * 0.0003)), 6)
         entry_fee = quote_value * taker_fee_rate
         exit_fee = (quote_value * taker_fee_rate) + regulatory_exit_usd
         spread_slippage_usd = quote_value * spread_slippage_rate
@@ -8724,7 +8829,8 @@ class UnifiedMarketTrader:
             asset_class = str(pos.get("asset_class") or "")
             is_crypto = self._is_alpaca_crypto_symbol(symbol, asset_class)
             entry_fee_buffer = cost_basis * (0.0025 if is_crypto else 0.0)
-            exit_fee_usd = market_value * (0.0025 if is_crypto else 0.0) + (0.0 if is_crypto else 0.01)
+            reg_exit_usd = 0.0 if is_crypto else round(max(0.0005, min(0.01, market_value * 0.0003)), 6)
+            exit_fee_usd = market_value * (0.0025 if is_crypto else 0.0) + reg_exit_usd
             slippage_usd = market_value * 0.0005
             gross_pnl = market_value - cost_basis
             true_net = gross_pnl - entry_fee_buffer - exit_fee_usd - slippage_usd
@@ -8793,12 +8899,33 @@ class UnifiedMarketTrader:
             return {"ok": False, "submitted": False, "status": "no_data", "venue": "alpaca", "market_type": "spot", "symbol": symbol, "side": side_norm, "reason": str(price_receipt.get("reason") or "fresh_price_receipt_required"), "price_evidence": price_receipt}
         cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
         if side_norm == "buy":
+            # Prevent stacking duplicate BUY orders on an already-open Alpaca long position
+            open_longs_now = self._alpaca_open_long_symbols()
+            if symbol.upper() in open_longs_now:
+                return {
+                    "ok": False,
+                    "submitted": False,
+                    "status": "held",
+                    "venue": "alpaca",
+                    "market_type": "spot",
+                    "symbol": symbol,
+                    "side": side_norm,
+                    "cost_profile": cost_profile,
+                    "reason": f"alpaca_spot_position_already_open:{symbol}",
+                }
             cash_reserve_usd = max(0.0, _env_float("ALPACA_SPOT_CASH_RESERVE_USD", 2.00))
+            alpaca_min_quote_usd = max(1.0, _env_float("ALPACA_SPOT_MIN_QUOTE_USD", 1.00))
             try:
                 acct = self.alpaca.get_account() if hasattr(self.alpaca, "get_account") else {}
                 avail_cash = self._finite_number((acct or {}).get("cash"), nonnegative=True)
             except Exception:
                 avail_cash = None
+            # Fractional US equities support orders down to $1.00 — clamp gracefully when deployable cash is $1.00..quote_usd
+            if avail_cash is not None:
+                safe_above_reserve = round(avail_cash - cash_reserve_usd - float(cost_profile.get("estimated_entry_fee_usd", 0.0) or 0.0) - 0.01, 2)
+                if alpaca_min_quote_usd <= safe_above_reserve < quote_usd:
+                    quote_usd = safe_above_reserve
+                    cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
             dynamic_sizing = os.getenv("ALPACA_SPOT_DYNAMIC_SIZING", "1").strip().lower() in {"1", "true", "yes", "on"}
             if dynamic_sizing and avail_cash is not None:
                 max_quote_cap = max(quote_usd, _env_float("ALPACA_SPOT_MAX_QUOTE_USD", 12.0))
@@ -8818,14 +8945,14 @@ class UnifiedMarketTrader:
                         asset_category=cat_key,
                         pair_archetype=str(tax.get("pair_archetype") or "equity_pair"),
                         exchange_max_leverage=1,
-                        min_trade_usd=quote_usd,
+                        min_trade_usd=alpaca_min_quote_usd,
                         env_max_quote_usd=max_quote_cap,
                         candidate_context=candidate_context,
                     )
                     alp_plan = DynamicMarginSizer().plan_spot(
                         avail_cash,
                         reserve_usd=cash_reserve_usd,
-                        min_quote_usd=quote_usd,
+                        min_quote_usd=alpaca_min_quote_usd,
                         max_quote_usd=max_quote_cap,
                         price=price,
                         entry_fee_rate=float(cost_profile.get("taker_fee_rate", 0.0) or 0.0),
@@ -8838,13 +8965,13 @@ class UnifiedMarketTrader:
                         boldness_multiplier=cap_decision.boldness_multiplier,
                         capability_decision=cap_decision,
                     )
-                    if alp_plan.approved and alp_plan.quote_usd > quote_usd:
+                    if alp_plan.approved and alp_plan.quote_usd >= alpaca_min_quote_usd:
                         quote_usd = alp_plan.quote_usd
                         cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
                         cost_profile["energy_pressure_capability"] = cap_decision.to_dict()
                 except Exception:
-                    safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.05)
-                    if safe_deployable > quote_usd:
+                    safe_deployable = max(0.0, avail_cash - cash_reserve_usd - cost_profile["estimated_entry_fee_usd"] - 0.02)
+                    if safe_deployable >= alpaca_min_quote_usd:
                         quote_usd = round(min(safe_deployable, max_quote_cap), 2)
                         cost_profile = self._alpaca_spot_cost_profile(side_norm, symbol, quote_usd, price)
             required_cash = quote_usd + cost_profile["estimated_entry_fee_usd"] + cash_reserve_usd
@@ -9262,10 +9389,10 @@ class UnifiedMarketTrader:
             try:
                 tb_guard = client.get_trade_balance()
                 if isinstance(tb_guard, dict) and tb_guard:
-                    m_used = float(tb_guard.get("margin", tb_guard.get("m", 0.0)) or 0.0)
+                    m_used = float(tb_guard.get("margin_amount", tb_guard.get("margin", tb_guard.get("m", 0.0))) or 0.0)
                     m_level = float(tb_guard.get("margin_level", tb_guard.get("ml", 0.0)) or 0.0)
                     m_free = float(tb_guard.get("free_margin", tb_guard.get("mf", 0.0)) or 0.0)
-                    m_eq = float(tb_guard.get("equity", tb_guard.get("e", 0.0)) or 0.0)
+                    m_eq = float(tb_guard.get("equity_value", tb_guard.get("equity", tb_guard.get("e", 0.0))) or 0.0)
                     req_m = margin_quote_usd / max(1, leverage)
                     proj_m = m_used + req_m
                     proj_ml = (m_eq / proj_m) * 100.0 if proj_m > 0 and m_eq > 0 else m_level
@@ -11062,6 +11189,49 @@ class UnifiedMarketTrader:
         )
         alpaca_us_eq_hours = self._is_alpaca_us_equity_hours_now()
         alpaca_open_longs = self._alpaca_open_long_symbols() if alpaca_client_ok else set()
+        alpaca_deployable_cash_usd: Optional[float] = None
+        if alpaca_client_ok:
+            try:
+                _alp_acct = getattr(self, "_alpaca_account_meta_cache", None)
+                if not isinstance(_alp_acct, dict) and hasattr(self.alpaca, "get_account"):
+                    _alp_acct = self.alpaca.get_account()
+                    if isinstance(_alp_acct, dict) and _alp_acct:
+                        self._alpaca_account_meta_cache = _alp_acct
+                        self._alpaca_account_meta_at = time.time()
+                if isinstance(_alp_acct, dict) and _alp_acct.get("cash") is not None:
+                    _alp_cash = float(_alp_acct.get("cash") or 0.0)
+                    _alp_res = max(0.0, _env_float("ALPACA_SPOT_CASH_RESERVE_USD", 2.00))
+                    alpaca_deployable_cash_usd = max(0.0, _alp_cash - _alp_res)
+            except Exception:
+                alpaca_deployable_cash_usd = None
+
+        kraken_margin_open_norms: set[str] = set()
+        kraken_margin_global_blockers: List[str] = []
+        if self.kraken_ready and self.kraken is not None:
+            try:
+                _k_cap = getattr(self.kraken, "_last_margin_capital", None)
+                if _k_cap is not None:
+                    _km_used = float(getattr(_k_cap, "margin_used", getattr(_k_cap, "used_margin", 0.0)) or 0.0)
+                    _km_free = float(getattr(_k_cap, "free_margin", 0.0) or 0.0)
+                    _km_lvl = float(getattr(_k_cap, "margin_level", 0.0) or 0.0)
+                    if _km_used > 0.0 and 0.0 < _km_lvl < KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT:
+                        kraken_margin_global_blockers.append(
+                            f"kraken_margin_level_below_safety_floor(ml={_km_lvl:.1f}%<{KRAKEN_MARGIN_MIN_SAFE_LEVEL_PCT:.0f}%)"
+                        )
+                    elif _km_free < 2.5:
+                        kraken_margin_global_blockers.append(
+                            f"kraken_margin_free_collateral_insufficient(${_km_free:.2f}<$2.50)"
+                        )
+                for _k_attr in ("active_long", "active_short"):
+                    _ktr = getattr(self.kraken, _k_attr, None)
+                    if _ktr is not None and getattr(_ktr, "pair", None):
+                        kraken_margin_open_norms.add(self._normalize_symbol(str(_ktr.pair)))
+                for _k_attr in ("extra_active_longs", "extra_active_shorts"):
+                    for _ktr in (getattr(self.kraken, _k_attr, None) or []):
+                        if _ktr is not None and getattr(_ktr, "pair", None):
+                            kraken_margin_open_norms.add(self._normalize_symbol(str(_ktr.pair)))
+            except Exception:
+                pass
         binance_uk_restricted = bool(
             binance_diag.get("uk_mode", getattr(self.binance, "uk_mode", False) if self.binance is not None else False)
         )
@@ -11249,13 +11419,22 @@ class UnifiedMarketTrader:
                     )
                 )
             if normalized in kraken_margin_tradables:
+                km_sym = kraken_margin_tradables.get(normalized, normalized)
+                km_ready = bool(self.kraken_ready and self.kraken is not None)
+                km_blockers = [] if km_ready else [self.kraken_error or "kraken_not_ready"]
+                if km_ready and kraken_margin_global_blockers:
+                    km_ready = False
+                    km_blockers.extend(kraken_margin_global_blockers)
+                if km_ready and self._normalize_symbol(km_sym) in kraken_margin_open_norms:
+                    km_ready = False
+                    km_blockers.append(f"kraken_margin_same_pair_stack_blocked:{km_sym}")
                 execution_routes.append(
                     route(
                         "kraken",
                         "margin",
-                        kraken_margin_tradables.get(normalized, normalized),
-                        bool(self.kraken_ready and self.kraken is not None),
-                        [] if self.kraken_ready and self.kraken is not None else [self.kraken_error or "kraken_not_ready"],
+                        km_sym,
+                        km_ready,
+                        km_blockers,
                         "unified_executor",
                         route_side,
                     )
@@ -11288,6 +11467,12 @@ class UnifiedMarketTrader:
                     elif route_side == "SELL" and alpaca_sym not in alpaca_open_longs:
                         alpaca_route_ready = False
                         alpaca_route_blockers = ["alpaca_spot_no_long_inventory_to_sell"]
+                    elif route_side == "BUY" and alpaca_sym.upper() in alpaca_open_longs:
+                        alpaca_route_ready = False
+                        alpaca_route_blockers = [f"alpaca_spot_position_already_open:{alpaca_sym}"]
+                    elif route_side == "BUY" and alpaca_deployable_cash_usd is not None and alpaca_deployable_cash_usd < 1.0:
+                        alpaca_route_ready = False
+                        alpaca_route_blockers = ["alpaca_cash_reserve_protection"]
                     else:
                         alpaca_route_ready = True
                         alpaca_route_blockers = []

@@ -1966,6 +1966,11 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "global_energy_predictions": global_energy_predictions,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
+        "exchange_energy_playbook": (
+            _read_json(STATE_DIR / "aureon_exchange_energy_playbook.json").get("energy_playbook", {})
+            if (STATE_DIR / "aureon_exchange_energy_playbook.json").is_file()
+            else {}
+        ),
         "shadow_trade_telemetry": shadow_telemetry_summary,
     }
     _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)

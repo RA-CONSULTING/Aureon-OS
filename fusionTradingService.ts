@@ -527,7 +527,7 @@ function defaultVenueFrictionBps(venue: string): number {
     case 'capital':
       return 12.0;
     case 'alpaca':
-      return 4.0;
+      return 8.3;
     default:
       return 25.0;
   }
@@ -1773,6 +1773,7 @@ export async function getFusionTradingConsolePayload(
     hncCoreSnap,
     quackersSnap,
     legacyTandemSnap,
+    energyPlaybookSnap,
   ] = await Promise.all([
     readSafeJson(path.join(rootDir, 'state', 'unified_runtime_status.json')),
     readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
@@ -1808,6 +1809,7 @@ export async function getFusionTradingConsolePayload(
     readSafeJson(path.join(rootDir, 'state', 'hnc_core_state.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_quantum_quackers_mesh.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_legacy_payloads_tandem.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_exchange_energy_playbook.json')),
   ]);
   const effectiveShadowReport = shadowReport ?? autonomousShadow;
 
@@ -2458,21 +2460,31 @@ export async function getFusionTradingConsolePayload(
         ((underwriter?.exchange_layer_matrix as Record<string, unknown> | undefined)?.venues as
           | Record<string, Record<string, unknown>>
           | undefined) ?? {};
+      const gtVenues =
+        ((energyPlaybookSnap?.ground_truth_audit as Record<string, unknown> | undefined)?.venues as
+          | Record<string, Record<string, unknown>>
+          | undefined) ?? {};
       const mv = matrixVenues[vl];
+      const gtv = gtVenues[vl];
       const layers = (mv?.layers as Record<string, Record<string, unknown>> | undefined) ?? {};
       const l2 = layers.L2_taxonomy_and_fee_physics ?? {};
       const l4 = layers.L4_full_cycle_underwriting ?? {};
       const uw = underwrittenAll.find((u) => String(u.venue ?? '').toLowerCase() === vl);
+      const gtDeploy = gtv?.deployable_pressure_usd;
       return {
         venue: v,
         roundTripFrictionBps: uw
-          ? Number(num(uw.full_cycle_friction_bps, defaultVenueFrictionBps(v)).toFixed(1))
-          : defaultVenueFrictionBps(v),
+          ? Number(num(uw.full_cycle_friction_bps, num(gtv?.typical_round_trip_friction_bps, defaultVenueFrictionBps(v))).toFixed(1))
+          : Number(num(gtv?.typical_round_trip_friction_bps, defaultVenueFrictionBps(v)).toFixed(1)),
         topNetEvBps: Number(num(l4.top_ev_net_bps, 0).toFixed(1)),
-        deployableUsd: Number(num(l2.deployable_pressure_usd, 0).toFixed(2)),
+        deployableUsd: Number(num(gtDeploy !== undefined ? gtDeploy : l2.deployable_pressure_usd, 0).toFixed(2)),
         posture: String(mv?.posture ?? 'CONNECTED'),
+        strategicRole: String(gtv?.strategic_role ?? ''),
+        canOpenNewPositions: Boolean(gtv?.can_open_new_positions ?? true),
       };
     }),
+    exchangeEnergyPlaybook: (energyPlaybookSnap?.energy_playbook as Record<string, unknown> | undefined) ?? null,
+    exchangeGroundTruthAudit: (energyPlaybookSnap?.ground_truth_audit as Record<string, unknown> | undefined) ?? null,
     crossVenueSpreads: (() => {
       const rows: Array<Record<string, unknown>> = [];
       for (const spec of FUSION_MARKET_CATALOG.filter((m) => m.assetClass === 'Crypto')) {
@@ -2486,7 +2498,7 @@ export async function getFusionTradingConsolePayload(
 
         if (num(kRow?.price, 0) > 0) quotes.push({ venue: 'Kraken', price: num(kRow?.price, 0), feeBps: 80 });
         if (num(bRow?.price, 0) > 0) quotes.push({ venue: 'Binance', price: num(bRow?.price, 0), feeBps: 10 });
-        if (num(aRow?.price, 0) > 0) quotes.push({ venue: 'Alpaca', price: num(aRow?.price, 0), feeBps: 15 });
+        if (num(aRow?.price, 0) > 0) quotes.push({ venue: 'Alpaca', price: num(aRow?.price, 0), feeBps: 25 });
 
         // Enrich BTC/USD with live BTC Hydro multi-exchange WebSocket mid-quotes (works on HF Space too!)
         if (spec.symbol === 'BTC/USD' && Array.isArray((snap.btcHydro as unknown as Record<string, unknown>)?.venues)) {

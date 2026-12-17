@@ -291,8 +291,15 @@ def compute_full_cycle_underwriting(
     solar_vol_buffer: float = 1.0,
     min_net_edge_pct: float = 0.04,
     min_net_gain_usd: float = 0.01,
+    observed_fee_floors: Mapping[str, Mapping[str, Any]] | None = None,
+    venue_restriction_blockers: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Underwrite a complete Entry -> Hold(Now) -> Exit cycle net of all exchange friction."""
+    from aureon.trading.exchange_metadata_energy_playbook import (
+        MIN_GROSS_TO_FRICTION_RATIO,
+        compute_canonical_exchange_friction,
+    )
+
     venue_l = str(venue or "kraken").lower().strip()
     mtype_l = str(market_type or "spot").lower().strip()
     key = f"{venue_l}_{mtype_l}"
@@ -300,14 +307,27 @@ def compute_full_cycle_underwriting(
 
     notional = max(0.0, _finite(notional_usd, 0.0))
     eta_min = max(1.0, _finite(expected_eta_min, 12.0))
-    hold_hours = eta_min / 60.0
 
-    entry_fee_pct = float(model["entry_fee_pct"])
-    exit_fee_pct = float(model["exit_fee_pct"])
-    live_spread_pct = max(0.005, _finite(spread_pct, model["default_spread_pct"])) if spread_pct is not None else float(model["default_spread_pct"])
-    slippage_pct = 2.0 * float(model["slippage_per_leg_pct"])
-    carry_pct = float(model["carry_per_hour_pct"]) * hold_hours
-    full_cycle_friction_pct = entry_fee_pct + exit_fee_pct + live_spread_pct + slippage_pct + carry_pct
+    canonical = compute_canonical_exchange_friction(
+        venue=venue_l,
+        market_type=mtype_l,
+        symbol=symbol,
+        notional_usd=max(1.0, notional),
+        hold_minutes=eta_min,
+        observed_floors=observed_fee_floors,
+    )
+    min_notional_usd = float(canonical["min_notional_usd"])
+    if spread_pct is not None and _finite(spread_pct, -1.0) > 0:
+        live_spread_pct = max(0.005, _finite(spread_pct, canonical["live_spread_bps"] / 100.0))
+        base_without_spread_pct = (
+            float(canonical["entry_fee_bps"])
+            + float(canonical["exit_fee_bps"])
+            + float(canonical["slippage_bps"])
+            + float(canonical["carry_bps"])
+        ) / 100.0
+        full_cycle_friction_pct = base_without_spread_pct + live_spread_pct
+    else:
+        full_cycle_friction_pct = float(canonical["full_cycle_friction_pct"])
     full_cycle_friction_usd = notional * (full_cycle_friction_pct / 100.0)
 
     w_now = now_freshness_weight(age_sec)
@@ -349,16 +369,24 @@ def compute_full_cycle_underwriting(
         blockers.append("full_cycle_probability_below_floor")
     if underwritten_ev_net_pct <= min_net_edge_pct:
         blockers.append("full_cycle_net_ev_non_positive_after_friction")
+    if cost_efficiency_ratio < MIN_GROSS_TO_FRICTION_RATIO:
+        blockers.append(f"gross_move_below_{MIN_GROSS_TO_FRICTION_RATIO:.2f}x_venue_friction_hurdle")
     if notional > 0 and underwritten_ev_net_usd < min_net_gain_usd:
         blockers.append("net_energy_capture_below_penny_floor")
-    if notional < float(model["min_notional_usd"]):
-        blockers.append(f"notional_below_venue_min_{model['min_notional_usd']:.2f}")
+    if notional < min_notional_usd:
+        blockers.append(f"notional_below_venue_min_{min_notional_usd:.2f}")
+    if venue_restriction_blockers:
+        for rb in venue_restriction_blockers:
+            if rb and rb not in blockers:
+                blockers.append(str(rb))
 
     return {
         "venue": venue_l,
         "market_type": mtype_l,
         "symbol": str(symbol or "").upper(),
         "side": str(side or "BUY").upper(),
+        "fee_schedule_type": canonical["fee_schedule_type"],
+        "asset_category": canonical["asset_category"],
         "notional_usd": round(notional, 4),
         "now_freshness_w": w_now,
         "age_sec": round(float(age_sec), 3) if age_sec is not None else None,
@@ -1224,6 +1252,36 @@ def run_full_cycle_underwriter(
         _add_seed(v, mtype, sym, side, conf, exp_move, spr_pct, age_s, eta_m, _venue_notional(v, mtype), "shared_market_feed")
         per_venue_added[v] = per_venue_added.get(v, 0) + 1
 
+    # Ground-truth per-exchange metadata, observed fill-fee floors & account restrictions
+    from aureon.data_feeds.asset_pair_taxonomy import classify_instrument
+    from aureon.trading.exchange_metadata_energy_playbook import (
+        audit_four_exchange_ground_truth,
+        run_exchange_metadata_energy_playbook,
+    )
+
+    gt_audit = audit_four_exchange_ground_truth(state_dir=sdir, now_dt=now_dt)
+    observed_fee_floors = gt_audit.get("observed_fee_floors_bps") or {}
+    gt_venues = gt_audit.get("venues") if isinstance(gt_audit.get("venues"), Mapping) else {}
+
+    def _candidate_venue_restrictions(v_name: str, m_type: str, sym_name: str) -> list[str]:
+        out_b: list[str] = []
+        vm = gt_venues.get(v_name) if isinstance(gt_venues, Mapping) else {}
+        vm = vm if isinstance(vm, Mapping) else {}
+        if v_name == "alpaca":
+            tax = classify_instrument(sym_name, venue="alpaca")
+            is_eq = tax.get("asset_category") in {"equity", "global_index"}
+            if not is_eq and not bool(vm.get("crypto_enabled", False)):
+                out_b.append("alpaca_account_crypto_inactive_uk_equities_only")
+            if is_eq and not bool(vm.get("us_equity_session_open", True)):
+                out_b.append("alpaca_us_equities_session_closed")
+        elif v_name == "kraken":
+            if bool(vm.get("shared_collateral_stressed", False)):
+                out_b.append("kraken_shared_collateral_margin_level_below_safety_floor")
+        elif v_name == "binance":
+            if m_type == "margin" and bool(vm.get("uk_mode", True)):
+                out_b.append("binance_uk_margin_disabled")
+        return out_b
+
     # Underwrite every candidate through Enigma + Full-Cycle Friction + Now Freshness
     underwritten: list[dict[str, Any]] = []
     for cand in seed_candidates:
@@ -1239,6 +1297,7 @@ def run_full_cycle_underwriter(
             legacy_tandem=legacy_tandem,
             solar_vol_buffer=solar_vol_buffer,
         )
+        v_blocks = _candidate_venue_restrictions(cand["venue"], cand["market_type"], cand["symbol"])
         uw = compute_full_cycle_underwriting(
             venue=cand["venue"],
             market_type=cand["market_type"],
@@ -1254,6 +1313,8 @@ def run_full_cycle_underwriter(
             backtest_hit_rate=ledger_hit_f,
             hard_veto_active=hard_veto,
             solar_vol_buffer=solar_vol_buffer,
+            observed_fee_floors=observed_fee_floors,
+            venue_restriction_blockers=v_blocks,
         )
         uw["source"] = cand["source"]
         uw["enigma_rotors"] = enigma
@@ -1319,6 +1380,11 @@ def run_full_cycle_underwriter(
     approved_rows = [u for u in underwritten if u.get("underwritten_approved")]
     top_underwritten = approved_rows[0] if approved_rows else (underwritten[0] if underwritten else None)
     executable_swaps = [s for s in swap_directives if s.get("executable_now")]
+    playbook_doc = run_exchange_metadata_energy_playbook(
+        state_dir=sdir,
+        underwritten_candidates=underwritten,
+        publish_bus=publish_bus,
+    )
 
     result: dict[str, Any] = {
         "schema_version": "aureon-full-cycle-leapfrog-underwriter-v1",
@@ -1378,6 +1444,8 @@ def run_full_cycle_underwriter(
         },
         "temporal_now_awareness": now_awareness,
         "exchange_layer_matrix": exchange_matrix,
+        "exchange_energy_playbook": playbook_doc.get("energy_playbook"),
+        "exchange_ground_truth_audit": playbook_doc.get("ground_truth_audit"),
         "underwritten_full_cycle_candidates": underwritten[:24],
         "underwritten_by_route": {
             f"{u['venue']}:{u['market_type']}:{u['symbol']}:{u['side']}": u
