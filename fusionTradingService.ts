@@ -70,6 +70,87 @@ export interface FusionChartForecastOverlay {
   basis: string;
 }
 
+export interface FusionPhiLevel {
+  ratio: number;
+  label: string;
+  price: number;
+  kind: 'SUPPORT' | 'RESISTANCE' | 'GOLDEN_POCKET';
+}
+
+export interface FusionVolumeProfileBin {
+  priceLow: number;
+  priceHigh: number;
+  priceMid: number;
+  totalVol: number;
+  buyVol: number;
+  sellVol: number;
+  pctOfMax: number;
+  isPoc: boolean;
+  inValueArea: boolean;
+}
+
+export interface FusionVolumeProfile {
+  pocPrice: number | null;
+  vahPrice: number | null;
+  valPrice: number | null;
+  bins: FusionVolumeProfileBin[];
+}
+
+export interface FusionLiquidityWall {
+  side: 'BID' | 'ASK';
+  price: number;
+  size: number;
+  notionalUsd: number;
+  sharePct: number;
+  label: string;
+}
+
+export interface FusionTimelineEvent {
+  id: string;
+  time: number; // unix seconds
+  category: 'NEWS' | 'SOLAR' | 'WHALE' | 'COLLAPSE';
+  severity: 'BULL' | 'BEAR' | 'INFO';
+  label: string;
+  detail: string;
+}
+
+export interface FusionSymbolSignalGate {
+  overallBias: 'STRONG_BUY' | 'BUY' | 'NEUTRAL' | 'SELL' | 'STRONG_SELL';
+  score: number; // -100..+100
+  seerGrade: string;
+  seerScore: number;
+  seerAction: string;
+  lyraGrade: string;
+  lyraFreqHz: number;
+  lyraZone: string;
+  vetoClear: boolean;
+  vetoReason: string;
+  collapseAction: string | null;
+  collapseCoherence: number | null;
+  underwriterApproved: boolean | null;
+  fullCycleFrictionBps: number;
+  netEvBps: number | null;
+  pFullCyclePct: number | null;
+  enigmaGrade: string | null;
+  dominantEmotion: string;
+  emotionalFreqHz: number;
+  boldnessMultiplier: number;
+  botActivityIndex: number;
+  manipulationRisk: number;
+  kpIndex: number;
+  newsSentiment: number;
+  newsRiskLevel: string;
+  multiTfConfluence: Array<{ label: string; bias: 'BULL' | 'BEAR' | 'NEUTRAL'; detail: string }>;
+}
+
+export interface FusionAureonOverlays {
+  phiHarmonicLevels: FusionPhiLevel[];
+  volumeProfile: FusionVolumeProfile;
+  liquidityWalls: FusionLiquidityWall[];
+  timelineEvents: FusionTimelineEvent[];
+  symbolSignalGate: FusionSymbolSignalGate;
+}
+
 export interface FusionCandlesResponse {
   ok: boolean;
   symbol: string;
@@ -101,6 +182,7 @@ export interface FusionCandlesResponse {
   tradesSource: string;
   markers: FusionChartPredictionMarker[];
   forecast: FusionChartForecastOverlay | null;
+  aureonOverlays: FusionAureonOverlays;
 }
 
 interface MarketSpec {
@@ -256,6 +338,162 @@ function computeBollinger20Last(closes: number[]): {
     mid: Number(mean.toFixed(6)),
     lower: Number((mean - 2 * sd).toFixed(6)),
   };
+}
+
+function computeVolumeProfile(candles: FusionCandle[], numBins = 24): FusionVolumeProfile {
+  if (candles.length < 2) {
+    return { pocPrice: null, vahPrice: null, valPrice: null, bins: [] };
+  }
+  const minP = Math.min(...candles.map((c) => c.low));
+  const maxP = Math.max(...candles.map((c) => c.high));
+  const span = maxP - minP;
+  if (!Number.isFinite(span) || span <= 1e-12) {
+    return { pocPrice: null, vahPrice: null, valPrice: null, bins: [] };
+  }
+  const step = span / numBins;
+  const buckets = Array.from({ length: numBins }, (_, i) => ({
+    priceLow: minP + i * step,
+    priceHigh: minP + (i + 1) * step,
+    priceMid: minP + (i + 0.5) * step,
+    totalVol: 0,
+    buyVol: 0,
+    sellVol: 0,
+  }));
+
+  for (const c of candles) {
+    const vol = Math.max(0, c.volume);
+    if (vol <= 0) continue;
+    const tp = (c.high + c.low + c.close) / 3;
+    const idx = Math.min(numBins - 1, Math.max(0, Math.floor((tp - minP) / step)));
+    const buyShare =
+      typeof c.takerBuyVolume === 'number' && c.takerBuyVolume > 0 && c.takerBuyVolume <= vol
+        ? c.takerBuyVolume / vol
+        : c.close >= c.open
+          ? 0.65
+          : 0.35;
+    buckets[idx].totalVol += vol;
+    buckets[idx].buyVol += vol * buyShare;
+    buckets[idx].sellVol += vol * (1 - buyShare);
+  }
+
+  let pocIdx = 0;
+  let maxVol = 0;
+  let grandTotal = 0;
+  for (let i = 0; i < buckets.length; i += 1) {
+    grandTotal += buckets[i].totalVol;
+    if (buckets[i].totalVol > maxVol) {
+      maxVol = buckets[i].totalVol;
+      pocIdx = i;
+    }
+  }
+  if (maxVol <= 0) {
+    return { pocPrice: null, vahPrice: null, valPrice: null, bins: [] };
+  }
+
+  // Expand Value Area outward from POC until >= 70% of visible range volume is captured
+  let lo = pocIdx;
+  let hi = pocIdx;
+  let vaVol = buckets[pocIdx].totalVol;
+  const targetVa = grandTotal * 0.7;
+  while (vaVol < targetVa && (lo > 0 || hi < numBins - 1)) {
+    const belowVol = lo > 0 ? buckets[lo - 1].totalVol : -1;
+    const aboveVol = hi < numBins - 1 ? buckets[hi + 1].totalVol : -1;
+    if (aboveVol >= belowVol && hi < numBins - 1) {
+      hi += 1;
+      vaVol += buckets[hi].totalVol;
+    } else if (lo > 0) {
+      lo -= 1;
+      vaVol += buckets[lo].totalVol;
+    } else {
+      break;
+    }
+  }
+
+  const bins: FusionVolumeProfileBin[] = buckets.map((b, i) => ({
+    priceLow: Number(b.priceLow.toFixed(6)),
+    priceHigh: Number(b.priceHigh.toFixed(6)),
+    priceMid: Number(b.priceMid.toFixed(6)),
+    totalVol: Number(b.totalVol.toFixed(4)),
+    buyVol: Number(b.buyVol.toFixed(4)),
+    sellVol: Number(b.sellVol.toFixed(4)),
+    pctOfMax: Number(((b.totalVol / maxVol) * 100).toFixed(1)),
+    isPoc: i === pocIdx,
+    inValueArea: i >= lo && i <= hi,
+  }));
+
+  return {
+    pocPrice: Number(buckets[pocIdx].priceMid.toFixed(6)),
+    vahPrice: Number(buckets[hi].priceHigh.toFixed(6)),
+    valPrice: Number(buckets[lo].priceLow.toFixed(6)),
+    bins,
+  };
+}
+
+function computePhiHarmonicLevels(lowRef: number, highRef: number, lastPrice: number): FusionPhiLevel[] {
+  if (!Number.isFinite(lowRef) || !Number.isFinite(highRef) || highRef <= lowRef) return [];
+  const span = highRef - lowRef;
+  const defs: Array<{ ratio: number; label: string }> = [
+    { ratio: 0.236, label: 'φ 23.6%' },
+    { ratio: 0.382, label: 'φ 38.2%' },
+    { ratio: 0.5, label: '0.500 EQ' },
+    { ratio: 0.618, label: 'φ 61.8% GOLDEN' },
+    { ratio: 0.786, label: 'φ 78.6%' },
+  ];
+  return defs.map((d) => {
+    const price = Number((lowRef + span * d.ratio).toFixed(lastPrice >= 10 ? 2 : 5));
+    const kind: FusionPhiLevel['kind'] =
+      d.ratio === 0.618 || d.ratio === 0.382
+        ? 'GOLDEN_POCKET'
+        : price <= lastPrice
+          ? 'SUPPORT'
+          : 'RESISTANCE';
+    return { ratio: d.ratio, label: d.label, price, kind };
+  });
+}
+
+function extractLiquidityWalls(book: FusionOrderBook): FusionLiquidityWall[] {
+  // Only plot institutional L2 liquidity walls when a multi-level book is live (not NBBO 1-level quote)
+  if (book.bids.length < 3 || book.asks.length < 3) return [];
+  const totalBidVol = book.bids.reduce((a, b) => a + b.size, 0);
+  const totalAskVol = book.asks.reduce((a, b) => a + b.size, 0);
+  const topBids = [...book.bids]
+    .sort((a, b) => b.size - a.size)
+    .slice(0, 3)
+    .map((lvl, idx) => ({
+      side: 'BID' as const,
+      price: lvl.price,
+      size: Number(lvl.size.toFixed(4)),
+      notionalUsd: Number((lvl.price * lvl.size).toFixed(2)),
+      sharePct: totalBidVol > 0 ? Number(((lvl.size / totalBidVol) * 100).toFixed(1)) : 0,
+      label: idx === 0 ? 'MAJOR BID WALL' : 'BID LIQUIDITY',
+    }));
+  const topAsks = [...book.asks]
+    .sort((a, b) => b.size - a.size)
+    .slice(0, 3)
+    .map((lvl, idx) => ({
+      side: 'ASK' as const,
+      price: lvl.price,
+      size: Number(lvl.size.toFixed(4)),
+      notionalUsd: Number((lvl.price * lvl.size).toFixed(2)),
+      sharePct: totalAskVol > 0 ? Number(((lvl.size / totalAskVol) * 100).toFixed(1)) : 0,
+      label: idx === 0 ? 'MAJOR ASK WALL' : 'ASK LIQUIDITY',
+    }));
+  return [...topAsks, ...topBids];
+}
+
+function defaultVenueFrictionBps(venue: string): number {
+  switch (venue.toLowerCase()) {
+    case 'binance':
+      return 20.0;
+    case 'kraken':
+      return 34.0;
+    case 'capital':
+      return 12.0;
+    case 'alpaca':
+      return 4.0;
+    default:
+      return 25.0;
+  }
 }
 
 async function fetchRecentMarketTrades(spec: MarketSpec): Promise<{
@@ -731,16 +969,43 @@ export async function getFusionCandlesAndDepth(
   }
   const vwapLast = vSum > 0 ? Number((pvSum / vSum).toFixed(6)) : null;
 
-  const [orderBook, tapeResult, energyPred, validatedPred, fluidWave, temporalLedger, shadowReport] =
-    await Promise.all([
-      fetchOrderBook(spec, lastPrice, liveTicker?.spreadBps ?? 2.0),
-      fetchRecentMarketTrades(spec),
-      readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
-      readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
-      readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
-      readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
-      readSafeJson(path.join(rootDir, 'state', 'unified_shadow_trade_report.json')),
-    ]);
+  const [
+    orderBook,
+    tapeResult,
+    energyPred,
+    validatedPred,
+    fluidWave,
+    temporalLedger,
+    shadowReport,
+    autonomousShadow,
+    seerSnap,
+    lyraSnap,
+    vetoSnap,
+    emotionSnap,
+    collapseSnap,
+    botRadarSnap,
+    spaceWeatherSnap,
+    newsSnap,
+    underwriterSnap,
+  ] = await Promise.all([
+    fetchOrderBook(spec, lastPrice, liveTicker?.spreadBps ?? 2.0),
+    fetchRecentMarketTrades(spec),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
+    readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'unified_shadow_trade_report.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_autonomous_shadow_ledger.json')),
+    readSafeJson(path.join(rootDir, 'state', 'seer_vision_snapshot.json')),
+    readSafeJson(path.join(rootDir, 'state', 'lyra_resonance_snapshot.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_veto_consensus_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_emotional_cognitive_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_observer_collapse_matrix.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_microstructure_bot_radar.json')),
+    readSafeJson(path.join(rootDir, 'state', 'sero_space_weather.json')),
+    readSafeJson(path.join(rootDir, 'state', 'world_news_signal.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_full_cycle_leapfrog_underwriter.json')),
+  ]);
 
   // Match real graded right/wrong prediction markers to this chart's symbol
   const markers: FusionChartPredictionMarker[] = [];
@@ -793,10 +1058,19 @@ export async function getFusionCandlesAndDepth(
     }
   }
 
-  const shadowPrior = Array.isArray(shadowReport?.prior_verifications)
-    ? (shadowReport.prior_verifications as Array<Record<string, unknown>>)
-    : [];
-  for (const sv of shadowPrior) {
+  const mergedShadowPrior = [
+    ...(Array.isArray(shadowReport?.prior_verifications)
+      ? (shadowReport.prior_verifications as Array<Record<string, unknown>>)
+      : []),
+    ...(Array.isArray(autonomousShadow?.prior_verifications)
+      ? (autonomousShadow.prior_verifications as Array<Record<string, unknown>>)
+      : []),
+  ];
+  const seenShadowIds = new Set<string>();
+  for (const sv of mergedShadowPrior) {
+    const id = String(sv.id ?? '');
+    if (id && seenShadowIds.has(id)) continue;
+    if (id) seenShadowIds.add(id);
     const sym = String(sv.symbol ?? '');
     if (!symbolMatchesTarget(spec, sym)) continue;
     const st = String(sv.status ?? '').toLowerCase();
@@ -805,7 +1079,7 @@ export async function getFusionCandlesAndDepth(
     const px = num(sv.observed_price || sv.current_price || sv.entry_price, 0);
     if (ts > 0 && px > 0) {
       markers.push({
-        id: String(sv.id ?? `sh-${ts}`),
+        id: id || `sh-${ts}`,
         time: ts,
         price: px,
         target: sym,
@@ -898,6 +1172,179 @@ export async function getFusionCandlesAndDepth(
     }
   }
 
+  // Build Aureon TradingView Overlays (VPVR Volume Profile, φ Harmonic Bands, L2 Liquidity Walls, Timeline Event Pins & Organism Gate)
+  const volumeProfile = computeVolumeProfile(candles, 24);
+  const phiHarmonicLevels = computePhiHarmonicLevels(low24h, high24h, lastPrice);
+  const liquidityWalls = extractLiquidityWalls(orderBook);
+
+  // Match real Observer Collapse & Full-Cycle Underwriter records for this symbol
+  const collapsesArr = Array.isArray(collapseSnap?.collapses)
+    ? (collapseSnap.collapses as Array<Record<string, unknown>>)
+    : [];
+  const matchedCollapse = collapsesArr.find((c) => symbolMatchesTarget(spec, String(c.symbol ?? '')));
+  const underwrittenArr = Array.isArray(underwriterSnap?.underwritten_full_cycle_candidates)
+    ? (underwriterSnap.underwritten_full_cycle_candidates as Array<Record<string, unknown>>)
+    : [];
+  const matchedUnderwritten = underwrittenArr.find((u) => symbolMatchesTarget(spec, String(u.symbol ?? '')));
+
+  // Build interactive TradingView x-axis Event Pins (News, Solar Kp, Whale Proofs, Observer Collapse)
+  const timelineEvents: FusionTimelineEvent[] = [];
+  const lastCandleTs = candles.length > 0 ? candles[candles.length - 1].time : Math.floor(Date.now() / 1000);
+  const firstCandleTs = candles.length > 0 ? candles[0].time : lastCandleTs - 3600;
+
+  // 1) Matched Whale Sonar behavioral proofs on this symbol
+  for (const w of snap.portfolio.whaleSignals.slice(0, 12)) {
+    if (!symbolMatchesTarget(spec, w.symbol)) continue;
+    const wTs = Math.floor(Date.parse(w.executedAt || w.timestamp) / 1000) || lastCandleTs;
+    timelineEvents.push({
+      id: `wh-${w.id}`,
+      time: Math.max(firstCandleTs, Math.min(lastCandleTs, wTs)),
+      category: 'WHALE',
+      severity: w.side === 'BUY' ? 'BULL' : 'BEAR',
+      label: `WHALE ${w.side} $${Math.round(w.impactUsd).toLocaleString()}`,
+      detail: `${w.venue} ${w.pair} · ${w.pattern} (${w.firm}, ${(w.confidence * 100).toFixed(0)}% behavioral conf)`,
+    });
+  }
+
+  // 2) Observer Wave-Function Collapse Pin
+  if (matchedCollapse) {
+    const cAct = String(matchedCollapse.action ?? 'NEUTRAL');
+    const cTs = Math.floor(num(collapseSnap?.updated_at, lastCandleTs));
+    timelineEvents.push({
+      id: `col-${spec.symbol}`,
+      time: Math.max(firstCandleTs, Math.min(lastCandleTs, cTs)),
+      category: 'COLLAPSE',
+      severity: cAct.includes('BUY') ? 'BULL' : cAct.includes('SELL') ? 'BEAR' : 'INFO',
+      label: `COLLAPSE: ${cAct}`,
+      detail: `Coherence ${(num(matchedCollapse.field_coherence, 0) * 100).toFixed(1)}% · Wave Agreement ${(num(matchedCollapse.wave_agreement, 0) * 100).toFixed(0)}% · ${String(matchedCollapse.microstructure_archetype ?? '')}`,
+    });
+  }
+
+  // 3) NOAA Space Weather Kp Pin
+  const swReading = (spaceWeatherSnap?.reading as Record<string, unknown> | undefined) ?? {};
+  const kpIndex = num(swReading.kp_index, 0);
+  if (swReading.time_tag || spaceWeatherSnap?.timestamp) {
+    const swTs = Math.floor(Date.parse(String(spaceWeatherSnap?.timestamp ?? '')) / 1000) || lastCandleTs;
+    timelineEvents.push({
+      id: `solar-kp-${swTs}`,
+      time: Math.max(firstCandleTs, Math.min(lastCandleTs, swTs)),
+      category: 'SOLAR',
+      severity: kpIndex >= 5 ? 'BEAR' : 'INFO',
+      label: `NOAA Kp=${kpIndex.toFixed(1)}`,
+      detail: `Space Weather (${String(swReading.source ?? 'noaa_swpc')}) · ${kpIndex >= 5 ? 'Geomagnetic Storm Volatility Alert' : 'Quiet Geomagnetic Harmonic Band'}`,
+    });
+  }
+
+  // 4) Top Macro / Geopolitical News Pin
+  const topHeadlines = Array.isArray(newsSnap?.top_headlines) ? (newsSnap.top_headlines as string[]) : [];
+  if (topHeadlines.length > 0) {
+    const nTs = Math.floor(Date.parse(String(newsSnap?.fetched_at ?? '')) / 1000) || lastCandleTs;
+    const sent = num(newsSnap?.sentiment, 0);
+    timelineEvents.push({
+      id: `news-${nTs}`,
+      time: Math.max(firstCandleTs, Math.min(lastCandleTs, nTs)),
+      category: 'NEWS',
+      severity: sent > 0.08 ? 'BULL' : sent < -0.08 ? 'BEAR' : 'INFO',
+      label: `MACRO (${String(newsSnap?.risk_level ?? 'MODERATE')})`,
+      detail: topHeadlines[0].slice(0, 140),
+    });
+  }
+
+  // Compute Aureon Symbol Signal Gate & Multi-Timeframe Technical + Harmonic Confluence
+  const vetoClear = !Boolean(vetoSnap?.hard_veto_active);
+  const seerScore = num(seerSnap?.unified_score, 0.5);
+  const lyraFreqHz = num(lyraSnap?.emotional_frequency, 432);
+  const newsSentiment = num(newsSnap?.sentiment, 0);
+  const botActivityIndex = num(botRadarSnap?.aggregate_bot_activity_index, 0);
+  const manipulationRisk = num(botRadarSnap?.aggregate_manipulation_risk, 0);
+
+  const trendBull = ema9Last !== null && ema21Last !== null ? ema9Last > ema21Last : changePct >= 0;
+  const macdBull = (macdVals.hist ?? 0) >= 0;
+  const vwapBull = vwapLast !== null ? lastPrice >= vwapLast : changePct >= 0;
+  const rsiBias: 'BULL' | 'BEAR' | 'NEUTRAL' =
+    rsi14Last === null ? 'NEUTRAL' : rsi14Last >= 54 ? 'BULL' : rsi14Last <= 46 ? 'BEAR' : 'NEUTRAL';
+  const waveBias: 'BULL' | 'BEAR' | 'NEUTRAL' =
+    forecast?.direction === 'UP' ? 'BULL' : forecast?.direction === 'DOWN' ? 'BEAR' : 'NEUTRAL';
+  const collapseAct = matchedCollapse ? String(matchedCollapse.action ?? '') : null;
+  const collapseBias: 'BULL' | 'BEAR' | 'NEUTRAL' = collapseAct?.includes('BUY')
+    ? 'BULL'
+    : collapseAct?.includes('SELL')
+      ? 'BEAR'
+      : 'NEUTRAL';
+
+  let gateScore = 0;
+  gateScore += trendBull ? 22 : -22;
+  gateScore += macdBull ? 18 : -18;
+  gateScore += vwapBull ? 12 : -12;
+  gateScore += rsiBias === 'BULL' ? 10 : rsiBias === 'BEAR' ? -10 : 0;
+  gateScore += waveBias === 'BULL' ? 20 : waveBias === 'BEAR' ? -20 : 0;
+  gateScore += collapseBias === 'BULL' ? 18 : collapseBias === 'BEAR' ? -18 : 0;
+  if (!vetoClear) gateScore = Math.min(gateScore, -20);
+  gateScore = Math.max(-100, Math.min(100, Math.round(gateScore)));
+
+  const overallBias: FusionSymbolSignalGate['overallBias'] =
+    gateScore >= 50
+      ? 'STRONG_BUY'
+      : gateScore >= 18
+        ? 'BUY'
+        : gateScore <= -50
+          ? 'STRONG_SELL'
+          : gateScore <= -18
+            ? 'SELL'
+            : 'NEUTRAL';
+
+  const symbolSignalGate: FusionSymbolSignalGate = {
+    overallBias,
+    score: gateScore,
+    seerGrade: String(seerSnap?.grade ?? 'OBSERVING'),
+    seerScore: Number(seerScore.toFixed(3)),
+    seerAction: String(seerSnap?.action ?? 'HOLD'),
+    lyraGrade: String(lyraSnap?.grade ?? 'OBSERVING'),
+    lyraFreqHz: Number(lyraFreqHz.toFixed(1)),
+    lyraZone: String(lyraSnap?.emotional_zone ?? 'BALANCED'),
+    vetoClear,
+    vetoReason: String(vetoSnap?.hard_veto_reason ?? 'veto_clear'),
+    collapseAction: collapseAct,
+    collapseCoherence: matchedCollapse ? Number((num(matchedCollapse.field_coherence, 0) * 100).toFixed(1)) : null,
+    underwriterApproved: matchedUnderwritten ? Boolean(matchedUnderwritten.underwritten_approved) : null,
+    fullCycleFrictionBps: matchedUnderwritten
+      ? Number(num(matchedUnderwritten.full_cycle_friction_bps, defaultVenueFrictionBps(spec.venue)).toFixed(1))
+      : defaultVenueFrictionBps(spec.venue),
+    netEvBps: matchedUnderwritten ? Number(num(matchedUnderwritten.underwritten_ev_net_bps, 0).toFixed(1)) : null,
+    pFullCyclePct: matchedUnderwritten ? Number((num(matchedUnderwritten.p_full_cycle, 0) * 100).toFixed(1)) : null,
+    enigmaGrade: matchedUnderwritten ? String(matchedUnderwritten.enigma_grade ?? '') : null,
+    dominantEmotion: String(emotionSnap?.dominant_emotion ?? 'awe'),
+    emotionalFreqHz: Number(num(emotionSnap?.blended_emotional_frequency_hz, 432).toFixed(1)),
+    boldnessMultiplier: Number(num(emotionSnap?.boldness_sizing_multiplier, 1.0).toFixed(3)),
+    botActivityIndex: Number((botActivityIndex * 100).toFixed(1)),
+    manipulationRisk: Number((manipulationRisk * 100).toFixed(1)),
+    kpIndex: Number(kpIndex.toFixed(1)),
+    newsSentiment: Number(newsSentiment.toFixed(3)),
+    newsRiskLevel: String(newsSnap?.risk_level ?? 'MODERATE'),
+    multiTfConfluence: [
+      {
+        label: 'EMA 9/21 Trend',
+        bias: trendBull ? 'BULL' : 'BEAR',
+        detail: ema9Last && ema21Last ? (trendBull ? 'EMA9 > EMA21' : 'EMA9 < EMA21') : 'Live',
+      },
+      {
+        label: 'RSI / MACD',
+        bias: macdBull && rsiBias !== 'BEAR' ? 'BULL' : !macdBull && rsiBias !== 'BULL' ? 'BEAR' : 'NEUTRAL',
+        detail: `RSI ${rsi14Last !== null ? rsi14Last.toFixed(0) : '—'} · Hist ${(macdVals.hist ?? 0) >= 0 ? '+' : ''}${(macdVals.hist ?? 0).toFixed(2)}`,
+      },
+      {
+        label: 'VWAP / Flow',
+        bias: vwapBull ? 'BULL' : 'BEAR',
+        detail: vwapLast ? (vwapBull ? 'Above VWAP' : 'Below VWAP') : 'Spot Flow',
+      },
+      {
+        label: 'Fluid-Wave / Seer',
+        bias: waveBias !== 'NEUTRAL' ? waveBias : collapseBias,
+        detail: forecast?.waveState || String(seerSnap?.grade ?? 'OBSERVING'),
+      },
+    ],
+  };
+
   return {
     ok: true,
     symbol: spec.symbol,
@@ -929,6 +1376,13 @@ export async function getFusionCandlesAndDepth(
     tradesSource: tapeResult.source,
     markers: markers.slice(-30),
     forecast,
+    aureonOverlays: {
+      phiHarmonicLevels,
+      volumeProfile,
+      liquidityWalls,
+      timelineEvents: timelineEvents.slice(0, 12),
+      symbolSignalGate,
+    },
   };
 }
 
@@ -954,6 +1408,16 @@ export async function getFusionTradingConsolePayload(
     orderLifecycleFile,
     signalFabricFile,
     leapfrogSwapFile,
+    seerSnap,
+    lyraSnap,
+    vetoSnap,
+    warBandSnap,
+    collapseSnap,
+    emotionSnap,
+    botRadarSnap,
+    spaceWeatherSnap,
+    newsSnap,
+    temporalGoalSnap,
   ] = await Promise.all([
     readSafeJson(path.join(rootDir, 'state', 'unified_runtime_status.json')),
     readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
@@ -971,8 +1435,25 @@ export async function getFusionTradingConsolePayload(
     readSafeJson(path.join(rootDir, 'state', 'unified_order_lifecycle_latest.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_live_trade_signal_fabric_latest.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_leapfrog_swap_history.json')),
+    readSafeJson(path.join(rootDir, 'state', 'seer_vision_snapshot.json')),
+    readSafeJson(path.join(rootDir, 'state', 'lyra_resonance_snapshot.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_veto_consensus_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'war_band_tactical_intel.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_observer_collapse_matrix.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_emotional_cognitive_state.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_microstructure_bot_radar.json')),
+    readSafeJson(path.join(rootDir, 'state', 'sero_space_weather.json')),
+    readSafeJson(path.join(rootDir, 'state', 'world_news_signal.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_temporal_now_goal_eta.json')),
   ]);
   const effectiveShadowReport = shadowReport ?? autonomousShadow;
+
+  const collapsesList = Array.isArray(collapseSnap?.collapses)
+    ? (collapseSnap.collapses as Array<Record<string, unknown>>)
+    : [];
+  const underwrittenAll = Array.isArray(underwriter?.underwritten_full_cycle_candidates)
+    ? (underwriter.underwritten_full_cycle_candidates as Array<Record<string, unknown>>)
+    : [];
 
   // 1. Build 18-market multi-venue watchlist enriched with real prices + Fluid-Wave cycle markers
   const wsPrices = (wsCache?.prices as Record<string, number> | undefined) ?? {};
@@ -996,6 +1477,8 @@ export async function getFusionTradingConsolePayload(
       snapTk && snapTk.price > 0 ? snapTk.change24hPct : num(wsRow?.change24h, 0);
     const spreadBps = snapTk?.spreadBps ?? 1.8;
     const cycleRow = spec.cycleKey ? fwSymbols[spec.cycleKey] : undefined;
+    const matchedCol = collapsesList.find((c) => symbolMatchesTarget(spec, String(c.symbol ?? '')));
+    const matchedUw = underwrittenAll.find((u) => symbolMatchesTarget(spec, String(u.symbol ?? '')));
     return {
       symbol: spec.symbol,
       displayName: spec.displayName,
@@ -1007,6 +1490,10 @@ export async function getFusionTradingConsolePayload(
       waveState: cycleRow ? String(cycleRow.wave_state ?? '') : null,
       cyclePosPct: cycleRow ? Number((num(cycleRow.position_in_cycle_range, 0) * 100).toFixed(1)) : null,
       drawdownPct: cycleRow ? Number(num(cycleRow.drawdown_from_high_pct, 0).toFixed(2)) : null,
+      collapseAction: matchedCol ? String(matchedCol.action ?? '') : null,
+      underwrittenApproved: matchedUw ? Boolean(matchedUw.underwritten_approved) : null,
+      netEvBps: matchedUw ? Number(num(matchedUw.underwritten_ev_net_bps, 0).toFixed(1)) : null,
+      enigmaGrade: matchedUw ? String(matchedUw.enigma_grade ?? '') : null,
     };
   });
 
@@ -1572,5 +2059,56 @@ export async function getFusionTradingConsolePayload(
     exchangeLayerMatrix: (underwriter?.exchange_layer_matrix as Record<string, unknown> | undefined) ?? null,
     fluidWaveSummary: (fluidWave?.summary as Record<string, unknown> | undefined) ?? null,
     fluidWaveSixFactor: (fluidWave?.six_factor_energy_shaper_pct as Record<string, number> | undefined) ?? null,
+    organismBrainStrip: {
+      seerGrade: String(seerSnap?.grade ?? 'OBSERVING'),
+      seerScore: Number(num(seerSnap?.unified_score, 0.5).toFixed(3)),
+      seerAction: String(seerSnap?.action ?? 'HOLD'),
+      seerTacticalMode: String(seerSnap?.tactical_mode ?? 'STANDARD'),
+      lyraGrade: String(lyraSnap?.grade ?? 'OBSERVING'),
+      lyraScore: Number(num(lyraSnap?.unified_score, 0.5).toFixed(3)),
+      lyraFreqHz: Number(num(lyraSnap?.emotional_frequency, 432).toFixed(1)),
+      lyraZone: String(lyraSnap?.emotional_zone ?? 'BALANCED'),
+      lyraCymatics: String(lyraSnap?.cymatics_pattern ?? 'STAR'),
+      vetoClear: !Boolean(vetoSnap?.hard_veto_active),
+      vetoReason: String(vetoSnap?.hard_veto_reason ?? 'veto_clear'),
+      queenAction: String(((vetoSnap?.queen_gate as Record<string, unknown> | undefined)?.action) ?? 'OBSERVING'),
+      warBandTargets: num(warBandSnap?.approved_target_count, 0),
+      warBandCoherence: Number(num(warBandSnap?.grid_coherence, 0).toFixed(3)),
+      observerActionable: num(collapseSnap?.actionable_collapses, 0),
+      observerDominantSymbol: String(collapseSnap?.dominant_symbol ?? '—'),
+      observerDominantAction: String(collapseSnap?.dominant_action ?? 'NEUTRAL'),
+      observerCoherence: Number((num(collapseSnap?.mean_field_coherence, 0) * 100).toFixed(1)),
+      dominantEmotion: String(emotionSnap?.dominant_emotion ?? 'awe'),
+      emotionalFreqHz: Number(num(emotionSnap?.blended_emotional_frequency_hz, 432).toFixed(1)),
+      boldnessMultiplier: Number(num(emotionSnap?.boldness_sizing_multiplier, 1.0).toFixed(3)),
+      botActivityPct: Number((num(botRadarSnap?.aggregate_bot_activity_index, 0) * 100).toFixed(1)),
+      manipulationRiskPct: Number((num(botRadarSnap?.aggregate_manipulation_risk, 0) * 100).toFixed(1)),
+      kpIndex: Number(num(((spaceWeatherSnap?.reading as Record<string, unknown> | undefined)?.kp_index), 0).toFixed(1)),
+      newsSentiment: Number(num(newsSnap?.sentiment, 0).toFixed(3)),
+      newsRiskLevel: String(newsSnap?.risk_level ?? 'MODERATE'),
+      newsHeadlineCount: num(newsSnap?.headline_count, 0),
+      temporalNowCoherence: Number((num(temporalGoalSnap?.temporal_now_coherence, 0) * 100).toFixed(1)),
+    },
+    venueFeeSchedule: (['Kraken', 'Binance', 'Capital', 'Alpaca'] as const).map((v) => {
+      const vl = v.toLowerCase();
+      const matrixVenues =
+        ((underwriter?.exchange_layer_matrix as Record<string, unknown> | undefined)?.venues as
+          | Record<string, Record<string, unknown>>
+          | undefined) ?? {};
+      const mv = matrixVenues[vl];
+      const layers = (mv?.layers as Record<string, Record<string, unknown>> | undefined) ?? {};
+      const l2 = layers.L2_taxonomy_and_fee_physics ?? {};
+      const l4 = layers.L4_full_cycle_underwriting ?? {};
+      const uw = underwrittenAll.find((u) => String(u.venue ?? '').toLowerCase() === vl);
+      return {
+        venue: v,
+        roundTripFrictionBps: uw
+          ? Number(num(uw.full_cycle_friction_bps, defaultVenueFrictionBps(v)).toFixed(1))
+          : defaultVenueFrictionBps(v),
+        topNetEvBps: Number(num(l4.top_ev_net_bps, 0).toFixed(1)),
+        deployableUsd: Number(num(l2.deployable_pressure_usd, 0).toFixed(2)),
+        posture: String(mv?.posture ?? 'CONNECTED'),
+      };
+    }),
   };
 }

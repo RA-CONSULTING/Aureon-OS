@@ -4,19 +4,25 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Award,
+  Brain,
   Check,
   CheckCircle2,
+  Columns2,
   Copy,
   Flame,
   Ghost,
   GitMerge,
   Globe2,
   Layers,
+  LayoutGrid,
   Plus,
+  Radio,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Sun,
   Target,
   Waves,
   X,
@@ -28,6 +34,7 @@ import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCovera
 import { BtcHydroPipelinePanel } from './BtcHydroPipelinePanel';
 import {
   FusionCandlestickChart,
+  type ChartOrderPreview,
   type FusionCandlesPayload,
   type FusionTimeframe,
 } from './FusionCandlestickChart';
@@ -56,6 +63,49 @@ interface WatchlistRow {
   waveState: string | null;
   cyclePosPct: number | null;
   drawdownPct: number | null;
+  collapseAction?: string | null;
+  underwrittenApproved?: boolean | null;
+  netEvBps?: number | null;
+  enigmaGrade?: string | null;
+}
+
+interface OrganismBrainStrip {
+  seerGrade: string;
+  seerScore: number;
+  seerAction: string;
+  seerTacticalMode: string;
+  lyraGrade: string;
+  lyraScore: number;
+  lyraFreqHz: number;
+  lyraZone: string;
+  lyraCymatics: string;
+  vetoClear: boolean;
+  vetoReason: string;
+  queenAction: string;
+  warBandTargets: number;
+  warBandCoherence: number;
+  observerActionable: number;
+  observerDominantSymbol: string;
+  observerDominantAction: string;
+  observerCoherence: number;
+  dominantEmotion: string;
+  emotionalFreqHz: number;
+  boldnessMultiplier: number;
+  botActivityPct: number;
+  manipulationRiskPct: number;
+  kpIndex: number;
+  newsSentiment: number;
+  newsRiskLevel: string;
+  newsHeadlineCount: number;
+  temporalNowCoherence: number;
+}
+
+interface VenueFeeScheduleRow {
+  venue: 'Kraken' | 'Binance' | 'Capital' | 'Alpaca';
+  roundTripFrictionBps: number;
+  topNetEvBps: number;
+  deployableUsd: number;
+  posture: string;
 }
 
 interface OrderBookLevel {
@@ -340,6 +390,8 @@ interface FusionConsoleApiPayload {
     thinking_pathways_online?: string;
   } | null;
   fluidWaveSixFactor: Record<string, number> | null;
+  organismBrainStrip?: OrganismBrainStrip;
+  venueFeeSchedule?: VenueFeeScheduleRow[];
 }
 
 type ConsoleDrawerTab = 'open_trades' | 'shadows' | 'predictions' | 'execution_fabric' | 'world_view';
@@ -375,15 +427,26 @@ export function TradingOrcaView({
   const [timeframe, setTimeframe] = useState<FusionTimeframe>('15m');
   const [candleData, setCandleData] = useState<(FusionCandlesPayload & { orderBook?: FusionOrderBookData }) | null>(null);
   const [loadingCandles, setLoadingCandles] = useState<boolean>(true);
+  const [chartLayout, setChartLayout] = useState<'1x1' | '2x1'>('1x1');
+  const [chartExpanded, setChartExpanded] = useState<boolean>(false);
+  const [secondarySymbol, setSecondarySymbol] = useState<string>('ETH/USD');
+  const [secondaryTimeframe, setSecondaryTimeframe] = useState<FusionTimeframe>('15m');
+  const [secondaryCandleData, setSecondaryCandleData] = useState<FusionCandlesPayload | null>(null);
+  const [loadingSecondary, setLoadingSecondary] = useState<boolean>(false);
   const [watchlistCategory, setWatchlistCategory] = useState<string>('ALL');
   const [watchlistSearch, setWatchlistSearch] = useState<string>('');
   const [bookPanelMode, setBookPanelMode] = useState<'book' | 'tape'>('book');
   const [drawerTab, setDrawerTab] = useState<ConsoleDrawerTab>('predictions');
   const [predFilter, setPredFilter] = useState<PredictionFilter>('ALL');
 
-  // Order ticket state (synced with selected watchlist symbol)
+  // Order ticket state (synced with selected watchlist symbol + TradingView Limit & TP/SL bracket simulator)
   const [exchange, setExchange] = useState<'Kraken' | 'Binance' | 'Alpaca' | 'Capital'>('Kraken');
   const [side, setSide] = useState<'LONG' | 'SHORT'>('LONG');
+  const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT'>('MARKET');
+  const [limitPrice, setLimitPrice] = useState<string>('');
+  const [enableTpSl, setEnableTpSl] = useState<boolean>(true);
+  const [tpPct, setTpPct] = useState<number>(1.5);
+  const [slPct, setSlPct] = useState<number>(0.75);
   const [qty, setQty] = useState('0.05');
   const [submitting, setSubmitting] = useState(false);
 
@@ -421,6 +484,23 @@ export function TradingOrcaView({
     }
   }, []);
 
+  const fetchSecondaryCandles = useCallback(async (sym: string, tf: FusionTimeframe) => {
+    setLoadingSecondary(true);
+    try {
+      const res = await fetch(
+        `/api/frontier/fusion-candles?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&limit=96`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        setSecondaryCandleData((await res.json()) as FusionCandlesPayload);
+      }
+    } catch {
+      // retain previous secondary bars
+    } finally {
+      setLoadingSecondary(false);
+    }
+  }, []);
+
   useEffect(() => {
     void fetchConsole();
     const id = window.setInterval(() => void fetchConsole(), 12_000);
@@ -433,10 +513,17 @@ export function TradingOrcaView({
     return () => window.clearInterval(id);
   }, [selectedSymbol, timeframe, fetchCandles]);
 
-  const watchlist = useMemo(() => {
+  useEffect(() => {
+    if (chartLayout !== '2x1') return;
+    void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe);
+    const id = window.setInterval(() => void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe), 18_000);
+    return () => window.clearInterval(id);
+  }, [chartLayout, secondarySymbol, secondaryTimeframe, fetchSecondaryCandles]);
+
+  const watchlist = useMemo<WatchlistRow[]>(() => {
     const raw = consoleData?.watchlist ?? [];
     if (raw.length > 0) return raw;
-    return portfolio.tickers.map((t) => ({
+    return portfolio.tickers.map((t): WatchlistRow => ({
       symbol: t.symbol,
       displayName: t.symbol,
       venue: t.exchange as 'Kraken' | 'Binance' | 'Capital' | 'Alpaca',
@@ -447,6 +534,10 @@ export function TradingOrcaView({
       waveState: null,
       cyclePosPct: null,
       drawdownPct: null,
+      collapseAction: null,
+      underwrittenApproved: null,
+      netEvBps: null,
+      enigmaGrade: null,
     }));
   }, [consoleData?.watchlist, portfolio.tickers]);
 
@@ -475,14 +566,54 @@ export function TradingOrcaView({
   );
 
   const activePrice = candleData?.stats.lastPrice || activeWatchItem?.price || 0;
+  const effectiveEntryPrice = useMemo(() => {
+    const lp = Number(limitPrice);
+    return orderType === 'LIMIT' && Number.isFinite(lp) && lp > 0 ? lp : activePrice;
+  }, [orderType, limitPrice, activePrice]);
+
   const estNotional = useMemo(() => {
     const q = Number(qty);
-    return Number.isFinite(q) && q > 0 && activePrice > 0 ? q * activePrice : 0;
-  }, [qty, activePrice]);
+    return Number.isFinite(q) && q > 0 && effectiveEntryPrice > 0 ? q * effectiveEntryPrice : 0;
+  }, [qty, effectiveEntryPrice]);
+
+  const activeVenueFee = useMemo(() => {
+    const match = consoleData?.venueFeeSchedule?.find((v) => v.venue === exchange);
+    const fallbackBps = candleData?.aureonOverlays?.symbolSignalGate?.fullCycleFrictionBps ?? 24;
+    return {
+      frictionBps: match?.roundTripFrictionBps ?? fallbackBps,
+      deployableUsd: match?.deployableUsd ?? 0,
+      posture: match?.posture ?? 'CONNECTED',
+    };
+  }, [consoleData?.venueFeeSchedule, exchange, candleData?.aureonOverlays?.symbolSignalGate?.fullCycleFrictionBps]);
+
+  const orderPreview = useMemo<ChartOrderPreview | null>(() => {
+    if (!enableTpSl || effectiveEntryPrice <= 0) return null;
+    const isLong = side === 'LONG';
+    const tpPrice = effectiveEntryPrice * (1 + (isLong ? tpPct : -tpPct) / 100);
+    const slPrice = effectiveEntryPrice * (1 + (isLong ? -slPct : slPct) / 100);
+    return { side, entryPrice: effectiveEntryPrice, tpPrice, slPrice };
+  }, [enableTpSl, effectiveEntryPrice, side, tpPct, slPct]);
+
+  const feeNetMetrics = useMemo(() => {
+    const feeUsd = (estNotional * activeVenueFee.frictionBps) / 10000;
+    const grossTpUsd = (estNotional * tpPct) / 100;
+    const grossSlUsd = (estNotional * slPct) / 100;
+    const netTpUsd = grossTpUsd - feeUsd;
+    const maxLossUsd = grossSlUsd + feeUsd;
+    const rr = maxLossUsd > 0 ? netTpUsd / maxLossUsd : 0;
+    return { feeUsd, netTpUsd, maxLossUsd, rr };
+  }, [estNotional, activeVenueFee.frictionBps, tpPct, slPct]);
+
+  function handlePickLimitPrice(price: number) {
+    if (!Number.isFinite(price) || price <= 0) return;
+    setOrderType('LIMIT');
+    setLimitPrice(price >= 100 ? price.toFixed(2) : price >= 1 ? price.toFixed(4) : price.toFixed(6));
+  }
 
   function handleSelectMarket(item: WatchlistRow) {
     setSelectedSymbol(item.symbol);
     setExchange(item.venue);
+    setLimitPrice('');
   }
 
   function applyNotionalPreset(usdTarget: number) {
@@ -760,10 +891,94 @@ export function TradingOrcaView({
         </div>
       </section>
 
-      {/* PRO EXCHANGE 3-COLUMN WORKSTATION: Watchlist | Interactive Candles & Forecasts | L2 Depth + Order Ticket */}
+      {/* LIVE AUREON ORGANISM INTELLIGENCE & TRADINGVIEW LAYOUT BAR */}
+      {consoleData?.organismBrainStrip && (
+        <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#224157]/80 bg-[#071522]/90 px-3.5 py-2 font-mono text-[10px] backdrop-blur-xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#e5be67]/35 bg-[#e5be67]/10 px-2 py-0.5 font-semibold text-[#e5be67]">
+              <Brain className="h-3 w-3" />
+              SEER {consoleData.organismBrainStrip.seerGrade} ({consoleData.organismBrainStrip.seerScore.toFixed(2)})
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#4fd1b5]/35 bg-[#4fd1b5]/10 px-2 py-0.5 text-[#4fd1b5]">
+              <Radio className="h-3 w-3" />
+              LYRA {consoleData.organismBrainStrip.lyraFreqHz}Hz · {consoleData.organismBrainStrip.lyraZone}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${
+                consoleData.organismBrainStrip.vetoClear
+                  ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+                  : 'border-rose-400/45 bg-rose-500/15 text-rose-300'
+              }`}
+            >
+              {consoleData.organismBrainStrip.vetoClear ? (
+                <ShieldCheck className="h-3 w-3" />
+              ) : (
+                <ShieldAlert className="h-3 w-3" />
+              )}
+              {consoleData.organismBrainStrip.vetoClear ? 'VETO CLEAR' : 'VETO ACTIVE'} ·{' '}
+              {consoleData.organismBrainStrip.queenAction}
+            </span>
+            <span className="rounded-md border border-violet-400/35 bg-violet-500/10 px-2 py-0.5 text-violet-200">
+              Ψ COLLAPSE {consoleData.organismBrainStrip.observerActionable} ({consoleData.organismBrainStrip.observerDominantSymbol}{' '}
+              {consoleData.organismBrainStrip.observerDominantAction})
+            </span>
+            <span className="hidden rounded-md border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-sky-200 lg:inline-flex">
+              AFFECT: {consoleData.organismBrainStrip.dominantEmotion.toUpperCase()} ({consoleData.organismBrainStrip.boldnessMultiplier.toFixed(2)}x)
+            </span>
+            <span className="hidden rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-amber-200 xl:inline-flex items-center gap-1">
+              <Sun className="h-3 w-3" />
+              Kp {consoleData.organismBrainStrip.kpIndex} · BOTS {consoleData.organismBrainStrip.botActivityPct}% · NEWS{' '}
+              {consoleData.organismBrainStrip.newsRiskLevel}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center rounded-md border border-[#1d364a] bg-[#050f18] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setChartLayout('1x1');
+                  setChartExpanded(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition ${
+                  chartLayout === '1x1' && !chartExpanded
+                    ? 'bg-[#153549] text-[#4fd1b5]'
+                    : 'text-[#8ea6b5] hover:text-[#edf4f7]'
+                }`}
+                title="Standard 3-Column TradingView Desk"
+              >
+                <LayoutGrid className="h-3 w-3" />
+                1×1 Desk
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChartLayout('2x1');
+                  setChartExpanded(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition ${
+                  chartLayout === '2x1'
+                    ? 'bg-[#e5be67] text-[#061119]'
+                    : 'text-[#8ea6b5] hover:text-[#edf4f7]'
+                }`}
+                title="Dual Split-Screen TradingView Comparison"
+              >
+                <Columns2 className="h-3 w-3" />
+                2×1 Split
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* PRO EXCHANGE 3-COLUMN WORKSTATION: Watchlist | Interactive TradingView Candles & Forecasts | L2 Depth + Fee-Net Ticket */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* LEFT COLUMN (Capital.com + Alpaca Multi-Asset Watchlist Rail) */}
-        <div className="flex flex-col overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl xl:col-span-3">
+        <div
+          className={`flex flex-col overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl ${
+            chartExpanded ? 'hidden' : 'xl:col-span-3'
+          }`}
+        >
           <div className="border-b border-[#1c3548] bg-[#0a1b29]/90 px-3.5 py-3">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
@@ -826,7 +1041,17 @@ export function TradingOrcaView({
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-[#6f8a9c]">
                       <span className="truncate">{item.displayName}</span>
-                      {item.waveState && (
+                      {item.underwrittenApproved && item.netEvBps !== null && item.netEvBps !== undefined && (
+                        <span className="rounded bg-[#4fd1b5]/15 px-1 font-mono text-[8.5px] font-bold text-[#4fd1b5]">
+                          +{item.netEvBps.toFixed(0)}bp EV
+                        </span>
+                      )}
+                      {item.collapseAction && (
+                        <span className="rounded bg-violet-500/20 px-1 font-mono text-[8.5px] font-bold text-violet-200">
+                          Ψ {item.collapseAction.replace('_', ' ')}
+                        </span>
+                      )}
+                      {!item.underwrittenApproved && !item.collapseAction && item.waveState && (
                         <span className="font-mono text-[9px] text-[#4fd1b5]">· {item.waveState}</span>
                       )}
                     </div>
@@ -850,16 +1075,49 @@ export function TradingOrcaView({
           </div>
         </div>
 
-        {/* CENTER COLUMN (Kraken Pro + Binance Interactive Candlestick & Forecast Cone Chart) */}
-        <div className="flex flex-col space-y-4 xl:col-span-6">
-          <FusionCandlestickChart
-            data={candleData}
-            symbol={selectedSymbol}
-            interval={timeframe}
-            loading={loadingCandles}
-            onIntervalChange={setTimeframe}
-            onRefresh={() => void fetchCandles(selectedSymbol, timeframe)}
-          />
+        {/* CENTER COLUMN (TradingView × Aureon Interactive Chart Engine — Supports 1×1, 2×1 Split & Fullscreen Focus) */}
+        <div className={`flex flex-col space-y-4 ${chartExpanded ? 'xl:col-span-12' : 'xl:col-span-6'}`}>
+          {chartLayout === '2x1' && !chartExpanded ? (
+            <div className="grid grid-cols-1 gap-3">
+              <FusionCandlestickChart
+                data={candleData}
+                symbol={selectedSymbol}
+                interval={timeframe}
+                loading={loadingCandles}
+                onIntervalChange={setTimeframe}
+                onRefresh={() => void fetchCandles(selectedSymbol, timeframe)}
+                compact
+                orderPreview={orderPreview}
+                onPricePick={handlePickLimitPrice}
+                isExpanded={chartExpanded}
+                onToggleExpand={() => setChartExpanded((v) => !v)}
+              />
+              <FusionCandlestickChart
+                data={secondaryCandleData}
+                symbol={secondarySymbol}
+                interval={secondaryTimeframe}
+                loading={loadingSecondary}
+                onIntervalChange={setSecondaryTimeframe}
+                onRefresh={() => void fetchSecondaryCandles(secondarySymbol, secondaryTimeframe)}
+                compact
+                symbolOptions={watchlist.map((w) => w.symbol)}
+                onSymbolChange={setSecondarySymbol}
+              />
+            </div>
+          ) : (
+            <FusionCandlestickChart
+              data={candleData}
+              symbol={selectedSymbol}
+              interval={timeframe}
+              loading={loadingCandles}
+              onIntervalChange={setTimeframe}
+              onRefresh={() => void fetchCandles(selectedSymbol, timeframe)}
+              orderPreview={orderPreview}
+              onPricePick={handlePickLimitPrice}
+              isExpanded={chartExpanded}
+              onToggleExpand={() => setChartExpanded((v) => !v)}
+            />
+          )}
 
           {/* Gary Leckey Fluid-Wave 6-Factor Energy Shaper Strip (Under Chart) */}
           {consoleData?.fluidWaveSixFactor && (
@@ -895,7 +1153,7 @@ export function TradingOrcaView({
         </div>
 
         {/* RIGHT COLUMN (Kraken Pro L2 Depth Book + Alpaca/Binance Unified Execution Ticket) */}
-        <div className="flex flex-col space-y-4 xl:col-span-3">
+        <div className={`flex flex-col space-y-4 ${chartExpanded ? 'hidden' : 'xl:col-span-3'}`}>
           {/* Live L2 Order Book Depth Ladder & Recent Market Trades Tape (Binance / Kraken Pro Toggle) */}
           <div className="overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-[#1c3548] bg-[#0a1b29]/90 px-3 py-2">
@@ -936,10 +1194,16 @@ export function TradingOrcaView({
                   <span className="text-right">Total</span>
                 </div>
 
-                {/* Asks (Reversed so best ask sits above mid) */}
+                {/* Asks (Reversed so best ask sits above mid — click any level to populate Limit Price) */}
                 <div className="space-y-0.5">
                   {(orderBook?.asks ?? []).slice(0, 6).reverse().map((lvl, idx) => (
-                    <div key={`a-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                    <button
+                      key={`a-${idx}`}
+                      type="button"
+                      onClick={() => handlePickLimitPrice(lvl.price)}
+                      title="Click to populate Limit price"
+                      className="relative grid w-full grid-cols-3 rounded px-1 py-0.5 text-left transition hover:bg-rose-500/15"
+                    >
                       <div
                         className="pointer-events-none absolute inset-y-0 right-0 rounded bg-rose-500/15"
                         style={{ width: `${lvl.depthPct}%` }}
@@ -947,7 +1211,7 @@ export function TradingOrcaView({
                       <span className="relative z-10 text-rose-300">{fmtPx(lvl.price).replace('$', '')}</span>
                       <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
                       <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
 
@@ -966,10 +1230,16 @@ export function TradingOrcaView({
                   </span>
                 </div>
 
-                {/* Bids */}
+                {/* Bids (Click any level to populate Limit Price) */}
                 <div className="space-y-0.5">
                   {(orderBook?.bids ?? []).slice(0, 6).map((lvl, idx) => (
-                    <div key={`b-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                    <button
+                      key={`b-${idx}`}
+                      type="button"
+                      onClick={() => handlePickLimitPrice(lvl.price)}
+                      title="Click to populate Limit price"
+                      className="relative grid w-full grid-cols-3 rounded px-1 py-0.5 text-left transition hover:bg-emerald-500/15"
+                    >
                       <div
                         className="pointer-events-none absolute inset-y-0 right-0 rounded bg-emerald-500/15"
                         style={{ width: `${lvl.depthPct}%` }}
@@ -977,7 +1247,7 @@ export function TradingOrcaView({
                       <span className="relative z-10 text-[#4fd1b5]">{fmtPx(lvl.price).replace('$', '')}</span>
                       <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
                       <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
 
@@ -999,7 +1269,13 @@ export function TradingOrcaView({
                 ) : (
                   <div className="max-h-[225px] space-y-0.5 overflow-y-auto">
                     {(candleData?.recentTrades ?? []).map((tr) => (
-                      <div key={tr.id} className="grid grid-cols-3 rounded px-1 py-0.5 hover:bg-[#0d2130]">
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() => handlePickLimitPrice(tr.price)}
+                        title="Click print to populate Limit price"
+                        className="grid w-full grid-cols-3 rounded px-1 py-0.5 text-left hover:bg-[#0d2130]"
+                      >
                         <span className={tr.side === 'BUY' ? 'text-[#4fd1b5]' : 'text-rose-300'}>
                           {fmtPx(tr.price).replace('$', '')}
                         </span>
@@ -1007,7 +1283,7 @@ export function TradingOrcaView({
                         <span className="text-right text-[#6f8a9c]">
                           {new Date(tr.time).toLocaleTimeString('en-GB', { hour12: false })}
                         </span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -1030,6 +1306,22 @@ export function TradingOrcaView({
             </div>
 
             <form onSubmit={handleSubmit} className="mt-3 space-y-2.5 text-xs">
+              {/* Market vs Limit Type Switcher */}
+              <div className="grid grid-cols-2 gap-1 rounded-md border border-[#1a3346] bg-[#050f18] p-0.5 font-mono text-[10px]">
+                {(['MARKET', 'LIMIT'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setOrderType(t)}
+                    className={`rounded py-1 font-semibold transition ${
+                      orderType === t ? 'bg-[#163449] text-[#e5be67]' : 'text-[#7f99aa] hover:text-[#edf4f7]'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
@@ -1054,6 +1346,23 @@ export function TradingOrcaView({
                   SELL / SHORT
                 </button>
               </div>
+
+              {orderType === 'LIMIT' && (
+                <label className="block">
+                  <span className="text-[10px] text-[#8ea6b5]">
+                    Limit Price (click Book/Tape or double-click chart)
+                  </span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={limitPrice}
+                    onChange={(e) => setLimitPrice(e.target.value)}
+                    placeholder={activePrice > 0 ? activePrice.toString() : '0.00'}
+                    className="mt-1 w-full rounded-md border border-[#2a4d66] bg-[#050f18] px-2.5 py-1.5 font-mono text-xs text-[#e5be67] focus:border-[#4fd1b5] focus:outline-none"
+                  />
+                </label>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
@@ -1098,15 +1407,85 @@ export function TradingOrcaView({
                 ))}
               </div>
 
+              {/* TP / SL Bracket Preview (Live-Plotted on TradingView Chart!) */}
+              <div className="rounded-lg border border-[#193347] bg-[#050f18] p-2">
+                <div className="flex items-center justify-between font-mono text-[10px]">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[#cfe0e8]">
+                    <input
+                      type="checkbox"
+                      checked={enableTpSl}
+                      onChange={(e) => setEnableTpSl(e.target.checked)}
+                      className="accent-[#4fd1b5]"
+                    />
+                    Chart TP / SL Bracket
+                  </label>
+                  <span className="text-[#e5be67]">R:R {feeNetMetrics.rr.toFixed(2)}x</span>
+                </div>
+                {enableTpSl && (
+                  <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                    <label className="block">
+                      <span className="text-[9px] text-[#4fd1b5]">Take Profit %</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        max="50"
+                        value={tpPct}
+                        onChange={(e) => setTpPct(Math.max(0.1, Number(e.target.value) || 0.5))}
+                        className="mt-0.5 w-full rounded border border-[#1e3c4f] bg-[#071522] px-2 py-1 text-xs text-[#4fd1b5]"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[9px] text-rose-300">Stop Loss %</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        max="50"
+                        value={slPct}
+                        onChange={(e) => setSlPct(Math.max(0.1, Number(e.target.value) || 0.5))}
+                        className="mt-0.5 w-full rounded border border-[#1e3c4f] bg-[#071522] px-2 py-1 text-xs text-rose-300"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* Real Exchange Fee-Net & Aureon Cognitive Gate Readout */}
               <div className="space-y-1 rounded-lg border border-[#172e40] bg-[#050f18] p-2.5 font-mono text-[10px]">
                 <div className="flex justify-between">
                   <span className="text-[#6f8a9c]">Est. Notional</span>
-                  <span className="text-[#edf4f7]">${estNotional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span className="text-[#edf4f7]">
+                    ${estNotional.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6f8a9c]">Live Brier Gate</span>
-                  <span className="text-[#4fd1b5]">
-                    {pr ? `${pr.recalibratedBrier.toFixed(4)} (${pr.sampleHitRatePct.toFixed(0)}% hit)` : 'CALIBRATING'}
+                  <span className="text-[#6f8a9c]">{exchange} RT Fee ({activeVenueFee.frictionBps}bp)</span>
+                  <span className="text-amber-200">-${feeNetMetrics.feeUsd.toFixed(3)}</span>
+                </div>
+                {enableTpSl && (
+                  <div className="flex justify-between">
+                    <span className="text-[#6f8a9c]">Net TP / Max SL</span>
+                    <span>
+                      <span className="text-[#4fd1b5]">+${feeNetMetrics.netTpUsd.toFixed(2)}</span> /{' '}
+                      <span className="text-rose-300">-${feeNetMetrics.maxLossUsd.toFixed(2)}</span>
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-[#14293a] pt-1">
+                  <span className="text-[#6f8a9c]">Organism Gate</span>
+                  <span
+                    className={
+                      candleData?.aureonOverlays?.symbolSignalGate?.vetoClear === false
+                        ? 'text-rose-300'
+                        : 'text-[#4fd1b5]'
+                    }
+                  >
+                    {candleData?.aureonOverlays?.symbolSignalGate
+                      ? `${candleData.aureonOverlays.symbolSignalGate.overallBias.replace('_', ' ')} · ${candleData.aureonOverlays.symbolSignalGate.boldnessMultiplier.toFixed(2)}x`
+                      : pr
+                        ? `Brier ${pr.recalibratedBrier.toFixed(4)}`
+                        : 'SYNCING'}
                   </span>
                 </div>
               </div>
@@ -1121,7 +1500,7 @@ export function TradingOrcaView({
                 }`}
               >
                 <Plus className="h-3.5 w-3.5" />
-                {submitting ? 'Routing Intent...' : `Submit ${side} Paper Intent`}
+                {submitting ? 'Routing Intent...' : `Submit ${side} ${orderType} Paper Intent`}
               </button>
             </form>
           </div>
