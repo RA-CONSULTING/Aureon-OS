@@ -9,6 +9,7 @@ import {
   Copy,
   Flame,
   Ghost,
+  GitMerge,
   Globe2,
   Layers,
   Plus,
@@ -167,6 +168,81 @@ interface VenueActionRow {
   blockers: string[];
 }
 
+interface BucketPosteriorRow {
+  bucket: string;
+  n: number;
+  hits: number;
+  realizedHitRatePct: number;
+  directionHitRatePct: number;
+  bayesianPosteriorPct: number;
+  rawBrier: number;
+  credibilityWeight: number;
+}
+
+interface ExecutionFabricPayload {
+  signalFabric: {
+    activeTraceCount: number;
+    eventCount: number;
+    liveOrderSubmittedCount: number;
+    brokenTraceCount: number;
+    thoughtbusReceiving: boolean;
+    myceliumReceiving: boolean;
+    phaseCounts: Record<string, number>;
+  };
+  orderIntents: Array<{
+    id: string;
+    symbol: string;
+    side: string;
+    routeKey: string;
+    confidence: number;
+    profitVelocityScore: number;
+    fastMoneyScore: number;
+    generatedAt: string;
+  }>;
+  lifecycleEvents: Array<{
+    eventId: string;
+    eventType: string;
+    venue: string;
+    marketType: string;
+    symbol: string;
+    side: string;
+    blockers: string[];
+    generatedAt: string;
+  }>;
+  underwrittenCandidates: Array<{
+    venue: string;
+    marketType: string;
+    symbol: string;
+    side: string;
+    pFullCyclePct: number;
+    frictionBps: number;
+    netEvBps: number;
+    velocityUsdPerMin: number;
+    enigmaGrade: string;
+    approved: boolean;
+  }>;
+  swapDirectives: Array<{
+    positionId: string;
+    symbol: string;
+    currentValueUsd: number;
+    targetSymbol: string;
+    action: string;
+    executableNow: boolean;
+  }>;
+  swapHistory: Array<{
+    id: string;
+    timestamp: string;
+    mode: string;
+    venue: string;
+    fromSymbol: string;
+    toSymbol: string;
+    fromValueUsd: number;
+    sellOk: boolean;
+    buyOk: boolean;
+    reason: string;
+  }>;
+}
+
 interface FusionConsoleApiPayload {
   ok: boolean;
   timestamp_utc: string;
@@ -211,6 +287,9 @@ interface FusionConsoleApiPayload {
     unifiedProbabilityGraded: number;
     validated5wGraded: number;
     energyFlowGraded: number;
+    btcHydro20sGraded?: number;
+    btcHydro20sBrier?: number;
+    btcHydro20sStatus?: string;
     pendingCount: number;
     recalibratedBrier: number;
     rawBrier: number;
@@ -224,15 +303,32 @@ interface FusionConsoleApiPayload {
     sampleWrongCount: number;
     sampleHitRatePct: number;
     failureModeCounts: Record<string, number>;
+    pavaIsotonicBins?: number[];
+    bucketPosteriors?: BucketPosteriorRow[];
+    selfRewardSummary?: {
+      cycle_hits?: number;
+      cycle_misses?: number;
+      total_reward_events?: number;
+      total_calibration_corrections?: number;
+      rewarded_this_cycle?: string[];
+      lessons_this_cycle?: string[];
+    } | null;
     cognitiveSelfUnderstanding: {
       self_awareness_statement?: string;
       calibration_posture?: string;
-      strongest_domain?: string;
-      weakest_domain?: string;
+      what_i_am_predicting?: string;
+      where_global_energy_is_flowing?: string;
+      where_i_was_right_and_rewarded?: string;
+      where_i_was_wrong_and_recalibrated?: string;
+      calibration_improvement?: string;
+      top_accurate_buckets?: string[];
+      recalibrated_overconfident_buckets?: string[];
+      recent_cognitive_lessons?: string[];
     } | null;
     gradedLedger: GradedPredictionRow[];
     activeForecasts: ActiveForecastRow[];
   };
+  executionFabric?: ExecutionFabricPayload;
   venueActionPlan: VenueActionRow[];
   fluidWaveSummary: {
     crypto_reynolds?: number;
@@ -246,8 +342,8 @@ interface FusionConsoleApiPayload {
   fluidWaveSixFactor: Record<string, number> | null;
 }
 
-type ConsoleDrawerTab = 'open_trades' | 'shadows' | 'predictions' | 'world_view';
-type PredictionFilter = 'ALL' | 'RIGHT' | 'WRONG' | 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'TEMPORAL_PLAN';
+type ConsoleDrawerTab = 'open_trades' | 'shadows' | 'predictions' | 'execution_fabric' | 'world_view';
+type PredictionFilter = 'ALL' | 'RIGHT' | 'WRONG' | 'ENERGY_ENGINE' | 'VALIDATED_5W' | 'TEMPORAL_PLAN' | 'SHADOW_ENGINE';
 
 function fmtPx(n: number | null | undefined): string {
   if (typeof n !== 'number' || !Number.isFinite(n) || n === 0) return '—';
@@ -281,6 +377,7 @@ export function TradingOrcaView({
   const [loadingCandles, setLoadingCandles] = useState<boolean>(true);
   const [watchlistCategory, setWatchlistCategory] = useState<string>('ALL');
   const [watchlistSearch, setWatchlistSearch] = useState<string>('');
+  const [bookPanelMode, setBookPanelMode] = useState<'book' | 'tape'>('book');
   const [drawerTab, setDrawerTab] = useState<ConsoleDrawerTab>('predictions');
   const [predFilter, setPredFilter] = useState<PredictionFilter>('ALL');
 
@@ -417,7 +514,12 @@ export function TradingOrcaView({
     return list.filter((row) => {
       if (predFilter === 'RIGHT') return row.hit;
       if (predFilter === 'WRONG') return !row.hit;
-      if (predFilter === 'ENERGY_ENGINE' || predFilter === 'VALIDATED_5W' || predFilter === 'TEMPORAL_PLAN') {
+      if (
+        predFilter === 'ENERGY_ENGINE' ||
+        predFilter === 'VALIDATED_5W' ||
+        predFilter === 'TEMPORAL_PLAN' ||
+        predFilter === 'SHADOW_ENGINE'
+      ) {
         return row.system === predFilter;
       }
       return true;
@@ -794,73 +896,126 @@ export function TradingOrcaView({
 
         {/* RIGHT COLUMN (Kraken Pro L2 Depth Book + Alpaca/Binance Unified Execution Ticket) */}
         <div className="flex flex-col space-y-4 xl:col-span-3">
-          {/* Live L2 Order Book Depth Ladder */}
+          {/* Live L2 Order Book Depth Ladder & Recent Market Trades Tape (Binance / Kraken Pro Toggle) */}
           <div className="overflow-hidden rounded-xl border border-[#24435a]/80 bg-[#071420]/85 backdrop-blur-xl">
-            <div className="flex items-center justify-between border-b border-[#1c3548] bg-[#0a1b29]/90 px-3.5 py-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#edf4f7]">
-                Order Book · {selectedSymbol}
-              </span>
-              <span className="font-mono text-[10px] text-[#4fd1b5]">
-                {orderBook ? `Spread ${orderBook.spreadBps.toFixed(2)}bp` : 'Syncing'}
-              </span>
-            </div>
-
-            <div className="p-2.5 font-mono text-[10px] tabular-nums">
-              <div className="grid grid-cols-3 pb-1 text-[9px] uppercase text-[#6f8a9c]">
-                <span>Price</span>
-                <span className="text-right">Size</span>
-                <span className="text-right">Total</span>
-              </div>
-
-              {/* Asks (Reversed so best ask sits above mid) */}
-              <div className="space-y-0.5">
-                {(orderBook?.asks ?? []).slice(0, 6).reverse().map((lvl, idx) => (
-                  <div key={`a-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
-                    <div
-                      className="pointer-events-none absolute inset-y-0 right-0 rounded bg-rose-500/15"
-                      style={{ width: `${lvl.depthPct}%` }}
-                    />
-                    <span className="relative z-10 text-rose-300">{fmtPx(lvl.price).replace('$', '')}</span>
-                    <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
-                    <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Mid-Price & Orderbook Imbalance Bar */}
-              <div className="my-1.5 flex items-center justify-between rounded border border-[#1d3a4e] bg-[#061119] px-2 py-1">
-                <span className="text-xs font-bold text-[#e5be67]">
-                  {activePrice > 0 ? fmtPx(activePrice) : '—'}
-                </span>
-                <span
-                  className={`text-[10px] font-semibold ${
-                    (orderBook?.imbalance ?? 0) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'
+            <div className="flex items-center justify-between border-b border-[#1c3548] bg-[#0a1b29]/90 px-3 py-2">
+              <div className="flex items-center gap-1 rounded-md bg-[#061119] p-0.5 font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setBookPanelMode('book')}
+                  className={`rounded px-2 py-1 font-semibold transition ${
+                    bookPanelMode === 'book'
+                      ? 'bg-[#163449] text-[#edf4f7]'
+                      : 'text-[#8ea6b5] hover:text-[#edf4f7]'
                   }`}
                 >
-                  OBI {(orderBook?.imbalance ?? 0) >= 0 ? '+' : ''}
-                  {((orderBook?.imbalance ?? 0) * 100).toFixed(1)}%
-                </span>
+                  Order Book
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookPanelMode('tape')}
+                  className={`rounded px-2 py-1 font-semibold transition ${
+                    bookPanelMode === 'tape'
+                      ? 'bg-[#163449] text-[#4fd1b5]'
+                      : 'text-[#8ea6b5] hover:text-[#edf4f7]'
+                  }`}
+                >
+                  Live Tape ({candleData?.recentTrades?.length ?? 0})
+                </button>
               </div>
-
-              {/* Bids */}
-              <div className="space-y-0.5">
-                {(orderBook?.bids ?? []).slice(0, 6).map((lvl, idx) => (
-                  <div key={`b-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
-                    <div
-                      className="pointer-events-none absolute inset-y-0 right-0 rounded bg-emerald-500/15"
-                      style={{ width: `${lvl.depthPct}%` }}
-                    />
-                    <span className="relative z-10 text-[#4fd1b5]">{fmtPx(lvl.price).replace('$', '')}</span>
-                    <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
-                    <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-1.5 truncate border-t border-[#152a3a] pt-1 text-[9px] text-[#6f8a9c]">
-                {orderBook?.source ?? 'Live exchange orderbook'}
-              </div>
+              <span className="font-mono text-[10px] text-[#4fd1b5]">
+                {orderBook ? `${orderBook.spreadBps.toFixed(2)}bp` : 'Sync'}
+              </span>
             </div>
+
+            {bookPanelMode === 'book' ? (
+              <div className="p-2.5 font-mono text-[10px] tabular-nums">
+                <div className="grid grid-cols-3 pb-1 text-[9px] uppercase text-[#6f8a9c]">
+                  <span>Price</span>
+                  <span className="text-right">Size</span>
+                  <span className="text-right">Total</span>
+                </div>
+
+                {/* Asks (Reversed so best ask sits above mid) */}
+                <div className="space-y-0.5">
+                  {(orderBook?.asks ?? []).slice(0, 6).reverse().map((lvl, idx) => (
+                    <div key={`a-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                      <div
+                        className="pointer-events-none absolute inset-y-0 right-0 rounded bg-rose-500/15"
+                        style={{ width: `${lvl.depthPct}%` }}
+                      />
+                      <span className="relative z-10 text-rose-300">{fmtPx(lvl.price).replace('$', '')}</span>
+                      <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
+                      <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Mid-Price & Orderbook Imbalance Bar */}
+                <div className="my-1.5 flex items-center justify-between rounded border border-[#1d3a4e] bg-[#061119] px-2 py-1">
+                  <span className="text-xs font-bold text-[#e5be67]">
+                    {activePrice > 0 ? fmtPx(activePrice) : '—'}
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      (orderBook?.imbalance ?? 0) >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'
+                    }`}
+                  >
+                    OBI {(orderBook?.imbalance ?? 0) >= 0 ? '+' : ''}
+                    {((orderBook?.imbalance ?? 0) * 100).toFixed(1)}%
+                  </span>
+                </div>
+
+                {/* Bids */}
+                <div className="space-y-0.5">
+                  {(orderBook?.bids ?? []).slice(0, 6).map((lvl, idx) => (
+                    <div key={`b-${idx}`} className="relative grid grid-cols-3 rounded px-1 py-0.5">
+                      <div
+                        className="pointer-events-none absolute inset-y-0 right-0 rounded bg-emerald-500/15"
+                        style={{ width: `${lvl.depthPct}%` }}
+                      />
+                      <span className="relative z-10 text-[#4fd1b5]">{fmtPx(lvl.price).replace('$', '')}</span>
+                      <span className="relative z-10 text-right text-[#cfe0e8]">{lvl.size.toFixed(4)}</span>
+                      <span className="relative z-10 text-right text-[#8ea6b5]">{lvl.total.toFixed(3)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-1.5 truncate border-t border-[#152a3a] pt-1 text-[9px] text-[#6f8a9c]">
+                  {orderBook?.source ?? 'Live exchange orderbook'}
+                </div>
+              </div>
+            ) : (
+              <div className="p-2.5 font-mono text-[10px] tabular-nums">
+                <div className="grid grid-cols-3 pb-1 text-[9px] uppercase text-[#6f8a9c]">
+                  <span>Price</span>
+                  <span className="text-right">Size</span>
+                  <span className="text-right">UTC</span>
+                </div>
+                {(candleData?.recentTrades?.length ?? 0) === 0 ? (
+                  <div className="py-10 text-center text-[10px] text-[#8ea6b5]">
+                    {candleData?.tradesSource ?? 'Select a crypto market for live public tick tape.'}
+                  </div>
+                ) : (
+                  <div className="max-h-[225px] space-y-0.5 overflow-y-auto">
+                    {(candleData?.recentTrades ?? []).map((tr) => (
+                      <div key={tr.id} className="grid grid-cols-3 rounded px-1 py-0.5 hover:bg-[#0d2130]">
+                        <span className={tr.side === 'BUY' ? 'text-[#4fd1b5]' : 'text-rose-300'}>
+                          {fmtPx(tr.price).replace('$', '')}
+                        </span>
+                        <span className="text-right text-[#cfe0e8]">{tr.size.toFixed(4)}</span>
+                        <span className="text-right text-[#6f8a9c]">
+                          {new Date(tr.time).toLocaleTimeString('en-GB', { hour12: false })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-1.5 truncate border-t border-[#152a3a] pt-1 text-[9px] text-[#6f8a9c]">
+                  {candleData?.tradesSource ?? 'Live public execution tape'}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Unified Paper / Shadow Execution Ticket (Alpaca + Kraken Pro Style) */}
@@ -998,6 +1153,12 @@ export function TradingOrcaView({
                 icon: Ghost,
               },
               {
+                id: 'execution_fabric' as const,
+                label: 'Execution Fabric, Intents & Swaps',
+                badge: `${consoleData?.executionFabric?.underwrittenCandidates.length ?? 0} Routes`,
+                icon: GitMerge,
+              },
+              {
                 id: 'world_view' as const,
                 label: 'Inner Trading World View & Orca Sonar',
                 badge: `${portfolio.whaleSignals.length} Proofs`,
@@ -1106,13 +1267,43 @@ export function TradingOrcaView({
                     Why Predictions Were Right vs Wrong · Organism Self-Calibration
                   </span>
                   <span className="font-mono text-[10px] text-[#e5be67]">
-                    {pr?.cognitiveSelfUnderstanding?.calibration_posture ?? 'CLOSED_LOOP_CALIBRATING'}
+                    {pr?.cognitiveSelfUnderstanding?.calibration_improvement ??
+                      `+20s Hydro Brier ${(pr?.btcHydro20sBrier ?? snapshot.btcHydro.signal.rollingBrier20s).toFixed(4)} (${pr?.btcHydro20sGraded ?? snapshot.btcHydro.gradedCount} graded)`}
                   </span>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-[#cfe0e8]">
-                  {pr?.cognitiveSelfUnderstanding?.self_awareness_statement ??
-                    'Continuously grading every multi-horizon energy, harmonic, temporal, and shadow forecast against observed exchange prices, rewarding accurate probability calibration and isolating failure modes.'}
-                </p>
+
+                {pr?.cognitiveSelfUnderstanding?.what_i_am_predicting ? (
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+                    <div className="rounded border border-[#172f40] bg-[#091825] p-2">
+                      <div className="font-mono text-[9px] uppercase text-[#8ea6b5]">What I Am Predicting</div>
+                      <div className="mt-0.5 text-[#edf4f7]">{pr.cognitiveSelfUnderstanding.what_i_am_predicting}</div>
+                    </div>
+                    <div className="rounded border border-[#172f40] bg-[#091825] p-2">
+                      <div className="font-mono text-[9px] uppercase text-[#8ea6b5]">Where Global Energy Flows</div>
+                      <div className="mt-0.5 font-mono text-[#e5be67]">
+                        {pr.cognitiveSelfUnderstanding.where_global_energy_is_flowing}
+                      </div>
+                    </div>
+                    <div className="rounded border border-emerald-500/25 bg-emerald-500/5 p-2">
+                      <div className="font-mono text-[9px] uppercase text-[#4fd1b5]">Where I Was Right &amp; Rewarded</div>
+                      <div className="mt-0.5 font-mono text-[#cfe0e8]">
+                        {pr.cognitiveSelfUnderstanding.where_i_was_right_and_rewarded}
+                      </div>
+                    </div>
+                    <div className="rounded border border-rose-400/25 bg-rose-500/5 p-2">
+                      <div className="font-mono text-[9px] uppercase text-rose-300">Where I Was Wrong &amp; Recalibrated</div>
+                      <div className="mt-0.5 font-mono text-[#cfe0e8]">
+                        {pr.cognitiveSelfUnderstanding.where_i_was_wrong_and_recalibrated}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs leading-relaxed text-[#cfe0e8]">
+                    {pr?.cognitiveSelfUnderstanding?.self_awareness_statement ??
+                      'Continuously grading every multi-horizon energy, harmonic, temporal, +20s BTC Hydro, and shadow forecast against observed exchange prices, rewarding accurate probability calibration and isolating failure modes.'}
+                  </p>
+                )}
+
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[10px] text-[#6f8a9c]">Failure-Mode Audit:</span>
                   {Object.keys(pr?.failureModeCounts ?? {}).length === 0 ? (
@@ -1130,8 +1321,98 @@ export function TradingOrcaView({
                     ))
                   )}
                 </div>
+
+                {(pr?.selfRewardSummary?.lessons_this_cycle?.length ?? 0) > 0 && (
+                  <div className="mt-2 truncate font-mono text-[10px] text-[#9cb4c3]">
+                    Latest Recalibration: {pr?.selfRewardSummary?.lessons_this_cycle?.[0]}
+                  </div>
+                )}
               </div>
             </div>
+
+            {/* PAVA Isotonic Reliability Curve + 12-Domain Bucket Posteriors */}
+            {((pr?.pavaIsotonicBins?.length ?? 0) > 0 || (pr?.bucketPosteriors?.length ?? 0) > 0) && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                {(pr?.pavaIsotonicBins?.length ?? 0) > 0 && (
+                  <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                        PAVA Reliability Curve
+                      </span>
+                      <span className="font-mono text-[10px] text-[#4fd1b5]">
+                        ECE {pr?.recalibratedEce.toFixed(4)}
+                      </span>
+                    </div>
+                    <svg viewBox="0 0 260 155" className="mt-2 h-[145px] w-full">
+                      <line x1="28" y1="132" x2="245" y2="14" stroke="#2c4b63" strokeDasharray="3 3" strokeWidth="1" />
+                      <line x1="28" y1="132" x2="245" y2="132" stroke="#183042" strokeWidth="1" />
+                      <line x1="28" y1="14" x2="28" y2="132" stroke="#183042" strokeWidth="1" />
+                      <polyline
+                        fill="none"
+                        stroke="#4fd1b5"
+                        strokeWidth="2"
+                        points={(pr?.pavaIsotonicBins ?? [])
+                          .map((val, idx, arr) => {
+                            const x = 28 + (idx / Math.max(1, arr.length - 1)) * 217;
+                            const y = 132 - Math.min(1, Math.max(0, val)) * 118;
+                            return `${x.toFixed(1)},${y.toFixed(1)}`;
+                          })
+                          .join(' ')}
+                      />
+                      {(pr?.pavaIsotonicBins ?? []).map((val, idx, arr) => {
+                        const x = 28 + (idx / Math.max(1, arr.length - 1)) * 217;
+                        const y = 132 - Math.min(1, Math.max(0, val)) * 118;
+                        return <circle key={idx} cx={x} cy={y} r="3" fill="#e5be67" />;
+                      })}
+                      <text x="30" y="146" fill="#6f8a9c" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+                        Predicted Prob 10% → 100% (dashed = ideal y=x)
+                      </text>
+                    </svg>
+                  </div>
+                )}
+
+                {(pr?.bucketPosteriors?.length ?? 0) > 0 && (
+                  <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-8">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                        Domain &amp; Asset-Bucket Accuracy Matrix ({pr?.bucketPosteriors?.length ?? 0} Domains)
+                      </span>
+                      <span className="font-mono text-[10px] text-[#8ea6b5]">
+                        Sorted by directional hit rate
+                      </span>
+                    </div>
+                    <div className="max-h-[150px] overflow-auto">
+                      <table className="w-full border-collapse text-left font-mono text-[10px] tabular-nums">
+                        <thead className="sticky top-0 bg-[#091825] text-[#6f8a9c]">
+                          <tr>
+                            <th className="py-1 pr-2">Bucket</th>
+                            <th className="py-1 pr-2 text-right">Samples</th>
+                            <th className="py-1 pr-2 text-right">Dir Hit %</th>
+                            <th className="py-1 pr-2 text-right">Hurdle Hit %</th>
+                            <th className="py-1 pr-2 text-right">Raw Brier</th>
+                            <th className="py-1 text-right">Credibility Wt</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#122636]">
+                          {(pr?.bucketPosteriors ?? []).map((bp) => (
+                            <tr key={bp.bucket} className="hover:bg-[#0d2130]/60">
+                              <td className="py-1 pr-2 font-semibold text-[#edf4f7]">{bp.bucket}</td>
+                              <td className="py-1 pr-2 text-right text-[#8ea6b5]">{bp.n}</td>
+                              <td className={`py-1 pr-2 text-right font-semibold ${bp.directionHitRatePct >= 50 ? 'text-[#4fd1b5]' : 'text-[#e5be67]'}`}>
+                                {bp.directionHitRatePct.toFixed(1)}%
+                              </td>
+                              <td className="py-1 pr-2 text-right text-[#cfe0e8]">{bp.realizedHitRatePct.toFixed(1)}%</td>
+                              <td className="py-1 pr-2 text-right text-[#8ea6b5]">{bp.rawBrier.toFixed(4)}</td>
+                              <td className="py-1 text-right text-[#4fd1b5]">{bp.credibilityWeight.toFixed(2)}x</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Active Live Pending Forecasts Strip */}
             {(pr?.activeForecasts.length ?? 0) > 0 && (
@@ -1182,6 +1463,7 @@ export function TradingOrcaView({
                       ['ENERGY_ENGINE', 'Energy Engine'],
                       ['VALIDATED_5W', '5-W Validated'],
                       ['TEMPORAL_PLAN', 'Temporal ETA'],
+                      ['SHADOW_ENGINE', 'Shadow Verify'],
                     ] as Array<[PredictionFilter, string]>
                   ).map(([id, label]) => (
                     <button
@@ -1558,7 +1840,162 @@ export function TradingOrcaView({
           </div>
         )}
 
-        {/* TAB 4: INNER TRADING WORLD VIEW, 4-EXCHANGE READINESS, BTC HYDRO & ORCA WHALE SONAR */}
+        {/* TAB 4: EXECUTION SIGNAL FABRIC, LIVE ORDER INTENTS, LIFECYCLE GATES & FULL-CYCLE SWAPS */}
+        {drawerTab === 'execution_fabric' && (
+          <div className="space-y-5 p-5">
+            {/* Signal-to-Execution Funnel Ribbon */}
+            <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#162d3e] pb-2.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                  Live Trade Signal-to-Execution Trace Fabric
+                </span>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[#4fd1b5]">
+                    ThoughtBus: {consoleData?.executionFabric?.signalFabric.thoughtbusReceiving ? 'LIVE' : 'SYNC'}
+                  </span>
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[#4fd1b5]">
+                    Mycelium: {consoleData?.executionFabric?.signalFabric.myceliumReceiving ? 'LIVE' : 'SYNC'}
+                  </span>
+                  <span className="text-[#8ea6b5]">
+                    {consoleData?.executionFabric?.signalFabric.activeTraceCount ?? 0} Active Traces ·{' '}
+                    {(consoleData?.executionFabric?.signalFabric.eventCount ?? 0).toLocaleString()} Events
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7 font-mono text-[10px]">
+                {[
+                  ['Signals Gen', consoleData?.executionFabric?.signalFabric.phaseCounts?.signal_generated ?? 0, 'text-[#edf4f7]'],
+                  ['Counter-Intel ✓', consoleData?.executionFabric?.signalFabric.phaseCounts?.counter_intel_passed ?? 0, 'text-[#4fd1b5]'],
+                  ['Counter-Intel ✕', consoleData?.executionFabric?.signalFabric.phaseCounts?.counter_intel_blocked ?? 0, 'text-amber-300'],
+                  ['Candidate Ready', consoleData?.executionFabric?.signalFabric.phaseCounts?.candidate_ready ?? 0, 'text-sky-300'],
+                  ['Intents Pub', consoleData?.executionFabric?.signalFabric.phaseCounts?.intent_published ?? 0, 'text-[#e5be67]'],
+                  ['Gate Blocked', consoleData?.executionFabric?.signalFabric.phaseCounts?.order_blocked ?? 0, 'text-rose-300'],
+                  ['Orders Sent', consoleData?.executionFabric?.signalFabric.phaseCounts?.order_submitted ?? 0, 'text-[#4fd1b5]'],
+                ].map(([lbl, val, cls]) => (
+                  <div key={String(lbl)} className="rounded border border-[#172f40] bg-[#091825] p-2.5">
+                    <div className="text-[9px] text-[#8ea6b5]">{lbl}</div>
+                    <div className={`mt-1 text-sm font-bold ${cls}`}>{Number(val).toLocaleString()}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Full-Cycle Underwritten Candidates + Order Intents / Lifecycle Events */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4 lg:col-span-7">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#4fd1b5]">
+                    Full-Cycle Fee-Underwritten Trade Routes ({consoleData?.executionFabric?.underwrittenCandidates.length ?? 0})
+                  </h3>
+                  <span className="font-mono text-[10px] text-[#8ea6b5]">Round-trip fee + spread cleared</span>
+                </div>
+                <div className="max-h-[260px] overflow-auto">
+                  <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                    <thead className="sticky top-0 bg-[#091825] text-[10px] text-[#6f8a9c]">
+                      <tr>
+                        <th className="py-1.5 pr-2">Route</th>
+                        <th className="py-1.5 pr-2">Side</th>
+                        <th className="py-1.5 pr-2 text-right">P(Full)</th>
+                        <th className="py-1.5 pr-2 text-right">Friction</th>
+                        <th className="py-1.5 pr-2 text-right">Net EV</th>
+                        <th className="py-1.5 text-right">Enigma / Gate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#122636]">
+                      {(consoleData?.executionFabric?.underwrittenCandidates ?? []).map((u, idx) => (
+                        <tr key={`${u.venue}-${u.symbol}-${idx}`} className="hover:bg-[#0d2130]/60">
+                          <td className="py-1.5 pr-2 text-[#edf4f7]">
+                            <strong>{u.symbol}</strong>{' '}
+                            <span className="text-[10px] text-[#8ea6b5]">
+                              {u.venue}/{u.marketType}
+                            </span>
+                          </td>
+                          <td className={u.side === 'BUY' ? 'py-1.5 pr-2 text-[#4fd1b5]' : 'py-1.5 pr-2 text-rose-300'}>
+                            {u.side}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right text-[#cfe0e8]">{u.pFullCyclePct.toFixed(1)}%</td>
+                          <td className="py-1.5 pr-2 text-right text-[#8ea6b5]">{u.frictionBps.toFixed(0)}bp</td>
+                          <td className={`py-1.5 pr-2 text-right font-semibold ${u.netEvBps >= 0 ? 'text-[#4fd1b5]' : 'text-rose-300'}`}>
+                            {u.netEvBps >= 0 ? '+' : ''}
+                            {u.netEvBps.toFixed(1)}bp
+                          </td>
+                          <td className="py-1.5 text-right">
+                            <span className={`rounded border px-1.5 py-0.5 text-[9px] ${u.approved ? 'border-emerald-500/35 bg-emerald-500/10 text-[#4fd1b5]' : 'border-amber-400/35 bg-amber-500/10 text-amber-200'}`}>
+                              {u.enigmaGrade} · {u.approved ? 'APPROVED' : 'GATED'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="space-y-4 lg:col-span-5">
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#e5be67]">
+                      Published Order Intents &amp; Gate Events
+                    </h3>
+                    <span className="font-mono text-[10px] text-[#8ea6b5]">
+                      {consoleData?.executionFabric?.orderIntents.length ?? 0} intents
+                    </span>
+                  </div>
+                  <div className="max-h-[120px] space-y-1.5 overflow-auto font-mono text-[10px]">
+                    {(consoleData?.executionFabric?.orderIntents ?? []).length === 0 ? (
+                      <div className="text-[#6f8a9c]">
+                        {consoleData?.public_read_only_mirror
+                          ? 'Public mirror: order intent publishing disabled (PAPER_ONLY).'
+                          : 'Awaiting next execution.order.intent pulse...'}
+                      </div>
+                    ) : (
+                      (consoleData?.executionFabric?.orderIntents ?? []).map((it) => (
+                        <div key={it.id} className="flex items-center justify-between rounded border border-[#172f40] bg-[#091825] px-2.5 py-1">
+                          <span className="text-[#edf4f7]">
+                            <strong>{it.symbol}</strong> {it.side} · <span className="text-[#8ea6b5]">{it.routeKey}</span>
+                          </span>
+                          <span className="text-[#4fd1b5]">Vel {it.profitVelocityScore.toFixed(2)}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#1d394d] bg-[#06121c] p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                      Leapfrog / Enigma Energy Swaps
+                    </h3>
+                    <span className="font-mono text-[10px] text-[#8ea6b5]">
+                      {consoleData?.executionFabric?.swapDirectives.length ?? 0} directives
+                    </span>
+                  </div>
+                  <div className="max-h-[120px] space-y-1.5 overflow-auto font-mono text-[10px]">
+                    {(consoleData?.executionFabric?.swapDirectives ?? []).map((d) => (
+                      <div key={d.positionId} className="flex items-center justify-between rounded border border-[#1a3448] bg-[#091825] px-2.5 py-1">
+                        <span className="text-[#e5be67]">
+                          {d.symbol} (${d.currentValueUsd.toFixed(2)}) → {d.targetSymbol}
+                        </span>
+                        <span className={d.executableNow ? 'text-[#4fd1b5]' : 'text-[#8ea6b5]'}>{d.action}</span>
+                      </div>
+                    ))}
+                    {(consoleData?.executionFabric?.swapHistory ?? []).slice(0, 4).map((sw) => (
+                      <div key={sw.id} className="flex items-center justify-between rounded border border-[#142736] bg-[#07131d] px-2.5 py-1 text-[#8ea6b5]">
+                        <span>
+                          {sw.venue}: {sw.fromSymbol} → {sw.toSymbol} (${sw.fromValueUsd.toFixed(2)})
+                        </span>
+                        <span className="truncate max-w-[150px] text-[9px]">{sw.reason}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: INNER TRADING WORLD VIEW, 4-EXCHANGE READINESS, BTC HYDRO & ORCA WHALE SONAR */}
         {drawerTab === 'world_view' && (
           <div className="space-y-6 p-5">
             {/* Branded Crypto Hive Glass Banner */}

@@ -1884,6 +1884,16 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         full_cycle_underwriter = {"error": str(exc)}
     stage_timings["full_cycle_underwriter"] = round(time.time() - t_fc, 3)
 
+    t_sh = time.time()
+    shadow_telemetry_summary: dict[str, Any] = {}
+    try:
+        from aureon.autonomous.shadow_trade_telemetry_engine import run_shadow_trade_telemetry_step
+
+        shadow_telemetry_summary = run_shadow_trade_telemetry_step(root=REPO_ROOT)
+    except Exception as exc:
+        shadow_telemetry_summary = {"error": str(exc)}
+    stage_timings["shadow_trade_telemetry"] = round(time.time() - t_sh, 3)
+
     parallel_unity_summary: dict[str, Any] = {}
     try:
         psu_path = STATE_DIR / "aureon_parallel_strategy_unity.json"
@@ -1956,6 +1966,7 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
         "global_energy_predictions": global_energy_predictions,
         "repo_legacy_unification": repo_legacy_unification,
         "full_cycle_underwriter": full_cycle_underwriter,
+        "shadow_trade_telemetry": shadow_telemetry_summary,
     }
     _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)
     return heartbeat

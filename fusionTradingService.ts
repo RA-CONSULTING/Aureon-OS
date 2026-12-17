@@ -33,6 +33,15 @@ export interface FusionOrderBook {
   updatedAt: string;
 }
 
+export interface FusionTradePrint {
+  id: string;
+  price: number;
+  size: number;
+  notionalUsd: number;
+  side: 'BUY' | 'SELL';
+  time: number; // unix ms
+}
+
 export interface FusionChartPredictionMarker {
   id: string;
   time: number; // unix seconds
@@ -79,8 +88,17 @@ export interface FusionCandlesResponse {
     ema9Last: number | null;
     ema21Last: number | null;
     vwapLast: number | null;
+    rsi14Last: number | null;
+    macdLast: number | null;
+    macdSignalLast: number | null;
+    macdHistLast: number | null;
+    bbUpperLast: number | null;
+    bbMidLast: number | null;
+    bbLowerLast: number | null;
   };
   orderBook: FusionOrderBook;
+  recentTrades: FusionTradePrint[];
+  tradesSource: string;
   markers: FusionChartPredictionMarker[];
   forecast: FusionChartForecastOverlay | null;
 }
@@ -121,9 +139,11 @@ export const FUSION_MARKET_CATALOG: MarketSpec[] = [
 
 const CANDLE_CACHE_TTL_MS = 15_000;
 const DEPTH_CACHE_TTL_MS = 6_000;
+const TRADES_CACHE_TTL_MS = 5_000;
 
 const candleCache = new Map<string, { fetchedAt: number; source: string; candles: FusionCandle[] }>();
 const depthCache = new Map<string, { fetchedAt: number; book: FusionOrderBook }>();
+const tradesCache = new Map<string, { fetchedAt: number; source: string; trades: FusionTradePrint[] }>();
 
 async function readSafeJson(filePath: string): Promise<Record<string, unknown> | null> {
   try {
@@ -164,6 +184,175 @@ function computeEma(values: number[], period: number): number | null {
     ema = values[i] * k + ema * (1 - k);
   }
   return Number(ema.toFixed(6));
+}
+
+function computeRsi14(closes: number[]): number | null {
+  const period = 14;
+  if (closes.length <= period) return null;
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= period; i += 1) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) avgGain += diff;
+    else avgLoss -= diff;
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  for (let i = period + 1; i < closes.length; i += 1) {
+    const diff = closes[i] - closes[i - 1];
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+  }
+  if (avgLoss <= 1e-12) return 100;
+  const rs = avgGain / avgLoss;
+  return Number((100 - 100 / (1 + rs)).toFixed(2));
+}
+
+function computeMacdLast(closes: number[]): {
+  macd: number | null;
+  signal: number | null;
+  hist: number | null;
+} {
+  if (closes.length < 28) return { macd: null, signal: null, hist: null };
+  const k12 = 2 / 13;
+  const k26 = 2 / 27;
+  const k9 = 2 / 10;
+  let e12 = closes[0];
+  let e26 = closes[0];
+  const macdSeries: number[] = [];
+  for (let i = 0; i < closes.length; i += 1) {
+    if (i > 0) {
+      e12 = closes[i] * k12 + e12 * (1 - k12);
+      e26 = closes[i] * k26 + e26 * (1 - k26);
+    }
+    macdSeries.push(e12 - e26);
+  }
+  let sig = macdSeries[0];
+  for (let i = 1; i < macdSeries.length; i += 1) {
+    sig = macdSeries[i] * k9 + sig * (1 - k9);
+  }
+  const mLast = macdSeries[macdSeries.length - 1];
+  return {
+    macd: Number(mLast.toFixed(6)),
+    signal: Number(sig.toFixed(6)),
+    hist: Number((mLast - sig).toFixed(6)),
+  };
+}
+
+function computeBollinger20Last(closes: number[]): {
+  upper: number | null;
+  mid: number | null;
+  lower: number | null;
+} {
+  if (closes.length < 20) return { upper: null, mid: null, lower: null };
+  const slice = closes.slice(-20);
+  const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+  const variance = slice.reduce((a, b) => a + (b - mean) * (b - mean), 0) / slice.length;
+  const sd = Math.sqrt(variance);
+  return {
+    upper: Number((mean + 2 * sd).toFixed(6)),
+    mid: Number(mean.toFixed(6)),
+    lower: Number((mean - 2 * sd).toFixed(6)),
+  };
+}
+
+async function fetchRecentMarketTrades(spec: MarketSpec): Promise<{
+  source: string;
+  trades: FusionTradePrint[];
+}> {
+  const cached = tradesCache.get(spec.symbol);
+  if (cached && Date.now() - cached.fetchedAt < TRADES_CACHE_TTL_MS) {
+    return { source: cached.source, trades: cached.trades };
+  }
+
+  if (spec.binanceSymbol) {
+    try {
+      const url = `https://data-api.binance.vision/api/v3/trades?symbol=${encodeURIComponent(
+        spec.binanceSymbol
+      )}&limit=18`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(3800),
+      });
+      if (res.ok) {
+        const rows = (await res.json()) as Array<{
+          id: number;
+          price: string;
+          qty: string;
+          time: number;
+          isBuyerMaker: boolean;
+        }>;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const trades: FusionTradePrint[] = rows
+            .slice(-18)
+            .reverse()
+            .map((r) => {
+              const price = Number(r.price);
+              const size = Number(r.qty);
+              return {
+                id: String(r.id),
+                price,
+                size,
+                notionalUsd: Number((price * size).toFixed(2)),
+                side: r.isBuyerMaker ? 'SELL' : 'BUY',
+                time: Number(r.time),
+              };
+            });
+          const out = { source: `Binance Vision Live Tape (${spec.binanceSymbol})`, trades };
+          tradesCache.set(spec.symbol, { fetchedAt: Date.now(), ...out });
+          return out;
+        }
+      }
+    } catch {
+      // fall through to Kraken tape
+    }
+  }
+
+  if (spec.krakenPair) {
+    try {
+      const url = `https://api.kraken.com/0/public/Trades?pair=${encodeURIComponent(
+        spec.krakenPair
+      )}&count=18`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AureonFusionConsole/2.2' },
+        signal: AbortSignal.timeout(3800),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { result?: Record<string, unknown> };
+        const result = json.result ?? {};
+        const pairKey = Object.keys(result).find((k) => k !== 'last');
+        const rows = pairKey ? (result[pairKey] as Array<Array<string | number>>) : [];
+        if (Array.isArray(rows) && rows.length > 0) {
+          const trades: FusionTradePrint[] = rows
+            .slice(-18)
+            .reverse()
+            .map((r, idx) => {
+              const price = Number(r[0]);
+              const size = Number(r[1]);
+              const tsMs = Math.round(Number(r[2]) * 1000);
+              const side: 'BUY' | 'SELL' = String(r[3]) === 's' ? 'SELL' : 'BUY';
+              return {
+                id: `${tsMs}-${idx}`,
+                price,
+                size,
+                notionalUsd: Number((price * size).toFixed(2)),
+                side,
+                time: tsMs,
+              };
+            });
+          const out = { source: `Kraken Public Live Tape (${spec.krakenPair})`, trades };
+          tradesCache.set(spec.symbol, { fetchedAt: Date.now(), ...out });
+          return out;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  return { source: `${spec.venue} Bar-Aggregated Volume (tick tape requires exchange WS)`, trades: [] };
 }
 
 function buildBookLevels(raw: Array<[number, number]>): FusionOrderBookLevel[] {
@@ -530,6 +719,9 @@ export async function getFusionCandlesAndDepth(
   const closes = candles.map((c) => c.close);
   const ema9Last = computeEma(closes, 9);
   const ema21Last = computeEma(closes, 21);
+  const rsi14Last = computeRsi14(closes);
+  const macdVals = computeMacdLast(closes);
+  const bbVals = computeBollinger20Last(closes);
   let pvSum = 0;
   let vSum = 0;
   for (const c of candles) {
@@ -539,13 +731,16 @@ export async function getFusionCandlesAndDepth(
   }
   const vwapLast = vSum > 0 ? Number((pvSum / vSum).toFixed(6)) : null;
 
-  const [orderBook, energyPred, validatedPred, fluidWave, temporalLedger] = await Promise.all([
-    fetchOrderBook(spec, lastPrice, liveTicker?.spreadBps ?? 2.0),
-    readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
-    readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
-    readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
-    readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
-  ]);
+  const [orderBook, tapeResult, energyPred, validatedPred, fluidWave, temporalLedger, shadowReport] =
+    await Promise.all([
+      fetchOrderBook(spec, lastPrice, liveTicker?.spreadBps ?? 2.0),
+      fetchRecentMarketTrades(spec),
+      readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
+      readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
+      readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
+      readSafeJson(path.join(rootDir, 'state', 'temporal_trade_forecast_ledger.json')),
+      readSafeJson(path.join(rootDir, 'state', 'unified_shadow_trade_report.json')),
+    ]);
 
   // Match real graded right/wrong prediction markers to this chart's symbol
   const markers: FusionChartPredictionMarker[] = [];
@@ -594,6 +789,32 @@ export async function getFusionCandlesAndDepth(
         reward: null,
         source: 'VALIDATED_5W',
         reason: String(row.basis ?? ''),
+      });
+    }
+  }
+
+  const shadowPrior = Array.isArray(shadowReport?.prior_verifications)
+    ? (shadowReport.prior_verifications as Array<Record<string, unknown>>)
+    : [];
+  for (const sv of shadowPrior) {
+    const sym = String(sv.symbol ?? '');
+    if (!symbolMatchesTarget(spec, sym)) continue;
+    const st = String(sv.status ?? '').toLowerCase();
+    if (!st.includes('valid') && !st.includes('miss')) continue;
+    const ts = Math.floor(num(sv.resolved_epoch || sv.opened_at_epoch, 0));
+    const px = num(sv.observed_price || sv.current_price || sv.entry_price, 0);
+    if (ts > 0 && px > 0) {
+      markers.push({
+        id: String(sv.id ?? `sh-${ts}`),
+        time: ts,
+        price: px,
+        target: sym,
+        predictedDirection: String(sv.side ?? 'BUY'),
+        hit: st.includes('valid') || Boolean(sv.validated),
+        brier: null,
+        reward: null,
+        source: 'SHADOW_VERIFY',
+        reason: String(sv.verification_reason ?? sv.status ?? ''),
       });
     }
   }
@@ -695,8 +916,17 @@ export async function getFusionCandlesAndDepth(
       ema9Last,
       ema21Last,
       vwapLast,
+      rsi14Last,
+      macdLast: macdVals.macd,
+      macdSignalLast: macdVals.signal,
+      macdHistLast: macdVals.hist,
+      bbUpperLast: bbVals.upper,
+      bbMidLast: bbVals.mid,
+      bbLowerLast: bbVals.lower,
     },
     orderBook,
+    recentTrades: tapeResult.trades,
+    tradesSource: tapeResult.source,
     markers: markers.slice(-30),
     forecast,
   };
@@ -712,6 +942,7 @@ export async function getFusionTradingConsolePayload(
     liveMirror,
     krakenSpotPos,
     shadowReport,
+    autonomousShadow,
     capitalShadow,
     energyPred,
     validatedPred,
@@ -719,11 +950,16 @@ export async function getFusionTradingConsolePayload(
     fluidWave,
     wsCache,
     underwriter,
+    orderIntentsFile,
+    orderLifecycleFile,
+    signalFabricFile,
+    leapfrogSwapFile,
   ] = await Promise.all([
     readSafeJson(path.join(rootDir, 'state', 'unified_runtime_status.json')),
     readSafeJson(path.join(runtimeDir, 'live_telemetry.json')),
     readSafeJson(path.join(rootDir, 'state', 'kraken_spot_fast_profit_positions.json')),
     readSafeJson(path.join(rootDir, 'state', 'unified_shadow_trade_report.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_autonomous_shadow_ledger.json')),
     readSafeJson(path.join(rootDir, 'state', 'capital_shadow_state.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_global_energy_prediction_engine.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_validated_prediction_ledger.json')),
@@ -731,7 +967,12 @@ export async function getFusionTradingConsolePayload(
     readSafeJson(path.join(rootDir, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
     readSafeJson(path.join(rootDir, 'ws_cache', 'ws_prices.json')),
     readSafeJson(path.join(rootDir, 'state', 'aureon_full_cycle_leapfrog_underwriter.json')),
+    readSafeJson(path.join(rootDir, 'state', 'unified_exchange_order_intents.json')),
+    readSafeJson(path.join(rootDir, 'state', 'unified_order_lifecycle_latest.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_live_trade_signal_fabric_latest.json')),
+    readSafeJson(path.join(rootDir, 'state', 'aureon_leapfrog_swap_history.json')),
   ]);
+  const effectiveShadowReport = shadowReport ?? autonomousShadow;
 
   // 1. Build 18-market multi-venue watchlist enriched with real prices + Fluid-Wave cycle markers
   const wsPrices = (wsCache?.prices as Record<string, number> | undefined) ?? {};
@@ -850,15 +1091,20 @@ export async function getFusionTradingConsolePayload(
     }));
 
   // 3. Open Shadow Trades & Prior Shadow Verifications (Right vs Wrong)
-  const rawShadows = Array.isArray(shadowReport?.shadows)
-    ? (shadowReport.shadows as Array<Record<string, unknown>>)
+  const rawShadows = Array.isArray(effectiveShadowReport?.shadows)
+    ? (effectiveShadowReport.shadows as Array<Record<string, unknown>>)
     : [];
-  const rawActiveShadows = Array.isArray(shadowReport?.active_shadows)
-    ? (shadowReport.active_shadows as Array<Record<string, unknown>>)
+  const rawActiveShadows = Array.isArray(effectiveShadowReport?.active_shadows)
+    ? (effectiveShadowReport.active_shadows as Array<Record<string, unknown>>)
     : [];
-  const rawPriorShadows = Array.isArray(shadowReport?.prior_verifications)
-    ? (shadowReport.prior_verifications as Array<Record<string, unknown>>)
-    : [];
+  const rawPriorShadows = [
+    ...(Array.isArray(effectiveShadowReport?.prior_verifications)
+      ? (effectiveShadowReport.prior_verifications as Array<Record<string, unknown>>)
+      : []),
+    ...(Array.isArray(autonomousShadow?.prior_verifications)
+      ? (autonomousShadow.prior_verifications as Array<Record<string, unknown>>)
+      : []),
+  ];
   const capShadows = Array.isArray(capitalShadow?.shadows)
     ? (capitalShadow.shadows as Array<Record<string, unknown>>)
     : [];
@@ -1040,6 +1286,33 @@ export async function getFusionTradingConsolePayload(
     });
   }
 
+  for (const sv of rawPriorShadows.slice(0, 15)) {
+    const st = String(sv.status ?? '').toLowerCase();
+    if (!st.includes('valid') && !st.includes('miss')) continue;
+    const hit = st.includes('valid') || Boolean(sv.validated);
+    gradedLedger.push({
+      id: String(sv.id ?? ''),
+      system: 'SHADOW_ENGINE',
+      domain: `${String(sv.venue ?? 'venue')}:${String(sv.market_type ?? 'spot')}`,
+      target: String(sv.symbol ?? ''),
+      predictedDirection: String(sv.side ?? 'BUY'),
+      probability: num(sv.confidence, 0.58),
+      entryValue: typeof sv.entry_price === 'number' ? sv.entry_price : null,
+      observedValue: typeof sv.observed_price === 'number' ? sv.observed_price : null,
+      deltaPct:
+        typeof sv.realized_signed_move_pct === 'number'
+          ? Number(sv.realized_signed_move_pct.toFixed(4))
+          : null,
+      hit,
+      brier: null,
+      reward: null,
+      failureMode: hit ? 'NONE' : 'SHADOW_TARGET_NOT_REACHED',
+      horizonLabel: '90s Shadow',
+      gradedAt: String(sv.resolved_at ?? sv.generated_at ?? ''),
+      explanation: String(sv.verification_reason ?? sv.status ?? ''),
+    });
+  }
+
   // Active Pending Forecasts across all 3 engines
   const activeForecasts: Array<Record<string, unknown>> = [];
   const epActive = Array.isArray(energyPred?.active_forecasts_sample)
@@ -1111,6 +1384,48 @@ export async function getFusionTradingConsolePayload(
     | Record<string, Record<string, unknown>>
     | undefined) ?? {};
 
+  // Calibration curve bins & 12-domain bucket posteriors
+  const calParams = (energyPred?.calibration_params as Record<string, unknown> | undefined) ?? {};
+  const pavaBins = Array.isArray(calParams.pava_isotonic_bins)
+    ? (calParams.pava_isotonic_bins as number[]).map((v) => Number(num(v, 0).toFixed(4)))
+    : [];
+  const rawBucketPosteriors = (calParams.bucket_posteriors as Record<string, Record<string, unknown>> | undefined) ?? {};
+  const bucketPosteriors = Object.entries(rawBucketPosteriors)
+    .map(([bucket, row]) => ({
+      bucket,
+      n: num(row.n, 0),
+      hits: num(row.hits, 0),
+      realizedHitRatePct: Number((num(row.realized_hit_rate, 0) * 100).toFixed(1)),
+      directionHitRatePct: Number((num(row.direction_hit_rate, 0) * 100).toFixed(1)),
+      bayesianPosteriorPct: Number((num(row.bayesian_posterior, 0) * 100).toFixed(1)),
+      rawBrier: Number(num(row.raw_brier, 0.25).toFixed(4)),
+      credibilityWeight: Number(num(row.credibility_weight, 1.0).toFixed(3)),
+    }))
+    .sort((a, b) => b.directionHitRatePct - a.directionHitRatePct);
+
+  // Order Intents, Signal Fabric, Lifecycle & Full-Cycle Underwriter / Swaps
+  const rawIntents = Array.isArray(orderIntentsFile?.intents)
+    ? (orderIntentsFile.intents as Array<Record<string, unknown>>)
+    : [];
+  const rawLifecycleEvents = Array.isArray(orderLifecycleFile?.events)
+    ? (orderLifecycleFile.events as Array<Record<string, unknown>>)
+    : [];
+  const sfSummary = (signalFabricFile?.summary as Record<string, unknown> | undefined) ?? {};
+  const sfPhases = (signalFabricFile?.phase_counts as Record<string, number> | undefined) ?? {};
+  const rawUnderwritten = Array.isArray(underwriter?.underwritten_full_cycle_candidates)
+    ? (underwriter.underwritten_full_cycle_candidates as Array<Record<string, unknown>>)
+    : [];
+  const rawSwaps = Array.isArray(leapfrogSwapFile?.swaps)
+    ? (leapfrogSwapFile.swaps as Array<Record<string, unknown>>)
+    : [];
+  const rawDirectives = Array.isArray(
+    (underwriter?.leapfrog_enigma_swap_plan as Record<string, unknown> | undefined)?.directives
+  )
+    ? ((underwriter?.leapfrog_enigma_swap_plan as Record<string, unknown>).directives as Array<
+        Record<string, unknown>
+      >)
+    : [];
+
   return {
     ok: true,
     timestamp_utc: new Date().toISOString(),
@@ -1129,29 +1444,37 @@ export async function getFusionTradingConsolePayload(
     liveOpenTrades,
     paperPositions,
     shadowTrading: {
-      enabled: Boolean(shadowReport?.enabled ?? true),
-      status: String(shadowReport?.status ?? 'shadow_reporting_active'),
-      candidatesSeen: num(shadowReport?.candidates_seen, 0),
-      shadowCount: num(shadowReport?.shadow_count, openShadows.length),
-      shadowOpenedCount: num(shadowReport?.shadow_opened_count, 0),
-      shadowHeldCount: num(shadowReport?.shadow_held_count, 0),
-      activeShadowCount: num(shadowReport?.active_shadow_count, openShadows.length),
-      validatedShadowCount: num(shadowReport?.validated_shadow_count, 0),
-      missedShadowCount: num(shadowReport?.missed_shadow_count, 0),
-      minConfidence: num(shadowReport?.min_confidence, 0.35),
-      targetMovePct: num(shadowReport?.target_move_pct, 0.18),
-      validationHorizonSec: num(shadowReport?.validation_horizon_sec, 90),
-      selfMeasurement: shadowReport?.self_measurement ?? null,
+      enabled: Boolean(effectiveShadowReport?.enabled ?? true),
+      status: String(effectiveShadowReport?.status ?? 'shadow_reporting_active'),
+      candidatesSeen: num(effectiveShadowReport?.candidates_seen, 0),
+      shadowCount: num(effectiveShadowReport?.shadow_count, openShadows.length),
+      shadowOpenedCount: num(effectiveShadowReport?.shadow_opened_count, 0),
+      shadowHeldCount: num(effectiveShadowReport?.shadow_held_count, 0),
+      activeShadowCount: num(effectiveShadowReport?.active_shadow_count, openShadows.length),
+      validatedShadowCount:
+        num(effectiveShadowReport?.validated_shadow_count, 0) ||
+        num(autonomousShadow?.validated_shadow_count, 0),
+      missedShadowCount:
+        num(effectiveShadowReport?.missed_shadow_count, 0) ||
+        num(autonomousShadow?.missed_shadow_count, 0),
+      minConfidence: num(effectiveShadowReport?.min_confidence, 0.35),
+      targetMovePct: num(effectiveShadowReport?.target_move_pct, 0.18),
+      validationHorizonSec: num(effectiveShadowReport?.validation_horizon_sec, 90),
+      selfMeasurement: effectiveShadowReport?.self_measurement ?? null,
       openShadows,
       priorVerifications: shadowVerifications,
     },
     predictions: {
-      totalGradedTracked: num(epSummary.total_graded_predictions_tracked, gradedLedger.length),
+      totalGradedTracked:
+        num(epSummary.total_graded_predictions_tracked, 0) + snap.btcHydro.gradedCount || gradedLedger.length,
       unifiedProbabilityGraded: num(epSummary.unified_probability_graded, 0),
       validated5wGraded: num(epSummary.validated_5w_graded ?? validatedPred?.total_graded, 0),
       energyFlowGraded: num(epSummary.energy_flow_graded, 0),
+      btcHydro20sGraded: snap.btcHydro.gradedCount,
+      btcHydro20sBrier: Number(snap.btcHydro.signal.rollingBrier20s.toFixed(4)),
+      btcHydro20sStatus: snap.btcHydro.validation.calibrationStatus,
       pendingCount: num(epSummary.energy_flow_pending, 0) + num(validatedPred?.pending_count, 0) + Object.keys(tempActive).length,
-      recalibratedBrier: num(epSummary.recalibrated_brier_score, 0.25),
+      recalibratedBrier: num(epSummary.recalibrated_brier_score, snap.btcHydro.signal.rollingBrier20s || 0.25),
       rawBrier: num(epSummary.raw_brier_score, 0.25),
       brierReductionPct: num(epSummary.brier_reduction_pct, 0),
       recalibratedEce: num(epSummary.recalibrated_ece, 0),
@@ -1166,10 +1489,75 @@ export async function getFusionTradingConsolePayload(
           ? Number(((sampleRight / (sampleRight + sampleWrong)) * 100).toFixed(1))
           : 0,
       failureModeCounts,
+      pavaIsotonicBins: pavaBins,
+      bucketPosteriors,
       selfRewardSummary: epSelfReward,
       cognitiveSelfUnderstanding: epCog,
-      gradedLedger: gradedLedger.slice(0, 60),
+      gradedLedger: gradedLedger.slice(0, 75),
       activeForecasts: activeForecasts.slice(0, 32),
+    },
+    executionFabric: {
+      signalFabric: {
+        activeTraceCount: num(sfSummary.active_trace_count, 0),
+        eventCount: num(sfSummary.event_count, 0),
+        liveOrderSubmittedCount: num(sfSummary.live_order_submitted_count, 0),
+        brokenTraceCount: num(sfSummary.broken_trace_count, 0),
+        thoughtbusReceiving: Boolean(sfSummary.thoughtbus_receiving ?? true),
+        myceliumReceiving: Boolean(sfSummary.mycelium_receiving ?? true),
+        phaseCounts: sfPhases,
+      },
+      orderIntents: rawIntents.slice(0, 12).map((it) => ({
+        id: String(it.id ?? ''),
+        symbol: String(it.symbol ?? ''),
+        side: String(it.side ?? 'BUY'),
+        routeKey: String(it.route_key ?? ''),
+        confidence: num(it.confidence, 0),
+        profitVelocityScore: num(it.profit_velocity_score, 0),
+        fastMoneyScore: num(it.fast_money_score, 0),
+        generatedAt: String(it.generated_at ?? ''),
+      })),
+      lifecycleEvents: rawLifecycleEvents.slice(-16).reverse().map((ev) => ({
+        eventId: String(ev.event_id ?? ''),
+        eventType: String(ev.event_type ?? ''),
+        venue: String(ev.venue ?? ''),
+        marketType: String(ev.market_type ?? ''),
+        symbol: String(ev.symbol ?? ev.route_symbol ?? ''),
+        side: String(ev.side ?? ''),
+        blockers: Array.isArray(ev.blockers) ? (ev.blockers as string[]) : [],
+        generatedAt: String(ev.generated_at ?? ''),
+      })),
+      underwrittenCandidates: rawUnderwritten.slice(0, 14).map((u) => ({
+        venue: String(u.venue ?? ''),
+        marketType: String(u.market_type ?? ''),
+        symbol: String(u.symbol ?? ''),
+        side: String(u.side ?? 'BUY'),
+        pFullCyclePct: Number((num(u.p_full_cycle, 0) * 100).toFixed(1)),
+        frictionBps: Number(num(u.full_cycle_friction_bps, 0).toFixed(1)),
+        netEvBps: Number(num(u.underwritten_ev_net_bps, 0).toFixed(1)),
+        velocityUsdPerMin: Number(num(u.energy_velocity_usd_per_min, 0).toFixed(4)),
+        enigmaGrade: String(u.enigma_grade ?? '—'),
+        approved: Boolean(u.underwritten_approved),
+      })),
+      swapDirectives: rawDirectives.slice(0, 8).map((d) => ({
+        positionId: String(d.position_id ?? ''),
+        symbol: String(d.symbol ?? ''),
+        currentValueUsd: num(d.current_value_usd, 0),
+        targetSymbol: String(((d.target as Record<string, unknown> | undefined)?.symbol) ?? 'QUOTE'),
+        action: String(d.action ?? ''),
+        executableNow: Boolean(d.executable_now),
+      })),
+      swapHistory: rawSwaps.slice(-10).reverse().map((sw, idx) => ({
+        id: `${String(sw.timestamp ?? idx)}-${idx}`,
+        timestamp: String(sw.timestamp ?? ''),
+        mode: String(sw.mode ?? ''),
+        venue: String(sw.venue ?? ''),
+        fromSymbol: String(sw.from_symbol ?? ''),
+        toSymbol: String(sw.to_symbol ?? ''),
+        fromValueUsd: num(sw.from_value_usd, 0),
+        sellOk: Boolean(sw.sell_ok),
+        buyOk: Boolean(sw.buy_ok),
+        reason: String(sw.reason ?? sw.sell_reason ?? ''),
+      })),
     },
     venueActionPlan: Object.entries(actionVenues).map(([k, v]) => ({
       routeKey: k,
