@@ -269,7 +269,9 @@ def gather_readings():
         return age is None or age > limit
 
     kp = summary.get("kp") or {}
-    kp_est = _finite(kp.get("estimated_kp", kp.get("kp_index")))
+    kp_est = _finite(kp.get("estimated_kp"))
+    if kp_est is None:
+        kp_est = _finite(kp.get("kp_index"))
     if kp_est is not None:
         kp_stale = _feeder_stale(kp.get("timestamp"), SOURCE_STALE_WINDOW_S)
         readings.append(SubsystemReading(
@@ -277,6 +279,10 @@ def gather_readings():
             confidence=0.425 if kp_stale else 0.85,
             state=str(kp.get("kp", "?"))))
         meta["kp"] = round(kp_est, 3)
+        if kp.get("kp") is not None:
+            meta["kp_label"] = str(kp.get("kp"))
+        if kp.get("timestamp") is not None:
+            meta["kp_time_tag"] = str(kp.get("timestamp"))
         if kp_stale:
             meta["kp_stale"] = True
 

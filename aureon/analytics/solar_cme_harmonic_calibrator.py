@@ -471,15 +471,23 @@ def run_solar_cme_harmonic_calibration(
     force: bool = False,
     ttl_sec: float = 300.0,
     json_getter: Optional[Callable[[str], Any]] = None,
+    research_telemetry: Optional[Mapping[str, Any]] = None,
     persist: bool = True,
 ) -> Dict[str, Any]:
-    """Fetch live NOAA SWPC solar/CME + USGS geophysical feeds, align across minute/hour/day
-    horizons with Bitcoin, ETH, Gold, and Silver, and compute empirically calibrated regime
-    correlations, backtest Brier scores, and bounded live probability adjustments.
+    """Fetch live NOAA SWPC solar/CME + USGS geophysical feeds + HNC research solar/GNSS feeds,
+    align across minute/hour/day horizons with Bitcoin, ETH, Gold, and Silver, and compute
+    empirically calibrated regime correlations, backtest Brier scores, and bounded live
+    probability adjustments.
     """
     global _CACHE_RESULT, _CACHE_AT
     now = time.time()
-    if not force and _CACHE_RESULT and (now - _CACHE_AT) < ttl_sec and json_getter is None:
+    if (
+        not force
+        and _CACHE_RESULT
+        and (now - _CACHE_AT) < ttl_sec
+        and json_getter is None
+        and research_telemetry is None
+    ):
         return dict(_CACHE_RESULT)
 
     base = (root or REPO_ROOT).resolve()
@@ -545,7 +553,8 @@ def run_solar_cme_harmonic_calibration(
                 latest_bt = round(_finite(row.get("bt"), 0.0), 2)
                 break
 
-    current_kp = kp_points[-1][1] if kp_points else None
+    kp_3h_latest = kp_points[-1][1] if kp_points else None
+    current_kp = kp_3h_latest
     max_kp_7d = round(max(v for _, v in kp_points), 2) if kp_points else None
     current_dst = dst_by_hour[max(dst_by_hour.keys())] if dst_by_hour else None
     min_dst_7d = round(min(dst_by_hour.values()), 2) if dst_by_hour else None
@@ -759,10 +768,102 @@ def run_solar_cme_harmonic_calibration(
     minute_flare_response = _evaluate_flare_minute_responses(flares, minute_bars)
 
     # 6. Classify Current Live Solar & CME Regime + Bounded Probability Field Calibration
+    research_snap: Dict[str, Any] = {}
+    if isinstance(research_telemetry, Mapping):
+        research_snap = dict(research_telemetry)
+    else:
+        try:
+            from aureon.data_feeds.aureon_research_solar_bridge import (
+                refresh_research_solar_telemetry,
+            )
+
+            research_snap = refresh_research_solar_telemetry(
+                root=base,
+                force=force,
+                ttl_sec=ttl_sec,
+                json_getter=json_getter,
+                persist=persist,
+                now=now,
+            )
+        except Exception:
+            research_snap = {}
+
+    r_kp = research_snap.get("kp_telemetry") if isinstance(research_snap.get("kp_telemetry"), Mapping) else {}
+    r_goes = research_snap.get("goes_xrs_telemetry") if isinstance(research_snap.get("goes_xrs_telemetry"), Mapping) else {}
+    r_rstn = research_snap.get("rstn_radio_telemetry") if isinstance(research_snap.get("rstn_radio_telemetry"), Mapping) else {}
+    r_gnss = research_snap.get("gnss_roti_telemetry") if isinstance(research_snap.get("gnss_roti_telemetry"), Mapping) else {}
+    r_glotec = research_snap.get("glotec_hubs_telemetry") if isinstance(research_snap.get("glotec_hubs_telemetry"), Mapping) else {}
+    r_g5 = research_snap.get("hnc_gate_g5") if isinstance(research_snap.get("hnc_gate_g5"), Mapping) else {}
+    r_guard = research_snap.get("trading_execution_guard") if isinstance(research_snap.get("trading_execution_guard"), Mapping) else {}
+
+    hnc_g5_verdict = str(r_g5.get("verdict") or "HOLD")
+    hnc_g5_reason = str(r_g5.get("reason") or "")
+    gnss_roti_val = r_gnss.get("roti_tecu_min")
+    gnss_roti_num = _finite(gnss_roti_val, -1.0) if gnss_roti_val is not None else None
+    rstn_burst_active = bool(r_rstn.get("radio_burst_active", False))
+    goes_m1_live = bool(r_goes.get("m1_plus_flare_active", False))
+    glotec_skew_ns = r_glotec.get("max_hub_delay_skew_ns")
+    iono_slippage_bps = round(_finite(r_guard.get("ionospheric_slippage_buffer_bps"), 0.0), 3)
+
+    unified_kp: Dict[str, Any] = {}
+    if json_getter is None:
+        try:
+            from aureon.data_feeds.aureon_research_solar_bridge import (
+                read_unified_kp_telemetry,
+            )
+
+            unified_kp = read_unified_kp_telemetry(base, max_age_sec=900.0, now=now)
+        except Exception:
+            unified_kp = {}
+
+    # Prefer live 1-minute NOAA estimated_kp when running live (json_getter is None)
+    # while keeping 3-hour kp_points for historical 7-day correlations and offline mocks.
+    kp_1m_noaa: Optional[float] = None
+    if json_getter is None:
+        ukp_1m = (
+            unified_kp.get("noaa_kp")
+            if unified_kp.get("source") != "solar_cme_harmonic_calibration"
+            else None
+        )
+        for cand in (ukp_1m, r_kp.get("noaa_kp")):
+            if cand is not None and not isinstance(cand, bool):
+                val = _finite(cand, -1.0)
+                if 0.0 <= val <= 9.0:
+                    kp_1m_noaa = round(val, 3)
+                    break
+        if kp_1m_noaa is not None:
+            current_kp = kp_1m_noaa
+        elif r_kp.get("consensus_kp") is not None:
+            current_kp = round(_finite(r_kp.get("consensus_kp"), 0.0), 3)
+
+    gfz_kp_val: Optional[float] = None
+    raw_gfz_cand = r_kp.get("gfz_kp")
+    if raw_gfz_cand is None and json_getter is None:
+        raw_gfz_cand = unified_kp.get("gfz_kp")
+    if raw_gfz_cand is not None and not isinstance(raw_gfz_cand, bool):
+        gv = _finite(raw_gfz_cand, -1.0)
+        if 0.0 <= gv <= 9.0:
+            gfz_kp_val = round(gv, 3)
+
+    consensus_kp_val: Optional[float] = None
+    kp_divergence_val: Optional[float] = None
+    if current_kp is not None and gfz_kp_val is not None:
+        consensus_kp_val = round(max(current_kp, gfz_kp_val), 3)
+        kp_divergence_val = round(abs(current_kp - gfz_kp_val), 3)
+    elif current_kp is not None:
+        consensus_kp_val = round(current_kp, 3)
+    elif gfz_kp_val is not None:
+        consensus_kp_val = gfz_kp_val
+
+    kp_source_timestamp = (
+        (unified_kp.get("noaa_time_tag") if json_getter is None else None)
+        or r_kp.get("noaa_time_tag")
+    )
+
     r_sc = int(scales.get("current_R_radio_blackout", 0) or 0)
     s_sc = int(scales.get("current_S_solar_radiation", 0) or 0)
     g_sc = int(scales.get("current_G_geomagnetic_storm", 0) or 0)
-    kp_now = _finite(current_kp, 2.0)
+    kp_now = _finite(consensus_kp_val, 0.0) if consensus_kp_val is not None else 0.0
     dst_now = _finite(current_dst, 0.0)
     bz_now = _finite(latest_bz, 0.0)
     wind_now = _finite(latest_wind_speed, 380.0)
@@ -775,15 +876,20 @@ def run_solar_cme_harmonic_calibration(
     elif g_sc >= 1 or cme_recent_24h > 0 or kp_now >= 5.0 or dst_now <= -50.0 or (bz_now <= -8.0 and wind_now >= 500.0):
         solar_cme_regime = "CME_STORM_WATCH"
         geomag_stress = 0.68
-    elif r_sc >= 1 or mx_flares_24h > 0 or s_sc >= 1:
+    elif r_sc >= 1 or mx_flares_24h > 0 or s_sc >= 1 or goes_m1_live or rstn_burst_active:
         solar_cme_regime = "FLARE_ACTIVE"
         geomag_stress = 0.52
-    elif kp_now >= 3.5 or dst_now <= -25.0 or wind_now >= 520.0:
+    elif kp_now >= 3.5 or dst_now <= -25.0 or wind_now >= 520.0 or (gnss_roti_num is not None and gnss_roti_num >= 0.142) or hnc_g5_verdict == "VETO":
         solar_cme_regime = "GEOMAGNETIC_UNSETTLED"
         geomag_stress = 0.35
     else:
         solar_cme_regime = "QUIET_BASELINE"
         geomag_stress = round(_clamp(kp_now / 12.0 + max(0.0, -dst_now) / 150.0, 0.0, 0.30), 4)
+
+    if gnss_roti_num is not None and gnss_roti_num >= 0.142:
+        geomag_stress = round(_clamp(geomag_stress + min(0.18, gnss_roti_num * 0.4), 0.0, 0.98), 4)
+    if rstn_burst_active:
+        geomag_stress = round(_clamp(geomag_stress + 0.10, 0.0, 0.98), 4)
 
     # Empirical dampening: cap probability adjustment tightly in [-0.05, +0.03] scaled by sample confidence
     n_disturbed = len(disturbed_hours)
@@ -823,6 +929,38 @@ def run_solar_cme_harmonic_calibration(
     overall_bt_hit = round(sum(hit_terms) / len(hit_terms), 4) if hit_terms else None
     truth_status = "real_derived" if (feeds_live >= 3 and len(all_hours) >= 24) else ("warming_up" if feeds_live > 0 else "no_data")
 
+    planetary_harmonic_summary: Dict[str, Any] = {"available": False, "truth_status": "no_data"}
+    try:
+        from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+            load_cached_solar_system_harmonic_synthesis,
+        )
+
+        sh_snap = load_cached_solar_system_harmonic_synthesis(root=base, max_age_sec=1800.0, now=now)
+        if isinstance(sh_snap, dict) and sh_snap.get("truth_status") in {"real_observed", "real_derived"}:
+            sh_l1 = sh_snap.get("pefc_layer1_phi_substrate") or {}
+            sh_bridge = sh_l1.get("phi_squared_bridge") or {}
+            sh_oct = sh_l1.get("planetary_cosmic_octave") or {}
+            sh_l2 = sh_snap.get("pefc_layer2_coherence_dynamics") or {}
+            sh_l3 = sh_snap.get("pefc_layer3_astronomical_forcing") or {}
+            sh_top = (sh_l3.get("top_harmonic_candidates") or [{}])[0]
+            planetary_harmonic_summary = {
+                "available": True,
+                "truth_status": sh_snap.get("truth_status"),
+                "planetary_harmonic_organism_coherence": sh_snap.get("planetary_harmonic_organism_coherence"),
+                "psi_t": sh_l2.get("psi_t"),
+                "purity_P_t": sh_l2.get("purity_P_t"),
+                "phi_bridge_error_ppb": sh_bridge.get("error_ppb"),
+                "mean_orbital_resonance_precision": sh_oct.get("mean_orbital_resonance_precision"),
+                "venus_earth_pentagram_alignment": sh_oct.get("venus_earth_pentagram_alignment"),
+                "phi_x_schumann_optimal_hz": (sh_oct.get("schumann_and_epas_carrier") or {}).get(
+                    "phi_x_schumann_optimal_hz"
+                ),
+                "top_harmonic_candidate": sh_top.get("full_name"),
+                "dark_comets_on_sentry_count": sh_l3.get("dark_comets_on_sentry_count", 0),
+            }
+    except Exception:
+        pass
+
     payload: Dict[str, Any] = {
         "schema_version": 1,
         "generated_at": now_iso,
@@ -833,10 +971,18 @@ def run_solar_cme_harmonic_calibration(
         "solar_cme_regime": solar_cme_regime,
         "geomagnetic_stress_index": round(geomag_stress, 4),
         "sample_confidence": sample_confidence,
+        "planetary_harmonic_research": planetary_harmonic_summary,
         "live_space_weather_telemetry": {
             "feeds_live": feeds_live,
             "feeds_total": 7,
             "current_kp": current_kp,
+            "kp_index": current_kp,
+            "kp_1m_noaa": kp_1m_noaa,
+            "kp_3h_noaa": kp_3h_latest,
+            "gfz_kp": gfz_kp_val,
+            "consensus_kp": consensus_kp_val,
+            "kp_divergence": kp_divergence_val,
+            "kp_source_timestamp": kp_source_timestamp,
             "max_kp_7d": max_kp_7d,
             "current_dst_nt": current_dst,
             "min_dst_7d_nt": min_dst_7d,
@@ -877,9 +1023,34 @@ def run_solar_cme_harmonic_calibration(
             "overall_brier_score": overall_bt_brier,
             "status": "real_derived" if len(brier_terms) >= 40 else "warming_up",
         },
+        "research_solar_and_ionospheric_telemetry": {
+            "feeds_live": int(_finite(research_snap.get("feeds_live"), 0.0)),
+            "feeds_total": int(_finite(research_snap.get("feeds_total"), 7.0)),
+            "gfz_kp": r_kp.get("gfz_kp"),
+            "kp_consensus": r_kp.get("consensus_kp"),
+            "kp_authority_divergence": r_kp.get("kp_divergence"),
+            "goes_xrsb_w_m2": r_goes.get("xrsb_flux_w_m2"),
+            "goes_flare_class": r_goes.get("flare_class"),
+            "rstn_station": r_rstn.get("station"),
+            "rstn_c_band_4995_sfu": r_rstn.get("c_band_4995_sfu"),
+            "rstn_x_band_8800_sfu": r_rstn.get("x_band_8800_sfu"),
+            "rstn_radio_burst_active": rstn_burst_active,
+            "gnss_station": r_gnss.get("station_id"),
+            "gnss_roti_tecu_min": gnss_roti_val,
+            "gnss_cycle_slip_screened": bool(r_gnss.get("gnss_cycle_slip_screened", False)),
+            "glotec_mean_hub_tec_tecu": r_glotec.get("mean_hub_tec_tecu"),
+            "glotec_max_hub_delay_skew_ns": glotec_skew_ns,
+            "hnc_g5_verdict": hnc_g5_verdict,
+            "hnc_g5_reason": hnc_g5_reason,
+        },
         "live_probability_field_calibration": {
             "regime": solar_cme_regime,
             "volatility_buffer_multiplier": vol_buffer_mult,
+            "hnc_g5_verdict": hnc_g5_verdict,
+            "gnss_roti_tecu_min": gnss_roti_val,
+            "rstn_radio_burst_active": rstn_burst_active,
+            "glotec_max_hub_delay_skew_ns": glotec_skew_ns,
+            "ionospheric_slippage_buffer_bps": iono_slippage_bps,
             "bucket_probability_adjustments": {
                 "crypto_major": crypto_adj,
                 "crypto_altcoin": crypto_adj,

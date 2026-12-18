@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from aureon.core.aureon_env import apply_env_aliases, env_presence
 from aureon.harmonic.hnc_quantum_packet_crypto import (
@@ -798,7 +798,7 @@ class StatusHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        path = self.path.split("?", 1)[0]
+        path, _, raw_query = self.path.partition("?")
         if path == "/healthz":
             self._json(
                 200,
@@ -817,7 +817,9 @@ class StatusHandler(BaseHTTPRequestHandler):
             if path in {"/api/flight-test", "/api/reboot-advice"}:
                 self._json(200, _flight_test())
                 return
-            payload = _read_status()
+            probes_param = parse_qs(raw_query).get("probes", ["1"])[0].strip().lower()
+            exchange_probes = probes_param not in {"0", "false", "no", "off"}
+            payload = _read_status(exchange_probes=exchange_probes)
             if path == "/health":
                 payload = {
                     "ok": True,

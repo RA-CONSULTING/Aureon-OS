@@ -29,11 +29,20 @@ Real signal, nothing fabricated. Surfaced additively on `field_surface()` →
 | `consciousness_module` | `heartbeat()` step | the metacognitive Λ field, published when the engine is live |
 | `dr_auris_throne` | throne loop | the cosmic/harmonic throne, autostarted in `boot()` |
 | `mycelium_mesh` | `publish_mesh_subfield()` | the mesh's network coherence — **live once the connectome sweep first weaves** the mesh singleton in-process (Phase 45) |
+| `outer_solar_system_observatory` | `breathe_outer_solar_system_observatory()` | 15-body JPL DE440/441 ephemeris + NASA DSN + Gate G5 heliospheric sub-field |
+| `solar_harmonic_research` | `breathe_solar_system_harmonic_synthesis()` | PEFCφS planetary Cosmic Octave, φ² H21cm bridge, JPL dark-comet/ISO harmonic survey & Ψ_t coherence |
+| `hnc_wave_swarm` | `get_wave_swarm_organ().breathe()` | calibrated HNC wave-computer swarm sentinel probes (Grover/BV) |
+| `tandem_cognitive_nexus` | `breathe_tandem_cognitive_nexus()` | 4-tier cross-organ Kuramoto synchrony & tandem orchestrator (cosmic + strategic + Queen neural + inward soul prism) |
+| `harmonic_observer` | `hnc_live_daemon` / `tandem_nexus` | FFT-of-Λ spectral rock observer; publishes its local field once real `LambdaState` samples arrive |
 
-### ICS-hosted — dark unless `integrated_cognitive_system` boots
+### Queen Neural & Human-Loop Producers — live on Tandem Nexus / Queen boot paths
 
-These six publish **only inside** `integrated_cognitive_system` (ICS). The minimal
-`organism_daemon` does not boot ICS, so they read **dark** — and the map says so plainly.
+These six publish through the standalone Queen cognitive engines (`MyceliumMind`,
+`QueenCortex`, `SourceLawEngine`, `QueenMetacognition`, read-only `QueenSentientLoop`
+perception fold, and event-driven `HNCHumanLoop`) when stepped by the Tandem Cognitive
+Nexus (`aureon/core/aureon_tandem_cognitive_nexus.py`) or a Queen-unified deployment.
+`integrated_cognitive_system.py` itself remains held by its security preflight; `hnc_human_loop`
+remains strictly event-driven on real human prompts (never fabricated).
 
 | Source | Note |
 |---|---|

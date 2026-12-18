@@ -14,6 +14,7 @@ $LogDir = Join-Path $StateDir "logs"
 $PidFile = Join-Path $StateDir "service.pid"
 $StopFlag = Join-Path $StateDir "service.stop"
 $CoreOnlyFlag = Join-Path $StateDir "core-only"
+$GuardedFlag = Join-Path $StateDir "guarded"
 $LogFile = Join-Path $LogDir "stack_service.log"
 $Launcher = Join-Path $PSScriptRoot "aureon-local-organism.ps1"
 
@@ -62,9 +63,12 @@ try {
         Rotate-ServiceLog
         Add-Content -LiteralPath $LogFile -Value "[$(Get-Date -Format o)] launcher cycle"
         try {
-            $LauncherArgs = @()
+            $LauncherArgs = @{}
             if (Test-Path -LiteralPath $CoreOnlyFlag) {
-                $LauncherArgs += "-CoreOnly"
+                $LauncherArgs["CoreOnly"] = $true
+            }
+            if (Test-Path -LiteralPath $GuardedFlag) {
+                $LauncherArgs["Guarded"] = $true
             }
             & $Launcher @LauncherArgs *>> $LogFile
         } catch {

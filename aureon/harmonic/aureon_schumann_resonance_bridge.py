@@ -22,10 +22,29 @@ import time
 import math
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, Optional, Any, Tuple
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_RESEARCH_TELEMETRY_PATH = _REPO_ROOT / "state" / "aureon_research_solar_telemetry.json"
+
+
+def _parse_iso_utc(raw: Any) -> Optional[datetime]:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
 
 # Known monitoring stations and their data sources
 SCHUMANN_DATA_SOURCES = {
@@ -164,6 +183,9 @@ class SchumannResonanceBridge:
                 source_timestamp = str(noaa_data['source_timestamp'])
                 truth_status = 'real_derived'
                 active_sources.append('NOAA-Kp-Derived')
+                for extra_src in noaa_data.get('extra_sources') or ():
+                    if isinstance(extra_src, str) and extra_src and extra_src not in active_sources:
+                        active_sources.append(extra_src)
                 logger.debug(
                     "NOAA Kp derived Schumann: %.3fHz, Disturbance=%.0f%%",
                     fundamental, earth_disturbance,
@@ -256,12 +278,112 @@ class SchumannResonanceBridge:
             logger.debug(f"USGS fetch error: {e}")
         return None
 
+    def _load_fresh_research_ionosphere(
+        self,
+        now: float,
+        max_age_s: float = 900.0,
+    ) -> Optional[Dict[str, Any]]:
+        """Read fresh live ionospheric waveguide telemetry from aureon_research_solar_bridge.
+
+        Strictly rejects missing, stale, or generated payloads. Uses real satellite/NOAA
+        provider timestamps (GOES-18 XRS-B, NOAA Kp, SWPC GloTEC) without fabrication.
+        """
+        raw_path = getattr(self, "_research_telemetry_path", None)
+        path = Path(raw_path) if raw_path is not None else _DEFAULT_RESEARCH_TELEMETRY_PATH
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+        if not isinstance(data, dict):
+            return None
+        if data.get("generated_values") is not False:
+            return None
+        if data.get("truth_status") not in {"live", "real_observed", "real_derived"}:
+            return None
+
+        candidates: list[Tuple[datetime, str]] = []
+        goes = data.get("goes_xrs_telemetry")
+        goes_flux: Optional[float] = None
+        goes_fresh = False
+        if isinstance(goes, dict) and goes.get("available"):
+            dt = _parse_iso_utc(goes.get("time_tag"))
+            if dt is not None:
+                age = now - dt.timestamp()
+                if -300.0 <= age <= max_age_s:
+                    raw_flux = goes.get("xrsb_flux_w_m2")
+                    if isinstance(raw_flux, (int, float)) and not isinstance(raw_flux, bool) and math.isfinite(float(raw_flux)) and float(raw_flux) > 0.0:
+                        goes_flux = float(raw_flux)
+                        goes_fresh = True
+                        candidates.append((dt, dt.isoformat().replace("+00:00", "Z")))
+
+        kp_block = data.get("kp_telemetry")
+        kp_val: Optional[float] = None
+        kp_iso: Optional[str] = None
+        if isinstance(kp_block, dict) and kp_block.get("available"):
+            dt = _parse_iso_utc(kp_block.get("noaa_time_tag"))
+            if dt is not None:
+                age = now - dt.timestamp()
+                if -300.0 <= age <= max_age_s:
+                    raw_kp = kp_block.get("noaa_kp", kp_block.get("consensus_kp"))
+                    if isinstance(raw_kp, (int, float)) and not isinstance(raw_kp, bool) and math.isfinite(float(raw_kp)) and 0.0 <= float(raw_kp) <= 9.0:
+                        kp_val = float(raw_kp)
+                        kp_iso = dt.isoformat().replace("+00:00", "Z")
+                        candidates.append((dt, kp_iso))
+
+        glotec = data.get("glotec_hubs_telemetry")
+        mean_tec: Optional[float] = None
+        glotec_fresh = False
+        if isinstance(glotec, dict) and glotec.get("available"):
+            dt = _parse_iso_utc(glotec.get("time_tag"))
+            if dt is not None:
+                age = now - dt.timestamp()
+                if -300.0 <= age <= max(max_age_s, 1800.0):
+                    raw_tec = glotec.get("mean_hub_tec_tecu")
+                    if isinstance(raw_tec, (int, float)) and not isinstance(raw_tec, bool) and math.isfinite(float(raw_tec)) and float(raw_tec) > 0.0:
+                        mean_tec = float(raw_tec)
+                        glotec_fresh = True
+                        if age <= max_age_s:
+                            candidates.append((dt, dt.isoformat().replace("+00:00", "Z")))
+
+        roti_block = data.get("gnss_roti_telemetry")
+        roti_val: Optional[float] = None
+        if isinstance(roti_block, dict) and roti_block.get("available"):
+            raw_roti = roti_block.get("roti_tecu_min")
+            if isinstance(raw_roti, (int, float)) and not isinstance(raw_roti, bool) and math.isfinite(float(raw_roti)) and float(raw_roti) >= 0.0:
+                roti_val = float(raw_roti)
+
+        if not candidates:
+            return None
+
+        freshest_dt, freshest_iso = max(candidates, key=lambda pair: pair[0])
+        extra_sources: list[str] = []
+        if goes_fresh:
+            extra_sources.append("GOES18-XRS-Ionosphere")
+        if glotec_fresh:
+            extra_sources.append("SWPC-GloTEC")
+        if roti_val is not None:
+            extra_sources.append("NOAA-NCN-ROTI")
+
+        return {
+            "freshest_dt": freshest_dt,
+            "freshest_iso": freshest_iso,
+            "goes_flux_w_m2": goes_flux,
+            "mean_hub_tec_tecu": mean_tec,
+            "roti_tecu_min": roti_val,
+            "kp": kp_val,
+            "kp_iso": kp_iso,
+            "extra_sources": extra_sources,
+        }
+
     def _fetch_noaa_kp_derived_schumann(self) -> Optional[Dict]:
-        """Derive Schumann-mode estimates from live NOAA Kp data.
+        """Derive Schumann-mode estimates from live NOAA Kp and ionospheric waveguide data.
 
         This is not a direct station measurement. It is a degraded-but-real
-        proxy: the upstream input is NOAA's live geomagnetic Kp index, and the
-        output is labelled as NOAA-Kp-Derived by ``get_live_data``.
+        proxy: upstream inputs are NOAA's live geomagnetic Kp index and, when
+        fresh, live GOES-18 XRS-B / SWPC GloTEC / NOAA NCN ROTI Earth-ionosphere
+        cavity measurements. Output is labelled ``real_derived`` by ``get_live_data``.
         """
         try:
             from aureon.data_feeds.aureon_space_weather_bridge import (
@@ -270,31 +392,34 @@ class SchumannResonanceBridge:
             )
 
             shared_bridge = get_space_weather_bridge()
+            extra_sources: list[str] = []
+            iono: Optional[Dict[str, Any]] = None
             if isinstance(shared_bridge, SpaceWeatherBridge) and hasattr(
                 shared_bridge, "get_live_data"
             ):
                 weather = shared_bridge.get_live_data()
-                if weather is None or "NOAA-KP" not in weather.active_sources:
-                    return None
-                raw_kp_ts = str(weather.source_timestamps.get("NOAA-KP", "") or "")
-                chosen_ts = raw_kp_ts
-                if "NOAA-SolarWind" in weather.active_sources:
-                    raw_sw_ts = str(weather.source_timestamps.get("NOAA-SolarWind", "") or "")
-                    try:
-                        kp_dt = datetime.fromisoformat(raw_kp_ts[:-1] + "+00:00" if raw_kp_ts.endswith("Z") else raw_kp_ts)
-                        sw_dt = datetime.fromisoformat(raw_sw_ts[:-1] + "+00:00" if raw_sw_ts.endswith("Z") else raw_sw_ts)
-                        if kp_dt.tzinfo is None:
-                            kp_dt = kp_dt.replace(tzinfo=timezone.utc)
-                        if sw_dt.tzinfo is None:
-                            sw_dt = sw_dt.replace(tzinfo=timezone.utc)
-                        if sw_dt > kp_dt:
+                if getattr(self, "_enable_research_ionosphere", True):
+                    iono = self._load_fresh_research_ionosphere(time.time())
+                if weather is not None and "NOAA-KP" in weather.active_sources:
+                    raw_kp_ts = str(weather.source_timestamps.get("NOAA-KP", "") or "")
+                    chosen_ts = raw_kp_ts
+                    if "NOAA-SolarWind" in weather.active_sources:
+                        raw_sw_ts = str(weather.source_timestamps.get("NOAA-SolarWind", "") or "")
+                        kp_dt = _parse_iso_utc(raw_kp_ts)
+                        sw_dt = _parse_iso_utc(raw_sw_ts)
+                        if kp_dt is not None and sw_dt is not None and sw_dt > kp_dt:
                             chosen_ts = raw_sw_ts
-                    except Exception:
-                        pass
-                kp_data = {
-                    "current_kp": weather.kp_index,
-                    "source_timestamp": chosen_ts,
-                }
+                    kp_data: Optional[Dict[str, Any]] = {
+                        "current_kp": weather.kp_index,
+                        "source_timestamp": chosen_ts,
+                    }
+                elif iono is not None and iono.get("kp") is not None and iono.get("kp_iso"):
+                    kp_data = {
+                        "current_kp": iono["kp"],
+                        "source_timestamp": str(iono["kp_iso"]),
+                    }
+                else:
+                    return None
             else:
                 # Compatibility for explicitly injected legacy adapters in tests.
                 kp_data = SpaceWeatherBridge()._fetch_kp_index()
@@ -307,6 +432,38 @@ class SchumannResonanceBridge:
             disturbance = max(0.0, min(1.0, kp / 9.0))
             coherence = max(0.35, 1.0 - disturbance * 0.65)
             fundamental = 7.83 + (kp - 3.0) * 0.015
+            chosen_ts = str(kp_data.get('source_timestamp') or '')
+
+            if iono is not None:
+                delta_f_xrs = 0.0
+                xrs_log = 0.0
+                if iono.get("goes_flux_w_m2") is not None:
+                    flux = float(iono["goes_flux_w_m2"])
+                    xrs_log = max(-1.0, min(2.0, math.log10(max(flux, 1e-9) / 1e-7)))
+                    delta_f_xrs = 0.012 * xrs_log
+                delta_f_tec = 0.0
+                if iono.get("mean_hub_tec_tecu") is not None:
+                    tec = float(iono["mean_hub_tec_tecu"])
+                    delta_f_tec = 0.004 * max(-1.5, min(1.5, (tec - 12.0) / 15.0))
+                roti_term = 0.0
+                if iono.get("roti_tecu_min") is not None:
+                    roti_term = min(1.0, float(iono["roti_tecu_min"]) / 0.5)
+                disturbance = max(
+                    0.0,
+                    min(
+                        1.0,
+                        0.72 * (kp / 9.0) + 0.18 * roti_term + 0.10 * max(0.0, xrs_log / 2.0),
+                    ),
+                )
+                coherence = max(0.35, 1.0 - disturbance * 0.65)
+                fundamental = round(7.83 + (kp - 3.0) * 0.015 + delta_f_xrs + delta_f_tec, 4)
+
+                base_dt = _parse_iso_utc(chosen_ts)
+                iono_dt = iono.get("freshest_dt")
+                if isinstance(iono_dt, datetime) and (base_dt is None or iono_dt > base_dt):
+                    chosen_ts = str(iono["freshest_iso"])
+                extra_sources = list(iono.get("extra_sources") or ())
+
             return {
                 'fundamental': fundamental,
                 'harmonics': {
@@ -318,7 +475,8 @@ class SchumannResonanceBridge:
                 'quality': coherence,
                 'coherence_boost': max(0.0, (coherence - 0.5) * 0.1),
                 'disturbance': disturbance,
-                'source_timestamp': str(kp_data.get('source_timestamp') or ''),
+                'source_timestamp': chosen_ts,
+                'extra_sources': extra_sources,
             }
         except Exception as e:
             logger.debug(f"NOAA Kp derived Schumann fetch error: {e}")

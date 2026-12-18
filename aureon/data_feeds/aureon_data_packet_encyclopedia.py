@@ -620,6 +620,7 @@ def build_data_packet_encyclopedia(
     feed_audit: Optional[Mapping[str, Any]] = None,
     extended_feeds: Optional[Mapping[str, Any]] = None,
     gap_closer: Optional[Mapping[str, Any]] = None,
+    outer_solar_system: Optional[Mapping[str, Any]] = None,
     json_getter: Optional[Callable[[str], Any]] = None,
     publish_bus: bool = True,
     persist: bool = True,
@@ -667,6 +668,7 @@ def build_data_packet_encyclopedia(
     solar = dict(solar_cme) if isinstance(solar_cme, Mapping) else _read_json(sdir / "aureon_solar_cme_harmonic_calibration.json")
     deep5 = dict(deep_reasoning_5w) if isinstance(deep_reasoning_5w, Mapping) else _read_json(sdir / "aureon_deep_reasoning_5w_angles.json")
     audit = dict(feed_audit) if isinstance(feed_audit, Mapping) else _read_json(sdir / "aureon_global_data_feed_audit.json")
+    outer_obs = dict(outer_solar_system) if isinstance(outer_solar_system, Mapping) else _read_json(sdir / "aureon_outer_solar_system_observatory.json")
 
     packets: List[Dict[str, Any]] = []
 
@@ -1245,6 +1247,40 @@ def build_data_packet_encyclopedia(
         except Exception:
             pass
 
+    outer_obs_bary = outer_obs.get("barycenter_dynamics") if isinstance(outer_obs.get("barycenter_dynamics"), Mapping) else {}
+    outer_obs_syn = outer_obs.get("synodic_harmonics") if isinstance(outer_obs.get("synodic_harmonics"), Mapping) else {}
+    outer_obs_dsn = outer_obs.get("dsn_telemetry") if isinstance(outer_obs.get("dsn_telemetry"), Mapping) else {}
+    outer_obs_bodies = outer_obs.get("bodies") if isinstance(outer_obs.get("bodies"), Mapping) else {}
+    outer_obs_inner = outer_obs.get("inner_heliosphere_g5") if isinstance(outer_obs.get("inner_heliosphere_g5"), Mapping) else {}
+    outer_obs_vgr1 = outer_obs_bodies.get("Voyager_1") if isinstance(outer_obs_bodies.get("Voyager_1"), Mapping) else {}
+    outer_obs_vgr2 = outer_obs_bodies.get("Voyager_2") if isinstance(outer_obs_bodies.get("Voyager_2"), Mapping) else {}
+    outer_obs_summary: Dict[str, Any] = (
+        {
+            "available": True,
+            "truth_status": outer_obs.get("truth_status"),
+            "generated_at": outer_obs.get("generated_at"),
+            "bodies_tracked": outer_obs.get("bodies_tracked"),
+            "bodies_total": outer_obs.get("bodies_total"),
+            "heliospheric_organism_coherence": outer_obs.get("heliospheric_organism_coherence"),
+            "sun_ssb_offset_solar_radii": outer_obs_bary.get("sun_ssb_offset_solar_radii"),
+            "outer_planets_angular_momentum_share_pct": outer_obs_bary.get("outer_planets_angular_momentum_share_pct"),
+            "outer_giants_kuramoto_R": outer_obs_syn.get("outer_giants_kuramoto_R"),
+            "active_outer_aspects": list(outer_obs_syn.get("active_outer_aspects") or [])[:6],
+            "voyager1_helio_dist_au": outer_obs_vgr1.get("r_helio_au"),
+            "voyager2_helio_dist_au": outer_obs_vgr2.get("r_helio_au"),
+            "dsn_active_spacecraft": list(outer_obs_dsn.get("active_spacecraft") or []),
+            "dsn_active_links_count": outer_obs_dsn.get("active_links_count"),
+            "hnc_g5_verdict": outer_obs_inner.get("hnc_g5_verdict"),
+            "external_bus_path": "state/aureon_outer_solar_system_observatory.json",
+        }
+        if outer_obs and outer_obs.get("truth_status") in {"real_observed", "real_derived"}
+        else {
+            "available": False,
+            "truth_status": "no_data",
+            "external_bus_path": "state/aureon_outer_solar_system_observatory.json",
+        }
+    )
+
     encyclopedia: Dict[str, Any] = {
         "schema_version": 1,
         "generated_at": now_iso,
@@ -1288,6 +1324,7 @@ def build_data_packet_encyclopedia(
         "exchange_intake_summary": ex_summary,
         "cross_phase_correlations": cross_phase,
         "extended_live_observatories_and_markets": ext,
+        "outer_solar_system_observatory": outer_obs_summary,
         "packets": packets,
         "gaps_and_remediation_roadmap": gaps_and_remediation,
     }

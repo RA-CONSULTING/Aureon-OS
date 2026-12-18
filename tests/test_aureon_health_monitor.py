@@ -80,6 +80,37 @@ def test_market_stale_is_degraded() -> None:
     assert "expected without exchange keys" in detail
 
 
+def test_market_stale_status_server_ok_false_is_degraded_not_down() -> None:
+    state, detail = monitor._check_market(
+        200,
+        {
+            "ok": False,
+            "source": "unified-market-status-server",
+            "stale": True,
+            "trading_ready": True,
+        },
+    )
+    assert state == "degraded"
+    assert "expected without exchange keys" in detail
+    assert monitor._check_market(
+        200,
+        {
+            "ok": False,
+            "service": "unified-market-status-server",
+            "checks": {"tick_fresh": False, "trading_ready": True},
+        },
+    ) == ("degraded", "trader booting or stale (expected without exchange keys)")
+    assert monitor._check_market(
+        200,
+        {
+            "ok": True,
+            "service": "unified-market-status-server",
+            "checks": {"tick_fresh": True, "trading_ready": True},
+        },
+    ) == ("ok", "trader ready")
+    assert monitor._check_market(200, {"ok": False}) == ("down", "status server not ok")
+
+
 def test_mind_initializing_is_degraded() -> None:
     state, detail = monitor._check_mind(
         200,

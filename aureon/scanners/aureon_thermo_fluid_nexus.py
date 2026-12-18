@@ -83,7 +83,20 @@ class AureonThermoFluidNexus:
         if isinstance(kp_rows, list) and kp_rows:
             last_kp = kp_rows[-1]
             if isinstance(last_kp, dict):
-                latest_kp = float(last_kp.get("Kp", last_kp.get("kp_index", 2.0)))
+                picked_kp = None
+                for key in ("estimated_kp", "Kp", "kp", "kp_index"):
+                    raw = last_kp.get(key)
+                    if raw is None or isinstance(raw, bool):
+                        continue
+                    try:
+                        num = float(raw)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(num) and 0.0 <= num <= 9.0:
+                        picked_kp = round(num, 3)
+                        break
+                if picked_kp is not None:
+                    latest_kp = picked_kp
             elif isinstance(last_kp, list) and len(last_kp) > 1:
                 latest_kp = float(last_kp[1])
 

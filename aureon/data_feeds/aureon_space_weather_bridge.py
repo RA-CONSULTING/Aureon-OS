@@ -74,9 +74,22 @@ class SpaceWeatherReading:
     active_sources: list
     source_timestamps: Dict[str, str]
     truth_status: str = 'live'
+    # Optional HNC research solar & ionospheric enrichments (cached/multi-cadence;
+    # never injected into source_timestamps so 600s DrAurisThrone receipts stay valid)
+    gfz_kp_index: Optional[float] = None
+    consensus_kp_index: Optional[float] = None
+    kp_divergence: Optional[float] = None
+    goes_xrsb_flux_w_m2: Optional[float] = None
+    goes_flare_class: Optional[str] = None
+    rstn_c_band_sfu: Optional[float] = None
+    rstn_x_band_sfu: Optional[float] = None
+    rstn_radio_burst_active: bool = False
+    gnss_roti_tecu_min: Optional[float] = None
+    glotec_mean_tec_tecu: Optional[float] = None
+    hnc_g5_verdict: Optional[str] = None
     
     def to_dict(self) -> Dict:
-        return {
+        out = {
             'timestamp': self.timestamp,
             'kp_index': self.kp_index,
             'kp_category': self.kp_category,
@@ -90,6 +103,24 @@ class SpaceWeatherReading:
             'truth_status': self.truth_status,
             'generated_values': False,
         }
+        optional_fields = {
+            'gfz_kp_index': self.gfz_kp_index,
+            'consensus_kp_index': self.consensus_kp_index,
+            'kp_divergence': self.kp_divergence,
+            'goes_xrsb_flux_w_m2': self.goes_xrsb_flux_w_m2,
+            'goes_flare_class': self.goes_flare_class,
+            'rstn_c_band_sfu': self.rstn_c_band_sfu,
+            'rstn_x_band_sfu': self.rstn_x_band_sfu,
+            'gnss_roti_tecu_min': self.gnss_roti_tecu_min,
+            'glotec_mean_tec_tecu': self.glotec_mean_tec_tecu,
+            'hnc_g5_verdict': self.hnc_g5_verdict,
+        }
+        for k, v in optional_fields.items():
+            if v is not None:
+                out[k] = v
+        if self.rstn_radio_burst_active or self.hnc_g5_verdict is not None:
+            out['rstn_radio_burst_active'] = self.rstn_radio_burst_active
+        return out
 
 class SpaceWeatherBridge:
     """Bridge to live space weather data for the Queen"""
@@ -130,7 +161,7 @@ class SpaceWeatherBridge:
                 kp_index = kp_data['current_kp']
                 source_timestamps['NOAA-KP'] = str(kp_data['source_timestamp'])
                 active_sources.append('NOAA-KP')
-                logger.debug(f"✅ Kp Index: {kp_index:.1f}")
+                logger.debug(f"✅ Kp Index: {kp_index:.2f}")
         except Exception as e:
             logger.warning(f"❌ Kp Index fetch failed: {e}")
         
@@ -174,10 +205,12 @@ class SpaceWeatherBridge:
             logger.warning("Space weather core sources incomplete; no reading emitted")
             return None
 
-        # Create reading
+        # Create reading — stamp received_at AFTER provider HTTP responses finish
+        # so network latency never makes an HTTP Date header look ahead of receipt time.
+        received_ts = time.time()
         kp_category = self._categorize_kp(kp_index)
         reading = SpaceWeatherReading(
-            timestamp=now,
+            timestamp=received_ts,
             kp_index=kp_index,
             kp_category=kp_category,
             solar_wind_speed=solar_wind_speed,
@@ -189,13 +222,67 @@ class SpaceWeatherBridge:
             source_timestamps=source_timestamps,
         )
 
+        # Attach cached HNC research solar/GNSS/RSTN/GloTEC telemetry if fresh (zero extra HTTP)
+        self.attach_cached_research_telemetry(reading)
+
         # Cache and return
         self.cache = reading
-        self.last_update = now
+        self.last_update = received_ts
         self.error_count = 0
 
-        logger.info(f"🌍☀️ Space Weather Update: Kp={kp_index:.1f} ({kp_category}), Wind={solar_wind_speed:.0f}km/s, Sources={', '.join(active_sources)}")
+        logger.info(f"🌍☀️ Space Weather Update: Kp={kp_index:.2f} ({kp_category}), Wind={solar_wind_speed:.0f}km/s, Sources={', '.join(active_sources)}")
         return reading
+
+    def attach_cached_research_telemetry(self, reading: SpaceWeatherReading) -> SpaceWeatherReading:
+        """Enrich a live SpaceWeatherReading from fresh local research telemetry (zero HTTP)."""
+        try:
+            from aureon.data_feeds.aureon_research_solar_bridge import (
+                load_cached_research_solar_telemetry,
+            )
+
+            cached = load_cached_research_solar_telemetry(max_age_sec=900.0)
+            if not isinstance(cached, dict):
+                return reading
+            kp_t = cached.get('kp_telemetry') or {}
+            goes_t = cached.get('goes_xrs_telemetry') or {}
+            rstn_t = cached.get('rstn_radio_telemetry') or {}
+            gnss_t = cached.get('gnss_roti_telemetry') or {}
+            glotec_t = cached.get('glotec_hubs_telemetry') or {}
+            g5_t = cached.get('hnc_gate_g5') or {}
+
+            if kp_t.get('gfz_kp') is not None:
+                reading.gfz_kp_index = round(float(kp_t['gfz_kp']), 3)
+            if reading.gfz_kp_index is not None:
+                reading.consensus_kp_index = round(max(float(reading.kp_index), float(reading.gfz_kp_index)), 3)
+                reading.kp_divergence = round(abs(float(reading.kp_index) - float(reading.gfz_kp_index)), 3)
+            elif kp_t.get('consensus_kp') is not None:
+                reading.consensus_kp_index = round(float(kp_t['consensus_kp']), 3)
+            if goes_t.get('xrsb_flux_w_m2') is not None:
+                reading.goes_xrsb_flux_w_m2 = float(goes_t['xrsb_flux_w_m2'])
+            if goes_t.get('flare_class'):
+                reading.goes_flare_class = str(goes_t['flare_class'])
+            if rstn_t.get('c_band_4995_sfu') is not None:
+                reading.rstn_c_band_sfu = float(rstn_t['c_band_4995_sfu'])
+            if rstn_t.get('x_band_8800_sfu') is not None:
+                reading.rstn_x_band_sfu = float(rstn_t['x_band_8800_sfu'])
+            reading.rstn_radio_burst_active = bool(rstn_t.get('radio_burst_active', False))
+            if gnss_t.get('roti_tecu_min') is not None:
+                reading.gnss_roti_tecu_min = float(gnss_t['roti_tecu_min'])
+            if glotec_t.get('mean_hub_tec_tecu') is not None:
+                reading.glotec_mean_tec_tecu = float(glotec_t['mean_hub_tec_tecu'])
+            if g5_t.get('verdict'):
+                reading.hnc_g5_verdict = str(g5_t['verdict'])
+        except Exception as exc:
+            logger.debug(f"Research solar cache enrichment skipped: {exc}")
+        return reading
+
+    def get_research_telemetry(self, force_refresh: bool = False) -> Dict[str, Any]:
+        """Fetch live multi-authority GFZ/GOES/RSTN/GNSS-ROTI/GloTEC/Gate-G5 telemetry."""
+        from aureon.data_feeds.aureon_research_solar_bridge import (
+            refresh_research_solar_telemetry,
+        )
+
+        return refresh_research_solar_telemetry(force=force_refresh)
     
     def _fetch_kp_index(self) -> Optional[Dict]:
         """Fetch current Kp index from NOAA"""
@@ -204,14 +291,32 @@ class SpaceWeatherBridge:
             resp.raise_for_status()
             data = resp.json()
 
-            if isinstance(data, list) and data and isinstance(data[-1], dict):
-                latest = data[-1]
-                kp = latest.get('estimated_kp', latest.get('Kp', latest.get('kp')))
-                if kp is not None:
+            if isinstance(data, list) and data:
+                dict_rows = []
+                for row in data:
+                    if not isinstance(row, dict):
+                        continue
+                    kp_val = None
+                    for key in ('estimated_kp', 'Kp', 'kp', 'kp_index'):
+                        raw = row.get(key)
+                        if raw is None or isinstance(raw, bool):
+                            continue
+                        try:
+                            num = float(raw)
+                        except (TypeError, ValueError):
+                            continue
+                        if math.isfinite(num) and 0.0 <= num <= 9.0:
+                            kp_val = round(num, 3)
+                            break
+                    if kp_val is not None:
+                        dict_rows.append((str(row.get('time_tag') or row.get('timestamp') or ''), row, kp_val))
+                if dict_rows:
+                    dict_rows.sort(key=lambda item: item[0])
+                    _, latest, kp_val = dict_rows[-1]
                     source_timestamp = _require_fresh_source_timestamp(
                         latest.get('time_tag', latest.get('timestamp')), 'NOAA-KP')
                     return {
-                        'current_kp': float(kp),
+                        'current_kp': float(kp_val),
                         'source_timestamp': source_timestamp,
                     }
 
@@ -409,11 +514,28 @@ class SpaceWeatherBridge:
             return 'Severe Storm'
     
     def _get_nasa_api_key(self) -> Optional[str]:
-        """Get NASA API key from environment"""
+        """Get NASA API key from environment or repo .env without logging it."""
         import os
-        key = os.environ.get('NASA_API_KEY')
-        if key and key != ("DEMO" + "_KEY"):
+        from pathlib import Path
+
+        placeholder = "DEMO" + "_KEY"
+        key = (os.environ.get('NASA_API_KEY') or '').strip()
+        if key and key != placeholder:
             return key
+        env_path = Path(__file__).resolve().parents[2] / '.env'
+        if env_path.is_file():
+            try:
+                for raw_line in env_path.read_text(encoding='utf-8', errors='ignore').splitlines():
+                    line = raw_line.strip()
+                    if not line or line.startswith('#') or '=' not in line:
+                        continue
+                    k, v = line.split('=', 1)
+                    if k.strip() == 'NASA_API_KEY':
+                        val = v.strip().strip('"').strip("'")
+                        if val and val != placeholder:
+                            return val
+            except Exception:
+                pass
         return None
     
     def get_cosmic_score(self, reading: SpaceWeatherReading) -> float:
@@ -426,6 +548,7 @@ class SpaceWeatherBridge:
         - Kp Index: lower is better (Kp < 3 = good)
         - Solar wind: 350-450 km/s is optimal
         - Bz component: negative is better for auroras, but neutral is stable
+        - Optional HNC research metrics: GOES XRS-B M1+ flare, RSTN radio burst, GNSS ROTI scintillation
         """
         score = 0.5  # Start at neutral
         
@@ -459,6 +582,14 @@ class SpaceWeatherBridge:
         # Solar flares (count impacts confidence)
         if reading.solar_flares_24h is not None and reading.solar_flares_24h > 2:
             score -= 0.1  # Multiple flares = unpredictable
+
+        # Research-grade GOES XRS-B M1.0+, USAF RSTN radio bursts, and GNSS ROTI scintillation
+        if getattr(reading, 'goes_xrsb_flux_w_m2', None) is not None and float(reading.goes_xrsb_flux_w_m2) >= 1.0e-5:
+            score -= 0.15
+        if getattr(reading, 'rstn_radio_burst_active', False):
+            score -= 0.10
+        if getattr(reading, 'gnss_roti_tecu_min', None) is not None and float(reading.gnss_roti_tecu_min) >= 0.142:
+            score -= 0.10
         
         # Clamp to 0-1
         return max(0.0, min(1.0, score))
@@ -504,7 +635,7 @@ if __name__ == '__main__':
     reading = get_live_space_weather(force_refresh=True)
     if reading is None:
         raise SystemExit("No fresh live space-weather reading is available")
-    print(f"Kp Index: {reading.kp_index:.1f} ({reading.kp_category})")
+    print(f"Kp Index: {reading.kp_index:.2f} ({reading.kp_category})")
     print(f"Solar Wind: {reading.solar_wind_speed:.0f} km/s")
     print(f"Bz Component: {reading.bz_component:.1f} nT")
     print(f"Active Sources: {', '.join(reading.active_sources)}")

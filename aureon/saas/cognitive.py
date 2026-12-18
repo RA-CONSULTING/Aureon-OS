@@ -120,6 +120,14 @@ _INTENDED_PRODUCERS: tuple[Dict[str, str], ...] = (
      "note": "the cosmic/harmonic throne loop, autostarted in boot()"},
     {"source": "mycelium_mesh", "host": "organism_daemon",
      "note": "the mesh's network coherence — live once the connectome sweep first weaves the mesh singleton"},
+    {"source": "outer_solar_system_observatory", "host": "organism_daemon",
+     "note": "15-body JPL DE440/441 ephemeris + NASA DSN + Gate G5 heliospheric sub-field"},
+    {"source": "solar_harmonic_research", "host": "organism_daemon",
+     "note": "PEFCφS planetary Cosmic Octave, φ² H21cm bridge, JPL dark-comet/ISO harmonic survey & Ψ_t coherence"},
+    {"source": "hnc_wave_swarm", "host": "organism_daemon",
+     "note": "calibrated HNC wave-computer swarm sentinel probes (Grover/BV) folded into the shared field"},
+    {"source": "tandem_cognitive_nexus", "host": "organism_daemon / tandem_nexus",
+     "note": "4-tier cross-organ Kuramoto phase-locked tandem orchestrator across cosmic, strategic, Queen neural & soul prisms"},
     # ICS-hosted (dark) — publish only inside integrated_cognitive_system, which the
     # minimal daemon does not boot. Booting ICS is a deployment decision, not a
     # fabricated bridge, so these are named honestly rather than overclaimed as live.

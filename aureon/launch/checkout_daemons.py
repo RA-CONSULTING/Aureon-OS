@@ -115,14 +115,57 @@ def _noaa_kp() -> dict[str, Any] | None:
         payload = json.loads(response.read().decode("utf-8"))
     if not isinstance(payload, list) or not payload:
         return None
-    latest = payload[-1]
-    if not isinstance(latest, dict):
+    dict_rows: list[dict[str, Any]] = []
+    for row in payload:
+        if not isinstance(row, dict):
+            continue
+        val = None
+        for key in ("estimated_kp", "Kp", "kp", "kp_index"):
+            raw = row.get(key)
+            if isinstance(raw, bool) or raw is None:
+                continue
+            try:
+                num = float(raw)
+            except (TypeError, ValueError):
+                continue
+            if num == num and 0.0 <= num <= 9.0:
+                val = round(num, 3)
+                break
+        if val is not None and row.get("time_tag"):
+            dict_rows.append({**row, "_parsed_kp": val})
+    if not dict_rows:
         return None
+    dict_rows.sort(key=lambda r: str(r.get("time_tag") or ""))
+    latest = dict_rows[-1]
     stamp = latest.get("time_tag")
-    kp = latest.get("kp_index", latest.get("estimated_kp"))
-    if not stamp or kp is None:
-        return None
-    return {"source": "noaa_swpc", "time_tag": str(stamp), "kp_index": kp}
+    kp_val = float(latest["_parsed_kp"])
+    out: dict[str, Any] = {
+        "source": "noaa_swpc_1m",
+        "time_tag": str(stamp),
+        "kp_index": kp_val,
+        "estimated_kp": kp_val,
+        "kp_index_int": latest.get("kp_index"),
+        "kp_label": latest.get("kp") if isinstance(latest.get("kp"), str) else None,
+        "precision": "fractional_third_unit",
+        "generated_values": False,
+    }
+    try:
+        res_path = REPO / "state" / "aureon_research_solar_telemetry.json"
+        if res_path.is_file() and (time.time() - res_path.stat().st_mtime) <= 900.0:
+            res_doc = json.loads(res_path.read_text(encoding="utf-8"))
+            kp_t = res_doc.get("kp_telemetry") if isinstance(res_doc, dict) else None
+            if isinstance(kp_t, dict) and kp_t.get("gfz_kp") is not None:
+                gfz_val = float(kp_t["gfz_kp"])
+                if gfz_val == gfz_val and 0.0 <= gfz_val <= 9.0:
+                    gfz_val = round(gfz_val, 3)
+                    out["gfz_kp"] = gfz_val
+                    if kp_t.get("gfz_time_tag"):
+                        out["gfz_time_tag"] = str(kp_t["gfz_time_tag"])
+                    out["consensus_kp"] = round(max(kp_val, gfz_val), 3)
+                    out["kp_divergence"] = round(abs(kp_val - gfz_val), 3)
+    except Exception:
+        pass
+    return out
 
 
 def _planetary_ephemeris() -> dict[str, Any] | None:
@@ -201,6 +244,11 @@ def _solar_system_telemetry() -> dict[str, Any] | None:
         "truth_status": "real_derived",
         "generated_values": False,
         "kp_index": kp_data.get("kp_index"),
+        "estimated_kp": kp_data.get("estimated_kp"),
+        "kp_label": kp_data.get("kp_label"),
+        "gfz_kp": kp_data.get("gfz_kp"),
+        "consensus_kp": kp_data.get("consensus_kp"),
+        "kp_divergence": kp_data.get("kp_divergence"),
         "noaa_time_tag": kp_data.get("time_tag"),
         "phi_clock_phase": phi_clock_phase,
         "planetary_harmonic_index": ephem.get("planetary_harmonic_index"),

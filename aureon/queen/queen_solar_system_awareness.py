@@ -48,7 +48,8 @@ import asyncio
 import numpy as np
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 from collections import deque
 
 logger = logging.getLogger(__name__)
@@ -112,13 +113,23 @@ class SchumannResonance:
 
 @dataclass
 class IonosphericState:
-    """Ionospheric Condition Assessment"""
+    """Ionospheric Condition Assessment backed by GloTEC, GNSS ROTI, RSTN, and HNC Gate G5."""
     timestamp: datetime
-    tec_units: float  # Total Electron Content
-    density_factor: float  # Higher = slower signals
-    latency_drift_ms: float  # Estimated latency variation
-    stability: str  # "Stable", "Disturbed", "Stormy"
+    tec_units: float  # Real measured GloTEC Total Electron Content (TECU)
+    density_factor: float  # Higher = stronger ionospheric delay/scintillation
+    latency_drift_ms: float  # Estimated timing / RF propagation drift (ms)
+    stability: str  # "Stable", "Disturbed", "Stormy", "Extreme"
     hft_impact: str  # "None", "Minor", "Major", "Catastrophic"
+    roti_tecu_min: Optional[float] = None
+    cycle_slip_screened: bool = False
+    glotec_anomaly_tecu: Optional[float] = None
+    gps_l1_delay_skew_ns: Optional[float] = None
+    rstn_c_band_sfu: Optional[float] = None
+    rstn_x_band_sfu: Optional[float] = None
+    rstn_radio_burst_active: bool = False
+    goes_xrsb_w_m2: Optional[float] = None
+    hnc_g5_verdict: str = "HOLD"
+    source: str = "no_data"
 
 @dataclass
 class MechanicalStutter:
@@ -166,7 +177,8 @@ class QueenSolarSystemAwareness:
     """
     
     def __init__(self):
-        self.state_file = '/workspaces/aureon-trading/queen_cosmic_state.json'
+        self.repo_root = Path(__file__).resolve().parents[2]
+        self.state_file = str(self.repo_root / "state" / "queen_cosmic_state.json")
         
         # CME Tracking
         self.active_cmes: List[CMEEvent] = []
@@ -216,18 +228,37 @@ class QueenSolarSystemAwareness:
         """
         events = []
         
-        # NASA DONKI API (free, no key required)
+        # NASA DONKI API (prefers api.nasa.gov when NASA_API_KEY is configured, else CCMC open WS)
         try:
+            from aureon.data_feeds.aureon_research_solar_bridge import _load_nasa_api_key
+
             end_date = datetime.now(timezone.utc)
             start_date = end_date - timedelta(days=7)
-            
-            url = f"https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/CME"
-            params = {
-                'startDate': start_date.strftime('%Y-%m-%d'),
-                'endDate': end_date.strftime('%Y-%m-%d'),
-            }
-            
+            nasa_key = _load_nasa_api_key(self.repo_root)
+            if nasa_key:
+                url = "https://api.nasa.gov/DONKI/CME"
+                params: Dict[str, str] = {
+                    'startDate': start_date.strftime('%Y-%m-%d'),
+                    'endDate': end_date.strftime('%Y-%m-%d'),
+                    'api_key': nasa_key,
+                }
+            else:
+                url = "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/CME"
+                params = {
+                    'startDate': start_date.strftime('%Y-%m-%d'),
+                    'endDate': end_date.strftime('%Y-%m-%d'),
+                }
+
             resp = requests.get(url, params=params, timeout=15)
+            if resp.status_code != 200 and nasa_key:
+                resp = requests.get(
+                    "https://kauai.ccmc.gsfc.nasa.gov/DONKI/WS/get/CME",
+                    params={
+                        'startDate': start_date.strftime('%Y-%m-%d'),
+                        'endDate': end_date.strftime('%Y-%m-%d'),
+                    },
+                    timeout=15,
+                )
             if resp.status_code == 200:
                 data = resp.json()
                 for cme in data or []:
@@ -308,142 +339,270 @@ class QueenSolarSystemAwareness:
         """
         Fetch Schumann resonance data.
 
-        The Schumann resonance is the electromagnetic heartbeat of Earth.
-        Normally 7.83 Hz. When CME hits, it SPIKES.
-        HFT systems DON'T account for this. WE DO.
-
-        ⚠ This function does NOT fetch a measured Schumann reading. It
-        ESTIMATES the fundamental from the NOAA Kp index using a heuristic
-        mapping (Kp≤2 → ~7.83 Hz, Kp 3-4 → 8.0-8.5 Hz, Kp 5+ → 9-12 Hz).
-        For a measured fundamental, use
-        aureon.harmonic.aureon_schumann_resonance_bridge.SchumannResonanceBridge
-        which polls Barcelona / USGS directly.
+        Queries ``SchumannResonanceBridge`` first for real measured Barcelona-EM /
+        USGS magnetometer / NOAA-Kp-derived readings. Only falls back to real
+        measured NOAA/GFZ Kp estimation when the bridge is unavailable, and
+        returns ``None`` honestly (fail-closed) when no live provider answers.
         """
         try:
-            # Use GCI (Global Coherence Initiative) public data
-            # Note: For real implementation, use proper API access
-            
-            # Estimate based on geomagnetic activity
+            from aureon.harmonic.aureon_schumann_resonance_bridge import get_live_schumann_data
+
+            live_sr = get_live_schumann_data()
+            if live_sr is not None and getattr(live_sr, "fundamental_hz", None) is not None:
+                freq = float(live_sr.fundamental_hz)
+                coherence = float(getattr(live_sr, "quality", 0.5))
+                amplitude = float(getattr(live_sr, "amplitude", 0.5))
+                sources = getattr(live_sr, "active_sources", None) or ["schumann_bridge"]
+                harmonics_dict = getattr(live_sr, "harmonics", None)
+                harmonics = (
+                    [float(v) for v in harmonics_dict.values()]
+                    if isinstance(harmonics_dict, dict) and harmonics_dict
+                    else [freq * 2, freq * 3, freq * 4, freq * 5]
+                )
+                schumann = SchumannResonance(
+                    timestamp=datetime.now(timezone.utc),
+                    frequency_hz=freq,
+                    amplitude=amplitude,
+                    q_factor=max(1.0, 20.0 * coherence),
+                    harmonics=harmonics,
+                    coherence=coherence,
+                    source=",".join(str(s) for s in sources),
+                )
+                self.schumann_current = schumann
+                self.schumann_history.append(schumann)
+                return schumann
+        except Exception as e:
+            logger.debug(f"Measured SchumannResonanceBridge unavailable: {e}")
+
+        try:
             kp = await self._fetch_kp_index()
-            
-            # Schumann typically varies with Kp
-            # Kp 0-2: ~7.83 Hz (stable)
-            # Kp 3-4: ~8.0-8.5 Hz (disturbed)
-            # Kp 5+: ~9.0-12.0 Hz (storm)
-            
+            if kp is None:
+                logger.warning("Schumann fetch fail-closed: neither Schumann bridge nor live Kp answered")
+                return None
+
             if kp <= 2:
                 freq = SCHUMANN_BASE + (kp * 0.05)
-                stability = "Stable"
             elif kp <= 4:
                 freq = SCHUMANN_BASE + (kp * 0.15)
-                stability = "Disturbed"
             else:
                 freq = SCHUMANN_BASE + (kp * 0.4)
-                stability = "Storm"
-            
-            # Calculate coherence (inverse of disturbance)
+
             coherence = max(0.0, 1.0 - (kp / 9.0))
-            
             schumann = SchumannResonance(
                 timestamp=datetime.now(timezone.utc),
                 frequency_hz=freq,
-                amplitude=1.0 - (kp * 0.05),
-                q_factor=20.0 - kp,  # Q factor drops during storms
+                amplitude=max(0.0, 1.0 - (kp * 0.05)),
+                q_factor=max(1.0, 20.0 - kp),
                 harmonics=[freq * 2, freq * 3, freq * 4, freq * 5],
                 coherence=coherence,
-                source="estimated_from_kp"
+                source="estimated_from_measured_kp",
             )
-            
             self.schumann_current = schumann
             self.schumann_history.append(schumann)
-            
             return schumann
-            
         except Exception as e:
             logger.warning(f"Schumann fetch failed: {e}")
             return None
     
-    async def _fetch_kp_index(self) -> float:
-        """Fetch current Kp index from NOAA.
+    async def _fetch_kp_index(self) -> Optional[float]:
+        """Fetch real current Kp index from NOAA SWPC (1m/3h) with GFZ Potsdam failover.
 
-        ⚠ On NOAA fetch failure, returns hardcoded 2.0 ("default calm")
-        with a warning log. Callers cannot distinguish "computed calm"
-        from "fetch failed" — watch the warning to detect missing data.
+        Fail-closed: returns ``None`` when all real geomagnetic providers are unreachable
+        instead of fabricating a calm fallback value.
         """
+        # 1. NOAA SWPC 1-minute planetary K-index
         try:
-            url = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
-            resp = requests.get(url, timeout=10)
+            resp = requests.get(
+                "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json",
+                timeout=8,
+            )
             if resp.status_code == 200:
                 data = resp.json()
-                if data and len(data) > 1:
-                    # Last row is most recent
-                    latest = data[-1]
-                    kp = float(latest[1])
-                    logger.info(f"🌍 Current Kp Index: {kp}")
-                    return kp
+                if isinstance(data, list) and data:
+                    rows = [r for r in data if isinstance(r, dict)]
+                    rows.sort(key=lambda r: str(r.get("time_tag") or ""))
+                    if rows:
+                        latest = rows[-1]
+                        val = None
+                        for key in ("estimated_kp", "Kp", "kp", "kp_index"):
+                            raw = latest.get(key)
+                            if raw is None or isinstance(raw, bool):
+                                continue
+                            try:
+                                num = float(raw)
+                            except (TypeError, ValueError):
+                                continue
+                            if math.isfinite(num) and 0.0 <= num <= 9.0:
+                                val = round(num, 3)
+                                break
+                        if val is not None:
+                            logger.info(f"🌍 Current Kp Index (NOAA 1m): {val:.2f}")
+                            return float(val)
         except Exception as e:
-            logger.warning(f"Kp fetch failed: {e}")
+            logger.debug(f"NOAA 1m Kp fetch failed: {e}")
 
-        logger.warning("[insufficient-data] _fetch_kp_index NOAA fetch failed "
-                       "or empty — returning hardcoded fallback Kp=2.0 (calm)")
-        return 2.0  # Default calm
+        # 2. NOAA SWPC 3-hour planetary K-index
+        try:
+            url = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
+            resp = requests.get(url, timeout=8)
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, list) and len(data) > 1:
+                    latest = data[-1]
+                    kp_raw = latest.get("Kp", latest.get("kp")) if isinstance(latest, dict) else latest[1]
+                    if kp_raw is not None:
+                        kp = float(kp_raw)
+                        if math.isfinite(kp) and 0.0 <= kp <= 9.0:
+                            logger.info(f"🌍 Current Kp Index (NOAA 3h): {kp}")
+                            return kp
+        except Exception as e:
+            logger.debug(f"NOAA 3h Kp fetch failed: {e}")
+
+        # 3. Independent GFZ Potsdam Kp failover (HNC research ingestor)
+        try:
+            from hnc_rf_benchmark.ingestors import SpaceWeatherAndGNSSParser
+
+            now_utc = datetime.now(timezone.utc)
+            start_z = (now_utc - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            end_z = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            gfz_kp, _truth = SpaceWeatherAndGNSSParser.fetch_gfz_kp(
+                start_z, end_z, definitive_only=False
+            )
+            if math.isfinite(gfz_kp) and 0.0 <= gfz_kp <= 9.0:
+                logger.info(f"🌍 Current Kp Index (GFZ Potsdam): {gfz_kp}")
+                return float(gfz_kp)
+        except Exception as e:
+            logger.debug(f"GFZ Potsdam Kp failover failed: {e}")
+
+        logger.warning("[no_data] _fetch_kp_index: NOAA SWPC and GFZ Potsdam unreachable — returning None")
+        return None
     
     # ═══════════════════════════════════════════════════════════════════════
     # ⚡ IONOSPHERIC STATE ASSESSMENT
     # ═══════════════════════════════════════════════════════════════════════
     
-    async def assess_ionosphere(self) -> IonosphericState:
+    async def assess_ionosphere(
+        self, research_telemetry: Optional[Dict[str, Any]] = None
+    ) -> Optional[IonosphericState]:
         """
-        Assess ionospheric conditions.
-        
-        THE KEY INSIGHT THE ELITES HIDE:
-        - HFT relies on fiber optics through the ionosphere
-        - CME compresses the ionosphere, increasing electron density
-        - Higher density = SLOWER signal propagation
-        - A signal that took 2ms now takes 2.5ms, then 3ms, then snaps back
-        - HFT algos assume constant latency - THEY'RE WRONG
-        - Variable latency = PHANTOM ARBITRAGE = STUTTER
+        Assess ionospheric conditions using real GloTEC exchange-hub TEC,
+        dual-frequency GPS L1/L2 cycle-slip-screened ROTI, USAF RSTN C/X-band
+        solar radio flux, GOES XRS-B flux, and HNC Gate G5 falsification.
+
+        Fail-closed: returns ``None`` when no real geomagnetic/ionospheric source
+        answers instead of fabricating a ``50 + kp*10`` estimate.
         """
-        kp = await self._fetch_kp_index()
-        schumann = self.schumann_current
-        
-        # Estimate ionospheric state
-        if kp <= 2:
-            stability = "Stable"
-            latency_drift = 0.0
-            hft_impact = "None"
-            density_factor = 1.0
-        elif kp <= 4:
-            stability = "Disturbed"
-            latency_drift = 0.3  # 0.3ms variation
-            hft_impact = "Minor"
-            density_factor = 1.1
-        elif kp <= 6:
-            stability = "Stormy"
-            latency_drift = 0.8  # 0.8ms variation - SIGNIFICANT for HFT
-            hft_impact = "Major"
-            density_factor = 1.3
-        else:
+        telemetry: Optional[Dict[str, Any]] = research_telemetry
+        if telemetry is None:
+            try:
+                from aureon.data_feeds.aureon_research_solar_bridge import (
+                    refresh_research_solar_telemetry,
+                )
+
+                telemetry = refresh_research_solar_telemetry(
+                    root=self.repo_root, persist=False
+                )
+            except Exception as e:
+                logger.debug(f"Research solar bridge unavailable: {e}")
+                telemetry = None
+
+        kp_t = (telemetry or {}).get("kp_telemetry") or {}
+        glotec_t = (telemetry or {}).get("glotec_hubs_telemetry") or {}
+        gnss_t = (telemetry or {}).get("gnss_roti_telemetry") or {}
+        rstn_t = (telemetry or {}).get("rstn_radio_telemetry") or {}
+        goes_t = (telemetry or {}).get("goes_xrs_telemetry") or {}
+        g5_t = (telemetry or {}).get("hnc_gate_g5") or {}
+
+        kp = kp_t.get("consensus_kp")
+        if kp is None:
+            kp = await self._fetch_kp_index()
+
+        measured_tec = glotec_t.get("mean_hub_tec_tecu")
+        max_anom = glotec_t.get("max_abs_anomaly_tecu")
+        skew_ns = glotec_t.get("max_hub_delay_skew_ns")
+        roti_val = gnss_t.get("roti_tecu_min")
+        roti_screened = bool(gnss_t.get("gnss_cycle_slip_screened", False))
+        burst_active = bool(rstn_t.get("radio_burst_active", False))
+        g5_verdict = str(g5_t.get("verdict") or "HOLD")
+
+        if kp is None and measured_tec is None and roti_val is None:
+            logger.warning("[no_data] assess_ionosphere: no live Kp, GloTEC, or GNSS ROTI available")
+            self.ionosphere = None
+            return None
+
+        kp_eff = float(kp) if kp is not None else 0.0
+        scint_active = bool(roti_val is not None and float(roti_val) >= 0.142)
+
+        if kp_eff >= 7.0 or (scint_active and float(roti_val) >= 0.35):
             stability = "Extreme"
-            latency_drift = 2.0  # 2ms variation - CATASTROPHIC for HFT
             hft_impact = "Catastrophic"
             density_factor = 1.5
-        
-        # Check Schumann for additional impact
+        elif g5_verdict == "VETO" or kp_eff >= 5.0 or scint_active or burst_active:
+            stability = "Stormy"
+            hft_impact = "Major"
+            density_factor = 1.3
+        elif kp_eff >= 3.0 or (max_anom is not None and float(max_anom) >= 10.0):
+            stability = "Disturbed"
+            hft_impact = "Minor"
+            density_factor = 1.1
+        else:
+            stability = "Stable"
+            hft_impact = "None"
+            density_factor = 1.0
+
+        # Physical timing drift in ms from GloTEC hub skew (ns -> ms) plus scintillation term
+        delay_ms = (float(skew_ns) * 1.0e-6) if skew_ns is not None else 0.0
+        if roti_val is not None and float(roti_val) >= 0.142:
+            delay_ms += min(1.5, float(roti_val) * 2.0)
+
+        schumann = self.schumann_current
         if schumann and schumann.frequency_hz > CME_IMPACT_SCHUMANN_THRESHOLD:
-            latency_drift *= 1.5  # Amplify the drift
+            delay_ms = max(delay_ms * 1.5, 0.5)
             if hft_impact != "Catastrophic":
                 hft_impact = "Major"
-        
+
+        sources_used = []
+        if glotec_t.get("available"):
+            sources_used.append("NOAA_GloTEC")
+        if gnss_t.get("available"):
+            sources_used.append(f"NCN_CRINEX:{gnss_t.get('station_id')}")
+        if rstn_t.get("available"):
+            sources_used.append("USAF_RSTN")
+        if kp_t.get("gfz_kp") is not None:
+            sources_used.append("GFZ_Kp")
+        if kp_t.get("noaa_kp") is not None or kp is not None:
+            sources_used.append("NOAA_Kp")
+
         state = IonosphericState(
             timestamp=datetime.now(timezone.utc),
-            tec_units=50 + (kp * 10),  # Rough TEC estimate
+            tec_units=float(measured_tec) if measured_tec is not None else float("nan"),
             density_factor=density_factor,
-            latency_drift_ms=latency_drift,
+            latency_drift_ms=round(delay_ms, 6),
             stability=stability,
-            hft_impact=hft_impact
+            hft_impact=hft_impact,
+            roti_tecu_min=float(roti_val) if roti_val is not None else None,
+            cycle_slip_screened=roti_screened,
+            glotec_anomaly_tecu=float(max_anom) if max_anom is not None else None,
+            gps_l1_delay_skew_ns=float(skew_ns) if skew_ns is not None else None,
+            rstn_c_band_sfu=(
+                float(rstn_t["c_band_4995_sfu"])
+                if rstn_t.get("c_band_4995_sfu") is not None
+                else None
+            ),
+            rstn_x_band_sfu=(
+                float(rstn_t["x_band_8800_sfu"])
+                if rstn_t.get("x_band_8800_sfu") is not None
+                else None
+            ),
+            rstn_radio_burst_active=burst_active,
+            goes_xrsb_w_m2=(
+                float(goes_t["xrsb_flux_w_m2"])
+                if goes_t.get("xrsb_flux_w_m2") is not None
+                else None
+            ),
+            hnc_g5_verdict=g5_verdict,
+            source="+".join(sources_used) if sources_used else "unknown",
         )
-        
         self.ionosphere = state
         return state
     
@@ -628,8 +787,19 @@ class QueenSolarSystemAwareness:
         ionosphere = self.ionosphere
         phase = self.calculate_counter_phase()
         
+        if schumann is None and ionosphere is None:
+            return True, "HOLD: cosmic telemetry unavailable (fail-closed)"
+
         veto_reasons = []
         
+        # Check 0: HNC Gate G5 multi-physics falsification VETO (GOES M1+, GNSS ROTI, RSTN burst)
+        if ionosphere and ionosphere.hnc_g5_verdict == "VETO":
+            veto_reasons.append("🛰️ HNC Gate G5 VETO active (space weather / ionospheric disruption)")
+        if ionosphere and ionosphere.roti_tecu_min is not None and ionosphere.roti_tecu_min >= 0.142:
+            veto_reasons.append(f"📡 GNSS ROTI scintillation {ionosphere.roti_tecu_min:.3f} TECU/min (>=0.142)")
+        if ionosphere and ionosphere.rstn_radio_burst_active:
+            veto_reasons.append("☀️ USAF RSTN C/X-band solar radio burst active")
+
         # Check 1: Schumann spike (CME impact)
         if schumann and schumann.frequency_hz > CME_IMPACT_SCHUMANN_THRESHOLD:
             if schumann.coherence < 0.7:
@@ -720,6 +890,21 @@ class QueenSolarSystemAwareness:
 """
             for s in recent[:5]:
                 report += f"   • {s.timestamp.strftime('%H:%M:%S')}: {s.symbol} - Gap {s.phantom_gap:.1%}, Spread {s.spread_explosion:.1f}x\n"
+
+        harm_research = self.get_planetary_harmonic_research()
+        if isinstance(harm_research, dict):
+            l1 = harm_research.get("pefc_layer1_phi_substrate") or {}
+            bridge = l1.get("phi_squared_bridge") or {}
+            octave = l1.get("planetary_cosmic_octave") or {}
+            l2 = harm_research.get("pefc_layer2_coherence_dynamics") or {}
+            l3 = harm_research.get("pefc_layer3_astronomical_forcing") or {}
+            top_c = (l3.get("top_harmonic_candidates") or [{}])[0]
+            report += f"""
+🎵 PLANETARY & SOLAR HARMONIC RESEARCH (PEFCφS):
+   Organism Coherence: {harm_research.get('planetary_harmonic_organism_coherence')} | Ψ_t: {l2.get('psi_t')} | Purity P_t: {l2.get('purity_P_t')}
+   φ² H21cm Bridge Error: {bridge.get('error_ppb')} ppb | Orbital Resonance Precision: {octave.get('mean_orbital_resonance_precision')}
+   Top JPL Harmonic Visitor: {top_c.get('full_name', 'N/A')} (score={top_c.get('harmonic_score_100', 'N/A')}) | Sentry Dark Comets: {l3.get('dark_comets_on_sentry_count', 0)}
+"""
         
         report += """
 ══════════════════════════════════════════════════════════════
@@ -728,6 +913,22 @@ class QueenSolarSystemAwareness:
         
         return report
     
+    def get_planetary_harmonic_research(self) -> Optional[Dict[str, Any]]:
+        """Read cached PEFCφS Planetary & Solar System Harmonics synthesis (zero HTTP)."""
+        try:
+            from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+                load_cached_solar_system_harmonic_synthesis,
+            )
+
+            snap = load_cached_solar_system_harmonic_synthesis(
+                root=self.repo_root, max_age_sec=1800.0
+            )
+            if isinstance(snap, dict) and snap.get("truth_status") in {"real_observed", "real_derived"}:
+                return snap
+        except Exception:
+            pass
+        return None
+
     async def get_full_cosmic_state(self) -> Dict:
         """Get complete cosmic state for the Queen"""
         # Refresh all data
@@ -749,6 +950,7 @@ class QueenSolarSystemAwareness:
             'stutters_last_hour': len([s for s in self.detected_stutters 
                                        if (datetime.now(timezone.utc) - s.timestamp).seconds < 3600]),
             'cosmic_conditions': self._assess_overall_conditions(),
+            'planetary_harmonic_research': self.get_planetary_harmonic_research(),
         }
     
     def _assess_overall_conditions(self) -> str:

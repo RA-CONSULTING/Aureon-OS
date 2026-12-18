@@ -203,13 +203,23 @@ def calibrate_candidate_probability(
             elif bp > 0.05:
                 energy_adj = -min(0.07, bp * 0.20)
 
-    # 8. Solar/CME empirical harmonic regime calibration (strictly bounded)
+    # 8. Solar/CME empirical harmonic regime calibration + HNC Gate G5 ionospheric guard (strictly bounded)
     solar_cme_adj = 0.0
+    hnc_g5_iono_adj = 0.0
     if isinstance(solar_cme_context, Mapping):
         b_adjs = solar_cme_context.get("bucket_probability_adjustments")
         if isinstance(b_adjs, Mapping):
             bkey = taxonomy_bucket(tax)
             solar_cme_adj = _clamp(_finite(b_adjs.get(bkey), 0.0), -0.05, 0.03)
+        g5_verdict = str(solar_cme_context.get("hnc_g5_verdict") or "").upper()
+        roti_raw = solar_cme_context.get("gnss_roti_tecu_min")
+        roti_val = _finite(roti_raw, -1.0) if roti_raw is not None else -1.0
+        burst_flag = bool(solar_cme_context.get("rstn_radio_burst_active", False))
+        if g5_verdict == "VETO" or roti_val >= 0.142 or burst_flag:
+            penalty = -0.015
+            if int(leverage or 1) > 1 or asset_cat in {"crypto", "memecoin"}:
+                penalty -= 0.010
+            hnc_g5_iono_adj = _clamp(penalty, -0.03, 0.0)
 
     # 9. Narrative veracity / fake-news manipulation guard (strictly bounded)
     narrative_adj = 0.0
@@ -217,7 +227,7 @@ def calibrate_candidate_probability(
         narrative_adj = _clamp(_finite(narrative_context.get("recommended_confidence_delta"), 0.0), -0.05, 0.02)
 
     calibrated_prob = _clamp(
-        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj + solar_cme_adj + narrative_adj,
+        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj + solar_cme_adj + hnc_g5_iono_adj + narrative_adj,
         0.02,
         0.96,
     )
@@ -262,6 +272,20 @@ def calibrate_candidate_probability(
     else:
         actionable = bool(net_profit_prob >= 0.42 and cost_efficiency_ratio >= 0.75)
 
+    factors_out: dict[str, float] = {
+        "hurdle_adj": round(hurdle_adj, 4),
+        "liquidity_adj": round(liquidity_adj, 4),
+        "orderbook_adj": round(ob_adj, 4),
+        "correlation_adj": round(corr_adj, 4),
+        "category_adj": round(cat_adj, 4),
+        "history_adj": round(hist_adj, 4),
+        "energy_adj": round(energy_adj, 4),
+        "solar_cme_adj": round(solar_cme_adj, 4),
+        "narrative_adj": round(narrative_adj, 4),
+    }
+    if hnc_g5_iono_adj != 0.0:
+        factors_out["hnc_g5_iono_adj"] = round(hnc_g5_iono_adj, 6)
+
     return {
         "schema_version": 1,
         "symbol": symbol,
@@ -286,17 +310,7 @@ def calibrate_candidate_probability(
         "cost_efficiency_ratio": round(cost_efficiency_ratio, 4),
         "hurdle_z": round(hurdle_z, 4),
         "recommended_sizing_multiplier": round(sizing_mult, 4),
-        "factors": {
-            "hurdle_adj": round(hurdle_adj, 4),
-            "liquidity_adj": round(liquidity_adj, 4),
-            "orderbook_adj": round(ob_adj, 4),
-            "correlation_adj": round(corr_adj, 4),
-            "category_adj": round(cat_adj, 4),
-            "history_adj": round(hist_adj, 4),
-            "energy_adj": round(energy_adj, 4),
-            "solar_cme_adj": round(solar_cme_adj, 4),
-            "narrative_adj": round(narrative_adj, 4),
-        },
+        "factors": factors_out,
     }
 
 

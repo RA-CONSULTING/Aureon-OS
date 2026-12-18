@@ -584,7 +584,40 @@ def compute_macro_climate_geo_energy_correlations(
     news_sent = _finite(geo_news.get("sentiment"), 0.0)
     clim_idx = _finite(climate.get("global_climate_stress_index"), 0.0)
     energy_dem = _finite(climate.get("energy_heating_cooling_demand_index"), 0.0)
-    kp = _finite((space_wx.get("reading") or space_wx).get("kp_index"), 2.0)
+    wx_raw = (
+        space_wx.get("reading")
+        if isinstance(space_wx.get("reading"), Mapping)
+        else space_wx.get("payload")
+        if isinstance(space_wx.get("payload"), Mapping)
+        else space_wx
+    )
+    kp: float | None = None
+    for k in ("estimated_kp", "consensus_kp", "current_kp", "kp_index", "kp"):
+        raw = wx_raw.get(k)
+        if raw is None or isinstance(raw, bool):
+            continue
+        try:
+            num = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(num) and 0.0 <= num <= 9.0:
+            kp = round(num, 3)
+            break
+    gfz_kp = wx_raw.get("gfz_kp")
+    consensus_kp = wx_raw.get("consensus_kp") if wx_raw.get("consensus_kp") is not None else kp
+    kp_div = wx_raw.get("kp_divergence")
+    if kp is None:
+        try:
+            from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+            _ukp = read_unified_kp_telemetry()
+            if _ukp.get("available") and _ukp.get("kp_index") is not None:
+                kp = round(float(_ukp["kp_index"]), 3)
+                gfz_kp = _ukp.get("gfz_kp")
+                consensus_kp = _ukp.get("consensus_kp")
+                kp_div = _ukp.get("kp_divergence")
+        except Exception:
+            pass
     fng = _finite(macro.get("crypto_fear_greed"), 50.0)
     macro_risk = str(macro.get("risk_on_off") or "UNKNOWN")
 
@@ -644,8 +677,11 @@ def compute_macro_climate_geo_energy_correlations(
             "fx_pressure": round(fx_pressure, 4),
         },
         "geophysical_space_weather_regime": {
-            "kp_index": round(kp, 2),
-            "geomagnetic_quiet": bool(kp < 5.0),
+            "kp_index": kp,
+            "gfz_kp": gfz_kp,
+            "consensus_kp": consensus_kp,
+            "kp_divergence": kp_div,
+            "geomagnetic_quiet": bool(kp < 5.0) if kp is not None else None,
         },
     }
 
@@ -964,7 +1000,15 @@ def build_global_data_feed_audit(
         "state/sero_space_weather.json",
         live=sw_live,
         age_sec=sw_age,
-        metric={"kp_index": (space_wx.get("reading") or space_wx).get("kp_index")},
+        metric={
+            "kp_index": (
+                (space_wx.get("reading") or space_wx).get("estimated_kp")
+                if (space_wx.get("reading") or space_wx).get("estimated_kp") is not None
+                else (space_wx.get("reading") or space_wx).get("kp_index")
+            ),
+            "gfz_kp": (space_wx.get("reading") or space_wx).get("gfz_kp"),
+            "consensus_kp": (space_wx.get("reading") or space_wx).get("consensus_kp"),
+        },
     )
     sc_live, sc_age, _ = _file_info("schumann_state.json", 600.0)
     _add(

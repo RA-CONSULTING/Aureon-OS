@@ -934,7 +934,20 @@ def run_full_cycle_underwriter(
     order_lifecycle = _read_json(sdir / "unified_order_lifecycle_latest.json")
     swap_history = _read_json(sdir / SWAP_HISTORY_STATE_NAME)
 
-    hnc_coherence = _finite(hnc_core.get("coherence_gamma") or hnc_core.get("gamma"), 0.72)
+    canonical_gamma: float | None = None
+    try:
+        from aureon.core.hnc_field import read_canonical_field
+
+        cf = read_canonical_field()
+        if bool(getattr(cf, "available", False)) and cf.coherence_gamma is not None:
+            canonical_gamma = _finite(cf.coherence_gamma, 0.72)
+    except Exception:
+        pass
+    hnc_coherence = (
+        canonical_gamma
+        if canonical_gamma is not None
+        else _finite(hnc_core.get("coherence_gamma") or hnc_core.get("gamma"), 0.72)
+    )
     kuramoto_r = _finite((encyclopedia.get("summary") or {}).get("kuramoto_phase_coherence_R"), 0.85)
     seer_score = _finite(seer_snap.get("unified_score"), 0.67)
     lyra_score = _finite(lyra_snap.get("unified_score"), 0.65)

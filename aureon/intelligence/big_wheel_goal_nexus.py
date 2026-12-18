@@ -106,8 +106,45 @@ def sync_hnc_core_state_bridge(root: Path) -> Dict[str, Any]:
         return {"synced": False, "reason": "canonical_hnc_field_unavailable"}
 
     schumann = _read_json(root / "schumann_state.json", {})
+    schumann_doc = schumann.get("reading") if isinstance(schumann.get("reading"), Mapping) else schumann
     space_wx = _read_json(root / "state" / "sero_space_weather.json", {})
-    wx_payload = space_wx.get("payload") if isinstance(space_wx.get("payload"), Mapping) else space_wx
+    wx_payload = (
+        space_wx.get("reading")
+        if isinstance(space_wx.get("reading"), Mapping)
+        else space_wx.get("payload")
+        if isinstance(space_wx.get("payload"), Mapping)
+        else space_wx
+    )
+
+    unified_kp: Dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+        unified_kp = read_unified_kp_telemetry(root)
+    except Exception:
+        unified_kp = {}
+
+    def _opt_float(val: Any) -> float | None:
+        if val is None or isinstance(val, bool):
+            return None
+        try:
+            num = float(val)
+            return round(num, 3) if math.isfinite(num) else None
+        except (TypeError, ValueError):
+            return None
+
+    sch_hz = _opt_float(schumann_doc.get("fundamental_hz", schumann_doc.get("frequency_hz")))
+    sch_act = _opt_float(schumann_doc.get("activity_index"))
+    kp_val = _opt_float(unified_kp.get("kp_index"))
+    if kp_val is None:
+        for k in ("estimated_kp", "consensus_kp", "kp_index", "kp"):
+            cand = _opt_float(wx_payload.get(k))
+            if cand is not None:
+                kp_val = cand
+                break
+    sw_speed = _opt_float(unified_kp.get("solar_wind_speed_km_s"))
+    if sw_speed is None:
+        sw_speed = _opt_float(wx_payload.get("solar_wind_speed"))
 
     hnc_doc = {
         "organ": "hnc_core",
@@ -124,17 +161,34 @@ def sync_hnc_core_state_bridge(root: Path) -> Dict[str, Any]:
         "consciousness_level": rung,
         "rung": rung,
         "inputs": {
-            "schumann_hz": _as_float(schumann.get("fundamental_hz", schumann.get("frequency_hz")), 7.83),
-            "schumann_activity_index": _as_float(schumann.get("activity_index"), 50.0),
-            "kp": _as_float(wx_payload.get("kp_index", wx_payload.get("kp")), 2.0),
-            "solar_wind_speed": _as_float(wx_payload.get("solar_wind_speed"), 420.0),
+            "schumann_hz": sch_hz,
+            "schumann_activity_index": sch_act,
+            "kp": kp_val,
+            "kp_index": kp_val,
+            "gfz_kp": unified_kp.get("gfz_kp"),
+            "consensus_kp": unified_kp.get("consensus_kp"),
+            "kp_divergence": unified_kp.get("kp_divergence"),
+            "kp_source_timestamp": unified_kp.get("noaa_time_tag"),
+            "solar_wind_speed": sw_speed,
         },
         "organ_pid": os.getpid(),
         "organ_heartbeat": now,
     }
 
     _write_json_atomic(root / "state" / "hnc_core_state.json", hnc_doc)
-    _write_json_atomic(root / "aureon_fusion" / "state" / "hnc_core_state.json", hnc_doc)
+    # Never clobber a fresh live hnc_core daemon state (which owns integer "step")
+    fusion_hnc_path = root / "aureon_fusion" / "state" / "hnc_core_state.json"
+    preserve_live_fusion = False
+    if fusion_hnc_path.is_file():
+        try:
+            if (now - fusion_hnc_path.stat().st_mtime) <= 300.0:
+                existing_fusion = _read_json(fusion_hnc_path, {})
+                if isinstance(existing_fusion.get("step"), int):
+                    preserve_live_fusion = True
+        except Exception:
+            pass
+    if not preserve_live_fusion:
+        _write_json_atomic(fusion_hnc_path, hnc_doc)
     return {
         "synced": True,
         "coherence_gamma": hnc_doc["coherence_gamma"],

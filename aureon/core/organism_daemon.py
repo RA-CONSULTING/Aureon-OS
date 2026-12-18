@@ -25,14 +25,20 @@ so mass-touching modules can never flip trading env toward live mode.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import signal
 import sys
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("aureon.core.organism_daemon")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_HEARTBEAT_PATH = _REPO_ROOT / "state" / "organism_daemon_heartbeat.json"
+_BREATH_COUNT = 0
 
 
 def _env_flag(name: str, default: str = "1") -> bool:
@@ -312,6 +318,50 @@ def boot() -> dict[str, Any]:
                     )
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("whole-repo legacy unification boot skipped: %s", exc)
+                if _env_flag("AUREON_SOLAR_OBSERVATORY_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+                    try:
+                        from aureon.data_feeds.aureon_outer_solar_system_observatory import (
+                            refresh_outer_solar_system_observatory,
+                        )
+
+                        oss_res = refresh_outer_solar_system_observatory(
+                            publish_bus=True, persist=True, bus=organs.get("bus")
+                        )
+                        oss_bary = oss_res.get("barycenter_dynamics") or {}
+                        oss_vgr1 = (oss_res.get("bodies") or {}).get("Voyager_1") or {}
+                        oss_dsn = oss_res.get("dsn_telemetry") or {}
+                        logger.info(
+                            "🪐 outer solar system observatory awake — bodies=%s/%s ssb=%sR_sun vgr1=%sAU dsn_links=%s coherence=%s",
+                            oss_res.get("bodies_tracked"),
+                            oss_res.get("bodies_total"),
+                            oss_bary.get("sun_ssb_offset_solar_radii"),
+                            oss_vgr1.get("r_helio_au"),
+                            oss_dsn.get("active_links_count"),
+                            oss_res.get("heliospheric_organism_coherence"),
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("outer solar system observatory boot skipped: %s", exc)
+                if _env_flag("AUREON_SOLAR_HARMONIC_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+                    try:
+                        from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+                            refresh_solar_system_harmonic_synthesis,
+                        )
+
+                        sh_res = refresh_solar_system_harmonic_synthesis(
+                            publish_bus=True, persist=True, bus=organs.get("bus")
+                        )
+                        sh_l2 = sh_res.get("pefc_layer2_coherence_dynamics") or {}
+                        sh_l3 = sh_res.get("pefc_layer3_astronomical_forcing") or {}
+                        sh_top = (sh_l3.get("top_harmonic_candidates") or [{}])[0]
+                        logger.info(
+                            "🎵 solar harmonic research awake — coherence=%s psi=%s top=%s sentry_dc=%s",
+                            sh_res.get("planetary_harmonic_organism_coherence"),
+                            sh_l2.get("psi_t"),
+                            sh_top.get("full_name"),
+                            sh_l3.get("dark_comets_on_sentry_count"),
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("solar harmonic research boot skipped: %s", exc)
 
             threading.Thread(
                 target=_legacy_unification_boot,
@@ -414,6 +464,59 @@ def breathe(organs: dict[str, Any]) -> None:
             organs["wave_relay"].publish_status()
     except Exception as exc:  # noqa: BLE001
         logger.debug("wave relay status skipped: %s", exc)
+    # Inner-Solar & Ionospheric 7-Feed Research Bridge: cadence-throttled refresh
+    # (GOES-18 XRS-B, SWPC GloTEC, NOAA NCN ROTI, USAF RSTN, GFZ/NOAA Kp, Enlil CME).
+    if _env_flag("AUREON_RESEARCH_SOLAR_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from aureon.data_feeds.aureon_research_solar_bridge import (
+                breathe_research_solar_telemetry,
+            )
+
+            breathe_research_solar_telemetry()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("research solar telemetry breath skipped: %s", exc)
+    # Full Solar System & Outer-Planet Observatory: non-blocking sub-field refresh
+    # (JPL Horizons DE440/441 15 bodies + NASA DSN + Gate G5) before whole-body blend.
+    if _env_flag("AUREON_SOLAR_OBSERVATORY_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from aureon.data_feeds.aureon_outer_solar_system_observatory import (
+                breathe_outer_solar_system_observatory,
+            )
+
+            breathe_outer_solar_system_observatory(bus=organs.get("bus"))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("outer solar observatory breath skipped: %s", exc)
+    # PEFCφS Planetary & Solar System Harmonics Synthesis: non-blocking sub-field refresh
+    if _env_flag("AUREON_SOLAR_HARMONIC_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+                breathe_solar_system_harmonic_synthesis,
+            )
+
+            breathe_solar_system_harmonic_synthesis(bus=organs.get("bus"))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("solar harmonic research breath skipped: %s", exc)
+    # Dr. Auris Throne <-> Aureon 7B bridge: cadence-throttled BPE + 9x Colony + 3-gear synthesis
+    if _env_flag("AUREON_AURIS_7B_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from aureon.intelligence.auris_aureon_7b_bridge import (
+                breathe_dr_auris_7b,
+            )
+
+            breathe_dr_auris_7b(bus=organs.get("bus"))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("dr auris 7b breath skipped: %s", exc)
+    # Unified Tandem Cognitive Nexus: cadence-throttled cross-tier lockstep across
+    # Queen neural stack, Metatron Queen<->Auris dialogue, HarmonicObserver, and inward prism.
+    if _env_flag("AUREON_TANDEM_COGNITIVE_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from aureon.core.aureon_tandem_cognitive_nexus import (
+                breathe_tandem_cognitive_nexus,
+            )
+
+            breathe_tandem_cognitive_nexus(bus=organs.get("bus"))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("tandem cognitive nexus breath skipped: %s", exc)
     breathe_field(organs)
     # Metacognition: after fusing the whole-body field, the organism reads its
     # OWN signals and scores its self-coherence, then loops that assessment back
@@ -520,12 +623,49 @@ def breathe(organs: dict[str, Any]) -> None:
     except Exception as exc:  # noqa: BLE001
         logger.debug("automation journey skipped: %s", exc)
 
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        global _BREATH_COUNT
+        _BREATH_COUNT += 1
+        try:
+            throne = organs.get("auris_throne")
+            t_state = throne.get_state() if throne is not None and hasattr(throne, "get_state") else None
+            auris_status = getattr(t_state, "data_status", "unknown") if t_state is not None else "inactive"
+            auris_advisory = getattr(t_state, "advisory", "SLEEP") if t_state is not None else "SLEEP"
+            auris_receipt = getattr(t_state, "receipt_id", None) if t_state is not None else None
+            now_ts = time.time()
+            hb = {
+                "timestamp": round(now_ts, 3),
+                "iso_utc": datetime.fromtimestamp(now_ts, tz=UTC).isoformat().replace("+00:00", "Z"),
+                "pid": os.getpid(),
+                "breath_count": _BREATH_COUNT,
+                "auris_running": bool(getattr(throne, "_running", False)) if throne is not None else False,
+                "auris_data_status": auris_status,
+                "auris_advisory": auris_advisory,
+                "auris_receipt_id": auris_receipt,
+                "orders_placed": 0,
+                "generated_values": False,
+            }
+            _HEARTBEAT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            tmp_hb = _HEARTBEAT_PATH.with_name(f"{_HEARTBEAT_PATH.name}.{os.getpid()}.tmp")
+            tmp_hb.write_text(json.dumps(hb, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            os.replace(tmp_hb, _HEARTBEAT_PATH)
+            logger.info(
+                "🫁 breath #%d — auris=%s(%s) orders=0",
+                _BREATH_COUNT,
+                auris_status,
+                auris_advisory,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("organism heartbeat write skipped: %s", exc)
+
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
     # Belt and braces: even if the supervisord env is edited, mass imports from
     # this process must never flip trading env vars toward live mode.
     os.environ.setdefault("AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS", "1")
+    if os.environ.get("AUREON_DISABLE_REAL_ORDERS") == "1":
+        os.environ.setdefault("AUREON_READONLY_COGNITION", "1")
 
     # Bring every credential into the environment before the organs wake, so any
     # module the sweep touches sees the keys it expects. Presence-only, never fatal.

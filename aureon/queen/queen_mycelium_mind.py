@@ -138,6 +138,13 @@ DEFAULT_PATHWAYS = [
     # Metacognitive insights flow TO source law and cortex (self-awareness loop)
     ("queen.metacognition.", "source_law"),
     ("queen.metacognition.", "cortex"),
+    # Solar observatory, PEFCφS planetary harmonics, Metatron dialogue, cognition & organism tandem pathways
+    ("solar.",               "cortex"),
+    ("solar.",               "auris_throne"),
+    ("solar.",               "source_law"),
+    ("metatron.",            "cortex"),
+    ("cognition.",           "cortex"),
+    ("organism.",            "cortex"),
 ]
 
 

@@ -209,7 +209,40 @@ class CosmicStateEngine:
             torque *= 1.05
         elif 0 <= hour <= 4:  # Quiet hours
             torque *= 0.95
-            
+
+        # Live JPL DE440/441 outer-planet synodic & Solar System Barycenter modulation
+        # (applied only near current epoch when local observatory cache is fresh; zero HTTP)
+        try:
+            date_naive = date.replace(tzinfo=None)
+            if abs((datetime.now() - date_naive).total_seconds()) <= 86400.0 * 7.0:
+                from aureon.data_feeds.aureon_outer_solar_system_observatory import (
+                    load_cached_outer_solar_system_observatory,
+                )
+
+                obs = load_cached_outer_solar_system_observatory(max_age_sec=1800.0)
+                if isinstance(obs, dict) and obs.get("truth_status") in {"real_observed", "real_derived"}:
+                    syn = obs.get("synodic_harmonics") if isinstance(obs.get("synodic_harmonics"), dict) else {}
+                    bary = obs.get("barycenter_dynamics") if isinstance(obs.get("barycenter_dynamics"), dict) else {}
+                    k_outer = syn.get("outer_giants_kuramoto_R")
+                    ssb_r = bary.get("sun_ssb_offset_solar_radii")
+                    aspects = syn.get("active_outer_aspects") if isinstance(syn.get("active_outer_aspects"), list) else []
+                    mod = 1.0
+                    if isinstance(k_outer, (int, float)) and np.isfinite(float(k_outer)):
+                        mod += (float(k_outer) - 0.5) * 0.16
+                    tight_aspects = sum(
+                        1
+                        for asp in aspects
+                        if isinstance(asp, dict)
+                        and isinstance(asp.get("orb_deg"), (int, float))
+                        and float(asp["orb_deg"]) <= 5.0
+                    )
+                    mod += min(0.06, tight_aspects * 0.03)
+                    if isinstance(ssb_r, (int, float)) and np.isfinite(float(ssb_r)) and float(ssb_r) > 1.0:
+                        mod += 0.04 * min(1.0, (float(ssb_r) - 1.0) / 1.2)
+                    torque *= max(0.92, min(1.18, mod))
+        except Exception:
+            pass
+
         return torque
     
     def imperial_yield(self, J: float, C: float, R: float, D: float, 
@@ -285,6 +318,17 @@ class CosmicStateEngine:
                 kp = float(market_data["kp"])
             if market_data.get("flare") is not None:
                 flare = float(market_data["flare"])
+        if kp is None:
+            try:
+                from aureon.data_feeds.aureon_research_solar_bridge import (
+                    read_unified_kp_telemetry,
+                )
+
+                _ukp = read_unified_kp_telemetry()
+                if _ukp.get("available") and _ukp.get("kp_index") is not None:
+                    kp = float(_ukp["kp_index"])
+            except Exception:
+                pass
         if flare is None or kp is None:
             try:
                 import json as _json
@@ -350,7 +394,7 @@ class CosmicStateEngine:
             distortion=round(D, 5),
             schumann_power=round(SR, 1),
             solar_flare=round(flare, 2),
-            kp_index=round(kp, 1),
+            kp_index=round(kp, 3),
             lunar_phase=round(lunar_phase, 3),
             planetary_torque=round(planetary_torque, 3),
             imperial_yield=full_yield,

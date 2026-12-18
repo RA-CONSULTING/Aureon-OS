@@ -111,16 +111,39 @@ def default_fetch(url: str, timeout: float = 8.0) -> Any:
 
 
 def _latest_kp(payload: Any) -> dict[str, Any] | None:
-    if not isinstance(payload, list) or not payload or not isinstance(payload[-1], dict):
+    if not isinstance(payload, list) or not payload:
         return None
-    latest = payload[-1]
-    if latest.get("kp_index") is None and latest.get("estimated_kp") is None:
+    dict_rows = [
+        row
+        for row in payload
+        if isinstance(row, dict)
+        and (row.get("estimated_kp") is not None or row.get("kp_index") is not None)
+    ]
+    if not dict_rows:
+        return None
+    dict_rows.sort(key=lambda r: str(r.get("time_tag") or ""))
+    latest = dict_rows[-1]
+    raw_est = latest.get("estimated_kp")
+    raw_int = latest.get("kp_index")
+    canonical: float | None = None
+    for cand in (raw_est, raw_int):
+        if cand is None or isinstance(cand, bool):
+            continue
+        try:
+            num = float(cand)
+        except (TypeError, ValueError):
+            continue
+        if num == num and 0.0 <= num <= 9.0:
+            canonical = round(num, 3)
+            break
+    if canonical is None:
         return None
     return {
         "timestamp": latest.get("time_tag"),
-        "kp_index": latest.get("kp_index"),
-        "estimated_kp": latest.get("estimated_kp"),
+        "kp_index": raw_int,
+        "estimated_kp": raw_est,
         "kp": latest.get("kp"),
+        "canonical_kp": canonical,
     }
 
 
@@ -306,11 +329,14 @@ def refresh(
         "portfolio_writer_loop",
     )
 
-    if kp is None or kp.get("kp_index") is None:
+    kp_val = None
+    if kp is not None:
+        kp_val = kp.get("estimated_kp") if kp.get("estimated_kp") is not None else kp.get("kp_index")
+    if kp is None or kp_val is None:
         _blocked("temporal_outlook", "no fresh NOAA Kp measurement", "temporal_refresh_loop")
         _blocked("hnc_core", "no fresh NOAA Kp measurement for the master-equation step", "hnc_core")
     else:
-        kp_index = float(kp["kp_index"])
+        kp_index = float(kp_val)
         _write(
             "temporal_outlook",
             {
@@ -325,6 +351,8 @@ def refresh(
                         "field_regime": _regime(kp_index),
                         "rule": "kp>=5 disturbed; kp>=4 elevated; else calm",
                         "kp_index": kp_index,
+                        "estimated_kp": kp_index,
+                        "kp_label": kp.get("kp"),
                     }
                 },
                 "positions": [],

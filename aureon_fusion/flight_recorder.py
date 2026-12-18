@@ -238,8 +238,9 @@ def _value_summary(name: str, data: dict[str, Any]) -> str:
             sw = s.get("solar_wind", {})
             xr = s.get("xray", {})
             qk = s.get("quakes", {})
+            kp_val = kp.get("estimated_kp") if kp.get("estimated_kp") is not None else kp.get("kp_index")
             return (
-                f"kp_index={kp.get('kp_index')} solar_speed={sw.get('speed')} "
+                f"kp_index={kp_val} solar_speed={sw.get('speed')} "
                 f"xray_flux={xr.get('flux')} quakes={qk.get('count')}"
             )
         if name == "schumann":

@@ -1135,6 +1135,8 @@ def resolve_only(text: str, names: list[str]) -> tuple[list[str], list[str]]:
         "windows_stdio": "stdio/windows",
         "stdio": "stdio/windows",
         "world_view": "organ/world_view_analytics_daemon",
+        "organism": "organ/organism_daemon",
+        "organism_daemon": "organ/organism_daemon",
         "legacy_unification": "organ/repo_legacy_unification",
         "quackers": "organ/quantum_quackers_mesh",
         "quantum_quackers": "organ/quantum_quackers_mesh",

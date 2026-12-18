@@ -55,6 +55,7 @@ BAND_ROUTING: Dict[str, List[str]] = {
         "system.",              # system health
         "portfolio.",           # portfolio state
         "baton.",               # baton relay
+        "organism.",            # whole-body organism consensus & tandem state
     ],
     # Theta — memory/learning (wisdom and historical patterns)
     "theta": [
@@ -66,6 +67,9 @@ BAND_ROUTING: Dict[str, List[str]] = {
         "miner.",               # miner brain insights
         "strategy.",            # strategy signals
         "auris.throne.cosmic_state",  # Dr. Auris Throne cosmic analysis
+        "auris.throne.aureon_7b_synthesis",  # Dr. Auris Throne <-> Aureon 7B synthesis
+        "metatron.",            # Metatron's Cube Queen <-> Dr. Auris dialogue
+        "solar.harmonic.",      # PEFCφS planetary & solar harmonic research
     ],
     # Alpha — awareness/flow (market regime and coherence)
     "alpha": [
@@ -80,6 +84,8 @@ BAND_ROUTING: Dict[str, List[str]] = {
         "monitor.",             # monitoring data
         "mycelium.spore.",      # Mycelium propagated thoughts
         "mycelium.mind.",       # Mind state updates
+        "solar.",               # Outer solar observatory & solar telemetry
+        "planetary.",           # Planetary coherence & orbital resonance
     ],
     # Beta — active analysis (scanners, intelligence, detection)
     "beta": [
@@ -89,6 +95,7 @@ BAND_ROUTING: Dict[str, List[str]] = {
         "bot.",                 # bot detection
         "whale.",               # whale sonar
         "enigma.",              # enigma codebreaking
+        "cognition.",           # 7-pane CognitionPipeline phases
     ],
     # Gamma — peak execution (decisions and actions)
     "gamma": [
@@ -97,6 +104,7 @@ BAND_ROUTING: Dict[str, List[str]] = {
         "orca.",                # kill cycle
         "dtp.",                 # dead man's switch
         "mirror.execution.",    # 4th pass veto
+        "cell.",                # Aureon 7B Colony magnification divisions & boards
     ],
 }
 

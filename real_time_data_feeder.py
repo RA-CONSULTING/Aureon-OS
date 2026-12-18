@@ -118,20 +118,41 @@ def fetch_json(url, timeout=15, ttl_s=45):
 # ═══════════════════════════════════════════════════════════════════════
 
 def extract_kp_summary(data):
-    """Extract latest Kp from NOAA data."""
+    """Extract latest Kp from NOAA data, preserving fractional estimated_kp."""
     if not data or "_error" in data:
         return None
     try:
         if isinstance(data, list) and len(data) > 0:
-            latest = data[-1]
-            if isinstance(latest, dict):
+            dict_rows = [
+                r for r in data
+                if isinstance(r, dict)
+                and (r.get("estimated_kp") is not None or r.get("kp_index") is not None or r.get("Kp") is not None)
+            ]
+            if dict_rows:
+                # Newest by time_tag, not list position (NOAA order is not promised).
+                dict_rows.sort(key=lambda r: str(r.get("time_tag") or ""))
+                latest = dict_rows[-1]
+                canonical = None
+                for key in ("estimated_kp", "Kp", "kp", "kp_index"):
+                    raw = latest.get(key)
+                    if raw is None or isinstance(raw, bool):
+                        continue
+                    try:
+                        num = float(raw)
+                    except (TypeError, ValueError):
+                        continue
+                    if num == num and 0.0 <= num <= 9.0:
+                        canonical = round(num, 3)
+                        break
                 return {
                     "timestamp": latest.get("time_tag"),
                     "kp_index": latest.get("kp_index"),
                     "estimated_kp": latest.get("estimated_kp"),
                     "kp": latest.get("kp"),
+                    "canonical_kp": canonical,
                 }
             # Fallback for list format
+            latest = data[-1]
             return {
                 "timestamp": latest[0] if len(latest) > 0 else None,
                 "kp": float(latest[1]) if len(latest) > 1 else None,

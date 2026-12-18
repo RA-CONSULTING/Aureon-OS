@@ -1056,7 +1056,21 @@ def build_nexus_earth_codex_snapshot(
     macro_regime = str(macro.get("regime") or ("RISK_OFF" if fear_greed < 30 else "NEUTRAL"))
     dominant_emotion = str(emo_state.get("dominant_emotion") or "HOPE")
     schumann_hz = _finite(sw.get("schumann_hz"), GAIA_SCHUMANN_HZ)
-    kp_index = _finite(sw.get("kp_index"), 1.0)
+    kp_raw: Any = None
+    try:
+        from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+        _ukp = read_unified_kp_telemetry(root)
+        if _ukp.get("available") and _ukp.get("kp_index") is not None:
+            kp_raw = _ukp["kp_index"]
+    except Exception:
+        kp_raw = None
+    if kp_raw is None:
+        for _k in ("kp_1m_noaa", "current_kp", "kp_index", "kp"):
+            if sw.get(_k) is not None:
+                kp_raw = sw.get(_k)
+                break
+    kp_index = _finite(kp_raw, 0.0)
 
     layers: Dict[str, Dict[str, Any]] = {}
 

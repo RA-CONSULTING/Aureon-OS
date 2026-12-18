@@ -89,6 +89,24 @@ SOLAR_SOURCES = {
         'timeout': 10,
         'ttl': 600,
         'desc': 'Aurora oval forecast'
+    },
+    'rstn_solar_radio': {
+        'url': 'https://services.swpc.noaa.gov/json/solar-radio-flux.json',
+        'timeout': 10,
+        'ttl': 600,
+        'desc': 'USAF RSTN multi-band C/X-band solar radio flux (245-15400 MHz)'
+    },
+    'solar_probabilities': {
+        'url': 'https://services.swpc.noaa.gov/json/solar_probabilities.json',
+        'timeout': 10,
+        'ttl': 900,
+        'desc': 'NOAA SWPC 1-3 day C/M/X flare & 10 MeV proton probabilities'
+    },
+    'enlil_heliosphere': {
+        'url': 'https://services.swpc.noaa.gov/json/enlil_time_series.json',
+        'timeout': 10,
+        'ttl': 900,
+        'desc': 'WSA-Enlil 3D heliospheric CME solar wind forecast'
     }
 }
 
@@ -339,19 +357,26 @@ class SolarSystemCollector:
         }
     
     def _parse_xray(self, data: dict) -> dict:
-        """Parse X-ray flux (flare classification)"""
+        """Parse X-ray flux (flare classification, preferring primary 0.1-0.8nm XRS-B band)."""
         if not data or not isinstance(data, list) or len(data) < 1:
             return None
-        
-        latest = data[-1]
+
+        xrsb_rows = [
+            r for r in data
+            if isinstance(r, dict) and str(r.get('energy', '')).strip().lower() == '0.1-0.8nm'
+        ]
+        latest = xrsb_rows[-1] if xrsb_rows else data[-1]
         if not isinstance(latest, dict):
             return None
-        
+
         flux = latest.get('flux')
         if not isinstance(flux, (int, float)) or isinstance(flux, bool) or not math.isfinite(flux) or flux < 0:
             return None
         time_tag = latest.get('time_tag', 'unknown')
-        
+        electron_contaminated = bool(
+            latest.get('electron_contaminaton', latest.get('electron_contamination', False))
+        )
+
         # Flare classification
         if flux < 1e-7:
             flare_class = 'A'
@@ -363,13 +388,107 @@ class SolarSystemCollector:
             flare_class = 'M'
         else:
             flare_class = 'X'
-        
+
         return {
             'source': 'xray_flux',
             'time_tag': time_tag,
             'flux': flux,
             'flare_class': flare_class,
-            'confidence': 0.80
+            'energy': latest.get('energy', '0.1-0.8nm'),
+            'electron_contaminated': electron_contaminated,
+            'confidence': 0.85 if not electron_contaminated else 0.40
+        }
+
+    def _parse_rstn_solar_radio(self, data: dict) -> dict:
+        """Parse USAF RSTN 8-band solar radio sweep (C-band 4995 MHz & X-band 8800 MHz SFU)."""
+        if not data or not isinstance(data, list):
+            return None
+        rows = [r for r in data if isinstance(r, dict) and isinstance(r.get('details'), list)]
+        if not rows:
+            return None
+        rows.sort(key=lambda r: str(r.get('time_tag') or ''), reverse=True)
+        newest = rows[0]
+        bands: Dict[str, float] = {}
+        burst_active = False
+        for item in newest.get('details', []):
+            if not isinstance(item, dict):
+                continue
+            freq = _reading(item.get('frequency'))
+            flux = _reading(item.get('flux'))
+            qual = str(item.get('observed_quality') or '').lower()
+            if 'burst' in qual:
+                burst_active = True
+            if freq is not None and flux is not None and flux > 0:
+                bands[str(int(round(freq)))] = round(flux, 2)
+        if not bands:
+            return None
+        c_sfu = bands.get('4995')
+        x_sfu = bands.get('8800')
+        if (bands.get('245') is not None and bands['245'] >= 200.0) or (c_sfu is not None and c_sfu >= 300.0) or (x_sfu is not None and x_sfu >= 500.0):
+            burst_active = True
+        return {
+            'source': 'rstn_solar_radio',
+            'station': str(newest.get('common_name') or 'RSTN'),
+            'time_tag': str(newest.get('time_tag') or 'unknown'),
+            'bands_sfu': bands,
+            'c_band_4995_sfu': c_sfu,
+            'x_band_8800_sfu': x_sfu,
+            'burst_active': burst_active,
+            'confidence': 0.90,
+        }
+
+    def _parse_solar_probabilities(self, data: dict) -> dict:
+        """Parse NOAA SWPC 1-3 day C/M/X flare and 10 MeV proton event probabilities."""
+        if not data or not isinstance(data, list):
+            return None
+        rows = [r for r in data if isinstance(r, dict)]
+        if not rows:
+            return None
+        rows.sort(key=lambda r: str(r.get('date') or ''))
+        latest = rows[-1]
+        c1 = _reading(latest.get('c_class_1_day'))
+        m1 = _reading(latest.get('m_class_1_day'))
+        x1 = _reading(latest.get('x_class_1_day'))
+        p1 = _reading(latest.get('10mev_protons_1_day'))
+        if c1 is None and m1 is None and x1 is None:
+            return None
+        return {
+            'source': 'solar_probabilities',
+            'time_tag': str(latest.get('date') or 'unknown'),
+            'c_class_1_day': int(c1) if c1 is not None else None,
+            'm_class_1_day': int(m1) if m1 is not None else None,
+            'x_class_1_day': int(x1) if x1 is not None else None,
+            'proton_10mev_1_day': int(p1) if p1 is not None else None,
+            'confidence': 0.85,
+        }
+
+    def _parse_enlil_heliosphere(self, data: dict) -> dict:
+        """Parse WSA-Enlil 3D heliospheric CME arrival forecast series."""
+        if not data or not isinstance(data, list):
+            return None
+        speeds = []
+        densities = []
+        last_tag = 'unknown'
+        for row in data:
+            if not isinstance(row, dict):
+                continue
+            sp = _reading(row.get('v_r', row.get('speed')))
+            dn = _reading(row.get('earth_particles_per_cm3', row.get('density')))
+            if sp is not None and sp > 0:
+                speeds.append(sp)
+            if dn is not None and dn > 0:
+                densities.append(dn)
+            if row.get('time_tag'):
+                last_tag = str(row['time_tag'])
+        if not speeds and not densities:
+            return None
+        return {
+            'source': 'enlil_heliosphere',
+            'time_tag': last_tag,
+            'peak_wind_km_s': round(max(speeds), 1) if speeds else None,
+            'peak_density_p_cm3': round(max(densities), 2) if densities else None,
+            'forecast_points': len(data),
+            'confidence': 0.80,
         }
     
     def _parse_alerts(self, data: dict) -> dict:
@@ -465,6 +584,9 @@ class SolarSystemCollector:
             'xray_flux': self._parse_xray,
             'alerts': self._parse_alerts,
             'aurora_forecast': self._parse_aurora,
+            'rstn_solar_radio': self._parse_rstn_solar_radio,
+            'solar_probabilities': self._parse_solar_probabilities,
+            'enlil_heliosphere': self._parse_enlil_heliosphere,
         }
         for name, parser in parsers.items():
             if name not in raw_data:
@@ -517,6 +639,9 @@ class SolarSystemCollector:
             'particle_environment': {},
             'alerts': {},
             'aurora': {},
+            'radio_environment': {},
+            'flare_probabilities': {},
+            'heliospheric_forecast': {},
             'solar_system_health': {}
         }
         
@@ -587,6 +712,39 @@ class SolarSystemCollector:
                 'power': r['auroral_power'],
                 'coordinate_count': r['coordinate_count']
             }
+
+        # USAF RSTN C/X-Band Radio Environment
+        if 'rstn_solar_radio' in results:
+            r = results['rstn_solar_radio']
+            state['radio_environment'] = {
+                'station': r['station'],
+                'time_tag': r['time_tag'],
+                'c_band_4995_sfu': r['c_band_4995_sfu'],
+                'x_band_8800_sfu': r['x_band_8800_sfu'],
+                'burst_active': r['burst_active'],
+                'bands_sfu': r['bands_sfu'],
+            }
+
+        # Flare & Proton Probabilities
+        if 'solar_probabilities' in results:
+            r = results['solar_probabilities']
+            state['flare_probabilities'] = {
+                'time_tag': r['time_tag'],
+                'c_class_1_day': r['c_class_1_day'],
+                'm_class_1_day': r['m_class_1_day'],
+                'x_class_1_day': r['x_class_1_day'],
+                'proton_10mev_1_day': r['proton_10mev_1_day'],
+            }
+
+        # WSA-Enlil 3D Heliospheric CME Forecast
+        if 'enlil_heliosphere' in results:
+            r = results['enlil_heliosphere']
+            state['heliospheric_forecast'] = {
+                'time_tag': r['time_tag'],
+                'peak_wind_km_s': r['peak_wind_km_s'],
+                'peak_density_p_cm3': r['peak_density_p_cm3'],
+                'forecast_points': r['forecast_points'],
+            }
         
         # Solar system health score
         state['solar_system_health'] = self._calculate_health(state)
@@ -646,6 +804,20 @@ class SolarSystemCollector:
         if particles.get('sep_level') in ['strong', 'extreme']:
             health['score'] -= 0.2
             health['concerns'].append(f"Solar proton event: {particles.get('sep_level')}")
+
+        # Check USAF RSTN radio bursts & X-class flare probabilities
+        radio_env = state.get('radio_environment', {})
+        if radio_env.get('burst_active'):
+            health['score'] -= 0.15
+            health['concerns'].append(
+                f"USAF RSTN solar radio burst active ({radio_env.get('station', 'RSTN')})"
+            )
+        probs = state.get('flare_probabilities', {})
+        if (probs.get('x_class_1_day') or 0) >= 25:
+            health['score'] -= 0.15
+            health['concerns'].append(
+                f"Elevated X-class flare probability: {probs.get('x_class_1_day')}%"
+            )
         
         # Clamp score
         health['score'] = max(0.0, min(1.0, health['score']))

@@ -556,7 +556,54 @@ class GlobalHarmonicField:
             
             layer.signal = 'BUY' if layer.value > 0.55 else ('SELL' if layer.value < 0.45 else 'NEUTRAL')
         else:
-            layer.value = 0.5
+            # Hydrate Stargate / planetary harmonics from fresh local PEFCφS synthesis (zero HTTP)
+            hydrated = False
+            try:
+                from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+                    load_cached_solar_system_harmonic_synthesis,
+                )
+
+                synth = load_cached_solar_system_harmonic_synthesis(max_age_sec=1800.0)
+                if isinstance(synth, dict) and synth.get("truth_status") in {"real_observed", "real_derived"}:
+                    l1 = synth.get("pefc_layer1_phi_substrate") or {}
+                    octave = l1.get("planetary_cosmic_octave") or {}
+                    carrier = octave.get("schumann_and_epas_carrier") or {}
+                    l2 = synth.get("pefc_layer2_coherence_dynamics") or {}
+                    l3 = synth.get("pefc_layer3_astronomical_forcing") or {}
+                    top_cands = l3.get("top_harmonic_candidates") or []
+                    top_name = (
+                        top_cands[0].get("full_name")
+                        if top_cands and isinstance(top_cands[0], dict)
+                        else None
+                    )
+                    orb_prec = float(octave.get("mean_orbital_resonance_precision") or 0.5)
+                    venus_align = float(octave.get("venus_earth_pentagram_alignment") or orb_prec)
+                    psi_t = float(l2.get("psi_t") or 0.5)
+                    phi_sch = float(carrier.get("phi_x_schumann_optimal_hz") or (PHI * SCHUMANN))
+                    layer.sources = {
+                        'active_node': 'SOLAR_HARMONIC_PEFC_PHIS',
+                        'frequency': phi_sch,
+                        'phi_x_schumann_hz': phi_sch,
+                        'orbital_resonance_precision': orb_prec,
+                        'venus_earth_pentagram_alignment': venus_align,
+                        'psi_t': psi_t,
+                        'top_harmonic_candidate': top_name,
+                    }
+                    layer.value = max(0.0, min(1.0, 0.45 * orb_prec + 0.35 * psi_t + 0.20 * venus_align))
+                    layer.coherence = max(
+                        0.0,
+                        min(1.0, float(synth.get("planetary_harmonic_organism_coherence") or psi_t)),
+                    )
+                    layer.frequency = phi_sch
+                    layer.signal = (
+                        'BUY' if layer.value > 0.55 else ('SELL' if layer.value < 0.45 else 'NEUTRAL')
+                    )
+                    self.state.fibonacci_resonance = max(0.0, min(1.0, venus_align))
+                    hydrated = True
+            except Exception:
+                hydrated = False
+            if not hydrated:
+                layer.value = 0.5
         
         return layer
     

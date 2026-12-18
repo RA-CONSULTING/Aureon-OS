@@ -54,7 +54,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Callable, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +66,10 @@ SCHUMANN_HZ = 7.83
 LOVE_HZ = 528.0
 CROWN_HZ = 963.0
 RECEIPT_MAX_AGE_SECONDS = 300.0
-RECEIPT_FUTURE_SKEW_SECONDS = 5.0
+RECEIPT_FUTURE_SKEW_SECONDS = 30.0
 SPACE_WEATHER_PROVIDER_MAX_AGE_SECONDS = 600.0
+LIVE_ORGANISM_RECEIPT_MAX_AGE_SECONDS = SPACE_WEATHER_PROVIDER_MAX_AGE_SECONDS
+RESEARCH_SNAPSHOT_MAX_AGE_SECONDS = 7200.0
 REAL_TRUTH_STATUSES = frozenset({
     "live", "real_observed", "real_provider", "real_derived",
 })
@@ -365,6 +368,11 @@ def _space_weather_evidence_receipt(
         return None
     solar_flares_24h = int(solar_flares) if solar_flares is not None else None
     timestamp_rows = sorted(provider_timestamps.items())
+    optional_kp_fields: Dict[str, Any] = {}
+    for opt_key in ("gfz_kp_index", "consensus_kp_index", "kp_divergence"):
+        opt_val = _finite_number(payload.get(opt_key), minimum=0.0, maximum=9.0)
+        if opt_val is not None:
+            optional_kp_fields[opt_key] = round(opt_val, 3)
     receipt = _derived_evidence_receipt(
         source_id="aureon:planetary:space_weather",
         receipt_prefix="space_weather",
@@ -377,6 +385,7 @@ def _space_weather_evidence_receipt(
         ],
         fields={
             **metrics,
+            **optional_kp_fields,
             "solar_flares_24h": solar_flares_24h,
             "solar_flares_24h_available": solar_flares_24h is not None,
             "geomagnetic_storm_3day": str(
@@ -482,6 +491,9 @@ class CosmicState:
     # Space weather
     kp_index: float = 0.0             # 0-9 geomagnetic activity
     kp_category: str = "Quiet"        # Quiet, Active, Storm, Severe
+    gfz_kp_index: Optional[float] = None
+    consensus_kp_index: Optional[float] = None
+    kp_divergence: Optional[float] = None
     solar_wind_speed: float = 0.0     # km/s
     bz_component: float = 0.0         # nT (negative = substorm risk)
     solar_flares_24h: Optional[int] = None
@@ -569,10 +581,15 @@ class DrAurisThrone:
         schumann_bridge: Any = None,
         earth_engine: Any = None,
         lambda_engine: Any = None,
+        research_root: Optional[Any] = None,
     ):
         self._cycle_interval = cycle_interval
         self._clock = clock
         self._receipt_max_age_s = float(receipt_max_age_s)
+        self._research_root: Optional[Path] = (
+            Path(research_root).resolve() if research_root is not None else None
+        )
+        self._last_aureon_7b_synthesis: Optional[Dict[str, Any]] = None
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._cycle_count = 0
@@ -791,6 +808,123 @@ class DrAurisThrone:
     # COSMIC ANALYSIS
     # ================================================================
 
+    def _collect_organism_research_readings(
+        self,
+        now: float,
+    ) -> Tuple[List[Any], Dict[str, float], List[str]]:
+        """Optionally ingest fresh verified organism solar & harmonic research snapshots.
+
+        Active only when ``_research_root`` is explicitly configured (e.g. on the
+        live singleton). Rejects stale or generated snapshots strictly.
+        """
+        root = getattr(self, "_research_root", None)
+        if root is None:
+            return [], {}, []
+        state_dir = Path(root) / "state"
+        if not state_dir.is_dir():
+            return [], {}, []
+
+        from aureon.core.aureon_lambda_engine import SubsystemReading
+
+        extra_readings: List[Any] = []
+        extra_scores: Dict[str, float] = {}
+        extra_notes: List[str] = []
+
+        def _load_verified(filename: str) -> Optional[Dict[str, Any]]:
+            path = state_dir / filename
+            if not path.is_file():
+                return None
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+            if not isinstance(raw, dict):
+                return None
+            if raw.get("generated_values") is not False:
+                return None
+            if raw.get("truth_status") not in REAL_TRUTH_STATUSES:
+                return None
+            ts = (
+                _finite_timestamp(raw.get("generated_at"))
+                or _finite_timestamp(raw.get("updated_at"))
+                or path.stat().st_mtime
+            )
+            age = now - ts
+            if age < -300.0 or age > RESEARCH_SNAPSHOT_MAX_AGE_SECONDS:
+                return None
+            return raw
+
+        research_solar = _load_verified("aureon_research_solar_telemetry.json")
+        if research_solar is not None:
+            feeds_live = int(research_solar.get("feeds_live") or research_solar.get("live_feeds_count") or 0)
+            feeds_total = max(1, int(research_solar.get("feeds_total") or research_solar.get("total_feeds_count") or 7))
+            iono_coh = _finite_number(
+                research_solar.get("ionospheric_coherence"),
+                minimum=0.0,
+                maximum=1.0,
+            )
+            if iono_coh is None and feeds_live > 0:
+                iono_coh = max(0.0, min(1.0, feeds_live / feeds_total))
+            if iono_coh is not None:
+                extra_readings.append(
+                    SubsystemReading(
+                        "ionospheric_waveguide_rf",
+                        iono_coh,
+                        0.85,
+                        f"feeds={feeds_live}/{feeds_total}",
+                    )
+                )
+                extra_scores["ionospheric_waveguide_rf"] = round(iono_coh, 4)
+                extra_notes.append(f"Ionospheric RF feeds {feeds_live}/{feeds_total} (coh={iono_coh:.3f})")
+
+        solar_obs = _load_verified("aureon_outer_solar_system_observatory.json")
+        if solar_obs is not None:
+            helio_coh = _finite_number(
+                solar_obs.get("heliospheric_organism_coherence"),
+                minimum=0.0,
+                maximum=1.0,
+            )
+            if helio_coh is not None:
+                bodies = int(solar_obs.get("bodies_tracked") or 0)
+                extra_readings.append(
+                    SubsystemReading(
+                        "outer_solar_heliosphere",
+                        helio_coh,
+                        0.85,
+                        f"bodies={bodies}",
+                    )
+                )
+                extra_scores["outer_solar_heliosphere"] = round(helio_coh, 4)
+                extra_notes.append(f"Outer solar observatory {bodies} bodies (coh={helio_coh:.3f})")
+
+        solar_harm = _load_verified("aureon_solar_system_harmonic_synthesis.json")
+        if solar_harm is not None:
+            pefc_coh = _finite_number(
+                solar_harm.get("planetary_harmonic_organism_coherence"),
+                minimum=0.0,
+                maximum=1.0,
+            )
+            if pefc_coh is not None:
+                l2 = solar_harm.get("pefc_layer2_coherence_dynamics")
+                psi_t = (
+                    _finite_number(l2.get("psi_t"), minimum=0.0, maximum=1.0)
+                    if isinstance(l2, Mapping)
+                    else None
+                )
+                label = f"psi_t={psi_t:.4f}" if psi_t is not None else "pefc"
+                extra_readings.append(
+                    SubsystemReading(
+                        "planetary_harmonic_pefc",
+                        pefc_coh,
+                        0.90,
+                        label,
+                    )
+                )
+                extra_scores["planetary_harmonic_pefc"] = round(pefc_coh, 4)
+                extra_notes.append(f"PEFC planetary harmonics ({label}, coh={pefc_coh:.3f})")
+
+        return extra_readings, extra_scores, extra_notes
+
     def _analyze_cosmos(self) -> CosmicState:
         """Gather all planetary data and synthesize into a unified assessment."""
         now = self._clock()
@@ -902,6 +1036,40 @@ class DrAurisThrone:
                     raise ValueError("complete_space_weather_metrics_required")
                 state.kp_index = kp_index
                 state.kp_category = kp_category
+                state.gfz_kp_index = _finite_number(
+                    sw.get("gfz_kp_index"), minimum=0.0, maximum=9.0
+                )
+                state.consensus_kp_index = _finite_number(
+                    sw.get("consensus_kp_index"), minimum=0.0, maximum=9.0
+                )
+                state.kp_divergence = _finite_number(
+                    sw.get("kp_divergence"), minimum=0.0, maximum=9.0
+                )
+                if state.gfz_kp_index is None:
+                    try:
+                        from aureon.data_feeds.aureon_research_solar_bridge import (
+                            load_cached_research_solar_telemetry,
+                        )
+
+                        _r_root = getattr(self, "_research_root", None)
+                        _rc = load_cached_research_solar_telemetry(
+                            root=_r_root, max_age_sec=900.0
+                        )
+                        _rkp = _rc.get("kp_telemetry") if isinstance(_rc, Mapping) else None
+                        if isinstance(_rkp, Mapping) and _rkp.get("gfz_kp") is not None:
+                            _gfz = _finite_number(
+                                _rkp.get("gfz_kp"), minimum=0.0, maximum=9.0
+                            )
+                            if _gfz is not None:
+                                state.gfz_kp_index = round(_gfz, 3)
+                                state.consensus_kp_index = round(
+                                    max(float(kp_index), state.gfz_kp_index), 3
+                                )
+                                state.kp_divergence = round(
+                                    abs(float(kp_index) - state.gfz_kp_index), 3
+                                )
+                    except Exception:
+                        pass
                 state.solar_wind_speed = solar_wind_speed
                 state.bz_component = bz_component
                 state.solar_flares_24h = (
@@ -1123,11 +1291,22 @@ class DrAurisThrone:
             )
             readings.append(_cfr)
 
+            research_readings, research_scores, research_notes = (
+                self._collect_organism_research_readings(now)
+            )
+            if research_readings:
+                readings.extend(research_readings)
+
             ls = self._lambda_engine.step(readings, volatility=state.earth_disturbance * 0.1)
             state.lambda_t = ls.lambda_t
             state.consciousness_psi = ls.consciousness_psi
             state.coherence_gamma = ls.coherence_gamma
             state.consciousness_level = ls.consciousness_level
+            state._symbolic_life_score = _finite_number(
+                getattr(ls, "symbolic_life_score", None),
+                minimum=0.0,
+                maximum=1.0,
+            )
         except Exception:
             state.gate_open = False
             state.advisory = "SLEEP"
@@ -1140,7 +1319,7 @@ class DrAurisThrone:
             return state
 
         # --- 5. Synthesize Advisory ---
-        state.reasoning = reasoning
+        state.reasoning = reasoning + research_notes
         state.advisory = self._compute_advisory(state)
         state.alignment_details = {
             "space_weather": state.cosmic_score,
@@ -1148,6 +1327,7 @@ class DrAurisThrone:
             "earth_gate": 1.0 if state.gate_open else 0.0,
             "lambda_coherence": state.coherence_gamma,
             "consciousness": state.consciousness_psi,
+            **research_scores,
         }
         planetary_receipt_ids = sorted(
             receipts[name]["receipt_id"] for name in required_planetary
@@ -1252,6 +1432,36 @@ class DrAurisThrone:
             payload.update({
                 "kp_index": state.kp_index,
                 "kp_category": state.kp_category,
+                **(
+                    {"gfz_kp_index": state.gfz_kp_index}
+                    if state.gfz_kp_index is not None
+                    else {}
+                ),
+                **(
+                    {"consensus_kp_index": state.consensus_kp_index}
+                    if state.consensus_kp_index is not None
+                    else {}
+                ),
+                **(
+                    {"kp_divergence": state.kp_divergence}
+                    if state.kp_divergence is not None
+                    else {}
+                ),
+                **(
+                    {
+                        "kp_calibration": {
+                            "noaa_kp": state.kp_index,
+                            "gfz_kp": state.gfz_kp_index,
+                            "consensus_kp": state.consensus_kp_index,
+                            "kp_divergence": state.kp_divergence,
+                        }
+                    }
+                    if (
+                        state.gfz_kp_index is not None
+                        or state.consensus_kp_index is not None
+                    )
+                    else {}
+                ),
                 "solar_wind_speed": state.solar_wind_speed,
                 "bz_component": state.bz_component,
                 "solar_flares_24h": state.solar_flares_24h,
@@ -1271,6 +1481,7 @@ class DrAurisThrone:
                 "consciousness_level": state.consciousness_level,
                 "coherence_gamma": state.coherence_gamma,
                 "cosmic_score": state.cosmic_score,
+                "alignment_details": dict(state.alignment_details),
                 "cycle": self._cycle_count,
             })
         return payload
@@ -1292,6 +1503,27 @@ class DrAurisThrone:
             )
         except Exception:  # noqa: BLE001
             pass
+
+        if state.data_available:
+            try:
+                from types import SimpleNamespace
+
+                from aureon.core.hnc_field import publish_subfield
+
+                sls = getattr(state, "_symbolic_life_score", None)
+                if sls is None:
+                    sls = state.coherence_gamma
+                publish_subfield(
+                    "dr_auris_throne",
+                    SimpleNamespace(
+                        symbolic_life_score=sls,
+                        coherence_gamma=state.coherence_gamma,
+                        consciousness_level=state.consciousness_level,
+                    ),
+                    bus=self._thought_bus,
+                )
+            except Exception:  # noqa: BLE001
+                pass
 
         if self._thought_bus is None:
             return
@@ -1432,5 +1664,8 @@ def get_dr_auris_throne() -> DrAurisThrone:
     """Get or create the global Dr. Auris Throne singleton."""
     global _DR_AURIS
     if _DR_AURIS is None:
-        _DR_AURIS = DrAurisThrone()
+        _DR_AURIS = DrAurisThrone(
+            receipt_max_age_s=LIVE_ORGANISM_RECEIPT_MAX_AGE_SECONDS,
+            research_root=Path(__file__).resolve().parents[2],
+        )
     return _DR_AURIS

@@ -10,7 +10,8 @@ param(
     [switch]$RefreshRegistry,
     [switch]$NoMonitor,
     [switch]$CoreOnly,
-    [switch]$ArmedPaper
+    [switch]$ArmedPaper,
+    [switch]$Guarded
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,30 +85,40 @@ function Invoke-EnsureRegistry {
 }
 
 function Invoke-RepoLegacyBoot {
+    $legacyState = Join-Path $Root "state\repo_legacy_unification_state.json"
+    if (Test-Path -LiteralPath $legacyState) {
+        $ageSec = ((Get-Date) - (Get-Item -LiteralPath $legacyState).LastWriteTime).TotalSeconds
+        if ($ageSec -ge 0 -and $ageSec -lt 3600) {
+            return
+        }
+    }
     $prevShared = $env:AUREON_SHARED_SUBSTRATE_ONLY
+    $prevEap = $ErrorActionPreference
     $env:AUREON_SHARED_SUBSTRATE_ONLY = "1"
+    $ErrorActionPreference = "Continue"
     try {
-        & $Python -B -m aureon.autonomous.quantum_quackers_revival_engine --boot
+        & $Python -B -m aureon.autonomous.quantum_quackers_revival_engine --boot 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "quantum quackers 12-layer revival boot pass exited with code $LASTEXITCODE"
         }
-        & $Python -B -m aureon.autonomous.nexus_earth_codex_revival_engine --boot
+        & $Python -B -m aureon.autonomous.nexus_earth_codex_revival_engine --boot 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "nexus-earth-codex 10-layer revival boot pass exited with code $LASTEXITCODE"
         }
-        & $Python -B -m aureon.autonomous.fluid_wave_cycle_forensics_engine --boot
+        & $Python -B -m aureon.autonomous.fluid_wave_cycle_forensics_engine --boot 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "fluid-wave cycle forensics boot pass exited with code $LASTEXITCODE"
         }
-        & $Python -B -m aureon.autonomous.global_energy_prediction_engine --boot
+        & $Python -B -m aureon.autonomous.global_energy_prediction_engine --boot 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "global energy prediction & self-reward boot pass exited with code $LASTEXITCODE"
         }
-        & $Python -B -m aureon.autonomous.repo_legacy_unification_engine --boot --quiet
+        & $Python -B -m aureon.autonomous.repo_legacy_unification_engine --boot --quiet 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "whole-repo legacy unification boot pass exited with code $LASTEXITCODE"
         }
     } finally {
+        $ErrorActionPreference = $prevEap
         if ($null -eq $prevShared) {
             Remove-Item Env:\AUREON_SHARED_SUBSTRATE_ONLY -ErrorAction SilentlyContinue
         } else {
@@ -266,19 +277,38 @@ Remove-Item -LiteralPath $ServiceStop -Force -ErrorAction SilentlyContinue
 Invoke-RotateLogs
 Invoke-EnsureRegistry -Force:$RefreshRegistry
 Invoke-RepoLegacyBoot
-$env:AUREON_AUTONOMY_MODE = "full"
-$CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/world_view_analytics_daemon,organ/quantum_quackers_mesh,organ/nexus_earth_codex_mesh,organ/fluid_wave_cycle_forensics,organ/global_energy_prediction_engine,organ/repo_legacy_unification,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
-$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/world_view_analytics_daemon,organ/quantum_quackers_mesh,organ/nexus_earth_codex_mesh,organ/fluid_wave_cycle_forensics,organ/global_energy_prediction_engine,organ/repo_legacy_unification,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
-$Only = if ($CoreOnly) { $CoreOnlyList } else { $FullOnlyList }
+$CoreOnlyFlag = Join-Path $ServiceDir "core-only"
+$GuardedFlag = Join-Path $ServiceDir "guarded"
+$UseCoreOnly = ($CoreOnly -or (Test-Path -LiteralPath $CoreOnlyFlag))
+if ($Guarded -or (Test-Path -LiteralPath $GuardedFlag)) {
+    $env:AUREON_AUTONOMY_MODE = "guarded"
+} elseif (-not $env:AUREON_AUTONOMY_MODE) {
+    $env:AUREON_AUTONOMY_MODE = "full"
+}
+$CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_daemon,organ/world_view_analytics_daemon,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
+$FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_daemon,organ/world_view_analytics_daemon,organ/quantum_quackers_mesh,organ/nexus_earth_codex_mesh,organ/fluid_wave_cycle_forensics,organ/global_energy_prediction_engine,organ/repo_legacy_unification,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
+$Only = if ($UseCoreOnly) { $CoreOnlyList } else { $FullOnlyList }
 $Arguments = @(
     "-B", "-m", "aureon.launch.master",
     "--only",
     $Only
 )
-& $Python @Arguments
-$code = $LASTEXITCODE
+$prevMasterEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    & $Python @Arguments 2>&1
+    $code = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $prevMasterEap
+}
 if ($code -eq 0 -and -not $NoMonitor) {
     Start-MonitorWatch
-    Invoke-MonitorOnce
+    $prevMonEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        Invoke-MonitorOnce
+    } finally {
+        $ErrorActionPreference = $prevMonEap
+    }
 }
 exit $code

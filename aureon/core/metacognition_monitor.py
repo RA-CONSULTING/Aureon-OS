@@ -391,6 +391,135 @@ class MetacognitionMonitor:
         except Exception:  # noqa: BLE001
             signals["wiki_deep_research"] = {"truth_status": "no_data", "blocker": "wiki_deep_research read failed"}
 
+        # 18. Full Solar System & Outer-Planet Observatory (JPL Horizons DE440/441 + NASA DSN + Gate G5)
+        try:
+            import json as _json
+            import math as _math
+            _ss_path = _state_dir / "aureon_outer_solar_system_observatory.json"
+            if _ss_path.is_file() and (time.time() - _ss_path.stat().st_mtime) <= 900:
+                _ss = _json.loads(_ss_path.read_text(encoding="utf-8"))
+                _ss_ts = str(_ss.get("truth_status") or "no_data") if isinstance(_ss, dict) else "no_data"
+                _ss_coh = _ss.get("heliospheric_organism_coherence") if isinstance(_ss, dict) else None
+                if (
+                    isinstance(_ss, dict)
+                    and _ss_ts in {"real_observed", "real_derived"}
+                    and isinstance(_ss_coh, (int, float))
+                    and _math.isfinite(float(_ss_coh))
+                    and 0.0 <= float(_ss_coh) <= 1.0
+                ):
+                    _bodies = int(_ss.get("bodies_tracked") or 0)
+                    _dsn_cnt = int(((_ss.get("dsn_telemetry") or {}).get("active_links_count")) or 0)
+                    _g5 = str(((_ss.get("inner_heliosphere_g5") or {}).get("hnc_g5_verdict")) or "HOLD")
+                    _add(
+                        "outer_solar_system",
+                        float(_ss_coh),
+                        0.88,
+                        f"{_bodies}b:dsn{_dsn_cnt}:{_g5}",
+                        "real_derived",
+                    )
+                else:
+                    signals["outer_solar_system"] = {
+                        "truth_status": "no_data",
+                        "blocker": "outer_solar_system snapshot incomplete",
+                    }
+            else:
+                signals["outer_solar_system"] = {
+                    "truth_status": "no_data",
+                    "blocker": "no fresh aureon_outer_solar_system_observatory",
+                }
+        except Exception:  # noqa: BLE001
+            signals["outer_solar_system"] = {
+                "truth_status": "no_data",
+                "blocker": "outer_solar_system read failed",
+            }
+
+        # 19. Planetary & Solar System Harmonic Research Synthesis (PEFCφS + Zenodo Corpus)
+        try:
+            import json as _json
+            import math as _math
+            _sh_path = _state_dir / "aureon_solar_system_harmonic_synthesis.json"
+            if _sh_path.is_file() and (time.time() - _sh_path.stat().st_mtime) <= 900:
+                _sh = _json.loads(_sh_path.read_text(encoding="utf-8"))
+                _sh_ts = str(_sh.get("truth_status") or "no_data") if isinstance(_sh, dict) else "no_data"
+                _sh_coh = _sh.get("planetary_harmonic_organism_coherence") if isinstance(_sh, dict) else None
+                if (
+                    isinstance(_sh, dict)
+                    and _sh_ts in {"real_observed", "real_derived"}
+                    and isinstance(_sh_coh, (int, float))
+                    and _math.isfinite(float(_sh_coh))
+                    and 0.0 <= float(_sh_coh) <= 1.0
+                ):
+                    _l3 = _sh.get("pefc_layer3_astronomical_forcing") or {}
+                    _l2 = _sh.get("pefc_layer2_coherence_dynamics") or {}
+                    _scored = int(_l3.get("catalog_objects_scored") or 0)
+                    _psi_t = float(_l2.get("psi_t") or 0.0)
+                    _sentry_dc = int(_l3.get("dark_comets_on_sentry_count") or 0)
+                    _add(
+                        "solar_harmonic_research",
+                        float(_sh_coh),
+                        0.89,
+                        f"psi={_psi_t:.2f}:cat{_scored}:dc{_sentry_dc}",
+                        "real_derived",
+                    )
+                else:
+                    signals["solar_harmonic_research"] = {
+                        "truth_status": "no_data",
+                        "blocker": "solar_harmonic_research snapshot incomplete",
+                    }
+            else:
+                signals["solar_harmonic_research"] = {
+                    "truth_status": "no_data",
+                    "blocker": "no fresh aureon_solar_system_harmonic_synthesis",
+                }
+        except Exception:  # noqa: BLE001
+            signals["solar_harmonic_research"] = {
+                "truth_status": "no_data",
+                "blocker": "solar_harmonic_research read failed",
+            }
+
+        # 20. Unified Tandem Cognitive Nexus (cross-tier Kuramoto phase lock & organ synchrony)
+        try:
+            import json as _json
+            import math as _math
+            _tc_env = os.environ.get("AUREON_TANDEM_COGNITIVE_PATH")
+            _tc_path = Path(_tc_env) if _tc_env else (_state_dir / "aureon_tandem_cognitive_nexus.json")
+            if _tc_path.is_file() and (time.time() - _tc_path.stat().st_mtime) <= 300:
+                _tc = _json.loads(_tc_path.read_text(encoding="utf-8"))
+                _tc_ts = str(_tc.get("truth_status") or "no_data") if isinstance(_tc, dict) else "no_data"
+                _tc_coh = _tc.get("tandem_coherence") if isinstance(_tc, dict) else None
+                if (
+                    isinstance(_tc, dict)
+                    and _tc_ts in {"live", "real_observed", "real_derived"}
+                    and isinstance(_tc_coh, (int, float))
+                    and _math.isfinite(float(_tc_coh))
+                    and 0.0 <= float(_tc_coh) <= 1.0
+                ):
+                    _tc_r = float(_tc.get("kuramoto_r") or 0.0)
+                    _tc_organs = int(_tc.get("active_organs_count") or 0)
+                    _tc_live_p = int((_tc.get("field_producers") or {}).get("live_count") or 0)
+                    _add(
+                        "tandem_cognitive_nexus",
+                        float(_tc_coh),
+                        0.92,
+                        f"R={_tc_r:.2f}:org{_tc_organs}:prod{_tc_live_p}",
+                        "live" if _tc_ts == "live" else "real_derived",
+                    )
+                else:
+                    signals["tandem_cognitive_nexus"] = {
+                        "truth_status": "no_data",
+                        "blocker": "tandem_cognitive_nexus snapshot incomplete",
+                    }
+            else:
+                signals["tandem_cognitive_nexus"] = {
+                    "truth_status": "no_data",
+                    "blocker": "no fresh aureon_tandem_cognitive_nexus",
+                }
+        except Exception:  # noqa: BLE001
+            signals["tandem_cognitive_nexus"] = {
+                "truth_status": "no_data",
+                "blocker": "tandem_cognitive_nexus read failed",
+            }
+
         return readings, signals, divergence, contributors
 
     @staticmethod

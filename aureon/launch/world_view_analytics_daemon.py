@@ -259,8 +259,24 @@ def refresh_cosmic_and_planetary_substrate() -> dict[str, Any]:
         "soul_protection_daemon",
     ):
         try:
+            seat_path = _SEATS[seat_name]["path"]
+            # Never overwrite a fresh real_time_data_feeder NOAA/USGS snapshot
+            # (consumed by hnc_core and read_unified_kp_telemetry) with the
+            # checkout Kraken-ticker stub.
+            if seat_name == "real_time_data_feeder" and seat_path.is_file():
+                try:
+                    if (time.time() - seat_path.stat().st_mtime) <= 180.0:
+                        existing = _read_json(seat_path)
+                        if (
+                            existing.get("source") == "real_time_data_feeder"
+                            and isinstance(existing.get("summary"), dict)
+                        ):
+                            results[seat_name] = "live_preserved"
+                            continue
+                except Exception:
+                    pass
             payload = sample(seat_name)
-            _write(_SEATS[seat_name]["path"], payload)
+            _write(seat_path, payload)
             results[seat_name] = str(payload.get("truth_status") or "no_data")
         except Exception as exc:
             results[seat_name] = f"error:{exc.__class__.__name__}"
@@ -745,7 +761,15 @@ def refresh_knowledge_world_view(corpus_meta: dict[str, Any]) -> dict[str, Any]:
     macro = _read_json(GLOBAL_MACRO_STATE_PATH).get("last_snapshot", {})
     planetary = _read_json(STATE_DIR / "planetary_monitor.json").get("reading") or {}
     schumann = _read_json(REPO_ROOT / "schumann_state.json").get("reading") or {}
+    unified_kp: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+        unified_kp = read_unified_kp_telemetry(REPO_ROOT)
+    except Exception:
+        unified_kp = {}
     space_wx = _read_json(STATE_DIR / "sero_space_weather.json").get("reading") or {}
+    kp_unified_val = unified_kp.get("kp_index") if unified_kp.get("available") else space_wx.get("estimated_kp", space_wx.get("kp_index"))
 
     pulse_val = float(pulse_data.get("pulse", 0.5) or 0.5)
     doc_count = int(corpus_meta.get("document_count", 0) or 0)
@@ -770,7 +794,15 @@ def refresh_knowledge_world_view(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             "macro_regime": macro.get("market_regime"),
             "risk_posture": macro.get("risk_on_off"),
             "schumann_fundamental_hz": schumann.get("fundamental_hz"),
-            "planetary_kp_index": space_wx.get("kp_index"),
+            "planetary_kp_index": kp_unified_val,
+            "kp_calibration": {
+                "noaa_kp": unified_kp.get("noaa_kp") if unified_kp.get("available") else kp_unified_val,
+                "gfz_kp": unified_kp.get("gfz_kp"),
+                "consensus_kp": unified_kp.get("consensus_kp"),
+                "kp_divergence": unified_kp.get("kp_divergence"),
+                "noaa_time_tag": unified_kp.get("noaa_time_tag") or space_wx.get("time_tag"),
+                "source": unified_kp.get("source"),
+            },
             "planetary_harmonic_index": planetary.get("planetary_harmonic_index"),
             "lunar_illumination": planetary.get("lunar_illumination"),
             "active_planetary_aspects": len(planetary.get("active_aspects") or []),
@@ -1382,6 +1414,20 @@ def refresh_seer_lyra_and_metacognition(
         self_assess_dict = {"available": False, "error": str(exc)}
 
     # 5. QueenMetacognition 5-W Self-Reflective Mirror & Dormant Seed Memory
+    unified_kp_meta: dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+        unified_kp_meta = read_unified_kp_telemetry(REPO_ROOT)
+    except Exception:
+        unified_kp_meta = {}
+    if not unified_kp_meta.get("available"):
+        kp_cal_score = 0.0
+    elif unified_kp_meta.get("kp_divergence") is not None:
+        kp_cal_score = round(max(0.0, 1.0 - min(1.0, float(unified_kp_meta["kp_divergence"]) / 3.0)), 4)
+    else:
+        kp_cal_score = 0.85
+
     queen_5w: dict[str, Any] = {}
     try:
         from aureon.queen.queen_metacognition import QueenMetacognition
@@ -1430,6 +1476,10 @@ def refresh_seer_lyra_and_metacognition(
             "cross_phase_kuramoto_coherence": round(float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5), 4),
             "institutional_gap_closer_coverage": round(float(gap_closer_raw.get("coverage_ratio", 0.5) or 0.5), 4),
             "gary_leckey_fluid_wave_forensics": round(float(((_read_json(STATE_DIR / "aureon_fluid_wave_cycle_forensics.json").get("summary") or {}).get("thinking_pathway_coherence", 0.72)) or 0.72), 4),
+            "outer_solar_system_observatory": round(float((_read_json(STATE_DIR / "aureon_outer_solar_system_observatory.json").get("heliospheric_organism_coherence")) or 0.5), 4),
+            "solar_harmonic_research_pefc": round(float((_read_json(STATE_DIR / "aureon_solar_system_harmonic_synthesis.json").get("planetary_harmonic_organism_coherence")) or 0.5), 4),
+            "solar_kp_calibration": kp_cal_score,
+            "tandem_cognitive_nexus": round(float((_read_json(STATE_DIR / "aureon_tandem_cognitive_nexus.json").get("tandem_coherence")) or 0.5), 4),
         }
         cog_action = str(collapse_summary.get("action") or quad_summary.get("consensus_action") or "HOLD")
         top_td = tandem_summary.get("top_tandem_target") if isinstance(tandem_summary.get("top_tandem_target"), dict) else {}
@@ -1457,6 +1507,8 @@ def refresh_seer_lyra_and_metacognition(
                     f"SolarCME={solar_cme_safe.get('solar_cme_regime', 'UNKNOWN')}(stress={solar_cme_safe.get('geomagnetic_stress_index', 0.0)},btc_eth={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('btc_eth_corr_7d')},au_ag={(solar_cme_safe.get('live_probability_field_calibration') or {}).get('harmonic_bellwether_summary', {}).get('gold_silver_corr_7d')})",
                     f"Deep5W={(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('dominant_angle', 'UNKNOWN')}:{(deep_reasoning_5w_raw.get('synthesized_verdict') or {}).get('consensus_bias', 'UNKNOWN')}(veracity={(deep_reasoning_5w_raw.get('narrative_veracity_and_manipulation') or {}).get('mean_veracity_score')},precursor={((deep_reasoning_5w_raw.get('market_implied_event_precursors') or {}).get('dominant_precursor') or {}).get('hypothesis_id')})",
                     f"Encyclopedia={enc_sum.get('live_data_packets', 0)}/{enc_sum.get('total_data_packets_cataloged', 0)}(domains={enc_sum.get('domains_covered', 0)},R={enc_sum.get('kuramoto_phase_coherence_R')},phase={enc_sum.get('global_phase_regime')},dvol={enc_sum.get('deribit_btc_dvol_iv')},curve={enc_sum.get('yield_curve_10y_3m_spread')})",
+                    f"SolarHarmonics=obs:{node_readings['outer_solar_system_observatory']:.2f},pefc:{node_readings['solar_harmonic_research_pefc']:.2f},tandem:{node_readings['tandem_cognitive_nexus']:.2f}",
+                    f"KpCal=kp:{unified_kp_meta.get('kp_index')},gfz:{unified_kp_meta.get('gfz_kp')},cons:{unified_kp_meta.get('consensus_kp')},div:{unified_kp_meta.get('kp_divergence')},score:{kp_cal_score:.2f}",
                 ],
             }
         )
@@ -1479,6 +1531,20 @@ def refresh_seer_lyra_and_metacognition(
         }
     except Exception as exc:
         queen_5w = {"error": str(exc)}
+
+    # 5.5 Unified Tandem Cognitive Nexus zero-HTTP cross-tier synchronization
+    try:
+        from aureon.core.aureon_tandem_cognitive_nexus import breathe_tandem_cognitive_nexus
+
+        breathe_tandem_cognitive_nexus(
+            bus=None,
+            root=REPO_ROOT,
+            refresh_live_hnc=False,
+            refresh_solar_feeds=False,
+            refresh_world_pillars=False,
+        )
+    except Exception:
+        pass
 
     runes_details = ((seer_summary.get("oracles") or {}).get("runes") or {}).get("details") or {}
     sent_details = ((seer_summary.get("oracles") or {}).get("sentiment") or {}).get("details") or {}
@@ -1598,6 +1664,10 @@ def refresh_seer_lyra_and_metacognition(
             "geomagnetic_stress_index": solar_cme_safe.get("geomagnetic_stress_index"),
             "harmonic_bellwether_summary": (solar_cme_safe.get("live_probability_field_calibration") or {}).get("harmonic_bellwether_summary", {}),
             "parallel_backtest_validation": solar_cme_safe.get("parallel_backtest_validation", {}),
+        },
+        "unified_solar_planetary_calibration": {
+            **unified_kp_meta,
+            "calibration_score": kp_cal_score,
         },
         "deep_reasoning_5w_and_precursors": {
             "synthesized_verdict": deep_reasoning_5w_raw.get("synthesized_verdict", {}),
@@ -1773,6 +1843,26 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             "aureon.analytics.solar_cme_harmonic_calibrator",
             fromlist=["run_solar_cme_harmonic_calibration"],
         ).run_solar_cme_harmonic_calibration(root=REPO_ROOT, persist=True),
+        stage_timings,
+        {},
+    )
+    outer_solar_system: dict[str, Any] = _run_stage_cached(
+        "outer_solar_system",
+        600.0,
+        lambda: __import__(
+            "aureon.data_feeds.aureon_outer_solar_system_observatory",
+            fromlist=["refresh_outer_solar_system_observatory"],
+        ).refresh_outer_solar_system_observatory(root=REPO_ROOT, persist=True, publish_bus=True),
+        stage_timings,
+        {},
+    )
+    solar_harmonic_research: dict[str, Any] = _run_stage_cached(
+        "solar_harmonic_research",
+        600.0,
+        lambda: __import__(
+            "aureon.harmonic.aureon_solar_system_harmonic_synthesis",
+            fromlist=["refresh_solar_system_harmonic_synthesis"],
+        ).refresh_solar_system_harmonic_synthesis(root=REPO_ROOT, persist=True, publish_bus=True),
         stage_timings,
         {},
     )
@@ -1972,6 +2062,64 @@ def run_cycle(corpus_meta: dict[str, Any]) -> dict[str, Any]:
             else {}
         ),
         "shadow_trade_telemetry": shadow_telemetry_summary,
+        "outer_solar_system_observatory": {
+            "truth_status": outer_solar_system.get("truth_status"),
+            "bodies_tracked": outer_solar_system.get("bodies_tracked"),
+            "bodies_total": outer_solar_system.get("bodies_total"),
+            "heliospheric_organism_coherence": outer_solar_system.get("heliospheric_organism_coherence"),
+            "sun_ssb_offset_solar_radii": (outer_solar_system.get("barycenter_dynamics") or {}).get(
+                "sun_ssb_offset_solar_radii"
+            ),
+            "outer_giants_kuramoto_R": (outer_solar_system.get("synodic_harmonics") or {}).get(
+                "outer_giants_kuramoto_R"
+            ),
+            "active_outer_aspects": [
+                f"{a.get('pair')}:{a.get('aspect')}"
+                for a in ((outer_solar_system.get("synodic_harmonics") or {}).get("active_outer_aspects") or [])[:4]
+                if isinstance(a, dict)
+            ],
+            "voyager1_au": ((outer_solar_system.get("bodies") or {}).get("Voyager_1") or {}).get(
+                "r_helio_au"
+            ),
+            "dsn_active_links": (outer_solar_system.get("dsn_telemetry") or {}).get("active_links_count"),
+            "hnc_g5_verdict": (outer_solar_system.get("inner_heliosphere_g5") or {}).get("hnc_g5_verdict"),
+        },
+        "solar_system_harmonic_research": {
+            "truth_status": solar_harmonic_research.get("truth_status"),
+            "planetary_harmonic_organism_coherence": solar_harmonic_research.get(
+                "planetary_harmonic_organism_coherence"
+            ),
+            "psi_t": (solar_harmonic_research.get("pefc_layer2_coherence_dynamics") or {}).get("psi_t"),
+            "purity_P_t": (solar_harmonic_research.get("pefc_layer2_coherence_dynamics") or {}).get(
+                "purity_P_t"
+            ),
+            "phi_bridge_error_ppb": (
+                (solar_harmonic_research.get("pefc_layer1_phi_substrate") or {}).get(
+                    "phi_squared_bridge"
+                )
+                or {}
+            ).get("error_ppb"),
+            "mean_orbital_resonance_precision": (
+                (solar_harmonic_research.get("pefc_layer1_phi_substrate") or {}).get(
+                    "planetary_cosmic_octave"
+                )
+                or {}
+            ).get("mean_orbital_resonance_precision"),
+            "catalog_objects_scored": (
+                solar_harmonic_research.get("pefc_layer3_astronomical_forcing") or {}
+            ).get("catalog_objects_scored"),
+            "dark_comets_on_sentry_count": (
+                solar_harmonic_research.get("pefc_layer3_astronomical_forcing") or {}
+            ).get("dark_comets_on_sentry_count"),
+            "top_harmonic_candidate": (
+                (
+                    (solar_harmonic_research.get("pefc_layer3_astronomical_forcing") or {}).get(
+                        "top_harmonic_candidates"
+                    )
+                    or [{}]
+                )[0]
+            ).get("full_name"),
+        },
     }
     _write_json_atomic(WORLD_VIEW_HEARTBEAT_PATH, heartbeat)
     return heartbeat

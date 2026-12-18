@@ -68,6 +68,16 @@ class WorldState:
     earth_blessing: Optional[float] = None
     earth_gate_open: Optional[bool] = None
 
+    # ── Heliosphere / Outer Solar System ───────────────────────
+    sun_ssb_offset_r_sun: Optional[float] = None
+    voyager1_au: Optional[float] = None
+    outer_planet_alignments: List[str] = field(default_factory=list)
+    dsn_active_spacecraft: List[str] = field(default_factory=list)
+    hnc_g5_verdict: str = ""
+    phi_bridge_ppb: Optional[float] = None
+    planetary_psi_coherence: Optional[float] = None
+    top_harmonic_visitor: str = ""
+
     # ── Market ─────────────────────────────────────────────────
     fear_greed: Optional[int] = None
     fear_greed_label: str = ""
@@ -118,7 +128,7 @@ class WorldState:
         if self.cosmic_advisory:
             cosmic_bits.append(f"advisory={self.cosmic_advisory}")
         if self.kp_index is not None:
-            cosmic_bits.append(f"Kp={self.kp_index:.1f}")
+            cosmic_bits.append(f"Kp={self.kp_index:.2f}")
         if self.schumann_hz is not None:
             cosmic_bits.append(f"Schumann={self.schumann_hz:.2f}Hz")
         if self.earth_blessing is not None:
@@ -154,6 +164,23 @@ class WorldState:
             news_bits.append("themes: " + ", ".join(self.dominant_themes[:3]))
         if news_bits:
             lines.append("  • news: " + ", ".join(news_bits))
+
+        # Heliosphere / Outer Solar System (appended last so earlier lines stay intact)
+        helio_bits: List[str] = []
+        if self.sun_ssb_offset_r_sun is not None:
+            helio_bits.append(f"SSB={self.sun_ssb_offset_r_sun:.2f}Rsun")
+        if self.voyager1_au is not None:
+            helio_bits.append(f"VGR1={self.voyager1_au:.1f}AU")
+        if self.outer_planet_alignments:
+            helio_bits.append("align=" + ",".join(self.outer_planet_alignments[:2]))
+        if self.dsn_active_spacecraft:
+            helio_bits.append("DSN=" + ",".join(self.dsn_active_spacecraft[:3]))
+        if self.hnc_g5_verdict:
+            helio_bits.append(f"G5={self.hnc_g5_verdict}")
+        if self.planetary_psi_coherence is not None:
+            helio_bits.append(f"Psi={self.planetary_psi_coherence:.2f}")
+        if helio_bits:
+            lines.append("  • heliosphere: " + ", ".join(helio_bits))
 
         block = "\n".join(lines)
         if len(block) > max_chars:
@@ -220,6 +247,10 @@ class WorldSense:
             ("financial", self._pull_financial),
             ("news", self._pull_news),
         ]
+        if not self._sources or "solar_system" in self._sources:
+            # Local cache read (<1 ms, zero HTTP) — run before slow network pullers
+            # so a tight total_budget_s cannot starve heliospheric awareness.
+            pullers.insert(0, ("solar_system", self._pull_solar_system))
         for name, fn in pullers:
             elapsed = time.time() - t0
             if elapsed >= self.total_budget_s:
@@ -404,6 +435,110 @@ class WorldSense:
         themes = _get_attr_or_key(data, "themes")
         if isinstance(themes, (list, tuple)):
             state.dominant_themes = [str(t) for t in themes[:5]]
+
+    def _pull_solar_system(self, state: WorldState) -> None:
+        src = self._sources.get("solar_system")
+        if src is None:
+            try:
+                from aureon.data_feeds.aureon_outer_solar_system_observatory import (
+                    load_cached_outer_solar_system_observatory,
+                )
+
+                src = lambda: load_cached_outer_solar_system_observatory(max_age_sec=1800.0)
+            except Exception:
+                return
+        data = src()
+        if not isinstance(data, dict):
+            return
+        bary = data.get("barycenter_dynamics") if isinstance(data.get("barycenter_dynamics"), dict) else {}
+        bodies = data.get("bodies") if isinstance(data.get("bodies"), dict) else {}
+        syn = data.get("synodic_harmonics") if isinstance(data.get("synodic_harmonics"), dict) else {}
+        dsn = data.get("dsn_telemetry") if isinstance(data.get("dsn_telemetry"), dict) else {}
+        inner = data.get("inner_heliosphere_g5") if isinstance(data.get("inner_heliosphere_g5"), dict) else {}
+
+        ssb = data.get("sun_ssb_offset_r_sun")
+        if ssb is None:
+            ssb = bary.get("sun_ssb_offset_solar_radii")
+        if ssb is not None:
+            try:
+                state.sun_ssb_offset_r_sun = float(ssb)
+            except Exception:
+                pass
+
+        vgr1 = data.get("voyager1_au")
+        if vgr1 is None and isinstance(bodies.get("Voyager_1"), dict):
+            vgr1 = bodies["Voyager_1"].get("r_helio_au")
+            if vgr1 is None:
+                vgr1 = bodies["Voyager_1"].get("helio_dist_au")
+        if vgr1 is not None:
+            try:
+                state.voyager1_au = float(vgr1)
+            except Exception:
+                pass
+
+        aligns = data.get("outer_planet_alignments")
+        if isinstance(aligns, (list, tuple)) and aligns:
+            state.outer_planet_alignments = [str(a) for a in aligns[:4]]
+        else:
+            aspects = syn.get("active_outer_aspects")
+            if isinstance(aspects, list) and aspects:
+                state.outer_planet_alignments = [
+                    f"{a.get('pair')}:{a.get('aspect')}"
+                    for a in aspects[:4]
+                    if isinstance(a, dict) and a.get("pair") and a.get("aspect")
+                ]
+
+        sc = data.get("dsn_active_spacecraft")
+        if not isinstance(sc, (list, tuple)):
+            sc = dsn.get("active_spacecraft")
+        if isinstance(sc, (list, tuple)) and sc:
+            state.dsn_active_spacecraft = [str(s) for s in sc[:6]]
+
+        g5 = data.get("hnc_g5_verdict") or inner.get("hnc_g5_verdict")
+        if g5:
+            state.hnc_g5_verdict = str(g5)
+
+        # Optionally enrich from cached PEFCφS Planetary & Solar Harmonic Research synthesis (zero HTTP)
+        harm_data: Optional[Dict[str, Any]] = None
+        if isinstance(data.get("pefc_layer2_coherence_dynamics"), dict):
+            harm_data = data
+        elif "solar_system" not in self._sources:
+            try:
+                from aureon.harmonic.aureon_solar_system_harmonic_synthesis import (
+                    load_cached_solar_system_harmonic_synthesis,
+                )
+
+                cached_harm = load_cached_solar_system_harmonic_synthesis(max_age_sec=1800.0)
+                if isinstance(cached_harm, dict) and cached_harm.get("truth_status") in {
+                    "real_observed",
+                    "real_derived",
+                }:
+                    harm_data = cached_harm
+            except Exception:
+                harm_data = None
+
+        if isinstance(harm_data, dict):
+            l1 = harm_data.get("pefc_layer1_phi_substrate") if isinstance(harm_data.get("pefc_layer1_phi_substrate"), dict) else {}
+            bridge = l1.get("phi_squared_bridge") if isinstance(l1.get("phi_squared_bridge"), dict) else {}
+            l2 = harm_data.get("pefc_layer2_coherence_dynamics") if isinstance(harm_data.get("pefc_layer2_coherence_dynamics"), dict) else {}
+            l3 = harm_data.get("pefc_layer3_astronomical_forcing") if isinstance(harm_data.get("pefc_layer3_astronomical_forcing"), dict) else {}
+            ppb = bridge.get("error_ppb")
+            if ppb is not None:
+                try:
+                    state.phi_bridge_ppb = float(ppb)
+                except Exception:
+                    pass
+            psi_val = l2.get("psi_t")
+            if psi_val is not None:
+                try:
+                    state.planetary_psi_coherence = float(psi_val)
+                except Exception:
+                    pass
+            top_cands = l3.get("top_harmonic_candidates")
+            if isinstance(top_cands, list) and top_cands and isinstance(top_cands[0], dict):
+                top_n = top_cands[0].get("full_name")
+                if top_n:
+                    state.top_harmonic_visitor = str(top_n)
 
 
 def _get_attr_or_key(obj: Any, name: str) -> Any:

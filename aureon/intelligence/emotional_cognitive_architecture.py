@@ -166,9 +166,40 @@ def refresh_stargazing_sky_context(root: Optional[Path] = None, force: bool = Fa
     maeshowe_det = ((seer_oracles.get("maeshowe") or {}).get("details") or {}) if isinstance(seer_oracles.get("maeshowe"), Mapping) else {}
     cosmos_score = _as_float((seer_oracles.get("cosmos") or {}).get("score"), 0.5)
 
-    schumann_hz = _as_float(schumann.get("fundamental_hz") or schumann.get("frequency_hz"), 7.83)
-    schumann_activity = _as_float(schumann.get("activity_index"), 50.0)
-    kp_index = _as_float((space_wx.get("payload") or space_wx).get("kp_index", space_wx.get("kp")), 2.0)
+    schumann_doc = schumann.get("reading") if isinstance(schumann.get("reading"), Mapping) else schumann
+    schumann_hz = _as_float(schumann_doc.get("fundamental_hz") or schumann_doc.get("frequency_hz"), 7.83)
+    schumann_activity = _as_float(schumann_doc.get("activity_index"), 50.0)
+
+    unified_kp: Dict[str, Any] = {}
+    try:
+        from aureon.data_feeds.aureon_research_solar_bridge import read_unified_kp_telemetry
+
+        unified_kp = read_unified_kp_telemetry(base)
+    except Exception:
+        unified_kp = {}
+
+    wx_doc = (
+        space_wx.get("reading")
+        if isinstance(space_wx.get("reading"), Mapping)
+        else space_wx.get("payload")
+        if isinstance(space_wx.get("payload"), Mapping)
+        else space_wx
+    )
+    kp_index: float | None = None
+    if unified_kp.get("available") and unified_kp.get("kp_index") is not None:
+        kp_index = round(float(unified_kp["kp_index"]), 3)
+    else:
+        for k in ("estimated_kp", "consensus_kp", "kp_index", "kp"):
+            raw = wx_doc.get(k)
+            if raw is None or isinstance(raw, bool):
+                continue
+            try:
+                num = float(raw)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(num) and 0.0 <= num <= 9.0:
+                kp_index = round(num, 3)
+                break
 
     has_real_sky = bool(sky_scan["total_sky_sources"] > 0 or sky_scan["balmer_tones"] > 0 or seer_oracles)
     cell_ratio = (
@@ -176,11 +207,12 @@ def refresh_stargazing_sky_context(root: Optional[Path] = None, force: bool = Fa
         if sky_scan["total_sky_cells"] > 0
         else 0.0
     )
+    kp_calm_term = _clamp(1.0 - max(0.0, kp_index - 4.0) / 5.0) if kp_index is not None else 0.0
     stargazing_coherence = _clamp(
         0.35 * (1.0 if sky_scan["total_sky_sources"] > 0 else 0.0)
         + 0.20 * min(1.0, cell_ratio * 6.0 + (0.25 if sky_scan.get("controls_pass") else 0.0))
         + 0.25 * _clamp(cosmos_score)
-        + 0.20 * _clamp(1.0 - max(0.0, kp_index - 4.0) / 5.0)
+        + 0.20 * kp_calm_term
     )
 
     snapshot = {
@@ -199,7 +231,14 @@ def refresh_stargazing_sky_context(root: Optional[Path] = None, force: bool = Fa
             "maeshowe_status": str(maeshowe_det.get("gamma_status") or "UNKNOWN"),
             "schumann_fundamental_hz": round(schumann_hz, 3),
             "schumann_activity_index": round(schumann_activity, 2),
-            "geomagnetic_kp_index": round(kp_index, 2),
+            "geomagnetic_kp_index": kp_index,
+            "kp_calibration": {
+                "noaa_kp": unified_kp.get("noaa_kp") if unified_kp.get("available") else kp_index,
+                "gfz_kp": unified_kp.get("gfz_kp"),
+                "consensus_kp": unified_kp.get("consensus_kp") if unified_kp.get("available") else kp_index,
+                "kp_divergence": unified_kp.get("kp_divergence"),
+                "noaa_time_tag": unified_kp.get("noaa_time_tag") or wx_doc.get("time_tag"),
+            },
         },
     }
     _write_json_atomic(cache_file, snapshot)
@@ -315,11 +354,33 @@ def evaluate_emotional_cognitive_architecture(
     grand_wheel = _read_json(base / "aureon_fusion" / "state" / "grand_wheel" / "state.json", {})
     stargazing = refresh_stargazing_sky_context(base)
 
-    # Extract key real metrics
+    # Extract key real metrics — wire canonical HNC field directly when available
     hnc_sub = metacog.get("hnc_substrate") if isinstance(metacog.get("hnc_substrate"), Mapping) else {}
-    hnc_gamma = _clamp(hnc_sub.get("coherence_gamma", affect_dict.get("self_coherence", 0.70)))
-    hnc_psi = _clamp(hnc_sub.get("consciousness_psi", affect_dict.get("psi", 0.75)))
-    sls = _clamp(hnc_sub.get("symbolic_life_score", inner_dict.get("self_realization", 0.65)))
+    canonical_hnc_available = False
+    canonical_gamma: Optional[float] = None
+    canonical_psi: Optional[float] = None
+    canonical_sls: Optional[float] = None
+    try:
+        from aureon.core.hnc_field import read_canonical_field
+
+        cf = read_canonical_field()
+        if bool(getattr(cf, "available", False)):
+            canonical_hnc_available = True
+            if cf.coherence_gamma is not None:
+                canonical_gamma = _clamp(cf.coherence_gamma)
+            if cf.consciousness_psi is not None:
+                canonical_psi = _clamp(cf.consciousness_psi)
+            if cf.symbolic_life_score is not None:
+                canonical_sls = _clamp(cf.symbolic_life_score)
+    except Exception:  # noqa: BLE001
+        pass
+
+    base_gamma = _clamp(hnc_sub.get("coherence_gamma", affect_dict.get("self_coherence", 0.70)))
+    base_psi = _clamp(hnc_sub.get("consciousness_psi", affect_dict.get("psi", 0.75)))
+    base_sls = _clamp(hnc_sub.get("symbolic_life_score", inner_dict.get("self_realization", 0.65)))
+    hnc_gamma = _clamp(0.5 * canonical_gamma + 0.5 * base_gamma) if canonical_gamma is not None else base_gamma
+    hnc_psi = _clamp(0.5 * canonical_psi + 0.5 * base_psi) if canonical_psi is not None else base_psi
+    sls = _clamp(0.5 * canonical_sls + 0.5 * base_sls) if canonical_sls is not None else base_sls
     self_coh = _clamp(((metacog.get("metacognition_monitor") or {}).get("self_coherence")) or hnc_gamma)
     divergence = _clamp(((metacog.get("metacognition_monitor") or {}).get("divergence")) or 0.12)
 
@@ -1142,6 +1203,7 @@ def evaluate_emotional_cognitive_architecture(
         "truth_status": "real_derived",
         "generated_values": False,
         "orders_placed": 0,
+        "canonical_hnc_available": canonical_hnc_available,
         "emotional_coherence": round(emotional_coherence, 4),
         "blended_emotional_frequency_hz": blended_freq_hz,
         "dominant_emotion": dominant_overall,

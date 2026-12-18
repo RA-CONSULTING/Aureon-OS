@@ -71,7 +71,7 @@ COMPONENTS: dict[str, tuple[str, str | None, int | None]] = {
     "organ/frontend_vite": ("vite.js", "http://127.0.0.1:5173/", None),
     "organ/unified_market_status": (
         "aureon.exchanges.unified_market_status_server",
-        "http://127.0.0.1:8791/api/terminal-state",
+        "http://127.0.0.1:8791/api/flight-test",
         None,
     ),
     "organ/mind_thought_action_hub": (
@@ -81,7 +81,9 @@ COMPONENTS: dict[str, tuple[str, str | None, int | None]] = {
     ),
     "organ/hnc_core": ("aureon_fusion.hnc_core", None, 300),
     "organ/hnc_live_daemon": ("aureon.core.hnc_live_daemon", None, 900),
-    "organ/bus_bridge": ("aureon_fusion.bus_bridge", None, 120),
+    "organ/organism_daemon": ("aureon.core.organism_daemon", None, 300),
+    "organ/world_view_analytics_daemon": ("aureon.launch.world_view_analytics_daemon", None, 300),
+    "organ/bus_bridge": ("aureon_fusion.bus_bridge", None, 300),
 }
 
 OPTIONAL_COMPONENTS = {"organ/frontend_vite", "organ/mind_thought_action_hub"}
@@ -156,7 +158,7 @@ def _check_process(name: str, module: str, record: dict[str, Any]) -> tuple[str,
     return "up", f"pid {pid}", pid
 
 
-def _http(url: str, timeout: float = 10.0) -> tuple[int, bytes]:
+def _http(url: str, timeout: float = 20.0) -> tuple[int, bytes]:
     request = Request(url, headers={"User-Agent": "aureon-health-monitor/1"})
     try:
         with urlopen(request, timeout=timeout) as response:
@@ -217,7 +219,16 @@ def _check_operator(code: int, body: dict[str, Any]) -> tuple[str, str]:
 def _check_market(code: int, body: dict[str, Any]) -> tuple[str, str]:
     if code != 200:
         return "down", f"HTTP {code}"
+    checks = body.get("checks")
+    if body.get("service") == "unified-market-status-server" and isinstance(checks, dict):
+        if not checks.get("tick_fresh") or not checks.get("trading_ready"):
+            return "degraded", "trader booting or stale (expected without exchange keys)"
+        return "ok", "trader ready"
     if not body.get("ok"):
+        if body.get("source") == "unified-market-status-server" and (
+            body.get("stale") or not body.get("trading_ready")
+        ):
+            return "degraded", "trader booting or stale (expected without exchange keys)"
         return "down", "status server not ok"
     if body.get("stale") or not body.get("trading_ready"):
         return "degraded", "trader booting or stale (expected without exchange keys)"
@@ -349,7 +360,7 @@ def _bus_report(now: float) -> dict[str, Any]:
         bridge_age = None
     recent = thoughts["recent"] + unified["recent"]
     sources = sorted(set(thoughts["sources"]) | set(unified["sources"]))
-    if bridge_age is None or bridge_age > 120:
+    if bridge_age is None or bridge_age > BUS_WINDOW_SECONDS:
         status = "down"
         reason = "bus bridge log is missing or stale"
     elif recent == 0:

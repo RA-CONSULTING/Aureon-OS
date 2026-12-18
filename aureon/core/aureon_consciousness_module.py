@@ -157,18 +157,24 @@ class ConsciousnessModule:
         self._thoughts_generated = 0
         self._start_time = time.time()
 
+        _readonly_cognition = (
+            str(os.environ.get("AUREON_DISABLE_REAL_ORDERS", "")).strip().lower() in {"1", "true", "yes", "on"}
+            or str(os.environ.get("AUREON_READONLY_COGNITION", "")).strip().lower() in {"1", "true", "yes", "on"}
+        )
+
         # Wire the REAL cognitive systems
         self._miner_brain = None
         self._elephant = None
         self._warrior = None
         self._probability_nexus = None
 
-        try:
-            from aureon.utils.aureon_miner_brain import MinerBrain
-            self._miner_brain = MinerBrain(thought_bus=bus)
-            log.info("[CONSCIOUSNESS] MinerBrain WIRED — 7 civilizations of wisdom online")
-        except Exception as e:
-            log.debug(f"MinerBrain unavailable: {e}")
+        if not _readonly_cognition:
+            try:
+                from aureon.utils.aureon_miner_brain import MinerBrain
+                self._miner_brain = MinerBrain(thought_bus=bus)
+                log.info("[CONSCIOUSNESS] MinerBrain WIRED — 7 civilizations of wisdom online")
+            except Exception as e:
+                log.debug(f"MinerBrain unavailable: {e}")
 
         try:
             from aureon.intelligence.aureon_elephant_learning import ElephantLearning
@@ -209,12 +215,13 @@ class ConsciousnessModule:
         except Exception as e:
             log.debug(f"QuantumCognition: {e}")
 
-        try:
-            from aureon.intelligence.aureon_timeline_oracle import get_timeline_oracle
-            self._timeline_oracle = get_timeline_oracle()
-            log.info("[CONSCIOUSNESS] Timeline Oracle WIRED — 7-day future vision")
-        except Exception as e:
-            log.debug(f"TimelineOracle: {e}")
+        if not _readonly_cognition:
+            try:
+                from aureon.intelligence.aureon_timeline_oracle import get_timeline_oracle
+                self._timeline_oracle = get_timeline_oracle()
+                log.info("[CONSCIOUSNESS] Timeline Oracle WIRED — 7-day future vision")
+            except Exception as e:
+                log.debug(f"TimelineOracle: {e}")
 
         try:
             from aureon.scanners.aureon_quantum_mirror_scanner import QuantumMirrorScanner
@@ -270,12 +277,13 @@ class ConsciousnessModule:
         self._happiness = None
         self._asset_commander = None
 
-        try:
-            from aureon.queen.queen_eternal_machine import QueenEternalMachine
-            self._eternal_machine = QueenEternalMachine()
-            log.info("[CONSCIOUSNESS] Eternal Machine WIRED — 7 strategies, leap/scalp execution")
-        except Exception as e:
-            log.debug(f"EternalMachine: {e}")
+        if not _readonly_cognition:
+            try:
+                from aureon.queen.queen_eternal_machine import QueenEternalMachine
+                self._eternal_machine = QueenEternalMachine()
+                log.info("[CONSCIOUSNESS] Eternal Machine WIRED — 7 strategies, leap/scalp execution")
+            except Exception as e:
+                log.debug(f"EternalMachine: {e}")
 
         try:
             from aureon.queen.queen_pursuit_of_happiness import get_pursuit_of_happiness
@@ -284,28 +292,30 @@ class ConsciousnessModule:
         except Exception as e:
             log.debug(f"Happiness: {e}")
 
-        try:
-            from aureon.queen.queen_asset_command_center import QueenAssetCommandCenter
-            self._asset_commander = QueenAssetCommandCenter()
-            log.info("[CONSCIOUSNESS] Asset Command Center WIRED — multi-exchange execution")
-        except Exception as e:
-            log.debug(f"AssetCommandCenter: {e}")
+        if not _readonly_cognition:
+            try:
+                from aureon.queen.queen_asset_command_center import QueenAssetCommandCenter
+                self._asset_commander = QueenAssetCommandCenter()
+                log.info("[CONSCIOUSNESS] Asset Command Center WIRED — multi-exchange execution")
+            except Exception as e:
+                log.debug(f"AssetCommandCenter: {e}")
 
-        # UNIFIED MARKET TRADER — ALL 4 exchanges in one tick
+        # UNIFIED MARKET TRADER — ALL 4 exchanges in one tick (skipped in read-only cognition)
         self._unified_trader = None
-        try:
-            _env_path = _REPO_ROOT / ".env"
-            if _env_path.exists():
-                for _line in _env_path.read_text(encoding="utf-8").splitlines():
-                    _line = _line.strip()
-                    if _line and not _line.startswith("#") and "=" in _line:
-                        _k, _, _v = _line.partition("=")
-                        os.environ.setdefault(_k.strip(), _v.strip())
-            from aureon.exchanges.unified_market_trader import UnifiedMarketTrader
-            self._unified_trader = UnifiedMarketTrader(dry_run=False)
-            log.info("[CONSCIOUSNESS] UNIFIED MARKET TRADER WIRED — Kraken + Capital + Alpaca + Binance ALL LIVE")
-        except Exception as e:
-            log.debug(f"UnifiedMarketTrader: {e}")
+        if not _readonly_cognition:
+            try:
+                _env_path = _REPO_ROOT / ".env"
+                if _env_path.exists():
+                    for _line in _env_path.read_text(encoding="utf-8").splitlines():
+                        _line = _line.strip()
+                        if _line and not _line.startswith("#") and "=" in _line:
+                            _k, _, _v = _line.partition("=")
+                            os.environ.setdefault(_k.strip(), _v.strip())
+                from aureon.exchanges.unified_market_trader import UnifiedMarketTrader
+                self._unified_trader = UnifiedMarketTrader(dry_run=False)
+                log.info("[CONSCIOUSNESS] UNIFIED MARKET TRADER WIRED — Kraken + Capital + Alpaca + Binance ALL LIVE")
+            except Exception as e:
+                log.debug(f"UnifiedMarketTrader: {e}")
 
         # CODE ARCHITECT — self-modification capability
         self._code_architect = None
@@ -316,62 +326,65 @@ class ConsciousnessModule:
         except Exception as e:
             log.debug(f"CodeArchitect: {e}")
 
-        # PENNY HUNTER — fast autonomous scalping
+        # PENNY HUNTER — fast autonomous scalping (skipped in read-only cognition)
         self._penny_hunter = None
-        try:
-            from aureon.core.aureon_penny_hunter import get_penny_hunter
-            self._penny_hunter = get_penny_hunter()
-            if self._penny_hunter.authenticate():
-                bal = self._penny_hunter.get_balance()
-                log.info(f"[CONSCIOUSNESS] Penny Hunter LIVE — balance: £{bal:.2f} — HUNTING")
-            else:
-                log.warning("[CONSCIOUSNESS] Penny Hunter auth failed")
-                self._penny_hunter = None
-        except Exception as e:
-            log.debug(f"PennyHunter: {e}")
+        if not _readonly_cognition:
+            try:
+                from aureon.core.aureon_penny_hunter import get_penny_hunter
+                self._penny_hunter = get_penny_hunter()
+                if self._penny_hunter.authenticate():
+                    bal = self._penny_hunter.get_balance()
+                    log.info(f"[CONSCIOUSNESS] Penny Hunter LIVE — balance: £{bal:.2f} — HUNTING")
+                else:
+                    log.warning("[CONSCIOUSNESS] Penny Hunter auth failed")
+                    self._penny_hunter = None
+            except Exception as e:
+                log.debug(f"PennyHunter: {e}")
 
         # THE REAL MONEY MAKER — Full Capital.com CFD Trading System (3800 lines)
         # Shadow trades, quadrumvirate gate, harmonic analysis, position management
         self._capital_trader = None
-        try:
-            # Ensure .env is loaded BEFORE creating the trader
-            _env_path = _REPO_ROOT / ".env"
-            if _env_path.exists():
-                for _line in _env_path.read_text(encoding="utf-8").splitlines():
-                    _line = _line.strip()
-                    if _line and not _line.startswith("#") and "=" in _line:
-                        _k, _, _v = _line.partition("=")
-                        os.environ.setdefault(_k.strip(), _v.strip())
+        if not _readonly_cognition:
+            try:
+                # Ensure .env is loaded BEFORE creating the trader
+                _env_path = _REPO_ROOT / ".env"
+                if _env_path.exists():
+                    for _line in _env_path.read_text(encoding="utf-8").splitlines():
+                        _line = _line.strip()
+                        if _line and not _line.startswith("#") and "=" in _line:
+                            _k, _, _v = _line.partition("=")
+                            os.environ.setdefault(_k.strip(), _v.strip())
 
-            from aureon.exchanges.capital_cfd_trader import CapitalCFDTrader
-            self._capital_trader = CapitalCFDTrader()
-            # Force ready check
-            ready = getattr(self._capital_trader, '_ensure_client_ready', None)
-            if ready:
-                ready()
-            log.info("[CONSCIOUSNESS] FULL Capital CFD Trader WIRED — 3800-line trading system LIVE")
-        except Exception as e:
-            log.debug(f"CapitalCFDTrader: {e}")
+                from aureon.exchanges.capital_cfd_trader import CapitalCFDTrader
+                self._capital_trader = CapitalCFDTrader()
+                # Force ready check
+                ready = getattr(self._capital_trader, '_ensure_client_ready', None)
+                if ready:
+                    ready()
+                log.info("[CONSCIOUSNESS] FULL Capital CFD Trader WIRED — 3800-line trading system LIVE")
+            except Exception as e:
+                log.debug(f"CapitalCFDTrader: {e}")
 
-        # Wire the LIVE execution pipeline — AureonRuntime
+        # Wire the LIVE execution pipeline — AureonRuntime (skipped in read-only cognition)
         self._runtime = None
         self._kraken = None
-        try:
-            from aureon.autonomous.aureon_cognition_runtime import (
-                AureonRuntime, MinerModule, RiskModule, ExecutionModule
-            )
-            # Create runtime on OUR bus so consciousness sees everything
-            self._runtime = AureonRuntime.__new__(AureonRuntime)
-            self._runtime.bus = self.bus
-            self._runtime.miner = MinerModule(self.bus)
-            self._runtime.risk = RiskModule(self.bus, max_positions=3)
+        if not _readonly_cognition:
+            try:
+                from aureon.autonomous.aureon_cognition_runtime import (
+                    AureonRuntime, MinerModule, RiskModule, ExecutionModule
+                )
+                # Create runtime on OUR bus so consciousness sees everything
+                self._runtime = AureonRuntime.__new__(AureonRuntime)
+                self._runtime.bus = self.bus
+                self._runtime.miner = MinerModule(self.bus)
+                self._runtime.risk = RiskModule(self.bus, max_positions=3)
 
-            # Wire REAL order execution
-            real_place_order = self._build_real_order_fn()
-            self._runtime.exec = ExecutionModule(self.bus, place_order_fn=real_place_order)
-            log.info("[CONSCIOUSNESS] LIVE execution pipeline WIRED — market→miner→risk→execute")
-        except Exception as e:
-            log.debug(f"Runtime pipeline: {e}")
+                # Wire REAL order execution
+                real_place_order = self._build_real_order_fn()
+                self._runtime.exec = ExecutionModule(self.bus, place_order_fn=real_place_order)
+                log.info("[CONSCIOUSNESS] LIVE execution pipeline WIRED — market→miner→risk→execute")
+            except Exception as e:
+                log.debug(f"Runtime pipeline: {e}")
 
         # Subscribe to EVERYTHING — the consciousness sees all
         self.bus.subscribe("*", self._observe)

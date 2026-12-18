@@ -10806,6 +10806,7 @@ class UnifiedMarketTrader:
             goal_urgency = 1.05
         goal_urgency = max(0.90, min(1.35, goal_urgency))
 
+        solar_cal = solar_cme.get("live_probability_field_calibration") if isinstance(solar_cme.get("live_probability_field_calibration"), dict) else {}
         ctx: Dict[str, Any] = {
             "history_scores": history_scores,
             "bucket_pressure": bucket_pressure,
@@ -10820,7 +10821,10 @@ class UnifiedMarketTrader:
             "microstructure_by_symbol": micro_radar.get("profiles_by_symbol") if isinstance(micro_radar.get("profiles_by_symbol"), dict) else {},
             "observer_collapse_by_symbol": obs_collapse.get("by_symbol") if isinstance(obs_collapse.get("by_symbol"), dict) else {},
             "solar_cme_regime": str(solar_cme.get("solar_cme_regime") or "QUIET_BASELINE"),
-            "solar_cme_calibration": solar_cme.get("live_probability_field_calibration") if isinstance(solar_cme.get("live_probability_field_calibration"), dict) else {},
+            "solar_cme_calibration": solar_cal,
+            "solar_hnc_g5_verdict": str(solar_cal.get("hnc_g5_verdict") or "HOLD"),
+            "solar_gnss_roti_tecu_min": solar_cal.get("gnss_roti_tecu_min"),
+            "solar_rstn_burst_active": bool(solar_cal.get("rstn_radio_burst_active", False)),
             "narrative_manipulation_risk": float(((deep_5w.get("narrative_veracity_and_manipulation") or {}).get("narrative_manipulation_risk_index", 0.0)) or 0.0),
             "dominant_5w_angle": str(((deep_5w.get("synthesized_verdict") or {}).get("dominant_angle")) or ""),
             "kuramoto_phase_coherence_R": float(enc_sum.get("kuramoto_phase_coherence_R", 0.5) or 0.5),
@@ -10910,12 +10914,15 @@ class UnifiedMarketTrader:
                 elif (side_up == "BUY" and o_act in {"STRONG_SELL", "FADE_TRAP_SELL"}) or (side_up == "SELL" and o_act in {"STRONG_BUY", "FADE_TRAP_BUY"}):
                     ef_aligned = False
 
-        # Guard against elevated fake-news/narrative-manipulation traps & severe CME storm whipsaw
+        # Guard against elevated fake-news/narrative-manipulation traps, severe CME storms & HNC Gate G5 vetoes
         narr_manip_risk = float(cog_ctx.get("narrative_manipulation_risk", 0.0) or 0.0)
         solar_regime = str(cog_ctx.get("solar_cme_regime") or "QUIET_BASELINE")
+        solar_g5_verdict = str(cog_ctx.get("solar_hnc_g5_verdict") or "HOLD").upper()
         if narr_manip_risk >= 0.55 and net_prob < 0.72:
             ef_aligned = False
         if solar_regime == "SEVERE_SOLAR_CME_STORM" and net_prob < 0.74:
+            ef_aligned = False
+        if solar_g5_verdict == "VETO" and net_prob < 0.68:
             ef_aligned = False
 
         return evaluate_probability_gated_capability(

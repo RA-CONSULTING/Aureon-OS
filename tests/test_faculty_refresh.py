@@ -70,9 +70,10 @@ def test_refresh_keeps_measured_values_and_blocks_the_unfed(tmp_path, monkeypatc
     assert by_name["organ_registry"]["status"] == "fresh"
     measured = json.loads(paths["real_time_data"].read_text(encoding="utf-8"))
     assert measured["summary"]["kp"]["kp_index"] == 1
+    assert measured["summary"]["kp"]["estimated_kp"] == 1.33
     assert measured["summary"]["xray"]["flux"] == 8.1e-8
     hnc = json.loads(paths["hnc_core"].read_text(encoding="utf-8"))
-    assert hnc["input_kp_index"] == 1.0
+    assert hnc["input_kp_index"] == 1.33
     schumann = json.loads(paths["schumann"].read_text(encoding="utf-8"))
     assert "frequency_hz" not in schumann
     assert report["health"]["simulated_detected"] == []

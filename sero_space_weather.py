@@ -107,12 +107,19 @@ def fetch_kp_index() -> Optional[float]:
     try:
         if isinstance(data, dict):
             data = [data]
-        rows = [r for r in data if isinstance(r, dict) and r.get("kp_index") is not None]
+        rows = [
+            r for r in data
+            if isinstance(r, dict)
+            and (r.get("estimated_kp") is not None or r.get("kp_index") is not None)
+        ]
         if not rows:
             return None
         # Newest by time_tag, not list position (NOAA order is not promised).
         rows.sort(key=lambda r: str(r.get("time_tag") or ""))
-        return float(rows[-1]["kp_index"])
+        latest = rows[-1]
+        est = latest.get("estimated_kp")
+        val = est if est is not None else latest["kp_index"]
+        return float(val)
     except Exception:
         return None
 
@@ -213,7 +220,7 @@ def fetch_space_weather() -> SpaceWeatherSnapshot:
 
     return SpaceWeatherSnapshot(
         timestamp=datetime.now(timezone.utc).isoformat(),
-        kp_index=round(kp, 1),
+        kp_index=round(kp, 3),
         storm_level=classify_storm(kp),
         cme_count_24h=len(cme_alerts) if cme_alerts is not None else None,
         cme_alerts=(cme_alerts or [])[:10],
@@ -307,7 +314,7 @@ class SpaceWeatherBridge:
                 try:
                     snap = self.update()
                     if snap.source_reachable:
-                        print(f"🌌 Kp {snap.kp_index:.1f} ({snap.storm_level}), "
+                        print(f"🌌 Kp {snap.kp_index:.2f} ({snap.storm_level}), "
                               f"{snap.cme_count_24h} CME alerts")
                     else:
                         print("🌌 NOAA unreachable — sky blind this cycle")
@@ -370,7 +377,7 @@ if __name__ == "__main__":
 
     snap = bridge.update()
     if snap.source_reachable:
-        print(f"🌌 Kp index: {snap.kp_index:.1f} ({snap.storm_level})")
+        print(f"🌌 Kp index: {snap.kp_index:.2f} ({snap.storm_level})")
         print(f"   CME alerts (24h): {snap.cme_count_24h}")
         print(f"   Storm perturbation of field: {bridge.is_storm_perturbed()}")
     else:

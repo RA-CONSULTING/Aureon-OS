@@ -132,6 +132,12 @@ _AUTHORITY: Final[dict[str, str]] = {
         "labeled-synthetic benchmark harness — measures the sentinel detector offline, decides nothing live",
     "aureon/analytics/historical_replay_validation.py":
         "no-keys replay harness — drives the real components on recorded open data, decides nothing live",
+    "aureon/core/lambda_reading.py":
+        "finite Lambda(t) measurement parser and formatter, not a decision site",
+    "aureon/evaluation/hnc_calibration.py":
+        "offline train/holdout HNC parameter calibration fitter over recorded trace rotations — places no orders and decides nothing live",
+    "aureon/evaluation/memory_research.py":
+        "isolated synthetic-namespace memory controller benchmark harness — decides nothing in the production Aureon runtime",
 }
 
 # These consumers never read mutable live field state. They accept already
@@ -193,8 +199,6 @@ KNOWN_UNWIRED: Final[dict[str, str]] = {
     "aureon/queen/being_model.py":
         "measured unwired at pin time (role=producer, reads a field, no canonical wire)",
     "aureon/queen/meaning_resolver.py":
-        "measured unwired at pin time (role=consumer, reads a field, no canonical wire)",
-    "aureon/queen/queen_cognitive_action_planner.py":
         "measured unwired at pin time (role=consumer, reads a field, no canonical wire)",
     "aureon/queen/queen_coherence_mandala.py":
         "measured unwired at pin time (role=consumer, reads a field, no canonical wire)",
