@@ -15,6 +15,7 @@ import {
 import type { OrganismSnapshot } from '../types';
 
 export type FrontierNavViewId =
+  | 'observatory'
   | 'radar'
   | 'thermo'
   | 'mesh'
@@ -548,9 +549,9 @@ export function FrontierGoalsEmotionView({
         </div>
       </section>
 
-      {/* Primary KPI Strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 xl:grid-cols-4">
-        <div className="bg-[#0b1823] p-5">
+      {/* Primary Brand Glass KPI Strip */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="aureon-glass-card aureon-glass-card-mint p-5">
           <div className="flex items-center justify-between text-xs text-[#8ea6b5]">
             <span>Emotional Coherence &amp; Dominant State</span>
             <Sparkles className="h-3.5 w-3.5 text-[#e5be67]" />
@@ -563,7 +564,7 @@ export function FrontierGoalsEmotionView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="flex items-center justify-between text-xs text-[#8ea6b5]">
             <span>Cloud Metabolic Sustainability</span>
             <Flame className="h-3.5 w-3.5 text-[#4fd1b5]" />
@@ -577,7 +578,7 @@ export function FrontierGoalsEmotionView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="flex items-center justify-between text-xs text-[#8ea6b5]">
             <span>Live Multi-Venue Substrate Equity</span>
             <Gauge className="h-3.5 w-3.5 text-[#e5be67]" />
@@ -591,7 +592,7 @@ export function FrontierGoalsEmotionView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-gold p-5">
           <div className="flex items-center justify-between text-xs text-[#8ea6b5]">
             <span>Temporal NOW &amp; Benchmark Horizon</span>
             <Target className="h-3.5 w-3.5 text-[#4fd1b5]" />

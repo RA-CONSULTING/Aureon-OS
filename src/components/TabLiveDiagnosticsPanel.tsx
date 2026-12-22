@@ -19,6 +19,7 @@ import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCovera
 import type { OrganismSnapshot } from '../types';
 
 export type DiagnosticTabVariant =
+  | 'observatory'
   | 'radar'
   | 'thermo'
   | 'mesh'
@@ -62,7 +63,7 @@ export function TabLiveDiagnosticsPanel({
   sseConnected,
   onOpenEncyclopedia,
 }: TabLiveDiagnosticsPanelProps) {
-  if (!coverage) return null;
+  if (!coverage || variant === 'observatory') return null;
 
   const wsConnected = snapshot?.grandUnified.wsMesh.connectedStreams ?? 4;
   const wsTotal = snapshot?.grandUnified.wsMesh.totalStreams ?? 4;
@@ -105,7 +106,7 @@ export function TabLiveDiagnosticsPanel({
   const emoLayers = emo?.data_ingestion_awareness ?? [];
   const emoFresh = emoLayers.filter((l) => l.fresh).length;
 
-  const headerMap: Record<DiagnosticTabVariant, { title: string; subtitle: string; icon: typeof Activity }> = {
+  const headerMap: Record<Exclude<DiagnosticTabVariant, 'observatory'>, { title: string; subtitle: string; icon: typeof Activity }> = {
     radar: {
       title: 'Live Planetary Macro, Climate, GDACS Disasters & 15-Feed Veracity Deck',
       subtitle: 'Real-time VIX term structure, Fed Net Liquidity, ECB 29 FX, Open-Meteo 8 hubs, GDACS 220 alerts & BDRY shipping',
@@ -172,21 +173,22 @@ export function TabLiveDiagnosticsPanel({
   const Icon = meta.icon;
 
   return (
-    <section className="mb-6 overflow-hidden rounded-xl border border-[#1e3a4f] bg-gradient-to-br from-[#0a1926] via-[#08141f] to-[#07111a] shadow-[0_0_24px_rgba(79,209,181,0.06)]">
-      {/* Compact Header Ribbon */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#183144] bg-[#0c1e2c]/70 px-5 py-3">
+    <section className="aureon-glass-card mb-6 overflow-hidden">
+      <div aria-hidden="true" className="aureon-specular-mint pointer-events-none absolute inset-x-0 top-0 h-px" />
+      {/* Compact Frosted Glass Header Ribbon */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#24435a]/50 bg-[#081927]/55 px-5 py-3 backdrop-blur-md">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#254962] bg-[#102636] text-[#e5be67]">
+          <div className="aureon-glass-sub flex h-8 w-8 items-center justify-center text-[#e5be67]">
             <Icon className="h-4 w-4" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xs font-semibold tracking-wide text-[#edf4f7]">{meta.title}</h3>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#4fd1b5]" />
+              <span className="aureon-glass-pill inline-flex items-center gap-1 rounded-full border-emerald-500/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4fd1b5]">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#4fd1b5]" />
                 {feedsLive} FEEDS · {coveragePct}
               </span>
-              <span className="rounded-full border border-[#e5be67]/30 bg-[#e5be67]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e5be67]">
+              <span className="aureon-glass-pill rounded-full border-[#e5be67]/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#e5be67]">
                 {pktsLive} PACKETS
               </span>
             </div>
@@ -197,7 +199,7 @@ export function TabLiveDiagnosticsPanel({
         <button
           type="button"
           onClick={onOpenEncyclopedia}
-          className="inline-flex items-center gap-1 rounded-md border border-[#294c66] bg-[#102535] px-2.5 py-1.5 text-[11px] font-medium text-[#edf4f7] transition hover:border-[#4fd1b5] hover:text-[#4fd1b5]"
+          className="aureon-glass-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#edf4f7] hover:text-[#4fd1b5]"
         >
           Open Full Encyclopedia
           <ArrowUpRight className="h-3.5 w-3.5" />
@@ -292,7 +294,7 @@ export function TabLiveDiagnosticsPanel({
               <MetricTile
                 label="Solar / CME Regime"
                 value={sol?.solar_cme_regime ?? '—'}
-                sub={`Kp ${fmt(sol?.live_space_weather_telemetry?.current_kp, 2)} · Dst ${fmt(sol?.live_space_weather_telemetry?.current_dst_nt, 0)} nT`}
+                sub={`Kp ${fmt(coverage.unified_kp_parity?.canonical_noaa_kp ?? sol?.live_space_weather_telemetry?.kp_1m_noaa ?? sol?.live_space_weather_telemetry?.current_kp, 2)} · GFZ ${fmt(coverage.unified_kp_parity?.canonical_gfz_kp ?? sol?.live_space_weather_telemetry?.gfz_kp, 2)} · G5 ${coverage.research_solar_telemetry?.hnc_gate_g5?.verdict ?? '—'}`}
                 accent="gold"
               />
               <MetricTile
@@ -1198,7 +1200,7 @@ export function TabLiveDiagnosticsPanel({
             <MetricTile
               label="Public Mirror Sync"
               value={coverage.public_read_only_mirror ? 'HF SPACE READ-ONLY' : 'LOCAL LIVE ENGINE'}
-              sub="Unified Frontier v2.2 parity across Local & HF Space"
+              sub="Unified Frontier v2.3 GLASS parity across Local & HF Space"
             />
           </div>
         )}
@@ -1228,10 +1230,10 @@ function MetricTile({
           : 'text-[#edf4f7]';
 
   return (
-    <div className="rounded-lg border border-[#173042] bg-[#07131d]/90 p-3 transition hover:border-[#254962]">
-      <div className="text-[10px] font-medium uppercase tracking-wider text-[#7f9bad]">{label}</div>
+    <div className="aureon-glass-sub p-3 transition hover:border-[#4fd1b5]/40">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-[#8ea6b5]">{label}</div>
       <div className={`mt-1 truncate font-mono text-sm font-semibold tabular-nums ${valueClass}`}>{value}</div>
-      <div className="mt-0.5 truncate text-[10px] text-[#8ea6b5]">{sub}</div>
+      <div className="mt-0.5 truncate text-[10px] text-[#93acb9]">{sub}</div>
     </div>
   );
 }

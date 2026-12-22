@@ -1094,6 +1094,15 @@ async function createApp() {
       nexusEarthCodexMesh,
       globalEnergyPredictions,
       fluidWaveForensics,
+      researchSolarTelemetry,
+      outerSolarSystemObservatory,
+      solarSystemHarmonicSynthesis,
+      drAuris7bState,
+      tandemCognitiveNexus,
+      metacognitionState,
+      seroSpaceWeather,
+      solarSystemCollector,
+      realTimeDataRaw,
     ] = await Promise.all([
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_data_packet_encyclopedia.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_data_feed_audit.json')),
@@ -1116,6 +1125,15 @@ async function createApp() {
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_nexus_earth_codex_mesh.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_global_energy_prediction_engine.json')),
       readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_fluid_wave_cycle_forensics.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_research_solar_telemetry.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_outer_solar_system_observatory.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_solar_system_harmonic_synthesis.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_dr_auris_7b_state.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_tandem_cognitive_nexus.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_metacognition_state.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'sero_space_weather.json')),
+      readSafeJson(path.join(ROOT_DIR, 'state', 'solar_system_collector.json')),
+      readSafeJson(path.join(ROOT_DIR, 'real_time_data.json')),
     ]);
 
     if (globalEnergyFlow) delete globalEnergyFlow.price_memory;
@@ -1130,6 +1148,182 @@ async function createApp() {
           emotional_coherence: emotionalArch.emotional_coherence,
           boldness_sizing_multiplier: emotionalArch.boldness_sizing_multiplier,
           data_ingestion_awareness: emotionalArch.data_ingestion_awareness ?? [],
+        }
+      : null;
+
+    const toNum = (v: unknown): number | null =>
+      typeof v === 'number' && Number.isFinite(v) ? v : null;
+    const asRec = (v: unknown): Record<string, unknown> | null =>
+      v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+    const rtdSummary = asRec(realTimeDataRaw?.summary);
+    const rtdKp = asRec(rtdSummary?.kp);
+    const rtdWind = asRec(rtdSummary?.solar_wind);
+    const rtdXray = asRec(rtdSummary?.xray);
+    const seroReading = asRec(seroSpaceWeather?.reading);
+    const collectorReading = asRec(solarSystemCollector?.reading);
+    const resSolarKp = asRec(researchSolarTelemetry?.kp_telemetry);
+    const solarCmeSw = asRec(solarCme?.live_space_weather_telemetry);
+    const aurisThrone = asRec(drAuris7bState?.throne_state);
+    const aurisKpCal = asRec(drAuris7bState?.solar_kp_calibration);
+    const metaKpCal = asRec(metacognitionState?.unified_solar_planetary_calibration);
+    const tandemKpCal = asRec(tandemCognitiveNexus?.unified_kp_calibration);
+
+    const kpSubsystems = [
+      {
+        subsystem: 'real_time_data_feeder',
+        kp: toNum(rtdKp?.canonical_kp) ?? toNum(rtdKp?.estimated_kp),
+        kp_label: typeof rtdKp?.kp === 'string' ? rtdKp.kp : null,
+        gfz_kp: null as number | null,
+        time_tag: typeof rtdKp?.timestamp === 'string' ? rtdKp.timestamp : null,
+        source: typeof realTimeDataRaw?.source === 'string' ? realTimeDataRaw.source : 'real_time_data_feeder',
+      },
+      {
+        subsystem: 'sero_space_weather',
+        kp: toNum(seroReading?.estimated_kp) ?? toNum(seroReading?.kp_index),
+        kp_label: typeof seroReading?.kp_label === 'string' ? seroReading.kp_label : null,
+        gfz_kp: toNum(seroReading?.gfz_kp),
+        time_tag: typeof seroReading?.time_tag === 'string' ? seroReading.time_tag : null,
+        source: typeof seroReading?.source === 'string' ? seroReading.source : 'noaa_swpc_1m',
+      },
+      {
+        subsystem: 'solar_system_collector',
+        kp: toNum(collectorReading?.estimated_kp) ?? toNum(collectorReading?.kp_index),
+        kp_label: typeof collectorReading?.kp_label === 'string' ? collectorReading.kp_label : null,
+        gfz_kp: toNum(collectorReading?.gfz_kp),
+        time_tag: typeof collectorReading?.noaa_time_tag === 'string' ? collectorReading.noaa_time_tag : null,
+        source: typeof collectorReading?.source === 'string' ? collectorReading.source : 'noaa_swpc_plus_j2000_heliosphere',
+      },
+      {
+        subsystem: 'research_solar_bridge',
+        kp: toNum(resSolarKp?.noaa_kp),
+        kp_label: typeof resSolarKp?.noaa_kp_label === 'string' ? resSolarKp.noaa_kp_label : null,
+        gfz_kp: toNum(resSolarKp?.gfz_kp),
+        time_tag: typeof resSolarKp?.noaa_time_tag === 'string' ? resSolarKp.noaa_time_tag : null,
+        source: 'noaa_swpc_1m_plus_gfz',
+      },
+      {
+        subsystem: 'solar_cme_calibration',
+        kp: toNum(solarCmeSw?.kp_1m_noaa) ?? toNum(solarCmeSw?.current_kp),
+        kp_label: null as string | null,
+        gfz_kp: toNum(solarCmeSw?.gfz_kp),
+        time_tag: typeof solarCmeSw?.kp_source_timestamp === 'string' ? solarCmeSw.kp_source_timestamp : null,
+        source: 'solar_cme_harmonic_calibration',
+      },
+      {
+        subsystem: 'dr_auris_throne_7b',
+        kp: toNum(aurisThrone?.kp_index) ?? toNum(aurisKpCal?.throne_kp),
+        kp_label: null as string | null,
+        gfz_kp: toNum(aurisThrone?.gfz_kp_index) ?? toNum(aurisKpCal?.gfz_kp),
+        time_tag: typeof aurisKpCal?.noaa_time_tag === 'string' ? aurisKpCal.noaa_time_tag : null,
+        source: 'dr_auris_7b_bridge',
+      },
+      {
+        subsystem: 'queen_metacognition',
+        kp: toNum(metaKpCal?.estimated_kp) ?? toNum(metaKpCal?.kp_index),
+        kp_label: typeof metaKpCal?.kp_label === 'string' ? metaKpCal.kp_label : null,
+        gfz_kp: toNum(metaKpCal?.gfz_kp),
+        time_tag: typeof metaKpCal?.noaa_time_tag === 'string' ? metaKpCal.noaa_time_tag : null,
+        source: typeof metaKpCal?.source === 'string' ? metaKpCal.source : 'unified_solar_planetary_calibration',
+      },
+      {
+        subsystem: 'tandem_cognitive_nexus',
+        kp: toNum(tandemKpCal?.estimated_kp) ?? toNum(tandemKpCal?.kp_index),
+        kp_label: typeof tandemKpCal?.kp_label === 'string' ? tandemKpCal.kp_label : null,
+        gfz_kp: toNum(tandemKpCal?.gfz_kp),
+        time_tag: typeof tandemKpCal?.noaa_time_tag === 'string' ? tandemKpCal.noaa_time_tag : null,
+        source: typeof tandemKpCal?.source === 'string' ? tandemKpCal.source : 'tandem_cognitive_nexus',
+      },
+    ];
+
+    const liveKps = kpSubsystems.map((s) => s.kp).filter((v): v is number => v !== null);
+    const maxSpread = liveKps.length >= 2 ? Number((Math.max(...liveKps) - Math.min(...liveKps)).toFixed(3)) : null;
+    const canonicalNoaaKp =
+      toNum(resSolarKp?.noaa_kp) ??
+      toNum(seroReading?.estimated_kp) ??
+      toNum(rtdKp?.canonical_kp) ??
+      toNum(tandemKpCal?.noaa_kp);
+    const canonicalGfzKp =
+      toNum(resSolarKp?.gfz_kp) ??
+      toNum(seroReading?.gfz_kp) ??
+      toNum(tandemKpCal?.gfz_kp);
+    const canonicalConsensusKp =
+      toNum(resSolarKp?.consensus_kp) ??
+      toNum(seroReading?.consensus_kp) ??
+      toNum(tandemKpCal?.consensus_kp) ??
+      canonicalNoaaKp;
+    const canonicalDivergence =
+      canonicalNoaaKp != null && canonicalGfzKp != null
+        ? Number(Math.abs(canonicalNoaaKp - canonicalGfzKp).toFixed(3))
+        : toNum(resSolarKp?.kp_divergence);
+
+    const unifiedKpParity = {
+      available: liveKps.length > 0,
+      canonical_noaa_kp: canonicalNoaaKp,
+      canonical_noaa_label:
+        (typeof resSolarKp?.noaa_kp_label === 'string' ? resSolarKp.noaa_kp_label : null) ??
+        (typeof seroReading?.kp_label === 'string' ? seroReading.kp_label : null) ??
+        (typeof rtdKp?.kp === 'string' ? rtdKp.kp : null),
+      canonical_noaa_time_tag:
+        (typeof resSolarKp?.noaa_time_tag === 'string' ? resSolarKp.noaa_time_tag : null) ??
+        (typeof seroReading?.time_tag === 'string' ? seroReading.time_tag : null) ??
+        (typeof rtdKp?.timestamp === 'string' ? rtdKp.timestamp : null),
+      canonical_gfz_kp: canonicalGfzKp,
+      canonical_gfz_time_tag:
+        (typeof resSolarKp?.gfz_time_tag === 'string' ? resSolarKp.gfz_time_tag : null) ??
+        (typeof seroReading?.gfz_time_tag === 'string' ? seroReading.gfz_time_tag : null),
+      canonical_gfz_status:
+        (typeof resSolarKp?.gfz_status === 'string' ? resSolarKp.gfz_status : null) ??
+        (typeof tandemKpCal?.gfz_status === 'string' ? tandemKpCal.gfz_status : null),
+      consensus_kp: canonicalConsensusKp,
+      kp_divergence: canonicalDivergence,
+      max_subsystem_spread: maxSpread,
+      subsystems_reporting: liveKps.length,
+      subsystems_total: kpSubsystems.length,
+      parity_status: maxSpread != null && maxSpread <= 0.34 ? 'UNIFIED_CALIBRATED' : 'SYNCING_CADENCE',
+      solar_wind_speed_km_s: toNum(rtdWind?.speed) ?? toNum(tandemKpCal?.solar_wind_speed_km_s),
+      solar_wind_density_p_cm3: toNum(rtdWind?.density) ?? toNum(tandemKpCal?.solar_wind_density_p_cm3),
+      xray_flux_w_m2: toNum(rtdXray?.flux),
+      phi_clock_phase: toNum(collectorReading?.phi_clock_phase),
+      lunar_illumination: toNum(collectorReading?.lunar_illumination),
+      planetary_harmonic_index: toNum(collectorReading?.planetary_harmonic_index),
+      subsystems: kpSubsystems,
+    };
+
+    const metacognitionCalibration = metacognitionState
+      ? {
+          generated_at: metacognitionState.generated_at ?? null,
+          updated_at: metacognitionState.updated_at ?? null,
+          unified_solar_planetary_calibration: metacognitionState.unified_solar_planetary_calibration ?? null,
+          queen_metacognition_5w: metacognitionState.queen_metacognition_5w ?? null,
+          seer: asRec(metacognitionState.seer)
+            ? {
+                grade: asRec(metacognitionState.seer)?.grade ?? null,
+                unified_score: asRec(metacognitionState.seer)?.unified_score ?? null,
+                action: asRec(metacognitionState.seer)?.action ?? null,
+                tactical_mode: asRec(metacognitionState.seer)?.tactical_mode ?? null,
+                dominant_rune: asRec(metacognitionState.seer)?.dominant_rune ?? null,
+                maeshowe_gamma: asRec(metacognitionState.seer)?.maeshowe_gamma ?? null,
+              }
+            : null,
+          lyra: asRec(metacognitionState.lyra)
+            ? {
+                grade: asRec(metacognitionState.lyra)?.grade ?? null,
+                unified_score: asRec(metacognitionState.lyra)?.unified_score ?? null,
+                action: asRec(metacognitionState.lyra)?.action ?? null,
+                emotional_frequency_hz: asRec(metacognitionState.lyra)?.emotional_frequency_hz ?? null,
+                emotional_zone: asRec(metacognitionState.lyra)?.emotional_zone ?? null,
+                cymatics_pattern: asRec(metacognitionState.lyra)?.cymatics_pattern ?? null,
+              }
+            : null,
+          quadrumvirate: asRec(metacognitionState.quadrumvirate)
+            ? {
+                passed: asRec(metacognitionState.quadrumvirate)?.passed ?? null,
+                consensus_action: asRec(metacognitionState.quadrumvirate)?.consensus_action ?? null,
+                alignment_score: asRec(metacognitionState.quadrumvirate)?.alignment_score ?? null,
+                active_controller: asRec(metacognitionState.quadrumvirate)?.active_controller ?? null,
+              }
+            : null,
         }
       : null;
 
@@ -1158,7 +1352,61 @@ async function createApp() {
       nexus_earth_codex_mesh: nexusEarthCodexMesh,
       global_energy_prediction_engine: globalEnergyPredictions,
       fluid_wave_cycle_forensics: fluidWaveForensics,
+      research_solar_telemetry: researchSolarTelemetry,
+      outer_solar_system_observatory: outerSolarSystemObservatory,
+      solar_system_harmonic_synthesis: solarSystemHarmonicSynthesis,
+      dr_auris_7b_state: drAuris7bState,
+      tandem_cognitive_nexus: tandemCognitiveNexus,
+      metacognition_calibration: metacognitionCalibration,
+      unified_kp_parity: unifiedKpParity,
     });
+  });
+
+  app.get('/api/frontier/solar-auris-observatory', async (_req: Request, res: Response) => {
+    const readSafeJson = async (filePath: string): Promise<Record<string, unknown> | null> => {
+      try {
+        if (!fsSync.existsSync(filePath)) return null;
+        const raw = await fs.readFile(filePath, 'utf-8');
+        const parsed = JSON.parse(raw) as unknown;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+    try {
+      const [
+        researchSolarTelemetry,
+        outerSolarSystemObservatory,
+        solarSystemHarmonicSynthesis,
+        drAuris7bState,
+        tandemCognitiveNexus,
+        seroSpaceWeather,
+        solarSystemCollector,
+      ] = await Promise.all([
+        readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_research_solar_telemetry.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_outer_solar_system_observatory.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_solar_system_harmonic_synthesis.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_dr_auris_7b_state.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'aureon_tandem_cognitive_nexus.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'sero_space_weather.json')),
+        readSafeJson(path.join(ROOT_DIR, 'state', 'solar_system_collector.json')),
+      ]);
+      res.json({
+        ok: true,
+        timestamp_utc: new Date().toISOString(),
+        research_solar_telemetry: researchSolarTelemetry,
+        outer_solar_system_observatory: outerSolarSystemObservatory,
+        solar_system_harmonic_synthesis: solarSystemHarmonicSynthesis,
+        dr_auris_7b_state: drAuris7bState,
+        tandem_cognitive_nexus: tandemCognitiveNexus,
+        sero_space_weather: seroSpaceWeather,
+        solar_system_collector: solarSystemCollector,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'failed_to_read_solar_auris_observatory' });
+    }
   });
 
   app.get('/api/frontier/fluid-wave-forensics', async (_req: Request, res: Response) => {

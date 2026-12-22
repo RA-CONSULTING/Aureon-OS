@@ -242,16 +242,16 @@ export function UnifiedGlobalEnergyFlowPanel() {
         </span>
       </div>
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 xl:grid-cols-5">
-        <div className="bg-[#0b1823] p-4">
+      {/* Brand Glass KPI strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="aureon-glass-sub p-4">
           <div className="text-xs text-[#8ea6b5]">Observed energy (24h)</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#edf4f7]">
             {formatUsdCompact(flow.total_energy_usd)}
           </div>
           <Sparkline values={energySeries} color="#e5be67" />
         </div>
-        <div className="bg-[#0b1823] p-4">
+        <div className="aureon-glass-sub p-4">
           <div className="text-xs text-[#8ea6b5]">Net directional flow</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums" style={{ color: net >= 0 ? '#4fd1b5' : '#f87171' }}>
             {net >= 0 ? '+' : ''}
@@ -261,7 +261,7 @@ export function UnifiedGlobalEnergyFlowPanel() {
             Breadth up {pct(flow.breadth_up_ratio)} · spiky {pct(flow.spiky_ratio)}
           </div>
         </div>
-        <div className="bg-[#0b1823] p-4">
+        <div className="aureon-glass-sub p-4">
           <div className="text-xs text-[#8ea6b5]">Global pressure</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums" style={{ color: pressureColor(gp) }}>
             {gp >= 0 ? '+' : ''}
@@ -269,7 +269,7 @@ export function UnifiedGlobalEnergyFlowPanel() {
           </div>
           <Sparkline values={pressureSeries} color={pressureColor(gp)} />
         </div>
-        <div className="bg-[#0b1823] p-4">
+        <div className="aureon-glass-sub p-4">
           <div className="text-xs text-[#8ea6b5]">Fluid regime</div>
           <div className="mt-1 font-mono text-xl font-semibold text-[#e5be67]">{flow.flow_regime ?? '—'}</div>
           <div className="mt-1 font-mono text-[11px] text-[#8ea6b5]">
@@ -280,7 +280,7 @@ export function UnifiedGlobalEnergyFlowPanel() {
             Kinetic {signedPct(flow.kinetic?.volume_weighted_move_pct, 3)} over {Math.round(Number(flow.kinetic?.interval_sec ?? 0))}s
           </div>
         </div>
-        <div className="bg-[#0b1823] p-4">
+        <div className="aureon-glass-sub p-4">
           <div className="text-xs text-[#8ea6b5]">Stablecoin reservoir</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#edf4f7]">
             {formatUsdCompact(flow.stablecoin_reservoir?.energy_usd)}

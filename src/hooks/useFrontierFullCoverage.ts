@@ -228,6 +228,12 @@ export interface FrontierFullCoveragePayload {
       feeds_live?: number;
       feeds_total?: number;
       current_kp?: number | null;
+      kp_1m_noaa?: number | null;
+      kp_3h_noaa?: number | null;
+      gfz_kp?: number | null;
+      consensus_kp?: number | null;
+      kp_divergence?: number | null;
+      kp_source_timestamp?: string | null;
       current_dst_nt?: number | null;
       solar_wind_speed_km_s?: number | null;
       imf_bz_nt?: number | null;
@@ -1061,6 +1067,543 @@ export interface FrontierFullCoveragePayload {
       position_in_cycle_range: number;
       qgita_phi_ftcp_score: number;
       spoof_trap_detected: boolean;
+    }>;
+  } | null;
+  research_solar_telemetry?: {
+    generated_at?: string;
+    updated_at?: number;
+    truth_status?: string;
+    generated_values?: boolean;
+    feeds_live?: number;
+    feeds_total?: number;
+    orders_placed?: number;
+    kp_telemetry?: {
+      available?: boolean;
+      noaa_kp?: number | null;
+      noaa_kp_int?: number | null;
+      noaa_kp_label?: string | null;
+      noaa_time_tag?: string | null;
+      gfz_kp?: number | null;
+      gfz_status?: string | null;
+      gfz_time_tag?: string | null;
+      consensus_kp?: number | null;
+      kp_divergence?: number | null;
+    };
+    goes_xrs_telemetry?: {
+      available?: boolean;
+      satellite?: number;
+      flare_class?: string | null;
+      xrsb_flux_w_m2?: number | null;
+      m1_plus_flare_active?: boolean;
+      electron_contaminated?: boolean;
+      c_class_1d_prob_pct?: number | null;
+      m_class_1d_prob_pct?: number | null;
+      x_class_1d_prob_pct?: number | null;
+      proton_10mev_1d_prob_pct?: number | null;
+      time_tag?: string | null;
+    };
+    rstn_radio_telemetry?: {
+      available?: boolean;
+      station?: string | null;
+      time_tag?: string | null;
+      c_band_4995_sfu?: number | null;
+      cx_interp_8450_sfu?: number | null;
+      x_band_8800_sfu?: number | null;
+      cx_spectral_index?: number | null;
+      radio_burst_active?: boolean;
+      burst_quality_flagged?: boolean;
+      bands_sfu?: Record<string, number>;
+    };
+    gnss_roti_telemetry?: {
+      available?: boolean;
+      station_id?: string | null;
+      hour_utc?: string | null;
+      rinex_cadence?: string | null;
+      roti_tecu_min?: number | null;
+      max_roti_tecu_min?: number | null;
+      tracked_gps_arcs?: number | null;
+      scintillation_active?: boolean;
+      gnss_cycle_slip_screened?: boolean;
+    };
+    glotec_hubs_telemetry?: {
+      available?: boolean;
+      time_tag?: string | null;
+      hubs_sampled?: number;
+      mean_hub_tec_tecu?: number | null;
+      max_hub_tec_tecu?: number | null;
+      max_abs_anomaly_tecu?: number | null;
+      max_hub_delay_skew_ns?: number | null;
+      hubs?: Record<
+        string,
+        {
+          tec_tecu?: number | null;
+          anomaly_tecu?: number | null;
+          hmF2_km?: number | null;
+          NmF2_m3?: number | null;
+          gps_l1_group_delay_ns?: number | null;
+          gps_l1_range_delay_m?: number | null;
+        }
+      >;
+    };
+    cme_donki_telemetry?: {
+      available?: boolean;
+      donki_cme_7d_count?: number;
+      earth_directed_cme_count?: number;
+      imminent_earth_cme_6h?: boolean;
+      max_cme_speed_km_s?: number | null;
+      nearest_arrival_eta_hours?: number | null;
+      enlil_peak_wind_km_s?: number | null;
+      enlil_peak_density_p_cm3?: number | null;
+    };
+    hnc_gate_g5?: {
+      verdict?: string;
+      reason?: string;
+      metrics?: {
+        kp_index?: number | null;
+        roti_tecu_min?: number | null;
+        dT_sun_K?: number | null;
+        psi_sun_deg?: number | null;
+        rinex_cadence?: string | null;
+      };
+    };
+    trading_execution_guard?: {
+      hnc_g5_verdict?: string;
+      storm_veto_recommended?: boolean;
+      ionospheric_scintillation_active?: boolean;
+      solar_radio_burst_active?: boolean;
+      ionospheric_slippage_buffer_bps?: number;
+      recommended_volatility_buffer_mult?: number;
+      bucket_probability_deltas?: Record<string, number>;
+    };
+  } | null;
+  outer_solar_system_observatory?: {
+    generated_at?: string;
+    truth_status?: string;
+    feeds_live?: number;
+    feeds_total?: number;
+    bodies_tracked?: number;
+    bodies_total?: number;
+    heliospheric_organism_coherence?: number | null;
+    barycenter_dynamics?: {
+      available?: boolean;
+      sun_outside_barycenter?: boolean;
+      sun_ssb_offset_solar_radii?: number | null;
+      sun_ssb_offset_km?: number | null;
+      sun_ssb_offset_au?: number | null;
+      sun_ssb_speed_m_s?: number | null;
+      outer_planets_angular_momentum_share_pct?: number | null;
+      outer_giants_solar_tidal_index_1e18_s2?: number | null;
+      angular_momentum_share_pct_by_planet?: Record<string, number>;
+    };
+    bodies?: Record<
+      string,
+      {
+        naif_id?: string;
+        zone?: string;
+        r_helio_au?: number;
+        r_ssb_au?: number;
+        v_helio_km_s?: number;
+        helio_ecliptic_lon_deg?: number;
+        helio_ecliptic_lat_deg?: number;
+        delta_earth_au?: number | null;
+        one_way_light_min?: number | null;
+        round_trip_light_hours?: number | null;
+        solar_elongation_deg?: number | null;
+        radial_doppler_km_s?: number | null;
+        scaled_solar_wind_pressure_npa?: number | null;
+        solar_wind_lag_from_1au_days?: number | null;
+        osculating_period_days?: number | null;
+        osculating_eccentricity?: number | null;
+      }
+    >;
+    synodic_harmonics?: {
+      full_planetary_kuramoto_R?: number | null;
+      outer_giants_kuramoto_R?: number | null;
+      outer_pair_separations_deg?: Record<string, number>;
+      active_outer_aspects?: Array<{
+        pair: string;
+        aspect: string;
+        separation_deg: number;
+        orb_deg: number;
+      }>;
+    };
+    jupiter_radio_window?: {
+      available?: boolean;
+      delta_earth_au?: number | null;
+      one_way_light_min?: number | null;
+      solar_elongation_deg?: number | null;
+      opposition_radio_favorability?: number | null;
+      solar_wind_lag_days?: number | null;
+    };
+    dsn_telemetry?: {
+      available?: boolean;
+      active_links_count?: number;
+      outer_spacecraft_links_count?: number;
+      active_links?: Array<{
+        complex: string;
+        dish: string;
+        spacecraft: string;
+        is_outer_or_deep_space?: boolean;
+        rtlt_s?: number | null;
+        downlinks?: Array<{
+          band?: string;
+          data_rate_bps?: number;
+          power_dbm?: number;
+          signal_type?: string;
+        }>;
+      }>;
+    };
+    small_bodies?: {
+      available?: boolean;
+      close_approaches_60d_count?: number;
+      recent_fireballs_count?: number;
+      max_fireball_impact_kt?: number | null;
+      closest_approach?: {
+        designation?: string;
+        close_approach_utc?: string;
+        dist_lunar?: number;
+        v_rel_km_s?: number;
+      } | null;
+    };
+  } | null;
+  solar_system_harmonic_synthesis?: {
+    generated_at?: string;
+    truth_status?: string;
+    feeds_live?: number;
+    feeds_total?: number;
+    planetary_harmonic_organism_coherence?: number | null;
+    pefc_layer1_phi_substrate?: {
+      phi_squared_bridge?: {
+        nist_h21cm_hz?: number;
+        bridge_hz?: number;
+        f_seed_hz?: number;
+        n_bridge_integer?: number;
+        error_hz?: number;
+        error_ppb?: number;
+        wow_signal_mhz?: number;
+        wow_doppler_offset_khz?: number;
+        wow_3i_atlas_sep_deg?: number;
+        bodies_in_sagittarius_corridor_30deg?: Array<{ body: string; sep_from_wow_deg: number }>;
+        body_doppler_h21_map?: Record<
+          string,
+          {
+            doppler_h21_hz?: number;
+            doppler_shift_khz?: number;
+            radial_doppler_km_s?: number;
+            sep_from_wow_deg?: number;
+          }
+        >;
+      };
+      planetary_cosmic_octave?: {
+        planets_mapped?: number;
+        mean_orbital_resonance_precision?: number;
+        venus_earth_pentagram_alignment?: number;
+        orbital_resonances?: Array<{
+          pair: string;
+          resonance: string;
+          observed_period_ratio: number;
+          target_ratio: number;
+          error_pct: number;
+          precision_score: number;
+        }>;
+        cosmic_octave_bodies?: Record<
+          string,
+          {
+            cousto_octave_hz?: number;
+            period_days?: number;
+            octave_shift_k?: number;
+            nearest_phi_power?: string;
+            ratio_to_432_hz?: number;
+            ratio_to_528_422_hz?: number;
+          }
+        >;
+      };
+    };
+    pefc_layer2_coherence_dynamics?: {
+      psi_t?: number;
+      psi_prev?: number;
+      purity_P_t?: number;
+      resonance_r_t?: number;
+      structuring_index_kappa_t?: number;
+      constraint_lambda_t?: number;
+      planetary_harmonic_organism_coherence?: number;
+      steps?: number;
+    };
+    pefc_layer3_astronomical_forcing?: {
+      available?: boolean;
+      catalog_objects_scored?: number;
+      sentry_objects_scanned?: number;
+      phi_power_2pct_cluster_count?: number;
+      dark_comets_on_sentry_count?: number;
+      dark_comets_on_sentry_watch?: Array<{
+        designation: string;
+        eccentricity?: number;
+        impact_probability?: number;
+        impact_range?: string;
+        palermo_cum?: number;
+      }>;
+    };
+    pefc_layer4_organism_output?: {
+      published?: boolean;
+      topics_published?: string[];
+      lambda_subfield?: {
+        coherence_gamma?: number;
+        consciousness_level?: string;
+        consciousness_psi?: number;
+        lambda_t?: number;
+        symbolic_life_score?: number;
+      };
+    };
+    research_corpus_provenance?: Array<{
+      title: string;
+      doi?: string;
+      repo_path?: string;
+      role?: string;
+    }>;
+  } | null;
+  dr_auris_7b_state?: {
+    generated_at?: string;
+    available?: boolean;
+    truth_status?: string;
+    auris_7b_coherence?: number | null;
+    inference_status?: string;
+    borrowed_model_fallback?: boolean;
+    action_gate_passed?: boolean;
+    panel_grounded_inputs?: number;
+    cited_source_ids?: string[];
+    orders_placed?: number;
+    aureon_7b_checkpoint?: {
+      model_name?: string;
+      repo_id?: string;
+      revision?: string;
+      parameters?: number;
+      vocab_size?: number;
+      vocab_verified?: boolean;
+      merges_count?: number;
+      weight_size_gb?: number;
+      weight_sha256?: string;
+      tokenizer_sha256?: string;
+      hf_config_cached?: boolean;
+    };
+    throne_state?: {
+      data_available?: boolean;
+      data_status?: string;
+      advisory?: string;
+      gate_open?: boolean;
+      kp_index?: number | null;
+      gfz_kp_index?: number | null;
+      consensus_kp_index?: number | null;
+      kp_divergence?: number | null;
+      schumann_hz?: number | null;
+      earth_blessing?: number | null;
+      coherence_gamma?: number | null;
+      consciousness_psi?: number | null;
+      consciousness_level?: string | null;
+      receipt_id?: string | null;
+      sources_live?: string[];
+      sources_unavailable?: string[];
+      alignment_details?: Record<string, number>;
+    };
+    solar_kp_calibration?: {
+      noaa_kp?: number | null;
+      gfz_kp?: number | null;
+      consensus_kp?: number | null;
+      kp_divergence?: number | null;
+      throne_kp?: number | null;
+      parity_delta?: number | null;
+      noaa_time_tag?: string | null;
+    };
+    colony?: {
+      magnification?: number;
+      baton_holder?: string;
+      checkpoint?: string;
+      assignments?: Array<{
+        auris_node: string;
+        module: string;
+        topic: string;
+        generation: number;
+      }>;
+    };
+    organism_gears?: {
+      all_engaged?: boolean;
+      all_turned?: boolean;
+      authority?: string;
+      phase?: string;
+      gears?: Array<{
+        name: string;
+        turned?: boolean;
+        engaged?: boolean;
+        available?: boolean;
+        coherence?: number;
+        coherence_verdict?: string;
+        consensus?: string;
+        agreeing?: number;
+        total?: number;
+        blocker?: string | null;
+      }>;
+    };
+    voice_filter?: {
+      accepted?: boolean;
+      auris?: {
+        agreeing?: number;
+        confidence?: number;
+        consensus?: string;
+        lighthouse_cleared?: boolean;
+        votes?: Array<{
+          node: string;
+          verdict: string;
+          confidence: number;
+          reasoning: string;
+        }>;
+      };
+    };
+    tokenizer_stream?: {
+      vocab_size?: number;
+      token_count?: number;
+      unique_tokens?: number;
+      empirical_entropy_nats?: number;
+      uniform_entropy_nats?: number;
+      entropy_ratio_to_uniform?: number;
+      top_token_share?: number;
+      token_ids_sha256?: string;
+    };
+    endpoint_probe?: {
+      base_url?: string;
+      model?: string;
+      reachable?: boolean;
+      route_valid?: boolean;
+      host_ram_gb?: number;
+      weight_size_gb?: number;
+      probe_error?: string | null;
+    };
+  } | null;
+  tandem_cognitive_nexus?: {
+    generated_at?: string;
+    available?: boolean;
+    truth_status?: string;
+    active_organs_count?: number;
+    total_organs_evaluated?: number;
+    active_tiers_count?: number;
+    kuramoto_r?: number | null;
+    tandem_coherence?: number | null;
+    mean_organ_coherence?: number | null;
+    phase_dispersion_rad?: number | null;
+    tier_coherences?: Record<string, number>;
+    organ_coherences?: Record<string, number>;
+    tiers?: Record<string, Record<string, Record<string, unknown>>>;
+    field_producers?: {
+      intended_count?: number;
+      live_count?: number;
+      live_sources?: string[];
+      dark_sources?: string[];
+    };
+    blended_field?: {
+      available?: boolean;
+      coherence_gamma?: number;
+      contributors?: number;
+      divergence?: number;
+      symbolic_life_score?: number;
+    };
+    nexus_lambda?: {
+      coherence_gamma?: number;
+      consciousness_level?: string;
+      consciousness_psi?: number;
+      lambda_t?: number;
+      symbolic_life_score?: number;
+    };
+    unified_kp_calibration?: {
+      available?: boolean;
+      noaa_kp?: number | null;
+      gfz_kp?: number | null;
+      consensus_kp?: number | null;
+      kp_divergence?: number | null;
+      kp_label?: string | null;
+      noaa_time_tag?: string | null;
+      solar_wind_speed_km_s?: number | null;
+      solar_wind_density_p_cm3?: number | null;
+      source?: string | null;
+    };
+  } | null;
+  metacognition_calibration?: {
+    generated_at?: string | null;
+    updated_at?: number | null;
+    unified_solar_planetary_calibration?: {
+      available?: boolean;
+      kp_index?: number | null;
+      estimated_kp?: number | null;
+      noaa_kp?: number | null;
+      gfz_kp?: number | null;
+      consensus_kp?: number | null;
+      kp_divergence?: number | null;
+      kp_label?: string | null;
+      noaa_time_tag?: string | null;
+      solar_wind_speed_km_s?: number | null;
+      solar_wind_density_p_cm3?: number | null;
+      calibration_score?: number | null;
+      source?: string | null;
+    } | null;
+    queen_metacognition_5w?: {
+      cycle?: number;
+      what_action?: string;
+      coherence_gamma?: number;
+      consciousness_psi?: number;
+      why_dominant_nodes?: string[];
+      weakest_nodes?: string[];
+      what_worked_strong_signals?: string[];
+      what_failed_weak_signals?: string[];
+      what_next_guidance?: string[];
+      reasoning_summary?: string;
+    } | null;
+    seer?: {
+      grade?: string | null;
+      unified_score?: number | null;
+      action?: string | null;
+      tactical_mode?: string | null;
+      dominant_rune?: string | null;
+      maeshowe_gamma?: number | null;
+    } | null;
+    lyra?: {
+      grade?: string | null;
+      unified_score?: number | null;
+      action?: string | null;
+      emotional_frequency_hz?: number | null;
+      emotional_zone?: string | null;
+      cymatics_pattern?: string | null;
+    } | null;
+    quadrumvirate?: {
+      passed?: boolean | null;
+      consensus_action?: string | null;
+      alignment_score?: number | null;
+      active_controller?: string | null;
+    } | null;
+  } | null;
+  unified_kp_parity?: {
+    available?: boolean;
+    canonical_noaa_kp?: number | null;
+    canonical_noaa_label?: string | null;
+    canonical_noaa_time_tag?: string | null;
+    canonical_gfz_kp?: number | null;
+    canonical_gfz_time_tag?: string | null;
+    canonical_gfz_status?: string | null;
+    consensus_kp?: number | null;
+    kp_divergence?: number | null;
+    max_subsystem_spread?: number | null;
+    subsystems_reporting?: number;
+    subsystems_total?: number;
+    parity_status?: string;
+    solar_wind_speed_km_s?: number | null;
+    solar_wind_density_p_cm3?: number | null;
+    xray_flux_w_m2?: number | null;
+    phi_clock_phase?: number | null;
+    lunar_illumination?: number | null;
+    planetary_harmonic_index?: number | null;
+    subsystems?: Array<{
+      subsystem: string;
+      kp: number | null;
+      kp_label: string | null;
+      gfz_kp: number | null;
+      time_tag: string | null;
+      source: string;
     }>;
   } | null;
 }

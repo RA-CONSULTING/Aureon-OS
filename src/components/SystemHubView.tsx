@@ -63,8 +63,9 @@ export function SystemHubView({
 
   return (
     <div className="space-y-6">
-      {/* Top 12-Layer Operational Integrity Banner */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
+      {/* Top 12-Layer Operational Integrity Brand Glass Banner */}
+      <section className="aureon-glass-hero p-5">
+        <div aria-hidden="true" className="aureon-specular-mint pointer-events-none absolute inset-x-0 top-0 h-px" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-5 w-5 text-[#4fd1b5]" />

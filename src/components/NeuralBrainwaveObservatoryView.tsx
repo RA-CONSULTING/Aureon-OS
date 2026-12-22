@@ -378,9 +378,9 @@ export function NeuralBrainwaveObservatoryView({
 
   return (
     <div className="space-y-6">
-      {/* Top 5-KPI Cognitive, Brainwave, Deep Cortical & Mycelium Telemetry Strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 lg:grid-cols-5">
-        <div className="bg-[#0b1823] p-5">
+      {/* Top 5-KPI Brand Glass Cognitive, Brainwave, Deep Cortical & Mycelium Telemetry Strip */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="aureon-glass-card aureon-glass-card-mint p-5">
           <div className="text-xs text-[#8ea6b5]">Ingestion-to-Cognition Spine</div>
           <div
             className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
@@ -394,7 +394,7 @@ export function NeuralBrainwaveObservatoryView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-gold p-5">
           <div className="text-xs text-[#8ea6b5]">Dominant Organism Brainwave</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#e5be67]">
             {brainwaves.dominantBand} · {brainwaves.dominantFrequencyHz.toFixed(2)} Hz
@@ -404,7 +404,7 @@ export function NeuralBrainwaveObservatoryView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Queen Consciousness Index</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#4fd1b5]">
             {consciousness.awakeningIndexPct.toFixed(1)}% · {consciousness.level}
@@ -414,7 +414,7 @@ export function NeuralBrainwaveObservatoryView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">6-Layer Deep Cortical Stack</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             {deepIntelligence.activeNeurons}/{deepIntelligence.totalNeurons} Neurons
@@ -424,7 +424,7 @@ export function NeuralBrainwaveObservatoryView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Mycelium Hebbian Network</div>
           <div
             className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${

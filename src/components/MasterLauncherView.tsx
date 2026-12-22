@@ -92,8 +92,9 @@ export function MasterLauncherView({
 
   return (
     <div className="space-y-6">
-      {/* Master Launcher Control Header */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">
+      {/* Master Launcher Brand Glass Control Header */}
+      <section className="aureon-glass-hero p-6">
+        <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-[#edf4f7]">

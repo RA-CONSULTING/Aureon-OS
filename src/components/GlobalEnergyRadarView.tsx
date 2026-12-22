@@ -171,9 +171,9 @@ export function GlobalEnergyRadarView({
       {/* Unified Global Energy Flow — category-level, all venues, real volume only */}
       <UnifiedGlobalEnergyFlowPanel />
 
-      {/* Top 4-Column Quantitative Planetary Energy Strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 xl:grid-cols-4">
-        <div className="bg-[#0b1823] p-5">
+      {/* Top 4-Column Brand Glass Quantitative Planetary Energy Strip */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Sampled Venue Print Flow</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             {formatUsdCompact(radar.totalTrackedFlowUsd)}
@@ -188,7 +188,7 @@ export function GlobalEnergyRadarView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-mint p-5">
           <div className="text-xs text-[#8ea6b5]">Sampled Venue Trade Prints</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#4fd1b5]">
             {radar.totalVerifiedTradeIds}
@@ -201,7 +201,7 @@ export function GlobalEnergyRadarView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-gold p-5">
           <div className="text-xs text-[#8ea6b5]">Geopolitical Tension &amp; Correlation</div>
           <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
             <span className="text-2xl font-semibold text-[#e5be67]">{radar.geopoliticalTensionIndex}</span>
@@ -216,7 +216,7 @@ export function GlobalEnergyRadarView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Planetary Energy &amp; Geophysics</div>
           <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
             <span className="text-2xl font-semibold text-[#edf4f7]">{radar.planetaryEnergyIndex}</span>

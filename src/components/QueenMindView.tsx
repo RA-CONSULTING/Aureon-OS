@@ -1,22 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, RefreshCw, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Orbit, RefreshCw, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import type { OrganismSnapshot, ThoughtEntry } from '../types';
+import type { FrontierFullCoveragePayload } from '../hooks/useFrontierFullCoverage';
 import { CognitiveCouncilPanel } from './CognitiveCouncilPanel';
 
 interface QueenMindViewProps {
   snapshot: OrganismSnapshot;
+  coverage?: FrontierFullCoveragePayload | null;
   onToggleMultiverse: (enabled: boolean) => Promise<void>;
   onRunMetacognitiveAudit: () => Promise<void>;
   onSnapshotUpdate?: (snap: OrganismSnapshot) => void;
   onOpenNeuralObservatory?: () => void;
+  onOpenObservatory?: () => void;
 }
 
 export function QueenMindView({
   snapshot,
+  coverage,
   onToggleMultiverse,
   onRunMetacognitiveAudit,
   onSnapshotUpdate,
   onOpenNeuralObservatory,
+  onOpenObservatory,
 }: QueenMindViewProps) {
   const { brain, metacognition, grandUnified, hncGears, cognitiveCouncil, neuralCognition } = snapshot;
   const { grandWheelNeuron } = grandUnified;
@@ -121,11 +126,16 @@ export function QueenMindView({
     })
     .join(' ');
 
+  const auris7b = coverage?.dr_auris_7b_state ?? null;
+  const tandem = coverage?.tandem_cognitive_nexus ?? null;
+  const metaCal = coverage?.metacognition_calibration ?? null;
+  const kpParity = coverage?.unified_kp_parity ?? null;
+
   return (
     <div className="space-y-6">
-      {/* Live HNC Core & Metacognitive Integrity Strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 lg:grid-cols-5">
-        <div className="bg-[#0b1823] p-5">
+      {/* Live HNC Core & Metacognitive Integrity Glass Strip */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="aureon-glass-card aureon-glass-card-mint p-5">
           <div className="text-xs text-[#8ea6b5]">Coherence Γ(t)</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#4fd1b5]">
             {brain.coherence.toFixed(6)}
@@ -133,7 +143,7 @@ export function QueenMindView({
           <div className="mt-1 text-xs text-[#8ea6b5]">Field state: {brain.fieldState}</div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-gold p-5">
           <div className="text-xs text-[#8ea6b5]">Master Equation Λ(t)</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#e5be67]">
             {brain.lambda.toFixed(6)}
@@ -143,7 +153,7 @@ export function QueenMindView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Schumann Fundamental</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             {brain.schumannHz.toFixed(3)} Hz
@@ -151,7 +161,7 @@ export function QueenMindView({
           <div className="mt-1 text-xs text-[#8ea6b5]">Earth resonance daemon active</div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Lighthouse &amp; QGITA</div>
           <div
             className={`mt-2 whitespace-nowrap font-mono text-xl font-semibold leading-8 ${
@@ -165,7 +175,7 @@ export function QueenMindView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Metacognitive Integrity</div>
           <div
             className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
@@ -180,8 +190,80 @@ export function QueenMindView({
         </div>
       </section>
 
+      {/* Live Dr. Auris 7B Throne, Tandem Cognitive Nexus & Queen 5-W Solar Calibration Glass Banner */}
+      {(auris7b || tandem || metaCal) && (
+        <section className="aureon-glass-card aureon-glass-card-gold overflow-hidden p-5">
+          <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#24435a]/50 pb-3">
+            <div>
+              <div className="flex items-center gap-2 font-mono text-[11px] text-[#e5be67]">
+                <Orbit className="h-4 w-4 text-[#4fd1b5]" />
+                <span>DR. AURIS THRONE ↔ AUREON 7B · TANDEM COGNITIVE NEXUS · QUEEN 5-W CALIBRATION</span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#8ea6b5]">
+                Grounded S1–S5 synthesis, 28-organ 4-tier tandem coupling, and unified fractional NOAA 1m / GFZ Kp calibration feeding Queen Metacognition.
+              </p>
+            </div>
+            {onOpenObservatory && (
+              <button
+                type="button"
+                onClick={onOpenObservatory}
+                className="aureon-glass-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#e5be67]"
+              >
+                <Orbit className="h-3.5 w-3.5" />
+                Open Solar &amp; Auris 7B Deck
+              </button>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs">
+            <div className="aureon-glass-sub p-3">
+              <div className="text-[10px] uppercase text-[#8ea6b5]">Dr. Auris Throne</div>
+              <div className={`mt-1 text-sm font-semibold ${auris7b?.throne_state?.gate_open ? 'text-[#4fd1b5]' : 'text-amber-300'}`}>
+                {auris7b?.throne_state?.gate_open ? 'GATE OPEN' : 'GATED'} · {auris7b?.throne_state?.advisory ?? '—'}
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#8ea6b5]">
+                {auris7b?.cited_source_ids?.length ?? 0}/5 S1–S5 cited · Blessing{' '}
+                {auris7b?.throne_state?.earth_blessing != null ? auris7b.throne_state.earth_blessing.toFixed(3) : '—'}
+              </div>
+            </div>
+            <div className="aureon-glass-sub p-3">
+              <div className="text-[10px] uppercase text-[#8ea6b5]">Aureon 7B Passport</div>
+              <div className="mt-1 text-sm font-semibold text-[#e5be67]">
+                {auris7b?.aureon_7b_checkpoint?.vocab_size?.toLocaleString() ?? '65,536'} BPE ·{' '}
+                {auris7b?.aureon_7b_checkpoint?.weight_size_gb?.toFixed(2) ?? '13.03'} GiB
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#8ea6b5]">
+                {auris7b?.inference_status ?? 'standby'} · fallback=false
+              </div>
+            </div>
+            <div className="aureon-glass-sub p-3">
+              <div className="text-[10px] uppercase text-[#8ea6b5]">Tandem Cognitive Nexus</div>
+              <div className="mt-1 text-sm font-semibold text-sky-300">
+                {tandem?.active_organs_count ?? 0}/{tandem?.total_organs_evaluated ?? 28} Organs · R=
+                {tandem?.kuramoto_r != null ? tandem.kuramoto_r.toFixed(3) : '—'}
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#8ea6b5]">
+                {tandem?.field_producers?.live_count ?? 0}/{tandem?.field_producers?.intended_count ?? 18} HNC producers · Γ{' '}
+                {tandem?.tandem_coherence != null ? tandem.tandem_coherence.toFixed(3) : '—'}
+              </div>
+            </div>
+            <div className="aureon-glass-sub p-3">
+              <div className="text-[10px] uppercase text-[#8ea6b5]">Queen 5-W &amp; Unified Kp</div>
+              <div className="mt-1 text-sm font-semibold text-[#4fd1b5]">
+                Cycle #{metaCal?.queen_metacognition_5w?.cycle ?? '—'} · Kp{' '}
+                {kpParity?.canonical_noaa_kp != null ? kpParity.canonical_noaa_kp.toFixed(2) : '—'}
+              </div>
+              <div className="mt-0.5 text-[10px] text-[#8ea6b5]">
+                GFZ {kpParity?.canonical_gfz_kp != null ? kpParity.canonical_gfz_kp.toFixed(2) : '—'} · Seer{' '}
+                {metaCal?.seer?.dominant_rune ?? '—'} · Lyra {metaCal?.lyra?.cymatics_pattern ?? '—'}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Live Organism Brainwaves, 64-Neuron Deep Cortical Stack & Mycelium Plasticity Summary */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-5">
+      <section className="aureon-glass-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-[#8ea6b5]">

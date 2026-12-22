@@ -110,9 +110,10 @@ export function OperationsDocsView() {
 
   return (
     <div className="space-y-6">
-      {/* Operator Task Queue */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a2f40] pb-4">
+      {/* Operator Brand Glass Task Queue */}
+      <section className="aureon-glass-hero p-6">
+        <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24435a]/50 pb-4">
           <div>
             <h2 className="text-base font-semibold text-[#edf4f7]">
               Coding Organism &amp; Operator Work Queue

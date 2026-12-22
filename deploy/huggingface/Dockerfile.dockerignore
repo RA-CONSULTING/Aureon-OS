@@ -67,6 +67,10 @@ dist
 !organism/**
 !server/**
 !training/aureon_chat_server.py
+!training/
+!training/scratch/
+!training/scratch/aureon_tokenizer.json
+!hnc_rf_benchmark/**
 !deploy/huggingface/**
 !deploy/selfhost/**
 !supabase/migrations/**

@@ -217,8 +217,9 @@ export function DataEncyclopediaDiagnosticsView({
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-xl border border-[#1f3d54] bg-gradient-to-r from-[#091824] via-[#0c2131] to-[#081520] p-6">
+      {/* Brand Glass Hero Banner */}
+      <section className="aureon-glass-hero p-6">
+        <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">

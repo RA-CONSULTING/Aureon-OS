@@ -107,9 +107,9 @@ export function GrandUnifiedMeshView({
 
   return (
     <div className="space-y-6">
-      {/* Top 4-KPI Interconnectivity & Conservation Summary Strip */}
-      <section className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[#1a2f40] bg-[#1a2f40] sm:grid-cols-2 xl:grid-cols-4">
-        <div className="bg-[#0b1823] p-5">
+      {/* Top 4-KPI Brand Glass Interconnectivity & Conservation Summary Strip */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="aureon-glass-card aureon-glass-card-mint p-5">
           <div className="text-xs text-[#8ea6b5]">Grand Unified Interconnectivity</div>
           <div
             className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
@@ -126,7 +126,7 @@ export function GrandUnifiedMeshView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">4-Exchange Live WebSocket Mesh</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             {wsMesh.connectedStreams}
@@ -140,7 +140,7 @@ export function GrandUnifiedMeshView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card aureon-glass-card-gold p-5">
           <div className="text-xs text-[#8ea6b5]">kHz Chirp Bus &amp; Mycelium Mesh</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#e5be67]">
             {chirpBus.totalChirpsEmitted.toLocaleString()}
@@ -152,7 +152,7 @@ export function GrandUnifiedMeshView({
           </div>
         </div>
 
-        <div className="bg-[#0b1823] p-5">
+        <div className="aureon-glass-card p-5">
           <div className="text-xs text-[#8ea6b5]">Aureon Power Station (4 Relays)</div>
           <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#edf4f7]">
             ${powerStation.totalSystemEnergyUsd.toLocaleString(undefined, {

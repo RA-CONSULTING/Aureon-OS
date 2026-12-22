@@ -4,26 +4,52 @@
 
 :root {
   color-scheme: dark;
-  --aureon-bg: #061119;
-  --aureon-surface: #0b1823;
-  --aureon-surface-alt: #0f202e;
-  --aureon-border: #1a2f40;
+  --aureon-bg: #040d16;
+  --aureon-surface: rgba(9, 23, 35, 0.68);
+  --aureon-surface-alt: rgba(14, 33, 49, 0.74);
+  --aureon-surface-deep: rgba(5, 15, 24, 0.62);
+  --aureon-border: rgba(45, 86, 115, 0.45);
+  --aureon-border-bright: rgba(79, 209, 181, 0.36);
+  --aureon-border-gold: rgba(229, 190, 103, 0.38);
   --aureon-gold: #e5be67;
   --aureon-mint: #4fd1b5;
+  --aureon-cyan: #56ccf2;
   --aureon-text: #edf4f7;
-  --aureon-muted: #8ea6b5;
+  --aureon-muted: #93acb9;
+  --aureon-glass-blur: 18px;
 }
 
+html,
 body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--aureon-bg);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(79, 209, 181, 0.06), transparent 65%),
-    radial-gradient(ellipse 60% 40% at 95% 0%, rgba(229, 190, 103, 0.05), transparent 60%);
   color: var(--aureon-text);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   letter-spacing: 0.005em;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 75% 48% at 18% -8%, rgba(79, 209, 181, 0.13), transparent 62%),
+    radial-gradient(ellipse 65% 44% at 88% -4%, rgba(229, 190, 103, 0.11), transparent 58%),
+    radial-gradient(ellipse 55% 45% at 52% 108%, rgba(56, 189, 248, 0.09), transparent 65%),
+    radial-gradient(ellipse 40% 35% at 8% 72%, rgba(99, 102, 241, 0.07), transparent 65%),
+    linear-gradient(180deg, #040c14 0%, #06131f 48%, #040c14 100%);
+  background-attachment: fixed;
+}
+
+/* Subtle cosmic coordinate mesh behind translucent glass surfaces */
+.aureon-ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(79, 209, 181, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(229, 190, 103, 0.022) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, rgba(0, 0, 0, 0.85), transparent 100%);
 }
 
 code,
@@ -36,7 +62,233 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
+/* ============================================================================
+   AUREON ZORZA LIQUID OBSIDIAN GLASS DESIGN SYSTEM (v2.3 GLASS)
+   ============================================================================ */
+
+.aureon-glass-sidebar {
+  background: linear-gradient(
+    180deg,
+    rgba(7, 20, 32, 0.84) 0%,
+    rgba(6, 16, 26, 0.82) 55%,
+    rgba(5, 14, 23, 0.88) 100%
+  );
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border-right: 1px solid rgba(52, 95, 126, 0.42);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.04),
+    12px 0 36px -14px rgba(0, 0, 0, 0.6);
+}
+
+.aureon-glass-topbar {
+  background: linear-gradient(
+    90deg,
+    rgba(7, 19, 30, 0.8) 0%,
+    rgba(8, 22, 35, 0.74) 50%,
+    rgba(7, 19, 30, 0.82) 100%
+  );
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-bottom: 1px solid rgba(52, 95, 126, 0.42);
+  box-shadow:
+    inset 0 -1px 0 rgba(229, 190, 103, 0.08),
+    0 10px 30px -14px rgba(0, 0, 0, 0.6);
+}
+
+.aureon-glass-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(
+    135deg,
+    rgba(9, 25, 39, 0.82) 0%,
+    rgba(6, 18, 29, 0.78) 55%,
+    rgba(7, 20, 32, 0.86) 100%
+  );
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border: 1px solid rgba(57, 103, 134, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 20px 52px -16px rgba(0, 0, 0, 0.68),
+    0 0 32px -12px rgba(79, 209, 181, 0.16);
+}
+
+.aureon-glass-card {
+  position: relative;
+  border-radius: 1rem;
+  background: linear-gradient(
+    160deg,
+    rgba(11, 27, 41, 0.72) 0%,
+    rgba(7, 19, 30, 0.68) 65%,
+    rgba(6, 16, 26, 0.76) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(49, 89, 118, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 36px -14px rgba(0, 0, 0, 0.6);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.aureon-glass-card:hover {
+  border-color: rgba(74, 128, 165, 0.58);
+}
+
+.aureon-glass-card-gold {
+  border-color: rgba(229, 190, 103, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(229, 190, 103, 0.16),
+    0 14px 36px -14px rgba(0, 0, 0, 0.6),
+    0 0 28px -14px rgba(229, 190, 103, 0.18);
+}
+
+.aureon-glass-card-mint {
+  border-color: rgba(79, 209, 181, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(79, 209, 181, 0.16),
+    0 14px 36px -14px rgba(0, 0, 0, 0.6),
+    0 0 28px -14px rgba(79, 209, 181, 0.18);
+}
+
+.aureon-glass-sub {
+  border-radius: 0.75rem;
+  background: rgba(6, 17, 27, 0.62);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  border: 1px solid rgba(41, 77, 104, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.aureon-glass-pill {
+  background: rgba(8, 22, 34, 0.72);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(55, 98, 128, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.aureon-glass-btn {
+  background: linear-gradient(180deg, rgba(16, 39, 57, 0.82), rgba(10, 26, 39, 0.85));
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(58, 102, 134, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 4px 14px -6px rgba(0, 0, 0, 0.55);
+  transition: all 160ms ease;
+}
+
+.aureon-glass-btn:hover:not(:disabled) {
+  border-color: rgba(79, 209, 181, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(79, 209, 181, 0.2),
+    0 6px 20px -6px rgba(79, 209, 181, 0.22);
+}
+
+.aureon-glass-nav-active {
+  background: linear-gradient(
+    90deg,
+    rgba(229, 190, 103, 0.16) 0%,
+    rgba(22, 52, 74, 0.72) 28%,
+    rgba(13, 33, 49, 0.58) 100%
+  );
+  border: 1px solid rgba(229, 190, 103, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 3px 0 0 rgba(229, 190, 103, 0.9),
+    0 6px 18px -10px rgba(229, 190, 103, 0.28);
+}
+
+.aureon-specular-gold {
+  background: linear-gradient(90deg, transparent 0%, rgba(229, 190, 103, 0.72) 50%, transparent 100%);
+}
+
+.aureon-specular-mint {
+  background: linear-gradient(90deg, transparent 0%, rgba(79, 209, 181, 0.72) 50%, transparent 100%);
+}
+
+/* ============================================================================
+   SYSTEM-WIDE LIQUID GLASS ELEVATION ACROSS ALL 14 WORKSPACE TABS
+   Elevates legacy flat opaque surfaces inside <main> into cohesive frosted
+   obsidian glass with specular rim reflections while preserving charts & SVGs.
+   ============================================================================ */
+
+[data-aureon-glass="true"] main section[class*="bg-[#0b1823]"],
+[data-aureon-glass="true"] main div[class*="bg-[#0b1823]"],
+[data-aureon-glass="true"] main article[class*="bg-[#0b1823]"],
+[data-aureon-glass="true"] main section[class*="bg-[#0a1926]"],
+[data-aureon-glass="true"] main div[class*="bg-[#0a1926]"],
+[data-aureon-glass="true"] main section[class*="bg-[#091622]"],
+[data-aureon-glass="true"] main div[class*="bg-[#091622]"] {
+  background-color: rgba(10, 25, 38, 0.68);
+  background-image: linear-gradient(
+    165deg,
+    rgba(21, 47, 68, 0.36) 0%,
+    rgba(9, 22, 34, 0.24) 45%,
+    rgba(5, 14, 23, 0.42) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-color: rgba(50, 91, 121, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 34px -14px rgba(0, 0, 0, 0.62);
+}
+
+[data-aureon-glass="true"] main div[class*="bg-[#07131d]"],
+[data-aureon-glass="true"] main section[class*="bg-[#07131d]"],
+[data-aureon-glass="true"] main div[class*="bg-[#08141f]"],
+[data-aureon-glass="true"] main div[class*="bg-[#071520]"],
+[data-aureon-glass="true"] main div[class*="bg-[#071420]"] {
+  background-color: rgba(7, 20, 31, 0.64);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-color: rgba(44, 82, 110, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+[data-aureon-glass="true"] main div[class*="bg-[#061119]"],
+[data-aureon-glass="true"] main pre[class*="bg-[#061119]"] {
+  background-color: rgba(5, 15, 24, 0.62);
+  border-color: rgba(38, 71, 96, 0.48);
+}
+
+[data-aureon-glass="true"] main section[class*="rounded-lg"] {
+  border-radius: 1rem;
+}
+
+/* Luminous glass hover & table polish */
+[data-aureon-glass="true"] main table thead tr {
+  background: rgba(8, 22, 34, 0.65);
+}
+
+[data-aureon-glass="true"] main table tbody tr:hover {
+  background: rgba(79, 209, 181, 0.045);
+}
+
+/* Custom Frosted Scrollbar */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #1e374a #061119;
+  scrollbar-color: rgba(56, 102, 134, 0.55) rgba(4, 12, 20, 0.6);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(4, 12, 20, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 102, 134, 0.55);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(79, 209, 181, 0.55);
 }

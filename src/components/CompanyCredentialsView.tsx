@@ -17,9 +17,10 @@ export function CompanyCredentialsView() {
 
   return (
     <div className="space-y-6">
-      {/* Corporate Identity Header */}
-      <section className="relative overflow-hidden rounded-xl border border-[#244359] bg-[#0b1823] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1a2f40] pb-5">
+      {/* Corporate Identity Brand Glass Header */}
+      <section className="aureon-glass-hero p-6">
+        <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#24435a]/55 pb-5">
           <div className="flex flex-wrap items-start gap-4">
             <div className="flex items-center gap-2.5">
               <img

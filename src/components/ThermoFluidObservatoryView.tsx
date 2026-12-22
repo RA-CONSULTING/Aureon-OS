@@ -46,6 +46,12 @@ export function ThermoFluidObservatoryView({
 }: ThermoFluidObservatoryViewProps) {
   const tf = snapshot.thermoFluid;
   const fwf = coverage?.fluid_wave_cycle_forensics ?? null;
+  const resSolar = coverage?.research_solar_telemetry ?? null;
+  const kpParity = coverage?.unified_kp_parity ?? null;
+  const liveNoaaKp = kpParity?.canonical_noaa_kp ?? resSolar?.kp_telemetry?.noaa_kp ?? tf.helioBath.kp;
+  const liveGfzKp = kpParity?.canonical_gfz_kp ?? resSolar?.kp_telemetry?.gfz_kp ?? null;
+  const liveFlare = resSolar?.goes_xrs_telemetry?.flare_class ?? tf.helioBath.xrayClass;
+  const liveG5 = resSolar?.hnc_gate_g5?.verdict ?? null;
   const [refreshing, setRefreshing] = useState(false);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
@@ -85,8 +91,9 @@ export function ThermoFluidObservatoryView({
   return (
     <div className="space-y-6">
       {/* Header & Live Telemetry Provenance Bar */}
-      <section className="rounded-lg border border-[#1a2f40] bg-[#0b1823] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1a2f40] pb-4">
+      <section className="aureon-glass-hero p-6">
+        <div aria-hidden="true" className="aureon-specular-gold pointer-events-none absolute inset-x-0 top-0 h-px" />
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#24435a]/50 pb-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono text-[#e5be67]">
               <Waves className="h-4 w-4 text-[#4fd1b5]" />
@@ -96,12 +103,17 @@ export function ThermoFluidObservatoryView({
               Multi-Asset HNC Thermodynamic-Fluid Observatory
             </h1>
             <p className="mt-1 max-w-3xl text-xs text-[#8ea6b5]">
-              Couples live cross-asset capital rotation (SPY, QQQ, XLK, NVDA, DXY, US10Y, Gold ↔ BTC, ETH, SOL), Kraken Futures perpetual OI/funding hollow-pump detection, Cboe VIX term-structure stress, and NOAA SWPC + NASA DONKI space weather under an online 3-model SPGD ablation gate.
+              Couples live cross-asset capital rotation (SPY, QQQ, XLK, NVDA, DXY, US10Y, Gold ↔ BTC, ETH, SOL), Kraken Futures perpetual OI/funding hollow-pump detection, Cboe VIX term-structure stress, and dual-authority NOAA SWPC 1m + GFZ Potsdam + NASA DONKI + SWPC GloTEC space weather under an online 3-model SPGD ablation gate.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded border border-[#243d50] bg-[#061119] px-3 py-1.5 font-mono text-[11px] text-[#a9bfcd]">
+            {liveG5 && (
+              <div className="aureon-glass-pill rounded-lg px-3 py-1.5 font-mono text-[11px] text-[#4fd1b5]">
+                HNC Gate G5: <span className="font-semibold">{liveG5}</span>
+              </div>
+            )}
+            <div className="aureon-glass-pill rounded-lg px-3 py-1.5 font-mono text-[11px] text-[#a9bfcd]">
               US Equity Valve:{' '}
               <span className={tf.usEquitySession === 'OPEN_REGULAR' ? 'text-[#4fd1b5]' : 'text-[#e5be67]'}>
                 {tf.usEquitySession.replace(/_/g, ' ')}
@@ -111,7 +123,7 @@ export function ThermoFluidObservatoryView({
               type="button"
               disabled={refreshing}
               onClick={() => void handleRefresh()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#2a4559] bg-[#0f202e] px-3 py-1.5 text-xs font-medium text-[#edf4f7] transition hover:border-[#4fd1b5] disabled:opacity-50"
+              className="aureon-glass-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-[#edf4f7] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? 'Syncing Feeds...' : 'Sync All Live Feeds'}
@@ -122,7 +134,7 @@ export function ThermoFluidObservatoryView({
         {/* Three Physical Channel Gauges */}
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Channel 1: Cross-Asset Energy Flow */}
-          <div className="rounded-md border border-[#172b3b] bg-[#061119] p-4">
+          <div className="aureon-glass-sub p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-[#edf4f7]">1. Cross-Asset Energy Flow (∇·J)</span>
               <span className="font-mono text-[11px] text-[#4fd1b5]">CAPITAL ROTATION</span>
@@ -156,7 +168,7 @@ export function ThermoFluidObservatoryView({
           </div>
 
           {/* Channel 2: Synthetic Pumping & Geopolitical Pressure */}
-          <div className="rounded-md border border-[#172b3b] bg-[#061119] p-4">
+          <div className="aureon-glass-sub p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-[#edf4f7]">2. Synthetic &amp; Geo Pressure (Π_syn)</span>
               <span className="font-mono text-[11px] text-[#e5be67]">MANIPULATION VALVE</span>
@@ -190,7 +202,7 @@ export function ThermoFluidObservatoryView({
           </div>
 
           {/* Channel 3: Heliophysical Thermal Bath */}
-          <div className="rounded-md border border-[#172b3b] bg-[#061119] p-4">
+          <div className="aureon-glass-sub p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 font-semibold text-[#edf4f7]">
                 <Sun className="h-3.5 w-3.5 text-[#e5be67]" />
@@ -202,8 +214,10 @@ export function ThermoFluidObservatoryView({
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2.5 font-mono text-xs tabular-nums">
               <div>
-                <div className="text-[10px] text-[#6f8a9c]">NOAA Kp</div>
-                <div className="mt-0.5 font-semibold text-[#edf4f7]">{tf.helioBath.kp.toFixed(2)}</div>
+                <div className="text-[10px] text-[#6f8a9c]">NOAA 1m / GFZ</div>
+                <div className="mt-0.5 font-semibold text-[#edf4f7]">
+                  {liveNoaaKp.toFixed(2)} / {liveGfzKp != null ? liveGfzKp.toFixed(2) : '—'}
+                </div>
               </div>
               <div>
                 <div className="text-[10px] text-[#6f8a9c]">Kyoto Dst</div>
@@ -211,7 +225,7 @@ export function ThermoFluidObservatoryView({
               </div>
               <div>
                 <div className="text-[10px] text-[#6f8a9c]">GOES X-Ray</div>
-                <div className="mt-0.5 font-semibold text-[#e5be67]">{tf.helioBath.xrayClass}</div>
+                <div className="mt-0.5 font-semibold text-[#e5be67]">{liveFlare}</div>
               </div>
               <div>
                 <div className="text-[10px] text-[#6f8a9c]">L1 Wind / Bz</div>
@@ -220,9 +234,14 @@ export function ThermoFluidObservatoryView({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-[#6f8a9c]">DONKI CME 7d</div>
-                <div className="mt-0.5 font-semibold text-[#edf4f7]">
-                  {tf.helioBath.cmeCount7d} ({tf.helioBath.earthDirectedCmes} Earth)
+                <div className="text-[10px] text-[#6f8a9c]">ROTI / GloTEC</div>
+                <div className="mt-0.5 font-semibold text-sky-300">
+                  {resSolar?.gnss_roti_telemetry?.roti_tecu_min != null
+                    ? `${resSolar.gnss_roti_telemetry.roti_tecu_min.toFixed(3)}`
+                    : '—'}{' '}
+                  · {resSolar?.glotec_hubs_telemetry?.max_hub_delay_skew_ns != null
+                    ? `${resSolar.glotec_hubs_telemetry.max_hub_delay_skew_ns.toFixed(2)}ns`
+                    : '—'}
                 </div>
               </div>
               <div>
@@ -233,7 +252,11 @@ export function ThermoFluidObservatoryView({
               </div>
             </div>
             <div className="mt-2 truncate font-mono text-[10px] text-[#6f8a9c]">
-              Live feeds: {tf.helioBath.sources.length > 0 ? tf.helioBath.sources.join(' · ') : 'Connecting to NOAA SWPC & NASA DONKI...'}
+              {resSolar
+                ? `7/7 Research Feeds · RSTN 8.45G ${resSolar.rstn_radio_telemetry?.cx_interp_8450_sfu?.toFixed(1) ?? '—'} SFU · DONKI ${resSolar.cme_donki_telemetry?.donki_cme_7d_count ?? 0} CME (${resSolar.cme_donki_telemetry?.earth_directed_cme_count ?? 0} Earth)`
+                : tf.helioBath.sources.length > 0
+                  ? `Live feeds: ${tf.helioBath.sources.join(' · ')}`
+                  : 'Connecting to NOAA SWPC & NASA DONKI...'}
             </div>
           </div>
         </div>
