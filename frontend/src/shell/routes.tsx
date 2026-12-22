@@ -22,6 +22,11 @@ const CompanyPage = lazy(() => import("./pages/CompanyPage"));
 const BridgeConsolePage = lazy(() => import("@/AureonOSConsole"));
 
 const CONSOLE_FIRST = import.meta.env.VITE_CONSOLE_FIRST === "1";
+const ROUTER_BASENAME =
+  typeof window !== "undefined" &&
+  (window.location.pathname === "/app" || window.location.pathname.startsWith("/app/"))
+    ? "/app"
+    : "/";
 
 export const router = createBrowserRouter([
   {
@@ -60,4 +65,4 @@ export const router = createBrowserRouter([
     })),
   },
   { path: "*", element: <Navigate to="/" replace /> },
-]);
+], { basename: ROUTER_BASENAME });

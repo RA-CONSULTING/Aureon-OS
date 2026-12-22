@@ -53,6 +53,9 @@ COPY --chown=aureon:aureon . /app/aureon-os
 COPY --from=frontend-build --chown=aureon:aureon /build/frontend/dist /app/aureon-os/frontend/dist
 COPY --from=frontend-build --chown=aureon:aureon /build/root/dist /app/aureon-os/dist
 COPY --from=frontend-build --chown=aureon:aureon /build/root/node_modules /app/aureon-os/node_modules
+RUN mkdir -p /app/aureon-os/dist/assets \
+ && cp -n /app/aureon-os/frontend/dist/assets/* /app/aureon-os/dist/assets/ \
+ && chown -R aureon:aureon /app/aureon-os/dist/assets
 
 RUN test -x /usr/local/bin/python \
  && /usr/local/bin/python -c "import sys; print('python', sys.version.split()[0])" \

@@ -85,11 +85,36 @@ def frontend_command(env: dict | None = None) -> list[str]:
 
 
 def serve(host: str, port: int, root: Path) -> None:
-    directory = str(root)
+    resolved_root = root.resolve()
+    directory = str(resolved_root)
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=directory, **kwargs)
+
+        def _maybe_spa_fallback(self) -> None:
+            clean = self.path.split("?", 1)[0].split("#", 1)[0]
+            rel = clean.lstrip("/")
+            if not rel:
+                return
+            last_seg = rel.rsplit("/", 1)[-1]
+            if "." in last_seg:
+                return
+            try:
+                candidate = (resolved_root / rel).resolve()
+                inside = candidate.is_relative_to(resolved_root)
+            except (OSError, ValueError):
+                inside = False
+            if (not inside or not candidate.exists()) and (resolved_root / "index.html").is_file():
+                self.path = "/index.html"
+
+        def do_GET(self) -> None:  # noqa: N802
+            self._maybe_spa_fallback()
+            super().do_GET()
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            self._maybe_spa_fallback()
+            super().do_HEAD()
 
         def log_message(self, fmt: str, *args) -> None:
             return

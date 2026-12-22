@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BRIDGE_ENDPOINTS } from "./bridgeConfig";
+import { BRIDGE_ENDPOINTS, IS_NGINX_GATEWAY } from "./bridgeConfig";
 
 const FETCH_TIMEOUT_MS = 18000;
 const MAX_EEG_FRAMES = 90;
@@ -136,15 +136,30 @@ export function useBridgeTelemetry() {
         const slice = endpoints.slice(i, i + batchSize);
         const results = await Promise.all(
           slice.map(async (ep) => {
+            const now = new Date().toISOString();
+            if (IS_NGINX_GATEWAY && ep.port === "8787") {
+              return {
+                id: ep.id,
+                status: "honest_unavailable",
+                httpCode: null,
+                latencyMs: 0,
+                updatedAt: now,
+                data: null,
+                error: "public_space_loopback_isolated",
+              };
+            }
             const timeoutMs =
               ep.id === "s_cognition" ? 35000 : ep.id === "o_terminal_state" ? 25000 : FETCH_TIMEOUT_MS;
             const res = await fetchJsonTimed(ep.proxyPath, {}, timeoutMs);
-            const now = new Date().toISOString();
             let status = "offline";
+            let errMsg = res.ok ? null : res.error || (res.httpCode ? `HTTP ${res.httpCode}` : "offline");
             if (res.ok && res.data !== null) {
               status = res.data?.available === false ? "honest_unavailable" : "live";
             } else if (res.httpCode === 503 && res.data) {
               status = "honest_unavailable";
+            } else if (IS_NGINX_GATEWAY && (res.httpCode === 401 || res.httpCode === 403)) {
+              status = "honest_unavailable";
+              errMsg = "public_space_protected";
             }
             return {
               id: ep.id,
@@ -153,7 +168,7 @@ export function useBridgeTelemetry() {
               latencyMs: res.latencyMs,
               updatedAt: now,
               data: res.data,
-              error: res.ok ? null : res.error || (res.httpCode ? `HTTP ${res.httpCode}` : "offline"),
+              error: errMsg,
             };
           })
         );
@@ -181,6 +196,29 @@ export function useBridgeTelemetry() {
   );
 
   const syncMcp = useCallback(async () => {
+    const now = new Date().toISOString();
+    if (IS_NGINX_GATEWAY) {
+      updateLedgerBatch(
+        ["mcp_initialize", "mcp_tools_list", "mcp_auris_nodes", "mcp_exchanges_gate"].map((id) => ({
+          id,
+          status: "honest_unavailable",
+          httpCode: null,
+          latencyMs: 0,
+          updatedAt: now,
+          data: null,
+          error: "public_space_loopback_isolated",
+        }))
+      );
+      if (mountedRef.current) {
+        setMcpState((prev) => ({
+          ...prev,
+          connected: false,
+          error: "public_space_loopback_isolated",
+          lastSync: now,
+        }));
+      }
+      return;
+    }
     const rpcCall = async (method, params) => {
       const id = rpcIdRef.current++;
       return fetchJsonTimed("/mcp-public", {
@@ -193,7 +231,6 @@ export function useBridgeTelemetry() {
       });
     };
 
-    const now = new Date().toISOString();
     const initRes = await rpcCall("initialize", {
       protocolVersion: "2025-03-26",
       capabilities: {},
@@ -310,7 +347,8 @@ export function useBridgeTelemetry() {
   const secondaryEndpoints = useMemo(() => BRIDGE_ENDPOINTS.filter((e) => e.tier === "secondary"), []);
 
   const connectSseStreams = useCallback(() => {
-    const esOrg = new EventSource("/frontier-api/api/organism/stream");
+    const orgStreamUrl = IS_NGINX_GATEWAY ? "/api/organism/stream" : "/frontier-api/api/organism/stream";
+    const esOrg = new EventSource(orgStreamUrl);
     esOrg.onopen = () => {
       if (mountedRef.current) setSseOrganism((p) => ({ ...p, connected: true }));
     };
@@ -351,7 +389,8 @@ export function useBridgeTelemetry() {
       if (mountedRef.current) setSseOrganism((p) => ({ ...p, connected: false }));
     };
 
-    const esEeg = new EventSource("/frontier-api/api/eeg/stream");
+    const eegStreamUrl = IS_NGINX_GATEWAY ? "/api/eeg/stream" : "/frontier-api/api/eeg/stream";
+    const esEeg = new EventSource(eegStreamUrl);
     esEeg.onopen = () => {
       if (mountedRef.current) setSseEeg((p) => ({ ...p, connected: true }));
     };
@@ -511,7 +550,8 @@ export function useBridgeTelemetry() {
   );
 
   const fetchRepoDoc = useCallback(async (docPath) => {
-    const res = await fetchJsonTimed(`/frontier-api/api/repo/doc?path=${encodeURIComponent(docPath)}`);
+    const base = IS_NGINX_GATEWAY ? "/api/repo/doc" : "/frontier-api/api/repo/doc";
+    const res = await fetchJsonTimed(`${base}?path=${encodeURIComponent(docPath)}`);
     return res.ok ? res.data : null;
   }, []);
 

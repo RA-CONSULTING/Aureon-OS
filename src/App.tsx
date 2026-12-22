@@ -14,6 +14,7 @@ import {
   Play,
   Radar,
   Rocket,
+  Satellite,
   Square,
   Waves,
 } from 'lucide-react';
@@ -320,6 +321,18 @@ export default function App() {
               </button>
             );
           })}
+          <a
+            href="/app/bridge"
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[#e5be67]/40 bg-[#e5be67]/10 px-3 py-2 text-left text-sm font-semibold text-[#e5be67] transition hover:border-[#4fd1b5]/60 hover:bg-[#4fd1b5]/15 hover:text-[#edf4f7]"
+          >
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Satellite className="h-4 w-4 shrink-0 text-[#4fd1b5]" />
+              <span className="truncate">Launch Ship Bridge v2.3</span>
+            </span>
+            <span className="shrink-0 rounded-full border border-[#4fd1b5]/40 bg-[#4fd1b5]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#4fd1b5]">
+              3D BRIDGE
+            </span>
+          </a>
         </nav>
 
         <div className="border-t border-[#24435a]/45 bg-[#05101b]/70 p-4 text-xs text-[#8ea6b5] backdrop-blur-md">

@@ -40,6 +40,7 @@ ROOT_FILES = frozenset({
     "aureonCognitiveCouncilEngine.ts",
     "aureonNativeIntelligence.ts",
     "btcHydroScannerEngine.ts",
+    "fusionTradingService.ts",
     "geminiRiskService.ts",
     "grandUnifiedNexusEngine.ts",
     "hncGearTrainEngine.ts",
@@ -68,12 +69,17 @@ ALLOWED_ROOTS = (
     "deploy/selfhost/",
     "docs/architecture/",
     "frontend/",
+    "hnc_rf_benchmark/",
     "huggingface/hnc-field/",
     "huggingface/organism-replay/",
+    "public/",
     "src/",
     "supabase/migrations/",
 )
-ALLOWED_FILES = frozenset({"training/aureon_chat_server.py"})
+ALLOWED_FILES = frozenset({
+    "training/aureon_chat_server.py",
+    "training/scratch/aureon_tokenizer.json",
+})
 CODE_ONLY_ROOTS = (
     "api/",
     "aureon_launcher/",

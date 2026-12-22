@@ -27,12 +27,19 @@ export const WORKSPACES = [
 
 export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]));
 
+export const IS_NGINX_GATEWAY =
+  typeof window !== "undefined" &&
+  (window.location.hostname.endsWith(".hf.space") ||
+    window.location.hostname === "huggingface.co" ||
+    window.location.pathname === "/app" ||
+    window.location.pathname.startsWith("/app/"));
+
 const f = (id, rawPath, label, station, tier = "secondary") => ({
   id,
   port: "3000",
   method: "GET",
   rawPath,
-  proxyPath: `/frontier-api${rawPath}`,
+  proxyPath: IS_NGINX_GATEWAY ? rawPath : `/frontier-api${rawPath}`,
   label,
   station,
   tier,
@@ -158,22 +165,28 @@ export const BRIDGE_ENDPOINTS = [
   m("mcp_exchanges_gate", "JSON-RPC tools/call exchanges_gate", "MCP Charlie HOLD Gate", "S03"),
 ];
 
+const fm = (rawPath) => ({
+  port: "3000",
+  method: "POST",
+  proxyPath: IS_NGINX_GATEWAY ? rawPath : `/frontier-api${rawPath}`,
+});
+
 export const GUARDED_MUTATIONS = {
-  councilDeliberate: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/council/deliberate" },
-  adapterToggle: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/grand-unified/adapter/toggle" },
-  launcherLaunch: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/launcher/launch" },
-  launcherStop: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/launcher/stop" },
-  launcherToggle: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/launcher/component/toggle" },
-  hydroExecutePaper: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/hydro/execute-paper" },
-  thermoRefresh: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/thermo-fluid/refresh" },
-  radarRefresh: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/radar/refresh" },
-  eegBaitTest: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/eeg/bait-test" },
-  genomeFalsifyTest: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/genome/falsify-test" },
-  neuralDreamCycle: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/neural/dream-cycle" },
-  telemetryRefreshAll: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/telemetry/refresh-all" },
-  metacogSelfTest: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/metacognition/self-test" },
-  switchboardToggle: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/bridge/switchboard/toggle" },
-  releaseLedgerRecord: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/bridge/release-ledger/record" },
-  orcaRefreshProof: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/orca/refresh-proof" },
-  multiverseToggle: { port: "3000", method: "POST", proxyPath: "/frontier-api/api/brain/multiverse" },
+  councilDeliberate: fm("/api/council/deliberate"),
+  adapterToggle: fm("/api/grand-unified/adapter/toggle"),
+  launcherLaunch: fm("/api/launcher/launch"),
+  launcherStop: fm("/api/launcher/stop"),
+  launcherToggle: fm("/api/launcher/component/toggle"),
+  hydroExecutePaper: fm("/api/hydro/execute-paper"),
+  thermoRefresh: fm("/api/thermo-fluid/refresh"),
+  radarRefresh: fm("/api/radar/refresh"),
+  eegBaitTest: fm("/api/eeg/bait-test"),
+  genomeFalsifyTest: fm("/api/genome/falsify-test"),
+  neuralDreamCycle: fm("/api/neural/dream-cycle"),
+  telemetryRefreshAll: fm("/api/telemetry/refresh-all"),
+  metacogSelfTest: fm("/api/metacognition/self-test"),
+  switchboardToggle: fm("/api/bridge/switchboard/toggle"),
+  releaseLedgerRecord: fm("/api/bridge/release-ledger/record"),
+  orcaRefreshProof: fm("/api/orca/refresh-proof"),
+  multiverseToggle: fm("/api/brain/multiverse"),
 };
