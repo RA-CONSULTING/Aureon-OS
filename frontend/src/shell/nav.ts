@@ -94,6 +94,14 @@ export const NAV_SECTIONS: NavSection[] = [
         Component: lazy(() => import("./pages/OverviewPage")),
       },
       {
+        path: "/bridge",
+        label: "Ship Bridge v2.3",
+        description: "5-station, 11-workspace AI intelligence & orbital observatory bridge console",
+        icon: Satellite,
+        Component: lazy(() => import("@/AureonOSConsole")),
+        live: true,
+      },
+      {
         path: "/platform/repo-map",
         label: "Repo Map",
         description: "Whole-repo systems map and capability routes",

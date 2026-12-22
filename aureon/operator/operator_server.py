@@ -1342,6 +1342,18 @@ def create_app(
         applied = "applied to the operator now" if flag.effect == "live" else flag.effect_note
         return jsonify({"ok": True, "flag": _switchboard.flag_view(flag), "applied": applied})
 
+    # ── Append-only production release ledger (read-only evidence store) ──────────
+    from aureon.operator.release_ledger import build_release_ledger_receipt as _build_release_ledger_receipt
+
+    @app.get("/api/operator/release-ledger")
+    def operator_release_ledger():
+        raw_limit = request.args.get("limit", "25")
+        try:
+            limit = max(1, min(int(raw_limit), 100))
+        except (TypeError, ValueError):
+            limit = 25
+        return jsonify(_json_safe(_build_release_ledger_receipt(limit=limit)))
+
     # ── Unified Connections (all external sources: trading → NASA) ──────────────
     from aureon.operator import connections_api as _conn_api
     from aureon.operator.connections_catalog import get_connection as _get_conn

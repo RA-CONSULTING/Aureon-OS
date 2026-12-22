@@ -39,6 +39,7 @@ logger = logging.getLogger("aureon.core.organism_daemon")
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _HEARTBEAT_PATH = _REPO_ROOT / "state" / "organism_daemon_heartbeat.json"
 _BREATH_COUNT = 0
+_LAST_JOURNEY_TS = 0.0
 
 
 def _env_flag(name: str, default: str = "1") -> bool:
@@ -496,6 +497,10 @@ def breathe(organs: dict[str, Any]) -> None:
             breathe_solar_system_harmonic_synthesis(bus=organs.get("bus"))
         except Exception as exc:  # noqa: BLE001
             logger.debug("solar harmonic research breath skipped: %s", exc)
+    # Fuse the whole-body field BEFORE Dr. Auris 7B and Tandem Nexus run so
+    # read_canonical_field() and organism_consensus carry fresh live coherence
+    # for Gear 1 (field) and all 18 HNC field producers in this same breath.
+    breathe_field(organs)
     # Dr. Auris Throne <-> Aureon 7B bridge: cadence-throttled BPE + 9x Colony + 3-gear synthesis
     if _env_flag("AUREON_AURIS_7B_BREATH") and not os.environ.get("PYTEST_CURRENT_TEST"):
         try:
@@ -517,7 +522,6 @@ def breathe(organs: dict[str, Any]) -> None:
             breathe_tandem_cognitive_nexus(bus=organs.get("bus"))
         except Exception as exc:  # noqa: BLE001
             logger.debug("tandem cognitive nexus breath skipped: %s", exc)
-    breathe_field(organs)
     # Metacognition: after fusing the whole-body field, the organism reads its
     # OWN signals and scores its self-coherence, then loops that assessment back
     # into the field as a sub-field (the β·Λ(t−τ) self-term at the organism
@@ -613,15 +617,22 @@ def breathe(organs: dict[str, Any]) -> None:
     # The journey: record one snapshot of the automation progress index so the climb
     # toward "the whole repo, fully automated" is captured breath by breath as the
     # connectome weaves more of the body. Read + append only; a dormant index isn't
-    # recorded (no fabricated point). Guarded.
-    try:
-        from aureon.saas.automation_index import record_journey
+    # recorded (no fabricated point). Throttled outside pytest to avoid reloading
+    # SystemCoordinator (2,143 systems) every 15s breath. Guarded.
+    global _LAST_JOURNEY_TS
+    _journey_due = bool(os.environ.get("PYTEST_CURRENT_TEST")) or (
+        (time.time() - _LAST_JOURNEY_TS) >= float(_env_int("AUREON_JOURNEY_INTERVAL_S", 300))
+    )
+    if _journey_due:
+        _LAST_JOURNEY_TS = time.time()
+        try:
+            from aureon.saas.automation_index import record_journey
 
-        snap = record_journey()
-        if snap:
-            logger.info("🗺️ automation — %.1f%% toward fully automated", snap["index_pct"])
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("automation journey skipped: %s", exc)
+            snap = record_journey()
+            if snap:
+                logger.info("🗺️ automation — %.1f%% toward fully automated", snap["index_pct"])
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("automation journey skipped: %s", exc)
 
     if not os.environ.get("PYTEST_CURRENT_TEST"):
         global _BREATH_COUNT

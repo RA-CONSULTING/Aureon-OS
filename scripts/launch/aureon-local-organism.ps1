@@ -11,6 +11,7 @@ param(
     [switch]$NoMonitor,
     [switch]$CoreOnly,
     [switch]$ArmedPaper,
+    [switch]$ArmedLive,
     [switch]$Guarded
 )
 
@@ -22,21 +23,38 @@ if (-not (Test-Path -LiteralPath $Python)) {
     throw "Missing $Python. Run install.cmd --smoke first."
 }
 
+$ServiceDir = Join-Path $Root "state\launcher"
+$ArmedLiveFlag = Join-Path $ServiceDir "armed-live"
+$GuardedFlagEarly = Join-Path $ServiceDir "guarded"
+$UseArmedLive = (($ArmedLive -or (Test-Path -LiteralPath $ArmedLiveFlag)) -and -not $Guarded -and -not (Test-Path -LiteralPath $GuardedFlagEarly))
+
 $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"
-$env:AUREON_LIVE_TRADING = "0"
-$env:AUREON_DISABLE_REAL_ORDERS = "1"
-$env:AUREON_DISABLE_EXCHANGE_MUTATIONS = "1"
-# Armed-paper: with $ArmedPaper, order-intent publishing and the unified order
-# executor flag are switched ON while DRY_RUN stays 1. The house gate
-# (unified_market_trader: _unified_executor_enabled / _runtime_real_orders_allowed)
-# structurally refuses to execute whenever DRY_RUN=1, so a draft order can be
-# published as an intent but a real send stays impossible until DRY_RUN=0 AND a
-# complete exchange key group is present AND the go-live HOLD is lifted by the
-# operator. Without $ArmedPaper, keep the observe-only defaults.
-$env:AUREON_ORDER_INTENT_PUBLISH = if ($ArmedPaper) { "1" } else { "0" }
-$env:AUREON_UNIFIED_ORDER_EXECUTOR = if ($ArmedPaper) { "1" } else { "0" }
-$env:AUREON_DRY_RUN = "1"
+if ($UseArmedLive) {
+    $env:AUREON_AUTONOMY_MODE = "full"
+    $env:AUREON_LIVE_TRADING = "1"
+    $env:AUREON_FUSION_ARM_LIVE = "1"
+    $env:AUREON_DISABLE_REAL_ORDERS = "0"
+    $env:AUREON_DISABLE_EXCHANGE_MUTATIONS = "0"
+    $env:AUREON_ORDER_INTENT_PUBLISH = "1"
+    $env:AUREON_UNIFIED_ORDER_EXECUTOR = "1"
+    $env:AUREON_DRY_RUN = "0"
+    $env:DRY_RUN = "0"
+} else {
+    $env:AUREON_LIVE_TRADING = "0"
+    $env:AUREON_DISABLE_REAL_ORDERS = "1"
+    $env:AUREON_DISABLE_EXCHANGE_MUTATIONS = "1"
+    # Armed-paper: with $ArmedPaper, order-intent publishing and the unified order
+    # executor flag are switched ON while DRY_RUN stays 1. The house gate
+    # (unified_market_trader: _unified_executor_enabled / _runtime_real_orders_allowed)
+    # structurally refuses to execute whenever DRY_RUN=1, so a draft order can be
+    # published as an intent but a real send stays impossible until DRY_RUN=0 AND a
+    # complete exchange key group is present AND the go-live HOLD is lifted by the
+    # operator. Without $ArmedPaper, keep the observe-only defaults.
+    $env:AUREON_ORDER_INTENT_PUBLISH = if ($ArmedPaper) { "1" } else { "0" }
+    $env:AUREON_UNIFIED_ORDER_EXECUTOR = if ($ArmedPaper) { "1" } else { "0" }
+    $env:AUREON_DRY_RUN = "1"
+}
 $env:AUREON_PLUG_AND_PLAY = "0"
 # Self-repair consumes the autonomy audit (journaled, approval-gated); the
 # repository .env already carries AUREON_SELF_REPAIR_ENABLE=1 — export it so the
@@ -57,7 +75,6 @@ $MonitorPid = Join-Path $MonitorDir "monitor.pid"
 $MonitorOut = Join-Path $MonitorDir "monitor.out.log"
 $MonitorErr = Join-Path $MonitorDir "monitor.err.log"
 $MonitorScript = Join-Path $Root "scripts\monitor\aureon_health_monitor.py"
-$ServiceDir = Join-Path $Root "state\launcher"
 $ServicePid = Join-Path $ServiceDir "service.pid"
 $ServiceStop = Join-Path $ServiceDir "service.stop"
 
@@ -286,8 +303,9 @@ if ($Guarded -or (Test-Path -LiteralPath $GuardedFlag)) {
     $env:AUREON_AUTONOMY_MODE = "full"
 }
 $CoreOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_daemon,organ/world_view_analytics_daemon,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/unified_market_status,organ/bus_bridge"
+$ArmedLiveList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_daemon,organ/world_view_analytics_daemon,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/solar_system_collector,organ/sero_space_weather,organ/market_stream_feeder,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/orca_command_center,organ/bus_bridge,organ/unified_market_trader"
 $FullOnlyList = "organ/hnc_core,organ/hnc_live_daemon,organ/organism_daemon,organ/world_view_analytics_daemon,organ/quantum_quackers_mesh,organ/nexus_earth_codex_mesh,organ/fluid_wave_cycle_forensics,organ/global_energy_prediction_engine,organ/repo_legacy_unification,organ/dwc_worker,organ/real_time_data_feeder,organ/schumann_real_daemon,organ/organism_circulation,organ/operator_gateway,organ/frontend_vite,organ/unified_market_status,organ/mind_thought_action_hub,organ/bus_bridge,organ/wave_dashboard"
-$Only = if ($UseCoreOnly) { $CoreOnlyList } else { $FullOnlyList }
+$Only = if ($UseCoreOnly) { $CoreOnlyList } elseif ($UseArmedLive) { $ArmedLiveList } else { $FullOnlyList }
 $Arguments = @(
     "-B", "-m", "aureon.launch.master",
     "--only",

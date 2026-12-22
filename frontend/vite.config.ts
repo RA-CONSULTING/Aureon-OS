@@ -14,6 +14,11 @@ export default defineConfig(({ mode }) => {
     || "http://127.0.0.1:8790";
   const operatorToken =
     process.env.VITE_OPERATOR_TOKEN || process.env.AUREON_OPERATOR_API_KEY || "";
+  const frontierUrl = process.env.VITE_FRONTIER_URL || "http://127.0.0.1:3000";
+  const stackUrl = process.env.VITE_STACK_URL || "http://127.0.0.1:8787";
+  const stackWsUrl = stackUrl.replace(/^http/, "ws");
+  const mcpPublicUrl = process.env.VITE_MCP_PUBLIC_URL || "http://127.0.0.1:8077";
+
   const apiProxy: ProxyOptions = {
     target: operatorUrl,
     changeOrigin: true,
@@ -34,6 +39,28 @@ export default defineConfig(({ mode }) => {
     // The error sink keeps 8088. This config does not bind 8080.
     port: 5173,
     proxy: {
+      "/frontier-api": {
+        target: frontierUrl,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/frontier-api/, ""),
+      },
+      "/stack-api": {
+        target: stackUrl,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/stack-api/, ""),
+      },
+      "/bridge-ws": {
+        target: stackWsUrl,
+        ws: true,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/bridge-ws/, ""),
+      },
+      "/mcp-public": {
+        target: mcpPublicUrl,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/mcp-public/, "/mcp"),
+      },
+      "/operator-mcp": apiProxy,
       "/api": apiProxy,
       "/healthz": apiProxy,
       "/readyz": apiProxy,

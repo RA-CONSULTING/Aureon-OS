@@ -404,9 +404,9 @@ export interface NativeAureonIntelligenceSnapshot {
 
 export interface OrganismSnapshot {
   organismActive: boolean;
-  autonomyMode: 'full-paper' | 'guarded';
+  autonomyMode: 'full-paper' | 'guarded' | 'armed-live';
   tradingMode: string;
-  releaseBoundary: 'HOLD';
+  releaseBoundary: 'HOLD' | 'ARMED_LIVE';
   cycle: number;
   uptimeSeconds: number;
   bootedAt: string;
@@ -433,7 +433,7 @@ export interface OrganismSnapshot {
     aurisNodes: AurisNode[];
   };
   portfolio: {
-    mode: 'PAPER';
+    mode: 'PAPER' | 'LIVE';
     totalEquityUsd: number;
     cashAvailableUsd: number;
     pnlTodayUsd: number;

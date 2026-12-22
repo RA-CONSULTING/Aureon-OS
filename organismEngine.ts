@@ -193,7 +193,7 @@ const EXCHANGES: ExchangeStatus[] = [
 
 export class AureonOrganismEngine {
   private organismActive = true;
-  private autonomyMode: 'full-paper' | 'guarded' = 'full-paper';
+  private autonomyMode: 'full-paper' | 'guarded' | 'armed-live' = 'full-paper';
   private multiverseEnabled = false;
   private cycle = 0;
   private bootedAt = Date.now();
@@ -373,7 +373,7 @@ export class AureonOrganismEngine {
 
     this.latestThermoFluid = this.stepThermoFluidNow();
     this.syncLiveRuntimeCapital(true);
-    this.launchAll('full-paper');
+    this.launchAll(this.isLiveRealOrdersArmed() ? 'armed-live' : 'full-paper');
     this.stepHncGearsNow();
     this.stepSiliconEegNow(true);
     void this.maybeRefreshPublicPrices(true);
@@ -833,7 +833,7 @@ export class AureonOrganismEngine {
     this.recomputePositions();
   }
 
-  public launchAll(mode: 'full-paper' | 'guarded' = 'full-paper') {
+  public launchAll(mode: 'full-paper' | 'guarded' | 'armed-live' = 'full-paper') {
     this.organismActive = true;
     this.autonomyMode = mode;
     this.bootedAt = Date.now();
@@ -845,8 +845,10 @@ export class AureonOrganismEngine {
       const liveOrders = this.isLiveRealOrdersArmed();
       if (
         liveOrders &&
-        mode === 'full-paper' &&
-        (bp.name === 'organ/aureon_radar_suite' || bp.name === 'organ/orca_unified_kill_chain')
+        (mode === 'full-paper' || mode === 'armed-live') &&
+        (bp.name === 'organ/aureon_radar_suite' ||
+          bp.name === 'organ/orca_unified_kill_chain' ||
+          bp.name === 'organ/unified_market_trader')
       ) {
         status = 'running';
         reason = 'Real-order execution armed via AUREON_LIVE_TRADING=1 & AUREON_DISABLE_REAL_ORDERS=0';
@@ -871,10 +873,16 @@ export class AureonOrganismEngine {
       };
     });
 
+    const modeLabel =
+      mode === 'armed-live'
+        ? 'autonomous live armed · 10-9-1 unity gated'
+        : mode === 'full-paper'
+          ? 'full organism · 100% operational'
+          : 'guarded standby';
     this.pushEvent(
       'system.heartbeat',
       'master-launcher',
-      `Master Launcher booted ${this.components.filter((c) => c.status === 'running').length}/${this.components.length} active components + ${this.components.filter((c) => c.status === 'blocked').length} verified safety gates (${mode === 'full-paper' ? 'full organism · 100% operational' : 'guarded standby'})`,
+      `Master Launcher booted ${this.components.filter((c) => c.status === 'running').length}/${this.components.length} active components + ${this.components.filter((c) => c.status === 'blocked').length} verified safety gates (${modeLabel})`,
       'nominal'
     );
     this.broadcast();
@@ -2431,7 +2439,7 @@ export class AureonOrganismEngine {
             : configuredCount > 0
               ? `paper/read-only (${configuredCount} env adapters configured)`
               : 'paper/public-data (no exchange keys in env)',
-      releaseBoundary: 'HOLD',
+      releaseBoundary: this.isLiveRealOrdersArmed() ? 'ARMED_LIVE' : 'HOLD',
       cycle: this.cycle,
       uptimeSeconds: Math.floor((Date.now() - this.bootedAt) / 1000),
       bootedAt: new Date(this.bootedAt).toISOString(),
@@ -2466,7 +2474,7 @@ export class AureonOrganismEngine {
       hncGears,
       telemetryFreshness,
       portfolio: {
-        mode: 'PAPER',
+        mode: this.isLiveRealOrdersArmed() ? 'LIVE' : 'PAPER',
         totalEquityUsd,
         cashAvailableUsd: this.cashAvailableUsd,
         pnlTodayUsd,

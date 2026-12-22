@@ -1,5 +1,6 @@
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
+import { spawn } from 'node:child_process';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -402,9 +403,143 @@ async function createApp() {
 
   // Master Launcher controls
   app.post('/api/launcher/launch', (req: Request, res: Response) => {
-    const mode = req.body?.mode === 'guarded' ? 'guarded' : 'full-paper';
+    const rawMode = String(req.body?.mode ?? 'full-paper');
+    const mode =
+      rawMode === 'guarded' ? 'guarded' : rawMode === 'armed-live' ? 'armed-live' : 'full-paper';
     organism.launchAll(mode);
     res.json(organism.getSnapshot());
+  });
+
+  // Loopback-only Ship Bridge operator controls (strictly disabled on public read-only mirrors)
+  const isLoopbackControlAllowed = (req: Request): boolean => {
+    if (process.env.AUREON_PUBLIC_READ_ONLY === '1') return false;
+    const addr = String(req.socket?.remoteAddress || req.ip || '').trim();
+    return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+  };
+
+  const resolveProjectPython = (): string => {
+    const winVenv = path.join(ROOT_DIR, '.venv', 'Scripts', 'python.exe');
+    if (fsSync.existsSync(winVenv)) return winVenv;
+    const unixVenv = path.join(ROOT_DIR, '.venv', 'bin', 'python');
+    if (fsSync.existsSync(unixVenv)) return unixVenv;
+    return process.platform === 'win32' ? 'python' : 'python3';
+  };
+
+  const runBridgePythonJson = (
+    script: string,
+    payload: Record<string, unknown>
+  ): Promise<{ code: number; json: Record<string, unknown> | null; stderr: string }> =>
+    new Promise((resolve) => {
+      const py = resolveProjectPython();
+      const child = spawn(py, ['-B', '-c', script], {
+        cwd: ROOT_DIR,
+        env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let out = '';
+      let err = '';
+      const timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          // ignore
+        }
+      }, 15000);
+      child.stdout.on('data', (chunk: Buffer) => {
+        out += chunk.toString('utf8');
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        err += chunk.toString('utf8');
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        let parsed: Record<string, unknown> | null = null;
+        try {
+          const trimmed = out.trim();
+          if (trimmed) parsed = JSON.parse(trimmed) as Record<string, unknown>;
+        } catch {
+          parsed = null;
+        }
+        resolve({ code: code ?? 1, json: parsed, stderr: err.slice(0, 300) });
+      });
+      child.stdin.write(JSON.stringify(payload));
+      child.stdin.end();
+    });
+
+  app.post('/api/bridge/switchboard/toggle', async (req: Request, res: Response) => {
+    if (!isLoopbackControlAllowed(req)) {
+      res.status(403).json({ ok: false, error: 'loopback_operator_control_required' });
+      return;
+    }
+    const flagId = String(req.body?.flagId ?? req.body?.flag_id ?? '').trim();
+    if (!/^[A-Z0-9_]+$/.test(flagId)) {
+      res.status(400).json({ ok: false, error: 'invalid_flag_id' });
+      return;
+    }
+    if (typeof req.body?.enabled !== 'boolean') {
+      res.status(400).json({ ok: false, error: 'boolean_enabled_required' });
+      return;
+    }
+    const enabled = Boolean(req.body.enabled);
+    const confirm = typeof req.body?.confirm === 'string' ? req.body.confirm : '';
+    const pyScript = [
+      'import json, sys',
+      'from aureon.operator import feature_switchboard as sb',
+      'req = json.loads(sys.stdin.read() or "{}")',
+      'fid = str(req.get("flagId") or "")',
+      'en = bool(req.get("enabled"))',
+      'conf = str(req.get("confirm") or "")',
+      'flag = sb.get_flag(fid)',
+      'if flag is None:',
+      '    print(json.dumps({"ok": False, "status": 404, "error": "unknown_feature_flag", "flagId": fid}))',
+      'elif flag.kind == "hard_boundary" and en and conf != fid:',
+      '    print(json.dumps({"ok": False, "status": 400, "error": "hard_boundary_confirm_required", "confirm_required": fid}))',
+      'else:',
+      '    sb.save_flag(fid, en)',
+      '    print(json.dumps({"ok": True, "status": 200, "flag": sb.flag_view(flag), "summary": sb.summary()}))',
+    ].join('\n');
+    const result = await runBridgePythonJson(pyScript, { flagId, enabled, confirm });
+    const status = Number(result.json?.status ?? (result.code === 0 ? 200 : 500));
+    if (result.json?.ok === true) {
+      process.env[flagId] = enabled ? '1' : '0';
+      if (flagId === 'AUREON_LIVE_TRADING' && enabled) {
+        organism.launchAll('armed-live');
+      }
+    }
+    res.status(status).json(
+      result.json ?? { ok: false, error: 'switchboard_toggle_failed', detail: result.stderr }
+    );
+  });
+
+  app.post('/api/bridge/release-ledger/record', async (req: Request, res: Response) => {
+    if (!isLoopbackControlAllowed(req)) {
+      res.status(403).json({ ok: false, error: 'loopback_operator_control_required' });
+      return;
+    }
+    const eventType = String(req.body?.event_type ?? 'release_decision').trim();
+    const actor = String(req.body?.actor ?? 'ship_bridge_operator').trim().slice(0, 80);
+    const note = String(req.body?.note ?? 'Ship Bridge v2.3 live armed checkpoint').trim().slice(0, 240);
+    const mode = String(req.body?.mode ?? organism.getSnapshot().tradingMode).trim().slice(0, 120);
+    const pyScript = [
+      'import json, sys',
+      'from aureon.operator.release_ledger import append_release_ledger_event, build_release_ledger_receipt',
+      'req = json.loads(sys.stdin.read() or "{}")',
+      'try:',
+      '    ev = append_release_ledger_event(',
+      '        event_type=str(req.get("event_type") or "release_decision"),',
+      '        actor=str(req.get("actor") or "ship_bridge_operator"),',
+      '        payload={"note": str(req.get("note") or ""), "mode": str(req.get("mode") or ""), "source": "ship_bridge_v2.3"},',
+      '    )',
+      '    rec = build_release_ledger_receipt(limit=25)',
+      '    print(json.dumps({"ok": True, "status": 200, "event": ev, "receipt": rec}))',
+      'except Exception as exc:',
+      '    print(json.dumps({"ok": False, "status": 400, "error": str(exc)[:200]}))',
+    ].join('\n');
+    const result = await runBridgePythonJson(pyScript, { event_type: eventType, actor, note, mode });
+    const status = Number(result.json?.status ?? (result.code === 0 ? 200 : 500));
+    res.status(status).json(
+      result.json ?? { ok: false, error: 'release_ledger_record_failed', detail: result.stderr }
+    );
   });
 
   app.post('/api/launcher/stop', (_req: Request, res: Response) => {

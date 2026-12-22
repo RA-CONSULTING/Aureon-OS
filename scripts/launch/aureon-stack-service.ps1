@@ -15,6 +15,7 @@ $PidFile = Join-Path $StateDir "service.pid"
 $StopFlag = Join-Path $StateDir "service.stop"
 $CoreOnlyFlag = Join-Path $StateDir "core-only"
 $GuardedFlag = Join-Path $StateDir "guarded"
+$ArmedLiveFlag = Join-Path $StateDir "armed-live"
 $LogFile = Join-Path $LogDir "stack_service.log"
 $Launcher = Join-Path $PSScriptRoot "aureon-local-organism.ps1"
 
@@ -69,6 +70,8 @@ try {
             }
             if (Test-Path -LiteralPath $GuardedFlag) {
                 $LauncherArgs["Guarded"] = $true
+            } elseif (Test-Path -LiteralPath $ArmedLiveFlag) {
+                $LauncherArgs["ArmedLive"] = $true
             }
             & $Launcher @LauncherArgs *>> $LogFile
         } catch {

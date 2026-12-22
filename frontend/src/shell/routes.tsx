@@ -7,10 +7,11 @@
  * Every page is lazy-loaded so each surface is its own chunk.
  */
 
-import { lazy } from "react";
+import { Suspense, lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import ShellLayout from "./ShellLayout";
 import PublicLayout from "./PublicLayout";
+import { PageSkeleton, RouteErrorBoundary } from "./Page";
 import { AuthGate } from "@/components/AuthGate";
 import { ALL_NAV_ITEMS } from "./nav";
 
@@ -18,6 +19,7 @@ const LandingPage = lazy(() => import("./pages/LandingPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const EvidencePage = lazy(() => import("./pages/EvidencePage"));
 const CompanyPage = lazy(() => import("./pages/CompanyPage"));
+const BridgeConsolePage = lazy(() => import("@/AureonOSConsole"));
 
 const CONSOLE_FIRST = import.meta.env.VITE_CONSOLE_FIRST === "1";
 
@@ -33,6 +35,18 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    path: "/bridge",
+    element: (
+      <AuthGate>
+        <RouteErrorBoundary name="Ship Bridge v2.3">
+          <Suspense fallback={<PageSkeleton />}>
+            <BridgeConsolePage />
+          </Suspense>
+        </RouteErrorBoundary>
+      </AuthGate>
+    ),
+  },
+  {
     // The operator console is auth-gated (a no-op unless VITE_REQUIRE_AUTH=1);
     // the public PublicLayout subtree above stays open in every build.
     element: (
@@ -40,7 +54,7 @@ export const router = createBrowserRouter([
         <ShellLayout />
       </AuthGate>
     ),
-    children: ALL_NAV_ITEMS.map((item) => ({
+    children: ALL_NAV_ITEMS.filter((item) => item.path !== "/bridge").map((item) => ({
       path: item.path.replace(/^\//, ""),
       element: <item.Component />,
     })),

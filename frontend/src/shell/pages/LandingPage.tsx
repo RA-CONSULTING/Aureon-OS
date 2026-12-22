@@ -114,6 +114,11 @@ export default function LandingPage() {
                 Open the console <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
             </Button>
+            <Button asChild size="lg" variant="secondary">
+              <Link to="/bridge">
+                Launch Ship Bridge v2.3 <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
             <Button asChild size="lg" variant="outline">
               <Link to="/evidence">
                 See the evidence <ArrowRight className="ml-1.5 h-4 w-4" />
