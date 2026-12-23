@@ -67,8 +67,20 @@ export default defineConfig(({ mode }) => {
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
+  // The SGP4 Web Worker (src/bridge/globe/sgp4Worker.ts) imports satellite.js v7, whose
+  // package entry re-exports optional WASM builds that use top-level await. Module
+  // workers (`new Worker(url, { type: "module" })`) must therefore be emitted as ES.
+  worker: {
+    format: "es",
+  },
   resolve: {
     alias: [
+      {
+        // satellite.js v7 optional Emscripten WASM runtimes (top-level await + node:* imports).
+        // The SGP4 worker uses only the pure-JS API, so exclude the WASM payload from the bundle.
+        find: /^#wasm-(single|multi)-thread$/,
+        replacement: path.resolve(__dirname, "./src/bridge/globe/satelliteWasmStub.ts"),
+      },
       {
         find: /^@\/integrations\/supabase\/client$/,
         replacement: path.resolve(__dirname, "./src/integrations/supabase/client.ts"),

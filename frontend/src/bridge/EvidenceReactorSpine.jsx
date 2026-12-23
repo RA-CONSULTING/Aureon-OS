@@ -125,6 +125,7 @@ export function EvidenceReactorSpine({
   inspectedReceipt = null,
   onInspectReceipt = null,
   onOpenAudit,
+  inDrawer = false,
 }) {
   const { ledger, organism, focusFrame, focusReceipts, focusChainValid, sseEeg } = telemetry;
 
@@ -165,7 +166,13 @@ export function EvidenceReactorSpine({
   ].filter(Boolean).length;
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-l border-[#1d394e]/85 bg-[#05111b]/92 p-2.5 backdrop-blur-md xl:flex">
+    <aside
+      className={
+        inDrawer
+          ? "flex w-full flex-col rounded-lg border border-[#1d394e]/85 bg-[#05111b]/92 p-2.5"
+          : "hidden w-64 shrink-0 flex-col border-l border-[#1d394e]/85 bg-[#05111b]/92 p-2.5 backdrop-blur-md xl:flex"
+      }
+    >
       <div className="flex shrink-0 items-center justify-between border-b border-[#1b364a] pb-2">
         <div>
           <div className="font-mono text-[10px] font-bold tracking-wider text-[#e5be67]">

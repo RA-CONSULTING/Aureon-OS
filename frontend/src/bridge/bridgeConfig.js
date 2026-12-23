@@ -156,6 +156,9 @@ export const BRIDGE_ENDPOINTS = [
   o("o_bots", "/api/bots", "Bot Fleet Telemetry", "S03", "secondary"),
   o("o_trades", "/api/trades", "Observed Trades Ledger", "S03", "secondary"),
   o("o_release_ledger", "/api/operator/release-ledger", "Python Release Ledger (SHA-256)", "S04", "core"),
+  o("o_planetary_globe", "/api/planetary/globe", "Planetary Command Globe (L01-L04)", "S01", "core"),
+  o("o_planetary_ovation", "/api/planetary/ovation", "NOAA OVATION 360x181 Aurora Grid", "S01", "core"),
+  o("o_planetary_omm", "/api/planetary/omm", "CelesTrak CCSDS OMM JSON Swarm", "S01", "core"),
 
   // :8077 Public Streamable HTTP MCP Server (4 JSON-RPC 2.0 probes)
   m("mcp_initialize", "JSON-RPC initialize", "MCP Initialize Handshake", "S05"),

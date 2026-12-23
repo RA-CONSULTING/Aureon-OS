@@ -1,0 +1,31 @@
+{
+  "schema": "aureon.planet.assets.attribution.v1",
+  "release_boundary": "HOLD",
+  "offline_safe": true,
+  "bundled_vector_assets": [
+    {
+      "file": "countries-110m.json",
+      "package": "world-atlas@2.0.2",
+      "source": "Natural Earth 4.1.0 Public Domain",
+      "license": "ISC / Public Domain"
+    },
+    {
+      "file": "countries-50m.json",
+      "package": "world-atlas@2.0.2",
+      "source": "Natural Earth 4.1.0 Public Domain",
+      "license": "ISC / Public Domain"
+    },
+    {
+      "file": "land-50m.json",
+      "package": "world-atlas@2.0.2",
+      "source": "Natural Earth 4.1.0 Public Domain",
+      "license": "ISC / Public Domain"
+    }
+  ],
+  "nasa_visible_earth_references": [
+    { "layer": "Day Albedo / Bathymetry", "title": "Blue Marble Next Generation", "records": [73776, 73909], "license": "NASA Public Domain" },
+    { "layer": "Night City Lights", "title": "VIIRS Black Marble 2016", "records": [144898], "license": "NASA Public Domain" },
+    { "layer": "Cloud Layer", "title": "Blue Marble Clouds", "records": [57747], "license": "NASA Public Domain" },
+    { "layer": "Shaded Relief", "title": "Shaded Topography", "records": [73934, 57752], "license": "NASA Public Domain" }
+  ]
+}

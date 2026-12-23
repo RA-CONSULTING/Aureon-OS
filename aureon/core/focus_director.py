@@ -33,9 +33,9 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 
 SCHEMA_VERSION = "aureon.focus_frame.v1"
 RECEIPT_SCHEMA = "aureon.focus_director.receipt.v1"
@@ -68,7 +68,7 @@ def _sha256_obj(obj: Any) -> str:
     return hashlib.sha256(_canonical_json(obj).encode("utf-8")).hexdigest()
 
 
-def _safe_float(val: Any, default: Optional[float] = None) -> Optional[float]:
+def _safe_float(val: Any, default: float | None = None) -> float | None:
     if val is None or isinstance(val, bool):
         return default
     try:
@@ -78,9 +78,9 @@ def _safe_float(val: Any, default: Optional[float] = None) -> Optional[float]:
         return default
 
 
-def _utc_solar_terminator(now_ts: Optional[float] = None) -> Dict[str, Any]:
+def _utc_solar_terminator(now_ts: float | None = None) -> Dict[str, Any]:
     """Compute the exact real UTC subsolar longitude & latitude (solar terminator)."""
-    dt = datetime.fromtimestamp(time.time() if now_ts is None else now_ts, tz=timezone.utc)
+    dt = datetime.fromtimestamp(time.time() if now_ts is None else now_ts, tz=UTC)
     utc_hours = dt.hour + dt.minute / 60.0 + dt.second / 3600.0
     subsolar_lon = ((12.0 - utc_hours) * 15.0 + 180.0) % 360.0 - 180.0
     day_of_year = dt.timetuple().tm_yday
@@ -152,11 +152,11 @@ class FocusDirector:
 
     def __init__(
         self,
-        repo_root: Optional[Path] = None,
+        repo_root: Path | None = None,
         *,
         min_dwell_s: float = 8.0,
         max_dwell_s: float = 22.0,
-        hysteresis_margin: float = 0.15,
+        hysteresis_margin: float = 0.12,
         salience_threshold: float = 0.28,
         stale_threshold_s: float = 120.0,
         poll_interval_s: float = 1.0,
@@ -174,6 +174,9 @@ class FocusDirector:
         self.min_dwell_s = max(5.0, float(min_dwell_s))
         self.max_dwell_s = max(self.min_dwell_s + 2.0, float(max_dwell_s))
         self.hysteresis_margin = float(hysteresis_margin)
+        self.decay_tau_s = 12.0  # Section 5C: S_active(t) = S_0 * exp(-dt / 12.0)
+        self.extreme_override_floor = 0.92
+        self.extreme_override_margin = 0.25
         self.salience_threshold = float(salience_threshold)
         self.stale_threshold_s = float(stale_threshold_s)
         self.poll_interval_s = max(0.25, float(poll_interval_s))
@@ -181,25 +184,25 @@ class FocusDirector:
 
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._subscribers: List[Callable[[Dict[str, Any]], None]] = []
 
         # Incremental tail cursors
         self._thoughts_offset: int = 0
         self._thoughts_initialized: bool = False
         self._substrate_mtimes: Dict[str, float] = {}
-        self._last_gamma: Optional[float] = None
-        self._last_lambda: Optional[float] = None
-        self._last_life_score: Optional[float] = None
+        self._last_gamma: float | None = None
+        self._last_lambda: float | None = None
+        self._last_life_score: float | None = None
         self._trace_values: deque[float] = deque(maxlen=64)
         self._trace_channel: str = "HNC Γ(t) live_trace"
 
         # Salience queue & active dwell state
         self._queue: Dict[str, FocusEvent] = {}  # keyed by domain_tag to coalesce noisy bursts
-        self._active: Optional[FocusEvent] = None
+        self._active: FocusEvent | None = None
         self._active_started_ts: float = 0.0
         self._seq: int = 0
-        self._latest_frame: Optional[Dict[str, Any]] = None
+        self._latest_frame: Dict[str, Any] | None = None
 
         # Ingest stats
         self._thoughts_ingested: int = 0
@@ -209,11 +212,11 @@ class FocusDirector:
 
         # Governance & hold state
         self._global_hold_active: bool = False
-        self._global_hold_reason: Optional[str] = None
-        self._global_hold_actor: Optional[str] = None
-        self._global_hold_at: Optional[str] = None
+        self._global_hold_reason: str | None = None
+        self._global_hold_actor: str | None = None
+        self._global_hold_at: str | None = None
         self._veto_state: Dict[str, Any] = {}
-        self._release_ledger_head: Optional[str] = None
+        self._release_ledger_head: str | None = None
 
         # Append-only receipt chain
         self._receipts: deque[Dict[str, Any]] = deque(maxlen=64)
@@ -270,7 +273,7 @@ class FocusDirector:
         except Exception:
             self._dropped_malformed += 1
 
-    def _read_release_ledger_head(self) -> Optional[str]:
+    def _read_release_ledger_head(self) -> str | None:
         if not self.release_ledger_path.is_file():
             return None
         try:
@@ -306,7 +309,7 @@ class FocusDirector:
         now_ts: float,
     ) -> Dict[str, Any]:
         self._receipt_seq += 1
-        dt_iso = datetime.fromtimestamp(now_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        dt_iso = datetime.fromtimestamp(now_ts, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         body = {
             "schema": RECEIPT_SCHEMA,
             "sequence": self._receipt_seq,
@@ -340,7 +343,7 @@ class FocusDirector:
             pass
         return receipt
 
-    def _safe_read_json(self, path: Path) -> Tuple[Optional[Dict[str, Any]], Optional[float]]:
+    def _safe_read_json(self, path: Path) -> Tuple[Dict[str, Any] | None, float | None]:
         if not path.is_file():
             return None, None
         try:
@@ -390,7 +393,7 @@ class FocusDirector:
         if existing is None or evt.risk_tier > existing.risk_tier or evt.salience >= existing.salience - 0.05:
             self._queue[evt.domain_tag] = evt
 
-    def ingest_thought(self, thought: Dict[str, Any], now_ts: Optional[float] = None) -> Optional[FocusEvent]:
+    def ingest_thought(self, thought: Dict[str, Any], now_ts: float | None = None) -> FocusEvent | None:
         """Normalize a single ThoughtBus dict envelope fail-closed."""
         if not isinstance(thought, dict):
             self._dropped_malformed += 1
@@ -503,8 +506,8 @@ class FocusDirector:
 
         rows = self._tail_jsonl_lines(self.hnc_trace_path, max_bytes=49152, max_lines=48)
         gammas: List[float] = []
-        last_lambda: Optional[float] = None
-        last_life: Optional[float] = None
+        last_lambda: float | None = None
+        last_life: float | None = None
         for r in rows:
             g = _safe_float(
                 r.get("gamma")
@@ -828,12 +831,46 @@ class FocusDirector:
 
     @staticmethod
     def _score_salience(anomaly_sigma: float, delta_gamma: float, risk_tier: int) -> float:
+        """Section 5C salience: S in [0, 1] from SNR z-score, |ΔΓ|, provenance tier; S=2.0 exclusively for Tier-0 HOLD/VETO."""
         if risk_tier >= 3:
-            return 1.0
+            return 2.0
         norm_anom = min(1.0, max(0.0, abs(anomaly_sigma) / 4.5))
         norm_dg = min(1.0, max(0.0, abs(delta_gamma) / 0.08))
         norm_risk = min(1.0, max(0.0, risk_tier / 3.0))
         return round(min(1.0, 0.45 * norm_anom + 0.30 * norm_dg + 0.25 * norm_risk), 4)
+
+    def decayed_active_salience(self, now_ts: float) -> float:
+        """Exact Section 5C exponential salience decay: S_active(t) = S_0 * exp(-Δt / 12.0)."""
+        if self._active is None:
+            return 0.0
+        if self._active.salience >= 2.0:
+            return 2.0
+        dt = max(0.0, now_ts - self._active_started_ts)
+        return round(self._active.salience * math.exp(-dt / self.decay_tau_s), 5)
+
+    def should_preempt(self, cand_salience: float, now_ts: float) -> tuple[bool, str]:
+        """Exact Section 5C Anti-Thrash Hysteresis Law.
+
+        Switch stations ONLY when:
+          1. Immediate Tier-0 HOLD / VETO preemption (S_cand == 2.0), OR
+          2. Extreme anomaly override (S_cand > 0.92 AND S_cand > S_0 + 0.25), OR
+          3. Dwell cleared & decayed margin beaten (Δt >= 8.0s AND S_cand > S_active(t) + 0.12), OR
+          4. Active station has expired past max_dwell_s or is None.
+        """
+        if cand_salience >= 2.0:
+            return True, "tier0_hold_preempt"
+        if self._active is None:
+            return True, "initial_lock"
+        s0 = self._active.salience
+        if cand_salience > self.extreme_override_floor and cand_salience > (s0 + self.extreme_override_margin):
+            return True, "extreme_anomaly_override"
+        dt = max(0.0, now_ts - self._active_started_ts)
+        s_active_t = self.decayed_active_salience(now_ts)
+        if dt >= self.min_dwell_s and cand_salience > (s_active_t + self.hysteresis_margin):
+            return True, "dwell_hysteresis_cleared"
+        if dt >= self.max_dwell_s:
+            return True, "max_dwell_rotation"
+        return False, "dwell_lock_suppressed"
 
     def _ordered_queue(self) -> List[FocusEvent]:
         return sorted(
@@ -842,7 +879,7 @@ class FocusDirector:
             reverse=True,
         )
 
-    def _evaluate_decision(self, evt: Optional[FocusEvent], hard_hold: bool) -> Dict[str, Any]:
+    def _evaluate_decision(self, evt: FocusEvent | None, hard_hold: bool) -> Dict[str, Any]:
         queen_gate = self._veto_state.get("queen_gate") if isinstance(self._veto_state, dict) else None
         queen_ok = bool(isinstance(queen_gate, dict) and queen_gate.get("actualized") is True)
         auris_adv = str(self._veto_state.get("dr_auris_advisory") or "OBSERVE") if isinstance(self._veto_state, dict) else "OBSERVE"
@@ -894,7 +931,7 @@ class FocusDirector:
             self._global_hold_active = True
             self._global_hold_reason = str(reason or "operator_break_glass_hold")[:160]
             self._global_hold_actor = str(actor or "operator_bridge")[:80]
-            self._global_hold_at = datetime.fromtimestamp(now_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self._global_hold_at = datetime.fromtimestamp(now_ts, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             self._persist_hold()
 
             hold_evt = FocusEvent(
@@ -938,7 +975,7 @@ class FocusDirector:
             self._global_hold_active = False
             self._global_hold_reason = None
             self._global_hold_actor = str(actor or "operator_bridge")[:80]
-            self._global_hold_at = datetime.fromtimestamp(now_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self._global_hold_at = datetime.fromtimestamp(now_ts, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
             self._persist_hold()
             self._active = None
             self._active_started_ts = 0.0
@@ -977,7 +1014,7 @@ class FocusDirector:
 
     # ── Core Tick & Frame Construction ───────────────────────────────────────
 
-    def step(self, now_ts: Optional[float] = None) -> Dict[str, Any]:
+    def step(self, now_ts: float | None = None) -> Dict[str, Any]:
         """Run one deterministic FocusDirector cycle and return the ui.focus_frame."""
         ts = time.time() if now_ts is None else float(now_ts)
         with self._lock:
@@ -992,7 +1029,7 @@ class FocusDirector:
             veto_hard = bool(self._veto_state.get("hard_veto_active") is True)
             hard_hold = self._global_hold_active or veto_hard
 
-            minted: Optional[Dict[str, Any]] = None
+            minted: Dict[str, Any] | None = None
             ordered = self._ordered_queue()
 
             if hard_hold:
@@ -1026,14 +1063,7 @@ class FocusDirector:
 
                 should_switch = False
                 if top_cand is not None:
-                    if top_cand.risk_tier >= 3:
-                        should_switch = True
-                    elif self._active is None:
-                        should_switch = True
-                    elif dwell_elapsed >= self.min_dwell_s and top_cand.salience >= (self._active.salience + self.hysteresis_margin):
-                        should_switch = True
-                    elif dwell_elapsed >= self.max_dwell_s:
-                        should_switch = True
+                    should_switch, _ = self.should_preempt(top_cand.salience, ts)
 
                 if should_switch and top_cand is not None:
                     self._queue.pop(top_cand.domain_tag, None)
@@ -1061,9 +1091,9 @@ class FocusDirector:
             self._publish_frame_locked(frame)
             return frame
 
-    def _build_frame(self, now_ts: float, latest_receipt: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _build_frame(self, now_ts: float, latest_receipt: Dict[str, Any] | None = None) -> Dict[str, Any]:
         self._seq += 1
-        dt_iso = datetime.fromtimestamp(now_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        dt_iso = datetime.fromtimestamp(now_ts, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         term = _utc_solar_terminator(now_ts)
         veto_hard = bool(self._veto_state.get("hard_veto_active") is True)
         hard_hold = self._global_hold_active or veto_hard
@@ -1181,6 +1211,10 @@ class FocusDirector:
             "trigger": trigger,
             "rationale_strip": rationale_strip,
             "salience": round(salience, 4),
+            "salience_s0": round(self._active.salience, 4) if self._active is not None else 0.0,
+            "salience_decayed": self.decayed_active_salience(now_ts),
+            "decay_tau_s": self.decay_tau_s,
+            "hysteresis_margin": self.hysteresis_margin,
             "anomaly_sigma": round(anomaly_sigma, 2),
             "delta_gamma": round(delta_gamma, 5),
             "risk_tier": risk_tier,
@@ -1267,7 +1301,7 @@ class FocusDirector:
             rows = list(self._receipts)
         if not rows:
             return True
-        prev_hash: Optional[str] = None
+        prev_hash: str | None = None
         for row in rows:
             if prev_hash is not None and row.get("previous_hash") != prev_hash:
                 return False
@@ -1302,7 +1336,7 @@ class FocusDirector:
 
 
 _SINGLETON_LOCK = threading.Lock()
-_SINGLETON: Optional[FocusDirector] = None
+_SINGLETON: FocusDirector | None = None
 
 
 def get_focus_director(*, start_background: bool = False) -> FocusDirector:

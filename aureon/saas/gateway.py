@@ -655,6 +655,59 @@ def register_saas_routes(app: Any) -> Any:
     def saas_cognition_substrates():
         return jsonify(json_safe({"surface": "substrates", "data": substrates_surface()}))
 
+    # ── Aggregated Planetary, Harmonic & Market Command Console routes ────────
+    @app.get("/api/planetary/globe")
+    @_guarded
+    def saas_planetary_globe():
+        from aureon.saas.planetary_globe import build_planetary_globe_payload
+
+        refresh = str(request.args.get("refresh", "0")).strip() == "1"
+        include_ovation = str(request.args.get("include_ovation", "0")).strip() == "1"
+        include_omm = str(request.args.get("include_omm", "0")).strip() == "1"
+        payload = build_planetary_globe_payload(
+            refresh=refresh,
+            include_ovation=include_ovation,
+            include_omm=include_omm,
+        )
+        return jsonify(json_safe(_stamp(payload, str(payload.get("truth_status") or "no_data"))))
+
+    @app.get("/api/planetary/ovation")
+    @_guarded
+    def saas_planetary_ovation():
+        from aureon.saas.planetary_globe import build_planetary_ovation_payload
+
+        refresh = str(request.args.get("refresh", "0")).strip() == "1"
+        payload = build_planetary_ovation_payload(refresh=refresh)
+        avail = bool((payload.get("ovation") or {}).get("available"))
+        return jsonify(json_safe(_stamp(payload, "live" if avail else "no_data")))
+
+    @app.get("/api/planetary/omm")
+    @_guarded
+    def saas_planetary_omm():
+        from aureon.saas.planetary_globe import build_planetary_omm_payload
+
+        refresh = str(request.args.get("refresh", "0")).strip() == "1"
+        payload = build_planetary_omm_payload(refresh=refresh)
+        avail = bool(
+            (payload.get("stations") or {}).get("available")
+            or (payload.get("active") or {}).get("available")
+        )
+        return jsonify(json_safe(_stamp(payload, "live" if avail else "no_data")))
+
+    @app.get("/api/planetary/stream")
+    @_guarded
+    def saas_planetary_stream():
+        from flask import Response, stream_with_context
+
+        from aureon.saas.planetary_globe import iter_planetary_sse_events
+
+        once = str(request.args.get("once", "0")).strip() == "1"
+        return Response(
+            stream_with_context(iter_planetary_sse_events(max_events=1 if once else 0, interval_s=2.0)),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"},
+        )
+
     @app.get("/api/manifests/<name>")
     @_guarded
     def saas_manifest(name: str):

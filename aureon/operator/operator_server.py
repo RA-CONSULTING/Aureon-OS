@@ -350,6 +350,8 @@ _TENANT_SHOWCASE = {
     ("GET", "/api/cognition/bus"), ("GET", "/api/cognition/connectome"),
     ("GET", "/api/cognition/field"), ("GET", "/api/cognition/mycelium"),
     ("GET", "/api/substrates"), ("GET", "/api/cognition/substrates"),
+    ("GET", "/api/planetary/globe"), ("GET", "/api/planetary/ovation"),
+    ("GET", "/api/planetary/omm"), ("GET", "/api/planetary/stream"),
 }
 _TENANT_ALLOWED = _TENANT_OWN_PLANE | _TENANT_SHOWCASE
 

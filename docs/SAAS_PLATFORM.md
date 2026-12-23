@@ -128,6 +128,10 @@ same security envelope (bearer auth / rate-limit / metrics / health from
 | `GET`  | `/api/automation` | Progress toward "the whole repo, fully automated" — one honest % decomposed by dimension (connectivity · integration · consciousness · surfacing) + by category, composed from real coverage only. See [`architecture/AUTOMATION_INDEX.md`](architecture/AUTOMATION_INDEX.md). |
 | `GET`  | `/api/manifests/<name>` | A frontend manifest, rendered live (404 lists available names). |
 | `POST` | `/api/manifests/refresh` | Rebuild the catalog; static files rewritten only with `AUREON_WRITE_STATIC_MANIFESTS=1`. |
+| `GET`  | `/api/planetary/globe` | Planetary, Harmonic & Market Command Console bundle (Layer 01 NOAA SWPC/USGS/NASA EONET/CelesTrak OMM/OpenSky + Layer 02 HNC/9-Node Auris/RF/DWC + Layer 03/04 HOLD & `orders=0`). |
+| `GET`  | `/api/planetary/ovation` | NOAA SWPC OVATION Prime `360x181` aurora probability grid (`base64` `Uint8Array`) for direct GPU `DataTexture` rendering. |
+| `GET`  | `/api/planetary/omm` | Cached CelesTrak CCSDS OMM JSON orbital element sets (`stations` + `active`, preserving 6-digit NORAD IDs `>= 100000`, `>= 6h` TTL). |
+| `GET`  | `/api/planetary/stream` | Read-only SSE stream combining planetary state updates with `FocusDirector` (`ui.focus_frame`) updates. |
 
 ---
 
