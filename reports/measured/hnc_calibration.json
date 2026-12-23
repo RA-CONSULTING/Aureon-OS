@@ -1,47 +1,41 @@
 {
   "schema": "aureon.hnc-calibration.v1",
-  "generated_utc": "2026-12-03T16:38:59+00:00",
-  "status": "hold",
+  "generated_utc": "2026-12-23T09:36:07+00:00",
+  "status": "pass",
   "dry_run": false,
-  "installed": false,
+  "installed": true,
   "trace": [
     {
       "path": "state/hnc_live_trace.jsonl.2",
-      "present": true,
-      "rows_read": 5504,
-      "rows_new": 5504,
-      "skipped": 155,
-      "sha256": "68d185789524830467249d5b47c2b95a02dce9f40bdbbf838919cf7e9a81a975"
+      "present": false
     },
     {
       "path": "state/hnc_live_trace.jsonl.1",
-      "present": true,
-      "rows_read": 9099,
-      "rows_new": 9099,
-      "skipped": 8,
-      "sha256": "fb78a4e0de90c3967f33d36b0fd0be1793117a26352c533796e35237d19bfa3c"
+      "present": false
     },
     {
       "path": "state/hnc_live_trace.jsonl",
       "present": true,
-      "rows_read": 1688,
-      "rows_new": 1688,
-      "skipped": 62,
-      "sha256": "8b962d59ec868697e5d263afb25ba318d243125126787a089491cb4fd4853a57"
+      "rows_read": 1796,
+      "rows_new": 1796,
+      "skipped": 2039,
+      "sha256": "dce353caa1eaaeaf3fc11e8990e7972be7f01323be8025c789e62ce19fec9e6d"
     },
     {
-      "merged_samples": 16291,
-      "step_min": 1,
-      "step_max": 16626
+      "merged_samples": 1796,
+      "step_min": 218745,
+      "step_max": 220540
     }
   ],
   "split": {
-    "train": 11403,
-    "holdout": 4888,
+    "train": 1257,
+    "holdout": 539,
     "train_fraction": 0.7
   },
   "fit": {
-    "mode": "full",
+    "mode": "damped_detrended_full",
+    "trace_drift_saturated": true,
+    "train_drift_slope_per_step": 0.068964,
     "delta_t": 5,
     "tau_candidates": [
       1,
@@ -55,59 +49,67 @@
       30
     ],
     "alpha_bounds": [
-      0.0,
-      2.0
+      0.05,
+      1.5
     ],
     "g_bounds": [
       0.1,
-      10.0
+      4.0
     ],
     "beta_bounds": [
-      0.0,
-      1.2
+      0.6,
+      0.92
     ],
     "raw": {
-      "alpha": 0.059214,
-      "g": 2.630843,
-      "beta": 1.00001,
-      "tau": 1,
-      "train_r_squared": 0.999995
+      "alpha": 0.100801,
+      "g": 0.1,
+      "beta": 0.991885,
+      "tau": 10,
+      "train_r_squared": 0.98788
     },
     "installed_params": {
-      "alpha": 0.059214,
-      "g": 2.630843,
-      "beta": 1.00001,
-      "tau": 1,
+      "alpha": 0.46156,
+      "g": 0.1,
+      "beta": 0.92,
+      "tau": 10,
       "delta_t": 5
     },
-    "beta_clamped": false,
-    "beta_policy": "clamp_to_0.6_1.1"
+    "equilibrium_check": {
+      "lambda_mean": 6.899265,
+      "lambda_std": 0.123893,
+      "lambda_max": 7.230336,
+      "observer_tanh_mean": 0.596825,
+      "observer_tanh_max": 0.612694
+    },
+    "beta_clamped": true,
+    "beta_policy": "damped_stability_island_0.6_0.92"
   },
   "holdout": {
     "baseline_defaults": {
-      "r_squared": 0.999987,
-      "rmse": 0.315314,
-      "std": 87.802249,
-      "n": 4878.0
+      "r_squared": 0.948982,
+      "rmse": 0.331739,
+      "std": 1.468708,
+      "n": 529.0
     },
     "fitted_raw_beta": {
-      "r_squared": 0.999958,
-      "rmse": 0.572174,
-      "std": 87.913211,
-      "n": 4884.0
+      "r_squared": 0.98801,
+      "rmse": 0.160824,
+      "std": 1.468708,
+      "n": 529.0
     },
     "fitted_clamped_beta": {
-      "r_squared": 0.999958,
-      "rmse": 0.572174,
-      "std": 87.913211,
-      "n": 4884.0
+      "r_squared": 0.983358,
+      "rmse": 0.189468,
+      "std": 1.468708,
+      "n": 529.0
     }
   },
   "acceptance": {
     "holdout_beats_mean": true,
     "holdout_rmse_below_std": true,
     "beta_within_stability_island": true,
-    "holdout_not_worse_than_defaults": false
+    "observer_active_not_saturated": true,
+    "holdout_not_worse_than_defaults": true
   },
   "commands": {
     "calibrate": "python -m aureon.evaluation.hnc_calibration",
@@ -115,7 +117,7 @@
     "after_proof": "python -m aureon.observer.benchmark --duration 300 --tag after-fitted"
   },
   "git": {
-    "head": "ba0e2664c3d45b1ce56592ec76ab702856dde236",
+    "head": "e6ce1b7a3771b67c078da1f17869e4dc9845cd1a",
     "dirty": true
   },
   "claim_boundary": "Fit of the live LambdaEngine master equation on the recorded live trace; holdout metrics are out-of-sample on the chronological tail. Safety thresholds (Queen veto, Auris bands, QGITA gates) were not tuned."

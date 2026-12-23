@@ -299,7 +299,13 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
     changes: dict[str, float] = {}
 
     # 0. Unified multi-venue price cache (preserves real non-zero 24h deltas from Binance/Kraken/Alpaca/Capital)
-    unified_data = _read_json(REPO_ROOT / "ws_cache" / "unified_prices.json")
+    unified_path = REPO_ROOT / "ws_cache" / "unified_prices.json"
+    ws_path = REPO_ROOT / "ws_cache" / "ws_prices.json"
+    unified_mtime = unified_path.stat().st_mtime if unified_path.is_file() else 0.0
+    ws_mtime = ws_path.stat().st_mtime if ws_path.is_file() else 0.0
+    ws_is_fresher = ws_mtime >= unified_mtime
+
+    unified_data = _read_json(unified_path)
     u_tickers = unified_data.get("ticker_cache") or unified_data.get("tickers") or (unified_data if isinstance(unified_data, dict) else {})
     if isinstance(u_tickers, dict):
         for sym, info in u_tickers.items():
@@ -321,16 +327,22 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
             except (TypeError, ValueError):
                 pass
 
-    ws_data = _read_json(REPO_ROOT / "ws_cache" / "ws_prices.json")
+    ws_data = _read_json(ws_path)
     raw_prices = ws_data.get("prices") if isinstance(ws_data.get("prices"), dict) else {}
     for sym, val in raw_prices.items():
         try:
             p = float(val)
             if math.isfinite(p) and p > 0:
                 key = str(sym).upper()
-                prices[key] = p
+                if ws_is_fresher or key not in prices:
+                    prices[key] = p
                 if key in {"BTC", "ETH", "SOL", "ADA", "XRP", "DOGE", "LINK", "DOT"}:
-                    prices.setdefault(f"{key}USD", p)
+                    if ws_is_fresher:
+                        prices[f"{key}USD"] = p
+                        prices[f"{key}USDT"] = p
+                    else:
+                        prices.setdefault(f"{key}USD", p)
+                        prices.setdefault(f"{key}USDT", p)
         except (TypeError, ValueError):
             pass
     for cache_key in ("ticker_cache", "tickers"):
@@ -338,16 +350,24 @@ def _collect_live_market_map() -> tuple[dict[str, float], dict[str, float]]:
         for sym, info in raw_tickers.items():
             if not isinstance(info, dict):
                 continue
-            key = str(sym).upper().split(":")[-1]
-            if key.endswith("USDT"):
-                key = key[:-1]
+            raw_sym = str(sym).upper().split(":")[-1]
+            key = raw_sym[:-1] if raw_sym.endswith("USDT") else raw_sym
             try:
                 p = float(info.get("price") or 0.0)
                 if math.isfinite(p) and p > 0:
-                    prices.setdefault(key, p)
+                    if ws_is_fresher:
+                        prices[key] = p
+                        if raw_sym != key:
+                            prices[raw_sym] = p
+                    else:
+                        prices.setdefault(key, p)
+                        if raw_sym != key:
+                            prices.setdefault(raw_sym, p)
                 ch = float(info.get("change24h") or info.get("change") or info.get("change_pct") or 0.0)
                 if math.isfinite(ch) and (abs(ch) > 1e-9 or key not in changes):
                     changes[key] = ch
+                    if raw_sym != key and (abs(ch) > 1e-9 or raw_sym not in changes):
+                        changes[raw_sym] = ch
             except (TypeError, ValueError):
                 pass
 
@@ -871,6 +891,171 @@ def refresh_whale_orderbook_sonar() -> dict[str, Any]:
 
 
 _QUEEN_METACOG_SINGLETON: Any = None
+_QGITA_HNC_ANALYZERS: dict[str, Any] = {}
+_QGITA_ENGINES: dict[str, Any] = {}
+_HNC_CORE_SINGLETON: Any = None
+
+
+def _compute_live_qgita_hnc_confluence(
+    ticker_cache: dict[str, Any],
+    now_epoch: float,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """Run fixed QGITAMarketAnalyzer + QGITAEngine + 9-node AurisState + HarmonicNexusCore
+    over top liquid real exchange pairs (zero extra HTTP calls, <15ms/cycle)."""
+    global _HNC_CORE_SINGLETON
+    signals: dict[str, dict[str, Any]] = {}
+    summary: dict[str, Any] = {
+        "active": False,
+        "evaluated_pairs": 0,
+        "ftcp_total": 0,
+        "lhe_total": 0,
+        "locked_confluence_count": 0,
+        "distortion_blocked_count": 0,
+        "canonical_hnc_gamma": None,
+        "canonical_hnc_beta": None,
+    }
+    if not ticker_cache:
+        return signals, summary
+
+    try:
+        from aureon.core.hnc_field import read_canonical_field
+        from aureon.strategies.hnc_master_protocol import HarmonicNexusCore
+        from aureon.wisdom.aureon_qgita import AurisState, QGITAEngine, execute_auris_loop
+        from aureon.wisdom.aureon_qgita_framework import QGITAMarketAnalyzer
+    except Exception:
+        return signals, summary
+
+    hnc_gamma = 0.65
+    try:
+        cf = read_canonical_field()
+        if getattr(cf, "available", False) and cf.coherence_gamma is not None:
+            hnc_gamma = max(0.0, min(1.0, float(cf.coherence_gamma)))
+            summary["canonical_hnc_gamma"] = round(hnc_gamma, 4)
+    except Exception:
+        pass
+    try:
+        lh = _read_json(STATE_DIR / "lambda_history.json")
+        if isinstance(lh.get("beta"), (int, float)):
+            summary["canonical_hnc_beta"] = float(lh["beta"])
+    except Exception:
+        pass
+
+    if _HNC_CORE_SINGLETON is None:
+        _HNC_CORE_SINGLETON = HarmonicNexusCore()
+
+    # Select up to 36 highest-volume venue:pair rows so cycle stays sub-15ms
+    ranked: list[tuple[float, str, dict[str, Any]]] = []
+    for key, entry in ticker_cache.items():
+        if not isinstance(entry, dict) or ":" not in str(key):
+            continue
+        px = float(entry.get("price") or 0.0)
+        if not math.isfinite(px) or px <= 0.0:
+            continue
+        vol = float(entry.get("volume") or entry.get("volume_24h") or 0.0)
+        ranked.append((vol if math.isfinite(vol) else 0.0, str(key), entry))
+    ranked.sort(key=lambda x: x[0], reverse=True)
+
+    # Also seed from live unified_runtime_status.json QGITA signals if present
+    rt = _read_json(STATE_DIR / "unified_runtime_status.json")
+    rt_qgita = (((rt.get("central_beat") or {}).get("world_financial_ecosystem") or {}).get("qgita") or {}).get("signals") or []
+    rt_by_sym: dict[str, dict[str, Any]] = {}
+    for item in rt_qgita:
+        if isinstance(item, dict) and item.get("symbol"):
+            rt_by_sym[str(item["symbol"]).upper()] = item
+
+    for _vol, key, entry in ranked[:36]:
+        venue, pair = key.split(":", 1)
+        venue_l = venue.lower().strip()
+        pair_u = pair.upper().strip()
+        dedup = f"{venue_l}:{pair_u}"
+        px = float(entry.get("price") or 0.0)
+        chg = float(entry.get("change24h") or entry.get("change_24h") or entry.get("change_pct") or 0.0)
+        vol = max(0.0, float(entry.get("volume") or entry.get("volume_24h") or 0.0))
+        hi = float(entry.get("high") or px * (1.0 + max(0.002, abs(chg) / 200.0)))
+        lo = float(entry.get("low") or px * (1.0 - max(0.002, abs(chg) / 200.0)))
+
+        # 1. Fixed per-symbol QGITAMarketAnalyzer (cadence & scale invariant)
+        az = _QGITA_HNC_ANALYZERS.get(dedup)
+        if az is None:
+            az = QGITAMarketAnalyzer()
+            _QGITA_HNC_ANALYZERS[dedup] = az
+        az.feed_price(px, timestamp=now_epoch)
+
+        # 2. Fixed per-symbol QGITAEngine (multi-scale Fibonacci lock)
+        qeng = _QGITA_ENGINES.get(dedup)
+        if qeng is None:
+            qeng = QGITAEngine()
+            _QGITA_ENGINES[dedup] = qeng
+        qeng.register({"time": now_epoch, "price": px, "high": hi, "low": lo, "volume": vol, "momentum": chg / 100.0})
+
+        # 3. Fixed 9-node Auris loop
+        ast = execute_auris_loop(AurisState({"time": now_epoch, "price": px, "high": hi, "low": lo, "volume": vol, "change_pct": chg}))
+
+        # 4. Fixed HarmonicNexusCore 440Hz distortion detector
+        buf_px = list(az.price_buffer)[-21:]
+        if len(buf_px) < 3:
+            prev_24 = px / max(0.1, 1.0 + chg / 100.0)
+            buf_px = [prev_24, 0.5 * (prev_24 + px), px]
+        hnc_res = _HNC_CORE_SINGLETON.analyze_symbol(pair_u, buf_px, volume=vol, market_type="CRYPTO")
+        hnc_state = str(hnc_res.get("harmonic_state") or "TRANSITION")
+
+        ftcp_cnt = 0
+        lhe_cnt = 0
+        lh_int = 0.0
+        global_r = 0.0
+        q_dir = "NEUTRAL"
+        q_conf = 0.50
+
+        if len(az.price_buffer) >= 10:
+            q_res = az.analyze()
+            if isinstance(q_res, dict) and q_res.get("status") == "complete":
+                ftcp_cnt = int((q_res.get("stage1") or {}).get("ftcp_count", 0) or 0)
+                lhe_cnt = int((q_res.get("stage2") or {}).get("lhe_count", 0) or 0)
+                lh_int = float((q_res.get("stage2") or {}).get("current_lighthouse_intensity", 0.0) or 0.0)
+                global_r = float((q_res.get("coherence") or {}).get("global_R", 0.0) or 0.0)
+                q_sig = q_res.get("signals") or {}
+                q_dir = str(q_sig.get("direction") or "NEUTRAL").upper()
+                q_conf = float(q_sig.get("confidence", 0.50) or 0.50)
+        elif pair_u in rt_by_sym:
+            rs = rt_by_sym[pair_u]
+            ftcp_cnt = int(rs.get("ftcp_count", 0) or 0)
+            lhe_cnt = int(rs.get("lhe_count", 0) or 0)
+            lh_int = float(rs.get("lighthouse_intensity", 0.0) or 0.0)
+            global_r = float(rs.get("global_R", 0.0) or 0.0)
+            q_dir = str(rs.get("direction") or "NEUTRAL").upper()
+            q_conf = float(rs.get("confidence", 0.50) or 0.50)
+
+        qev = qeng.evaluate()
+        if isinstance(qev, dict) and qev.get("direction") in {"long", "short"} and float(qev.get("confidence", 0.0)) >= 0.55:
+            q_dir = "BULLISH" if qev["direction"] == "long" else "BEARISH"
+            q_conf = max(q_conf, float(qev["confidence"]))
+
+        sig_row = {
+            "direction": q_dir,
+            "confidence": round(q_conf, 4),
+            "ftcp_count": ftcp_cnt,
+            "lhe_count": lhe_cnt,
+            "lighthouse_intensity": round(lh_int, 4),
+            "global_R": round(global_r, 4),
+            "hnc_harmonic_state": hnc_state,
+            "hnc_implied_freq": round(float(hnc_res.get("implied_frequency", 528.0)), 2),
+            "hnc_coherence_gamma": round(hnc_gamma, 4),
+            "auris_tiger_cut": bool(ast.tigerCut),
+            "auris_prism": str(ast.prismStatus),
+            "auris_synapse": round(float(ast.synapseStrength), 4),
+            "auris_falcon_surge": bool(ast.falconSurge),
+        }
+        signals[dedup] = sig_row
+        summary["evaluated_pairs"] += 1
+        summary["ftcp_total"] += ftcp_cnt
+        summary["lhe_total"] += lhe_cnt
+        if hnc_state == "DISTORTION":
+            summary["distortion_blocked_count"] += 1
+        elif q_dir in {"BULLISH", "BEARISH"} and (lhe_cnt > 0 or q_conf >= 0.55) and not ast.tigerCut:
+            summary["locked_confluence_count"] += 1
+
+    summary["active"] = summary["evaluated_pairs"] > 0
+    return signals, summary
 
 
 def refresh_taxonomy_correlation_and_probability(
@@ -926,6 +1111,13 @@ def refresh_taxonomy_correlation_and_probability(
     except Exception:
         calibration_params = {}
 
+    qgita_hnc_signals: dict[str, dict[str, Any]] = {}
+    qgita_hnc_summary: dict[str, Any] = {"active": False, "evaluated_pairs": 0}
+    try:
+        qgita_hnc_signals, qgita_hnc_summary = _compute_live_qgita_hnc_confluence(ticker_cache, time.time())
+    except Exception:
+        qgita_hnc_signals = {}
+
     try:
         from aureon.strategies.category_probability_calibrator import build_calibrated_probability_matrix
 
@@ -949,6 +1141,7 @@ def refresh_taxonomy_correlation_and_probability(
             solar_cme_context=solar_cal_ctx,
             narrative_context=narr_guard_ctx,
             calibration_params=calibration_params if calibration_params else None,
+            qgita_hnc_signals=qgita_hnc_signals if qgita_hnc_signals else None,
         )
     except Exception as exc:
         prob_matrix = {"error": str(exc), "evaluated_directional_pairs": 0, "actionable_pairs": 0}
@@ -970,6 +1163,7 @@ def refresh_taxonomy_correlation_and_probability(
         "taxonomy_summary": taxonomy_summary,
         "pricing_structure_summary": taxonomy_summary.get("pricing_structure_summary", {}),
         "calibrated_probability_matrix": prob_matrix,
+        "qgita_hnc_confluence": qgita_hnc_summary,
         "energy_flow": energy_flow,
         "unified_backtest": unified_backtest,
     }

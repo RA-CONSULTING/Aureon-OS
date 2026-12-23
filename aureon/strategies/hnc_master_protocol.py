@@ -536,15 +536,15 @@ class HarmonicNexusCore:
         # Clamp to reasonable range
         implied_freq = max(100, min(1000, implied_freq))
         
-        # Determine harmonic state
+        # Determine harmonic state (check 440Hz distortion band BEFORE broad >250Hz anchor)
         if implied_freq > 520 and coherence > 0.6:
             harmonic_state = "LOVE"  # 528 Hz zone
         elif implied_freq > 500:
             harmonic_state = "VISION"  # 512 Hz zone
+        elif 420.0 < implied_freq < 460.0:
+            harmonic_state = "DISTORTION"  # 440 Hz zone
         elif implied_freq > 250:
             harmonic_state = "ANCHOR"  # 256 Hz zone
-        elif implied_freq > 420 and implied_freq < 460:
-            harmonic_state = "DISTORTION"  # 440 Hz zone
         else:
             harmonic_state = "TRANSITION"
         

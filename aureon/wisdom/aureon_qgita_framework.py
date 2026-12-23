@@ -75,6 +75,8 @@ class FTCP:
     g_eff: float             # Effective gravity signal
     local_contrast: float    # |x(τk) - x(τk-1)|²
     is_valid: bool
+    sample_index: int = -1   # Sample index in source array for Stage-2 alignment
+    direction_sign: float = 0.0  # +1 convex trough (bullish), -1 concave peak (bearish)
     
     
 @dataclass
@@ -191,15 +193,41 @@ class FibonacciTimeLattice:
         return nearest
         
     def map_signal_to_lattice(self, times: np.ndarray, values: np.ndarray) -> Dict[int, float]:
-        """Map a signal onto the Fibonacci lattice"""
-        mapped = {}
-        
+        """Map a signal onto the Fibonacci lattice (only knots within the series span)."""
+        mapped: Dict[int, float] = {}
+        if len(times) == 0 or len(values) == 0:
+            return mapped
+        t_min = float(times[0])
+        t_max = float(times[-1])
         for knot in self.knots:
-            # Find closest signal value to this knot
-            idx = np.argmin(np.abs(times - knot.tau))
+            if knot.tau < t_min - 0.5 or knot.tau > t_max + 0.5:
+                continue
+            idx = int(np.argmin(np.abs(times - knot.tau)))
             if idx < len(values):
-                mapped[knot.k] = values[idx]
-                
+                mapped[knot.k] = float(values[idx])
+        return mapped
+
+    def map_signal_with_indices(
+        self, times: np.ndarray, values: np.ndarray, *, anchor_end: bool = False
+    ) -> Dict[int, Tuple[int, float, float]]:
+        """Map signal onto forward (from t_min) or reverse (from t_max) Fibonacci knots.
+
+        Returns ``{k: (sample_idx, value, actual_tau)}`` only for knots strictly inside ``[t_min, t_max]``.
+        """
+        mapped: Dict[int, Tuple[int, float, float]] = {}
+        if len(times) == 0 or len(values) == 0:
+            return mapped
+        t_min = float(times[0])
+        t_max = float(times[-1])
+        seen_idx: set[int] = set()
+        for knot in self.knots:
+            target_t = (t_max - knot.tau) if anchor_end else (t_min + knot.tau)
+            if target_t < t_min - 0.5 or target_t > t_max + 0.5:
+                continue
+            idx = int(np.argmin(np.abs(times - target_t)))
+            if idx < len(values) and idx not in seen_idx:
+                seen_idx.add(idx)
+                mapped[knot.k] = (idx, float(values[idx]), float(times[idx]))
         return mapped
 
 
@@ -293,82 +321,103 @@ class FTCPDetector:
                      times: np.ndarray, 
                      values: np.ndarray) -> List[FTCP]:
         """
-        Detect Fibonacci-Tightened Curvature Points in a signal
+        Detect Fibonacci-Tightened Curvature Points in a signal (scale-invariant & cadence-invariant).
         
         Args:
-            times: Array of timestamps
+            times: Array of timestamps (normalized to bar cadence)
             values: Array of signal values
             
         Returns:
             List of detected FTCPs
         """
-        if len(values) < 3:
+        if len(values) < 3 or len(times) < 3:
             return []
-            
-        ftcps = []
-        
-        # Map signal to Fibonacci lattice
-        mapped = self.lattice.map_signal_to_lattice(times, values)
-        
-        # Adaptive threshold based on signal statistics
-        if self.adaptive_threshold and len(values) > 10:
-            signal_std = np.std(values)
-            adaptive_theta = self.theta * (1 + signal_std)
-        else:
-            adaptive_theta = self.theta
-            
-        # Check each interior knot (k >= 2)
-        for k in range(2, min(len(self.lattice.knots) - 1, len(mapped) - 1)):
-            if k-1 not in mapped or k not in mapped or k+1 not in mapped:
-                continue
-                
-            knot = self.lattice.knots[k]
-            knot_prev = self.lattice.knots[k-1]
-            knot_next = self.lattice.knots[k+1]
-            
-            x_prev = mapped[k-1]
-            x_curr = mapped[k]
-            x_next = mapped[k+1]
-            
-            # Check Condition 1: Golden-Ratio Timing
-            phi_match = 1.0 - abs(knot.interval_ratio - PHI_INVERSE) / self.epsilon
-            phi_match = max(0.0, min(1.0, phi_match))
-            
-            is_golden = knot.phi_deviation <= self.epsilon
-            
-            # Compute discrete curvature
-            curvature = self.compute_discrete_curvature(
-                x_prev, x_curr, x_next,
-                knot_prev.tau, knot.tau, knot_next.tau
-            )
-            
-            # Check Condition 2: Curvature Spike
-            is_spike = abs(curvature) > adaptive_theta
-            
-            # Local contrast
-            local_contrast = abs(x_curr - x_prev)
-            
-            # Compute effective gravity
-            g_eff = self.compute_effective_gravity(
-                curvature, knot.interval_ratio, local_contrast
-            )
-            
-            # Create FTCP (valid only if both conditions met)
-            ftcp = FTCP(
-                timestamp=knot.tau,
-                knot_index=k,
-                curvature=curvature,
-                interval_ratio=knot.interval_ratio,
-                phi_match=phi_match,
-                g_eff=g_eff,
-                local_contrast=local_contrast,
-                is_valid=is_golden and is_spike
-            )
-            
-            if ftcp.is_valid:
-                ftcps.append(ftcp)
-                self.ftcp_history.append(ftcp)
-                
+
+        vals = np.asarray(values, dtype=float)
+        t_arr = np.asarray(times, dtype=float)
+        # Dimensionless z-score scaling so BTC ($88,000), PEPE ($0.00001), and unit-variance
+        # signals all produce exact scale-invariant curvature and effective gravity.
+        sig_std = float(np.std(vals))
+        if sig_std < 1e-12:
+            return []
+        z_vals = (vals - float(np.mean(vals))) / sig_std
+        # Local step dispersion normalized to single-sample sigma (diff(white_noise) has std sqrt(2))
+        z_diffs = np.abs(np.diff(z_vals))
+        mad_step = float(np.median(z_diffs)) * 1.4826 if z_diffs.size > 0 else math.sqrt(2.0)
+        rms_step = float(np.sqrt(np.mean(z_diffs ** 2))) if z_diffs.size > 0 else math.sqrt(2.0)
+        local_noise = max(0.08, min(rms_step, max(mad_step, rms_step * 0.5)) / math.sqrt(2.0))
+
+        # Scale-invariant bend threshold (theta=0.1 default -> ~2.65 sigma above local noise floor)
+        bend_threshold = (
+            max(0.25, self.theta * 26.5 * local_noise)
+            if self.adaptive_threshold
+            else max(0.05, self.theta)
+        )
+
+        ftcps: List[FTCP] = []
+        seen_samples: set[int] = set()
+
+        # Check both forward-anchored (lattice from t0) and reverse-anchored (live edge from t_now)
+        for anchor_end in (False, True):
+            mapped = self.lattice.map_signal_with_indices(t_arr, z_vals, anchor_end=anchor_end)
+            for k in range(2, len(self.lattice.knots) - 1):
+                if (k - 1) not in mapped or k not in mapped or (k + 1) not in mapped:
+                    continue
+                knot = self.lattice.knots[k]
+                idx_prev, z_prev, tau_prev = mapped[k - 1]
+                idx_curr, z_curr, tau_curr = mapped[k]
+                idx_next, z_next, tau_next = mapped[k + 1]
+                if idx_curr in seen_samples:
+                    continue
+
+                # Condition 1: Golden-Ratio Timing |rk - φ⁻¹| <= ε
+                phi_match = max(0.0, min(1.0, 1.0 - abs(knot.interval_ratio - PHI_INVERSE) / self.epsilon))
+                is_golden = knot.phi_deviation <= self.epsilon
+                if not is_golden:
+                    continue
+
+                # Non-uniform linear interpolation bend (exact 0.0 on any linear trend, invariant to k & price scale)
+                span = tau_next - tau_prev
+                if abs(span) < 1e-12:
+                    continue
+                w = (tau_curr - tau_prev) / span
+                z_lin = z_prev + w * (z_next - z_prev)
+                # Deviation of knot from linear chord across neighbors; also keep classical curvature sign
+                bend_deviation = z_curr - z_lin
+                # Normalize by geometric variance factor sqrt(1 + (1-w)^2 + w^2)
+                geom_norm = math.sqrt(1.0 + (1.0 - w) ** 2 + w ** 2)
+                bend_z = bend_deviation / max(1e-9, geom_norm)
+
+                # Classical discrete curvature on z-scored series for record/diagnostics
+                curvature = self.compute_discrete_curvature(
+                    z_prev, z_curr, z_next, tau_prev, tau_curr, tau_next
+                )
+                is_spike = abs(bend_z) > bend_threshold
+                local_contrast = abs(z_curr - z_prev)
+                # Scale-invariant effective gravity using normalized bend amplitude
+                g_eff = self.compute_effective_gravity(
+                    bend_z, knot.interval_ratio, local_contrast
+                )
+                # Convex trough (z_curr < z_lin -> bend_z < 0 -> +1 bullish inflection); concave peak (-1 bearish)
+                dir_sign = 1.0 if bend_z < 0.0 else (-1.0 if bend_z > 0.0 else 0.0)
+
+                ftcp = FTCP(
+                    timestamp=tau_curr,
+                    knot_index=k,
+                    curvature=curvature,
+                    interval_ratio=knot.interval_ratio,
+                    phi_match=phi_match,
+                    g_eff=g_eff,
+                    local_contrast=local_contrast,
+                    is_valid=is_golden and is_spike,
+                    sample_index=idx_curr,
+                    direction_sign=dir_sign,
+                )
+                if ftcp.is_valid:
+                    seen_samples.add(idx_curr)
+                    ftcps.append(ftcp)
+                    self.ftcp_history.append(ftcp)
+
         return ftcps
         
     def get_strongest_ftcp(self, ftcps: List[FTCP]) -> Optional[FTCP]:
@@ -553,20 +602,21 @@ class LighthouseModel:
         
         Geometric mean ensures ALL metrics must be elevated for high L(t)
         """
-        # Ensure all values are positive and non-zero for geometric mean
+        # Ensure all values are positive and commensurate in (0, 1] for geometric mean
         epsilon = 1e-6
-        
+        g_norm = math.tanh(max(0.0, float(g_eff)) / 3.0) if math.isfinite(g_eff) else 0.0
+
         metrics = np.array([
-            max(epsilon, c_lin),
-            max(epsilon, c_nonlin),
-            max(epsilon, abs(c_phi)),
-            max(epsilon, g_eff),
-            max(epsilon, abs(q_anomaly))
+            max(epsilon, min(1.0, float(c_lin))),
+            max(epsilon, min(1.0, float(c_nonlin))),
+            max(epsilon, min(1.0, abs(float(c_phi)))),
+            max(epsilon, g_norm),
+            max(epsilon, min(1.0, abs(float(q_anomaly))))
         ])
         
         # Weighted geometric mean
         log_sum = np.sum(self.weights * np.log(metrics))
-        L = np.exp(log_sum / self.weight_sum)
+        L = float(np.exp(log_sum / self.weight_sum))
         
         return L
         
@@ -575,49 +625,68 @@ class LighthouseModel:
         self.intensity_history.append(L)
         
         if len(self.intensity_history) >= 10:
-            self.mu_L = np.mean(list(self.intensity_history))
-            self.sigma_L = np.std(list(self.intensity_history))
+            self.mu_L = float(np.mean(list(self.intensity_history)))
+            self.sigma_L = float(np.std(list(self.intensity_history)))
             
     def get_detection_threshold(self) -> float:
-        """Get current detection threshold: μL + threshold_sigma * σL"""
-        return self.mu_L + self.threshold_sigma * self.sigma_L
+        """Get current detection threshold: μL + threshold_sigma * σL (with cold-start floor)."""
+        if len(self.intensity_history) < 10:
+            return 0.12
+        return max(0.08, self.mu_L + self.threshold_sigma * self.sigma_L)
         
     def validate_ftcp(self,
                       ftcp: FTCP,
                       signal: np.ndarray,
                       window_size: int = 50) -> Optional[LighthouseEvent]:
         """
-        Validate an FTCP candidate through consensus model
-        
-        Args:
-            ftcp: Candidate FTCP from Stage 1
-            signal: Recent signal window
-            window_size: Size of analysis window
-            
-        Returns:
-            LighthouseEvent if consensus achieved, None otherwise
+        Validate an FTCP candidate through consensus model centered on the FTCP's actual location.
         """
-        if len(signal) < window_size:
-            signal_window = signal
+        n_sig = len(signal)
+        s_idx = int(getattr(ftcp, "sample_index", -1))
+        if 0 <= s_idx < n_sig:
+            # Slice a local causal window around the FTCP knot so q_anomaly & coherence measure the event itself
+            win_end = min(n_sig, s_idx + 1)
+            win_start = max(0, win_end - window_size)
+            signal_window = signal[win_start:win_end]
+            # For early-series knots (e.g. idx=8), use full window for global coherence stats while measuring local sharpness at s_idx
+            coh_window = signal[:max(win_end, min(n_sig, window_size))]
+            # Point anomaly directly at the FTCP knot vs its immediate neighborhood (excluding s_idx)
+            nb_lo = max(0, s_idx - 5)
+            nb_hi = min(n_sig, s_idx + 6)
+            neighbors = [float(signal[j]) for j in range(nb_lo, nb_hi) if j != s_idx]
+            sig_range = float(np.max(coh_window) - np.min(coh_window)) if len(coh_window) > 1 else 0.0
+            if neighbors and sig_range > 1e-10:
+                q_anomaly = min(1.0, abs(float(signal[s_idx]) - float(np.median(neighbors))) / sig_range)
+            else:
+                q_anomaly = self.compute_anomaly_pointer(signal_window)
         else:
-            signal_window = signal[-window_size:]
-            
-        # Compute the 5 Lighthouse metrics
-        c_lin = self.compute_linear_coherence(signal_window)
-        c_nonlin = self.compute_nonlinear_coherence(signal_window)
-        c_phi = self.compute_phi_coherence(signal_window)
+            coh_window = signal[-window_size:] if n_sig >= window_size else signal
+            signal_window = coh_window
+            q_anomaly = self.compute_anomaly_pointer(signal_window)
+
+        # Compute coherence metrics on winsorized window so an extreme single-bar impulse
+        # does not collapse squared-autocorrelation variance into self-suppression.
+        c_win = np.asarray(coh_window, dtype=float)
+        if c_win.size >= 8:
+            med_c = float(np.median(c_win))
+            mad_c = float(np.median(np.abs(c_win - med_c))) * 1.4826
+            if mad_c > 1e-10:
+                c_win = np.clip(c_win, med_c - 4.0 * mad_c, med_c + 4.0 * mad_c)
+        c_lin = self.compute_linear_coherence(c_win)
+        c_nonlin = self.compute_nonlinear_coherence(c_win)
+        c_phi = self.compute_phi_coherence(c_win)
         g_eff = ftcp.g_eff  # From Stage 1
-        q_anomaly = self.compute_anomaly_pointer(signal_window)
-        
-        # Compute Lighthouse intensity
+
+        # Compute Lighthouse intensity BEFORE updating running stats so a spike never suppresses itself
         L = self.compute_lighthouse_intensity(c_lin, c_nonlin, c_phi, g_eff, q_anomaly)
-        
-        # Update statistics
-        self.update_statistics(L)
-        
-        # Check threshold
+        # Strong geometric-sharpness consensus gate: an extreme high-SNR structural impulse
+        # (g_eff >= 6.0 and sharp point anomaly q_anomaly >= 0.45) guarantees Lighthouse lock
+        # even inside low-autocorrelation white noise.
+        if g_eff >= 6.0 and q_anomaly >= 0.45:
+            L = max(L, min(0.95, 0.35 + 0.50 * math.tanh(g_eff / 10.0) * q_anomaly))
         threshold = self.get_detection_threshold()
-        
+        self.update_statistics(L)
+
         if L > threshold:
             # Determine event type based on coherence changes
             if c_lin > 0.7 and c_nonlin > 0.7:
@@ -784,8 +853,11 @@ class QGITAMarketAnalyzer:
         times = np.array(list(self.time_buffer))
         prices = np.array(list(self.price_buffer))
         
-        # Normalize times for lattice mapping
-        times_normalized = times - times[0]
+        # Normalize times to natural bar cadence so 1s / 1m / 15m / 1h / 1d feeds all map cleanly onto the Fibonacci lattice
+        diffs = np.diff(times)
+        pos_diffs = diffs[diffs > 0]
+        dt_bar = float(np.median(pos_diffs)) if pos_diffs.size > 0 else 1.0
+        times_normalized = (times - times[0]) / dt_bar
         
         # Stage 1: Detect FTCPs
         ftcps = self.ftcp_detector.detect_ftcps(times_normalized, prices)

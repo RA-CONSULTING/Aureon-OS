@@ -152,40 +152,42 @@ class AurisState:
         self.change_pct = market_data.get('change_pct', 0)
         
         # Derived values
-        self.volatility = (self.high - self.low) / self.price if self.price > 0 else 0
-        self.momentum = self.change_pct / 100
+        self.volatility = (self.high - self.low) / self.price if self.price > 0 else 0.0
+        self.momentum = self.change_pct / 100.0
         self.volume_norm = min(self.volume / 1e9, 1.0)
         
-        # Initial coherence
-        self.coherenceIndex = 0.5
-        self.unityIndex = 0.5
-        self.dataIntegrity = 0.8
-        self.prismStatus = 'Blue'
+        # Derive real initial coherence & inertia vector from observed market telemetry
+        # instead of leaving all 9 Auris node inputs stuck at zero/constants.
+        mom_norm = math.tanh(self.momentum / max(0.01, self.volatility if self.volatility > 0 else 0.02))
+        self.coherenceIndex = max(0.05, min(0.98, 0.50 + 0.35 * abs(mom_norm) * (0.5 + 0.5 * self.volume_norm)))
+        self.unityIndex = max(0.05, min(0.98, 0.50 + 0.30 * (1.0 - min(1.0, self.volatility * 10.0)) + 0.20 * self.volume_norm))
+        self.dataIntegrity = 0.90 if self.price > 0 and self.volume > 0 else 0.50
+        self.prismStatus = 'Gold' if self.coherenceIndex > 0.75 else ('Blue' if self.unityIndex >= 0.5 else 'Red')
         
-        # Node states
+        # Node states seeded from live telemetry
         self.memory = []
-        self.microShiftMagnitude = 0
+        self.microShiftMagnitude = 0.0
         self.deerAlert = 'CALM'
-        self.emotionalCarrier = 0
+        self.emotionalCarrier = 0.0
         self.dolphinSong = 'LISTENING'
         self.tigerCut = False
         self.hummingbirdLocked = False
-        self.choeranceDrift = 0
-        self.pingPong = 0
+        self.choeranceDrift = self.momentum - (self.volatility * (1.0 if self.momentum >= 0 else -1.0) * 0.5)
+        self.pingPong = abs(self.volatility)
         self.momentumBuffer = []
-        self.smoothedMomentum = 0
-        self.synapseStrength = 0
+        self.smoothedMomentum = 0.0
+        self.synapseStrength = 0.0
         self.clownfishBond = 'SEEKING'
         self.systemSync = False
         self.falconSurge = False
         self.surgeWindow = False
-        self.surgeMagnitude = 0
-        self.lastVelocity = 0
-        self.pandaHeart = 0
+        self.surgeMagnitude = 0.0
+        self.lastVelocity = 0.0
+        self.pandaHeart = 0.0
         self.emotionalState = 'SEEKING'
         self.centerHeld = False
-        self.inerchaVector = 0
-        self.crystalCoherence = 0.5
+        self.inerchaVector = mom_norm
+        self.crystalCoherence = self.coherenceIndex
 
 def owl_operator(state: AurisState) -> AurisState:
     """Ψ∞ - Long-Term Memory - Holds echo of past cycles"""
@@ -342,17 +344,26 @@ class QGITAEngine:
         recent = self.history[-21:] if len(self.history) >= 21 else self.history
         avg_momentum = sum(h.get('momentum', 0) for h in recent) / len(recent)
         
-        # Volume curvature
-        volumes = [h.get('volume', 0) for h in recent]
+        # Dimensionless volume curvature normalized by mean bar volume (scale-invariant across all pairs)
+        volumes = [max(0.0, float(h.get('volume', 0.0))) for h in recent]
+        vol_mean = (sum(volumes) / len(volumes)) if volumes else 0.0
         vol_curvature = self.compute_curvature(volumes)
-        volatility_score = max(0, 1 - min(vol_curvature / 1.5e12, 1))
+        norm_vol_curv = (vol_curvature / max(vol_mean, 1e-9)) if vol_mean > 0 else 0.0
+        volatility_score = max(0.0, 1.0 - min(norm_vol_curv / 3.0, 1.0))
         
-        coherence_score = (time_lattice + volatility_score) / 2
+        coherence_score = (time_lattice + volatility_score) / 2.0
         
-        # Direction
-        if avg_momentum > 0.02:
+        # Multi-scale Fibonacci directional consensus: require short (5, 8, 13) & medium (21, 34)
+        # Fibonacci legs to agree in direction (high-selectivity phase lock instead of noisy 24h drift)
+        fib_returns = [
+            (closes[-1] - closes[-length]) / max(closes[-length], 1e-12)
+            for length in (5, 8, 13, 21, 34)
+        ]
+        short_bull = all(r > 0.0025 for r in fib_returns[:3]) and fib_returns[3] > 0.0
+        short_bear = all(r < -0.0025 for r in fib_returns[:3]) and fib_returns[3] < 0.0
+        if short_bull and avg_momentum > 0.005:
             direction = 'long'
-        elif avg_momentum < -0.02:
+        elif short_bear and avg_momentum < -0.005:
             direction = 'short'
         else:
             direction = 'neutral'

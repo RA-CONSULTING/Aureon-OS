@@ -750,6 +750,7 @@ def update_validated_prediction_ledger(
 
     pending: List[Dict[str, Any]] = [p for p in (existing.get("pending") or []) if isinstance(p, dict)]
     graded: List[Dict[str, Any]] = [g for g in (existing.get("graded") or []) if isinstance(g, dict)]
+    expired_frozen_count = int(_finite(existing.get("expired_frozen_price_count"), 0.0))
 
     # Build searchable corroborated news corpus for grading matured precursor predictions
     corrob_titles = narrative_veracity.get("_corroborated_titles") or []
@@ -768,6 +769,7 @@ def update_validated_prediction_ledger(
         ptype = str(pred.get("prediction_type") or "harmonic_asset")
         p_prob = _clamp(_finite(pred.get("predicted_probability"), 0.50), 0.01, 0.99)
         outcome_hit: Optional[bool] = None
+        frozen_quote = False
         evidence: Dict[str, Any] = {}
 
         if ptype == "harmonic_asset":
@@ -775,10 +777,14 @@ def update_validated_prediction_ledger(
             entry_px = _finite(pred.get("entry_price"), 0.0)
             cur_px, _ = _normalize_asset_price_and_change(prices, changes, asset)
             if cur_px is not None and entry_px > 0.0:
-                ret_pct = ((cur_px - entry_px) / entry_px) * 100.0
-                direction = str(pred.get("predicted_direction") or "UP").upper()
-                outcome_hit = (ret_pct > 0.0) if direction == "UP" else (ret_pct < 0.0)
-                evidence = {"entry_price": entry_px, "observed_price": cur_px, "realized_return_pct": round(ret_pct, 4)}
+                if abs(cur_px - entry_px) <= max(1e-12, abs(entry_px) * 1e-9):
+                    # Unchanged / frozen quote (closed CFD market or stale feed) — do not score as wrong
+                    frozen_quote = True
+                else:
+                    ret_pct = ((cur_px - entry_px) / entry_px) * 100.0
+                    direction = str(pred.get("predicted_direction") or "UP").upper()
+                    outcome_hit = (ret_pct > 0.0) if direction == "UP" else (ret_pct < 0.0)
+                    evidence = {"entry_price": entry_px, "observed_price": cur_px, "realized_return_pct": round(ret_pct, 4)}
         elif ptype == "event_precursor":
             kws = [str(k).lower() for k in (pred.get("expected_news_keywords") or []) if k]
             matched_kws = [k for k in kws if k in news_blob]
@@ -799,9 +805,11 @@ def update_validated_prediction_ledger(
             evidence = {"matched_news_keywords": matched_kws[:6], "asset_follow_through_pct": asset_moves}
 
         if outcome_hit is None:
-            # Drop stale unpriceable predictions after 2x horizon
+            # Drop stale unpriceable or frozen-market predictions cleanly after 2x horizon
             if now_ts - target_ts < max(1800.0, float(asset_horizon_sec) * 2.0):
                 still_pending.append(pred)
+            elif frozen_quote:
+                expired_frozen_count += 1
             continue
 
         y = 1.0 if outcome_hit else 0.0
@@ -817,6 +825,37 @@ def update_validated_prediction_ledger(
             }
         )
         newly_graded += 1
+
+    # Empirical Beta-Binomial calibration posteriors per asset & per precursor hypothesis
+    # (computed strictly over real non-frozen graded outcomes, shrinking raw heuristics once n >= 8)
+    emp_stats: Dict[str, List[int]] = {}
+    for g in graded:
+        gtype = str(g.get("prediction_type") or "")
+        if gtype == "harmonic_asset":
+            ev = g.get("observed_evidence") if isinstance(g.get("observed_evidence"), Mapping) else {}
+            e_px = _finite(ev.get("entry_price"), 0.0)
+            o_px = _finite(ev.get("observed_price"), 0.0)
+            if e_px > 0.0 and o_px > 0.0 and abs(o_px - e_px) <= max(1e-12, abs(e_px) * 1e-9):
+                continue
+            ekey = f"harmonic:{str(g.get('asset') or '').upper()}"
+        elif gtype == "event_precursor":
+            ekey = f"precursor:{str(g.get('hypothesis_id') or '')}"
+        else:
+            continue
+        st = emp_stats.setdefault(ekey, [0, 0])
+        st[0] += 1
+        st[1] += 1 if bool(g.get("hit")) else 0
+
+    empirical_cal_applied = False
+
+    def _shrink_prob(ekey: str, p_raw: float, lo: float, hi: float) -> float:
+        nonlocal empirical_cal_applied
+        st = emp_stats.get(ekey)
+        if st and st[0] >= 8:
+            empirical_cal_applied = True
+            prior_n = 12.0
+            return round(_clamp((st[1] + prior_n * p_raw) / (st[0] + prior_n), lo, hi), 4)
+        return round(_clamp(p_raw, lo, hi), 4)
 
     # 2. Record new forward predictions (deduplicated by active key)
     active_keys = {str(p.get("dedup_key") or "") for p in still_pending}
@@ -834,7 +873,8 @@ def update_validated_prediction_ledger(
         vec = _finite(orow.get("net_collapse_vector"), _finite(chg, 0.0) / 5.0)
         coh = _finite(orow.get("field_coherence"), 0.55)
         direction = "UP" if vec >= 0.0 else "DOWN"
-        p_conf = round(_clamp(0.50 + abs(vec) * 0.25 + (coh - 0.50) * 0.15, 0.51, 0.85), 4)
+        p_raw_conf = round(_clamp(0.50 + abs(vec) * 0.25 + (coh - 0.50) * 0.15, 0.51, 0.85), 4)
+        p_conf = _shrink_prob(dkey, p_raw_conf, 0.15, 0.85)
         pid = hashlib.sha1(f"{dkey}:{int(now_ts)}".encode("utf-8")).hexdigest()[:12]
         still_pending.append(
             {
@@ -843,6 +883,7 @@ def update_validated_prediction_ledger(
                 "prediction_type": "harmonic_asset",
                 "asset": asset,
                 "predicted_direction": direction,
+                "raw_predicted_probability": p_raw_conf,
                 "predicted_probability": p_conf,
                 "entry_price": round(px, 6),
                 "issued_at": _utc_iso(now_ts),
@@ -869,6 +910,8 @@ def update_validated_prediction_ledger(
             px, _ = _normalize_asset_price_and_change(prices, changes, str(asym))
             if px is not None and px > 0.0:
                 entry_prices[str(asym)] = round(px, 6)
+        p_raw_hyp = round(_clamp(_finite(hyp.get("probability"), 0.50), 0.10, 0.88), 4)
+        p_cal_hyp = _shrink_prob(dkey, p_raw_hyp, 0.08, 0.88)
         pid = hashlib.sha1(f"{dkey}:{int(now_ts)}".encode("utf-8")).hexdigest()[:12]
         still_pending.append(
             {
@@ -877,7 +920,8 @@ def update_validated_prediction_ledger(
                 "prediction_type": "event_precursor",
                 "hypothesis_id": hid,
                 "predicted_news_or_event": hyp.get("predicted_news_or_event"),
-                "predicted_probability": round(_clamp(_finite(hyp.get("probability"), 0.50), 0.10, 0.88), 4),
+                "raw_predicted_probability": p_raw_hyp,
+                "predicted_probability": p_cal_hyp,
                 "expected_news_keywords": list(hyp.get("expected_news_keywords") or []),
                 "expected_asset_impacts": dict(hyp.get("expected_asset_impacts") or {}),
                 "entry_prices": entry_prices,
@@ -921,6 +965,8 @@ def update_validated_prediction_ledger(
         "generated_values": False,
         "orders_placed": 0,
         "logic_accuracy_status": logic_status,
+        "empirical_calibration_applied": empirical_cal_applied,
+        "expired_frozen_price_count": expired_frozen_count,
         "newly_graded_this_cycle": newly_graded,
         "total_graded": overall["n"],
         "pending_count": len(still_pending),

@@ -1,35 +1,36 @@
 # HNC Parameter Calibration (aureon.hnc-calibration.v1)
 
-Generated: `2026-12-03T16:38:59+00:00` · **status: `hold`** · installed: `False`
+Generated: `2026-12-23T09:36:07+00:00` · **status: `pass`** · installed: `True`
 
 ## Trace
 
-- `state/hnc_live_trace.jsonl.2` — 5504 rows (5504 new), sha256 `68d1857895248304…`
-- `state/hnc_live_trace.jsonl.1` — 9099 rows (9099 new), sha256 `fb78a4e0de90c396…`
-- `state/hnc_live_trace.jsonl` — 1688 rows (1688 new), sha256 `8b962d59ec868697…`
-- merged: 16291 samples, steps 1..16626
+- `state/hnc_live_trace.jsonl.2` — absent
+- `state/hnc_live_trace.jsonl.1` — absent
+- `state/hnc_live_trace.jsonl` — 1796 rows (1796 new), sha256 `dce353caa1eaaeaf…`
+- merged: 1796 samples, steps 218745..220540
 
-Split: train 11403 / holdout 4888 (chronological)
+Split: train 1257 / holdout 539 (chronological)
 
 ## Fit
 
-- raw: α=0.059214 g=2.630843 β=1.00001 τ=1 · train R²=0.999995
-- installed: α=0.059214 g=2.630843 β=1.00001 τ=1 Δt=5
+- raw: α=0.100801 g=0.1 β=0.991885 τ=10 · train R²=0.98788
+- installed: α=0.46156 g=0.1 β=0.92 τ=10 Δt=5 (β clamped into stability island)
 
 ## Holdout (unseen tail)
 
 | Params | R² | RMSE | std |
 |---|---|---|---|
-| defaults | 0.999987 | 0.315314 | 87.802249 |
-| fitted (raw β) | 0.999958 | 0.572174 | 87.913211 |
-| fitted (clamped β) | 0.999958 | 0.572174 | 87.913211 |
+| defaults | 0.948982 | 0.331739 | 1.468708 |
+| fitted (raw β) | 0.98801 | 0.160824 | 1.468708 |
+| fitted (clamped β) | 0.983358 | 0.189468 | 1.468708 |
 
 ## Acceptance
 
 - [x] holdout_beats_mean
 - [x] holdout_rmse_below_std
 - [x] beta_within_stability_island
-- [ ] holdout_not_worse_than_defaults
+- [x] observer_active_not_saturated
+- [x] holdout_not_worse_than_defaults
 
 ## Commands
 

@@ -173,24 +173,29 @@ def fit_pava_isotonic_bins(
 ) -> List[float]:
     """Pool-Adjacent-Violators Algorithm (PAVA) producing a monotonic non-decreasing probability map.
 
-    Each populated bin starts with smoothed empirical rate ``(hits + s*prior)/(n + s)`` and weight ``n``.
-    Adjacent violating blocks ``val[i] > val[i+1]`` are pooled by weighted average until monotonic.
+    Runs PAVA strictly on populated bins (``n > 0``) using smoothed empirical rates
+    ``(hits + s*prior)/(n + s)`` weighted by ``n``. Unpopulated bins NEVER invent synthetic
+    upward optimism: high empty bins carry forward the highest populated bin's rate,
+    interior empty bins interpolate linearly between adjacent populated blocks, and low
+    empty bins taper conservatively below the first populated bin.
     """
     n_bins = len(bin_counts)
     if n_bins == 0:
         return []
+
+    prior_clamped = _clamp(prior_rate, 0.02, 0.96)
+    pop_indices: List[int] = []
     blocks: List[Dict[str, Any]] = []
     for idx in range(n_bins):
         n = max(0, int(bin_counts[idx]))
+        if n <= 0:
+            continue
         h = max(0, min(n, int(bin_hits[idx])))
-        if n > 0:
-            val = (h + prior_strength * prior_rate) / (n + prior_strength)
-            wt = float(n)
-        else:
-            # Unpopulated bin softly anchors to linear interpolation toward prior
-            val = _clamp(0.5 * ((idx + 0.5) / n_bins) + 0.5 * prior_rate, 0.02, 0.96)
-            wt = 0.5
-        blocks.append({"start": idx, "end": idx, "sum_w": wt, "sum_wy": wt * val, "val": val})
+        val = (h + prior_strength * prior_clamped) / (n + prior_strength)
+        wt = float(n)
+        pos = len(pop_indices)
+        pop_indices.append(idx)
+        blocks.append({"start": pos, "end": pos, "sum_w": wt, "sum_wy": wt * val, "val": val})
         while len(blocks) >= 2 and blocks[-2]["val"] > blocks[-1]["val"]:
             b2 = blocks.pop()
             b1 = blocks.pop()
@@ -204,11 +209,36 @@ def fit_pava_isotonic_bins(
                 "val": swy / max(1e-9, sw),
             })
 
-    out = [0.5] * n_bins
+    if not pop_indices:
+        return [round(prior_clamped, 6)] * n_bins
+
+    pop_vals: Dict[int, float] = {}
     for blk in blocks:
-        v = round(_clamp(blk["val"], 0.02, 0.96), 6)
-        for i in range(blk["start"], blk["end"] + 1):
-            out[i] = v
+        v = _clamp(blk["val"], 0.02, 0.96)
+        for pos in range(blk["start"], blk["end"] + 1):
+            pop_vals[pop_indices[pos]] = v
+
+    out = [prior_clamped] * n_bins
+    first_pop = pop_indices[0]
+    last_pop = pop_indices[-1]
+    for idx in range(n_bins):
+        if idx in pop_vals:
+            out[idx] = round(pop_vals[idx], 6)
+        elif idx < first_pop:
+            # Below lowest observed bin: conservatively taper down, never above first_pop
+            first_v = pop_vals[first_pop]
+            frac = (idx + 0.5) / max(1.0, first_pop + 0.5)
+            out[idx] = round(_clamp(min(first_v, max(0.02, first_v * (0.5 + 0.5 * frac))), 0.02, first_v), 6)
+        elif idx > last_pop:
+            # Above highest observed bin: flat carry-forward (never extrapolate optimism on n=0)
+            out[idx] = round(pop_vals[last_pop], 6)
+        else:
+            # Interior empty bin: monotonic linear interpolation between nearest populated neighbors
+            lo_idx = max(i for i in pop_indices if i < idx)
+            hi_idx = min(i for i in pop_indices if i > idx)
+            t = (idx - lo_idx) / max(1.0, float(hi_idx - lo_idx))
+            interp = (1.0 - t) * pop_vals[lo_idx] + t * pop_vals[hi_idx]
+            out[idx] = round(_clamp(interp, 0.02, 0.96), 6)
     return out
 
 
@@ -261,8 +291,8 @@ def fit_temperature_and_bias(records: Sequence[Tuple[float, float]]) -> Tuple[fl
     best_loss = 999.0
     best_t = 1.0
     best_b = 0.0
-    for t in (0.6, 0.85, 1.0, 1.35, 1.75, 2.25, 3.0, 4.0):
-        for b in (-5.0, -4.5, -4.0, -3.5, -3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0):
+    for t in (0.6, 0.85, 1.0, 1.35, 1.75, 2.25, 3.0, 4.0, 6.0, 8.0):
+        for b in (-6.0, -5.0, -4.0, -3.5, -3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0):
             loss = 0.0
             for lg, y in logits:
                 p_hat = _sigmoid((lg + b) / t)
@@ -272,6 +302,20 @@ def fit_temperature_and_bias(records: Sequence[Tuple[float, float]]) -> Tuple[fl
                 best_loss = loss
                 best_t = t
                 best_b = b
+    # Local coordinate refinement around best (t, b)
+    for dt in (-0.4, -0.2, 0.0, 0.2, 0.4):
+        cand_t = _clamp(best_t + dt * max(0.5, best_t * 0.25), 0.35, 10.0)
+        for db in (-0.6, -0.3, -0.15, 0.0, 0.15, 0.3, 0.6):
+            cand_b = _clamp(best_b + db, -8.0, 2.0)
+            loss = 0.0
+            for lg, y in logits:
+                p_hat = _sigmoid((lg + cand_b) / cand_t)
+                loss += (p_hat - y) ** 2
+            loss /= len(logits)
+            if loss < best_loss:
+                best_loss = loss
+                best_t = cand_t
+                best_b = cand_b
     return round(best_t, 4), round(best_b, 4)
 
 
@@ -313,10 +357,10 @@ def apply_empirical_probability_calibration(
     bias = _finite(calibration_params.get("logit_bias"), 0.0)
     p_temp = _sigmoid((_logit(p) + bias) / temp)
 
-    # Blend PAVA isotonic (75%) + smooth Platt/temperature (25%) to prevent flat plateaus
-    p_global = 0.75 * p_iso + 0.25 * p_temp
+    # Blend PAVA isotonic (85%) + smooth Platt/temperature (15%) to preserve exact bin calibration
+    p_global = 0.85 * p_iso + 0.15 * p_temp
 
-    # 3. Bucket & venue Bayesian posterior nudge (relative to global mean rate)
+    # 3. Bucket & venue Bayesian posterior nudge (damped residual so PAVA bin rank is never double-counted)
     global_rate = max(0.05, _finite(calibration_params.get("global_realized_rate"), 0.25))
     rel_mult = 1.0
     per_bucket = calibration_params.get("bucket_posteriors")
@@ -326,8 +370,9 @@ def apply_empirical_probability_calibration(
         if b_n >= 8:
             b_post = _finite(b_info.get("bayesian_posterior"), global_rate)
             b_w = b_n / (b_n + 20.0)
-            ratio = _clamp(b_post / global_rate, 0.45, 1.65)
-            rel_mult *= (1.0 - b_w) + b_w * ratio
+            raw_ratio = _clamp(b_post / global_rate, 0.50, 1.35)
+            damped_ratio = 1.0 + 0.30 * (raw_ratio - 1.0)
+            rel_mult *= (1.0 - b_w) + b_w * damped_ratio
 
     per_venue = calibration_params.get("venue_posteriors")
     if venue and isinstance(per_venue, Mapping) and isinstance(per_venue.get(venue), Mapping):
@@ -336,10 +381,11 @@ def apply_empirical_probability_calibration(
         if v_n >= 8:
             v_post = _finite(v_info.get("bayesian_posterior"), global_rate)
             v_w = v_n / (v_n + 30.0)
-            ratio = _clamp(v_post / global_rate, 0.55, 1.45)
-            rel_mult *= (1.0 - v_w) + v_w * ratio
+            raw_ratio = _clamp(v_post / global_rate, 0.60, 1.25)
+            damped_ratio = 1.0 + 0.25 * (raw_ratio - 1.0)
+            rel_mult *= (1.0 - v_w) + v_w * damped_ratio
 
-    p_empirical = _clamp(p_global * _clamp(rel_mult, 0.40, 1.75), 0.02, 0.95)
+    p_empirical = _clamp(p_global * _clamp(rel_mult, 0.75, 1.12), 0.02, 0.95)
     # Final credibility blend between raw prior and empirical recalibrated probability
     p_final = (1.0 - cred_w) * p + cred_w * p_empirical
     return round(_clamp(p_final, 0.02, 0.95), 6)
@@ -787,7 +833,16 @@ def build_empirical_calibration_params(
     val_ledger = _read_json(sdir / "aureon_validated_prediction_ledger.json")
     val_graded = val_ledger.get("graded") if isinstance(val_ledger.get("graded"), list) else []
 
-    # Primary corpus for net-edge probability calibration = unified_probability_forecast_ledger (3,000 real records)
+    # Primary corpus for net-edge probability calibration = unified_probability_forecast_ledger
+    # Prefer uncalibrated ``raw_p_net`` once >= 60 records carry it to prevent feedback double-calibration.
+    raw_p_net_rows = [
+        rec for rec in unified_graded
+        if isinstance(rec, Mapping) and rec.get("raw_p_net") is not None
+    ]
+    use_raw_p_net = len(raw_p_net_rows) >= 60
+    fit_rows = raw_p_net_rows if use_raw_p_net else [r for r in unified_graded if isinstance(r, Mapping)]
+    cal_input_field = "raw_p_net" if use_raw_p_net else "p_net"
+
     net_records: List[Tuple[float, float]] = []
     dir_records: List[Tuple[float, float]] = []
     bin_counts = [0] * CALIBRATION_BINS
@@ -795,10 +850,8 @@ def build_empirical_calibration_params(
     bucket_stats: Dict[str, Dict[str, Any]] = {}
     venue_stats: Dict[str, Dict[str, Any]] = {}
 
-    for rec in unified_graded:
-        if not isinstance(rec, Mapping):
-            continue
-        p = _clamp(_finite(rec.get("p_net"), 0.5), 0.01, 0.99)
+    for rec in fit_rows:
+        p = _clamp(_finite(rec.get(cal_input_field), _finite(rec.get("p_net"), 0.5)), 0.01, 0.99)
         y_hit = 1.0 if bool(rec.get("hit")) else 0.0
         y_dir = 1.0 if bool(rec.get("direction_hit")) else 0.0
         net_records.append((p, y_hit))
@@ -902,6 +955,7 @@ def build_empirical_calibration_params(
         "truth_status": "real_derived" if total_n > 0 else "warming_up",
         "generated_values": False,
         "total_graded_samples": total_n,
+        "calibration_input_field": cal_input_field,
         "unified_graded_samples": len(net_records),
         "validated_5w_graded_samples": len(val_records),
         "energy_flow_graded_samples": len(energy_records),
@@ -918,11 +972,9 @@ def build_empirical_calibration_params(
 
     # Evaluate post-recalibration proof on the EXACT same corpus (zero leakage fabrication)
     recal_corpus: List[Tuple[float, float]] = []
-    if unified_graded:
-        for rec in unified_graded:
-            if not isinstance(rec, Mapping):
-                continue
-            p_raw = _finite(rec.get("p_net"), 0.5)
+    if fit_rows:
+        for rec in fit_rows:
+            p_raw = _finite(rec.get(cal_input_field), _finite(rec.get("p_net"), 0.5))
             p_new = apply_empirical_probability_calibration(
                 p_raw,
                 params,

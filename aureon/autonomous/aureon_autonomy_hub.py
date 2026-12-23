@@ -1366,13 +1366,16 @@ def adapt_quantum_telescope(data_signals: Dict[str, UnifiedSignal],
 # ═══════════════════════════════════════════════════════════════════════════════
 # QGITA ADAPTER - Quantum Gravity in the Act (φ-resonant signal detection)
 # ═══════════════════════════════════════════════════════════════════════════════
-_qgita_instance = None
+_qgita_instances: Dict[str, Any] = {}
 
-def _get_qgita_instance():
-    global _qgita_instance
-    if _qgita_instance is None and QGITA_AVAILABLE:
-        _qgita_instance = QGITAMarketAnalyzer()
-    return _qgita_instance
+
+def _get_qgita_instance(symbol: str = "GLOBAL"):
+    key = str(symbol or "GLOBAL").upper().strip()
+    inst = _qgita_instances.get(key)
+    if inst is None and QGITA_AVAILABLE:
+        inst = QGITAMarketAnalyzer()
+        _qgita_instances[key] = inst
+    return inst
 
 
 def adapt_qgita(data_signals: Dict[str, UnifiedSignal],
@@ -1381,8 +1384,10 @@ def adapt_qgita(data_signals: Dict[str, UnifiedSignal],
 
     Maps QGITA's two-stage pipeline (FTCP + Lighthouse) into a trading
     prediction with direction, confidence, and structural-event flag.
+    Uses isolated per-symbol QGITAMarketAnalyzer instances so different
+    price scales (e.g. BTC vs PEPE) never pollute one another's buffer.
     """
-    qgita = _get_qgita_instance()
+    qgita = _get_qgita_instance(symbol)
     if not qgita:
         return None
 

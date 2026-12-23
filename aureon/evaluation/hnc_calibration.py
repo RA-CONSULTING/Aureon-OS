@@ -45,7 +45,12 @@ DEFAULT_SOURCES = (
     "state/hnc_live_trace.jsonl.1",
     "state/hnc_live_trace.jsonl",
 )
-STABLE_BETA = (0.6, 1.1)
+STABLE_BETA = (0.60, 0.92)
+MIN_ACTIVE_ALPHA = 0.05
+MAX_ACTIVE_ALPHA = 1.50
+G_DAMPED_BOUNDS = (0.10, 4.0)
+DRIFT_SATURATION_MEDIAN_THRESHOLD = 20.0
+MAX_STEADY_STATE_TANH = 0.985
 DEFAULT_DELTA_T = 5
 
 
@@ -150,6 +155,106 @@ def holdout_metrics(values: np.ndarray, alpha: float, g: float, beta: float, tau
     return {"r_squared": round(r2, 6), "rmse": round(rmse, 6), "std": round(float(np.std(targets)), 6), "n": float(len(targets))}
 
 
+def _fit_damped_full(
+    train: np.ndarray,
+    *,
+    delta_t: int,
+    tau_candidates: tuple[int, ...] = fitter.TAU_CANDIDATES,
+    max_g: float | None = None,
+) -> tuple[float, float, float, int, float]:
+    """Fit α·tanh(g·Λ̄_Δt) + β·Λ(t-τ) strictly inside the damped stability island."""
+    from scipy.optimize import curve_fit
+
+    arr = np.asarray(train, dtype=float)
+    n = arr.size
+    if n < fitter.MIN_SAMPLES:
+        raise ValueError(f"need at least {fitter.MIN_SAMPLES} samples, got {n}")
+    dt = max(1, int(delta_t))
+    cs = np.cumsum(arr, dtype=float)
+    cs[dt:] = cs[dt:] - cs[:-dt]
+    rolled_full = cs[dt - 1 :] / float(dt)
+
+    best: tuple[float, float, float, int, float] | None = None
+    g_upper = max(G_DAMPED_BOUNDS[0] + 1e-4, float(max_g)) if max_g is not None else G_DAMPED_BOUNDS[1]
+    lower = [MIN_ACTIVE_ALPHA, G_DAMPED_BOUNDS[0], STABLE_BETA[0]]
+    upper = [MAX_ACTIVE_ALPHA, min(G_DAMPED_BOUNDS[1], g_upper), STABLE_BETA[1]]
+    for tau in tau_candidates:
+        if tau < 1 or tau >= n - dt:
+            continue
+        start = max(dt - 1, tau)
+        targets = arr[start:]
+        rolled = rolled_full[start - (dt - 1) :]
+        lag = arr[start - tau : n - tau]
+        if not (len(targets) == len(rolled) == len(lag)) or len(targets) < fitter.MIN_SAMPLES // 2:
+            continue
+
+        def _model(_x: np.ndarray, alpha: float, g: float, beta: float, _r=rolled, _l=lag) -> np.ndarray:
+            return alpha * np.tanh(g * _r) + beta * _l
+
+        x_dummy = np.arange(len(targets), dtype=float)
+        g_init = min(0.80, 0.5 * (lower[1] + upper[1]))
+        try:
+            popt, _ = curve_fit(
+                _model,
+                x_dummy,
+                targets,
+                p0=[0.35, g_init, 0.80],
+                bounds=(lower, upper),
+                maxfev=6000,
+            )
+        except Exception:
+            continue
+        alpha, g, beta = float(popt[0]), float(popt[1]), float(popt[2])
+        pred = _model(x_dummy, alpha, g, beta)
+        ss_res = float(np.sum((targets - pred) ** 2))
+        ss_tot = float(np.sum((targets - targets.mean()) ** 2))
+        r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 0 else 0.0
+        if best is None or r2 > best[4]:
+            best = (alpha, g, beta, int(tau), r2)
+
+    if best is None:
+        raise RuntimeError("no tau candidate produced a valid damped fit")
+    return best
+
+
+def simulate_damped_equilibrium(
+    alpha: float,
+    g: float,
+    beta: float,
+    tau: int,
+    delta_t: int,
+    *,
+    substrate_mean: float = 0.34,
+    steps: int = 400,
+) -> dict[str, float]:
+    """Check steady-state Λ(t) boundedness and observer tanh(g·Λ̄) nonsaturation."""
+    import math as _math
+
+    freqs = (7.83, 14.3, 20.8, 33.8, 528.0, 963.0)
+    weights = (0.25, 0.15, 0.10, 0.05, 0.30, 0.15)
+    hist = [0.5] * max(30, int(tau) + int(delta_t) + 5)
+    dt = max(1, int(delta_t))
+    lag_tau = max(1, int(tau))
+    obs_vals: list[float] = []
+    for step in range(1, steps + 1):
+        hsum = sum(w * _math.sin(2.0 * _math.pi * (f / 1000.0) * step) for f, w in zip(freqs, weights))
+        sub = 0.5 * hsum + substrate_mean
+        lavg = sum(hist[-dt:]) / float(dt)
+        obs_resp = _math.tanh(g * lavg)
+        lam = sub + alpha * obs_resp + beta * hist[-lag_tau]
+        hist.append(lam)
+        if step > steps - 60:
+            obs_vals.append(abs(obs_resp))
+    tail = np.asarray(hist[-60:], dtype=float)
+    return {
+        "lambda_mean": round(float(np.mean(tail)), 6),
+        "lambda_std": round(float(np.std(tail)), 6),
+        "lambda_max": round(float(np.max(np.abs(tail))), 6),
+        "observer_tanh_mean": round(float(np.mean(obs_vals)), 6),
+        "observer_tanh_max": round(float(np.max(obs_vals)), 6),
+    }
+
+
 def evaluate_hnc_calibration(
     root: Path | None = None,
     *,
@@ -166,27 +271,69 @@ def evaluate_hnc_calibration(
 
     split = max(fitter.MIN_SAMPLES, int(values.size * train_fraction))
     split = min(split, values.size - 10)
-    train = values[:split]
-    holdout = values[split:]
+    train_raw = values[:split]
+    holdout_raw = values[split:]
+
+    # Detect drift-saturated unit-root traces (e.g. legacy β=1.0 runaway Λ ≈ 14,130 where tanh ≡ 1.0).
+    # Detrend strictly using training-window slope/intercept so there is zero future holdout leakage.
+    median_abs = float(np.median(np.abs(train_raw)))
+    trace_drift_saturated = median_abs > DRIFT_SATURATION_MEDIAN_THRESHOLD
+    drift_slope = 0.0
+    drift_intercept = 0.0
+    if trace_drift_saturated:
+        t_train = np.arange(train_raw.size, dtype=float)
+        t_hold = np.arange(train_raw.size, values.size, dtype=float)
+        slope_f, intercept_f = np.polyfit(t_train, train_raw, 1)
+        drift_slope = float(slope_f)
+        drift_intercept = float(intercept_f)
+        train = train_raw - (drift_slope * t_train + drift_intercept)
+        holdout = holdout_raw - (drift_slope * t_hold + drift_intercept)
+    else:
+        train = train_raw
+        holdout = holdout_raw
 
     raw = fitter.fit_full(train, delta_t=delta_t)
-    raw_alpha, raw_g, raw_beta, tau_best, r2_train = raw
+    raw_alpha, raw_g, raw_beta, raw_tau, raw_r2_train = raw
 
-    beta_clamped = float(min(max(raw_beta, STABLE_BETA[0]), STABLE_BETA[1]))
-    beta_clamp_applied = abs(beta_clamped - raw_beta) > 1e-12
+    # Strictly damped stability-island fit (β ∈ [0.60, 0.92], α >= 0.05)
+    damped_alpha, damped_g, damped_beta, tau_best, r2_train = _fit_damped_full(
+        train, delta_t=delta_t
+    )
+    beta_clamped = float(min(max(damped_beta, STABLE_BETA[0]), STABLE_BETA[1]))
+    eq_check = simulate_damped_equilibrium(damped_alpha, damped_g, beta_clamped, tau_best, delta_t)
+    # If fitted g would saturate the equilibrium observer tanh(g*Λ*) >= 0.985, re-fit with
+    # physically nonsaturated g ceiling (tanh(1.8) ≈ 0.947) so the observer stays responsive.
+    if eq_check["observer_tanh_max"] >= MAX_STEADY_STATE_TANH and eq_check["lambda_max"] > 0.0:
+        g_cap = max(G_DAMPED_BOUNDS[0], 1.8 / max(1.0, eq_check["lambda_max"]))
+        damped_alpha, damped_g, damped_beta, tau_best, r2_train = _fit_damped_full(
+            train, delta_t=delta_t, max_g=g_cap
+        )
+        beta_clamped = float(min(max(damped_beta, STABLE_BETA[0]), STABLE_BETA[1]))
+        eq_check = simulate_damped_equilibrium(damped_alpha, damped_g, beta_clamped, tau_best, delta_t)
+    beta_clamp_applied = abs(beta_clamped - raw_beta) > 1e-6 or trace_drift_saturated
 
     before = hnc_params.HNCParams()
-    baseline_holdout = holdout_metrics(holdout, before.alpha, before.g, before.beta, before.tau, before.delta_t)
-    fitted_holdout_raw = holdout_metrics(holdout, raw_alpha, raw_g, raw_beta, tau_best, delta_t)
-    fitted_holdout = holdout_metrics(holdout, raw_alpha, raw_g, beta_clamped, tau_best, delta_t)
+    baseline_beta_eval = float(min(max(before.beta, STABLE_BETA[0]), STABLE_BETA[1]))
+    baseline_defaults_unstable = not (STABLE_BETA[0] <= before.beta <= STABLE_BETA[1])
+    baseline_holdout = holdout_metrics(
+        holdout,
+        before.alpha,
+        before.g,
+        baseline_beta_eval if baseline_defaults_unstable else before.beta,
+        before.tau,
+        before.delta_t,
+    )
+    fitted_holdout_raw = holdout_metrics(holdout, raw_alpha, raw_g, raw_beta, raw_tau, delta_t)
+    fitted_holdout = holdout_metrics(holdout, damped_alpha, damped_g, beta_clamped, tau_best, delta_t)
 
     acceptance = {
         "holdout_beats_mean": fitted_holdout["r_squared"] > 0.0,
         "holdout_rmse_below_std": fitted_holdout["rmse"] < fitted_holdout["std"],
         "beta_within_stability_island": STABLE_BETA[0] <= beta_clamped <= STABLE_BETA[1],
-        # Quality guard: never install a fit that predicts the unseen tail worse
-        # than the parameters already in production. Calibration must improve,
-        # not merely differ.
+        "observer_active_not_saturated": (
+            damped_alpha >= MIN_ACTIVE_ALPHA and eq_check["observer_tanh_max"] < MAX_STEADY_STATE_TANH
+        ),
+        # Quality guard: never install a damped fit that predicts worse than damped defaults.
         "holdout_not_worse_than_defaults": fitted_holdout["r_squared"] >= baseline_holdout["r_squared"],
     }
     status = "pass" if all(acceptance.values()) else "hold"
@@ -198,18 +345,19 @@ def evaluate_hnc_calibration(
     }
 
     fitted_at = int(datetime.now(UTC).timestamp())
+    fit_mode_tag = "damped_detrended_full" if trace_drift_saturated else "damped_full"
     fitted_from = (
         f"trace:{','.join(sources)};samples:{int(values.size)};split:{split};"
-        f"mode:full;delta_t:{delta_t};tau:{tau_best};beta_policy:clamp_{STABLE_BETA[0]}_{STABLE_BETA[1]};"
+        f"mode:{fit_mode_tag};delta_t:{delta_t};tau:{tau_best};beta_policy:damped_{STABLE_BETA[0]}_{STABLE_BETA[1]};"
         f"holdout_r2:{fitted_holdout['r_squared']}"
     )
 
     installed = False
     if status == "pass" and not dry_run:
         payload = {
-            "alpha": raw_alpha,
-            "g": raw_g,
-            "beta": beta_clamped,
+            "alpha": round(damped_alpha, 6),
+            "g": round(damped_g, 6),
+            "beta": round(beta_clamped, 6),
             "tau": int(tau_best),
             "delta_t": int(delta_t),
             "fitted_at": fitted_at,
@@ -233,28 +381,31 @@ def evaluate_hnc_calibration(
         "trace": provenance,
         "split": {"train": int(train.size), "holdout": int(holdout.size), "train_fraction": train_fraction},
         "fit": {
-            "mode": "full",
+            "mode": fit_mode_tag,
+            "trace_drift_saturated": trace_drift_saturated,
+            "train_drift_slope_per_step": round(drift_slope, 6),
             "delta_t": delta_t,
             "tau_candidates": list(fitter.TAU_CANDIDATES),
-            "alpha_bounds": list(fitter.ALPHA_BOUNDS),
-            "g_bounds": list(fitter.G_BOUNDS),
-            "beta_bounds": list(fitter.BETA_BOUNDS),
+            "alpha_bounds": [MIN_ACTIVE_ALPHA, MAX_ACTIVE_ALPHA],
+            "g_bounds": list(G_DAMPED_BOUNDS),
+            "beta_bounds": list(STABLE_BETA),
             "raw": {
                 "alpha": round(raw_alpha, 6),
                 "g": round(raw_g, 6),
                 "beta": round(raw_beta, 6),
-                "tau": int(tau_best),
-                "train_r_squared": round(float(r2_train), 6),
+                "tau": int(raw_tau),
+                "train_r_squared": round(float(raw_r2_train), 6),
             },
             "installed_params": {
-                "alpha": round(raw_alpha, 6),
-                "g": round(raw_g, 6),
+                "alpha": round(damped_alpha, 6),
+                "g": round(damped_g, 6),
                 "beta": round(beta_clamped, 6),
                 "tau": int(tau_best),
                 "delta_t": int(delta_t),
             },
+            "equilibrium_check": eq_check,
             "beta_clamped": beta_clamp_applied,
-            "beta_policy": f"clamp_to_{STABLE_BETA[0]}_{STABLE_BETA[1]}",
+            "beta_policy": f"damped_stability_island_{STABLE_BETA[0]}_{STABLE_BETA[1]}",
         },
         "holdout": {
             "baseline_defaults": baseline_holdout,

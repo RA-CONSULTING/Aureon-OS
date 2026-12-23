@@ -298,6 +298,8 @@ def record_forecasts(
             break
         if str(row.get("pair_archetype") or "") == "stable_peg_pair" or not bool(row.get("directional_tradable", True)):
             continue
+        if str(row.get("asset_category") or "") == "stablecoin" or _finite(row.get("hurdle_z"), 0.0) > 3.0:
+            continue
         venue = str(row.get("venue") or "").lower().strip()
         pair = str(row.get("symbol") or row.get("pair") or "").upper().strip()
         side = str(row.get("side") or "BUY").upper().strip()
@@ -314,6 +316,10 @@ def record_forecasts(
 
         bucket = taxonomy_bucket(row)
         fid = hashlib.sha1(f"{venue}|{pair}|{side}|{now_ts}".encode("utf-8")).hexdigest()
+        raw_p_net = _finite(
+            row.get("uncalibrated_net_profit_probability", row.get("net_profit_probability")),
+            0.5,
+        )
         pending.append(
             {
                 "id": fid,
@@ -322,6 +328,7 @@ def record_forecasts(
                 "bucket": bucket,
                 "side": side,
                 "entry_price": round(entry_price, 8),
+                "raw_p_net": round(raw_p_net, 6),
                 "p_net": round(_finite(row.get("net_profit_probability"), 0.5), 6),
                 "p_cal": round(_finite(row.get("calibrated_probability"), 0.5), 6),
                 "break_even_move_pct": round(_finite(row.get("break_even_move_pct"), 0.25), 6),

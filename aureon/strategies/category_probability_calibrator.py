@@ -61,6 +61,7 @@ def calibrate_candidate_probability(
     solar_cme_context: Mapping[str, Any] | None = None,
     narrative_context: Mapping[str, Any] | None = None,
     calibration_params: Mapping[str, Any] | None = None,
+    qgita_hnc_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Calibrate directional probability against category volatility, pricing hurdles, and correlation."""
     tax = dict(taxonomy) if isinstance(taxonomy, Mapping) else classify_instrument(symbol, venue=venue)
@@ -118,10 +119,19 @@ def calibrate_candidate_probability(
     vol_usd = max(0.0, _finite(volume_24h_usd, 0.0))
     side_norm = str(side or "BUY").upper().strip()
 
-    # Expected 15m-30m horizon move blends category sigma with observed intraday velocity
-    # (24h move / 6 approximates an active 15m-1h impulse leg, bounded to avoid outliers)
-    velocity_leg_pct = min(sigma_15m_pct * 3.0, abs_chg / 5.5)
-    expected_move_pct = max(sigma_15m_pct * 0.45, (sigma_15m_pct * 0.55) + (velocity_leg_pct * 0.65))
+    # Expected 15m horizon move blends category sigma with bounded intraday velocity.
+    # Avoid extrapolating overextended 24h blow-offs linearly into the next 15m bar.
+    sigma_24h_pct = max(0.5, sigma_15m_pct * math.sqrt(96.0))
+    extension_24h_z = abs_chg / sigma_24h_pct
+    velocity_leg_pct = min(sigma_15m_pct * 1.15, abs_chg / 12.0)
+    expected_move_pct = max(sigma_15m_pct * 0.45, (sigma_15m_pct * 0.65) + (velocity_leg_pct * 0.35))
+
+    # 24h blow-off / exhaustion penalty when chasing an already-overextended move
+    signed_chg = _finite(change_pct, 0.0)
+    chasing_24h = (side_norm == "BUY" and signed_chg > 0.0) or (side_norm == "SELL" and signed_chg < 0.0)
+    exhaustion_adj = 0.0
+    if chasing_24h and extension_24h_z > 1.35:
+        exhaustion_adj = -min(0.22, (extension_24h_z - 1.35) * 0.10)
 
     # Hurdle z-score: how many 15m standard deviations are needed solely to break even
     hurdle_z = break_even_pct / sigma_15m_pct
@@ -226,15 +236,41 @@ def calibrate_candidate_probability(
     if isinstance(narrative_context, Mapping):
         narrative_adj = _clamp(_finite(narrative_context.get("recommended_confidence_delta"), 0.0), -0.05, 0.02)
 
+    # 10. Fixed HNC + QGITA Lighthouse + 9-Node Auris resonance lock (strictly bounded)
+    qgita_hnc_adj = 0.0
+    qgita_hnc_distortion_block = False
+    qgita_hnc_aligned = False
+    if isinstance(qgita_hnc_context, Mapping):
+        qh_dir = str(qgita_hnc_context.get("direction") or "NEUTRAL").upper().strip()
+        qh_state = str(qgita_hnc_context.get("hnc_harmonic_state") or "").upper().strip()
+        qh_lhe = int(_finite(qgita_hnc_context.get("lhe_count"), 0))
+        qh_lh_int = _clamp(_finite(qgita_hnc_context.get("lighthouse_intensity"), 0.0), 0.0, 1.0)
+        qh_gamma = _clamp(_finite(qgita_hnc_context.get("hnc_coherence_gamma"), 0.65), 0.0, 1.0)
+        qh_synapse = _clamp(_finite(qgita_hnc_context.get("auris_synapse"), 0.60), 0.0, 1.0)
+        qh_tiger_cut = bool(qgita_hnc_context.get("auris_tiger_cut", False))
+        qh_side = "BUY" if qh_dir in {"BUY", "BULLISH", "LONG"} else ("SELL" if qh_dir in {"SELL", "BEARISH", "SHORT"} else "NEUTRAL")
+        if qh_state == "DISTORTION" or qh_tiger_cut:
+            qgita_hnc_adj = -0.08
+            if qh_state == "DISTORTION":
+                qgita_hnc_distortion_block = True
+        elif qh_side == side_norm and (qh_lhe > 0 or qh_lh_int >= 0.30):
+            qgita_hnc_aligned = True
+            qgita_hnc_adj = _clamp(0.03 + 0.05 * qh_gamma * qh_synapse + (0.02 if qh_lhe > 0 else 0.0), 0.0, 0.10)
+        elif qh_side in {"BUY", "SELL"} and qh_side != side_norm and (qh_lhe > 0 or qh_lh_int >= 0.35):
+            qgita_hnc_adj = -0.08
+
     calibrated_prob = _clamp(
-        raw_prob + hurdle_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj + solar_cme_adj + hnc_g5_iono_adj + narrative_adj,
+        raw_prob + hurdle_adj + exhaustion_adj + liquidity_adj + ob_adj + corr_adj + cat_adj + hist_adj + energy_adj + solar_cme_adj + hnc_g5_iono_adj + narrative_adj + qgita_hnc_adj,
         0.02,
-        0.96,
+        0.94,
     )
 
-    # Net-profit probability discounts calibrated_prob when expected move barely clears costs
-    clearance_sigmoid = 1.0 / (1.0 + math.exp(-2.2 * (cost_efficiency_ratio - 1.0)))
-    raw_net_profit_prob = _clamp(calibrated_prob * (0.45 + 0.55 * clearance_sigmoid), 0.01, 0.95)
+    # Net-profit probability scales directional calibrated_prob by the half-normal 15m hurdle
+    # clearance probability erfc(break_even / (sqrt(2) * sigma_eff)) calibrated to typical
+    # median 15m dispersion (~0.65x taxonomy burst sigma) so raw probabilities aren't 3x inflated.
+    sigma_eff_15m = max(0.02, min(sigma_15m_pct * 0.85, max(sigma_15m_pct * 0.65, expected_move_pct * 0.65)))
+    hurdle_clearance_prob = math.erfc(break_even_pct / (math.sqrt(2.0) * sigma_eff_15m))
+    raw_net_profit_prob = _clamp(calibrated_prob * hurdle_clearance_prob, 0.01, 0.92)
 
     # 10. Closed-loop empirical PAVA isotonic + temperature + Bayesian recalibration
     bkey_for_cal = taxonomy_bucket(tax)
@@ -263,7 +299,9 @@ def calibrate_candidate_probability(
     edge_scale = 0.65 + (net_profit_prob * 0.65)
     sizing_mult = _clamp(cat_weight * edge_scale * (0.75 + 0.25 * bucket_cred_wt), 0.40, 1.25)
 
-    if empirical_applied:
+    if hurdle_z > 3.0 or asset_cat == "stablecoin" or (chasing_24h and extension_24h_z > 1.8) or qgita_hnc_distortion_block:
+        actionable = False
+    elif empirical_applied:
         global_rate = max(0.08, _finite(calibration_params.get("global_realized_rate"), 0.20))
         actionable = bool(
             (net_profit_prob >= max(0.18, global_rate * 0.95) and cost_efficiency_ratio >= 1.0)
@@ -274,6 +312,7 @@ def calibrate_candidate_probability(
 
     factors_out: dict[str, float] = {
         "hurdle_adj": round(hurdle_adj, 4),
+        "exhaustion_adj": round(exhaustion_adj, 4),
         "liquidity_adj": round(liquidity_adj, 4),
         "orderbook_adj": round(ob_adj, 4),
         "correlation_adj": round(corr_adj, 4),
@@ -285,6 +324,8 @@ def calibrate_candidate_probability(
     }
     if hnc_g5_iono_adj != 0.0:
         factors_out["hnc_g5_iono_adj"] = round(hnc_g5_iono_adj, 6)
+    if qgita_hnc_adj != 0.0:
+        factors_out["qgita_hnc_adj"] = round(qgita_hnc_adj, 4)
 
     return {
         "schema_version": 1,
@@ -297,6 +338,7 @@ def calibrate_candidate_probability(
         "pair_archetype": archetype,
         "directional_tradable": True,
         "actionable": actionable,
+        "qgita_hnc_aligned": qgita_hnc_aligned,
         "reason": "calibrated_cost_clearing" if actionable else "below_calibrated_cost_hurdle",
         "raw_probability": round(raw_prob, 6),
         "calibrated_probability": round(calibrated_prob, 6),
@@ -324,6 +366,7 @@ def build_calibrated_probability_matrix(
     solar_cme_context: Mapping[str, Any] | None = None,
     narrative_context: Mapping[str, Any] | None = None,
     calibration_params: Mapping[str, Any] | None = None,
+    qgita_hnc_signals: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a zero-HTTP calibrated probability matrix across all unified instruments."""
     corr_snap = correlation_snapshot if isinstance(correlation_snapshot, Mapping) else {}
@@ -374,13 +417,48 @@ def build_calibrated_probability_matrix(
             continue
 
         market_type = "cfd" if venue == "capital" else "spot"
-        side = "BUY" if chg >= 0.0 else "SELL"
-        sigma = max(0.05, float(tax.get("sigma_15m_pct", 0.65)))
-        raw_conf = _clamp(0.42 + min(0.45, abs(chg) / max(sigma * 6.0, 1.0)), 0.30, 0.90)
-
-        # Infer simple leader alignment from category moves
         cat = str(tax["asset_category"])
         bucket = taxonomy_bucket(tax)
+        sigma = max(0.05, float(tax.get("sigma_15m_pct", 0.65)))
+        ef_bucket_info = ef_buckets.get(bucket)
+        bp = (
+            _clamp(_finite(ef_bucket_info.get("pressure"), 0.0), -1.0, 1.0)
+            if isinstance(ef_bucket_info, Mapping) and "pressure" in ef_bucket_info
+            else 0.0
+        )
+
+        # Lookup optional fixed HNC + QGITA + Auris signal for this venue:pair or bare symbol
+        qh_map = qgita_hnc_signals if isinstance(qgita_hnc_signals, Mapping) else {}
+        qh_ctx = qh_map.get(dedup) or qh_map.get(pair)
+        qh_locked_side = ""
+        if isinstance(qh_ctx, Mapping) and not bool(qh_ctx.get("auris_tiger_cut", False)) and str(qh_ctx.get("hnc_harmonic_state") or "").upper() != "DISTORTION":
+            qdir = str(qh_ctx.get("direction") or "").upper().strip()
+            if qdir in {"BUY", "BULLISH", "LONG"} and (int(_finite(qh_ctx.get("lhe_count"), 0)) > 0 or _finite(qh_ctx.get("confidence"), 0.0) >= 0.55):
+                qh_locked_side = "BUY"
+            elif qdir in {"SELL", "BEARISH", "SHORT"} and (int(_finite(qh_ctx.get("lhe_count"), 0)) > 0 or _finite(qh_ctx.get("confidence"), 0.0) >= 0.55):
+                qh_locked_side = "SELL"
+
+        # Orient direction using locked HNC+QGITA+Auris confluence first, then 24h trend / energy pressure
+        if qh_locked_side:
+            side = qh_locked_side
+        elif abs(chg) < sigma * 0.35 and abs(bp) >= 0.10:
+            side = "BUY" if bp >= 0.0 else "SELL"
+        else:
+            side = "BUY" if chg >= 0.0 else "SELL"
+
+        # Humped momentum confidence: peaks at healthy 24h extension (~0.75 sigma_24h)
+        # and decays on overextended blow-off tops (>1.35 sigma_24h) instead of chasing exhaustion.
+        sigma_24h = max(0.5, sigma * math.sqrt(96.0))
+        ext_z = abs(chg) / sigma_24h
+        if ext_z <= 0.75:
+            trend_boost = 0.14 * (ext_z / 0.75)
+        elif ext_z <= 1.35:
+            trend_boost = 0.14 * (1.0 - 0.35 * ((ext_z - 0.75) / 0.60))
+        else:
+            trend_boost = max(-0.08, 0.091 - 0.09 * (ext_z - 1.35))
+        raw_conf = _clamp(0.46 + trend_boost, 0.34, 0.66)
+
+        # Infer simple leader alignment from category moves
         leader_chg = _finite(cat_moves.get("crypto_major" if cat in {"crypto", "memecoin"} else bucket), 0.0)
         leader_align = (
             "aligned"
@@ -390,9 +468,8 @@ def build_calibrated_probability_matrix(
             else "neutral"
         )
         hist_score = _finite(hist_map.get(bucket), 0.50)
-        ef_bucket_info = ef_buckets.get(bucket)
         ef_ctx = (
-            {"bucket_pressure": _finite(ef_bucket_info.get("pressure"), 0.0)}
+            {"bucket_pressure": bp}
             if isinstance(ef_bucket_info, Mapping) and "pressure" in ef_bucket_info
             else None
         )
@@ -421,6 +498,7 @@ def build_calibrated_probability_matrix(
             solar_cme_context=solar_cme_context,
             narrative_context=narrative_context,
             calibration_params=calibration_params,
+            qgita_hnc_context=qh_ctx if isinstance(qh_ctx, Mapping) else None,
         )
         b_stat = by_category.setdefault(
             bucket,
