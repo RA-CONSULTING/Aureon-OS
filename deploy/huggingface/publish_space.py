@@ -39,7 +39,6 @@ ROOT_FILES = frozenset({
     "SYSTEM_OVERVIEW.md",
     "aureonCognitiveCouncilEngine.ts",
     "aureonNativeIntelligence.ts",
-    "aureon_system_registry.json",
     "btcHydroScannerEngine.ts",
     "fusionTradingService.ts",
     "geminiRiskService.ts",

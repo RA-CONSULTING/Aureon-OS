@@ -59,8 +59,10 @@ RUN mkdir -p /app/aureon-os/dist/assets \
 
 RUN test -x /usr/local/bin/python \
  && /usr/local/bin/python -c "import sys; print('python', sys.version.split()[0])" \
+ && PYTHONPATH=/app/aureon-os AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS=1 /usr/local/bin/python -c "from aureon.command_centers.aureon_system_hub import SystemRegistry; r = SystemRegistry('/app/aureon-os'); r.scan_workspace(); r.save_registry(); print('registry systems:', len(r.systems))" \
  && /usr/local/bin/node --version \
  && test -f /app/aureon-os/dist/index.html \
+ && test -f /app/aureon-os/aureon_system_registry.json \
  && test -f /app/aureon-os/node_modules/tsx/dist/cli.mjs
 
 RUN mkdir -p /app/aureon-os/runtime /app/aureon-os/runtime/home \
