@@ -32,8 +32,8 @@ import ipaddress
 import json
 import logging
 import os
-import struct
 import socket
+import struct
 import sys
 import threading
 from types import SimpleNamespace
@@ -1630,9 +1630,8 @@ def main() -> None:
         raise RuntimeError("non_loopback_operator_requires_AUREON_OPERATOR_API_KEY")
     # Bind the proxy before the heavy operator import. A slow cognition boot
     # must not leave 8790 silent.
-    from aureon.operator.seat_proxy import GatewaySwitch, build_early_app
-
     from aureon.operator import seat_proxy as seat_proxy_module
+    from aureon.operator.seat_proxy import GatewaySwitch, build_early_app
 
     switch = GatewaySwitch(build_early_app())
     seat_proxy_module.ACTIVE_GATEWAY = switch

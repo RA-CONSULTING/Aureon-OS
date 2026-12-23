@@ -69,7 +69,11 @@ def service_environment(organ: str, env: dict | None = None, required: bool = Fa
 def frontend_command(env: dict | None = None) -> list[str]:
     """Command that serves the frontend tree when the Windows Node path is absent."""
 
-    chosen = service_environment("frontend_vite", env or os.environ, required=True)
+    chosen = service_environment(
+        "frontend_vite",
+        dict(env) if env is not None else dict(os.environ),
+        required=True,
+    )
     return [
         sys.executable,
         "-m",

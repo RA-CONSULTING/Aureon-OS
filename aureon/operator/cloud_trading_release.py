@@ -218,6 +218,7 @@ def publish_release_request(
     if action not in {"activate", "hold"} or not _REVISION.fullmatch(revision):
         raise CloudTradingReleaseError("cloud_release_request_config_invalid")
     requested_controls = LIVE_CONTROLS if action == "activate" else HELD_CONTROLS
+    expires_ms: int | None = None
     if action == "activate":
         probe = control.get("last_probe")
         authorization = control.get("authorization")

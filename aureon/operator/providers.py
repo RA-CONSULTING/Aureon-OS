@@ -28,7 +28,6 @@ from typing import Any, Dict, Generator, List
 
 from aureon.inhouse_ai.llm_adapter import (
     AureonLocalAdapter,
-    AureonStubAdapter,
     AureonUnavailableAdapter,
     LLMAdapter,
     LLMResponse,

@@ -227,18 +227,30 @@ class SystemRegistry:
         print(f"✅ Registered {len(self.systems)} systems across {len(self.categories)} categories")
 
     def _iter_python_files(self):
-        """Yield Python files while skipping cache/virtualenv/vendor folders."""
+        """Yield Python files while pruning cache/virtualenv/vendor trees before descent."""
         skip_dirs = {
             ".git",
             "__pycache__",
             ".venv",
             "venv",
             "node_modules",
+            "imports",
+            "archive",
+            "frontend",
+            "state",
+            "tests",
+            "build",
+            "dist",
+            "data",
+            ".pytest_cache",
+            ".mypy_cache",
+            ".ruff_cache",
         }
-        for path in self.workspace_path.rglob("*.py"):
-            if any(part in skip_dirs for part in path.parts):
-                continue
-            yield path
+        for dirpath, dirnames, filenames in os.walk(self.workspace_path):
+            dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+            for fn in filenames:
+                if fn.endswith(".py"):
+                    yield Path(dirpath) / fn
     
     def _analyze_file(self, filepath: Path) -> Optional[SystemInfo]:
         """Analyze a Python file to extract system information."""
@@ -301,30 +313,15 @@ class SystemRegistry:
             return first_line[:200]  # Limit length
         return "No description"
     
+    _IMPORT_RE = re.compile(r'^\s*(?:from|import)\s+([a-zA-Z_][a-zA-Z0-9_.]*)', re.MULTILINE)
+
     def _extract_imports(self, content: str, filepath: Optional[Path] = None) -> List[str]:
-        """Extract imported modules."""
-        imports = []
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", SyntaxWarning)
-                tree = ast.parse(content, filename=str(filepath) if filepath else "<unknown>")
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        imports.append(alias.name)
-                elif isinstance(node, ast.ImportFrom):
-                    if node.module:
-                        imports.append(node.module)
-        except:
-            # Fallback to regex
-            import_pattern = r'^(?:from|import)\s+([a-zA-Z_][a-zA-Z0-9_]*)'
-            for line in content.split('\n'):
-                match = re.match(import_pattern, line.strip())
-                if match:
-                    imports.append(match.group(1))
-        
-        # Filter for aureon modules
-        return [imp for imp in imports if 'aureon' in imp or 'micro' in imp]
+        """Extract imported aureon/micro modules quickly without full AST parse overhead."""
+        return [
+            m.group(1)
+            for m in self._IMPORT_RE.finditer(content)
+            if 'aureon' in m.group(1) or 'micro' in m.group(1)
+        ]
     
     def _extract_port(self, content: str) -> Optional[int]:
         """Extract Flask port number."""

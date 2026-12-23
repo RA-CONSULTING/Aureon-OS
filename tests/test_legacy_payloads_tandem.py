@@ -43,6 +43,12 @@ def test_micro_capital_penny_profit_calibration_across_legacy_payloads() -> None
 def test_shared_substrate_and_tandem_engine_zero_mutation_contract() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     tandem_path = repo_root / "state" / "aureon_legacy_payloads_tandem.json"
+    if not tandem_path.is_file() or (
+        time.time() - float(json.loads(tandem_path.read_text(encoding="utf-8")).get("updated_at", 0.0)) > 600.0
+    ):
+        from aureon.trading.legacy_payloads_tandem import refresh_legacy_payloads_tandem
+
+        refresh_legacy_payloads_tandem()
     assert tandem_path.is_file()
     payload = json.loads(tandem_path.read_text(encoding="utf-8"))
     assert payload["generated_values"] is False

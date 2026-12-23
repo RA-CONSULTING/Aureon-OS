@@ -1281,6 +1281,17 @@ def build_planetary_feed_bundle(
         p = base_dir / filename
         data, mt = _read_cached_json(p)
         if allow_network and (mt is None or (now - mt) >= min_ttl_s):
+            # Route through shared aureon_fusion.api_communion cache/rate-limiter first when eligible
+            if not extra_headers and "eonet.gsfc.nasa.gov" not in url:
+                try:
+                    from aureon_fusion.api_communion import get_json as _communion_get_json
+
+                    shared = _communion_get_json(url, ttl_s=min_ttl_s, timeout=15.0)
+                    if isinstance(shared, (dict, list)):
+                        _write_atomic_json(p, shared)
+                        return shared, time.time()
+                except Exception:
+                    pass
             try:
                 _, _, body = _strict_fetch(url, expect_json=True, headers=extra_headers, timeout_s=15.0)
                 parsed = json.loads(body.decode("utf-8", errors="replace"))
@@ -1406,19 +1417,54 @@ def build_planetary_feed_bundle(
             from aureon.core.aureon_thought_bus import get_thought_bus
 
             bus = get_thought_bus()
+            cosmic_payload = {
+                "kp": kp_scales.get("canonical_kp"),
+                "g_scale": kp_scales.get("derived_g_scale"),
+                "bz_gsm_nt": imf.get("bz_gsm_nt"),
+                "proton_speed_km_s": solar_wind.get("proton_speed_km_s"),
+                "max_aurora_pct": ovation.get("max_aurora_pct"),
+                "seismic_count": seismic.get("count"),
+                "eonet_count": eonet.get("count"),
+                "aviation_count": aviation.get("count"),
+                "orders": 0,
+                "release_boundary": "HOLD",
+                "heart_charter": bundle["heart_charter"],
+            }
             bus.publish(
                 "throne.cosmic_state",
+                cosmic_payload,
+                source="aureon.planetary.command_feeds",
+            )
+            kp_val = float(kp_scales.get("canonical_kp") or 0.0)
+            bz_val = float(imf.get("bz_gsm_nt") or 0.0)
+            max_mag = float(seismic.get("max_mag") or 0.0)
+            alerts_n = int(xrays_alerts.get("active_alerts_count") or 0)
+            if kp_val >= 5.0 or bz_val <= -5.0 or max_mag >= 5.0 or alerts_n > 0:
+                bus.publish(
+                    "lighthouse.event",
+                    {
+                        "event_type": "planetary_anomaly_watch",
+                        "kp": kp_val,
+                        "bz_gsm_nt": bz_val,
+                        "max_quake_mag": max_mag,
+                        "active_swpc_alerts": alerts_n,
+                        "orders": 0,
+                        "release_boundary": "HOLD",
+                        "heart_charter": bundle["heart_charter"],
+                    },
+                    source="aureon.planetary.command_feeds",
+                )
+            bus.publish(
+                "organism.connectome.pulse",
                 {
-                    "kp": kp_scales.get("canonical_kp"),
-                    "g_scale": kp_scales.get("derived_g_scale"),
-                    "bz_gsm_nt": imf.get("bz_gsm_nt"),
-                    "proton_speed_km_s": solar_wind.get("proton_speed_km_s"),
-                    "max_aurora_pct": ovation.get("max_aurora_pct"),
-                    "seismic_count": seismic.get("count"),
-                    "eonet_count": eonet.get("count"),
+                    "organ": "planetary_command_feeds",
+                    "feeds_online": sum(
+                        1
+                        for item in (solar_wind, imf, kp_scales, ovation, seismic, eonet, aviation)
+                        if item.get("available")
+                    ),
                     "orders": 0,
                     "release_boundary": "HOLD",
-                    "heart_charter": bundle["heart_charter"],
                 },
                 source="aureon.planetary.command_feeds",
             )

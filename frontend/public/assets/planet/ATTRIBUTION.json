@@ -1,5 +1,5 @@
 {
-  "schema": "aureon.planet.assets.attribution.v1",
+  "schema": "aureon.planet.assets.attribution.v2",
   "release_boundary": "HOLD",
   "offline_safe": true,
   "bundled_vector_assets": [
@@ -22,10 +22,38 @@
       "license": "ISC / Public Domain"
     }
   ],
-  "nasa_visible_earth_references": [
-    { "layer": "Day Albedo / Bathymetry", "title": "Blue Marble Next Generation", "records": [73776, 73909], "license": "NASA Public Domain" },
-    { "layer": "Night City Lights", "title": "VIIRS Black Marble 2016", "records": [144898], "license": "NASA Public Domain" },
-    { "layer": "Cloud Layer", "title": "Blue Marble Clouds", "records": [57747], "license": "NASA Public Domain" },
-    { "layer": "Shaded Relief", "title": "Shaded Topography", "records": [73934, 57752], "license": "NASA Public Domain" }
+  "bundled_nasa_visible_earth_maps": [
+    {
+      "file": "blue_marble_day.jpg",
+      "resolution": "1024x512",
+      "layer": "Day Albedo / Bathymetry",
+      "title": "Blue Marble Next Generation (world.topo.bathy.200412)",
+      "records": [73776, 73909],
+      "license": "NASA Visible Earth Public Domain"
+    },
+    {
+      "file": "black_marble_night.jpg",
+      "resolution": "1024x512",
+      "layer": "Night City Lights",
+      "title": "VIIRS Black Marble 2016 (BlackMarble_2016_3km)",
+      "records": [144898],
+      "license": "NASA Visible Earth Public Domain"
+    },
+    {
+      "file": "clouds.jpg",
+      "resolution": "1024x512",
+      "layer": "Cloud Layer",
+      "title": "Blue Marble Clouds",
+      "records": [57747],
+      "license": "NASA Visible Earth Public Domain"
+    },
+    {
+      "file": "topography.jpg",
+      "resolution": "1024x512",
+      "layer": "Shaded Relief / Elevation",
+      "title": "Shaded Topography / GEBCO Bathymetry & Relief",
+      "records": [73934, 57752],
+      "license": "NASA Visible Earth Public Domain"
+    }
   ]
 }

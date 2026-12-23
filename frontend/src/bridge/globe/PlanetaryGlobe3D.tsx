@@ -116,6 +116,12 @@ const EARTH_VERT = /* glsl */ `
 const EARTH_FRAG = /* glsl */ `
   uniform vec3 uSunDir;
   uniform float uHardHold;
+  uniform float uCloudDrift;
+  uniform float uTexReady;
+  uniform sampler2D uDayTex;
+  uniform sampler2D uNightTex;
+  uniform sampler2D uCloudTex;
+  uniform sampler2D uTopoTex;
   varying vec3 vNormalWorld;
   varying vec3 vWorldPos;
   varying vec2 vUv;
@@ -125,30 +131,45 @@ const EARTH_FRAG = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(uSunDir);
 
-    float ndotl = dot(N, L);
+    // Equirectangular UV aligned so lon=0 (Greenwich) matches Three.js SphereGeometry seam
+    vec2 eqUv = vec2(fract(vUv.x + 0.5), vUv.y);
+    float topo = texture2D(uTopoTex, eqUv).r;
+    // Subtle shaded relief micro-gradient along longitude/latitude
+    float topoDx = texture2D(uTopoTex, vec2(fract(eqUv.x + 0.0012), eqUv.y)).r - topo;
+    float topoDy = texture2D(uTopoTex, vec2(eqUv.x, clamp(eqUv.y + 0.0018, 0.0, 1.0))).r - topo;
+    vec3 reliefNormal = normalize(N + vec3(-topoDx, -topoDy, topoDx) * (0.45 * uTexReady));
+
+    float ndotl = dot(reliefNormal, L);
     float dayMix = smoothstep(-0.14, 0.18, ndotl);
     float twilight = exp(-pow(ndotl * 6.5, 2.0));
 
-    // Bathymetric ocean + latitude subtle shading
+    // Fallback procedural ocean/ice blended into NASA Blue Marble Day Albedo once decoded
     float lat = abs(N.y);
-    vec3 dayOcean = mix(vec3(0.035, 0.13, 0.22), vec3(0.055, 0.18, 0.27), 1.0 - lat * 0.65);
-    vec3 polarIce = vec3(0.32, 0.42, 0.48) * smoothstep(0.84, 0.96, lat);
-    vec3 dayColor = dayOcean + polarIce * 0.45;
+    vec3 procDay = mix(vec3(0.035, 0.13, 0.22), vec3(0.055, 0.18, 0.27), 1.0 - lat * 0.65)
+                 + vec3(0.32, 0.42, 0.48) * smoothstep(0.84, 0.96, lat) * 0.45;
+    vec3 nasaDay = texture2D(uDayTex, eqUv).rgb * (0.92 + 0.18 * topo);
+    vec3 dayAlbedo = mix(procDay, nasaDay, uTexReady);
 
-    // Night side with subtle VIIRS-style temperate-latitude warm band
-    vec3 nightBase = vec3(0.012, 0.028, 0.052);
-    float urbanBand = exp(-pow((lat - 0.56) * 4.5, 2.0));
-    float gridSpark = pow(max(0.0, sin(vUv.x * 160.0) * sin(vUv.y * 80.0)), 6.0);
-    vec3 cityLights = vec3(0.95, 0.68, 0.28) * urbanBand * gridSpark * 0.42 * (1.0 - dayMix);
+    // VIIRS Black Marble 2016 Night City Lights blended smoothly across UTC terminator
+    vec3 nightBase = vec3(0.010, 0.024, 0.045);
+    vec3 nasaNight = texture2D(uNightTex, eqUv).rgb;
+    vec3 cityLights = nasaNight * vec3(1.15, 0.88, 0.52) * (1.0 - smoothstep(-0.08, 0.12, ndotl)) * uTexReady;
 
-    // Subtle terminator sunset band + Fresnel Rayleigh limb scatter
-    vec3 twilightGlow = vec3(0.85, 0.46, 0.18) * twilight * 0.18;
+    // NASA Blue Marble Clouds (drifting gently along longitude)
+    float cloudSample = texture2D(uCloudTex, vec2(fract(eqUv.x + uCloudDrift), eqUv.y)).r * uTexReady;
+    float cloudMask = smoothstep(0.22, 0.82, cloudSample) * 0.58;
+
+    // Subtle terminator sunset band + Fresnel Rayleigh/Mie limb scatter
+    vec3 twilightGlow = vec3(0.88, 0.46, 0.18) * twilight * 0.20;
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-    vec3 scatterTint = mix(vec3(0.18, 0.68, 0.85), vec3(0.96, 0.22, 0.34), uHardHold);
+    vec3 scatterTint = mix(vec3(0.18, 0.68, 0.88), vec3(0.96, 0.22, 0.34), uHardHold);
     vec3 limbScatter = scatterTint * fresnel * (0.42 + 0.45 * dayMix);
 
-    vec3 color = mix(nightBase + cityLights, dayColor * (0.35 + 0.85 * max(ndotl, 0.0)), dayMix);
-    color += twilightGlow + limbScatter;
+    vec3 litDay = dayAlbedo * (0.28 + 0.92 * max(ndotl, 0.0));
+    litDay = mix(litDay, vec3(0.94, 0.97, 1.0) * (0.35 + 0.80 * max(ndotl, 0.0)), cloudMask);
+    vec3 litNight = nightBase + cityLights * (1.0 - cloudMask * 0.65) + vec3(0.04, 0.06, 0.09) * cloudMask * 0.35;
+
+    vec3 color = mix(litNight, litDay, dayMix) + twilightGlow + limbScatter;
     gl_FragColor = vec4(color, 1.0);
   }
 `;
@@ -199,11 +220,23 @@ const AURORA_FRAG = /* glsl */ `
 
 // ── Scene Sub-Components (Zero setState inside useFrame!) ───────────────────
 
+function make1x1Texture(r: number, g: number, b: number): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function EarthAndAtmosphere({ hardHold }: { hardHold: boolean }) {
   const earthUniforms = useMemo(
     () => ({
       uSunDir: { value: computeUtcSubsolarVector() },
       uHardHold: { value: hardHold ? 1.0 : 0.0 },
+      uCloudDrift: { value: 0.0 },
+      uTexReady: { value: 0.0 },
+      uDayTex: { value: make1x1Texture(14, 42, 68) as THREE.Texture },
+      uNightTex: { value: make1x1Texture(0, 0, 0) as THREE.Texture },
+      uCloudTex: { value: make1x1Texture(0, 0, 0) as THREE.Texture },
+      uTopoTex: { value: make1x1Texture(128, 128, 128) as THREE.Texture },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -217,10 +250,67 @@ function EarthAndAtmosphere({ hardHold }: { hardHold: boolean }) {
     []
   );
 
-  useFrame(() => {
+  // Offline-safe bundled NASA Visible Earth fallback maps + optional progressive high-res upgrade
+  useEffect(() => {
+    let cancelled = false;
+    const loader = new THREE.TextureLoader();
+    const loaded: THREE.Texture[] = [];
+    const applyTex = (
+      key: "uDayTex" | "uNightTex" | "uCloudTex" | "uTopoTex",
+      url: string,
+      onDone?: () => void
+    ) => {
+      loader.load(
+        url,
+        (tex) => {
+          if (cancelled) {
+            tex.dispose();
+            return;
+          }
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.needsUpdate = true;
+          loaded.push(tex);
+          earthUniforms[key].value = tex;
+          onDone?.();
+        },
+        undefined,
+        () => undefined
+      );
+    };
+
+    let readyCount = 0;
+    const markReady = () => {
+      readyCount += 1;
+      if (readyCount >= 2 && !cancelled) {
+        earthUniforms.uTexReady.value = 1.0;
+      }
+    };
+
+    applyTex("uDayTex", "/assets/planet/blue_marble_day.jpg", markReady);
+    applyTex("uNightTex", "/assets/planet/black_marble_night.jpg", markReady);
+    applyTex("uCloudTex", "/assets/planet/clouds.jpg");
+    applyTex("uTopoTex", "/assets/planet/topography.jpg");
+
+    // Optional progressive high-res base URL when configured via VITE_PLANET_HIRES_BASE_URL
+    const hiresBase = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_PLANET_HIRES_BASE_URL;
+    if (hiresBase) {
+      const clean = hiresBase.replace(/\/+$/, "");
+      applyTex("uDayTex", `${clean}/blue_marble_day_4k.jpg`);
+      applyTex("uNightTex", `${clean}/black_marble_night_4k.jpg`);
+    }
+
+    return () => {
+      cancelled = true;
+      for (const t of loaded) t.dispose();
+    };
+  }, [earthUniforms]);
+
+  useFrame(({ clock }) => {
     const sun = computeUtcSubsolarVector();
     earthUniforms.uSunDir.value.copy(sun);
     atmosUniforms.uSunDir.value.copy(sun);
+    earthUniforms.uCloudDrift.value = (clock.getElapsedTime() * 0.00045) % 1.0;
     const holdVal = hardHold ? 1.0 : 0.0;
     earthUniforms.uHardHold.value = holdVal;
     atmosUniforms.uHardHold.value = holdVal;

@@ -25,11 +25,16 @@ other planetary organs polling the same NOAA products hit this cache instead
 of the network.
 """
 
-import json, time, urllib.request, urllib.error, ssl, signal, sys, os
-from datetime import datetime, timezone
+import json
+import os
+import signal
+import ssl
+import sys
+import time
+from datetime import UTC, datetime
 
-from aureon_fusion.paths import WORKSPACE, LOGS
 from aureon_fusion.api_communion import get_json as communion_get_json
+from aureon_fusion.paths import LOGS, WORKSPACE
 
 # TLS verification enabled — certificates are verified against system trust store.
 SSL_CONTEXT = ssl.create_default_context()
@@ -110,7 +115,7 @@ def fetch_json(url, timeout=15, ttl_s=45):
         'Accept': 'application/json',
     })
     if data is None:
-        return {"_error": f"Fetch failed (no cache)", "_url": url}
+        return {"_error": "Fetch failed (no cache)", "_url": url}
     return data
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -217,21 +222,60 @@ def extract_xray_summary(data):
         return {"_error": f"Parse error: {e}"}
     return None
 
-def extract_quake_summary(data):
-    """Extract quake count and latest."""
+def extract_imf_summary(data):
+    """Extract latest active===True solar wind IMF in GSM coordinates (bz_gsm, never GSE)."""
     if not data or "_error" in data:
         return None
     try:
-        features = data.get("features", [])
-        count = len(features)
+        if isinstance(data, list) and data and isinstance(data[-1], dict):
+            active = [r for r in data if isinstance(r, dict) and r.get("active") is True and r.get("time_tag")]
+            if not active:
+                return None
+            active.sort(key=lambda r: str(r.get("time_tag")), reverse=True)
+            latest = active[0]
+            return {
+                "time_tag": latest.get("time_tag"),
+                "bt": latest.get("bt"),
+                "bz_gsm": latest.get("bz_gsm"),
+                "bx_gsm": latest.get("bx_gsm"),
+                "by_gsm": latest.get("by_gsm"),
+                "source": latest.get("source"),
+            }
+    except Exception as e:
+        return {"_error": f"Parse error: {e}"}
+    return None
+
+def extract_quake_summary(data):
+    """Extract tectonic earthquake count (properties.type === 'earthquake', deduped by id) and latest."""
+    if not data or "_error" in data:
+        return None
+    try:
+        raw_features = data.get("features", [])
+        seen = set()
+        quakes = []
+        for f in raw_features:
+            if not isinstance(f, dict):
+                continue
+            fid = f.get("id")
+            props = f.get("properties") or {}
+            if str(props.get("type") or "").strip().lower() != "earthquake":
+                continue
+            if fid and fid in seen:
+                continue
+            if fid:
+                seen.add(fid)
+            quakes.append(f)
+        count = len(quakes)
         latest = None
         if count > 0:
-            f = features[0]
+            f = quakes[0]
             props = f.get("properties", {})
+            coords = (f.get("geometry") or {}).get("coordinates") or []
             latest = {
                 "mag": props.get("mag"),
                 "place": props.get("place"),
                 "time": props.get("time"),
+                "depth_km": coords[2] if len(coords) >= 3 else None,
             }
         return {"count": count, "latest": latest}
     except Exception as e:
@@ -250,7 +294,7 @@ def collect_all():
         raw = fetch_json(cfg["url"], ttl_s=cfg.get("ttl_s", 45))
         results[name] = {
             "_raw": raw,
-            "_fetched_at": datetime.now(timezone.utc).isoformat(),
+            "_fetched_at": datetime.now(UTC).isoformat(),
             "_url": cfg["url"],
         }
 
@@ -269,7 +313,7 @@ def collect_all():
     full_ok = isinstance(full, dict) and isinstance(full.get("features"), list)
     results["quakes"] = {
         "_raw": full if full_ok else {"_error": "all_hour fetch failed", "_url": ALL_HOUR_URL},
-        "_fetched_at": datetime.now(timezone.utc).isoformat(),
+        "_fetched_at": datetime.now(UTC).isoformat(),
         "_url": ALL_HOUR_URL,
         "_supplement_of": "significant_hour",
         "_significant_count": sig_count,
@@ -278,20 +322,40 @@ def collect_all():
     summary = {
         "kp": extract_kp_summary(results["kp_index"]["_raw"]),
         "solar_wind": extract_solar_wind_summary(results["solar_wind_plasma"]["_raw"]),
+        "solar_wind_imf": extract_imf_summary(results["solar_wind_mag"]["_raw"]),
         "xray": extract_xray_summary(results["xray_flux"]["_raw"]),
         "quakes": extract_quake_summary(results["quakes"]["_raw"]),
         "alerts_count": len(results["alerts"]["_raw"]) if isinstance(results["alerts"]["_raw"], list) else None,
     }
-    
-    # Build unified output
+
+    # Build unified output (Release boundary HOLD, orders=0)
     output = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "source": "real_time_data_feeder",
         "data_policy": "REAL_ONLY_NO_SYNTHETIC",
+        "release_boundary": "HOLD",
+        "orders": 0,
         "summary": summary,
         "endpoints": results,
     }
-    
+    try:
+        from aureon.core.aureon_thought_bus import get_thought_bus
+
+        get_thought_bus().publish(
+            "throne.cosmic_state",
+            {
+                "kp": (summary["kp"] or {}).get("canonical_kp"),
+                "bz_gsm_nt": (summary["solar_wind_imf"] or {}).get("bz_gsm"),
+                "proton_speed_km_s": (summary["solar_wind"] or {}).get("speed"),
+                "seismic_count": (summary["quakes"] or {}).get("count"),
+                "orders": 0,
+                "release_boundary": "HOLD",
+            },
+            source="real_time_data_feeder",
+        )
+    except Exception:
+        pass
+
     return output
 
 def write_output(data):
@@ -330,28 +394,28 @@ if __name__ == "__main__":
     log("═ REAL-TIME DATA FEEDER STARTED ═")
     log(f"Data file: {DATA_FILE}")
     log(f"Endpoints: {len(ENDPOINTS)}")
-    
+
     while running:
         try:
             data = collect_all()
             write_output(data)
-            
+
             # Quick summary log
             s = data["summary"]
             kp = s.get("kp", {})
             kp_val = kp.get("kp", "?") if kp else "?"
             quakes = s.get("quakes", {})
             quake_count = quakes.get("count", "?") if quakes else "?"
-            
+
             log(f"Kp={kp_val} | Quakes={quake_count} | Alerts={s.get('alerts_count', '?')}")
-            
+
         except Exception as e:
             log(f"ERROR: {e}")
-        
+
         # Sleep with interrupt check
         for _ in range(60):
             if not running:
                 break
             time.sleep(1)
-    
+
     log("═ FEEDER STOPPED ═")

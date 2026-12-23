@@ -23,7 +23,7 @@ import uuid
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Callable, Mapping, Protocol, Sequence, cast
+from typing import Callable, Mapping, Protocol, Sequence
 
 from aureon.autonomous.aureon_governed_desktop_gateway import (
     MUTATING_ACTIONS,
@@ -393,7 +393,7 @@ def _runtime_projection(
     run_authority: SCORMRunAuthority,
     active_session: ActiveSCORMCloudSession,
     replay_ledger: SCORMActionReplayLedger,
-    pause_checkpoint_store: HashOnlyPauseCheckpointStore,
+    pause_checkpoint_store: object,
     pause_checkpoint_path: Path,
 ) -> tuple[str, bool, str | None, str | None, str | None, int, int]:
     if not isinstance(runtime_result, RuntimeResult) or type(runtime_result) is not RuntimeResult:
@@ -492,7 +492,7 @@ def _runtime_projection(
     ) -> tuple[str, str, str, str, str] | None:
         if observation is None or type(observation) is not ScreenObservation:
             return None
-        obs = cast(ScreenObservation, observation)
+        obs = observation
         window = active_binding.window
         rect = obs.window_rect
         if (
@@ -532,7 +532,7 @@ def _runtime_projection(
         frame_context = terminal_frame_context(observation)
         if not isinstance(coherence, SCORMPreflightDecision) or frame_context is None:
             return False
-        coherence_decision = cast(SCORMPreflightDecision, coherence)
+        coherence_decision = coherence
         return (
             coherence_decision.kind in allowed_kinds
             and coherence_decision.run_authority_sha256
@@ -559,7 +559,7 @@ def _runtime_projection(
         frame_context = terminal_frame_context(observation)
         if not isinstance(coherence, SCORMActionDecision) or frame_context is None:
             return False
-        coherence_decision = cast(SCORMActionDecision, coherence)
+        coherence_decision = coherence
         return (
             coherence_decision.kind == expected_kind
             and coherence_decision.run_authority_sha256 == run_authority.run_authority_sha256
@@ -808,9 +808,9 @@ def _runtime_projection(
     elif human_gate:
         raise SCORMCloudRunnerError("runtime_result_human_gate_unexpected")
     if status == "completed":
-        final_transition = transitions[-1] if transitions else None
-        if final_transition is None:
+        if not transitions:
             raise SCORMCloudRunnerError("runtime_result_completion_evidence_invalid")
+        final_transition = transitions[-1]
         final_after = final_transition.after
         if type(final_after) is not ScreenObservation or type(result.final_observation) is not ScreenObservation:
             raise SCORMCloudRunnerError("runtime_result_final_observation_invalid")

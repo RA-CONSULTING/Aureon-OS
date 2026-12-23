@@ -69,7 +69,14 @@ def record_operator_authorization(
         duration_seconds = 0
         expires_at = current
     lease_id = str(uuid.uuid4())
-    payload = {
+    constraints_list = [
+        "current_exchange_credentials_required",
+        "fresh_provider_readback_required",
+        "risk_and_budget_limits_required",
+        "isolated_executor_and_kill_switch_required",
+        "production_release_evidence_required",
+    ]
+    payload: dict[str, Any] = {
         "lease_schema": LEASE_SCHEMA,
         "lease_id": lease_id,
         "state": "active" if action == "grant" else "revoked",
@@ -78,13 +85,7 @@ def record_operator_authorization(
         "authorized_at": current,
         "expires_at": expires_at,
         "duration_seconds": duration_seconds,
-        "constraints": [
-            "current_exchange_credentials_required",
-            "fresh_provider_readback_required",
-            "risk_and_budget_limits_required",
-            "isolated_executor_and_kill_switch_required",
-            "production_release_evidence_required",
-        ],
+        "constraints": constraints_list,
     }
     row = append_release_ledger_event(
         "operator_approval", payload, actor=actor, now=current
@@ -101,7 +102,7 @@ def record_operator_authorization(
         "expires_at": expires_at,
         "expires_at_iso": datetime.fromtimestamp(expires_at, UTC).isoformat().replace("+00:00", "Z"),
         "duration_seconds": duration_seconds,
-        "constraints": list(payload["constraints"]),
+        "constraints": list(constraints_list),
         "ledger_sequence": row["sequence"],
         "ledger_event_sha256": row["current_hash"],
         "lease_digest_sha256": _digest(payload),

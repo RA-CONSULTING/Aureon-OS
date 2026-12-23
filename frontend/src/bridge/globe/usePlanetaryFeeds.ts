@@ -309,12 +309,28 @@ export function usePlanetaryFeeds(enablePublicCryptoWs = true): PlanetaryFeedsSt
     };
   }, [refreshNow]);
 
-  // Read-only public Binance Spot & Kraken Spot v2 WebSockets (orders=0, capped ring buffer)
+  // Read-only public Binance Spot & Kraken Spot v2 WebSockets (orders=0, <=5 client frames/s, 24h rotation)
   useEffect(() => {
     if (!enablePublicCryptoWs) return undefined;
     let binanceWs: WebSocket | null = null;
     let krakenWs: WebSocket | null = null;
+    let binanceRotateTimer = 0;
     let lastTickPush = 0;
+    let clientFramesWindowStart = performance.now();
+    let clientFramesInWindow = 0;
+
+    const sendGovernedFrame = (ws: WebSocket | null, payload: string): boolean => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+      const now = performance.now();
+      if (now - clientFramesWindowStart >= 1000) {
+        clientFramesWindowStart = now;
+        clientFramesInWindow = 0;
+      }
+      if (clientFramesInWindow >= 4) return false; // strict <= 5 client frames/sec ceiling
+      clientFramesInWindow += 1;
+      ws.send(payload);
+      return true;
+    };
 
     const pushTick = (tick: LiveCryptoTick) => {
       const now = performance.now();
@@ -325,43 +341,73 @@ export function usePlanetaryFeeds(enablePublicCryptoWs = true): PlanetaryFeedsSt
       setCryptoTicks((prev) => [tick, ...prev].slice(0, 48));
     };
 
-    try {
-      binanceWs = new WebSocket(
-        "wss://stream.binance.com:9443/stream?streams=btcusdt@aggTrade/ethusdt@aggTrade/btcusdt@kline_1m"
-      );
-      binanceWs.onmessage = (evt) => {
-        try {
-          const msg = JSON.parse(String(evt.data));
-          const d = msg?.data;
-          if (d?.e === "aggTrade") {
-            const price = Number(d.p);
-            const qty = Number(d.q);
-            if (!Number.isFinite(price) || !Number.isFinite(qty)) return;
-            pushTick({
-              id: `bn-${d.a}`,
-              venue: "binance",
-              symbol: String(d.s || "").toLowerCase(),
-              side: d.m === true ? "SELL" : "BUY",
-              price,
-              qty,
-              notionalUsd: Math.round(price * qty * 100) / 100,
-              observedAt: new Date(Number(d.T || Date.now())).toISOString(),
-              orders: 0,
-            });
+    const openBinanceStream = () => {
+      try {
+        binanceWs?.close();
+      } catch {
+        // ignore
+      }
+      try {
+        // Lowercase symbols mandatory; rotate cleanly every 23.5h prior to Binance's 24h disconnect
+        binanceWs = new WebSocket(
+          "wss://stream.binance.com:9443/stream?streams=btcusdt@aggTrade/ethusdt@aggTrade/btcusdt@kline_1m"
+        );
+        binanceWs.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(String(evt.data));
+            const d = msg?.data;
+            if (d?.e === "aggTrade") {
+              const price = Number(d.p);
+              const qty = Number(d.q);
+              if (!Number.isFinite(price) || !Number.isFinite(qty)) return;
+              pushTick({
+                id: `bn-${d.a}`,
+                venue: "binance",
+                symbol: String(d.s || "").toLowerCase(),
+                side: d.m === true ? "SELL" : "BUY",
+                price,
+                qty,
+                notionalUsd: Math.round(price * qty * 100) / 100,
+                observedAt: new Date(Number(d.T || Date.now())).toISOString(),
+                orders: 0,
+              });
+            } else if (d?.e === "kline" && d?.k) {
+              // Note: Binance 1d kline boundaries align to UTC+8, while E, t, T are always UTC ms
+              const closePrice = Number(d.k.c);
+              const openPrice = Number(d.k.o);
+              const vol = Number(d.k.v);
+              if (Number.isFinite(closePrice) && Number.isFinite(vol) && d.k.x === true) {
+                pushTick({
+                  id: `bn-k1m-${d.k.t}`,
+                  venue: "binance",
+                  symbol: String(d.s || "btcusdt").toLowerCase(),
+                  side: closePrice >= openPrice ? "BUY" : "SELL",
+                  price: closePrice,
+                  qty: vol,
+                  notionalUsd: Math.round(closePrice * vol * 100) / 100,
+                  observedAt: new Date(Number(d.E || d.k.T || Date.now())).toISOString(),
+                  orders: 0,
+                });
+              }
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
-      };
-    } catch {
-      // Offline-safe
-    }
+        };
+      } catch {
+        // Offline-safe
+      }
+      binanceRotateTimer = window.setTimeout(openBinanceStream, 23.5 * 3600 * 1000);
+    };
+
+    openBinanceStream();
 
     try {
       krakenWs = new WebSocket("wss://ws.kraken.com/v2");
       krakenWs.onopen = () => {
         try {
-          krakenWs?.send(
+          sendGovernedFrame(
+            krakenWs,
             JSON.stringify({
               method: "subscribe",
               params: { channel: "trade", symbol: ["BTC/USD", "ETH/USD"], snapshot: true },
@@ -400,6 +446,7 @@ export function usePlanetaryFeeds(enablePublicCryptoWs = true): PlanetaryFeedsSt
     }
 
     return () => {
+      window.clearTimeout(binanceRotateTimer);
       try {
         binanceWs?.close();
       } catch {

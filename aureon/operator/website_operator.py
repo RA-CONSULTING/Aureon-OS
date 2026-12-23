@@ -1273,13 +1273,10 @@ class WebsiteOperator:
                 routes=selected,
                 canonical_overrides=self.config["site"].get("canonical_overrides", {}),
             )
-            return cast(
-                Path,
-                write_live_surface_reconciliation(
-                    receipt,
-                    self._path_for_output("live-surface-reconciliation", output),
-                    repo_root=self.repo_root,
-                ),
+            return write_live_surface_reconciliation(
+                receipt,
+                self._path_for_output("live-surface-reconciliation", output),
+                repo_root=self.repo_root,
             )
         except LiveSurfaceReconciliationError as exc:
             raise WebsiteOperatorError(f"Live-surface reconciliation failed: {exc}") from exc

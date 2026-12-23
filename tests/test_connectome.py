@@ -75,7 +75,7 @@ def test_touch_static_stdio_mutator_never_owns_parent_streams(tmp_path):
     import sys
 
     c = _fresh(tmp_path)
-    module = "Kings_Accounting_Suite.cash_flow.aureon_deep_money_flow_analyzer"
+    module = "aureon.analytics.aureon_deep_money_flow_analyzer"
     stdout_before, stderr_before = sys.stdout, sys.stderr
 
     r = c.touch(module)

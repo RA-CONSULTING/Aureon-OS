@@ -1242,6 +1242,7 @@ class LocalOllamaVisionPlanner(LocalOllamaPlanner):
     @staticmethod
     def _binding_tuple(observation: ScreenObservation) -> tuple[object, ...]:
         assert observation.window_rect is not None
+        assert observation.dpi_x is not None and observation.dpi_y is not None
         return (
             observation.window_handle,
             observation.window_process_id,
@@ -1529,6 +1530,8 @@ class LocalOllamaVisionPlanner(LocalOllamaPlanner):
         )
         if authorized.kind == "action":
             assert observation.window_rect is not None
+            assert observation.window_handle is not None and observation.window_process_id is not None
+            assert observation.dpi_x is not None and observation.dpi_y is not None
             self._pending_grounded_navigation = _PendingGroundedNavigation(
                 x=x,
                 y=y,

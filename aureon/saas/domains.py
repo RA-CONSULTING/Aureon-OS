@@ -72,6 +72,8 @@ _FS_TO_PRODUCT: Dict[str, str] = {
     # Stage-7 native process containment. Zero-network cold boot, not a live route.
     "containment": "security",
     "portals": "security",
+    "planetary": "research",
+    "wave": "research",
 }
 
 # Canonical entry point per filesystem domain: (module, attribute, kind).
@@ -84,6 +86,7 @@ _ADAPTERS: Dict[str, Tuple[str, str, str]] = {
     "data_feeds": ("aureon.data_feeds.aureon_real_data_feed_hub", "get_feed_hub", "singleton"),
     "bio": ("aureon.bio.celestial_observatory", "observe", "function"),
     "observer": ("aureon.observer", "get_observer", "singleton"),
+    "planetary": ("aureon.planetary.command_feeds", "build_planetary_feed_bundle", "function"),
 }
 
 
@@ -149,12 +152,7 @@ def _module_importable(module: str) -> bool:
     parts = module.split(".")
     try:
         head = sys.modules.get(parts[0])
-        if head is not None:
-            spec = getattr(head, "__spec__", None)
-        else:
-            # Top-level lookup through the normal finders (editable installs
-            # included); find_spec on a top-level name imports nothing.
-            spec = importlib.util.find_spec(parts[0])
+        spec = getattr(head, "__spec__", None) if head is not None else importlib.util.find_spec(parts[0])
         for index in range(1, len(parts)):
             if spec is None or not spec.submodule_search_locations:
                 return False
@@ -164,7 +162,7 @@ def _module_importable(module: str) -> bool:
                 spec = getattr(loaded, "__spec__", None)
                 continue
             spec = importlib.machinery.PathFinder.find_spec(
-                name, list(spec.submodule_search_locations)
+                name, list(spec.submodule_search_locations or [])
             )
         return spec is not None
     except (ImportError, ValueError, OSError):

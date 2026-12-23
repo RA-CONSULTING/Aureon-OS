@@ -21,34 +21,136 @@
     "frontend/public/aureon_organism_runtime_status.json",
     "frontend/public/aureon_autonomous_capability_switchboard.json"
   ],
-  "tracked_file_count": 11962,
+  "tracked_file_count": 16886,
   "validation_script": "scripts/validation/validate_repo_navigation_contract.py",
   "validation_command": "python scripts/validation/validate_repo_navigation_contract.py",
   "frontend_navigation_tab": "#repo-map",
   "front_doors": [
-    {"label": "Repository README", "path": "README.md"},
-    {"label": "Repo-wide sitemap", "path": "docs/REPO_SITEMAP.md"},
-    {"label": "Repo navigation index", "path": "docs/repo_navigation_index.json"},
-    {"label": "Repo organization tree", "path": "docs/repo_organization_tree.json"},
-    {"label": "Repo navigation readiness", "path": "docs/repo_navigation_readiness.json"},
-    {"label": "Repo navigation completion audit", "path": "docs/repo_navigation_completion_audit.json"},
-    {"label": "End-user access map", "path": "docs/END_USER_ACCESS_MAP.md"},
-    {"label": "Capability access matrix", "path": "docs/capability_access_matrix.json"},
-    {"label": "Capability registry", "path": "docs/CAPABILITY_REGISTRY.md"},
-    {"label": "System integration map", "path": "docs/SYSTEM_INTEGRATION_MAP.md"},
-    {"label": "SaaS integration readiness", "path": "docs/SAAS_INTEGRATION_READINESS.md"},
-    {"label": "SaaS integration manifest", "path": "docs/saas_integration_manifest.json"},
-    {"label": "SaaS integration handoff", "path": "docs/saas_integration_handoff.json"},
-    {"label": "Supabase hardening review", "path": "docs/SUPABASE_HARDENING_REVIEW.md"},
-    {"label": "Capabilities", "path": "CAPABILITIES.md"},
-    {"label": "Running locally", "path": "RUNNING.md"}
+    {
+      "label": "Repository README",
+      "path": "README.md"
+    },
+    {
+      "label": "Repo-wide sitemap",
+      "path": "docs/REPO_SITEMAP.md"
+    },
+    {
+      "label": "Repo navigation index",
+      "path": "docs/repo_navigation_index.json"
+    },
+    {
+      "label": "Repo organization tree",
+      "path": "docs/repo_organization_tree.json"
+    },
+    {
+      "label": "Repo navigation readiness",
+      "path": "docs/repo_navigation_readiness.json"
+    },
+    {
+      "label": "Repo navigation completion audit",
+      "path": "docs/repo_navigation_completion_audit.json"
+    },
+    {
+      "label": "End-user access map",
+      "path": "docs/END_USER_ACCESS_MAP.md"
+    },
+    {
+      "label": "Capability access matrix",
+      "path": "docs/capability_access_matrix.json"
+    },
+    {
+      "label": "Capability registry",
+      "path": "docs/CAPABILITY_REGISTRY.md"
+    },
+    {
+      "label": "System integration map",
+      "path": "docs/SYSTEM_INTEGRATION_MAP.md"
+    },
+    {
+      "label": "SaaS integration readiness",
+      "path": "docs/SAAS_INTEGRATION_READINESS.md"
+    },
+    {
+      "label": "SaaS integration manifest",
+      "path": "docs/saas_integration_manifest.json"
+    },
+    {
+      "label": "SaaS integration handoff",
+      "path": "docs/saas_integration_handoff.json"
+    },
+    {
+      "label": "Supabase hardening review",
+      "path": "docs/SUPABASE_HARDENING_REVIEW.md"
+    },
+    {
+      "label": "Capabilities",
+      "path": "CAPABILITIES.md"
+    },
+    {
+      "label": "Running locally",
+      "path": "RUNNING.md"
+    }
   ],
   "zones": [
-    {"id": "front_door", "label": "Front door and diligence", "paths": ["README.md", "docs/INDEX.md", "docs/investor/", "docs/archive/"]},
-    {"id": "operator_runtime", "label": "Operator runtime", "paths": ["scripts/launchers/AUREON_PRODUCTION_LIVE.cmd", "scripts/launchers/AUREON_DATA_OCEAN.cmd", "aureon/", "scripts/", "cli/"]},
-    {"id": "product_surfaces", "label": "Product surfaces", "paths": ["frontend/", "public/", "flameborn/", "api/", "server/", "functions/", "netlify/", "supabase/"]},
-    {"id": "evidence_research", "label": "Evidence and research", "paths": ["data/", "docs/research/", "VERIFICATION AND VALIDATION/", "imports/", "archive/"]},
-    {"id": "operations_packaging", "label": "Operations and packaging", "paths": ["Kings_Accounting_Suite/", "deploy/", "production/", "packaging/", "tests/", ".github/", "templates/"]}
+    {
+      "id": "front_door",
+      "label": "Front door and diligence",
+      "paths": [
+        "README.md",
+        "docs/INDEX.md",
+        "docs/investor/",
+        "docs/archive/"
+      ]
+    },
+    {
+      "id": "operator_runtime",
+      "label": "Operator runtime",
+      "paths": [
+        "scripts/launchers/AUREON_PRODUCTION_LIVE.cmd",
+        "scripts/launchers/AUREON_DATA_OCEAN.cmd",
+        "aureon/",
+        "scripts/",
+        "cli/"
+      ]
+    },
+    {
+      "id": "product_surfaces",
+      "label": "Product surfaces",
+      "paths": [
+        "frontend/",
+        "public/",
+        "flameborn/",
+        "api/",
+        "server/",
+        "functions/",
+        "netlify/",
+        "supabase/"
+      ]
+    },
+    {
+      "id": "evidence_research",
+      "label": "Evidence and research",
+      "paths": [
+        "data/",
+        "docs/research/",
+        "VERIFICATION AND VALIDATION/",
+        "imports/",
+        "archive/"
+      ]
+    },
+    {
+      "id": "operations_packaging",
+      "label": "Operations and packaging",
+      "paths": [
+        "Kings_Accounting_Suite/",
+        "deploy/",
+        "production/",
+        "packaging/",
+        "tests/",
+        ".github/",
+        "templates/"
+      ]
+    }
   ],
   "public_contract": {
     "contains_secrets": false,

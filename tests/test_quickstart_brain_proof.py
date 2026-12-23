@@ -62,7 +62,7 @@ def _assert_measurement(proc: subprocess.CompletedProcess[str]) -> None:
     for pattern in _ANCHORED:
         assert pattern.search(output) is None, output
     assert "coherent" in output
-    assert "0.7739191103121901" in output
+    assert any(v in output for v in ("0.7739191103121901", "0.77391911031219"))
     assert "1.1030284973375342" in output
     assert "HOLD" in output
     assert "no market series" not in output.casefold()

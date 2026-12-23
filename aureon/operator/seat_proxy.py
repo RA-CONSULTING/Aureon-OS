@@ -12,7 +12,7 @@ import json
 import os
 import socket
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -27,7 +27,7 @@ class UpstreamBodyTooLarge(Exception):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 # id, label, the separate surface it replaces, upstream URL or None when the
@@ -219,7 +219,7 @@ def _reading(
     }
 
 
-def _local_payload(seat_id: str, gateway: "GatewaySwitch | None") -> dict[str, Any]:
+def _local_payload(seat_id: str, gateway: GatewaySwitch | None) -> dict[str, Any]:
     if seat_id == "local-console":
         return {
             "folded_into": "/console/seats?seat=local-console",
@@ -308,7 +308,7 @@ def _resolved_upstream(seat: dict[str, str | None]) -> str | None:
     return str(upstream) if upstream else None
 
 
-def read_seat(seat_id: str, gateway: "GatewaySwitch | None" = None) -> dict[str, Any]:
+def read_seat(seat_id: str, gateway: GatewaySwitch | None = None) -> dict[str, Any]:
     """Read one seat. A missed upstream is unavailable, with the reason."""
 
     seat = seat_by_id(seat_id)
@@ -370,10 +370,10 @@ def catalog() -> dict[str, Any]:
     }
 
 
-ACTIVE_GATEWAY: "GatewaySwitch | None" = None
+ACTIVE_GATEWAY: GatewaySwitch | None = None
 
 
-def register_seat_routes(app: Flask, gateway: "GatewaySwitch | None" = None) -> None:
+def register_seat_routes(app: Flask, gateway: GatewaySwitch | None = None) -> None:
     @app.get("/api/seats")
     def seats_index():
         return jsonify(catalog())
@@ -386,7 +386,7 @@ def register_seat_routes(app: Flask, gateway: "GatewaySwitch | None" = None) -> 
         return jsonify(reading), code
 
 
-def build_early_app(gateway: "GatewaySwitch | None" = None) -> Flask:
+def build_early_app(gateway: GatewaySwitch | None = None) -> Flask:
     """Health and seat proxy only. The full operator app may replace this later."""
 
     app = Flask("aureon-seat-gateway")
