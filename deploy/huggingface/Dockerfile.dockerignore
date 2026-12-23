@@ -70,6 +70,9 @@ dist
 !training/
 !training/scratch/
 !training/scratch/aureon_tokenizer.json
+!aureon_system_registry.json
+!wisdom_data/
+!wisdom_data/celtic_wisdom.json
 !hnc_rf_benchmark/**
 !deploy/huggingface/**
 !deploy/selfhost/**

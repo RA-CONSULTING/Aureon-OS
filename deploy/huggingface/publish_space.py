@@ -39,6 +39,7 @@ ROOT_FILES = frozenset({
     "SYSTEM_OVERVIEW.md",
     "aureonCognitiveCouncilEngine.ts",
     "aureonNativeIntelligence.ts",
+    "aureon_system_registry.json",
     "btcHydroScannerEngine.ts",
     "fusionTradingService.ts",
     "geminiRiskService.ts",
@@ -79,6 +80,7 @@ ALLOWED_ROOTS = (
 ALLOWED_FILES = frozenset({
     "training/aureon_chat_server.py",
     "training/scratch/aureon_tokenizer.json",
+    "wisdom_data/celtic_wisdom.json",
 })
 CODE_ONLY_ROOTS = (
     "api/",
