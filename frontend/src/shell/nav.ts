@@ -27,6 +27,7 @@ import {
   Heart,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   ListChecks,
   Map,
   MessageSquare,
@@ -79,6 +80,13 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Platform",
     items: [
       {
+        path: "/catalog",
+        label: "Catalog",
+        description: "Deep-inspection index of every platform surface",
+        icon: LayoutGrid,
+        Component: lazy(() => import("./pages/CatalogPage")),
+      },
+      {
         path: "/start",
         label: "Get Started",
         description: "Three steps to your first grounded conversation — connect a model, test, chat",
@@ -94,9 +102,9 @@ export const NAV_SECTIONS: NavSection[] = [
         Component: lazy(() => import("./pages/OverviewPage")),
       },
       {
-        path: "/bridge",
-        label: "Ship Bridge v2.3",
-        description: "5-station, 11-workspace AI intelligence & orbital observatory bridge console",
+        path: "/",
+        label: "Ship Bridge",
+        description: "5-station zero-scroll command deck — the live home route",
         icon: Satellite,
         Component: lazy(() => import("@/AureonOSConsole")),
         live: true,

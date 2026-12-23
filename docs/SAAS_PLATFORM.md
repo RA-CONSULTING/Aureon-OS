@@ -268,7 +268,28 @@ One professional interface for the entire repo — every capability behind one
 sidebar, one router, one design language (the Aureon prism identity, kept by
 the creator's choice).
 
-**Architecture: the shell wraps the monolith, it does not rewrite it.**
+**Architecture: Ship Bridge at `/`, deep-inspection catalog at `/catalog`.**
+
+- **Ship Bridge (`/`) & Backend `FocusDirector` (HOTL)** — the live, zero-scroll
+  command deck organized into five tactical stations:
+  `S01 Solar · Planetary · Harmonics`, `S02 Dr. Auris 7B · Mind Council`,
+  `S03 Fusion Trading`, `S04 Wave · MCP · Mesh Substrates`, and
+  `S05 Switchboard · HOLD Gates`. A backend Attention & Choreography Engine
+  (`aureon/core/focus_director.py`) ingests `ThoughtBus` and live substrates
+  fail-closed, scores event salience with hysteresis and an 8s dwell lock,
+  mints append-only SHA-256 receipts (`state/focus_director_receipts.jsonl`),
+  and broadcasts `ui.focus_frame` packets over WebSocket (`:8787/command-stream`)
+  and SSE (`:8787/api/focus/stream`, mirrored on `:3000/api/focus/state`). The
+  flight deck shifts cleanly across `AUTONOMOUS_WATCH`, `OBSERVER_INSPECT`
+  (grab 3D globe, scrub ledger, click a receipt, or press `Space`), and
+  `HARD_HOLD / VETO` (policy breach or two-step `GLOBAL HOLD` helm switch).
+  `/bridge` redirects to `/`, and static repository maps and docs live in the
+  catalog rather than on the bridge.
+- **Catalog (`/catalog`) & ⌘K drawer** — the collapsible sidebar shell
+  (`ShellLayout.tsx`) is entered via `/catalog` and is also reachable at any
+  time via `⌘K` from the Ship Bridge. Every existing shell surface keeps its
+  URL so deep links and bookmarks stay intact. The public marketing page lives
+  at `/landing`.
 
 - **`frontend/src/shell/nav.ts`** — the single source of truth: sections →
   routes → icons → lazy page loaders. The sidebar, router, breadcrumbs, and

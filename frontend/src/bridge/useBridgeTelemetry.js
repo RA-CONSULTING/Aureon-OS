@@ -84,7 +84,11 @@ export function useBridgeTelemetry() {
 
   const [sseOrganism, setSseOrganism] = useState({ connected: false, count: 0, lastAt: null, snapshot: null });
   const [sseEeg, setSseEeg] = useState({ connected: false, count: 0, lastAt: null, frames: [] });
-  const [wsState, setWsState] = useState({ status: "standby", messages: 0, lastError: null });
+  const [wsState, setWsState] = useState({ status: "connecting", messages: 0, lastError: null });
+  const [focusFrame, setFocusFrame] = useState(null);
+  const [focusReceipts, setFocusReceipts] = useState([]);
+  const [focusChainValid, setFocusChainValid] = useState(null);
+  const [focusTransport, setFocusTransport] = useState("connecting");
   const [firehose, setFirehose] = useState([]);
   const [mcpState, setMcpState] = useState({
     connected: false,
@@ -100,10 +104,50 @@ export function useBridgeTelemetry() {
 
   const mountedRef = useRef(true);
   const wsRef = useRef(null);
+  const wsRetryTimerRef = useRef(null);
+  const focusSseRef = useRef(null);
   const rpcIdRef = useRef(1);
   const seenThoughtIdsRef = useRef(new Set());
+  const seenReceiptIdsRef = useRef(new Set());
   const pollingCoreRef = useRef(false);
   const pollingSecRef = useRef(false);
+
+  const ingestFocusPayload = useCallback((payload, transportLabel) => {
+    if (!mountedRef.current || !payload || typeof payload !== "object") return;
+    if (payload.type === "ui.focus_init") {
+      if (payload.frame && typeof payload.frame === "object") {
+        setFocusFrame(payload.frame);
+      }
+      if (Array.isArray(payload.receipts)) {
+        seenReceiptIdsRef.current = new Set(payload.receipts.map((r) => r.receipt_id).filter(Boolean));
+        setFocusReceipts(payload.receipts.slice(-64));
+      }
+      if (typeof payload.receipt_chain_valid === "boolean") {
+        setFocusChainValid(payload.receipt_chain_valid);
+      }
+      if (transportLabel) setFocusTransport(transportLabel);
+      return;
+    }
+    const frame = payload.type === "ui.focus_frame" ? payload : payload.frame;
+    if (frame && typeof frame === "object") {
+      setFocusFrame(frame);
+      if (transportLabel) setFocusTransport(transportLabel);
+      const r = frame.latest_receipt;
+      if (r && r.receipt_id && !seenReceiptIdsRef.current.has(r.receipt_id)) {
+        seenReceiptIdsRef.current.add(r.receipt_id);
+        setFocusReceipts((prev) => [...prev, r].slice(-64));
+      }
+    }
+    if (Array.isArray(payload.receipts) && payload.receipts.length > 0) {
+      for (const r of payload.receipts) {
+        if (r?.receipt_id) seenReceiptIdsRef.current.add(r.receipt_id);
+      }
+      setFocusReceipts(payload.receipts.slice(-64));
+    }
+    if (typeof payload.receipt_chain_valid === "boolean") {
+      setFocusChainValid(payload.receipt_chain_valid);
+    }
+  }, []);
 
   const updateLedgerBatch = useCallback((updates) => {
     if (!mountedRef.current || updates.length === 0) return;
@@ -190,9 +234,13 @@ export function useBridgeTelemetry() {
             );
           }
         }
+        const focusEntry = results.find((u) => u.id === "s_focus_state");
+        if (focusEntry?.data?.frame) {
+          ingestFocusPayload(focusEntry.data, null);
+        }
       }
     },
-    [appendFirehose, updateLedgerBatch]
+    [appendFirehose, ingestFocusPayload, updateLedgerBatch]
   );
 
   const syncMcp = useCallback(async () => {
@@ -453,48 +501,159 @@ export function useBridgeTelemetry() {
     await pollEndpoints(slowStackEndpoints);
   }, [pollEndpoints, runCorePoll, runSecondaryPoll, slowStackEndpoints, syncMcp]);
 
-  const reconnectAll = useCallback(() => {
-    if (sseCleanupRef.current) {
-      sseCleanupRef.current();
+  const connectFocusSseFallback = useCallback(() => {
+    if (focusSseRef.current) {
+      try {
+        focusSseRef.current.close();
+      } catch {
+        // ignore
+      }
+      focusSseRef.current = null;
     }
-    sseCleanupRef.current = connectSseStreams();
-    void runBootSequence();
-  }, [connectSseStreams, runBootSequence]);
+    const url = IS_NGINX_GATEWAY ? "/api/focus/stream" : "/stack-api/api/focus/stream";
+    try {
+      const es = new EventSource(url);
+      focusSseRef.current = es;
+      es.onmessage = (evt) => {
+        if (!mountedRef.current) return;
+        try {
+          const parsed = JSON.parse(evt.data);
+          ingestFocusPayload(parsed, "sse");
+        } catch {
+          // ignore malformed chunk
+        }
+      };
+      es.onerror = () => {
+        if (mountedRef.current) {
+          setFocusTransport((cur) => (cur === "ws" ? cur : "offline"));
+        }
+      };
+    } catch {
+      if (mountedRef.current) setFocusTransport("offline");
+    }
+  }, [ingestFocusPayload]);
 
   const connectWs = useCallback(() => {
+    if (wsRetryTimerRef.current) {
+      window.clearTimeout(wsRetryTimerRef.current);
+      wsRetryTimerRef.current = null;
+    }
     if (wsRef.current) {
       try {
         wsRef.current.close();
       } catch {
         // ignore
       }
+      wsRef.current = null;
+    }
+    if (IS_NGINX_GATEWAY) {
+      setWsState({ status: "standby", messages: 0, lastError: "public_space_sse_mode" });
+      connectFocusSseFallback();
+      return;
     }
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const url = `${proto}//${window.location.host}/bridge-ws/command-stream`;
-    setWsState({ status: "connecting", messages: 0, lastError: null });
+    setWsState((p) => ({ ...p, status: "connecting", lastError: null }));
     try {
       const ws = new WebSocket(url);
       wsRef.current = ws;
       ws.onopen = () => {
-        if (mountedRef.current) setWsState((p) => ({ ...p, status: "connected", lastError: null }));
+        if (!mountedRef.current) return;
+        setWsState((p) => ({ ...p, status: "connected", lastError: null }));
+        setFocusTransport("ws");
+        if (focusSseRef.current) {
+          try {
+            focusSseRef.current.close();
+          } catch {
+            // ignore
+          }
+          focusSseRef.current = null;
+        }
       };
-      ws.onmessage = () => {
-        if (mountedRef.current) setWsState((p) => ({ ...p, status: "connected", messages: p.messages + 1 }));
+      ws.onmessage = (evt) => {
+        if (!mountedRef.current) return;
+        setWsState((p) => ({ ...p, status: "connected", messages: p.messages + 1 }));
+        try {
+          const parsed = JSON.parse(evt.data);
+          ingestFocusPayload(parsed, "ws");
+          if (parsed?.type === "ui.focus_frame" && parsed?.latest_receipt?.receipt_id) {
+            appendFirehose([
+              {
+                id: `focus-${parsed.latest_receipt.receipt_id}`,
+                source: ":8787 FOCUS",
+                topic: `ui.focus_frame.${parsed.station}`,
+                message: parsed.rationale_strip || parsed.trigger || "",
+                timestamp: parsed.ts_iso || new Date().toISOString(),
+              },
+            ]);
+          }
+        } catch {
+          // ignore non-JSON WS message
+        }
       };
       ws.onerror = () => {
-        if (mountedRef.current) setWsState((p) => ({ ...p, status: "offline", lastError: "WS endpoint unavailable on :8787" }));
+        if (!mountedRef.current) return;
+        setWsState((p) => ({ ...p, status: "offline", lastError: "WS endpoint unavailable on :8787" }));
+        connectFocusSseFallback();
       };
       ws.onclose = () => {
-        if (mountedRef.current) setWsState((p) => ({ ...p, status: p.status === "connected" ? "offline" : p.status }));
+        if (!mountedRef.current) return;
+        setWsState((p) => ({ ...p, status: "offline" }));
+        connectFocusSseFallback();
+        wsRetryTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current) connectWs();
+        }, 6000);
       };
     } catch (err) {
       setWsState({ status: "offline", messages: 0, lastError: err instanceof Error ? err.message : "ws_error" });
+      connectFocusSseFallback();
     }
-  }, []);
+  }, [appendFirehose, connectFocusSseFallback, ingestFocusPayload]);
+
+  const sendGlobalHold = useCallback(
+    async (action, reason = "operator_global_hold") => {
+      const res = await fetchJsonTimed("/stack-api/api/focus/hold", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          confirm: true,
+          reason,
+          actor: "ship_bridge_helm",
+        }),
+      });
+      const receipt = {
+        at: new Date().toISOString(),
+        proxyPath: "/stack-api/api/focus/hold",
+        ok: res.ok && res.data?.ok === true,
+        httpCode: res.httpCode,
+        data: res.data,
+        error: res.error || null,
+      };
+      if (mountedRef.current) {
+        setLastMutationReceipt(receipt);
+        if (res.ok && res.data?.frame) {
+          ingestFocusPayload(res.data, null);
+        }
+      }
+      return receipt;
+    },
+    [ingestFocusPayload]
+  );
+
+  const reconnectAll = useCallback(() => {
+    if (sseCleanupRef.current) {
+      sseCleanupRef.current();
+    }
+    sseCleanupRef.current = connectSseStreams();
+    connectWs();
+    void runBootSequence();
+  }, [connectSseStreams, connectWs, runBootSequence]);
 
   useEffect(() => {
     mountedRef.current = true;
     sseCleanupRef.current = connectSseStreams();
+    connectWs();
     void runBootSequence();
     const coreInterval = window.setInterval(() => {
       if (!pollingCoreRef.current) void runCorePoll();
@@ -515,7 +674,15 @@ export function useBridgeTelemetry() {
       window.clearInterval(secInterval);
       window.clearInterval(slowInterval);
       window.clearInterval(mcpInterval);
+      if (wsRetryTimerRef.current) window.clearTimeout(wsRetryTimerRef.current);
       if (sseCleanupRef.current) sseCleanupRef.current();
+      if (focusSseRef.current) {
+        try {
+          focusSseRef.current.close();
+        } catch {
+          // ignore
+        }
+      }
       if (wsRef.current) {
         try {
           wsRef.current.close();
@@ -524,7 +691,7 @@ export function useBridgeTelemetry() {
         }
       }
     };
-  }, [connectSseStreams, pollEndpoints, runBootSequence, runCorePoll, runSecondaryPoll, slowStackEndpoints, syncMcp]);
+  }, [connectSseStreams, connectWs, pollEndpoints, runBootSequence, runCorePoll, runSecondaryPoll, slowStackEndpoints, syncMcp]);
 
   const executeGuardedAction = useCallback(
     async (mutationDef, body = {}) => {
@@ -548,12 +715,6 @@ export function useBridgeTelemetry() {
     },
     [coreEndpoints, pollEndpoints]
   );
-
-  const fetchRepoDoc = useCallback(async (docPath) => {
-    const base = IS_NGINX_GATEWAY ? "/api/repo/doc" : "/frontier-api/api/repo/doc";
-    const res = await fetchJsonTimed(`${base}?path=${encodeURIComponent(docPath)}`);
-    return res.ok ? res.data : null;
-  }, []);
 
   const summary = useMemo(() => {
     const list = Object.values(ledger);
@@ -584,6 +745,10 @@ export function useBridgeTelemetry() {
     sseOrganism,
     sseEeg,
     wsState,
+    focusFrame,
+    focusReceipts,
+    focusChainValid,
+    focusTransport,
     firehose,
     mcpState,
     lastMutationReceipt,
@@ -591,6 +756,6 @@ export function useBridgeTelemetry() {
     connectWs,
     syncMcp,
     executeGuardedAction,
-    fetchRepoDoc,
+    sendGlobalHold,
   };
 }

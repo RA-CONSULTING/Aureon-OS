@@ -27,7 +27,8 @@ export function SiteFooter() {
           </p>
         </div>
         <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link to="/" className="hover:text-foreground">Home</Link>
+          <Link to="/" className="hover:text-foreground">Ship Bridge</Link>
+          <Link to="/landing" className="hover:text-foreground">Home</Link>
           <Link to="/evidence" className="hover:text-foreground">Evidence</Link>
           <Link to="/company" className="hover:text-foreground">Company</Link>
           <Link to="/legal" className="hover:text-foreground">Legal</Link>

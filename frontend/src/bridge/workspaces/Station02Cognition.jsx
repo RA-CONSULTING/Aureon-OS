@@ -19,7 +19,7 @@ const EEG_BANDS = [
   { key: "gamma_binding", fallback: "gamma", label: "Gamma", color: "#f472b6" },
 ];
 
-export function Station02Cognition({ workspace, telemetry, onOpenAudit }) {
+export function Station02Cognition({ workspace, telemetry, onOpenAudit, hideInlineObservatory = false }) {
   const { ledger, organism, fullCoverage, sseEeg, mcpState, executeGuardedAction } = telemetry;
   const [councilPrompt, setCouncilPrompt] = useState("Assess planetary coherence and HNC Gate G5 posture.");
 
@@ -481,31 +481,56 @@ export function Station02Cognition({ workspace, telemetry, onOpenAudit }) {
         )}
       </GlassPanel>
 
-      {/* Col 3 (3 cols): MCP :8077 auris_nodes + 3D Auris Ring */}
+      {/* Col 3 (3 cols): MCP :8077 auris_nodes */}
       <GlassPanel
         title="MCP :8077 Auris 9-Node Observatory"
-        subtitle="Live JSON-RPC auris_nodes tool & 3D Auris ring"
+        subtitle={
+          hideInlineObservatory
+            ? "Live JSON-RPC auris_nodes telemetry (rendered in persistent 3D deck)"
+            : "Live JSON-RPC auris_nodes tool & 3D Auris ring"
+        }
         port="8077"
         path="auris_nodes"
         status={ledger.mcp_auris_nodes?.status}
         accent="cyan"
         className="lg:col-span-3"
       >
-        <OrbitalObservatory3D
-          outerSolar={fullCoverage?.outer_solar_system_observatory}
-          harmonics={fullCoverage?.solar_system_harmonic_synthesis}
-          mcpAurisNodes={mcpNodes}
-          auris7b={auris7b}
-          organism={organism}
-          defaultMode="AURIS"
-        />
+        {!hideInlineObservatory ? (
+          <OrbitalObservatory3D
+            outerSolar={fullCoverage?.outer_solar_system_observatory}
+            harmonics={fullCoverage?.solar_system_harmonic_synthesis}
+            mcpAurisNodes={mcpNodes}
+            auris7b={auris7b}
+            organism={organism}
+            defaultMode="AURIS"
+          />
+        ) : null}
         {mcpNodes ? (
-          <div className="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2 font-mono text-[9.5px]">
-            <div className="font-semibold text-cyan-300">MCP auris_nodes LIVE</div>
-            <div className="text-[#9cb4c3]">
-              Nodes: {Object.keys(mcpNodes.nodes || {}).length} · Missing: {(mcpNodes.missing_nodes || []).length}
+          <div className="space-y-1.5 font-mono text-[9.5px]">
+            <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2">
+              <div className="font-semibold text-cyan-300">MCP auris_nodes LIVE</div>
+              <div className="text-[#9cb4c3]">
+                Nodes: {Object.keys(mcpNodes.nodes || {}).length} · Missing: {(mcpNodes.missing_nodes || []).length}
+              </div>
             </div>
+            {hideInlineObservatory && mcpNodes.nodes && (
+              <div className="space-y-1">
+                {Object.entries(mcpNodes.nodes).map(([name, info]) => (
+                  <div
+                    key={name}
+                    className="flex items-center justify-between rounded border border-[#1a3448] bg-[#04101a]/80 px-2 py-1 text-[9px]"
+                  >
+                    <span className="font-semibold text-[#edf4f7]">{name}</span>
+                    <span className="tabular-nums text-[#4fd1b5]">
+                      {typeof info?.value === "number" ? info.value.toFixed(3) : info?.status || "—"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+        ) : hideInlineObservatory ? (
+          <FailClosedState title="MCP AURIS STANDBY" source=":8077 auris_nodes" />
         ) : null}
       </GlassPanel>
     </div>

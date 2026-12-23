@@ -17,8 +17,11 @@ def main() -> None:
     host = str(os.environ.get("AUREON_STACK_HOST") or "127.0.0.1").strip()
     port = int(os.environ.get("AUREON_STACK_PORT") or 8787)
     p.ensure_checkout_importable()
+    from aureon.core.focus_director import get_focus_director
+
+    get_focus_director(start_background=True)
     server = p.ThreadingHTTPServer((host, port), p.make_handler())
-    print(f"Aureon stack health & cognition listening on http://{host}:{port}", flush=True)
+    print(f"Aureon stack health, cognition & FocusDirector WS/SSE listening on http://{host}:{port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

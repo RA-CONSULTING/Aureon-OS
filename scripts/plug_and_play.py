@@ -15,10 +15,15 @@ Supported go-live stays HOLD.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import math
 import os
+import queue
+import select
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -329,6 +334,31 @@ def _json_bytes(payload: dict[str, Any]) -> bytes:
     return (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
 
 
+_WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+def _ws_encode_frame(payload: bytes, opcode: int = 0x1) -> bytes:
+    """Encode one RFC 6455 unmasked server WebSocket frame."""
+    header = bytearray([0x80 | (opcode & 0x0F)])
+    n = len(payload)
+    if n < 126:
+        header.append(n)
+    elif n < 65536:
+        header.append(126)
+        header.extend(struct.pack("!H", n))
+    else:
+        header.append(127)
+        header.extend(struct.pack("!Q", n))
+    return bytes(header) + payload
+
+
+def _get_live_focus_director() -> Any:
+    ensure_checkout_importable()
+    from aureon.core.focus_director import get_focus_director
+
+    return get_focus_director(start_background=True)
+
+
 def make_handler() -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -345,8 +375,117 @@ def make_handler() -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(body)
 
+        def _handle_focus_ws(self) -> None:
+            ws_key = (self.headers.get("Sec-WebSocket-Key") or "").strip()
+            if not ws_key:
+                self._send(400, {"ok": False, "error": "missing_websocket_key"})
+                return
+            accept = base64.b64encode(
+                hashlib.sha1((ws_key + _WS_MAGIC_GUID).encode("ascii")).digest()
+            ).decode("ascii")
+            handshake = (
+                "HTTP/1.1 101 Switching Protocols\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Accept: {accept}\r\n"
+                "\r\n"
+            ).encode("ascii")
+            self.connection.sendall(handshake)
+            self.close_connection = True
+
+            director = _get_live_focus_director()
+            out_q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=32)
+
+            def _push(frame: dict[str, Any]) -> None:
+                try:
+                    out_q.put_nowait(frame)
+                except queue.Full:
+                    try:
+                        out_q.get_nowait()
+                        out_q.put_nowait(frame)
+                    except queue.Empty:
+                        pass
+
+            unsub = director.subscribe(_push)
+            try:
+                init = director.snapshot_with_receipts()
+                init_msg = json.dumps({"type": "ui.focus_init", **init}, sort_keys=True).encode("utf-8")
+                self.connection.sendall(_ws_encode_frame(init_msg, opcode=0x1))
+                frame_msg = json.dumps(init["frame"], sort_keys=True).encode("utf-8")
+                self.connection.sendall(_ws_encode_frame(frame_msg, opcode=0x1))
+
+                last_ping = time.monotonic()
+                while not _STOPPING:
+                    # Non-blocking check for client close/ping frames
+                    readable, _, _ = select.select([self.connection], [], [], 0.05)
+                    if readable:
+                        chunk = self.connection.recv(4096)
+                        if not chunk:
+                            break
+                        opcode = chunk[0] & 0x0F
+                        if opcode == 0x8:  # close
+                            self.connection.sendall(_ws_encode_frame(b"", opcode=0x8))
+                            break
+                        if opcode == 0x9:  # ping -> pong
+                            self.connection.sendall(_ws_encode_frame(b"", opcode=0xA))
+                    try:
+                        frame = out_q.get(timeout=0.45)
+                        raw = json.dumps(frame, sort_keys=True).encode("utf-8")
+                        self.connection.sendall(_ws_encode_frame(raw, opcode=0x1))
+                    except queue.Empty:
+                        if time.monotonic() - last_ping >= 15.0:
+                            self.connection.sendall(_ws_encode_frame(b"hb", opcode=0x9))
+                            last_ping = time.monotonic()
+            except OSError:
+                return
+            finally:
+                unsub()
+
+        def _handle_focus_sse(self) -> None:
+            director = _get_live_focus_director()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache, no-store")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            self.close_connection = True
+
+            out_q: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=32)
+
+            def _push(frame: dict[str, Any]) -> None:
+                try:
+                    out_q.put_nowait(frame)
+                except queue.Full:
+                    try:
+                        out_q.get_nowait()
+                        out_q.put_nowait(frame)
+                    except queue.Empty:
+                        pass
+
+            unsub = director.subscribe(_push)
+            try:
+                init = director.snapshot_with_receipts()
+                self.wfile.write(f"data: {json.dumps(init['frame'], sort_keys=True)}\n\n".encode("utf-8"))
+                self.wfile.flush()
+                while not _STOPPING:
+                    try:
+                        frame = out_q.get(timeout=15.0)
+                        self.wfile.write(f"data: {json.dumps(frame, sort_keys=True)}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except OSError:
+                return
+            finally:
+                unsub()
+
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0]
+            if path == "/command-stream" and (self.headers.get("Upgrade") or "").lower() == "websocket":
+                self._handle_focus_ws()
+                return
             if path in {"/healthz", "/readyz"}:
                 report = probe_services()
                 self._send(200 if report["ok"] else 503, report)
@@ -358,6 +497,42 @@ def make_handler() -> type[BaseHTTPRequestHandler]:
                     self._send(500, {"ok": False, "error": type(exc).__name__})
                     return
                 self._send(200, report)
+                return
+            if path == "/api/focus/state":
+                try:
+                    self._send(200, _get_live_focus_director().snapshot_with_receipts())
+                except Exception as exc:  # noqa: BLE001
+                    self._send(500, {"ok": False, "error": type(exc).__name__})
+                return
+            if path == "/api/focus/stream":
+                self._handle_focus_sse()
+                return
+            self._send(404, {"ok": False, "error": "not_found"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            path = self.path.split("?", 1)[0]
+            if path == "/api/focus/hold":
+                try:
+                    length = int(self.headers.get("Content-Length") or "0")
+                    raw = self.rfile.read(min(max(length, 0), 16384)) if length > 0 else b"{}"
+                    body = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+                except ValueError:
+                    self._send(400, {"ok": False, "error": "invalid_json"})
+                    return
+                if not isinstance(body, dict) or body.get("confirm") is not True:
+                    self._send(400, {"ok": False, "error": "explicit_confirm_required"})
+                    return
+                action = str(body.get("action") or "").strip().lower()
+                reason = str(body.get("reason") or "operator_global_hold").strip()
+                actor = str(body.get("actor") or "ship_bridge_helm").strip()
+                director = _get_live_focus_director()
+                if action == "trip":
+                    self._send(200, director.trip_global_hold(reason=reason, actor=actor))
+                    return
+                if action == "release":
+                    self._send(200, director.release_global_hold(reason=reason, actor=actor))
+                    return
+                self._send(400, {"ok": False, "error": "action_must_be_trip_or_release"})
                 return
             self._send(404, {"ok": False, "error": "not_found"})
 

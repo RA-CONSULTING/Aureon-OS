@@ -19,7 +19,7 @@ export function Station05SystemHub({ telemetry }) {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 gap-2.5 lg:grid-cols-12">
-      {/* Left (7 cols): Port-Filtered 66-Endpoint Matrix */}
+      {/* Left (7 cols): Port-Filtered Endpoint Matrix */}
       <GlassPanel
         title={`09 · System Hub — ${summary.liveCount}/${summary.total} Endpoints Live`}
         subtitle="Port-filtered live telemetry matrix across :3000 Frontier, :8787 HNC, :8790 Operator & :8077 MCP"

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Orbit, RotateCcw, Sparkles } from "lucide-react";
 import { FailClosedState, fmtNum, fmtSigned } from "./BridgePrimitives";
 
@@ -62,12 +62,53 @@ export function OrbitalObservatory3D({
   auris7b,
   organism,
   defaultMode = "SOLAR",
+  focusFrame = null,
+  posture = "AUTONOMOUS_WATCH",
+  onUserGrab = null,
+  glassCockpit = false,
 }) {
   const [mode, setMode] = useState(defaultMode);
   const [pitch, setPitch] = useState(52);
   const [yaw, setYaw] = useState(22);
   const [selectedBody, setSelectedBody] = useState("Jupiter");
   const [dragOrigin, setDragOrigin] = useState(null);
+  const cameraRef = useRef({ yaw: 22, pitch: 52 });
+  cameraRef.current = { yaw, pitch };
+
+  // Smoothly slew 3D observatory camera toward backend FocusDirector ui.focus_frame targets
+  // whenever the observer has not decoupled into OBSERVER_INSPECT.
+  useEffect(() => {
+    const cam = focusFrame?.camera;
+    if (!cam || posture === "OBSERVER_INSPECT" || dragOrigin) return;
+    if (cam.view_mode === "SOLAR" || cam.view_mode === "AURIS") {
+      setMode(cam.view_mode);
+    }
+    if (cam.target_body) {
+      setSelectedBody(cam.target_body);
+    }
+    const targetYaw = typeof cam.yaw_deg === "number" ? cam.yaw_deg : cameraRef.current.yaw;
+    const targetPitch = typeof cam.pitch_deg === "number" ? Math.max(18, Math.min(86, cam.pitch_deg)) : cameraRef.current.pitch;
+
+    let rafId = 0;
+    const stepCamera = () => {
+      const cur = cameraRef.current;
+      // Shortest angular delta on [0, 360)
+      let dYaw = ((targetYaw - cur.yaw + 540) % 360) - 180;
+      const dPitch = targetPitch - cur.pitch;
+      if (Math.abs(dYaw) < 0.25 && Math.abs(dPitch) < 0.25) {
+        setYaw(((targetYaw % 360) + 360) % 360);
+        setPitch(targetPitch);
+        return;
+      }
+      const nextYaw = (((cur.yaw + dYaw * 0.14) % 360) + 360) % 360;
+      const nextPitch = cur.pitch + dPitch * 0.14;
+      setYaw(nextYaw);
+      setPitch(nextPitch);
+      rafId = window.requestAnimationFrame(stepCamera);
+    };
+    rafId = window.requestAnimationFrame(stepCamera);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [focusFrame?.camera?.yaw_deg, focusFrame?.camera?.pitch_deg, focusFrame?.camera?.view_mode, focusFrame?.camera?.target_body, posture, dragOrigin]);
 
   const cx = 220;
   const cy = 152;
@@ -220,13 +261,14 @@ export function OrbitalObservatory3D({
 
   function onPointerDown(e) {
     setDragOrigin({ x: e.clientX, y: e.clientY, yaw, pitch });
+    if (typeof onUserGrab === "function") onUserGrab("3d_camera_drag");
   }
 
   function onPointerMove(e) {
     if (!dragOrigin) return;
     const dx = e.clientX - dragOrigin.x;
     const dy = e.clientY - dragOrigin.y;
-    setYaw((dragOrigin.yaw + dx * 0.6) % 360);
+    setYaw((((dragOrigin.yaw + dx * 0.6) % 360) + 360) % 360);
     setPitch(Math.max(18, Math.min(86, dragOrigin.pitch + dy * 0.45)));
   }
 
@@ -234,14 +276,29 @@ export function OrbitalObservatory3D({
     setDragOrigin(null);
   }
 
+  const isHardHold = posture === "HARD_HOLD" || focusFrame?.posture === "HARD_HOLD";
+  const isNoSignal = focusFrame?.mode === "NO_SIGNAL";
+  const reticleColor = isHardHold ? "#f43f5e" : focusFrame?.mode === "NOMINAL_PATROL" ? "#4fd1b5" : "#e5be67";
+  const subsolarLon = focusFrame?.camera?.subsolar_lon_deg;
+  const terminatorLine = useMemo(() => {
+    if (typeof subsolarLon !== "number") return null;
+    const rad = ((subsolarLon - 90) * Math.PI) / 180;
+    const p1 = project3D(144 * Math.cos(rad), 144 * Math.sin(rad), 0, yaw, pitch, cx, cy);
+    const p2 = project3D(-144 * Math.cos(rad), -144 * Math.sin(rad), 0, yaw, pitch, cx, cy);
+    return { x1: p1.sx, y1: p1.sy, x2: p2.sx, y2: p2.sy };
+  }, [subsolarLon, yaw, pitch]);
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className={glassCockpit ? "flex h-full min-h-0 flex-col gap-2" : "flex flex-col gap-2"}>
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 font-mono text-[10px]">
         <div className="inline-flex rounded-lg border border-[#234359] bg-[#04101a] p-0.5">
           <button
             type="button"
-            onClick={() => setMode("SOLAR")}
+            onClick={() => {
+              setMode("SOLAR");
+              if (typeof onUserGrab === "function") onUserGrab("mode_toggle");
+            }}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold transition ${
               mode === "SOLAR" ? "bg-[#e5be67]/20 text-[#e5be67]" : "text-[#8ea6b5] hover:text-[#edf4f7]"
             }`}
@@ -251,7 +308,10 @@ export function OrbitalObservatory3D({
           </button>
           <button
             type="button"
-            onClick={() => setMode("AURIS")}
+            onClick={() => {
+              setMode("AURIS");
+              if (typeof onUserGrab === "function") onUserGrab("mode_toggle");
+            }}
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold transition ${
               mode === "AURIS" ? "bg-cyan-500/20 text-cyan-300" : "text-[#8ea6b5] hover:text-[#edf4f7]"
             }`}
@@ -262,16 +322,20 @@ export function OrbitalObservatory3D({
         </div>
 
         <div className="flex items-center gap-2 text-[9px] text-[#8ea6b5]">
-          <span>Tilt {Math.round(pitch)}°</span>
-          <input
-            type="range"
-            min={18}
-            max={86}
-            value={Math.round(pitch)}
-            onChange={(e) => setPitch(Number(e.target.value))}
-            aria-label="Orbital pitch tilt"
-            className="h-1 w-14 accent-[#4fd1b5]"
-          />
+          <span className={isHardHold ? "font-bold text-rose-400" : "text-[#8ea6b5]"}>
+            {isHardHold ? "RETICLE: HARD HOLD" : `YAW ${Math.round(yaw)}° · TILT ${Math.round(pitch)}°`}
+          </span>
+          {!glassCockpit && (
+            <input
+              type="range"
+              min={18}
+              max={86}
+              value={Math.round(pitch)}
+              onChange={(e) => setPitch(Number(e.target.value))}
+              aria-label="Orbital pitch tilt"
+              className="h-1 w-14 accent-[#4fd1b5]"
+            />
+          )}
           <button
             type="button"
             onClick={() => {
@@ -295,10 +359,12 @@ export function OrbitalObservatory3D({
             detail="No synthetic planet coordinates generated."
           />
         ) : (
-          <div className="space-y-2">
+          <div className={glassCockpit ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-2"}>
             <svg
               viewBox="0 0 440 304"
-              className="h-[230px] w-full cursor-grab rounded-lg border border-[#1a3548] bg-[#030b12] active:cursor-grabbing"
+              className={`${glassCockpit ? "min-h-0 flex-1" : "h-[230px]"} w-full cursor-grab rounded-lg border ${
+                isHardHold ? "border-rose-500/75 shadow-[0_0_24px_rgba(244,63,94,0.18)]" : "border-[#1a3548]"
+              } bg-[#030b12] active:cursor-grabbing`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -308,12 +374,25 @@ export function OrbitalObservatory3D({
             >
               <defs>
                 <radialGradient id="bridgeSunGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="rgba(246,200,95,0.45)" />
+                  <stop offset="0%" stopColor={isHardHold ? "rgba(244,63,94,0.38)" : "rgba(246,200,95,0.45)"} />
                   <stop offset="55%" stopColor="rgba(79,209,181,0.08)" />
                   <stop offset="100%" stopColor="rgba(3,11,18,0)" />
                 </radialGradient>
               </defs>
               <circle cx={cx} cy={cy} r={146} fill="url(#bridgeSunGlow)" />
+
+              {/* Real UTC Solar Terminator Reference Vector */}
+              {terminatorLine && (
+                <line
+                  x1={terminatorLine.x1}
+                  y1={terminatorLine.y1}
+                  x2={terminatorLine.x2}
+                  y2={terminatorLine.y2}
+                  stroke="rgba(79,209,181,0.28)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+              )}
 
               {/* Orbital Ellipses in 3D projection */}
               {solarProjection.rings.map((ring) => (
@@ -380,18 +459,25 @@ export function OrbitalObservatory3D({
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedBody(pt.name);
+                      if (typeof onUserGrab === "function") onUserGrab(`body_${pt.name}`);
                     }}
                   >
                     {isSel && (
-                      <circle
-                        cx={pt.sx}
-                        cy={pt.sy}
-                        r={rad + 5}
-                        fill="none"
-                        stroke="#e5be67"
-                        strokeWidth="1.3"
-                        strokeDasharray="2 2"
-                      />
+                      <g>
+                        <circle
+                          cx={pt.sx}
+                          cy={pt.sy}
+                          r={rad + 6}
+                          fill="none"
+                          stroke={reticleColor}
+                          strokeWidth={isHardHold ? "1.8" : "1.3"}
+                          strokeDasharray="3 2"
+                        />
+                        <line x1={pt.sx - rad - 11} y1={pt.sy} x2={pt.sx - rad - 5} y2={pt.sy} stroke={reticleColor} strokeWidth="1.2" />
+                        <line x1={pt.sx + rad + 5} y1={pt.sy} x2={pt.sx + rad + 11} y2={pt.sy} stroke={reticleColor} strokeWidth="1.2" />
+                        <line x1={pt.sx} y1={pt.sy - rad - 11} x2={pt.sx} y2={pt.sy - rad - 5} stroke={reticleColor} strokeWidth="1.2" />
+                        <line x1={pt.sx} y1={pt.sy + rad + 5} x2={pt.sx} y2={pt.sy + rad + 11} stroke={reticleColor} strokeWidth="1.2" />
+                      </g>
                     )}
                     {pt.inCorridor && (
                       <circle cx={pt.sx} cy={pt.sy} r={rad + 3} fill="none" stroke="#f472b6" strokeWidth="1" />
@@ -416,8 +502,22 @@ export function OrbitalObservatory3D({
               <text x="10" y="16" fill="#7390a3" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
                 DE440/441 · {outerSolar?.bodies_tracked ?? 0}/{outerSolar?.bodies_total ?? 15} BODIES · DSN {outerSolar?.dsn_telemetry?.active_links_count ?? 0} LINKS
               </text>
+              {focusFrame?.camera?.reticle_label && (
+                <text
+                  x="430"
+                  y="16"
+                  textAnchor="end"
+                  fill={reticleColor}
+                  fontSize="8.5"
+                  fontWeight="700"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {isHardHold ? "HOLD LOCK // VETO" : isNoSignal ? "NO SIGNAL" : focusFrame.camera.reticle_label}
+                </text>
+              )}
               <text x="10" y="294" fill="#e5be67" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
                 Sun-SSB {fmtNum(outerSolar?.barycenter_dynamics?.sun_ssb_offset_solar_radii, 3, " R☉")} · Γ {fmtNum(outerSolar?.heliospheric_organism_coherence, 3)}
+                {typeof subsolarLon === "number" ? ` · UTC SUBSOLAR ${subsolarLon >= 0 ? "+" : ""}${subsolarLon.toFixed(1)}°` : ""}
               </text>
             </svg>
 
@@ -459,7 +559,9 @@ export function OrbitalObservatory3D({
       ) : (
         <svg
           viewBox="0 0 440 304"
-          className="h-[250px] w-full cursor-grab rounded-lg border border-[#1a3548] bg-[#030b12] active:cursor-grabbing"
+          className={`${glassCockpit ? "min-h-0 flex-1" : "h-[250px]"} w-full cursor-grab rounded-lg border ${
+            isHardHold ? "border-rose-500/75" : "border-[#1a3548]"
+          } bg-[#030b12] active:cursor-grabbing`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -469,11 +571,12 @@ export function OrbitalObservatory3D({
         >
           <polygon
             points={aurisProjection.polygon}
-            fill="rgba(34,211,238,0.10)"
-            stroke="rgba(79,209,181,0.55)"
+            fill={isHardHold ? "rgba(244,63,94,0.14)" : "rgba(34,211,238,0.10)"}
+            stroke={isHardHold ? "rgba(244,63,94,0.75)" : "rgba(79,209,181,0.55)"}
             strokeWidth="1.2"
           />
-          <circle cx={cx} cy={cy} r={8} fill="#e5be67" opacity="0.85" />
+          <circle cx={cx} cy={cy} r={isHardHold ? 15 : 13} fill="none" stroke={reticleColor} strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx={cx} cy={cy} r={8} fill={reticleColor} opacity="0.85" />
           {aurisProjection.nodes.map((n) => {
             const col =
               n.verdict === "BUY" || n.verdict === "LIVE"

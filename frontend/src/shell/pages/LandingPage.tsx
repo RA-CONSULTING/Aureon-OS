@@ -115,7 +115,7 @@ export default function LandingPage() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="secondary">
-              <Link to="/bridge">
+              <Link to="/">
                 Launch Ship Bridge v2.3 <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
             </Button>

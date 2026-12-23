@@ -24,7 +24,7 @@ export default function PublicLayout() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/landing" className="flex items-center gap-2.5">
             <BrandMark size={32} className="shrink-0" />
             <span className="grid leading-tight">
               <span className="text-sm font-semibold tracking-wide">{PRODUCT.name}</span>

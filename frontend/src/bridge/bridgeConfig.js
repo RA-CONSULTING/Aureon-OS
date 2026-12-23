@@ -1,28 +1,28 @@
 /**
- * Aureon OS v2.3 Ship Bridge Console — Station, Workspace & 66-Endpoint Registry.
+ * Aureon OS v2.3 Ship Bridge Console — 5-Station, 11-Workspace & 72-Endpoint Registry.
  * Zero mock data: every entry maps to a real loopback service behind Vite's proxy.
  */
 
 export const STATIONS = [
-  { id: "S01", code: "S01", label: "Planetary & Helio", workspaces: ["01", "02"] },
-  { id: "S02", code: "S02", label: "Cognition & Auris 7B", workspaces: ["04", "05", "08"] },
-  { id: "S03", code: "S03", label: "Mesh & Markets", workspaces: ["03", "06", "07"] },
-  { id: "S04", code: "S04", label: "Governance & Ops", workspaces: ["11", "10"] },
-  { id: "S05", code: "S05", label: "System Hub", workspaces: ["09"] },
+  { id: "S01", code: "S01", label: "Solar · Planetary · Harmonics", workspaces: ["01", "02"] },
+  { id: "S02", code: "S02", label: "Dr. Auris 7B · Mind Council", workspaces: ["08", "05", "04"] },
+  { id: "S03", code: "S03", label: "Fusion Trading", workspaces: ["07", "06"] },
+  { id: "S04", code: "S04", label: "Wave · MCP · Mesh Substrates", workspaces: ["03", "09"] },
+  { id: "S05", code: "S05", label: "Switchboard · HOLD Gates", workspaces: ["11", "10"] },
 ];
 
 export const WORKSPACES = [
-  { id: "01", station: "S01", label: "Global Energy Radar", short: "01 Radar & Helio" },
-  { id: "02", station: "S01", label: "Thermo-Fluid Observatory", short: "02 Thermo-Fluid" },
-  { id: "04", station: "S02", label: "Neural & Brainwaves", short: "04 Neural EEG" },
-  { id: "05", station: "S02", label: "Organism Pulse", short: "05 Pulse & Nexus" },
-  { id: "08", station: "S02", label: "Queen & HNC Mind Council", short: "08 Council & 7B" },
-  { id: "03", station: "S03", label: "Unified Mesh", short: "03 Unified Mesh" },
-  { id: "06", station: "S03", label: "Master Launcher DAG", short: "06 Launcher DAG" },
-  { id: "07", station: "S03", label: "Trading & Orca", short: "07 Trading & Orca" },
-  { id: "11", station: "S04", label: "Company Governance", short: "11 Governance" },
-  { id: "10", station: "S04", label: "Operations & Docs", short: "10 Ops & Docs" },
-  { id: "09", station: "S05", label: "System Hub", short: "09 System Hub" },
+  { id: "01", station: "S01", renderer: "planetary", label: "Global Energy Radar", short: "01 Radar & Helio" },
+  { id: "02", station: "S01", renderer: "planetary", label: "Thermo-Fluid Observatory", short: "02 Thermo-Fluid" },
+  { id: "08", station: "S02", renderer: "cognition", label: "Queen & HNC Mind Council", short: "08 Council & 7B" },
+  { id: "05", station: "S02", renderer: "cognition", label: "Organism Pulse", short: "05 Pulse & Nexus" },
+  { id: "04", station: "S02", renderer: "cognition", label: "Neural & Brainwaves", short: "04 Neural EEG" },
+  { id: "07", station: "S03", renderer: "mesh_markets", label: "Fusion Trading & Orca", short: "07 Fusion & Orca" },
+  { id: "06", station: "S03", renderer: "mesh_markets", label: "Master Launcher DAG", short: "06 Launcher DAG" },
+  { id: "03", station: "S04", renderer: "mesh_markets", label: "Unified Mesh", short: "03 Unified Mesh" },
+  { id: "09", station: "S04", renderer: "system_hub", label: "Substrate Hub · MCP/SSE/WS", short: "09 MCP & Streams" },
+  { id: "11", station: "S05", renderer: "governance", label: "Company Governance", short: "11 Governance" },
+  { id: "10", station: "S05", renderer: "governance", label: "Operations & Telemetry", short: "10 Ops & Telemetry" },
 ];
 
 export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]));
@@ -83,7 +83,7 @@ const m = (id, rawPath, label, station) => ({
 });
 
 export const BRIDGE_ENDPOINTS = [
-  // :3000 Frontier Express v2.3 (28 read-only endpoints)
+  // :3000 Frontier Express v2.3 (26 read-only endpoints)
   f("f_organism_state", "/api/organism/state", "Organism Snapshot", "S02", "core"),
   f("f_full_coverage", "/api/frontier/full-coverage", "Full Coverage v2.3 Bundle", "S01", "core"),
   f("f_solar_auris", "/api/frontier/solar-auris-observatory", "Solar, Harmonics & Auris 7B", "S01", "core"),
@@ -94,7 +94,6 @@ export const BRIDGE_ENDPOINTS = [
   f("f_energy_preds", "/api/frontier/energy-predictions", "Energy Predictions", "S01", "secondary"),
   f("f_nexus_codex", "/api/frontier/nexus-earth-codex", "Nexus Earth Codex", "S03", "secondary"),
   f("f_quantum_quackers", "/api/frontier/quantum-quackers", "Quantum Quackers Mesh", "S03", "secondary"),
-  f("f_repo_unification", "/api/frontier/repo-unification", "Repo Unification", "S04", "secondary"),
   f("f_radar", "/api/radar", "Global Energy Radar", "S01", "core"),
   f("f_radar_geo", "/api/radar/geopolitical-risk", "Geopolitical Risk Index", "S01", "secondary"),
   f("f_thermo_fluid", "/api/thermo-fluid/state", "Thermo-Fluid 5-Basin State", "S01", "core"),
@@ -111,14 +110,14 @@ export const BRIDGE_ENDPOINTS = [
   f("f_hnc_gears", "/api/hnc/gears", "HNC 8-Gear Lock Matrix", "S03", "secondary"),
   f("f_telemetry_fresh", "/api/telemetry/freshness", "Telemetry Freshness Matrix", "S04", "secondary"),
   f("f_network_integrity", "/api/network/integrity", "Network Integrity & WS RTT", "S03", "secondary"),
-  f("f_repo_docs", "/api/repo/docs", "Repository Docs Index", "S04", "secondary"),
 
-  // :8787 Python Plug-and-Play Stack Cognition Server (3 endpoints)
+  // :8787 Python Plug-and-Play Stack Cognition & FocusDirector Server (4 endpoints)
   s("s_healthz", "/healthz", "Stack Healthz", "S05", "core"),
   s("s_readyz", "/readyz", "Stack Readyz", "S05", "secondary"),
   s("s_cognition", "/api/cognition", "HNC Brain Proof Cognition", "S01", "core"),
+  s("s_focus_state", "/api/focus/state", "FocusDirector Attention Engine", "S04", "core"),
 
-  // :8790 Python Operator Gateway (31 read-only endpoints including release-ledger)
+  // :8790 Python Operator Gateway (38 read-only endpoints including release-ledger)
   o("o_healthz", "/healthz", "Operator Healthz", "S05", "core"),
   o("o_readyz", "/readyz", "Operator Readyz", "S05", "core"),
   o("o_status", "/api/status", "Operator Status", "S04", "core"),
@@ -189,4 +188,5 @@ export const GUARDED_MUTATIONS = {
   releaseLedgerRecord: fm("/api/bridge/release-ledger/record"),
   orcaRefreshProof: fm("/api/orca/refresh-proof"),
   multiverseToggle: fm("/api/brain/multiverse"),
+  focusHold: { port: "8787", method: "POST", proxyPath: "/stack-api/api/focus/hold" },
 };

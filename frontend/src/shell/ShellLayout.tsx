@@ -10,7 +10,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Satellite, Search } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -222,7 +222,7 @@ function ShellBreadcrumb() {
       <BreadcrumbList>
         <BreadcrumbItem className="hidden md:block">
           <BreadcrumbLink asChild>
-            <Link to="/console">Aureon</Link>
+            <Link to="/catalog">Catalog</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {section && section.label !== "Platform" && (
@@ -279,6 +279,12 @@ export default function ShellLayout() {
                 live surface
               </Badge>
             )}
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Link to="/">
+                <Satellite className="h-3.5 w-3.5" />
+                Ship Bridge
+              </Link>
+            </Button>
             <CommandPalette />
           </div>
         </header>

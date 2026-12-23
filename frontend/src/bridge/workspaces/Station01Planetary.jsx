@@ -10,7 +10,7 @@ import {
 } from "../BridgePrimitives";
 import { OrbitalObservatory3D } from "../OrbitalObservatory3D";
 
-export function Station01Planetary({ workspace, telemetry }) {
+export function Station01Planetary({ workspace, telemetry, hideInlineObservatory = false }) {
   const { ledger, fullCoverage, organism, mcpState, executeGuardedAction } = telemetry;
 
   const researchSolar = fullCoverage?.research_solar_telemetry ?? null;
@@ -217,28 +217,53 @@ export function Station01Planetary({ workspace, telemetry }) {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 gap-2.5 lg:grid-cols-12">
-      {/* Col 1 (5 cols): 3D Orbital Observatory + NASA-JPL DSN + Global Energy Radar */}
+      {/* Col 1 (5 cols): 3D Orbital Observatory (or DSN Telemetry when hosted beside persistent 3D deck) + Global Energy Radar */}
       <div className="flex min-h-0 flex-col gap-2.5 lg:col-span-5">
         <GlassPanel
-          title="01 · 3D Orbital Observatory (JPL DE440/441 & NASA DSN)"
-          subtitle="Interactive drag-tilt projection · 15 tracked bodies, Sagittarius corridor & active DSN beams"
+          title={
+            hideInlineObservatory
+              ? "01 · NASA-JPL DSN Links & Heliospheric Barycenter"
+              : "01 · 3D Orbital Observatory (JPL DE440/441 & NASA DSN)"
+          }
+          subtitle={
+            hideInlineObservatory
+              ? "15 JPL DE440/441 bodies · active Deep Space Network dishes & Sun-SSB offset"
+              : "Interactive drag-tilt projection · 15 tracked bodies, Sagittarius corridor & active DSN beams"
+          }
           port="3000"
           path="/api/frontier/solar-auris-observatory"
           status={ledger.f_solar_auris?.status}
           accent="gold"
-          className="flex-[1.35]"
+          className={hideInlineObservatory ? "flex-1" : "flex-[1.35]"}
         >
-          <OrbitalObservatory3D
-            outerSolar={outerSolar}
-            harmonics={harmonics}
-            mcpAurisNodes={mcpState?.aurisNodes}
-            auris7b={fullCoverage?.dr_auris_7b_state}
-            organism={organism}
-            defaultMode="SOLAR"
-          />
-          {dsnLinks.length > 0 && (
+          {!hideInlineObservatory ? (
+            <OrbitalObservatory3D
+              outerSolar={outerSolar}
+              harmonics={harmonics}
+              mcpAurisNodes={mcpState?.aurisNodes}
+              auris7b={fullCoverage?.dr_auris_7b_state}
+              organism={organism}
+              defaultMode="SOLAR"
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <MetricTile
+                label="JPL Bodies Tracked"
+                value={outerSolar ? `${outerSolar.bodies_tracked ?? 0}/${outerSolar.bodies_total ?? 15}` : "—"}
+                sub="DE440/441 live ephemeris"
+                accent="gold"
+              />
+              <MetricTile
+                label="Sun-SSB Offset"
+                value={fmtNum(outerSolar?.barycenter_dynamics?.sun_ssb_offset_solar_radii, 3, " R☉")}
+                sub={`Helio Γ ${fmtNum(outerSolar?.heliospheric_organism_coherence, 3)}`}
+                accent="mint"
+              />
+            </div>
+          )}
+          {dsnLinks.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1 font-mono text-[9px]">
-              {dsnLinks.slice(0, 6).map((l, idx) => (
+              {dsnLinks.slice(0, 8).map((l, idx) => (
                 <span
                   key={`${l.dish}-${l.spacecraft}-${idx}`}
                   className={`rounded border px-1.5 py-0.5 ${
@@ -251,7 +276,11 @@ export function Station01Planetary({ workspace, telemetry }) {
                 </span>
               ))}
             </div>
-          )}
+          ) : hideInlineObservatory ? (
+            <div className="mt-2 font-mono text-[9.5px] text-[#8ea6b5]">
+              DSN active links: {outerSolar?.dsn_telemetry?.active_links_count ?? 0}
+            </div>
+          ) : null}
         </GlassPanel>
 
         <GlassPanel

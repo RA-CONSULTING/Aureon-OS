@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Download, FileText, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Compass, Download, ShieldCheck } from "lucide-react";
 import { GUARDED_MUTATIONS } from "../bridgeConfig";
 import {
   FailClosedState,
@@ -10,32 +10,17 @@ import {
   shortSha,
 } from "../BridgePrimitives";
 
+const CATALOG_LINKS = [
+  { to: "/platform/repo-map", label: "Repo Map", desc: "Whole-repo module inventory & capability routes" },
+  { to: "/platform/coverage", label: "Systems & Coverage", desc: "Package-level domain health and coverage audit" },
+  { to: "/evidence", label: "Evidence & Methodology", desc: "Public verification artifacts & white-paper links" },
+  { to: "/catalog", label: "Full Aureon Catalog", desc: "Browse all deep-inspection surfaces in the sidebar shell" },
+];
+
 export function Station04Governance({ workspace, telemetry, onOpenAudit }) {
-  const { ledger, fullCoverage, fetchRepoDoc, executeGuardedAction } = telemetry;
-  const [selectedDoc, setSelectedDoc] = useState("docs/HNC_UNIFIED_WHITE_PAPER.md");
-  const [docBody, setDocBody] = useState(null);
-  const [docLoading, setDocLoading] = useState(false);
+  const { ledger, fullCoverage, executeGuardedAction } = telemetry;
 
-  const docsList = ledger.f_repo_docs?.data?.docs || [];
-
-  useEffect(() => {
-    if (workspace !== "10") return;
-    let cancelled = false;
-    const target =
-      selectedDoc || (docsList.length > 0 ? docsList[0].path : "docs/HNC_UNIFIED_WHITE_PAPER.md");
-    setDocLoading(true);
-    void fetchRepoDoc(target).then((res) => {
-      if (!cancelled) {
-        setDocBody(res?.content ?? null);
-        setDocLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace, selectedDoc, fetchRepoDoc, docsList.length]);
-
-  // Workspace 10: Operations & Docs
+  // Workspace 10: Operations & Telemetry (live freshness + :8790 flight test; static docs live in Catalog)
   if (workspace === "10") {
     const freshness = ledger.f_telemetry_fresh?.data ?? null;
     const opStatus = ledger.o_status?.data ?? null;
@@ -44,62 +29,15 @@ export function Station04Governance({ workspace, telemetry, onOpenAudit }) {
 
     return (
       <div className="grid h-full min-h-0 grid-cols-1 gap-2.5 lg:grid-cols-12">
-        {/* Repo Docs Index & Reader */}
-        <GlassPanel
-          title="10 · Live Repository Documentation Reader"
-          subtitle="Verified docs served via :3000 /api/repo/docs & /api/repo/doc"
-          port="3000"
-          path="/api/repo/docs"
-          status={ledger.f_repo_docs?.status}
-          accent="gold"
-          className="lg:col-span-7"
-        >
-          {docsList.length === 0 ? (
-            <FailClosedState title="DOCS INDEX OFFLINE" source=":3000 /api/repo/docs" />
-          ) : (
-            <div className="grid h-full min-h-0 grid-cols-1 gap-2 sm:grid-cols-12">
-              <div className="max-h-64 space-y-1 overflow-y-auto pr-1 font-mono text-[9.5px] sm:col-span-4 sm:max-h-full">
-                {docsList.slice(0, 40).map((d) => (
-                  <button
-                    key={d.path}
-                    type="button"
-                    onClick={() => setSelectedDoc(d.path)}
-                    className={`flex w-full items-center gap-1.5 rounded border px-2 py-1 text-left transition ${
-                      selectedDoc === d.path
-                        ? "border-[#e5be67]/60 bg-[#e5be67]/12 text-[#edf4f7]"
-                        : "border-[#1a3448] bg-[#04101a]/75 text-[#8ea6b5] hover:text-[#edf4f7]"
-                    }`}
-                  >
-                    <FileText className="h-3 w-3 shrink-0 text-[#4fd1b5]" />
-                    <span className="truncate">{d.path}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="min-h-0 overflow-y-auto rounded-lg border border-[#1a3448] bg-[#030b12] p-2.5 font-mono text-[10px] text-[#c7d8e3] sm:col-span-8">
-                <div className="mb-1.5 border-b border-[#142b3c] pb-1 text-[9.5px] font-semibold text-[#e5be67]">
-                  {selectedDoc}
-                </div>
-                {docLoading ? (
-                  <div className="text-[#8ea6b5]">Loading document…</div>
-                ) : docBody ? (
-                  <pre className="whitespace-pre-wrap break-words font-mono text-[10px] leading-relaxed">{docBody.slice(0, 12000)}</pre>
-                ) : (
-                  <div className="text-amber-300">Document unavailable from /api/repo/doc.</div>
-                )}
-              </div>
-            </div>
-          )}
-        </GlassPanel>
-
         {/* Telemetry Freshness + :8790 Status & Flight Test */}
         <GlassPanel
-          title="Telemetry Freshness & :8790 Flight Test"
+          title="10 · Operations, Telemetry Freshness & :8790 Flight Test"
           subtitle="Live feed ages, operator readiness & flight diagnostics"
           port="8790"
           path="/api/status"
           status={ledger.o_status?.status}
           accent="mint"
-          className="lg:col-span-5"
+          className="lg:col-span-8"
           rightSlot={
             <TwoStepArmControl
               compact
@@ -109,25 +47,67 @@ export function Station04Governance({ workspace, telemetry, onOpenAudit }) {
             />
           }
         >
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-1.5">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               <MetricTile label="Operator Status" value={opStatus?.status || "OFFLINE"} sub={opStatus?.mode || "guarded"} accent="mint" />
               <MetricTile label="Connections Ready" value={connReady ? `${connReady.ready ?? connReady.ok_count ?? "LIVE"}` : "—"} sub=":8790 /api/connections/readiness" accent="cyan" />
+              <MetricTile label="Freshness Feed" value={freshness ? "LIVE" : "OFFLINE"} sub=":3000 /api/telemetry/freshness" accent={freshness ? "gold" : "amber"} />
+              <MetricTile label="Flight Test" value={flightTest ? "AVAILABLE" : "OFFLINE"} sub=":8790 /api/flight-test" accent={flightTest ? "mint" : "amber"} />
             </div>
-            {freshness ? (
-              <div className="rounded-lg border border-[#1a3448] bg-[#04101a]/80 p-2 font-mono text-[9.5px]">
-                <div className="mb-1 text-[9px] uppercase text-[#e5be67]">:3000 Telemetry Freshness</div>
-                <pre className="max-h-36 overflow-auto text-[9px] text-[#9cb4c3]">{JSON.stringify(freshness, null, 2).slice(0, 1400)}</pre>
-              </div>
-            ) : (
-              <FailClosedState title="FRESHNESS MATRIX OFFLINE" source=":3000 /api/telemetry/freshness" />
-            )}
-            {flightTest ? (
-              <div className="rounded-lg border border-[#1a3448] bg-[#04101a]/80 p-2 font-mono text-[9.5px]">
-                <div className="mb-1 text-[9px] uppercase text-[#4fd1b5]">:8790 Flight Test</div>
-                <pre className="max-h-36 overflow-auto text-[9px] text-[#9cb4c3]">{JSON.stringify(flightTest, null, 2).slice(0, 1200)}</pre>
-              </div>
-            ) : null}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {freshness ? (
+                <div className="rounded-lg border border-[#1a3448] bg-[#04101a]/80 p-2 font-mono text-[9.5px]">
+                  <div className="mb-1 text-[9px] uppercase text-[#e5be67]">:3000 Telemetry Freshness</div>
+                  <pre className="max-h-60 overflow-auto text-[9px] text-[#9cb4c3]">{JSON.stringify(freshness, null, 2).slice(0, 2200)}</pre>
+                </div>
+              ) : (
+                <FailClosedState title="FRESHNESS MATRIX OFFLINE" source=":3000 /api/telemetry/freshness" />
+              )}
+              {flightTest ? (
+                <div className="rounded-lg border border-[#1a3448] bg-[#04101a]/80 p-2 font-mono text-[9.5px]">
+                  <div className="mb-1 text-[9px] uppercase text-[#4fd1b5]">:8790 Flight Test</div>
+                  <pre className="max-h-60 overflow-auto text-[9px] text-[#9cb4c3]">{JSON.stringify(flightTest, null, 2).slice(0, 2200)}</pre>
+                </div>
+              ) : (
+                <FailClosedState title="FLIGHT TEST OFFLINE" source=":8790 /api/flight-test" />
+              )}
+            </div>
+          </div>
+        </GlassPanel>
+
+        {/* Docs & repo maps live in Catalog, not on the tactical bridge */}
+        <GlassPanel
+          title="Docs & repo maps → Catalog"
+          subtitle="Static repository sitemaps and audits stay out of the live command loop"
+          port="8790"
+          path="/catalog"
+          status="live"
+          accent="gold"
+          className="lg:col-span-4"
+        >
+          <div className="space-y-2">
+            <div className="flex items-start gap-2 rounded-lg border border-[#1d394e] bg-[#04101a]/80 p-2.5 text-[11px] text-[#9cb4c3]">
+              <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[#e5be67]" />
+              <span>
+                The Ship Bridge renders live telemetry, orbital/field overlays, and verified SHA-256 receipts only. Use
+                the Catalog (or press <kbd className="rounded border border-[#234359] px-1 font-mono text-[9.5px] text-[#edf4f7]">⌘K</kbd>) for repo maps and documentation.
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {CATALOG_LINKS.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#1a3448] bg-[#04101a]/75 px-3 py-2 transition hover:border-[#4fd1b5]/60 hover:bg-[#081c2c]"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#edf4f7]">{item.label}</div>
+                    <div className="truncate font-mono text-[9.5px] text-[#8ea6b5]">{item.desc}</div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#4fd1b5]" />
+                </Link>
+              ))}
+            </div>
           </div>
         </GlassPanel>
       </div>

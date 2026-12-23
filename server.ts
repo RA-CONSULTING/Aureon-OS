@@ -401,6 +401,62 @@ async function createApp() {
     });
   });
 
+  // Read-only FocusDirector snapshot & SSE mirror (reads persisted state from backend FocusDirector)
+  const readFocusDirectorState = () => {
+    const framePath = path.join(ROOT_DIR, 'state', 'aureon_focus_director_state.json');
+    const receiptsPath = path.join(ROOT_DIR, 'state', 'focus_director_receipts.jsonl');
+    let frame: Record<string, unknown> | null = null;
+    try {
+      if (fsSync.existsSync(framePath)) {
+        frame = JSON.parse(fsSync.readFileSync(framePath, 'utf-8'));
+      }
+    } catch {
+      frame = null;
+    }
+    const receipts: Record<string, unknown>[] = [];
+    try {
+      if (fsSync.existsSync(receiptsPath)) {
+        const lines = fsSync.readFileSync(receiptsPath, 'utf-8').trim().split(/\r?\n/).slice(-64);
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            receipts.push(JSON.parse(line));
+          } catch {
+            // drop malformed receipt fail-closed
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return { ok: Boolean(frame), available: Boolean(frame), frame, receipts };
+  };
+
+  app.get('/api/focus/state', (_req: Request, res: Response) => {
+    const snap = readFocusDirectorState();
+    res.json(snap);
+  });
+
+  app.get('/api/focus/stream', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+    let lastSeq = -1;
+    const emit = () => {
+      if (res.writableEnded) return;
+      const snap = readFocusDirectorState();
+      const seq = typeof snap.frame?.seq === 'number' ? snap.frame.seq : -1;
+      if (snap.frame && seq !== lastSeq) {
+        lastSeq = seq;
+        res.write(`data: ${JSON.stringify(snap.frame)}\n\n`);
+      }
+    };
+    emit();
+    const timer = setInterval(emit, 1200);
+    req.on('close', () => clearInterval(timer));
+  });
+
   // Master Launcher controls
   app.post('/api/launcher/launch', (req: Request, res: Response) => {
     const rawMode = String(req.body?.mode ?? 'full-paper');
