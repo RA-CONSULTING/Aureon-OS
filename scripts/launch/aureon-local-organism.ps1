@@ -69,6 +69,7 @@ $env:AUREON_LLM_OFFLINE = "0"
 $env:AUREON_THOUGHT_BUS_MAX_BYTES = "8388608"
 $env:AUREON_THOUGHT_BUS_BACKUPS = "2"
 $env:AUREON_UNIFIED_BUS_MAX_BYTES = "8388608"
+$env:AUREON_WAVE_BOOTSTRAP = "0"
 
 $MonitorDir = Join-Path $Root "state\monitor"
 $MonitorPid = Join-Path $MonitorDir "monitor.pid"
@@ -102,10 +103,10 @@ function Invoke-EnsureRegistry {
 }
 
 function Invoke-RepoLegacyBoot {
-    $legacyState = Join-Path $Root "state\repo_legacy_unification_state.json"
+    $legacyState = Join-Path $Root "state\aureon_repo_legacy_unification.json"
     if (Test-Path -LiteralPath $legacyState) {
         $ageSec = ((Get-Date) - (Get-Item -LiteralPath $legacyState).LastWriteTime).TotalSeconds
-        if ($ageSec -ge 0 -and $ageSec -lt 3600) {
+        if ($ageSec -ge 0 -and $ageSec -lt 86400) {
             return
         }
     }

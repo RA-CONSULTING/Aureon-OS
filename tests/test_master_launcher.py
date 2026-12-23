@@ -752,3 +752,17 @@ def test_fresh_clone_smoke_prints_the_health_table(tmp_path: Path) -> None:
         )
         # Backstop: nothing the smoke started may outlive the test.
         _kill_group(launcher.pid)
+
+
+def test_runner_alive_checks_current_pid_without_tasklist(monkeypatch: pytest.MonkeyPatch) -> None:
+    import aureon.launch.master as master
+
+    def _forbid_subprocess(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("Runner.alive() must not spawn tasklist.exe")
+
+    monkeypatch.setattr(master.subprocess, "run", _forbid_subprocess)
+    runner = master.Runner(ROOT)
+    assert runner.alive(os.getpid()) is True
+    assert runner.alive(0) is False
+    assert runner.alive(-1) is False
+    assert runner.alive(99999999) is False

@@ -278,21 +278,33 @@ class Runner:
         if pid <= 0:
             return False
         if os.name == "nt":
+            # Use Win32 OpenProcess/GetExitCodeProcess directly instead of spawning
+            # tasklist.exe (which can exceed a 2s timeout under memory pressure and
+            # falsely report live daemons as dead, triggering duplicate respawns).
             try:
-                proc = subprocess.run(
-                    ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
-                    capture_output=True,
-                    text=True,
-                    timeout=2,
-                    check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired):
-                return False
-            for line in (proc.stdout or "").splitlines():
-                fields = line.split('","')
-                if len(fields) >= 2 and fields[1] == str(pid):
-                    return True
-            return False
+                import ctypes
+
+                kernel32 = ctypes.windll.kernel32
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                STILL_ACTIVE = 259
+                ERROR_ACCESS_DENIED = 5
+                handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+                if not handle:
+                    return int(kernel32.GetLastError()) == ERROR_ACCESS_DENIED
+                try:
+                    code = ctypes.c_ulong(0)
+                    if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                        return False
+                    return int(code.value) == STILL_ACTIVE
+                finally:
+                    kernel32.CloseHandle(handle)
+            except Exception:
+                try:
+                    import psutil
+
+                    return bool(psutil.pid_exists(int(pid)))
+                except Exception:
+                    return False
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
@@ -1392,6 +1404,40 @@ def existing_pid(state: dict, name: str, runner: Runner, repo: Path | None = Non
     return pid
 
 
+def _find_running_checkout_pid(repo: Path, cmd: list[str], cwd: Path) -> int | None:
+    """Adopt an already-running process for this exact checkout + command instead of spawning a duplicate."""
+    expected = _normalized_command(cmd)
+    if not expected:
+        return None
+    try:
+        import psutil
+    except Exception:
+        return None
+    expected_cwd = str(Path(cwd).resolve()).casefold()
+    matches: list[tuple[int, int]] = []
+    for process in psutil.process_iter(["pid", "ppid", "cmdline", "cwd"]):
+        try:
+            pid = int(process.info.get("pid") or 0)
+            if pid <= 0 or pid == os.getpid():
+                continue
+            cmdline = process.info.get("cmdline") or []
+            if not cmdline or _normalized_command(cmdline) != expected:
+                continue
+            proc_cwd = process.info.get("cwd")
+            if not proc_cwd or str(Path(proc_cwd).resolve()).casefold() != expected_cwd:
+                continue
+            ppid = int(process.info.get("ppid") or 0)
+            matches.append((pid, ppid))
+        except (psutil.Error, OSError, ValueError):
+            continue
+    if not matches:
+        return None
+    matched_pids = {pid for pid, _ in matches}
+    # Prefer the parent launcher process (e.g., Windows .venv shim) over its child worker.
+    roots = [pid for pid, ppid in matches if ppid not in matched_pids]
+    return sorted(roots or list(matched_pids))[0]
+
+
 def spawn_owned(
     repo: Path,
     state: dict,
@@ -1405,6 +1451,16 @@ def spawn_owned(
     if prior:
         return "started", "ok", f"already running as pid {prior}"
     log_path = state_dir(repo) / "logs" / f"{name.replace('/', '_')}.log"
+    if type(runner) is Runner:
+        adopted = _find_running_checkout_pid(repo, cmd, cwd)
+        if adopted and runner.alive(adopted):
+            remember(
+                repo,
+                state,
+                name,
+                Spawn(name, list(cmd), str(cwd), dict(env), str(log_path), adopted, adopted),
+            )
+            return "started", "ok", f"already running as pid {adopted} (adopted)"
     try:
         pid, pgid = runner.spawn(name, cmd, cwd, env, log_path)
     except OSError as exc:

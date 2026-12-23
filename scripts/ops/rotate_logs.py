@@ -42,9 +42,17 @@ def targets() -> list[Target]:
                     continue
                 items.append(Target(path, 8 * MIB, 3))
     for name, limit, backups in (
-        ("thoughts.jsonl", 32 * MIB, 3),
-        ("state/hnc_live_trace.jsonl", 16 * MIB, 2),
+        ("thoughts.jsonl", 32 * MIB, 2),
+        ("state/hnc_live_trace.jsonl", 16 * MIB, 1),
         ("state/monitor/monitor.out.log", 4 * MIB, 2),
+        ("state/unified_exchange_execution_results.jsonl", 16 * MIB, 1),
+        ("state/unified_shadow_trade_report.jsonl", 16 * MIB, 1),
+        ("state/aureon_live_trade_signal_fabric_events.jsonl", 16 * MIB, 1),
+        ("state/unified_order_lifecycle_events.jsonl", 16 * MIB, 1),
+        ("state/unified_strategy_intents.jsonl", 16 * MIB, 1),
+        ("state/aureon_hnc_cognitive_proof.jsonl", 16 * MIB, 1),
+        ("state/unified_exchange_order_intents.jsonl", 16 * MIB, 1),
+        ("state/aureon_swarm_search_fabric_events.jsonl", 16 * MIB, 1),
     ):
         items.append(Target(ROOT / name, limit, backups))
     return items
