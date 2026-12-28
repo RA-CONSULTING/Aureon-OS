@@ -117,6 +117,8 @@ class KnowingBlock:
     world_text: str = ""
     accounting: Optional[Dict[str, Any]] = None
     accounting_text: str = ""
+    language_context: Optional[Dict[str, Any]] = None
+    language_text: str = ""
 
     def has_any(self) -> bool:
         return bool(
@@ -132,6 +134,7 @@ class KnowingBlock:
             or self.being
             or self.world
             or self.accounting
+            or self.language_context
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -154,6 +157,8 @@ class KnowingBlock:
             "world_text": self.world_text,
             "accounting": self.accounting,
             "accounting_text": self.accounting_text,
+            "language_context": self.language_context,
+            "language_text": self.language_text,
         }
 
     def to_fact_dict(self) -> Dict[str, Any]:
@@ -285,6 +290,13 @@ class KnowingBlock:
                 "vat_turnover_over_threshold": uk_figures.get("turnover_over_vat_threshold"),
                 "vat_registration_threshold": uk_figures.get("vat_registration_threshold"),
             }
+        if self.language_context:
+            lc = self.language_context
+            out["language_context"] = {
+                "dialect": lc.get("dialect"),
+                "polarity_notes": list(lc.get("polarity_notes") or []),
+                "speech_act": lc.get("speech_act"),
+            }
         return out
 
     def render_for_prompt(
@@ -314,6 +326,9 @@ class KnowingBlock:
             lines.append("")
         if self.world_text:
             lines.append(self.world_text)
+            lines.append("")
+        if self.language_text:
+            lines.append(self.language_text)
             lines.append("")
         if self.accounting_text:
             lines.append(self.accounting_text)
@@ -506,16 +521,18 @@ _ACCOUNTING_TRIGGER_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Voice-switch: "speak as the lover", "as the miner", "from the queen"
+# Voice-switch: "speak as the lover", "as the miner", "speak as the street poet"
 _VOICE_SWITCH_RE = re.compile(
     r"\b(?:speak|answer|respond|reply|talk)\s+(?:to\s+me\s+)?(?:as|from|in|through)\s+"
-    r"(?:the\s+)?(queen|lover|miner|scout|council|architect|vault)\b",
+    r"(?:the\s+|a\s+)?(queen|lover|miner|scout|council|architect|vault|"
+    r"street[\s-]+poet|world[\s-]+correspondent|correspondent|poet|gangster|banksman)\b",
     re.IGNORECASE,
 )
 
 # Alternative form: "as the lover" / "from the crown" at the start of the sentence
 _VOICE_AS_RE = re.compile(
-    r"\b(?:as|from)\s+the\s+(queen|lover|miner|scout|council|architect|vault)\b",
+    r"\b(?:as|from)\s+(?:the\s+|a\s+)?(queen|lover|miner|scout|council|architect|vault|"
+    r"street[\s-]+poet|world[\s-]+correspondent|correspondent|poet|gangster|banksman)\b",
     re.IGNORECASE,
 )
 
@@ -530,24 +547,32 @@ _CHORUS_KEYWORD_RE = re.compile(
     re.IGNORECASE,
 )
 
-_VOICE_NAMES = {"queen", "lover", "miner", "scout", "council", "architect", "vault"}
+_VOICE_NAMES = {
+    "queen", "lover", "miner", "scout", "council", "architect", "vault",
+    "poet", "gangster", "street_poet", "banksman", "world_correspondent",
+}
+
+
+def _normalize_voice_name(raw_name: str) -> Optional[str]:
+    v = re.sub(r"[\s-]+", "_", raw_name.strip().lower())
+    if v == "correspondent":
+        v = "world_correspondent"
+    return v if v in _VOICE_NAMES else None
 
 
 def detect_voice_override(text: str) -> Optional[str]:
     """
-    Return a voice name (queen/lover/miner/scout/council/architect/vault)
-    if the message explicitly asks one voice to speak, otherwise None.
+    Return a Vault or NLM voice name if the message explicitly asks one voice
+    to speak, otherwise None.
     """
     if not text:
         return None
     m = _VOICE_SWITCH_RE.search(text)
     if m:
-        v = m.group(1).lower()
-        return v if v in _VOICE_NAMES else None
+        return _normalize_voice_name(m.group(1))
     m = _VOICE_AS_RE.search(text)
     if m:
-        v = m.group(1).lower()
-        return v if v in _VOICE_NAMES else None
+        return _normalize_voice_name(m.group(1))
     return None
 
 
@@ -854,6 +879,49 @@ class MeaningResolver:
         if detect_chorus_trigger(q):
             block.trigger_chorus = True
             block.sources_consulted.append("chorus")
+
+        # 8. Regional dialect / pragmatic polarity / world-ontology layer
+        # Fires ONLY when non-standard dialect, polarity flips, or euphemisms are detected
+        # so plain greetings ("Hello Queen, good morning.") stay untouched.
+        try:
+            d_eng = getattr(self, "_dialect_engine", None)
+            if d_eng is None:
+                from aureon.intelligence.regional_dialect_engine import RegionalDialectEngine
+                d_eng = RegionalDialectEngine()
+                self._dialect_engine = d_eng
+            d_info = d_eng.analyze_and_decode(q)
+            if (
+                d_info.get("is_dialect_rich")
+                or d_info.get("polarity_notes")
+                or d_info.get("pragmatic_markers")
+            ):
+                from aureon.intelligence.world_word_semantics import (
+                    classify_speech_act,
+                    extract_semantic_frames,
+                    ground_words_in_world_ontology,
+                )
+                frames = extract_semantic_frames(q, dialect_info=d_info)
+                act = classify_speech_act(q, frames=frames, dialect_info=d_info)
+                decoded_txt = str(d_info.get("decoded_canonical_english") or q)
+                ont = ground_words_in_world_ontology(decoded_txt)
+                pol_notes = list(d_info.get("polarity_notes") or [])
+                dialect_id = str(d_info.get("primary_variety") or "standard_plain")
+                block.language_context = {
+                    "dialect": dialect_id,
+                    "decoded_text": decoded_txt,
+                    "polarity_notes": pol_notes,
+                    "speech_act": act.get("primary_act"),
+                    "urgency": act.get("urgency"),
+                    "world_domains": ont.get("world_domains") or [],
+                }
+                pol_str = f" polarity={','.join(pol_notes)}" if pol_notes else ""
+                block.language_text = (
+                    f"Language matrix [{dialect_id}{pol_str}, act={act.get('primary_act')}]: "
+                    f'"{decoded_txt[:140]}"'
+                )
+                block.sources_consulted.append("language_matrix")
+        except Exception as e:
+            logger.debug("language matrix resolution failed: %s", e)
 
         block.resolve_ms = (time.time() - t0) * 1000.0
         return block

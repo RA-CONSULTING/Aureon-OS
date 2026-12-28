@@ -378,7 +378,7 @@ def test_acquisition_supplier_loads_and_canonicalizes_each_live_pair():
 
 
 def test_composition_status_requires_fresh_receipt_nodes_and_real_quorum(tmp_path):
-    calibration, _pair_value = _successful_calibration((0.81, 0.90, 0.85))
+    calibration, _pair_value = _successful_calibration((0.81, 0.85, 0.90))
     nodes = [
         issue_auris_node_receipt(
             seat=seat,

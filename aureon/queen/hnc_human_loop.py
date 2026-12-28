@@ -246,11 +246,11 @@ def compute_vibration_accumulator(text: str) -> Dict[str, Any]:
     """
     The vibration frequency adder — the human's words tune the field.
 
-    Every word in the human message is mapped to a frequency via its
-    unicode codepoint sum, then its resonance against each of the six
-    HNC modes is scored. The scores are accumulated into a per-mode
-    "vibration total" that the field can absorb as a phase shift on
-    the next LambdaEngine.step() call.
+    Every word in the human message is mapped to its real CMUdict
+    stressed-vowel F1 vocal-tract frequency (Hz) via
+    ``harmonic_text_alignment.word_to_frequency``, then its resonance
+    against each of the six HNC modes is scored. Homophones produce
+    identical vibration profiles (zero ASCII codepoint hashing).
 
     Returns:
       per_mode          — {label: accumulated_score} for all 6 HNC modes
@@ -260,6 +260,8 @@ def compute_vibration_accumulator(text: str) -> Dict[str, Any]:
       phase_shift_rad   — suggested phase offset for next Λ(t) step
                           (total_vibration mapped into [0, 2π])
     """
+    from aureon.harmonic.harmonic_text_alignment import word_to_frequency
+
     words = [w.lower() for w in text.split() if w.isalpha()]
     if not words:
         return {
@@ -273,7 +275,7 @@ def compute_vibration_accumulator(text: str) -> Dict[str, Any]:
     per_mode = {label: 0.0 for label in HNC_MODE_LABELS}
 
     for word in words:
-        word_freq = sum(ord(c) for c in word) % 2000  # 0–1999 Hz
+        word_freq = word_to_frequency(word)
         for mode_hz, label in zip(HNC_MODES_HZ, HNC_MODE_LABELS):
             # Octave-fold both into [0, 1000] then score proximity
             word_f_oct = word_freq % 1000

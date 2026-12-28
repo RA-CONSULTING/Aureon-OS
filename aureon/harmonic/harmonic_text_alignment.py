@@ -1,5 +1,6 @@
 """
-harmonic_text_alignment — score text against the HNC harmonic lattice.
+harmonic_text_alignment — score text against the HNC harmonic lattice
+using physical adult vocal-tract first formant (F1) resonance in Hz.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 The HNC Master Formula is built on six fundamental modes:
@@ -17,22 +18,20 @@ The HNC Master Formula is built on six fundamental modes:
 
 This module takes a piece of text and:
 
-  1. Maps each word to a "frequency" from the sum of its unicode
-     codepoints.
-  2. Scores every word by how close that frequency sits to one of the
-     six HNC modes (after wrapping into an octave-equivalent band) AND
-     how close it sits to the φ lattice (golden-ratio modulo).
+  1. Maps each pronounceable word to its physical stress-weighted adult
+     vocal-tract first formant resonance ``F1`` (Hz) using CMUdict ARPAbet
+     vowel nuclei (Hillenbrand et al. 1995; Peterson & Barney 1952;
+     neutral schwa 500 Hz per Fant 1960). Homophones (e.g. ``rite``,
+     ``right``, ``write``) map identically because the substrate is
+     acoustic phonology rather than ASCII letter sums. Unpronounceable
+     consonant-smash gibberish returns ``0.0`` Hz.
+  2. Scores every word by how close that physical frequency sits to one
+     of the six HNC modes AND how close it sits to the φ lattice.
   3. Aggregates per-sentence and per-text scores weighted by the HNC
-     mode weights, so words that resonate with the 528 Hz love tone
-     count more than words drifting toward the 33.8 Hz minor mode.
+     mode weights.
 
-It is **not a semantic scorer** — it doesn't care what the words mean
-in English. It asks: if these letters were notes, would the sentence
-sit on the HNC harmonic lattice or off it? That is the same question
-the rest of the Aureon stack asks about heartbeats, Schumann resonance,
-and market oscillators, just applied to language.
-
-No LLM. Pure arithmetic. Fast. Deterministic.
+No LLM. Pure acoustic-phonetic arithmetic. Fast (O(1) cached CMUdict
+lookup, no per-word subprocess). Deterministic.
 """
 
 from __future__ import annotations
@@ -41,6 +40,12 @@ import math
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
+
+from aureon.harmonic.real_linguistic_harmonics import (
+    ARPABET_VOWELS,
+    VOWEL_FORMANTS_HZ,
+    _CMU_RAW,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -64,27 +69,92 @@ _WORD_RE = re.compile(r"[A-Za-z][A-Za-z']*")
 # A sentence boundary: . ! ? (keeping it simple; Queen speaks in sentences).
 _SENT_RE = re.compile(r"[^.!?\n]+[.!?]?", re.DOTALL)
 
+# Illegal/unpronounceable English OOV clusters (used only when a word is absent from CMUdict).
+_GIBBERISH_CLUSTER_RE = re.compile(r"(?:qw|sdf|lmn|rstu|xyz|glrk|zx|qj|jq|vf|bx)", re.IGNORECASE)
+_FOUR_CONSONANTS_RE = re.compile(r"[^aeiouy']{4,}", re.IGNORECASE)
+_VOWEL_GROUP_RE = re.compile(r"[aeiouy]+", re.IGNORECASE)
+
+_WORD_FREQ_CACHE: Dict[str, float] = {}
+
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Low-level text → frequency mapping
+# Low-level acoustic phonology → physical F1 formant frequency (Hz)
 # ─────────────────────────────────────────────────────────────────────────────
 
 
 def word_to_frequency(word: str) -> float:
     """
-    Map a word to a frequency in [0, ~2000] Hz.
+    Map a pronounceable word to its physical stress-weighted vocal-tract
+    first formant frequency ``F1`` in Hz (typically [342.0, 768.0] Hz,
+    strictly inside [0, 2000)).
 
-    The word is lowercased, non-letters stripped, then the ordinal sum
-    of the letters is taken modulo 2000. This gives a deterministic
-    "note" for every word. Two different spellings of the same sound
-    can still land on different notes — that's fine, we want
-    sensitivity to the actual letters used.
+    Lookup order (O(1) cached, zero subprocess calls):
+      1. Memoized cache.
+      2. CMUdict ARPAbet vowel nuclei weighted by lexical stress
+         (primary=2.0, secondary=1.3, unstressed=0.7).
+      3. Possessive ``'s`` stem lookup in CMUdict.
+      4. Pronounceability-guarded vowel-formant fallback for real OOV
+         words and regional slang; unpronounceable consonant-smash
+         gibberish returns ``0.0``.
     """
-    clean = "".join(c for c in (word or "").lower() if c.isalpha() or c == "'")
+    clean = "".join(c for c in (word or "").lower() if c.isalpha() or c == "'").strip("'")
     if not clean:
         return 0.0
-    s = sum(ord(c) - ord("a") + 1 for c in clean if c.isalpha())
-    return float(s * 7) % 2000.0  # × 7 spreads the mapping off tight clusters
+    cached = _WORD_FREQ_CACHE.get(clean)
+    if cached is not None:
+        return cached
+
+    phs = None
+    entry = _CMU_RAW.get(clean)
+    if entry:
+        phs = entry[0]
+    elif clean.endswith("'s") and clean[:-2] in _CMU_RAW:
+        phs = list(_CMU_RAW[clean[:-2]][0]) + ["Z"]
+
+    freq = 0.0
+    if phs is not None:
+        num = 0.0
+        den = 0.0
+        for p in phs:
+            base = p[:-1] if p[-1:].isdigit() else p
+            if base in ARPABET_VOWELS:
+                stress = int(p[-1]) if p[-1:].isdigit() else 0
+                fkey = "AH0" if (base == "AH" and stress == 0) else base
+                f1_hz, _f2_hz, _f3_hz = VOWEL_FORMANTS_HZ.get(fkey, (500.0, 1500.0, 2500.0))
+                wt = 2.0 if stress == 1 else (1.3 if stress == 2 else 0.7)
+                num += f1_hz * wt
+                den += wt
+        freq = (num / den) if den > 0.0 else 0.0
+    else:
+        # Reject unpronounceable gibberish rather than inventing a frequency
+        if (
+            not _VOWEL_GROUP_RE.search(clean)
+            or _FOUR_CONSONANTS_RE.search(clean)
+            or _GIBBERISH_CLUSTER_RE.search(clean)
+        ):
+            freq = 0.0
+        else:
+            groups = _VOWEL_GROUP_RE.findall(clean)
+            num = 0.0
+            den = 0.0
+            for idx, g in enumerate(groups):
+                wt = 2.0 if idx == 0 else 0.8
+                if "ee" in g or "ea" in g or g == "i":
+                    f1_est = 385.0
+                elif "oo" in g or g == "u":
+                    f1_est = 420.0
+                elif "a" in g:
+                    f1_est = 669.0
+                elif "o" in g:
+                    f1_est = 540.0
+                else:
+                    f1_est = 540.0
+                num += f1_est * wt
+                den += wt
+            freq = (num / den) if den > 0.0 else 0.0
+
+    _WORD_FREQ_CACHE[clean] = freq
+    return freq
 
 
 def _log2_distance(freq: float, target: float) -> float:

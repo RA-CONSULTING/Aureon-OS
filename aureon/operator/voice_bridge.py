@@ -50,11 +50,17 @@ class VoiceTurn:
 
 
 class VoiceGlassesBridge:
-    """Routes a spoken utterance through the operator and returns speakable text."""
+    """Routes a spoken utterance through the operator or two-way engine and returns speakable text."""
 
-    def __init__(self, operator: AureonOperator | None = None, session_id: str | None = None):
+    def __init__(
+        self,
+        operator: AureonOperator | None = None,
+        session_id: str | None = None,
+        two_way_system: Any = None,
+    ):
         self.operator = operator or AureonOperator()
         self.session_id = session_id
+        self.two_way_system = two_way_system
         self._voice_agent = None
         self._voice_agent_tried = False
 
@@ -65,7 +71,7 @@ class VoiceGlassesBridge:
         Return the next transcribed utterance from the glasses mic.
 
         # TODO(glasses): wire Ray-Ban mic capture + streaming STT here. For now
-        # this raises so callers use ``say()`` with an already-transcribed string.
+        # this raises so callers use ``say()`` or ``converse()`` with an already-transcribed string.
         """
         raise NotImplementedError(
             "glasses mic capture not wired yet — call say(transcribed_text) instead"
@@ -91,6 +97,53 @@ class VoiceGlassesBridge:
         self._speak(turn.spoke)
         return turn
 
+    def converse(
+        self,
+        utterance: str,
+        *,
+        voice: str | None = None,
+        dialect: str | None = None,
+        world_state: Any = None,
+        synthesize_audio: bool = False,
+    ) -> VoiceTurn:
+        """Offline-first stateful two-way conversation turn for glasses/earpiece callers."""
+        if self.two_way_system is None:
+            from aureon.intelligence.aureon_two_way_conversation import (
+                AureonTwoWayConversationSystem,
+            )
+
+            self.two_way_system = AureonTwoWayConversationSystem(session_state_path=None)
+        res = self.two_way_system.converse(
+            utterance,
+            peer_id=self.session_id or "glasses_peer",
+            source="glasses_bridge",
+            voice=voice,
+            dialect=dialect,
+            world_state=world_state,
+            synthesize_audio=synthesize_audio,
+        )
+        turn = VoiceTurn(
+            heard=utterance,
+            spoke=res.reply,
+            trace_id=res.turn_id,
+            verdict="APPROVED",
+            blocked=False,
+            detail={
+                "route": res.route,
+                "voice": res.voice,
+                "dialect": res.dialect,
+                "awaiting_clarification": res.awaiting_clarification,
+                "follow_up_question": res.follow_up_question,
+                "coreference_resolutions": res.coreference_resolutions,
+                "cross_turn_contradictions": res.cross_turn_contradictions,
+                "sources": res.knowing_sources,
+                "audio": res.audio,
+            },
+        )
+        if not synthesize_audio:
+            self._speak(turn.spoke)
+        return turn
+
     # -- playback edge ----------------------------------------------------------
 
     def _speak(self, text: str) -> None:
@@ -104,7 +157,7 @@ class VoiceGlassesBridge:
         if agent is None:
             logger.debug("no voice agent; would speak: %s", text[:80])
             return
-        for method in ("speak", "say", "tts"):
+        for method in ("speak_text", "speak", "say", "tts"):
             fn = getattr(agent, method, None)
             if callable(fn):
                 try:
@@ -121,10 +174,13 @@ class VoiceGlassesBridge:
         try:
             from aureon.autonomous import aureon_unified_voice_agent as uva
 
-            for factory in ("get_voice_agent", "AureonUnifiedVoiceAgent", "VoiceAgent"):
+            for factory in ("get_voice_agent", "UnifiedVoiceAgent", "AureonUnifiedVoiceAgent", "VoiceAgent"):
                 obj = getattr(uva, factory, None)
                 if obj is not None:
-                    self._voice_agent = obj() if callable(obj) else obj
+                    if factory == "UnifiedVoiceAgent" and callable(obj):
+                        self._voice_agent = obj(speak_enabled=False)
+                    else:
+                        self._voice_agent = obj() if callable(obj) else obj
                     break
         except Exception as exc:  # noqa: BLE001
             logger.debug("unified voice agent unavailable: %s", exc)

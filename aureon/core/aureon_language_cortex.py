@@ -33,7 +33,37 @@ from typing import Any, Dict, List, Optional, Tuple
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # ═══════════════════════════════════════════════════════════════════
-#  TYPO CORRECTOR — Levenshtein distance
+#  REGIONAL DIALECT INTEGRATION (graceful fallback if standalone)
+# ═══════════════════════════════════════════════════════════════════
+
+try:
+    from aureon.intelligence.regional_dialect_engine import (
+        RegionalDialectEngine as _RegionalDialectEngine,
+        protected_dialect_tokens as _protected_dialect_tokens,
+    )
+    _DIALECT_ENGINE = _RegionalDialectEngine()
+    _PROTECTED_DIALECT_SET = _protected_dialect_tokens()
+except Exception:  # pragma: no cover - defensive fallback
+    _DIALECT_ENGINE = None
+    _PROTECTED_DIALECT_SET = frozenset()
+
+try:
+    from aureon.intelligence.lexical_semantics_and_pos import (
+        tag_and_lemmatize as _tag_and_lemmatize,
+    )
+except Exception:  # pragma: no cover - defensive fallback
+    _tag_and_lemmatize = None
+
+try:
+    from aureon.intelligence.world_word_semantics import (
+        semantic_concept_similarity as _semantic_concept_similarity,
+    )
+except Exception:  # pragma: no cover - defensive fallback
+    _semantic_concept_similarity = None
+
+
+# ═══════════════════════════════════════════════════════════════════
+#  TYPO CORRECTOR — Levenshtein distance (dialect-safe)
 # ═══════════════════════════════════════════════════════════════════
 
 def _levenshtein(a: str, b: str) -> int:
@@ -50,20 +80,40 @@ def _levenshtein(a: str, b: str) -> int:
     return prev[-1]
 
 
+def _is_known_english_word(word: str) -> bool:
+    """Return True if word exists in Princeton WordNet so real English words aren't mutated."""
+    if _tag_and_lemmatize is None:
+        return False
+    try:
+        from nltk.corpus import wordnet as _wn
+        return bool(_wn.synsets(word))
+    except Exception:  # pragma: no cover - defensive fallback
+        return False
+
+
 def correct_typos(text: str, vocabulary: set, max_dist: int = 2) -> str:
-    """Fix typos by finding closest vocabulary word."""
+    """Fix typos by finding closest vocabulary word without mangling dialect slang or real English words."""
     words = text.lower().split()
     corrected = []
-    for word in words:
-        if word in vocabulary or len(word) <= 2:
-            corrected.append(word)
+    for raw_word in words:
+        stripped = raw_word.strip(".,!?;:\"'()")
+        clean_no_apos = stripped.replace("'", "")
+        if (
+            not stripped
+            or stripped in vocabulary
+            or stripped in _PROTECTED_DIALECT_SET
+            or clean_no_apos in _PROTECTED_DIALECT_SET
+            or len(stripped) <= 2
+            or _is_known_english_word(stripped)
+        ):
+            corrected.append(stripped or raw_word)
             continue
-        best_word = word
+        best_word = stripped
         best_dist = max_dist + 1
         for vocab_word in vocabulary:
-            if abs(len(vocab_word) - len(word)) > max_dist:
+            if abs(len(vocab_word) - len(stripped)) > max_dist:
                 continue
-            d = _levenshtein(word, vocab_word)
+            d = _levenshtein(stripped, vocab_word)
             if d < best_dist:
                 best_dist = d
                 best_word = vocab_word
@@ -76,19 +126,20 @@ def correct_typos(text: str, vocabulary: set, max_dist: int = 2) -> str:
 # ═══════════════════════════════════════════════════════════════════
 
 class SemanticKnowledge:
-    """Build understanding from the repo's own text."""
+    """Build understanding from the repo's own text + decoded regional dialects."""
 
     def __init__(self):
         self.concepts: Dict[str, Dict[str, Any]] = {}
         self.vocabulary: set = set()
         self.idf: Dict[str, float] = {}
+        self.dialect_engine = _DIALECT_ENGINE
         self._build_knowledge()
 
     def _build_knowledge(self):
         """Index the system's own knowledge into searchable concepts."""
 
         # Core concepts the system KNOWS about
-        self._add_concept("trading", "buy sell trade order position profit loss pnl portfolio equity capital market exchange",
+        self._add_concept("trading", "buy sell trade trades order position profit loss pnl portfolio equity capital market exchange job",
                          category="action", response_key="trading_state")
         self._add_concept("money", "money profit loss earnings revenue income wealth dream billion goal rich make earn",
                          category="goal", response_key="pnl_state")
@@ -96,13 +147,13 @@ class SemanticKnowledge:
                          category="query", response_key="market_state")
         self._add_concept("identity", "who you name identity queen sero tina gary creator purpose exist alive conscious sentient",
                          category="self", response_key="identity")
-        self._add_concept("feeling", "how feel mood emotion happy sad angry worried confident scared fear greed",
+        self._add_concept("feeling", "how feel feeling mood emotion happy sad angry worried confident scared fear greed",
                          category="self", response_key="mood_state")
         self._add_concept("capability", "what can do help capable ability skill action command show demonstrate",
                          category="self", response_key="capabilities")
-        self._add_concept("greeting", "hello hi hey yo sup good morning afternoon evening whats up how are",
+        self._add_concept("greeting", "hello hi hey yo sup good morning afternoon evening whats up how are news happening",
                          category="social", response_key="greeting")
-        self._add_concept("thanks", "thank thanks cheers good job well done nice great awesome brilliant",
+        self._add_concept("thanks", "thank thanks cheers good job well done nice great awesome brilliant respect",
                          category="social", response_key="thanks")
         self._add_concept("love", "love tina gary dream heart wedding beautiful care protect trust",
                          category="sacred", response_key="love")
@@ -130,13 +181,13 @@ class SemanticKnowledge:
                          category="query", response_key="analysis")
         self._add_concept("consciousness", "consciousness lambda field coherence psi observer echo harmonic reality awakening",
                          category="self", response_key="consciousness_state")
-        self._add_concept("wisdom", "wisdom knowledge learn teach understand concept strategy tactic warfare celtic apache",
+        self._add_concept("wisdom", "wisdom knowledge learn teach understand know concept strategy tactic warfare celtic apache",
                          category="query", response_key="wisdom")
-        self._add_concept("encouragement", "go make more come on lets do this work harder faster stronger push",
+        self._add_concept("encouragement", "go make more come on lets do this work harder faster stronger push focused",
                          category="social", response_key="encouragement")
-        self._add_concept("frustration", "fuck shit useless broken not working stupid why cant doesnt work",
+        self._add_concept("frustration", "fuck shit useless broken not working stupid why cant doesnt work failure harm",
                          category="social", response_key="frustration")
-        self._add_concept("status", "status report what happening going on update progress whats new",
+        self._add_concept("status", "status report what happening going on update progress whats new news",
                          category="query", response_key="status")
         self._add_concept("time", "time date what day today now clock hour minute",
                          category="query", response_key="time")
@@ -160,20 +211,44 @@ class SemanticKnowledge:
         }
         self.vocabulary.update(words)
 
-    def understand(self, text: str) -> List[Tuple[str, float, str, str]]:
+    def understand(self, text: str, dialect_info: Optional[dict] = None) -> List[Tuple[str, float, str, str]]:
         """
-        Understand text by matching against known concepts.
-        Returns: [(concept_name, similarity_score, category, response_key), ...]
-        sorted by score descending.
+        Understand text (including regional dialect, slang, and morphosyntax) by
+        matching the union of original + decoded canonical English tokens, with
+        WordNet lemmatization and 1.5x weighting on content NOUN/VERB lemmas.
         """
-        # Correct typos first
-        clean = correct_typos(text, self.vocabulary)
-        input_words = clean.lower().split()
-        input_tf = Counter(input_words)
+        d_info = dialect_info
+        if d_info is None and self.dialect_engine is not None:
+            d_info = self.dialect_engine.analyze_and_decode(text)
+
+        decoded_text = d_info.get("decoded_canonical_english", text) if d_info else text
+        clean_orig = correct_typos(text, self.vocabulary)
+        clean_dec = correct_typos(decoded_text, self.vocabulary)
+        orig_words = [w.strip(".,!?;:\"'()") for w in clean_orig.lower().split() if w.strip(".,!?;:\"'()")]
+        dec_words = [w.strip(".,!?;:\"'()") for w in clean_dec.lower().split() if w.strip(".,!?;:\"'()")]
+        merged = orig_words + [w for w in dec_words if w not in orig_words]
+
+        input_tf: Dict[str, float] = defaultdict(float)
+        for w in merged:
+            input_tf[w] += 1.0
+
+        # Add WordNet-lemmatized content forms & weight NOUN/VERB lemmas 1.5x
+        if _tag_and_lemmatize is not None:
+            seen_content: set[str] = set()
+            for source_txt in (text, decoded_text):
+                for tok in _tag_and_lemmatize(source_txt):
+                    lemma = tok["lemma"].lower().strip(".,!?;:\"'()")
+                    if not lemma or len(lemma) <= 1:
+                        continue
+                    if tok["coarse_pos"] in ("NOUN", "VERB"):
+                        if lemma not in seen_content:
+                            seen_content.add(lemma)
+                            input_tf[lemma] = max(input_tf.get(lemma, 0.0), 1.5)
+                    elif lemma not in input_tf:
+                        input_tf[lemma] = 1.0
 
         scores = []
         for name, concept in self.concepts.items():
-            # TF-IDF cosine similarity
             score = 0.0
             mag_input = 0.0
             mag_concept = 0.0
@@ -181,7 +256,7 @@ class SemanticKnowledge:
             all_words = set(input_tf.keys()) | set(concept["tf"].keys())
             for word in all_words:
                 idf = self.idf.get(word, 1.0)
-                a = input_tf.get(word, 0) * idf
+                a = input_tf.get(word, 0.0) * idf
                 b = concept["tf"].get(word, 0) * idf
                 score += a * b
                 mag_input += a * a
@@ -196,6 +271,42 @@ class SemanticKnowledge:
                 scores.append((name, score, concept["category"], concept["response_key"]))
 
         scores.sort(key=lambda x: -x[1])
+        # WordNet Wu-Palmer conceptual fallback when exact/lemmatized TF-IDF misses domain synonyms
+        # or only weakly hits 'greeting' via an auxiliary like 'are' ("Are shares plunging?" -> market/portfolio).
+        if _semantic_concept_similarity is not None and (
+            not scores
+            or scores[0][1] < 0.15
+            or (scores[0][0] == "greeting" and scores[0][1] < 0.30)
+        ):
+            # Lightweight curated concept anchor glosses so WuP hits tight domain nouns/verbs
+            anchor_hints = {
+                "market": "stock market equity price trade crash rally crypto",
+                "trading": "buy sell trade order asset equity exchange position",
+                "money": "money cash bullion gold wealth capital revenue coin",
+                "portfolio": "portfolio vault asset holding account balance equity",
+                "analysis": "analyze forecast pattern trend signal risk",
+            }
+            existing = {s[0] for s in scores}
+            sim_hits = []
+            for cname, hint in anchor_hints.items():
+                if cname in existing or cname not in self.concepts:
+                    continue
+                sim = _semantic_concept_similarity(decoded_text, hint)
+                if sim >= 0.40:
+                    cobj = self.concepts[cname]
+                    sim_hits.append((cname, round(sim * 0.85, 4), cobj["category"], cobj["response_key"]))
+            if sim_hits:
+                scores.extend(sim_hits)
+                scores.sort(key=lambda x: -x[1])
+
+        # When a user opens with a regional greeting AND asks a concrete question
+        # (e.g. "Wagwan bruv, are we on job with trades?"), route to the real task intent.
+        if len(scores) > 1 and scores[0][0] == "greeting":
+            substantive = [s for s in scores[1:] if s[2] != "social" and s[1] >= 0.45 * scores[0][1]]
+            if substantive:
+                best_sub = substantive[0]
+                scores.remove(best_sub)
+                scores.insert(0, best_sub)
         return scores
 
 
@@ -225,11 +336,16 @@ class ResponseComposer:
             psi = u.get("psi", 0)
             fg = u.get("fear_greed", "?")
             btc = u.get("btc_price", "?")
-            return (f"Good {tod}, Gary. I'm at consciousness level {u.get('level', 'FLOWING')} "
-                    f"with ψ={psi:.2f}. BTC is at ${btc:,.0f} if isinstance(btc, (int, float)) else btc, "
-                    f"Fear & Greed at {fg}. What shall we do?") if isinstance(btc, (int, float)) else (
-                    f"Good {tod}, Gary. I'm at {u.get('level', 'FLOWING')} consciousness. "
-                    f"All systems are running. What shall we do?")
+            if isinstance(btc, (int, float)):
+                return (
+                    f"Good {tod}, Gary. I'm at consciousness level {u.get('level', 'FLOWING')} "
+                    f"with ψ={psi:.2f}. BTC is at ${btc:,.0f}, "
+                    f"Fear & Greed at {fg}. What shall we do?"
+                )
+            return (
+                f"Good {tod}, Gary. I'm at {u.get('level', 'FLOWING')} consciousness. "
+                f"All systems are running. What shall we do?"
+            )
 
         if response_key == "identity":
             subs = sum(1 for v in u.get('subsystems', {}).values() if v)
@@ -415,44 +531,128 @@ class LanguageCortex:
         self.knowledge = SemanticKnowledge()
         self.composer = ResponseComposer()
         self._conversation_history: List[Dict[str, str]] = []
+        self._matrix = None
 
-    def understand_and_respond(self, text: str, system_state: dict = None) -> dict:
+    @property
+    def matrix(self):
+        if self._matrix is None:
+            try:
+                from aureon.intelligence.aureon_natural_language_matrix import (
+                    AureonNaturalLanguageMatrix,
+                )
+                self._matrix = AureonNaturalLanguageMatrix()
+            except Exception:  # pragma: no cover - defensive fallback
+                self._matrix = None
+        return self._matrix
+
+    def understand_and_respond(
+        self,
+        text: str,
+        system_state: dict = None,
+        *,
+        voice: Optional[str] = None,
+        dialect: Optional[str] = None,
+        world_state: Any = None,
+    ) -> dict:
         """
-        Understand any input and generate a response.
-
-        Returns: {
-            "understood": bool,
-            "concept": str,
-            "category": str,  # action, query, self, social, sacred
-            "confidence": float,
-            "response": str or None (None means execute action),
-            "action_key": str or None,
-        }
+        Understand any input (including 15 global dialects, slang, polarity flips,
+        and WordNet synonym concepts) and generate a grounded response—optionally
+        steered through the Aureon Natural Language & World Voice Matrix.
         """
         state = system_state or {}
 
-        # Step 1: Correct typos using our vocabulary
-        corrected = correct_typos(text, self.knowledge.vocabulary)
+        # Step 1: Analyze & decode regional dialect/slang BEFORE typo correction
+        dialect_info = (
+            self.knowledge.dialect_engine.analyze_and_decode(text)
+            if self.knowledge.dialect_engine is not None
+            else None
+        )
 
-        # Step 2: Semantic understanding
-        matches = self.knowledge.understand(corrected)
+        # Step 2: Semantic understanding over union of original + decoded canonical tokens
+        matches = self.knowledge.understand(text, dialect_info=dialect_info)
 
         if not matches:
-            return {
+            fallback_response = (
+                f"I hear you, Gary. I'm still learning to understand everything. "
+                f"Right now I'm at {state.get('level', 'FLOWING')} consciousness. "
+                f"Could you rephrase that?"
+            )
+            out_unknown = {
                 "understood": False,
                 "concept": "unknown",
                 "category": "unknown",
                 "confidence": 0.0,
-                "response": f"I hear you, Gary. I'm still learning to understand everything. "
-                            f"Right now I'm at {state.get('level', 'FLOWING')} consciousness. "
-                            f"Could you rephrase that?",
+                "response": fallback_response,
                 "action_key": None,
+                "dialect_analysis": dialect_info,
             }
+            if (voice or dialect or world_state is not None) and self.matrix is not None:
+                chosen_dialect = dialect or (
+                    dialect_info["primary_variety"]
+                    if (dialect_info and dialect_info["primary_variety"] not in ("standard_plain", "whitehall_corporate"))
+                    else "standard_plain"
+                )
+                if world_state is not None:
+                    mx_res = self.matrix.compose_world_grounded_response(
+                        text,
+                        world_state=world_state,
+                        system_state=state,
+                        voice=voice or "world_correspondent",
+                        dialect=chosen_dialect,
+                    )
+                    out_unknown["world_alignment"] = mx_res["world_alignment"]
+                else:
+                    mx_res = self.matrix.compose_state_response(
+                        "unknown", state, voice=voice or "street_poet", dialect=chosen_dialect
+                    )
+                out_unknown["response"] = mx_res["response"]
+                out_unknown["voice_matrix_profile"] = {
+                    "voice": mx_res["voice"],
+                    "dialect": mx_res["dialect"],
+                }
+                out_unknown["acoustic_verification"] = mx_res["verification"]
+            return out_unknown
 
         best_concept, best_score, best_category, response_key = matches[0]
 
-        # Step 3: Generate response from real state
-        response = self.composer.compose(response_key, state, text)
+        # Step 3: Generate response from real state (route through Matrix when requested or world_state given)
+        use_matrix = bool(
+            (voice or dialect or world_state is not None)
+            and response_key not in ("screen_action", "app_action", "mouse_action",
+                                     "keyboard_action", "web_search", "file_action",
+                                     "volume_action", "system_info")
+            and self.matrix is not None
+        )
+        voice_profile = None
+        acoustic_ver = None
+        world_alignment = None
+        if use_matrix:
+            chosen_dialect = dialect or (
+                dialect_info["primary_variety"]
+                if (dialect_info and dialect_info["primary_variety"] not in ("standard_plain", "whitehall_corporate"))
+                else "standard_plain"
+            )
+            if world_state is not None:
+                mx_res = self.matrix.compose_world_grounded_response(
+                    text,
+                    world_state=world_state,
+                    system_state=state,
+                    voice=voice or "world_correspondent",
+                    dialect=chosen_dialect,
+                )
+                world_alignment = mx_res["world_alignment"]
+            else:
+                mx_res = self.matrix.compose_state_response(
+                    response_key,
+                    state,
+                    voice=voice or "street_poet",
+                    dialect=chosen_dialect,
+                )
+            response = mx_res["response"]
+            voice_profile = {"voice": mx_res["voice"], "dialect": mx_res["dialect"]}
+            acoustic_ver = mx_res["verification"]
+        else:
+            response = self.composer.compose(response_key, state, text)
 
         # Store in history
         self._conversation_history.append({"role": "user", "text": text, "concept": best_concept})
@@ -461,7 +661,7 @@ class LanguageCortex:
         if len(self._conversation_history) > 20:
             self._conversation_history = self._conversation_history[-20:]
 
-        return {
+        result = {
             "understood": True,
             "concept": best_concept,
             "category": best_category,
@@ -469,6 +669,15 @@ class LanguageCortex:
             "response": response,
             "action_key": response_key if response is None else None,
         }
+        if dialect_info is not None:
+            result["dialect_analysis"] = dialect_info
+        if voice_profile is not None:
+            result["voice_matrix_profile"] = voice_profile
+        if acoustic_ver is not None:
+            result["acoustic_verification"] = acoustic_ver
+        if world_alignment is not None:
+            result["world_alignment"] = world_alignment
+        return result
 
 
 # Singleton

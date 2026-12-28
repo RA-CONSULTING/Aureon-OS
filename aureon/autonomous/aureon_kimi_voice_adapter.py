@@ -22,6 +22,7 @@ except Exception:
 
 HAS_SPEECH_RECOGNITION = sr is not None
 HAS_POCKETSPHINX = importlib.util.find_spec("pocketsphinx") is not None
+HAS_FASTER_WHISPER = importlib.util.find_spec("faster_whisper") is not None
 
 
 @dataclass
@@ -48,6 +49,46 @@ class KimiVoiceAdapter:
         self.google_retries = max(1, _read_int("AUREON_GOOGLE_RETRIES", 2))
         self.capture_retries = max(1, _read_int("AUREON_CAPTURE_RETRIES", 2))
         self.microphone_index = _read_optional_int("AUREON_MIC_DEVICE_INDEX")
+
+    def recognize_audio_file(
+        self,
+        audio_path: str | os.PathLike[str],
+        *,
+        language: Optional[str] = None,
+        vad_filter: bool = True,
+    ) -> KimiRecognitionResult:
+        """Transcribe an audio file offline using local Faster-Whisper + Silero VAD."""
+        if not HAS_FASTER_WHISPER:
+            self.last_backend = "unavailable"
+            return KimiRecognitionResult(
+                ok=False,
+                backend=self.last_backend,
+                reason="faster_whisper_unavailable",
+            )
+        try:
+            from aureon.intelligence.aureon_neural_audio import get_neural_audio_engine
+
+            res = get_neural_audio_engine().transcribe(
+                audio_path,
+                language=language,
+                vad_filter=vad_filter,
+            )
+            if res.get("ok") and str(res.get("text") or "").strip():
+                self.last_backend = "faster_whisper"
+                return KimiRecognitionResult(
+                    ok=True,
+                    text=str(res["text"]).strip(),
+                    backend="faster_whisper",
+                )
+            self.last_backend = "faster_whisper"
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason=str(res.get("error") or "empty_transcript"),
+            )
+        except Exception as exc:
+            self.last_backend = "faster_whisper"
+            return KimiRecognitionResult(ok=False, backend="faster_whisper", reason=str(exc))
 
     def recognize_microphone(
         self,
@@ -102,6 +143,7 @@ class KimiVoiceAdapter:
         return {
             "speech_recognition_available": HAS_SPEECH_RECOGNITION,
             "pocketsphinx_available": HAS_POCKETSPHINX,
+            "faster_whisper_available": HAS_FASTER_WHISPER,
             "configured_backend": self.backend,
             "last_backend": self.last_backend,
             "microphone_index": self.microphone_index,

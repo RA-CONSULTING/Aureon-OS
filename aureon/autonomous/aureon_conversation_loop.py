@@ -16,6 +16,7 @@ import importlib.util
 import json
 import logging
 import os
+import shutil
 import sys
 import threading
 import time
@@ -52,6 +53,7 @@ except Exception:
     HAS_SPEECH_RECOGNITION = False
 
 HAS_POCKETSPHINX = importlib.util.find_spec("pocketsphinx") is not None
+HAS_ESPEAK_NG = shutil.which("espeak-ng") is not None
 
 try:
     from aureon.autonomous.aureon_kimi_voice_adapter import KimiVoiceAdapter
@@ -64,6 +66,17 @@ try:
 except Exception:
     AureonAgentCore = None  # type: ignore
     HAS_AGENT_CORE = False
+
+try:
+    from aureon.intelligence.aureon_two_way_conversation import (
+        AureonTwoWayConversationSystem,
+        synthesize_reply_wav,
+    )
+    HAS_TWO_WAY = True
+except Exception:
+    AureonTwoWayConversationSystem = None  # type: ignore
+    synthesize_reply_wav = None  # type: ignore
+    HAS_TWO_WAY = False
 
 
 logger = logging.getLogger(__name__)
@@ -85,11 +98,19 @@ class ConversationLoop:
         state_path: Optional[Path] = None,
         speak_enabled: bool = True,
         memory: Optional[ElephantMemory] = None,
+        two_way_system: Optional[Any] = None,
+        peer_id: str = "local_operator",
+        enable_two_way: bool = True,
+        audio_output_dir: Optional[Path] = None,
     ) -> None:
         self.voice_bridge = voice_bridge or build_default_voice_bridge()
         self.memory = memory or build_default_elephant_memory()
         self.state_path = Path(state_path or DEFAULT_STATE_PATH)
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        self.peer_id = (peer_id or "").strip() or "local_operator"
+        self.speak_enabled = bool(speak_enabled)
+        self.audio_output_dir = Path(audio_output_dir) if audio_output_dir is not None else None
+        self.last_audio_path = ""
 
         self.running = False
         self.last_error = ""
@@ -99,10 +120,25 @@ class ConversationLoop:
         self.max_recent = 20
         self.voice_engine = QueenVoiceEngine(enabled=speak_enabled) if HAS_QUEEN_VOICE and QueenVoiceEngine is not None else None
         self.local_tts_enabled = bool(speak_enabled and self.voice_engine is None and HAS_PYTTSX3)
+        self.espeak_fallback_enabled = bool(speak_enabled and self.voice_engine is None and not HAS_PYTTSX3 and HAS_ESPEAK_NG)
         self._local_tts_engine = None
         self._local_tts_lock = threading.Lock()
         backend = os.getenv("AUREON_SPEECH_BACKEND", "auto")
         self.voice_adapter = KimiVoiceAdapter(backend=backend) if KimiVoiceAdapter is not None else None
+
+        # Unified two-way conversation engine (offline-first, stateful, multi-turn)
+        self.two_way: Optional[Any] = two_way_system
+        if self.two_way is None and enable_two_way and HAS_TWO_WAY and AureonTwoWayConversationSystem is not None:
+            try:
+                sess_path = self.state_path.parent / "two_way_conversation_sessions.json"
+                self.two_way = AureonTwoWayConversationSystem(
+                    session_state_path=sess_path,
+                    audio_output_dir=self.audio_output_dir,
+                    use_meaning_resolver=False,
+                )
+            except Exception as exc:
+                logger.debug("Two-way conversation engine init skipped: %s", exc)
+                self.two_way = None
 
         # Agent core for autonomous task execution
         self._agent = None
@@ -114,15 +150,100 @@ class ConversationLoop:
 
         self._persist()
 
-    def handle_text(self, text: str, source: str = "text") -> Dict[str, Any]:
+    @staticmethod
+    def _is_explicit_bridge_command(text: str) -> bool:
+        lower = text.strip().lower()
+        exact = {
+            "approve next desktop action",
+            "approve desktop action",
+            "arm desktop dry run",
+            "arm desktop dry",
+            "enable desktop dry run",
+            "arm desktop live",
+            "enable live desktop",
+            "enable desktop live mode",
+            "disarm desktop",
+            "disable desktop control",
+            "clear desktop actions",
+            "clear pending desktop actions",
+            "approve next code proposal",
+            "approve code proposal",
+            "reject next code proposal",
+            "reject code proposal",
+            "clear code proposals",
+            "clear pending code proposals",
+            "emergency stop",
+        }
+        if lower in exact:
+            return True
+        prefixes = (
+            "search repo ",
+            "search files ",
+            "search for ",
+            "inspect file ",
+            "open file ",
+            "type ",
+            "press key ",
+            "move mouse ",
+            "click ",
+        )
+        return any(lower.startswith(p) for p in prefixes)
+
+    def handle_text(self, text: str, source: str = "text", peer_id: Optional[str] = None) -> Dict[str, Any]:
+        pid = (peer_id or self.peer_id).strip() or "local_operator"
         self.memory.remember_transcript(text=text, source=source)
         self.memory.set_default_objective_from_text(text)
+
+        # Route natural multi-turn conversation straight through the Two-Way engine
+        if self.two_way is not None and not self._is_explicit_bridge_command(text):
+            turn = self.two_way.converse(text, peer_id=pid, source=source)
+            turn_dict = turn.to_dict()
+            result = {"ok": True, "route": f"two_way:{turn.route}", "turn": turn_dict}
+            self.memory.remember_result(result, source="conversation_loop")
+            reply = turn.reply
+            self.last_heard = text
+            self.last_reply = reply
+            self.recent_exchanges.append({
+                "heard": text,
+                "reply": reply,
+                "source": source,
+                "result": result,
+                "ts": time.time(),
+            })
+            self.recent_exchanges = self.recent_exchanges[-self.max_recent:]
+            self._speak(reply, dialect=turn.dialect)
+            self._persist()
+            return {"ok": True, "result": result, "reply": reply, "turn": turn_dict}
+
         result = self._handle_agent_command(text=text, source=source)
         bridge_status = self.voice_bridge.status()
         cognition = dict(bridge_status.get("cognition", {}) or {})
         last_intent = dict(cognition.get("last_intent", {}) or {})
         if last_intent:
             self.memory.remember_intent(last_intent, source="voice_cognition")
+        # Fall back cleanly to two-way conversation if bridge couldn't match a command
+        if self.two_way is not None and (
+            result.get("route") == "generic_task" or not result.get("ok", False)
+        ):
+            turn = self.two_way.converse(text, peer_id=pid, source=source)
+            turn_dict = turn.to_dict()
+            result = {"ok": True, "route": f"two_way:{turn.route}", "turn": turn_dict}
+            reply = turn.reply
+            self.memory.remember_result(result, source="conversation_loop")
+            self.last_heard = text
+            self.last_reply = reply
+            self.recent_exchanges.append({
+                "heard": text,
+                "reply": reply,
+                "source": source,
+                "result": result,
+                "ts": time.time(),
+            })
+            self.recent_exchanges = self.recent_exchanges[-self.max_recent:]
+            self._speak(reply, dialect=turn.dialect)
+            self._persist()
+            return {"ok": True, "result": result, "reply": reply, "turn": turn_dict}
+
         self.memory.remember_result(result, source="conversation_loop")
         if result.get("ok"):
             self.memory.advance_step(note=str(result.get("route") or "completed"))
@@ -251,11 +372,30 @@ class ConversationLoop:
         self._persist()
 
     def status(self) -> Dict[str, Any]:
+        two_way_session = None
+        if self.two_way is not None:
+            try:
+                two_way_session = self.two_way.session_summary(self.peer_id).get("session")
+            except Exception:
+                two_way_session = None
+        neural_ready = False
+        try:
+            from aureon.intelligence.aureon_neural_audio import get_neural_audio_engine
+
+            eng = get_neural_audio_engine()
+            neural_ready = bool(eng.kokoro_ready() or eng.piper_ready())
+        except Exception:
+            neural_ready = False
         return {
             "running": self.running,
             "speech_recognition_available": HAS_SPEECH_RECOGNITION,
             "pocketsphinx_available": HAS_POCKETSPHINX,
-            "voice_output_available": self.voice_engine is not None or self.local_tts_enabled,
+            "espeak_ng_available": HAS_ESPEAK_NG,
+            "neural_audio_available": neural_ready,
+            "voice_output_available": self.voice_engine is not None or self.local_tts_enabled or neural_ready or self.espeak_fallback_enabled,
+            "two_way_enabled": self.two_way is not None,
+            "two_way_session": two_way_session,
+            "last_audio_path": self.last_audio_path,
             "last_error": self.last_error,
             "last_heard": self.last_heard,
             "last_reply": self.last_reply,
@@ -391,24 +531,37 @@ class ConversationLoop:
 
         return bridge_result
 
-    def _speak(self, text: str) -> None:
-        if self.voice_engine is not None:
+    def _speak(self, text: str, dialect: Optional[str] = None, voice: Optional[str] = None) -> None:
+        if self.voice_engine is not None and self.speak_enabled:
             try:
                 self.voice_engine.speak(text, priority=2, category="status")
                 return
             except Exception as exc:
                 self.last_error = str(exc)
-        if not self.local_tts_enabled or not HAS_PYTTSX3 or pyttsx3 is None:
-            return
-        try:
-            with self._local_tts_lock:
-                if self._local_tts_engine is None:
-                    self._local_tts_engine = pyttsx3.init()
-                    self._local_tts_engine.setProperty("rate", 175)
-                self._local_tts_engine.say(text)
-                self._local_tts_engine.runAndWait()
-        except Exception as exc:
-            self.last_error = str(exc)
+        if self.local_tts_enabled and HAS_PYTTSX3 and pyttsx3 is not None:
+            try:
+                with self._local_tts_lock:
+                    if self._local_tts_engine is None:
+                        self._local_tts_engine = pyttsx3.init()
+                        self._local_tts_engine.setProperty("rate", 175)
+                    self._local_tts_engine.say(text)
+                    self._local_tts_engine.runAndWait()
+                return
+            except Exception as exc:
+                self.last_error = str(exc)
+        if self.speak_enabled and synthesize_reply_wav is not None:
+            try:
+                audio = synthesize_reply_wav(
+                    text,
+                    voice=voice or "street_poet",
+                    dialect=dialect or "standard_plain",
+                    tts_engine="auto",
+                    out_dir=self.audio_output_dir,
+                )
+                if audio.get("synthesized") and audio.get("wav_path"):
+                    self.last_audio_path = str(audio["wav_path"])
+            except Exception as exc:
+                self.last_error = str(exc)
 
     def _persist(self) -> None:
         self.state_path.write_text(json.dumps(self.status(), indent=2), encoding="utf-8")
@@ -420,7 +573,9 @@ def build_default_conversation_loop(speak_enabled: bool = True) -> ConversationL
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Safe local voice conversation loop")
-    parser.add_argument("--say", type=str, default="", help="Process a single text command and reply")
+    parser.add_argument("--say", type=str, default="", help="Process a single text command or conversational turn")
+    parser.add_argument("--repl", action="store_true", help="Run interactive multi-turn two-way REPL")
+    parser.add_argument("--peer", type=str, default="local_operator", help="Conversation peer/session ID")
     parser.add_argument("--poll", action="store_true", help="Poll the simulated inbox continuously")
     parser.add_argument("--agent", action="store_true", help="Run continuous safe agent mode")
     parser.add_argument("--mic-agent", action="store_true", help="Run continuous agent mode using microphone when available")
@@ -428,11 +583,13 @@ def main() -> int:
     parser.add_argument("--no-speak", action="store_true", help="Disable spoken replies")
     args = parser.parse_args()
 
-    loop = build_default_conversation_loop(speak_enabled=not args.no_speak)
+    loop = ConversationLoop(speak_enabled=not args.no_speak, peer_id=args.peer)
 
+    if args.repl and loop.two_way is not None:
+        return loop.two_way.run_repl(peer_id=args.peer)
     if args.say:
         safe_print("VOICE LOOP: one-shot text mode")
-        print(json.dumps(loop.handle_text(args.say, source="cli"), indent=2))
+        print(json.dumps(loop.handle_text(args.say, source="cli", peer_id=args.peer), indent=2))
         return 0
     if args.listen_once:
         safe_print("VOICE LOOP: microphone single-shot mode")
