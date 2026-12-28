@@ -158,7 +158,7 @@ class QueenExchangeAutonomy:
         "TRD_GRP_039",  # Limited trading group (Binance UK)
     }
     
-    def __init__(self, state_file: str = "queen_exchange_autonomy.json"):
+    def __init__(self, state_file: str = "data/state_baselines/queen_exchange_autonomy.json"):
         self.state_file = Path(state_file)
         
         # Exchange capabilities (Queen's knowledge)

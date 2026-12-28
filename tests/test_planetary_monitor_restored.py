@@ -14,7 +14,7 @@ def _load(tmp_path, monkeypatch):
     old_int = signal.getsignal(signal.SIGINT)
     old_term = signal.getsignal(signal.SIGTERM)
     try:
-        spec = importlib.util.spec_from_file_location("pmd_under_test", REPO / "planetary_monitor_daemon.py")
+        spec = importlib.util.spec_from_file_location("pmd_under_test", REPO / "aureon" / "daemons" / "planetary_monitor_daemon.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     finally:
@@ -28,7 +28,7 @@ def test_real_module_replaces_placeholder(tmp_path, monkeypatch):
     mod = _load(tmp_path, monkeypatch)
     assert (tmp_path / "planetary_monitor").is_dir()
     assert mod.DATA_DIR == str(tmp_path / "planetary_monitor")
-    text = (REPO / "planetary_monitor_daemon.py").read_text(encoding="utf-8")
+    text = (REPO / "aureon" / "daemons" / "planetary_monitor_daemon.py").read_text(encoding="utf-8")
     assert "checkout_daemons" not in text
     assert "services.swpc.noaa.gov" in text
     for word in ("place_order", "create_order", "close_position"):

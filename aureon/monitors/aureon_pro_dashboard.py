@@ -5279,7 +5279,7 @@ class AureonProDashboard:
             from pathlib import Path
             
             # Try multiple elephant memory files
-            for filename in ['elephant_ultimate.json', 'elephant_unified.json', 'elephant_live.json']:
+            for filename in ['elephant_ultimate.json', 'data/state_baselines/elephant_unified.json', 'elephant_live.json']:
                 path = Path(filename)
                 if path.exists():
                     with open(path) as f:

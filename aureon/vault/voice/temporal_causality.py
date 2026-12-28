@@ -7,7 +7,7 @@ The HNC Master Formula is
     Λ(t) = Σ wᵢ sin(2πfᵢt + φᵢ) + α tanh(g Λ_Δt(t)) + β Λ(t - τ)
 
 The third term — β Λ(t - τ) — is the memory, the "lighthouse protocol"
-described in docs/HNC_UNIFIED_WHITE_PAPER.md: *"the delayed feedback
+described in docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md: *"the delayed feedback
 loop, which generates a characteristic spectral comb structure near
 multiples of 1/τ. This signature [..] allows for the diagnostic
 identification of historical causal constraints acting upon the

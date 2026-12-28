@@ -331,7 +331,7 @@ class QueenWarriorPath:
     """
     
     def __init__(self):
-        self.state_file = Path("queen_warrior_path_state.json")
+        self.state_file = Path("data/state_baselines/queen_warrior_path_state.json")
         
         # Tactical subsystems (lazy loaded)
         self._strategic_warfare: Optional[Any] = None

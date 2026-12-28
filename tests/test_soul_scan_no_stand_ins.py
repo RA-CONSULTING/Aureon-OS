@@ -22,7 +22,7 @@ def _load_daemon(tmp_path, monkeypatch):
     monkeypatch.delenv("AUREON_ALLOW_SIM_FALLBACK", raising=False)
     monkeypatch.chdir(tmp_path)
     sys.modules.pop("aureon_fusion.paths", None)
-    spec = importlib.util.spec_from_file_location("spd_no_standin", REPO / "soul_protection_daemon.py")
+    spec = importlib.util.spec_from_file_location("spd_no_standin", REPO / "aureon" / "daemons" / "soul_protection_daemon.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sys.modules.pop("aureon_fusion.paths", None)

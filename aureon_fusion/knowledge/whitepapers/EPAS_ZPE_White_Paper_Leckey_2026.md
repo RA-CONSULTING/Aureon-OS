@@ -663,7 +663,7 @@ THEORETICAL
 [2] Wilson, C.M., et al. (2011). Observation of the dynamical Casimir effect in a superconducting circuit. Nature, 479, 376–379.
 [3] Schumann, W.O. (1952). Über die strahlungslosen Eigenschwingungen einer leitenden Kugel. Zeitschrift und Naturforschung, 7a, 149–154.
 [4] McCraty, R., et al. (2017). Synchronization of human autonomic nervous system rhythms with geomagnetic activity. Int. J. Environ. Res. Public Health, 14(7), 770.
-[5] Leckey, G. (2026). HNC Unified White Paper. Aureon Institute Technical Documentation. github.com/RA-CONSULTING/aureon-trading/blob/main/docs/HNC_UNIFIED_WHITE_PAPER.md
+[5] Leckey, G. (2026). HNC Unified White Paper. Aureon Institute Technical Documentation. github.com/RA-CONSULTING/aureon-trading/blob/main/docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md
 [6] Leckey, G. (2026). EPAS ZPE Research Paper. Commit 61c0862. github.com/RA-CONSULTING/aureon-trading
 
 ## APPENDIX A: SACRED CONSTANTS REFERENCE

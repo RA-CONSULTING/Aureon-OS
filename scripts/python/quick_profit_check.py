@@ -15,7 +15,7 @@ from binance_client import BinanceClient, get_binance_client
 
 # Try to import Thought Bus for Queen integration
 try:
-    from aureon_thought_bus import ThoughtBus, THOUGHT_BUS_AVAILABLE
+    from aureon.core.aureon_thought_bus import ThoughtBus, THOUGHT_BUS_AVAILABLE
 except:
     THOUGHT_BUS_AVAILABLE = False
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Quick health check for system flow and ThoughtBus/Mycelium wiring."""
-from aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
+from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
 import argparse
 import json
 from pathlib import Path

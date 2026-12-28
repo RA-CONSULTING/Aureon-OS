@@ -57,7 +57,7 @@ trade. It also does not establish that any capability class passed. The note is
 
 | Audience | What to inspect | Recommended path |
 |---|---|---|
-| Investor diligence | Capability categories, evidence discipline, current product surfaces, and risk boundaries. | Start with this guide, then read [`../../SYSTEM_OVERVIEW.md`](../../SYSTEM_OVERVIEW.md), [`../../CAPABILITIES.md`](../../CAPABILITIES.md), and [`../../AUDIT_SUMMARY.md`](../../AUDIT_SUMMARY.md). |
+| Investor diligence | Capability categories, evidence discipline, current product surfaces, and risk boundaries. | Start with this guide, then read [`../../SYSTEM_OVERVIEW.md`](../../SYSTEM_OVERVIEW.md), [`../../CAPABILITIES.md`](../../CAPABILITIES.md), and [`../audits/AUDIT_SUMMARY.md`](../audits/AUDIT_SUMMARY.md). |
 | Public GitHub reader | Setup, architecture, module map, research history, contribution route, and preserved archive. | Start with [`../INDEX.md`](../INDEX.md), [`../REPO_SITEMAP.md`](../REPO_SITEMAP.md), [`../END_USER_ACCESS_MAP.md`](../END_USER_ACCESS_MAP.md), [`../SAAS_INTEGRATION_READINESS.md`](../SAAS_INTEGRATION_READINESS.md), [`../../QUICK_START.md`](../../QUICK_START.md), and [`../../RUNNING.md`](../../RUNNING.md). |
 | Grant or funder reviewer | Gary/Aureon evidence inventory, grant ledgers, funder-safe research packets, and claim support. | Start with [`../../data/research/grants/applications/GARY_AUREON_METADATA_RESEARCH_INVENTORY_20260712_20260712_203741.md`](../../data/research/grants/applications/GARY_AUREON_METADATA_RESEARCH_INVENTORY_20260712_20260712_203741.md), then review [`../../data/research/grants/pipeline.json`](../../data/research/grants/pipeline.json) and [`../../data/research/grants/autopilot_status.json`](../../data/research/grants/autopilot_status.json). |
 
@@ -65,7 +65,7 @@ trade. It also does not establish that any capability class passed. The note is
 
 | Category | Description | Review evidence |
 |---|---|---|
-| Evidence automation | Captures local state, ledgers, screenshots, reports, and validation records for review. | [`../../AUDIT_SUMMARY.md`](../../AUDIT_SUMMARY.md), [`../../LIVE_PROOF.md`](../../LIVE_PROOF.md), [`../CLAIMS_AND_EVIDENCE.md`](../CLAIMS_AND_EVIDENCE.md) |
+| Evidence automation | Captures local state, ledgers, screenshots, reports, and validation records for review. | [`../audits/AUDIT_SUMMARY.md`](../audits/AUDIT_SUMMARY.md), [`../../LIVE_PROOF.md`](../../LIVE_PROOF.md), [`../CLAIMS_AND_EVIDENCE.md`](../CLAIMS_AND_EVIDENCE.md) |
 | Operator runtime | Coordinates local services, dashboards, guarded command paths, and runtime status. | [`../../RUNNING.md`](../../RUNNING.md), [`../../SYSTEM_OVERVIEW.md`](../../SYSTEM_OVERVIEW.md), [`../../frontend/`](../../frontend/) |
 | Research and metadata fabric | Organizes research packets, indexes, copied evidence, generated records, and route-level metadata. | [`../../docs/`](../../docs/), [`../../data/research/grants/`](../../data/research/grants/) |
 | Controlled domain workflows | Applies the operator model to trading research, warehouse support, accounting support, and filing-support preparation. | [`../../aureon/`](../../aureon/), [`../../Kings_Accounting_Suite/`](../../Kings_Accounting_Suite/), [`../../tests/`](../../tests/) |

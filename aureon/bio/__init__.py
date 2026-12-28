@@ -8,3 +8,9 @@ and enforced in code: these modules test for statistical structure in a derived
 signal representation only. They do not measure, diagnose, or assert anything
 about a human being.
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_BIO_DIR = str(_Path(__file__).resolve().parent)
+if _BIO_DIR not in _sys.path:
+    _sys.path.insert(0, _BIO_DIR)

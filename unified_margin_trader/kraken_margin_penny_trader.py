@@ -2666,7 +2666,7 @@ FIRM_SIGNATURES = {
 }
 
 # Catalog state file
-BOT_CATALOG_FILE = "bot_army_catalog.json"
+BOT_CATALOG_FILE = "config/bot_army_catalog.json"
 
 
 class BotCatalog:

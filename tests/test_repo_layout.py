@@ -54,12 +54,12 @@ ARCHIVED = {
 }
 
 KEEPERS = (
-    "SELF_REPAIR.md",
+    "docs/architecture/SELF_REPAIR.md",
     "PRODUCTION_READINESS.md",
-    "bot_army_catalog.json",
-    "aureon_obsidian_filter.py",
-    "current_balance_stock_quantity_enquiry.py",
-    "aureon_location_transfer_operator.py",
+    "config/bot_army_catalog.json",
+    "aureon/compat/aureon_obsidian_filter.py",
+    "scripts/warehouse_ops/current_balance_stock_quantity_enquiry.py",
+    "scripts/warehouse_ops/aureon_location_transfer_operator.py",
     "README.md",
     "LAUNCHER_INVENTORY.md",
     "CLAUDE.md",

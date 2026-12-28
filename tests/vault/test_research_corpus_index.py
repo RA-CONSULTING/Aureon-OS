@@ -90,7 +90,7 @@ def test_build_walks_docs_tree():
     # The canonical five should all be present.
     doc_ids = idx.list_doc_ids()
     for required in (
-        "docs/HNC_UNIFIED_WHITE_PAPER.md",
+        "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md",
         "docs/THE_SYNTHESIS.md",
         "docs/CLAIMS_AND_EVIDENCE.md",
         "docs/research/READING_PATHS.md",

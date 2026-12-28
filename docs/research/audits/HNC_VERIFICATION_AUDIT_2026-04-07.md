@@ -182,7 +182,7 @@ The audit confirmed by direct source inspection that the Schumann base frequency
 
 After deduplicating the 2008 figures (the wealth-destruction and bailout numbers describe the same crisis from two angles), the unique trillion-dollar mentions sum to approximately **$32.7 trillion**, which is within $0.8 trillion of the published $33.5 trillion claim. The remaining ≈ $0.8 trillion could plausibly be assigned to the seven other catalogued events (1913 Federal Reserve creation, 1929, 1944 Bretton Woods, 1971 Nixon Shock, 1987 Black Monday, 1997 Asian crisis, 2010 Flash Crash, 2021 GameStop, 2022 FTX) which carry qualitative impact descriptions but no explicit dollar figures in the source code.
 
-**Result.** The $33.5 trillion figure is a documentary value present in `docs/HNC_UNIFIED_WHITE_PAPER.md` and `docs/research/FINANCIAL_EXPOSURE.md`, not a value algorithmically computed by the historical manipulation hunter at runtime. The 12-event catalogue exists in code, the dollar mentions sum within $0.8T of the claim after dedup, and the 109-year span is correct. The claim is consistent with the catalogue, but it is documentary rather than computational.
+**Result.** The $33.5 trillion figure is a documentary value present in `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` and `docs/research/FINANCIAL_EXPOSURE.md`, not a value algorithmically computed by the historical manipulation hunter at runtime. The 12-event catalogue exists in code, the dollar mentions sum within $0.8T of the claim after dedup, and the 109-year span is correct. The claim is consistent with the catalogue, but it is documentary rather than computational.
 
 ---
 

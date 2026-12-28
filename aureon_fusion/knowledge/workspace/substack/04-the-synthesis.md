@@ -106,7 +106,7 @@ Pick the path that matches why you're here.
 
 ### 🎯 If you are a **Trader** — run the system
 1. [docs/QUICK_START.md](QUICK_START.md) — up and running in 10 minutes
-2. [docs/LIVE_TRADING_RUNBOOK.md](LIVE_TRADING_RUNBOOK.md) — daily operations
+2. [docs/runbooks/LIVE_TRADING_RUNBOOK.md](LIVE_TRADING_RUNBOOK.md) — daily operations
 3. [docs/dashboards/DASHBOARD_GUIDE.md](dashboards/DASHBOARD_GUIDE.md) — monitor positions live
 
 ### 🔬 If you are a **Researcher** — verify the pattern
@@ -117,7 +117,7 @@ Pick the path that matches why you're here.
 ### 🛠️ If you are a **Builder** — extend the system
 1. [docs/architecture/SYSTEM_ARCHITECTURE_MAP.md](architecture/SYSTEM_ARCHITECTURE_MAP.md) — the 5-phase architecture
 2. [docs/architecture/THEORY_TO_CODE.md](architecture/THEORY_TO_CODE.md) — HNC equations → Python modules
-3. [docs/MODULES_AT_A_GLANCE.md](MODULES_AT_A_GLANCE.md) — all 715 modules, 24 domains
+3. [docs/status/MODULES_AT_A_GLANCE.md](MODULES_AT_A_GLANCE.md) — all 715 modules, 24 domains
 
 ---
 

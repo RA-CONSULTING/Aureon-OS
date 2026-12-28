@@ -24,7 +24,7 @@ export function OperationsDocsView() {
   const [docs, setDocs] = useState<RepoDocMeta[]>([]);
   const [docQuery, setDocQuery] = useState('');
   const [docCategory, setDocCategory] = useState<string>('ALL');
-  const [selectedDoc, setSelectedDoc] = useState('docs/HNC_UNIFIED_WHITE_PAPER.md');
+  const [selectedDoc, setSelectedDoc] = useState('docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md');
   const [docContent, setDocContent] = useState('');
   const [loadingDoc, setLoadingDoc] = useState(false);
 
@@ -44,7 +44,7 @@ export function OperationsDocsView() {
       .then((d) => {
         const list: RepoDocMeta[] = d.docs ?? [];
         setDocs(list);
-        if (list.length > 0 && !list.some((x) => x.path === 'docs/HNC_UNIFIED_WHITE_PAPER.md')) {
+        if (list.length > 0 && !list.some((x) => x.path === 'docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md')) {
           setSelectedDoc(list[0].path);
         }
       })

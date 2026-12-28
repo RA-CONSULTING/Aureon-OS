@@ -203,7 +203,7 @@ checkout. Explicit absolute output paths remain explicit overrides. This
 keeps generated knowledge notes out of the source worktree and prevents
 different Aureon subsystems from silently writing to different vaults.
 
-`scripts/ask_aureon.py` mirrors conversation turns into the canonical vault
+`scripts/demos/ask_aureon.py` mirrors conversation turns into the canonical vault
 by default. Pass `--no-obsidian` for a deliberately isolated session, or use
 `--obsidian <path>` for an explicit alternate vault.
 

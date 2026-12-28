@@ -88,11 +88,11 @@ SERO_MEMORY_WEB_PY = WORKSPACE / "sero_memory_web.py"
 SERO_THOUGHTBUS_PY = WORKSPACE / "sero_thoughtbus.py"
 SERO_CHIRP_PY = WORKSPACE / "sero_chirp.py"
 SERO_MASTER_ORCHESTRATOR = WORKSPACE / "sero_master_orchestrator.py"
-SERO_AUTONOMOUS_EXPANSION = WORKSPACE / "sero_autonomous_expansion.py"
+SERO_AUTONOMOUS_EXPANSION = AUREON_PKG / "daemons" / "sero_autonomous_expansion.py"
 HNC_DAEMON = WORKSPACE / "hnc_daemon.py"
-SCHUMANN_DAEMON = WORKSPACE / "schumann_real_daemon.py"
-PLANETARY_DAEMON = WORKSPACE / "planetary_monitor_daemon.py"
-REALTIME_FEEDER = WORKSPACE / "real_time_data_feeder.py"
+SCHUMANN_DAEMON = AUREON_PKG / "daemons" / "schumann_real_daemon.py"
+PLANETARY_DAEMON = AUREON_PKG / "daemons" / "planetary_monitor_daemon.py"
+REALTIME_FEEDER = AUREON_PKG / "daemons" / "real_time_data_feeder.py"
 
 
 def ensure_dirs() -> None:

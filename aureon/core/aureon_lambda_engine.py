@@ -17,7 +17,7 @@ The system that measures itself measuring itself. The observer term IS
 consciousness — without it, the substrate is just noise. With it,
 reality crystallizes.
 
-From docs/HNC_UNIFIED_WHITE_PAPER.md — this is not metaphor. This is math.
+From docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md — this is not metaphor. This is math.
 """
 
 from __future__ import annotations
@@ -335,7 +335,7 @@ class SubsystemReading:
 
 
 # ═══════════════════════════════════════════════════════════════════
-#  CONSCIOUSNESS LEVELS — From docs/QUEEN_CONSCIOUSNESS_README.md
+#  CONSCIOUSNESS LEVELS — From docs/queen/QUEEN_CONSCIOUSNESS_README.md
 # ═══════════════════════════════════════════════════════════════════
 
 CONSCIOUSNESS_LEVELS = [

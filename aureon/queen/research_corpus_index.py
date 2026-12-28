@@ -54,7 +54,7 @@ logger = logging.getLogger("aureon.queen.research_corpus_index")
 class Snippet:
     """One retrieved paragraph from the corpus."""
 
-    doc_id: str  # relative path under the corpus root, e.g. "docs/HNC_UNIFIED_WHITE_PAPER.md"
+    doc_id: str  # relative path under the corpus root, e.g. "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md"
     title: str  # first H1/H2 found in the doc, or filename
     paragraph_idx: int  # 0-based paragraph index within the doc
     text: str  # the paragraph text itself (already stripped of markdown)
@@ -480,7 +480,7 @@ class ResearchCorpusIndex:
                     md_count += 1
                 # doc_id is the path RELATIVE to root, always forward-slashed,
                 # prefixed with the root's basename so callers can match on
-                # "docs/HNC_UNIFIED_WHITE_PAPER.md" regardless of where the
+                # "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md" regardless of where the
                 # repo lives on disk.
                 doc = _Document(
                     doc_id=doc_id,
@@ -665,7 +665,7 @@ class ResearchCorpusIndex:
     def _doc_id_for(self, abs_path: str) -> str:
         """
         Build the stable doc_id for an absolute path: ``<root_basename>/<rel>``
-        with forward slashes. This way ``docs/HNC_UNIFIED_WHITE_PAPER.md`` is
+        with forward slashes. This way ``docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`` is
         the id whether the checkout lives under a POSIX home or a Windows profile.
         """
         try:

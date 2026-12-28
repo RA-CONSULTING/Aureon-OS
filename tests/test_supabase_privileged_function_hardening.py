@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / 'supabase' / 'migrations'
 PRODUCTION_RECEIPT = (
-    ROOT / 'docs' / 'SUPABASE_PRODUCTION_FUNCTION_HARDENING_20260811.json'
+    ROOT / 'docs' / 'security' / 'SUPABASE_PRODUCTION_FUNCTION_HARDENING_20260811.json'
 )
 
 SERVICE_ONLY = {

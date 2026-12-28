@@ -9,7 +9,7 @@ orders.
 import importlib.util
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "planetary_monitor_daemon.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "planetary_monitor_daemon.py"
 
 
 def _load_real():

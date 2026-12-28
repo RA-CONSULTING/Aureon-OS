@@ -156,7 +156,7 @@ class LiveMonitor:
         print("╠═══════════════════════════════════════════════════════════════════════════╣")
         
         # Check elephant memory
-        elephant = self.load_json('elephant_unified.json')
+        elephant = self.load_json('data/state_baselines/elephant_unified.json')
         pattern_count = len(elephant)
         
         # Check telemetry fix

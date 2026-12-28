@@ -29,7 +29,7 @@ if str(REPO_ROOT) not in sys.path:
 
 import calibration  # noqa: E402
 import connector  # noqa: E402
-import phenolic_fingerprint as engine  # noqa: E402
+import aureon.bio.phenolic_fingerprint as engine  # noqa: E402
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 DATA = REPO_ROOT / "data" / "spectra"

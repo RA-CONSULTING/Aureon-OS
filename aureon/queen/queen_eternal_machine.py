@@ -1086,7 +1086,7 @@ class QueenEternalMachine:
         self.mountain_climber: Optional[MountainClimber] = None
         if MOUNTAIN_CLIMBER_AVAILABLE:
             try:
-                self.mountain_climber = MountainClimber(state_file="mountain_climbing_state.json")
+                self.mountain_climber = MountainClimber(state_file="data/state_baselines/mountain_climbing_state.json")
                 logger.info("⛰️ MOUNTAIN CLIMBER WIRED - Learning optimal climbing strategies!")
             except Exception as e:
                 logger.warning(f"⚠️ Mountain Climber unavailable: {e}")

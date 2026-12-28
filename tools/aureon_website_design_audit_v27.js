@@ -72,7 +72,7 @@ const journalPage = fs.readFileSync(path.join(siteRoot, "research", "journal", "
 const styleguide = fs.readFileSync(path.join(siteRoot, "styleguide.html"), "utf8");
 const htaccess = fs.readFileSync(path.join(siteRoot, ".htaccess"), "utf8");
 const sitemap = fs.readFileSync(path.join(siteRoot, "sitemap.xml"), "utf8");
-const researchStrategy = fs.readFileSync(path.join(repoRoot, "RESEARCH.md"), "utf8");
+const researchStrategy = fs.readFileSync(path.join(repoRoot, "docs/research/RESEARCH.md"), "utf8");
 
 check("html_corpus", pages.length === 56, `${pages.length} HTML files`);
 check("indexable_route_count", indexable.length === 17, `${indexable.length} indexable routes`);

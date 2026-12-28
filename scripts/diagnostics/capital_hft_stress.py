@@ -469,7 +469,7 @@ def main():
             for p in [flight_stats, stress_stats]
         }
     }
-    json_path = HERE / "capital_hft_benchmark.json"
+    json_path = HERE / "reports/benchmarks/capital_hft_benchmark.json"
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     log(f"JSON summary: {json_path}")

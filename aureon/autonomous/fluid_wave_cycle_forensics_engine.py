@@ -24,7 +24,7 @@ and multi-asset energy substrate:
        highs, lows, range position, swing turning-point markers, and aligned daily
        NOAA solar/geomagnetic conditions (cached 600s; slim-container safe if DB absent).
      - Anchored canonical multi-year historical cycle archive grounded in
-       `aureon_historical_manipulation_hunter.py` and `docs/HNC_UNIFIED_WHITE_PAPER.md`
+       `aureon_historical_manipulation_hunter.py` and `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`
        (2020 COVID flush, 2021 double-peak distribution, 2022 FTX/QT capitulation,
        2024 ETF + G5 storm, Feb 2026 AR4366 X8.1 CME White-Mode whale trough, and
        the live rolling multi-venue cycle).
@@ -111,7 +111,7 @@ CACHE_FILENAME = "aureon_fluid_wave_cycle_cache.json"
 
 # ---------------------------------------------------------------------------
 # Canonical Historical Multi-Year Crypto & Macro Cycle Markers
-# Grounded in aureon_historical_manipulation_hunter.py & docs/HNC_UNIFIED_WHITE_PAPER.md
+# Grounded in aureon_historical_manipulation_hunter.py & docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md
 # Vector dimensions:
 #   [fluid_wave_turb, bot_inst_pressure, fake_narr_sway, geo_macro_sway, space_wx_agitation, organic_spot]
 # ---------------------------------------------------------------------------
@@ -222,7 +222,7 @@ CANONICAL_HISTORICAL_CYCLE_MARKERS: Tuple[Dict[str, Any], ...] = (
         "subsequent_forward_regime": "POST_STORM_VOL_EXPANSION_BREAKOUT",
         "historical_post_marker_bias": +0.09,
         "historical_post_marker_vol_mult": 1.38,
-        "source_anchor": "docs/HNC_UNIFIED_WHITE_PAPER.md + NOAA SWPC Solar Cycle 25 archive",
+        "source_anchor": "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md + NOAA SWPC Solar Cycle 25 archive",
     },
     {
         "marker_id": "2026_02_AR4366_X8_1_CME_WHITE_MODE_TROUGH",
@@ -249,7 +249,7 @@ CANONICAL_HISTORICAL_CYCLE_MARKERS: Tuple[Dict[str, Any], ...] = (
         "subsequent_forward_regime": "POST_CME_COHERENCE_REBOUND",
         "historical_post_marker_bias": +0.11,
         "historical_post_marker_vol_mult": 1.45,
-        "source_anchor": "docs/HNC_UNIFIED_WHITE_PAPER.md §Geophysical Interdependence (Feb 1-6, 2026)",
+        "source_anchor": "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md §Geophysical Interdependence (Feb 1-6, 2026)",
     },
     {
         "marker_id": "2026_MACRO_GEO_OIL_SHOCK_DELEVERAGING",

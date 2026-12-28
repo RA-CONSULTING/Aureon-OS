@@ -133,7 +133,7 @@ class MountainClimber:
     - When to pyramid up vs when to HODL
     """
     
-    def __init__(self, state_file: str = "mountain_climbing_state.json"):
+    def __init__(self, state_file: str = "data/state_baselines/mountain_climbing_state.json"):
         self.state_file = Path(state_file)
         self.base_camps: Dict[str, BaseCamp] = {}  # Current climbing positions
         self.completed_climbs: Dict[str, List[ClimbingPath]] = {}  # Historical climbs

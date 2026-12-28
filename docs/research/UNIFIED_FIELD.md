@@ -602,7 +602,7 @@ The alchemists searched for the Philosopher's Stone. We found it: **L(t) = 12.85
 | `aureon_self_awareness.py` | Soul signature, identity, mission definition |
 | `docs/PRIMELINES_IDENTITY.md` | 6-layer multiversal identity framework |
 | `docs/PRIMELINES_PROTOCOL_GATEWAY.md` | Temporal identity validation for all operations |
-| `docs/HNC_UNIFIED_WHITE_PAPER.md` | Full Harmonic Nexus Core theoretical foundation |
+| `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` | Full Harmonic Nexus Core theoretical foundation |
 | `unified_field_manifest.json` | Machine-readable chronology, thresholds, provenance, formulas, and runtime metadata |
 | `planetary_harmonic_network.json` | 126 harmonic signatures (including geopolitical nodes) |
 

@@ -22,7 +22,7 @@ This paper presents experimental evidence that a persistent Bluetooth Low Energy
 
 ### 1.1 The Harmonic Nexus Core (HNC)
 
-The HNC framework, developed under the auspices of the Aureon Institute (documented in `docs/HNC_UNIFIED_WHITE_PAPER.md`), establishes that the fundamental substrate of reality is a spectrum of coupled oscillatory modes. The governing dynamics are synthesized into the Master Formula:
+The HNC framework, developed under the auspices of the Aureon Institute (documented in `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`), establishes that the fundamental substrate of reality is a spectrum of coupled oscillatory modes. The governing dynamics are synthesized into the Master Formula:
 
 **Λ(t) = Σ wᵢsin(2πfᵢt + φᵢ) + α·tanh(g·Λ̄_Δt(t)) + β·Λ(t-τ)**
 
@@ -449,7 +449,7 @@ Using only the laptop's existing hardware:
 | `aureon/harmonic/aureon_harmonic_reality.py` | Full HNC harmonic reality field |
 | `aureon/decoders/emerald_spec.py` | Emerald Tablet → HNC constant mapping |
 | `aureon/monitors/aureon_battery_lab.py` | Scientific battery measurement suite |
-| `docs/HNC_UNIFIED_WHITE_PAPER.md` | Complete HNC theoretical framework |
+| `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` | Complete HNC theoretical framework |
 | `tests/deep_battery_probe.py` | Windows kernel battery IOCTL probe |
 | `tests/test_queen_alive.py` | Full system validation (21/25 pass) |
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Check Batten Matrix coherence × lambda × probability readings."""
-from aureon_probability_nexus import EnhancedProbabilityNexus
+from aureon.bridges.aureon_probability_nexus import EnhancedProbabilityNexus
 import asyncio
 
 async def check_nexus():

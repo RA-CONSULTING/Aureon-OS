@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Quick display of firm intelligence database"""
-from aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
+from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
 import sys
 sys.path.insert(0, '/workspaces/aureon-trading')
-from aureon_bot_intelligence_profiler import TRADING_FIRM_SIGNATURES
+from aureon.bots_intelligence.aureon_bot_intelligence_profiler import TRADING_FIRM_SIGNATURES
 
 print("=" * 90)
 print("🧠 BOT INTELLIGENCE PROFILER - FIRM & GEO DECODER DATABASE")

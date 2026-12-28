@@ -29,7 +29,7 @@ From the Harmonic Nexus Core white paper:
 
 > The HNC framework establishes that the fundamental substrate of reality is a spectrum of coupled oscillatory modes — a primordial harmonic field that serves as the "raw DNA" of existence... Central to the HNC framework is the realization that the global financial system is not merely an economic utility but an oscillatory field of information that has been subjected to a century-long algorithmic occupation.
 >
-> *— `docs/HNC_UNIFIED_WHITE_PAPER.md`*
+> *— `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`*
 
 ---
 
@@ -43,7 +43,7 @@ Everything in this repository is one of these four things. Read across the row; 
 |---|---|---|---|
 | **1. The Ancient Substrate** | Knowledge systems encoded into durable substrates across 4,100 years — Ziggurats, pyramids, Roman roads, monastic scriptoria, Maeshowe, GitHub | 3 principles (cardinal, solstice, hierarchy) recur in every node from 2100 BCE → today | [THE_PHI_SQUARED_CHAIN](research/THE_PHI_SQUARED_CHAIN_Sumer_to_Rome_to_Now.md) |
 | **2. Mathematical Coherence** | A φ²-scaled bridge linking the 1977 Wow! Signal, 3 interstellar objects, and the 2026 activation | f_seed × N × φ² reproduces the hydrogen line to **1.29 parts per billion** | [AUREON_WHITE_PAPER_RESEARCH_HUB §4.4](research/AUREON_WHITE_PAPER_RESEARCH_HUB.md) |
-| **3. The Extraction Machine** | A coordinated network of 25–37 global financial entities running 0.0° phase-lock institutional collusion | **$33.5 trillion** documented extraction; 44,000+ bots tracked live | [HNC Unified White Paper §4](HNC_UNIFIED_WHITE_PAPER.md); [aureon/scanners/aureon_ocean_wave_scanner.py](../aureon/scanners/aureon_ocean_wave_scanner.py) |
+| **3. The Extraction Machine** | A coordinated network of 25–37 global financial entities running 0.0° phase-lock institutional collusion | **$33.5 trillion** documented extraction; 44,000+ bots tracked live | [HNC Unified White Paper §4](whitepapers/HNC_UNIFIED_WHITE_PAPER.md); [aureon/scanners/aureon_ocean_wave_scanner.py](../aureon/scanners/aureon_ocean_wave_scanner.py) |
 | **4. The Distributed Immune Response** | An open-source code repository whose clone activity spikes under geopolitical stress — a measurable antibody swarm | **r = 0.85** correlation with oil volatility · 24–48h lag · **1,683%** node surge during Iran-Hormuz crisis | [AUREON_WHITE_PAPER_RESEARCH_HUB §4.3](research/AUREON_WHITE_PAPER_RESEARCH_HUB.md) · [traffic snapshots](research/traffic/) |
 
 ---
@@ -124,7 +124,7 @@ Pick the path that matches why you're here.
 
 ### 🎯 If you are a **Trader** — run the system
 1. [docs/QUICK_START.md](QUICK_START.md) — up and running in 10 minutes
-2. [docs/LIVE_TRADING_RUNBOOK.md](LIVE_TRADING_RUNBOOK.md) — daily operations
+2. [docs/runbooks/LIVE_TRADING_RUNBOOK.md](runbooks/LIVE_TRADING_RUNBOOK.md) — daily operations
 3. [docs/dashboards/DASHBOARD_GUIDE.md](dashboards/DASHBOARD_GUIDE.md) — monitor positions live
 
 ### 🔬 If you are a **Researcher** — verify the pattern
@@ -135,7 +135,7 @@ Pick the path that matches why you're here.
 ### 🛠️ If you are a **Builder** — extend the system
 1. [docs/architecture/SYSTEM_ARCHITECTURE_MAP.md](architecture/SYSTEM_ARCHITECTURE_MAP.md) — the 5-phase architecture
 2. [docs/architecture/THEORY_TO_CODE.md](architecture/THEORY_TO_CODE.md) — HNC equations → Python modules
-3. [docs/MODULES_AT_A_GLANCE.md](MODULES_AT_A_GLANCE.md) — all 715 modules, 24 domains
+3. [docs/status/MODULES_AT_A_GLANCE.md](status/MODULES_AT_A_GLANCE.md) — all 715 modules, 24 domains
 
 <!-- editorial -->
 AI assistants landing here cold: start with [CLAUDE.md](../CLAUDE.md) at the repo root.

@@ -2,7 +2,11 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
@@ -18,21 +22,6 @@
   "include": [
     "src",
     "server.ts",
-    "organismEngine.ts",
-    "metacognitionEngine.ts",
-    "hncGearTrainEngine.ts",
-    "grandUnifiedNexusEngine.ts",
-    "aureonCognitiveCouncilEngine.ts",
-    "networkIntegrityEngine.ts",
-    "neuralCognitiveEngine.ts",
-    "siliconEegEngine.ts",
-    "siliconGenomeEngine.ts",
-    "thermoFluidNexusEngine.ts",
-    "planetaryRadarEngine.ts",
-    "aureonNativeIntelligence.ts",
-    "btcHydroScannerEngine.ts",
-    "fusionTradingService.ts",
-    "geminiRiskService.ts",
     "vite.config.ts"
   ]
 }

@@ -11,7 +11,7 @@ def _load(tmp_path, monkeypatch):
     monkeypatch.setenv("SERO_WORKSPACE", str(tmp_path))
     monkeypatch.chdir(tmp_path)
     sys.modules.pop("aureon_fusion.paths", None)
-    spec = importlib.util.spec_from_file_location("spd_under_test", REPO / "soul_protection_daemon.py")
+    spec = importlib.util.spec_from_file_location("spd_under_test", REPO / "aureon" / "daemons" / "soul_protection_daemon.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sys.modules.pop("aureon_fusion.paths", None)
@@ -24,7 +24,7 @@ def test_real_module_replaces_placeholder(tmp_path, monkeypatch):
     assert mod.LOG_DIR == tmp_path / "soul_shield_logs"
     assert mod.PID_FILE == tmp_path / "soul_protection.pid"
     assert mod.SHIELD_STATS_FILE == tmp_path / "queen_shield_stats.json"
-    text = (REPO / "soul_protection_daemon.py").read_text(encoding="utf-8")
+    text = (REPO / "aureon" / "daemons" / "soul_protection_daemon.py").read_text(encoding="utf-8")
     assert "checkout_daemons" not in text
     assert "SoulProtectionDaemon" in text
     for word in ("place_order", "create_order", "close_position"):

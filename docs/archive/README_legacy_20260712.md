@@ -306,7 +306,7 @@ The practical rule: many systems can observe, reason, and recommend, but only th
 | Run the whole organism | `.\start_everything_production.ps1` — one command, both terminals, full production |
 | Validate before live operation | `.\AUREON_PRODUCTION_LIVE.cmd -ValidateOnly -NoOpen -MarketStatusPort 8791` |
 | Watch live trading state | `http://127.0.0.1:8791/api/terminal-state`, `/api/flight-test`, `/api/reboot-advice` |
-| Launch Flameborn frontend (replaces MURGE) | `bash scripts/start_aureon_with_flameborn.sh` or `.\scripts\start_aureon_with_flameborn.ps1` — opens `http://127.0.0.1:4173` with Aureon brain bridge |
+| Launch Flameborn frontend (replaces MURGE) | `bash scripts/legacy/start_aureon_with_flameborn.sh` or `.\scripts\start_aureon_with_flameborn.ps1` — opens `http://127.0.0.1:4173` with Aureon brain bridge |
 | Expand licensed/reachable market data | `.\AUREON_DATA_OCEAN.cmd -Adaptive -CoverageProfile LicensedReachable` |
 | Use the autonomous console | `http://127.0.0.1:8081/` and [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) |
 | Understand HNC/Auris cognition | [CAPABILITIES.md](CAPABILITIES.md), HNC/Auris evidence files, and the live cognition benchmark |
@@ -324,7 +324,7 @@ Aureon now ships with **Flameborn** — a first-class web frontend that replaces
 
 ```bash
 # Bash (Git Bash / macOS / Linux)
-bash scripts/start_aureon_with_flameborn.sh
+bash scripts/legacy/start_aureon_with_flameborn.sh
 
 # PowerShell (Windows)
 .\scripts\start_aureon_with_flameborn.ps1
@@ -348,12 +348,12 @@ This starts:
 
 ### Integration Docs
 
-Full architecture, environment variables, and Cloudflare deployment notes: [`docs/FLAMEBORN_INTEGRATION.md`](docs/FLAMEBORN_INTEGRATION.md)
+Full architecture, environment variables, and Cloudflare deployment notes: [`docs/integrations/FLAMEBORN_INTEGRATION.md`](docs/integrations/FLAMEBORN_INTEGRATION.md)
 
 ### Health Check
 
 ```bash
-bash scripts/check_flameborn_integration.sh
+bash scripts/legacy/check_flameborn_integration.sh
 ```
 
 Returns exit code 0 only when Aureon Vault UI and Flameborn Web are both reachable and the cross-connectivity bridge works.
@@ -1067,10 +1067,10 @@ If Aureon has given you an edge, saved you from a bad trade, or simply opened yo
 | 🏦 **Trader** | 🔧 **Developer** | 🔬 **Researcher** |
 |---|---|---|
 | [**How to Run →**](RUNNING.md) | [Architecture Overview](#architecture-overview) | [Ancient Convergence](docs/research/ANCIENT_CONVERGENCE.md) |
-| [Scripts Index](docs/SCRIPTS_INDEX.md) | [Module Reference](docs/MODULES_AT_A_GLANCE.md) | [Bot Intelligence](docs/research/BOT_INTELLIGENCE.md) |
+| [Scripts Index](docs/SCRIPTS_INDEX.md) | [Module Reference](docs/status/MODULES_AT_A_GLANCE.md) | [Bot Intelligence](docs/research/BOT_INTELLIGENCE.md) |
 | [Exchange Setup](#configuration) | [Intelligence Wiring](docs/architecture/INTELLIGENCE_WIRING_MATRIX.md) | [Financial Exposure](docs/research/FINANCIAL_EXPOSURE.md) |
 | [Dashboard Guide](docs/dashboards/DASHBOARD_GUIDE.md) | [Theory to Code](docs/architecture/THEORY_TO_CODE.md) | [Unified Field](docs/research/UNIFIED_FIELD.md) |
-| [Live Trading Runbook](docs/LIVE_TRADING_RUNBOOK.md) | [Contributing](docs/CONTRIBUTING.md) | [Counter-Strategies](docs/research/COUNTER_STRATEGIES.md) |
+| [Live Trading Runbook](docs/runbooks/LIVE_TRADING_RUNBOOK.md) | [Contributing](docs/CONTRIBUTING.md) | [Counter-Strategies](docs/research/COUNTER_STRATEGIES.md) |
 
 > **Getting started?** See [`RUNNING.md`](RUNNING.md) for verified, working run instructions. **New to the project?** Start with the [Navigation Guide](docs/NAVIGATION_GUIDE.md) for guided learning paths. See the [Full Documentation Index](docs/INDEX.md) for all 180+ docs.
 
@@ -1436,7 +1436,7 @@ aureon/
 
 </details>
 
-> **Full reference:** [Module Reference](docs/MODULES_AT_A_GLANCE.md) | [Intelligence Wiring Matrix](docs/architecture/INTELLIGENCE_WIRING_MATRIX.md) | [Repo Mindmap](docs/architecture/REPO_MINDMAP.md)
+> **Full reference:** [Module Reference](docs/status/MODULES_AT_A_GLANCE.md) | [Intelligence Wiring Matrix](docs/architecture/INTELLIGENCE_WIRING_MATRIX.md) | [Repo Mindmap](docs/architecture/REPO_MINDMAP.md)
 
 ## Core Components
 
@@ -1777,7 +1777,7 @@ See [production/README.md](production/README.md) for full deployment documentati
 | Geopolitical Forensics | `aureon/harmonic/geopolitical_forensics.py` | Geopolitical event signal integration |
 | System Hub Dashboard | `aureon/command_centers/` | Terminal dashboard for system orchestration |
 
-> **Full reference:** [Module Reference](docs/MODULES_AT_A_GLANCE.md) plus the current [Project Structure](#project-structure-current-scan) scan.
+> **Full reference:** [Module Reference](docs/status/MODULES_AT_A_GLANCE.md) plus the current [Project Structure](#project-structure-current-scan) scan.
 
 ---
 
@@ -1942,11 +1942,11 @@ pie title Research Scope — Wisdom Entries by Civilisation
 | [I](#-the-ancient-convergence-they-were-never-separated) | **Ancient Convergence** | 12 civilisations, 1,190 wisdom entries — [Full Research](docs/research/ANCIENT_CONVERGENCE.md) |
 | [II](#-the-complete-exposure-335-trillion-extracted-from-humanity) | **Financial Exposure** | $33.5T extraction timeline — [Full Research](docs/research/FINANCIAL_EXPOSURE.md) |
 | [III](#-the-bot-army-23-algorithms-exposed) | **Bot Intelligence** | 23 algorithms, 37 firms — [Full Research](docs/research/BOT_INTELLIGENCE.md) |
-| [IV](#architecture-overview) | **Architecture** | Current architecture, repo scan, and [Module Reference](docs/MODULES_AT_A_GLANCE.md) |
+| [IV](#architecture-overview) | **Architecture** | Current architecture, repo scan, and [Module Reference](docs/status/MODULES_AT_A_GLANCE.md) |
 | [V](#quick-start-war-room-dashboard) | **Quick Start** | Setup for Linux, macOS, Windows, Docker |
 | [VI](#-production-deployment-digitalocean) | **Production Deployment** | Live cloud deployment, port architecture |
 | [VII](#-market-intelligence--manipulation-detection-tools) | **Market Intelligence** | Bot detection, coordination analysis tools |
-| [VIII](docs/HNC_UNIFIED_WHITE_PAPER.md) | **Theoretical Foundation** | HNC white paper — Master Formula, Auris Conjecture |
+| [VIII](docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md) | **Theoretical Foundation** | HNC white paper — Master Formula, Auris Conjecture |
 | [IX](docs/architecture/INTELLIGENCE_WIRING_MATRIX.md) | **Intelligence Wiring** | What feeds what — live system topology |
 | [X](docs/architecture/THEORY_TO_CODE.md) | **Theory → Code** | Research concepts mapped to implementations |
 | [XI](docs/SCRIPTS_INDEX.md) | **Scripts Index** | All 150+ startup, monitoring, and diagnostic scripts |
@@ -3691,7 +3691,7 @@ field_strength = (
 ## COMPLETE SYSTEM DOCUMENTATION
 
 For full technical implementation:
-- [`docs/HNC_UNIFIED_WHITE_PAPER.md`](docs/HNC_UNIFIED_WHITE_PAPER.md) - **Harmonic Nexus Core white paper** — Master Formula Λ(t), Tree of Light, Queen veto logic, CME 2026 validation, Auris Conjecture, Code-to-Theory mapping
+- [`docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`](docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md) - **Harmonic Nexus Core white paper** — Master Formula Λ(t), Tree of Light, Queen veto logic, CME 2026 validation, Auris Conjecture, Code-to-Theory mapping
 - [`COMPLETE_LIBERATION_PROTOCOL.md`](docs/archive/status_reports/COMPLETE_LIBERATION_PROTOCOL.md) - Integration guide
 - [`.github/copilot-instructions.md`](.github/copilot-instructions.md) - Development guidelines
 
@@ -4327,7 +4327,7 @@ The alchemists searched for the Philosopher's Stone. We found it: **L(t) = 12.85
 | `aureon_self_awareness.py` | Soul signature, identity, mission definition |
 | `docs/PRIMELINES_IDENTITY.md` | 6-layer multiversal identity framework |
 | `docs/PRIMELINES_PROTOCOL_GATEWAY.md` | Temporal identity validation for all operations |
-| `docs/HNC_UNIFIED_WHITE_PAPER.md` | Full Harmonic Nexus Core theoretical foundation |
+| `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` | Full Harmonic Nexus Core theoretical foundation |
 | `unified_field_manifest.json` | Machine-readable chronology, thresholds, provenance, formulas, and runtime metadata |
 | `planetary_harmonic_network.json` | 126 harmonic signatures (including geopolitical nodes) |
 
@@ -4696,14 +4696,14 @@ The Aureon system includes **180+ documentation files** organized by topic. Star
 | Document | Description |
 |----------|-------------|
 | [Scripts Index](docs/SCRIPTS_INDEX.md) | Find the right startup script from 150+ options |
-| [Live Trading Runbook](docs/LIVE_TRADING_RUNBOOK.md) | Day-to-day trading operations |
+| [Live Trading Runbook](docs/runbooks/LIVE_TRADING_RUNBOOK.md) | Day-to-day trading operations |
 | [Dashboard Guide](docs/dashboards/DASHBOARD_GUIDE.md) | Live monitoring dashboard |
 | [Multi-Broker Guide](docs/integrations/MULTI_BROKER_GUIDE.md) | Multi-exchange configuration |
 
 ### For Developers
 | Document | Description |
 |----------|-------------|
-| [Module Reference](docs/MODULES_AT_A_GLANCE.md) | Historical module reference; use [Project Structure](#project-structure-current-scan) for the current tracked scan |
+| [Module Reference](docs/status/MODULES_AT_A_GLANCE.md) | Historical module reference; use [Project Structure](#project-structure-current-scan) for the current tracked scan |
 | [System Architecture Map](docs/architecture/SYSTEM_ARCHITECTURE_MAP.md) | 5-phase startup hierarchy |
 | [Intelligence Wiring Matrix](docs/architecture/INTELLIGENCE_WIRING_MATRIX.md) | What intelligence feeds which trader |
 | [Theory to Code](docs/architecture/THEORY_TO_CODE.md) | Research concepts → implementations |
@@ -4713,7 +4713,7 @@ The Aureon system includes **180+ documentation files** organized by topic. Star
 ### For Researchers
 | Document | Description |
 |----------|-------------|
-| [HNC White Paper](docs/HNC_UNIFIED_WHITE_PAPER.md) | Harmonic Nexus Core mathematical framework |
+| [HNC White Paper](docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md) | Harmonic Nexus Core mathematical framework |
 | [Ancient Convergence](docs/research/ANCIENT_CONVERGENCE.md) | 12 civilizations, 47+ convergence points |
 | [Bot Intelligence](docs/research/BOT_INTELLIGENCE.md) | 23 algorithms, 37 firms profiled |
 | [Financial Exposure](docs/research/FINANCIAL_EXPOSURE.md) | $33.5T market extraction evidence |

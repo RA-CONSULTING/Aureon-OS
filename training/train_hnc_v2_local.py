@@ -71,7 +71,7 @@ def load_training_text() -> str:
                     parts.append(f"user: {user_msg}\nassistant: {resp}\n")
             except Exception:
                 continue
-    for doc_rel in ("docs/CHIRP_BUS_INTEGRATION_STATUS.md",):
+    for doc_rel in ("docs/status/CHIRP_BUS_INTEGRATION_STATUS.md",):
         dp = REPO_ROOT / doc_rel
         if dp.is_file():
             parts.append(dp.read_text(encoding="utf-8", errors="replace")[:4000])

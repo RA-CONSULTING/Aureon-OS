@@ -125,7 +125,7 @@ The repo should be read in five zones:
 | [`../SYSTEM_OVERVIEW.md`](../SYSTEM_OVERVIEW.md) | Whole-system operating model. |
 | [`../DATA_FLOW.md`](../DATA_FLOW.md) | Data flow and architecture notes. |
 | [`../LIVE_PROOF.md`](../LIVE_PROOF.md) | Proof and runtime evidence guide. |
-| [`../AUDIT_SUMMARY.md`](../AUDIT_SUMMARY.md) | Consolidated audit summary. |
+| [`audits/docs/audits/AUDIT_SUMMARY.md`](audits/docs/audits/AUDIT_SUMMARY.md) | Consolidated audit summary. |
 | [`scripts/launchers/AUREON_PRODUCTION_LIVE.cmd`](../scripts/launchers/AUREON_PRODUCTION_LIVE.cmd) | Windows production supervisor entrypoint. |
 | [`scripts/launchers/AUREON_DATA_OCEAN.cmd`](../scripts/launchers/AUREON_DATA_OCEAN.cmd) | Data/research supervisor entrypoint. |
 | [`scripts/launchers/AUREON_WAKE_UP_FULL_AUTONOMOUS.ps1`](../scripts/launchers/AUREON_WAKE_UP_FULL_AUTONOMOUS.ps1) | Full local runtime launcher. |
@@ -136,15 +136,15 @@ The repo should be read in five zones:
 |---|---|---|---|
 | Evidence automation | `docs/`, `data/`, `frontend/public/`, generated `state/` outputs | [`../LIVE_PROOF.md`](../LIVE_PROOF.md), [`CLAIMS_AND_EVIDENCE.md`](CLAIMS_AND_EVIDENCE.md) | Audit files, JSON mirrors, evidence ledgers |
 | Operator runtime | `aureon/autonomous/`, `aureon/exchanges/`, root launchers | [`../RUNNING.md`](../RUNNING.md), [`../SYSTEM_OVERVIEW.md`](../SYSTEM_OVERVIEW.md) | Local HTTP endpoints, manifests, status JSON |
-| Trading and exchange readiness | `aureon/exchanges/`, `aureon/trading/`, `aureon/portfolio/`, `aureon/strategies/` | [`../CAPABILITIES.md`](../CAPABILITIES.md), [`LIVE_TRADING_RUNBOOK.md`](LIVE_TRADING_RUNBOOK.md) | `http://127.0.0.1:8791/api/terminal-state` and related runtime endpoints |
+| Trading and exchange readiness | `aureon/exchanges/`, `aureon/trading/`, `aureon/portfolio/`, `aureon/strategies/` | [`../CAPABILITIES.md`](../CAPABILITIES.md), [`LIVE_TRADING_RUNBOOK.md`](runbooks/LIVE_TRADING_RUNBOOK.md) | `http://127.0.0.1:8791/api/terminal-state` and related runtime endpoints |
 | Data ocean and research fabric | `data/research/`, `aureon/data_feeds/`, `aureon/search/`, `imports/` | [`../RUNNING.md`](../RUNNING.md), [`research/`](research/) | Data ocean status files, research inventories, copied evidence |
-| Frontend/operator console | `frontend/src/`, `frontend/public/`, `public/`, `templates/` | [`FLAMEBORN_INTEGRATION.md`](FLAMEBORN_INTEGRATION.md), [`dashboards/DASHBOARD_GUIDE.md`](dashboards/DASHBOARD_GUIDE.md) | React/Vite app, static artifacts, generated public JSON |
+| Frontend/operator console | `frontend/src/`, `frontend/public/`, `public/`, `templates/` | [`FLAMEBORN_INTEGRATION.md`](integrations/FLAMEBORN_INTEGRATION.md), [`dashboards/DASHBOARD_GUIDE.md`](dashboards/DASHBOARD_GUIDE.md) | React/Vite app, static artifacts, generated public JSON |
 | Coding, skills, and desktop handoff | `aureon/code_architect/`, `aureon/inhouse_ai/`, `aureon/autonomous/`, `skills/` | [`../CAPABILITIES.md`](../CAPABILITIES.md), [`../SYSTEM_OVERVIEW.md`](../SYSTEM_OVERVIEW.md) | Mind hub, coding prompt route, skill manifests, dry-run desktop handoff |
-| Warehouse operations support | root `aureon_location_transfer_*`, `current_balance_*`, `docs/warehouse/` | [`azyra_warehouse_admin_reality_check.md`](azyra_warehouse_admin_reality_check.md), [`warehouse/`](warehouse/) | Manifest rows, evidence captures, held-review states |
+| Warehouse operations support | root `aureon_location_transfer_*`, `current_balance_*`, `docs/warehouse/` | [`azyra_warehouse_admin_reality_check.md`](notes/azyra_warehouse_admin_reality_check.md), [`warehouse/`](warehouse/) | Manifest rows, evidence captures, held-review states |
 | Accounting and filing support | `Kings_Accounting_Suite/`, accounting bridges under `aureon/` | [`../SYSTEM_OVERVIEW.md`](../SYSTEM_OVERVIEW.md), [`../CAPABILITIES.md`](../CAPABILITIES.md) | Generated support packs and manual filing evidence |
 | Grant and funder evidence | `data/research/grants/`, `docs/investor/` | [`investor/README.md`](investor/README.md), [`../README.md`](../README.md) | Applications ledgers, pipeline JSON, copied evidence sets |
 | SaaS/backend/deploy readiness | `api/`, `server/`, `functions/`, `netlify/`, `supabase/`, `deploy/`, `production/` | [`deployment/`](deployment/), [`SECURITY.md`](SECURITY.md), [`SUPABASE_HARDENING_REVIEW.md`](SUPABASE_HARDENING_REVIEW.md) | Serverless routes, Supabase migrations/functions, deploy manifests, hardening manifest |
-| Testing and validation | `tests/`, `scripts/validation/`, `VERIFICATION AND VALIDATION/` | [`INTEGRATION_TEST_STATUS.md`](INTEGRATION_TEST_STATUS.md), [`STATE_FILES.md`](STATE_FILES.md) | Pytest suites, validation scripts, formal proof artifacts |
+| Testing and validation | `tests/`, `scripts/validation/`, `VERIFICATION AND VALIDATION/` | [`INTEGRATION_TEST_STATUS.md`](status/INTEGRATION_TEST_STATUS.md), [`STATE_FILES.md`](STATE_FILES.md) | Pytest suites, validation scripts, formal proof artifacts |
 | Archive and provenance | `archive/`, `docs/archive/`, `imports/` | [`archive/README_legacy_20260712.md`](archive/README_legacy_20260712.md) | Preserved history; not the current product front door |
 
 ## SaaS Integration Map
@@ -173,7 +173,7 @@ Completion audit: [`repo_navigation_completion_audit.json`](repo_navigation_comp
 | User type | Recommended path |
 |---|---|
 | New evaluator | `README.md` -> this sitemap -> `SYSTEM_OVERVIEW.md` -> `CAPABILITIES.md`. |
-| Investor | `README.md` -> `docs/investor/README.md` -> this sitemap -> `AUDIT_SUMMARY.md`. |
+| Investor | `README.md` -> `docs/investor/README.md` -> this sitemap -> `docs/audits/AUDIT_SUMMARY.md`. |
 | Grant or funder reviewer | `README.md` -> `docs/investor/README.md` -> `data/research/grants/` inventory. |
 | Operator | `RUNNING.md` -> `QUICK_START.md` -> `CAPABILITIES.md` -> runtime endpoints. |
 | Frontend/SaaS integrator | this sitemap -> `END_USER_ACCESS_MAP.md` -> frontend `#repo-map` -> `api/`/`server/`/`functions/` -> `supabase/` -> `deploy/`. |

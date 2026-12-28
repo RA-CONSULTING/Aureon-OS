@@ -170,7 +170,7 @@ python -m aureon.operator.operator_server            # binds 0.0.0.0:8080
 AUREON_OPERATOR_PORT=8899 python -m aureon.operator.operator_server
 
 # one prompt, full cascade, no keys needed
-python scripts/run_operator_demo.py "How does Aureon integrate data across systems?"
+python scripts/demos/run_operator_demo.py "How does Aureon integrate data across systems?"
 ```
 
 > **Reaching it from a phone.** This repo usually runs in a remote container, so
@@ -189,8 +189,8 @@ no outbound HTTP is attempted.
 
 ```bash
 pytest tests/test_aureon_operator.py -v          # 9 offline tests, no keys/network
-python scripts/run_operator_demo.py "…"          # end-to-end cascade + trace
-AUREON_LLM_OFFLINE=1 python scripts/run_operator_demo.py "…"   # offline guard
+python scripts/demos/run_operator_demo.py "…"          # end-to-end cascade + trace
+AUREON_LLM_OFFLINE=1 python scripts/demos/run_operator_demo.py "…"   # offline guard
 ```
 
 ---
@@ -252,9 +252,9 @@ the rest of the system, not just their own module:
 ### Try it
 
 ```bash
-python scripts/run_cognition_demo.py "How does Aureon's operator ground its answers?"   # in-repo → tool + citation
-python scripts/run_cognition_demo.py "<any off-repo question>"                          # general knowledge, no citation
-python scripts/run_cognition_demo.py "<a boundary-crossing request>"                    # blocked at the boundary
+python scripts/demos/run_cognition_demo.py "How does Aureon's operator ground its answers?"   # in-repo → tool + citation
+python scripts/demos/run_cognition_demo.py "<any off-repo question>"                          # general knowledge, no citation
+python scripts/demos/run_cognition_demo.py "<a boundary-crossing request>"                    # blocked at the boundary
 # server: cognition toggle on the phone page + POST /api/cognition/reason, GET /api/cognition/stream
 ```
 

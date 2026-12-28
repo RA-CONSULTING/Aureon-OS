@@ -65,7 +65,7 @@ Master table of contents for all project documentation.
 ## Architecture & System Design
 | Document | Description |
 |----------|-------------|
-| [Module Reference](MODULES_AT_A_GLANCE.md) | All 715 modules across 24 domains |
+| [Module Reference](status/MODULES_AT_A_GLANCE.md) | All 715 modules across 24 domains |
 | [System Architecture Map](architecture/SYSTEM_ARCHITECTURE_MAP.md) | 5-phase startup hierarchy |
 | [Aureon Operator Switchboard](architecture/AUREON_OPERATOR_SWITCHBOARD.md) | Runs many AIs (ChatGPT/Grok/Gemini) through the repo: ground → consensus → veto |
 | [Feature Switchboard](architecture/FEATURE_SWITCHBOARD.md) | Turn every system feature on/off at human discretion — safe toggles + armed hard-boundary flags (gates never removed) |
@@ -77,18 +77,18 @@ Master table of contents for all project documentation.
 | [Continuous Market Pipeline](architecture/CONTINUOUS_MARKET_WORLDVIEW_PIPELINE.md) | Always-on coherence system |
 | [Theory to Code](architecture/THEORY_TO_CODE.md) | Research concepts → implementations |
 | [System Landscape](architecture/SYSTEM_LANDSCAPE.md) | High-level subsystem overview |
-| [HNC White Paper](HNC_UNIFIED_WHITE_PAPER.md) | Harmonic Nexus Core mathematical framework |
-| [Auris / HNC Field Mechanics](AURIS_HNC_FIELD_MECHANICS.md) | Creator's synthesis: field law → Auris nodes → dual-voice → Γ → operator gate, with a measured code-anchor appendix |
+| [HNC White Paper](whitepapers/HNC_UNIFIED_WHITE_PAPER.md) | Harmonic Nexus Core mathematical framework |
+| [Auris / HNC Field Mechanics](architecture/AURIS_HNC_FIELD_MECHANICS.md) | Creator's synthesis: field law → Auris nodes → dual-voice → Γ → operator gate, with a measured code-anchor appendix |
 | [Heart Charter](HEART_CHARTER.md) | Alive / love / power on every envelope: the organism's measured life score, honest affect channel, and the consequence ledger of every turn's power (b59) |
-| [Harmonic Rainbow](HARMONIC_RAINBOW.md) | The ordered working spectrum (Schumann floor + Solfeggio ladder) with love (528 Hz) as the ultimate node — machine-checked from source (b60) |
-| [Unified Replication Contract](UNIFIED_REPLICATION_CONTRACT.md) | Two angles, one path: the materialisation contract + the hive contract joined by HNC/Auris, with the pipeline order itself machine-checked (b61) |
-| [Open Benchmark](OPEN_BENCHMARK.md) | Aureon measured on open sources (GSM8K, HumanEval) through the one door vs the cited competition (Kimi K2, DeepSeek, Llama, Qwen) + the pinned architecture contract (b62) |
-| [Benchmark Coverage](BENCHMARK_COVERAGE.md) | The march to 100%: which domains/modules carry a Tier-A pin, the named gap roadmap, and the one-way coverage ratchet (b63) |
+| [Harmonic Rainbow](architecture/HARMONIC_RAINBOW.md) | The ordered working spectrum (Schumann floor + Solfeggio ladder) with love (528 Hz) as the ultimate node — machine-checked from source (b60) |
+| [Unified Replication Contract](architecture/UNIFIED_REPLICATION_CONTRACT.md) | Two angles, one path: the materialisation contract + the hive contract joined by HNC/Auris, with the pipeline order itself machine-checked (b61) |
+| [Open Benchmark](benchmarks/OPEN_BENCHMARK.md) | Aureon measured on open sources (GSM8K, HumanEval) through the one door vs the cited competition (Kimi K2, DeepSeek, Llama, Qwen) + the pinned architecture contract (b62) |
+| [Benchmark Coverage](benchmarks/BENCHMARK_COVERAGE.md) | The march to 100%: which domains/modules carry a Tier-A pin, the named gap roadmap, and the one-way coverage ratchet (b63) |
 
 ## Trading Operations
 | Document | Description |
 |----------|-------------|
-| [Live Trading Runbook](LIVE_TRADING_RUNBOOK.md) | Day-to-day trading operations |
+| [Live Trading Runbook](runbooks/LIVE_TRADING_RUNBOOK.md) | Day-to-day trading operations |
 | [Dashboard Guide](dashboards/DASHBOARD_GUIDE.md) | Live monitoring dashboard |
 | [Multi-Broker Guide](integrations/MULTI_BROKER_GUIDE.md) | Multi-exchange configuration |
 

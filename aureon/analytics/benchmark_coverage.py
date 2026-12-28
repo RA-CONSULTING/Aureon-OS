@@ -14,7 +14,7 @@ invented:
   - how many unique modules are pinned, out of how many exist.
 
 The **ratchet** makes progress one-way: a committed baseline
-(``docs/BENCHMARK_COVERAGE.json``) records the covered-domain set and the
+(``docs/benchmarks/BENCHMARK_COVERAGE.json``) records the covered-domain set and the
 pinned-module count; a later derivation may only grow both. Any regression is
 named (which domain fell out, which count went down) — never smoothed over.
 
@@ -38,7 +38,7 @@ logger = logging.getLogger("aureon.analytics.benchmark_coverage")
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REPORT = _REPO_ROOT / "tests" / "benchmarks" / "report.json"
-_BASELINE = _REPO_ROOT / "docs" / "BENCHMARK_COVERAGE.json"
+_BASELINE = _REPO_ROOT / "docs" / "benchmarks" / "BENCHMARK_COVERAGE.json"
 _SKIP = {"__pycache__"}
 
 
@@ -230,7 +230,7 @@ def main(argv: List[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", type=Path, default=_REPO_ROOT / "docs" / "BENCHMARK_COVERAGE.md")
+    ap.add_argument("--out", type=Path, default=_REPO_ROOT / "docs" / "benchmarks" / "BENCHMARK_COVERAGE.md")
     args = ap.parse_args(argv)
     cov = build_coverage()
     ratchet = ratchet_check(cov, load_baseline())

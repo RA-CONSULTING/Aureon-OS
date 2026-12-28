@@ -2,7 +2,7 @@
   "name": "Aureon Repo-Wide Sitemap",
   "snapshot_date": "2026-07-13",
   "source": "git ls-files",
-  "tracked_file_count": 16886,
+  "tracked_file_count": 16962,
   "primary_documents": [
     "README.md",
     "docs/REPO_SITEMAP.md",
@@ -50,7 +50,7 @@
     },
     {
       "path": "aureon/",
-      "files": 1575,
+      "files": 1628,
       "category": "runtime",
       "role": "Main Python runtime and subsystem package"
     },
@@ -74,7 +74,7 @@
     },
     {
       "path": "data/",
-      "files": 3556,
+      "files": 3561,
       "category": "evidence",
       "role": "Research, grants, datasets, and copied evidence"
     },
@@ -86,7 +86,7 @@
     },
     {
       "path": "docs/",
-      "files": 644,
+      "files": 661,
       "category": "documentation",
       "role": "Documentation, runbooks, research, architecture, and sitemap"
     },
@@ -98,7 +98,7 @@
     },
     {
       "path": "frontend/",
-      "files": 4374,
+      "files": 4376,
       "category": "product surface",
       "role": "React/Vite console and public artifacts"
     },
@@ -152,7 +152,7 @@
     },
     {
       "path": "scripts/",
-      "files": 412,
+      "files": 430,
       "category": "operator tooling",
       "role": "Diagnostics, runners, reports, validation scripts"
     },
@@ -182,7 +182,7 @@
     },
     {
       "path": "tests/",
-      "files": 1119,
+      "files": 1130,
       "category": "validation",
       "role": "Regression and validation tests"
     },

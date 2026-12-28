@@ -20,7 +20,7 @@ PAUSED = {
 def _load(tmp_path, monkeypatch):
     monkeypatch.setenv("SERO_WORKSPACE", str(tmp_path))
     sys.modules.pop("aureon_fusion.paths", None)
-    spec = importlib.util.spec_from_file_location("srd_under_test", REPO / "schumann_real_daemon.py")
+    spec = importlib.util.spec_from_file_location("srd_under_test", REPO / "aureon" / "daemons" / "schumann_real_daemon.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sys.modules.pop("aureon_fusion.paths", None)
@@ -30,7 +30,7 @@ def _load(tmp_path, monkeypatch):
 def test_paths_and_no_orders(tmp_path, monkeypatch):
     mod = _load(tmp_path, monkeypatch)
     assert mod.STATE_FILE == tmp_path / "schumann_state.json"
-    text = (REPO / "schumann_real_daemon.py").read_text(encoding="utf-8")
+    text = (REPO / "aureon" / "daemons" / "schumann_real_daemon.py").read_text(encoding="utf-8")
     assert "checkout_daemons" not in text and "resonanceone.app/api/now" in text
     for word in ("place_order", "create_order", "close_position", "random"):
         assert word not in text

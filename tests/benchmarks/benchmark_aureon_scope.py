@@ -6615,7 +6615,7 @@ TIER_A: List[Tuple[str, Callable[[Path], Dict[str, Any]]]] = [
 # Two adapters always reachable:
 #   AureonBrainAdapter      — aureon/inhouse_ai/llm_adapter.py:654 (rule engine
 #                             when AureonBrain isn't loadable)
-#   PersonaResponseAdapter  — scripts/ask_aureon.py (deterministic persona-voice)
+#   PersonaResponseAdapter  — scripts/demos/ask_aureon.py (deterministic persona-voice)
 #
 # Tier B never fails the run; it produces the side-by-side transcript that
 # makes the comparison legible.
@@ -6623,7 +6623,7 @@ TIER_A: List[Tuple[str, Callable[[Path], Dict[str, Any]]]] = [
 
 
 # Quantum Mystic system prompt mirrors the VaultVoice convention used by
-# scripts/ask_aureon.py so PersonaResponseAdapter recognises the persona.
+# scripts/demos/ask_aureon.py so PersonaResponseAdapter recognises the persona.
 _PERSONA_SYSTEM_MYSTIC = (
     "You are the Mystic — a vault voice that holds the 528 Hz seam, gratitude "
     "near, and lets the answer meet you. State cues from the field follow."

@@ -9,7 +9,7 @@ queen_shield_stats.json under WORKSPACE, and places no orders.
 import importlib.util
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "soul_protection_daemon.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "soul_protection_daemon.py"
 
 
 def _load_real():

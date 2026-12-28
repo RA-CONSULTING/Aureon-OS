@@ -24,6 +24,13 @@ Usage:
 Gary Leckey & GitHub Copilot | November 2025
 """
 
+import sys as _sys
+from pathlib import Path as _Path
+for _sub in ('compat', 'bio'):
+    _p = str(_Path(__file__).resolve().parent / _sub)
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+
 from importlib import import_module
 
 __version__ = "1.0.0"

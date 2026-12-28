@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RUNNER = REPO / "aureon_self_questioning_runner.py"
+RUNNER = REPO / "aureon" / "daemons" / "aureon_self_questioning_runner.py"
 SEAT = REPO / "aureon" / "launch" / "daemons" / "aureon_self_questioning_runner.py"
 
 

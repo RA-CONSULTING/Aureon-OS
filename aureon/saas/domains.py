@@ -8,7 +8,7 @@ aureon/ a product-domain home + a canonical entry point:
   • product domains  — the 6 the React console groups by
                        (trading · accounting · research · cognition · security ·
                         self-improvement)
-  • filesystem domains — every folder under aureon/ (docs/MODULES_AT_A_GLANCE.md)
+  • filesystem domains — every folder under aureon/ (docs/status/MODULES_AT_A_GLANCE.md)
   • capability categories — the 12 SystemRegistry semantic classes (in catalog.py)
 
 `domain_report()` probes each filesystem domain's entry point by locating it (cheap —

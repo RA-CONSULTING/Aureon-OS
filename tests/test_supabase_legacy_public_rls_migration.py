@@ -7,7 +7,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = REPO_ROOT / "supabase" / "migrations"
 PROVIDER_RECEIPT = (
-    REPO_ROOT / "docs" / "SUPABASE_PRODUCTION_RLS_HARDENING_20260811.json"
+    REPO_ROOT / "docs" / "security" / "SUPABASE_PRODUCTION_RLS_HARDENING_20260811.json"
 )
 TARGET_TABLES = {
     "backend_health_metrics",

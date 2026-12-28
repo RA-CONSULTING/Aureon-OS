@@ -315,7 +315,7 @@ def status() -> dict:
     s["gate_allowed"] = allowed
     try:
         _ensure_upstream_env()
-        import phenolic_fingerprint as engine
+        import aureon.bio.phenolic_fingerprint as engine
 
         proxy, fdr = _load_bio()
         s["engine"] = {

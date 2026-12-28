@@ -10,7 +10,7 @@ pretend success. On a headless host (CI, the cloud runner) the desktop backend
 is absent, so the bridge stays fully importable and observable — status,
 capabilities, and diagnostics are real — while every live action refuses.
 
-See ``docs/azyra_warehouse_admin_reality_check.md`` for the production
+See ``docs/notes/azyra_warehouse_admin_reality_check.md`` for the production
 contract: a dry run or a blocked preflight NEVER counts as a stock change.
 """
 

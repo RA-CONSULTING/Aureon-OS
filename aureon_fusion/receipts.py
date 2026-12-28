@@ -58,7 +58,7 @@ LEDGER_PATH = FUSION_STATE / "intrusion_ledger.sqlite3"
 LEDGER_ID = "aureon-fusion-runtime"
 SNAPSHOT_FILE = FUSION_STATE / "bot_army_catalog_snapshot.json"
 DATA_SOURCES_FILE = FUSION_STATE / "data_sources.json"
-UPSTREAM_CATALOG = AUREON_UPSTREAM / "bot_army_catalog.json"
+UPSTREAM_CATALOG = AUREON_UPSTREAM / "config/bot_army_catalog.json"
 
 EVENT_SIGNATURE_DOMAIN = "aureon.fusion.event.signature.v0"
 RECEIPT_DOMAIN = "aureon.fusion.receipt.v0"

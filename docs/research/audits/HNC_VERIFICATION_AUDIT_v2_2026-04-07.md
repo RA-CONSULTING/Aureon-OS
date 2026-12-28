@@ -281,7 +281,7 @@ Yahoo Finance `BTC-USD` over 2025-12-01 to 2026-03-25 shows BTC range $62,702 �
 | 2008 | Global Financial Crisis | $16T (twice — wealth-destroyed and bailout) |
 | 2020 | COVID Crash & Recovery | $6T + $3.9T + $1.8T |
 
-After deduplicating the 2008 figures (same crisis cited from two angles), the sum is approximately **$32.7 trillion**, within $0.8 trillion of the published $33.5 trillion claim. The remaining ≈ $0.8T could plausibly be assigned to the seven other catalogued events that carry qualitative impact descriptions but no explicit dollar figures. The figure is documentary (it lives in `docs/HNC_UNIFIED_WHITE_PAPER.md` and `docs/research/FINANCIAL_EXPOSURE.md`) rather than algorithmically computed at runtime.
+After deduplicating the 2008 figures (same crisis cited from two angles), the sum is approximately **$32.7 trillion**, within $0.8 trillion of the published $33.5 trillion claim. The remaining ≈ $0.8T could plausibly be assigned to the seven other catalogued events that carry qualitative impact descriptions but no explicit dollar figures. The figure is documentary (it lives in `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` and `docs/research/FINANCIAL_EXPOSURE.md`) rather than algorithmically computed at runtime.
 
 ### 4.2 **C5 — 1,683 % node activation surge during Iran-Hormuz crisis** ✅ **ORDER OF MAGNITUDE PLAUSIBLE**
 

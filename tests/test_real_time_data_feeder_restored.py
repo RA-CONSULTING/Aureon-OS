@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 @pytest.fixture()
 def feeder(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "real_time_data_feeder_under_test", REPO / "real_time_data_feeder.py")
+        "real_time_data_feeder_under_test", REPO / "aureon" / "daemons" / "real_time_data_feeder.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "DATA_FILE", str(tmp_path / "real_time_data.json"))

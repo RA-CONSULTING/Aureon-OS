@@ -30,7 +30,7 @@ _PROOF_MARKERS = {
 
 def _generic_admin_baseline() -> List[Dict[str, Any]]:
     """The generic office-administration job surface (route + safe gate each)."""
-    gate_doc = "docs/azyra_warehouse_admin_reality_check.md"
+    gate_doc = "docs/notes/azyra_warehouse_admin_reality_check.md"
     rows = [
         ("inbox_triage", "Triage inbound email/messages into the office queue",
          "office_admin_workweek", "read-only intake; send actions gated behind AUREON_ADMIN_LIVE_MODE",

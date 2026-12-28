@@ -4,7 +4,7 @@ import json
 
 # Try to read from global state if it exists
 try:
-    import aureon_probability_nexus
+    import aureon.bridges.aureon_probability_nexus as aureon_probability_nexus
     state = getattr(aureon_probability_nexus, 'SUBSYSTEM_STATE', {})
     
     print('\n📊 BATTEN MATRIX - COHERENCE × LAMBDA × PROBABILITY READINGS:\n')

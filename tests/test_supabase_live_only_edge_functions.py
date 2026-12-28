@@ -177,6 +177,7 @@ def test_audit_note_preserves_the_local_only_boundary() -> None:
     note = (
         REPO_ROOT
         / "docs"
+        / "security"
         / "SUPABASE_LIVE_ONLY_EDGE_FUNCTIONS_20260811.md"
     ).read_text(encoding="utf-8")
     normalized_note = " ".join(note.split())

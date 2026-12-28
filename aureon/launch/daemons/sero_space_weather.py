@@ -11,7 +11,7 @@ import runpy
 import sys
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "sero_space_weather.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "sero_space_weather.py"
 
 
 if __name__ == "__main__":

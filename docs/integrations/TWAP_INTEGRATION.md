@@ -337,7 +337,7 @@ ORDER BY sub_id;
 
 ## 📚 API Reference
 
-See `docs/BINANCE_ALGO_API_REFERENCE.txt` for complete Binance Algo Trading API documentation.
+See `docs/notes/BINANCE_ALGO_API_REFERENCE.txt` for complete Binance Algo Trading API documentation.
 
 ### Key Endpoints Used
 

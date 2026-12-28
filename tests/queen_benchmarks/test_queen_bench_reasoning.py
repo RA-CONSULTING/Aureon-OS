@@ -95,7 +95,7 @@ HOLD = {
     "aureon_live_cognition_benchmark": "measures live endpoint latency; no offline recording",
     "qgita_snr_benchmark": "detection rate is a measured HOLD by design (no exogenous labels)",
     "requirement_skill_benchmark": "needs a generated receipt in a state dir",
-    "capital_hft_benchmark.json": "tick latencies are live; recorded spreads carry no bid/ask to recompute",
+    "reports/benchmarks/capital_hft_benchmark.json": "tick latencies are live; recorded spreads carry no bid/ask to recompute",
 }
 
 

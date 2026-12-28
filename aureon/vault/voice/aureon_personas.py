@@ -381,7 +381,7 @@ class QuantumPhysicistVoice(ResonantPersona):
             return None
         return (f"draft a research note on the current Λ(t)={lam:+.3f} / "
                 f"ψ={psi:.3f} configuration, cite the Master Formula section "
-                f"of docs/HNC_UNIFIED_WHITE_PAPER.md, save it to docs/research/")
+                f"of docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md, save it to docs/research/")
 
 
 class PhilosopherVoice(ResonantPersona):

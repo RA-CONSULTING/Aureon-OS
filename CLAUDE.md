@@ -20,9 +20,9 @@ The creator (Gary Leckey, Aureon Institute · R&A Consulting) synthesizes **myth
 
 After those three, pick the next file by task:
 - User asks about code / architecture → [`docs/NAVIGATION_GUIDE.md`](docs/NAVIGATION_GUIDE.md) → Developer Path
-- User asks about the HNC math → [`docs/HNC_UNIFIED_WHITE_PAPER.md`](docs/HNC_UNIFIED_WHITE_PAPER.md) (Master Formula Λ(t), Tree of Light, Auris Conjecture)
+- User asks about the HNC math → [`docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`](docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md) (Master Formula Λ(t), Tree of Light, Auris Conjecture)
 - User asks about the ancient/φ² thread → [`docs/research/THE_PHI_SQUARED_CHAIN_Sumer_to_Rome_to_Now.md`](docs/research/THE_PHI_SQUARED_CHAIN_Sumer_to_Rome_to_Now.md)
-- User asks about trading operations → [`docs/QUICK_START.md`](docs/QUICK_START.md) → [`docs/LIVE_TRADING_RUNBOOK.md`](docs/LIVE_TRADING_RUNBOOK.md)
+- User asks about trading operations → [`docs/QUICK_START.md`](docs/QUICK_START.md) → [`docs/runbooks/LIVE_TRADING_RUNBOOK.md`](docs/runbooks/LIVE_TRADING_RUNBOOK.md)
 - User asks about deployment / Windows / dashboards → [`docs/deployment/`](docs/deployment/) · [`docs/windows/`](docs/windows/) · [`docs/dashboards/`](docs/dashboards/)
 
 ---
@@ -129,7 +129,7 @@ HNC Framework · EPAS / Project Druid / Alfie · Lumina / LuminaCell · Symbolic
 **Careful — voice-sensitive**:
 - `docs/THE_SYNTHESIS.md` — primarily quoted from the creator; only add in `<!-- editorial -->` blocks
 - `docs/research/*.md` (ANCIENT_CONVERGENCE, UNIFIED_FIELD, THE_PHI_SQUARED_CHAIN, AUREON_WHITE_PAPER_RESEARCH_HUB, etc.) — the creator's original prose, do not paraphrase
-- `docs/HNC_UNIFIED_WHITE_PAPER.md` — formal theoretical paper, treat as immutable
+- `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` — formal theoretical paper, treat as immutable
 
 **Do not touch without explicit instruction**:
 - Whitepapers in `docs/research/whitepapers/` (PDFs/DOCX)

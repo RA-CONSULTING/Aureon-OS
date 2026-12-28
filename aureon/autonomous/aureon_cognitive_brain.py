@@ -66,7 +66,7 @@ def _try_import(label, factory):
 
 
 # ═══════════════════════════════════════════════════════════════════
-#  CONSCIOUSNESS LEVELS (from docs/QUEEN_CONSCIOUSNESS_README.md)
+#  CONSCIOUSNESS LEVELS (from docs/queen/QUEEN_CONSCIOUSNESS_README.md)
 # ═══════════════════════════════════════════════════════════════════
 
 CONSCIOUSNESS_LEVELS = [

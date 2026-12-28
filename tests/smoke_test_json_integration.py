@@ -190,7 +190,7 @@ print("-" * 70)
 json_files = [
     ('aureon_kraken_state.json', 'Main State'),
     ('elephant_ultimate.json', 'Elephant Ultimate'),
-    ('elephant_unified.json', 'Elephant Unified'),
+    ('data/state_baselines/elephant_unified.json', 'Elephant Unified'),
     ('elephant_live.json', 'Elephant Live'),
     ('adaptive_learning_history.json', 'Adaptive Learning'),
     ('calibration_trades.json', 'Calibration Trades'),

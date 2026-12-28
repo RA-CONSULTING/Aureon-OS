@@ -316,7 +316,7 @@ def test_queen_solar_system_awareness_no_fake_kp_and_real_ionosphere(
 
 def test_solar_system_collector_new_research_parsers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SERO_WORKSPACE", str(tmp_path))
-    spec = importlib.util.spec_from_file_location("ssc_upgrade_test", REPO_ROOT / "solar_system_collector.py")
+    spec = importlib.util.spec_from_file_location("ssc_upgrade_test", REPO_ROOT / "aureon" / "daemons" / "solar_system_collector.py")
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

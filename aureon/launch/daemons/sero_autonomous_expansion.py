@@ -10,7 +10,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "sero_autonomous_expansion.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "sero_autonomous_expansion.py"
 
 
 def _load_real():

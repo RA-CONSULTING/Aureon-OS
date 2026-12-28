@@ -40,7 +40,7 @@ const tokens = fs.readFileSync(path.join(siteRoot, "tokens.css"), "utf8");
 const script = fs.readFileSync(path.join(siteRoot, "script.js"), "utf8");
 const htaccess = fs.readFileSync(path.join(siteRoot, ".htaccess"), "utf8");
 const home = fs.readFileSync(path.join(siteRoot, "index.html"), "utf8");
-const research = fs.readFileSync(path.join(repoRoot, "RESEARCH.md"), "utf8");
+const research = fs.readFileSync(path.join(repoRoot, "docs/research/RESEARCH.md"), "utf8");
 
 check("html_corpus", pages.length === 54, `${pages.length} HTML files`);
 check("indexable_route_count", indexable.length === 15, `${indexable.length} indexable routes`);
@@ -121,7 +121,7 @@ check("mobile_navigation_disclosure", /function setupMobileNavigation/.test(scri
   && /event\.key !== "Escape"/.test(script),
   "button disclosure, state, and Escape handling");
 
-check("research_strategy_first", research.startsWith("Design Aureon as a quiet, local-first evidence instrument"), "RESEARCH.md visual strategy is first");
+check("research_strategy_first", research.startsWith("Design Aureon as a quiet, local-first evidence instrument"), "docs/research/RESEARCH.md visual strategy is first");
 check("research_reference_set", ["Linear", "Stripe", "Vercel", "Anthropic", "Palantir", "Datadog", "Snyk", "Vanta", "Credo AI", "Holistic AI", "IBM watsonx.governance", "Monitaur", "Fairly AI"].every((name) => research.includes(name)), "all named sector references present");
 
 const requiredTokenNames = [

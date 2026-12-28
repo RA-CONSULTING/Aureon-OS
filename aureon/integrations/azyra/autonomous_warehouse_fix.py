@@ -2,7 +2,7 @@
 
 Reads an actual Boxtop/Azyra stock audit file (JSON; XLSX is reported as
 unsupported rather than guessed at), applies the production rules from
-``docs/azyra_warehouse_admin_reality_check.md``:
+``docs/notes/azyra_warehouse_admin_reality_check.md``:
 
 * only unit-variance rows become ``ADJUSTMENT_CANDIDATE``s — encoded SKU or
   tracker suffixes (``=150``, ``=14``, ``-150`` …) are measurement sizes, not

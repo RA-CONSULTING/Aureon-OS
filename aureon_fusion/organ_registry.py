@@ -104,8 +104,8 @@ CAPITAL_RELEASE_FLAG = FUSION_STATE / "capital_release.flag"
 
 # Script paths not yet mirrored in paths.py (paths.py is import-only; the
 # canonical WORKSPACE root above keeps these correct under SERO_WORKSPACE).
-SOLAR_SYSTEM_COLLECTOR = WORKSPACE / "solar_system_collector.py"
-SERO_SPACE_WEATHER = WORKSPACE / "sero_space_weather.py"
+SOLAR_SYSTEM_COLLECTOR = AUREON_UPSTREAM / "aureon" / "daemons" / "solar_system_collector.py"
+SERO_SPACE_WEATHER = AUREON_UPSTREAM / "aureon" / "daemons" / "sero_space_weather.py"
 RADAR_MASTER_LAUNCHER = AUREON_RADAR / "master_launcher.py"
 
 # UNITY SUPERVISOR wave (2026-09-07 build): ten previously unsupervised
@@ -134,7 +134,7 @@ QUEEN_MIND_RESTART_APPROVAL = FUSION_STATE / "queen_mind_restart_approved.json"
 # Activation-wave organs (2026-09-04 second memory entry).
 # HNC_CORE_DAEMON is the retired pre-fusion script; the ws2 deliverable is
 # the fused module aureon_fusion.hnc_core, launched with `run`.
-SOUL_PROTECTION_DAEMON = WORKSPACE / "soul_protection_daemon.py"
+SOUL_PROTECTION_DAEMON = AUREON_UPSTREAM / "aureon" / "daemons" / "soul_protection_daemon.py"
 MIND_HUB_MODULE = "aureon.autonomous.aureon_mind_thought_action_hub"
 
 # UNCAGING wave (REGISTRAR workstream): queen_mind — the owner's OWN queen

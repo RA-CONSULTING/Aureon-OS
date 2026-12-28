@@ -10,7 +10,7 @@ and places no orders.
 import runpy
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "solar_system_collector.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "solar_system_collector.py"
 
 
 def main():

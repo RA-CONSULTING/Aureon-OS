@@ -328,7 +328,7 @@ def main(argv: List[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--out", type=Path,
-                    default=_REPO_ROOT / "docs" / "OPEN_BENCHMARK.md")
+                    default=_REPO_ROOT / "docs" / "benchmarks" / "OPEN_BENCHMARK.md")
     args = ap.parse_args(argv)
     payload = run_open_benchmark(limit=args.limit, offline=args.offline)
     write_report(payload, args.out, args.out.with_suffix(".json"))

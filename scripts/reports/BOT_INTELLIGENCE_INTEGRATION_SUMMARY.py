@@ -26,7 +26,7 @@ print("""
     ✅ BOT_INTELLIGENCE_AVAILABLE flag added
     ✅ Safe import with fallback handling
 
-    from aureon_bot_intelligence_profiler import BotIntelligenceProfiler
+    from aureon.bots_intelligence.aureon_bot_intelligence_profiler import BotIntelligenceProfiler
     BOT_INTELLIGENCE_AVAILABLE = True  # Flag set when module loads
 
 

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AureonOrganismEngine } from './organismEngine.ts';
+import type { AureonOrganismEngine } from './src/engines/organismEngine.ts';
 import { COMPANY_METADATA } from './src/companyMetadata.ts';
 import type {
   AureonCouncilVoiceId,
@@ -16,12 +16,12 @@ import type {
   TaskSummary,
   ThoughtEntry,
 } from './src/types.ts';
-import { verifySiliconEegChain } from './siliconEegEngine.ts';
-import { verifySiliconGenomeChain } from './siliconGenomeEngine.ts';
+import { verifySiliconEegChain } from './src/engines/siliconEegEngine.ts';
+import { verifySiliconGenomeChain } from './src/engines/siliconGenomeEngine.ts';
 import {
   getFusionCandlesAndDepth,
   getFusionTradingConsolePayload,
-} from './fusionTradingService.ts';
+} from './src/services/fusionTradingService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,7 +81,7 @@ let organismPromise: Promise<AureonOrganismEngine> | null = null;
 function ensureOrganism(): Promise<AureonOrganismEngine> {
   if (organismInstance) return Promise.resolve(organismInstance);
   if (!organismPromise) {
-    organismPromise = import('./organismEngine.ts').then(({ AureonOrganismEngine: EngineCls }) => {
+    organismPromise = import('./src/engines/organismEngine.ts').then(({ AureonOrganismEngine: EngineCls }) => {
       if (!organismInstance) {
         organismInstance = new EngineCls();
       }
@@ -271,10 +271,10 @@ async function scanRepoDocsFresh(): Promise<RepoDocMeta[]> {
   const docs = perDirResults.flat();
 
   const priority = [
-    'docs/HNC_UNIFIED_WHITE_PAPER.md',
-    'docs/AURIS_HNC_FIELD_MECHANICS.md',
-    'docs/HNC_WAVE_SWARM.md',
-    'docs/HARMONIC_RAINBOW.md',
+    'docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md',
+    'docs/architecture/AURIS_HNC_FIELD_MECHANICS.md',
+    'docs/architecture/HNC_WAVE_SWARM.md',
+    'docs/architecture/HARMONIC_RAINBOW.md',
     'docs/architecture/SILICON_GENOMICS.md',
     'docs/architecture/SILICON_ELECTROPHYSIOLOGY.md',
     'LAUNCHER_INVENTORY.md',
@@ -640,7 +640,7 @@ async function createApp() {
     const focusRegion = typeof req.query.region === 'string' ? req.query.region : 'Global';
     const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
     try {
-      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const { computeNativeAureonIntelligence } = await import('./src/engines/aureonNativeIntelligence.ts');
       const data = await computeNativeAureonIntelligence(organism.getSnapshot(), {
         focusRegion,
         forceRefresh,
@@ -656,7 +656,7 @@ async function createApp() {
       typeof req.body?.focusRegion === 'string' ? req.body.focusRegion : 'Global';
     const forceRefresh = Boolean(req.body?.forceRefresh);
     try {
-      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const { computeNativeAureonIntelligence } = await import('./src/engines/aureonNativeIntelligence.ts');
       const data = await computeNativeAureonIntelligence(organism.getSnapshot(), {
         focusRegion,
         forceRefresh,
@@ -669,7 +669,7 @@ async function createApp() {
 
   app.get('/api/short-horizon', async (_req: Request, res: Response) => {
     try {
-      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const { computeNativeAureonIntelligence } = await import('./src/engines/aureonNativeIntelligence.ts');
       const data = await computeNativeAureonIntelligence(organism.getSnapshot());
       res.json(data.shortHorizonForecast);
     } catch {
@@ -730,7 +730,7 @@ async function createApp() {
 
   app.get('/api/radar/geopolitical-risk', async (req: Request, res: Response) => {
     const focusRegion = typeof req.query.region === 'string' ? req.query.region : 'Global';
-    const { getCachedGeopoliticalRisk } = await import('./geminiRiskService.ts');
+    const { getCachedGeopoliticalRisk } = await import('./src/services/geminiRiskService.ts');
     const cached = getCachedGeopoliticalRisk(focusRegion);
     res.json({ data: cached });
   });
@@ -740,10 +740,10 @@ async function createApp() {
       typeof req.body?.focusRegion === 'string' ? req.body.focusRegion : 'Global';
     const forceRefresh = Boolean(req.body?.forceRefresh);
     const { GeminiRiskServiceError, runGeopoliticalRiskAnalysis } = await import(
-      './geminiRiskService.ts'
+      './src/services/geminiRiskService.ts'
     );
     try {
-      const { computeNativeAureonIntelligence } = await import('./aureonNativeIntelligence.ts');
+      const { computeNativeAureonIntelligence } = await import('./src/engines/aureonNativeIntelligence.ts');
       const snap = organism.getSnapshot();
       const nativeContext = await computeNativeAureonIntelligence(snap, {
         focusRegion,

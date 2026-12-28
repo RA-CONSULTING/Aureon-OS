@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 @pytest.fixture()
 def sw(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("sero_sw_test", REPO / "sero_space_weather.py")
+    spec = importlib.util.spec_from_file_location("sero_sw_test", REPO / "aureon" / "daemons" / "sero_space_weather.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["sero_sw_test"] = mod
     spec.loader.exec_module(mod)

@@ -44,7 +44,7 @@
 | `aureon/wisdom/aureon_enigma_integration.py` | **Integration layer** — wires QGITA into Enigma consciousness as Layer 11 | ~2123 |
 | `aureon/trading/aureon_unified_ecosystem.py` | **Trading runtime** — imports QGITA for market analysis | ~3000+ |
 | `loveavblr/aureon_qgita.py` | Legacy standalone QGITA trader | — |
-| `docs/QGITA_INTEGRATION_SUMMARY.md` | Documentation & verification steps | 416 |
+| `docs/status/QGITA_INTEGRATION_SUMMARY.md` | Documentation & verification steps | 416 |
 
 ### 2.3 QGITA in the Trading Loop — Step-by-Step
 
@@ -101,7 +101,7 @@
 
 | File | Role | Lines |
 |------|------|-------|
-| `docs/HNC_UNIFIED_WHITE_PAPER.md` | Theory, Tree of Light, Master Formula | 447 |
+| `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` | Theory, Tree of Light, Master Formula | 447 |
 | `run_hnc_live.py` | **Human interaction loop** — HNC Λ(t) → Auris 9-node → Phi Prime Train → Temporal Ground | 303 |
 | `aureon/core/integrated_cognitive_system.py` | **Cognitive orchestrator** — boots TKB, Lambda, Dialer, Source Law | 1612 |
 | `aureon/queen/hnc_human_loop.py` | HNC pipeline implementation | — |
@@ -141,7 +141,7 @@
 
 ### 3.4 HNC Checklist
 
-- [x] **HNC white paper present:** `docs/HNC_UNIFIED_WHITE_PAPER.md` ✅
+- [x] **HNC white paper present:** `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` ✅
 - [x] **Live terminal loop:** `run_hnc_live.py` ✅
 - [x] **ICS boots TKB:** `integrated_cognitive_system.py` Phase 2.5 ✅
 - [x] **ICS boots Dialer:** `integrated_cognitive_system.py` Phase 2.6 ✅
@@ -410,7 +410,7 @@ python run_integrated_cognitive_system.py
 | Concern | Primary File | Secondary Files |
 |---------|--------------|-----------------|
 | QGITA signal detection | `aureon/wisdom/aureon_qgita_framework.py` | `aureon_enigma_integration.py`, `aureon_autonomy_hub.py` |
-| HNC master formula | `aureon/harmonic/global_harmonic_field.py` | `docs/HNC_UNIFIED_WHITE_PAPER.md` |
+| HNC master formula | `aureon/harmonic/global_harmonic_field.py` | `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` |
 | HNC feedback ladder | `aureon/core/integrated_cognitive_system.py` | `aureon/queen/temporal_knowledge.py`, `aureon/intelligence/aureon_temporal_dialer.py` |
 | Source Law decision gate | `aureon/queen/queen_source_law.py` | `integrated_cognitive_system.py` (Phase 12) |
 | Harmonic signal chain | `aureon/harmonic/aureon_harmonic_signal_chain.py` | `aureon_harmonic_fusion.py`, `aureon_planetary_harmonic_sweep.py` |

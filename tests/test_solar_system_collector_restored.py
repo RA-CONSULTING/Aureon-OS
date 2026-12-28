@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parents[1]
 def _load(tmp_path, monkeypatch):
     monkeypatch.setenv("SERO_WORKSPACE", str(tmp_path))
     sys.modules.pop("aureon_fusion.paths", None)
-    spec = importlib.util.spec_from_file_location("ssc_under_test", REPO / "solar_system_collector.py")
+    spec = importlib.util.spec_from_file_location("ssc_under_test", REPO / "aureon" / "daemons" / "solar_system_collector.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sys.modules.pop("aureon_fusion.paths", None)
@@ -22,7 +22,7 @@ def test_real_module_replaces_placeholder(tmp_path, monkeypatch):
     collector = mod.SolarSystemCollector()
     assert (tmp_path / "solar_system_data").is_dir()
     assert mod.DATA_DIR == tmp_path / "solar_system_data"
-    text = (REPO / "solar_system_collector.py").read_text(encoding="utf-8")
+    text = (REPO / "aureon" / "daemons" / "solar_system_collector.py").read_text(encoding="utf-8")
     assert "checkout_daemons" not in text
     assert "services.swpc.noaa.gov" in text
     for word in ("place_order", "create_order", "close_position"):

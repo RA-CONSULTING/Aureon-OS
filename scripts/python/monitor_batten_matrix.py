@@ -19,7 +19,7 @@ def check_orca_running():
 def get_batten_matrix_state():
     """Get current Batten Matrix readings from Probability Nexus."""
     try:
-        from aureon_probability_nexus import SUBSYSTEM_STATE
+        from aureon.bridges.aureon_probability_nexus import SUBSYSTEM_STATE
         return SUBSYSTEM_STATE
     except:
         return {}

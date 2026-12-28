@@ -15,7 +15,7 @@ except Exception as e:
     print(f"❌ Queen: {e}")
 
 try:
-    from aureon_thought_bus import get_thought_bus
+    from aureon.core.aureon_thought_bus import get_thought_bus
     print("✅ ThoughtBus")
 except Exception as e:
     print(f"❌ ThoughtBus: {e}")

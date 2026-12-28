@@ -5227,7 +5227,7 @@ class UnifiedStateAggregator:
     STATE_FILES = {
         'main_state': 'aureon_kraken_state.json',
         'elephant_ultimate': 'elephant_ultimate.json',
-        'elephant_unified': 'elephant_unified.json',
+        'elephant_unified': 'data/state_baselines/elephant_unified.json',
         'elephant_live': 'elephant_live.json',
         'adaptive_learning': 'adaptive_learning_history.json',
         'calibration': 'calibration_trades.json',
@@ -13750,7 +13750,7 @@ class ElephantMemory:
     Integrates collective intelligence from all ecosystem agents.
     """
     
-    def __init__(self, filepath: str = 'elephant_unified.json'):
+    def __init__(self, filepath: str = 'data/state_baselines/elephant_unified.json'):
         self.filepath = filepath
         self.history_path = filepath.replace('.json', '_history.jsonl')
         self.symbols = {} # Local memory (Unified)

@@ -360,7 +360,7 @@ The Supabase project and its secrets are untouched (read-only bridge).
 
 ## 📚 Related
 - [`runbooks/PRODUCTION_GRADE.md`](runbooks/PRODUCTION_GRADE.md) · [`architecture/AUREON_OPERATOR_SWITCHBOARD.md`](architecture/AUREON_OPERATOR_SWITCHBOARD.md) · [`deployment/OPERATOR_DEPLOY.md`](deployment/OPERATOR_DEPLOY.md)
-- [`MODULES_AT_A_GLANCE.md`](MODULES_AT_A_GLANCE.md) — the 24 filesystem domains
+- [`MODULES_AT_A_GLANCE.md`](status/MODULES_AT_A_GLANCE.md) — the 24 filesystem domains
 - `aureon/saas/` · `.github/workflows/operator-ci.yml`
 
 ---

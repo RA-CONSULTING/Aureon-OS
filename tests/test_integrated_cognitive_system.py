@@ -115,7 +115,7 @@ print(json.dumps({"before": before, "after": after, "status": system.security_pr
 @pytest.mark.parametrize(
     "relative_path,extra_args",
     [
-        ("scripts/boot_diagnostic.py", []),
+        ("scripts/diagnostics/boot_diagnostic.py", []),
         ("scripts/demos/headless_watch.py", []),
         (
             "scripts/demos/run_integrated_cognitive_system.py",
@@ -152,7 +152,7 @@ def test_public_ics_clients_return_only_the_release_hold(
 @pytest.mark.parametrize(
     "relative_path",
     [
-        "scripts/boot_diagnostic.py",
+        "scripts/diagnostics/boot_diagnostic.py",
         "scripts/demos/headless_watch.py",
         "scripts/demos/run_integrated_cognitive_system.py",
     ],

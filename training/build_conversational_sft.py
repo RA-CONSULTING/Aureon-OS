@@ -931,7 +931,7 @@ def build_python_coding() -> list[dict[str, Any]]:
         "training/aureon_lora.py",
         "training/prompt_contract.py",
         "scripts/talk_to_aureon.py",
-        "scripts/benchmark_agent_harness.py",
+        "scripts/benchmarks/benchmark_agent_harness.py",
     ]
     for m_idx, rel in enumerate(repo_modules, 1):
         fpath = REPO_ROOT / rel

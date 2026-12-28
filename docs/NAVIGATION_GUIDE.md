@@ -7,7 +7,7 @@ Start here if you want to run the trading system.
 
 1. **[Quick Start](QUICK_START.md)** — Get the system running in 10 minutes
 2. **[Exchange Setup](#exchange-setup)** — Configure Kraken, Capital.com, Alpaca, Binance
-3. **[Live Trading Runbook](LIVE_TRADING_RUNBOOK.md)** — Day-to-day operations
+3. **[Live Trading Runbook](runbooks/LIVE_TRADING_RUNBOOK.md)** — Day-to-day operations
 4. **[Dashboard Guide](dashboards/DASHBOARD_GUIDE.md)** — Monitor your positions live
 5. **[Scripts Index](SCRIPTS_INDEX.md)** — Find the right startup script
 
@@ -15,7 +15,7 @@ Start here if you want to run the trading system.
 Start here if you want to understand or extend the system.
 
 1. **[Architecture Overview](architecture/SYSTEM_ARCHITECTURE_MAP.md)** — 5-phase startup, subsystem map
-2. **[Module Reference](MODULES_AT_A_GLANCE.md)** — All 715 modules across 24 domains
+2. **[Module Reference](status/MODULES_AT_A_GLANCE.md)** — All 715 modules across 24 domains
 3. **[Intelligence Wiring Matrix](architecture/INTELLIGENCE_WIRING_MATRIX.md)** — What feeds what
 4. **[Open Market Data Matrix](architecture/OPEN_MARKET_DATA_MATRIX.md)** — Data topology
 5. **[Theory to Code](architecture/THEORY_TO_CODE.md)** — Research concepts → implementations
@@ -24,7 +24,7 @@ Start here if you want to understand or extend the system.
 ## Researcher Path
 Start here if you're interested in the harmonic/mathematical research.
 
-1. **[HNC White Paper](HNC_UNIFIED_WHITE_PAPER.md)** — Harmonic Nexus Core mathematical framework
+1. **[HNC White Paper](whitepapers/HNC_UNIFIED_WHITE_PAPER.md)** — Harmonic Nexus Core mathematical framework
 2. **[Ancient Convergence](research/ANCIENT_CONVERGENCE.md)** — 12 civilizations, 47+ convergence points
 3. **[Bot Intelligence](research/BOT_INTELLIGENCE.md)** — 23 algorithms, 37 firms profiled
 4. **[Financial Exposure](research/FINANCIAL_EXPOSURE.md)** — Market extraction evidence

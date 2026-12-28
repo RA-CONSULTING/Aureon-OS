@@ -14,7 +14,7 @@ def _write(path: Path, text: str) -> None:
 
 def _fixture_root(tmp_path: Path) -> Path:
     _write(
-        tmp_path / "docs/HNC_UNIFIED_WHITE_PAPER.md",
+        tmp_path / "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md",
         (
             "The Harmonic Nexus Core defines the Master Formula, harmonic coherence, "
             "Aureon Trading System, Queen AI, Seer, Lyra, Auris, ThoughtBus, Mycelium, "

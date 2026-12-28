@@ -10,7 +10,7 @@ Powered end-to-end by `aureon.operator.sovereign_autonomous_cognition`:
   - Live Keyed APIs (NOAA, NASA, USGS, Alpaca, Kraken, Binance) & Live Faculties
   - Live Wikipedia & Open-Web Acquisition
   - Autonomous `CodeArchitect` Skill Authoring, Existing Skill Execution & Sandbox
-  - 12-Scenario Live Benchmark Scorecard (`scripts/benchmark_agent_harness.py`)
+  - 12-Scenario Live Benchmark Scorecard (`scripts/benchmarks/benchmark_agent_harness.py`)
   - Local `aureon-7b-v65k` GPU inference (`http://127.0.0.1:11435/v1`) + HNC Gears
 
 Zero external LLMs (`borrowed_model_fallback=False`).

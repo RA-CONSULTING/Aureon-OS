@@ -64,7 +64,7 @@ Two more distinct pairs, neither equal to generation 1 or generation 2, are in t
 | Type | Name | File | Commit |
 | --- | --- | --- | --- |
 | api_key, api_secret | `BINANCE_API_KEY`, `BINANCE_API_SECRET` | `Aueron-Trading-Quantum-Quackers-War-Ready-Version--alert-autofix-gl1/LIVE_DEPLOYMENT_STATUS.md`, `Aueron-Trading-Quantum-Quackers-War-Ready-Version--alert-autofix-gl1/docs/LIVE_MONEY_GUIDE.md` | `60e006d9d796` on `origin/main`. Repeated at `ddad512e3916`, which is not on `origin/main` |
-| api_key, api_secret | `BINANCE_API_KEY`, `BINANCE_API_SECRET` | `Aueron-Trading-Quantum-Quackers-War-Ready-Version--alert-autofix-gl1/docs/SYSTEM_STATUS.md` | `60e006d9d796` on `origin/main`. Repeated at `ddad512e3916`, which is not on `origin/main` |
+| api_key, api_secret | `BINANCE_API_KEY`, `BINANCE_API_SECRET` | `Aueron-Trading-Quantum-Quackers-War-Ready-Version--alert-autofix-gl1/docs/status/SYSTEM_STATUS.md` | `60e006d9d796` on `origin/main`. Repeated at `ddad512e3916`, which is not on `origin/main` |
 
 ### Capital.com
 

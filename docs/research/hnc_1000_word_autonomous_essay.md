@@ -120,7 +120,7 @@ This closing calibration keeps the benchmark grounded in evidence coherence repe
 
 ## Source Evidence Read
 
-- `hnc_unified_white_paper`: `docs/HNC_UNIFIED_WHITE_PAPER.md` present=`True` role=primary local HNC framework description
+- `hnc_unified_white_paper`: `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` present=`True` role=primary local HNC framework description
 - `hnc_verified_whitepaper`: `docs/research/HNC_WHITEPAPER_VERIFIED.md` present=`True` role=verified HNC research packet
 - `hnc_research_hub`: `docs/research/AUREON_WHITE_PAPER_RESEARCH_HUB.md` present=`True` role=research hub and supporting HNC narrative
 - `metacognition_packet`: `frontend/public/aureon_research_metacognition.json` present=`True` role=current metacognitive concept and route proof

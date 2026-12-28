@@ -205,7 +205,7 @@ app = Flask(__name__)
 registry = SystemRegistry()
 
 ACTIVE_POSITION_FILE = "active_position.json"
-ELEPHANT_HISTORY_FILE = "elephant_unified_history.jsonl"
+ELEPHANT_HISTORY_FILE = "data/state_baselines/elephant_unified_history.jsonl"
 THOUGHTS_FILE = "thoughts.jsonl"
 LIVE_THOUGHT_LIMIT = 50
 

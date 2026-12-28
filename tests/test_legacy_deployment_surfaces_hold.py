@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 PYTHON_HOLD_SURFACES = (
-    ROOT / "run_real_dryrun_tick.py",
+    ROOT / "scripts" / "legacy" / "run_real_dryrun_tick.py",
     ROOT / "scripts" / "validation" / "benchmark_live_multidaemon.py",
     ROOT / "scripts" / "diagnostics" / "check_system_logs.py",
     ROOT / "scripts" / "python" / "deploy_digital_ocean.py",
@@ -83,9 +83,9 @@ LEGACY_START_TARGETS = {
 }
 
 WINDOWS_CMD_TARGETS = {
-    "scripts/start_trading.bat": "unified-market-trader",
-    "scripts/run_miner.bat": "mind-hub",
-    "scripts/run_probability_generator.bat": "self-questioning",
+    "scripts/legacy/start_trading.bat": "unified-market-trader",
+    "scripts/legacy/run_miner.bat": "mind-hub",
+    "scripts/legacy/run_probability_generator.bat": "self-questioning",
     "scripts/runners/ingest_all_global_history.cmd": "data-ocean",
     "scripts/runners/ingest_economic_calendar.cmd": "data-ocean",
     "scripts/runners/ingest_existing_feeds.cmd": "data-ocean",
@@ -107,10 +107,10 @@ WINDOWS_CMD_TARGETS = {
 }
 
 WINDOWS_PS_TARGETS = {
-    "scripts/START_WINDOWS.ps1": "organism",
-    "scripts/run_scorm_existing_chrome.ps1": "scorm-benchmark",
-    "scripts/start_full_ecosystem.ps1": "organism",
-    "scripts/start_queen_hive_mind.ps1": "queen-eternal-machine",
+    "scripts/legacy/START_WINDOWS.ps1": "organism",
+    "scripts/legacy/run_scorm_existing_chrome.ps1": "scorm-benchmark",
+    "scripts/legacy/start_full_ecosystem.ps1": "organism",
+    "scripts/legacy/start_queen_hive_mind.ps1": "queen-eternal-machine",
     "scripts/runners/run_alpaca_capital_style.ps1": "unified-market-trader",
     "scripts/runners/run_aureon_voice_agent.ps1": "local-gui",
     "scripts/runners/run_capital_margin_only.ps1": "unified-market-trader",
@@ -168,7 +168,7 @@ def test_every_python_runner_is_an_allowlisted_terminal_hold() -> None:
     (
         ("scripts/shell/deploy/deploy_digitalocean.sh", "cloud-supervisor"),
         ("scripts/shell/deploy/setup_coinapi.sh", "unified-market-status"),
-        ("scripts/check_flameborn_integration.sh", "flameborn-runtime"),
+        ("scripts/legacy/check_flameborn_integration.sh", "flameborn-runtime"),
         ("scripts/shell/util/capture_test.sh", "capability-demo"),
         ("scripts/shell/util/debug_runner.sh", "unified-market-trader"),
         ("scripts/shell/util/run_diagnostic_with_log.sh", "capability-demo"),
@@ -215,7 +215,7 @@ def test_legacy_shell_surfaces_do_not_mutate_when_fixed_runtime_is_absent(
     for relative_path in (
         "scripts/shell/deploy/deploy_digitalocean.sh",
         "scripts/shell/deploy/setup_coinapi.sh",
-        "scripts/check_flameborn_integration.sh",
+        "scripts/legacy/check_flameborn_integration.sh",
         "scripts/shell/util/capture_test.sh",
         "scripts/shell/util/debug_runner.sh",
         "scripts/shell/util/run_diagnostic_with_log.sh",

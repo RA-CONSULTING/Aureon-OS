@@ -31,7 +31,7 @@ DEFAULT_AUDIT_MD = Path("docs/audits/aureon_hnc_essay_benchmark.md")
 SOURCE_SPECS = (
     {
         "id": "hnc_unified_white_paper",
-        "path": "docs/HNC_UNIFIED_WHITE_PAPER.md",
+        "path": "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md",
         "role": "primary local HNC framework description",
         "terms": ("Harmonic Nexus Core", "Master Formula", "Aureon Trading System", "Queen AI"),
     },

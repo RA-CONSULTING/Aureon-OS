@@ -178,8 +178,8 @@ class SiliconGenomeEngine:
         ("gene_btc_hydro", "chr2_scanners_py", "aureon/scanners/aureon_btc_hydro_scanner.py"),
         ("gene_vite_ribosome", "chr5_vite_ts", "website/vite.config.ts"),
         ("gene_ts_cortex_contract", "chr5_vite_ts", "website/src/generated/aureonGenomicContract.ts"),
-        ("gene_ts_silicon_eeg", "chr5_vite_ts", "siliconEegEngine.ts"),
-        ("gene_ts_silicon_genome", "chr5_vite_ts", "siliconGenomeEngine.ts"),
+        ("gene_ts_silicon_eeg", "chr5_vite_ts", "src/engines/siliconEegEngine.ts"),
+        ("gene_ts_silicon_genome", "chr5_vite_ts", "src/engines/siliconGenomeEngine.ts"),
     )
 
     def __init__(
@@ -507,7 +507,7 @@ def run_genomic_falsification_suite(
             "aureon/scanners/aureon_thermo_fluid_nexus.py",
             "aureon/scanners/aureon_btc_hydro_scanner.py",
             "vite.config.ts",
-            "siliconEegEngine.ts",
+            "src/engines/siliconEegEngine.ts",
         ):
             src_f = repo_root / rel
             if src_f.exists():

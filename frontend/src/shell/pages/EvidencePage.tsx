@@ -36,7 +36,7 @@ const TRUTH_LEGEND = [
 const LINKS = [
   { label: "Claims & Evidence (all claims → source → reproduce command)", path: "docs/CLAIMS_AND_EVIDENCE.md" },
   { label: "HNC Falsification Protocol", path: "docs/HNC_FALSIFICATION_PROTOCOL.md" },
-  { label: "HNC Unified White Paper", path: "docs/HNC_UNIFIED_WHITE_PAPER.md" },
+  { label: "HNC Unified White Paper", path: "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md" },
   { label: "Research Hub (methodology §3)", path: "docs/research/AUREON_WHITE_PAPER_RESEARCH_HUB.md" },
 ];
 

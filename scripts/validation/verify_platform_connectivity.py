@@ -4,7 +4,7 @@ Verify connectivity and portfolio state across all trading platforms
 KRAKEN | BINANCE | CAPITAL.COM
 """
 
-from aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
+from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

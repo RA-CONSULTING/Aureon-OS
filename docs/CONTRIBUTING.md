@@ -63,7 +63,7 @@ By contributing code to this repository, you agree that your code contributions 
 
 ## 📖 Useful Resources for Contributors
 
-- [Module Reference](MODULES_AT_A_GLANCE.md) — All 715 modules across 24 domains
+- [Module Reference](status/MODULES_AT_A_GLANCE.md) — All 715 modules across 24 domains
 - [Navigation Guide](NAVIGATION_GUIDE.md) — Learning paths by role
 - [System Architecture Map](architecture/SYSTEM_ARCHITECTURE_MAP.md) — 5-phase startup hierarchy
 - [Intelligence Wiring Matrix](architecture/INTELLIGENCE_WIRING_MATRIX.md) — What feeds what

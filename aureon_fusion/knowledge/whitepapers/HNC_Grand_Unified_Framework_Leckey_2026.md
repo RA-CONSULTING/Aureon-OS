@@ -1271,7 +1271,7 @@ Verified manually to 1.29 ppb
 [14] Garner, H.D. (1977). Detection of anomalous radio signal at 21 cm. Big Ear newsletter. Ohio State University.
 [15] Boyer, T.H. (1975). Random electrodynamics: The theory of classical electrodynamics with classical electromagnetic zero-point radiation. Physical Review D, 11(4), 790.
 [16] Milonni, P.W. (1994). The Quantum Vacuum: An Introduction to Quantum Electrodynamics. Academic Press.
-[17] Leckey, G. (2026). HNC Unified White Paper. Aureon Institute. github.com/RA-CONSULTING/aureon-trading/blob/main/docs/HNC_UNIFIED_WHITE_PAPER.md
+[17] Leckey, G. (2026). HNC Unified White Paper. Aureon Institute. github.com/RA-CONSULTING/aureon-trading/blob/main/docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md
 [18] Leckey, G. (2026). EPAS ZPE Research Paper. Commit 61c0862. github.com/RA-CONSULTING/aureon-trading
 [19] Leckey, G. (2026). The Sagittarius Convergence (v2 corrected). Aureon Institute. docs/The_Sagittarius_Convergence_v2_Corrected.docx
 [20] Leckey, G. (2026). The Doorbell Hypothesis. Aureon Institute. docs/The_Doorbell_Hypothesis_Leckey.docx

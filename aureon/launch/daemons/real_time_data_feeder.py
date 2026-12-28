@@ -10,7 +10,7 @@ WORKSPACE/LOGS, and places no orders.
 import runpy
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "real_time_data_feeder.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "real_time_data_feeder.py"
 
 
 if __name__ == "__main__":

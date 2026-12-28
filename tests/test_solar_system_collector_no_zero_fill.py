@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _collector(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    spec = importlib.util.spec_from_file_location("_ssc_nozero", ROOT / "solar_system_collector.py")
+    spec = importlib.util.spec_from_file_location("_ssc_nozero", ROOT / "aureon" / "daemons" / "solar_system_collector.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.DATA_DIR = tmp_path / "solar_system_data"

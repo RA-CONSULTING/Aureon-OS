@@ -13,7 +13,7 @@ _baton_link(__name__)
 import importlib.util
 from pathlib import Path
 
-_REAL = Path(__file__).resolve().parents[3] / "aureon_self_questioning_runner.py"
+_REAL = Path(__file__).resolve().parents[2] / "daemons" / "aureon_self_questioning_runner.py"
 
 
 def _load_real():

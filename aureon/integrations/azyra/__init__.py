@@ -1,6 +1,6 @@
 """Azyra WMS integration — gated desktop operator bridge, tools, and the
 autonomous warehouse-fix pass. All live actions run through explicit gates and
-report honest blockers; see ``docs/azyra_warehouse_admin_reality_check.md``.
+report honest blockers; see ``docs/notes/azyra_warehouse_admin_reality_check.md``.
 """
 
 from aureon.integrations.azyra.operator_bridge import ActionResult, AzyraOperatorBridge

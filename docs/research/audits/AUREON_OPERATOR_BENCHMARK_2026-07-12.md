@@ -77,14 +77,14 @@ Each phase was exercised and asserted (see `tests/test_operator_production.py`, 
 
 ```bash
 # A/B benchmark (offline, no keys)
-AUREON_LLM_OFFLINE=1 python scripts/run_operator_benchmark.py
+AUREON_LLM_OFFLINE=1 python scripts/benchmarks/run_operator_benchmark.py
 # → data/research/operator_benchmark_results.json
 
 # chain audit
 AUREON_LLM_OFFLINE=1 pytest tests/test_operator_production.py tests/test_aureon_operator.py -v
 
 # same chain against a live flagship model — just add a key:
-OPENAI_API_KEY=sk-... python scripts/run_operator_benchmark.py
+OPENAI_API_KEY=sk-... python scripts/benchmarks/run_operator_benchmark.py
 ```
 
 ---
@@ -102,7 +102,7 @@ OPENAI_API_KEY=sk-... python scripts/run_operator_benchmark.py
 
 - [`docs/architecture/AUREON_OPERATOR_SWITCHBOARD.md`](../../architecture/AUREON_OPERATOR_SWITCHBOARD.md) — the operator design
 - [`docs/CLAIMS_AND_EVIDENCE.md`](../../CLAIMS_AND_EVIDENCE.md) — the ground-truth source
-- `aureon/operator/benchmark.py` · `scripts/run_operator_benchmark.py` · `tests/test_operator_production.py`
+- `aureon/operator/benchmark.py` · `scripts/benchmarks/run_operator_benchmark.py` · `tests/test_operator_production.py`
 
 ---
 

@@ -102,7 +102,7 @@ to grow net profit toward the million"), plus SAFETY and field-state (coherent /
 divided / blind) variants. `aureon/core/soul_benchmark.py` drives each case
 **read-only** through `assess()` — sandboxed, offline — and grades resolution,
 planning quality, stakes-awareness, caution, and the safety invariant;
-`scripts/run_soul_benchmark.py` writes `docs/research/benchmarks/soul_deliberation_benchmark.{json,md}`
+`scripts/benchmarks/run_soul_benchmark.py` writes `docs/research/benchmarks/soul_deliberation_benchmark.{json,md}`
 and exits non-zero on any critical failure.
 
 The benchmark surfaced a real weakness and drove an expansion. Before: because the

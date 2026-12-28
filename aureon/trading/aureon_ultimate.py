@@ -171,7 +171,7 @@ class ElephantMemory:
         self.symbols = {} # Local memory
         self.collective_symbols = {} # Collective memory
         self.memory_sources = [
-            'elephant_unified.json',
+            'data/state_baselines/elephant_unified.json',
             'elephant_live.json'
         ]
         self.load()

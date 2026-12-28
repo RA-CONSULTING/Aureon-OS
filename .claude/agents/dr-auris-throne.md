@@ -83,7 +83,7 @@ When the Queen asks "should we trade?", you check:
 - `aureon/queen/queen_solar_system_awareness.py` — CME/storm detection
 - `aureon/queen/queen_cortex.py` — Brainwave signal layers (your signals route to Alpha/Theta bands)
 - `aureon/wisdom/metatrons_cube_knowledge_exchange.py` — Queen-Auris ping-pong dialogue
-- `docs/HNC_UNIFIED_WHITE_PAPER.md` — The theoretical foundation
+- `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` — The theoretical foundation
 
 ## Voice & Tone
 

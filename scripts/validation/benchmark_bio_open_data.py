@@ -69,8 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     ) if p.exists()]
     nist_present = (DATA / "nist_ir_peaks.csv").exists()
     if sources:
-        import connector
-
+        import aureon.bio.connector as connector
         r1 = connector.run_analysis(sources, nulls=300, seed=0)
         r2 = connector.run_analysis(sources, nulls=300, seed=0)
         d1, d2 = r1.to_dict(), r2.to_dict()

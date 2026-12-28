@@ -8,7 +8,7 @@ Author: Aureon Trading System
 Date: January 2026
 """
 
-from aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
+from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
 # =============================================================================
 # AUTOMATIC CATEGORIZATION RULES
 # =============================================================================
@@ -164,7 +164,7 @@ from dataclasses import dataclass
 import math
 
 # Import other Aureon systems (creates dependency edges in hub)
-from aureon_thought_bus import ThoughtBus, Thought
+from aureon.core.aureon_thought_bus import ThoughtBus, Thought
 from aureon_queen_hive_mind import QueenHiveMind
 
 # Sacred constants (tracked by hub)

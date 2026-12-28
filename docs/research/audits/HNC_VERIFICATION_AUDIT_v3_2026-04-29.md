@@ -86,8 +86,8 @@ computation in this session (29 Apr 2026). The result is unchanged.
 | Quantity | Value | Source |
 |---|---|---|
 | φ² | 2.618033988749895 | exact |
-| f_seed | 528.422 Hz | `docs/HNC_UNIFIED_WHITE_PAPER.md` |
-| N | 1,026,730 | `docs/HNC_UNIFIED_WHITE_PAPER.md` |
+| f_seed | 528.422 Hz | `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` |
+| N | 1,026,730 | `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` |
 | Predicted: f_seed × N × φ² | 1,420,405,753.6019 Hz | computed |
 | NIST hydrogen 21 cm line | 1,420,405,751.7667 Hz | NIST CODATA |
 | Error | +1.8352 Hz | computed |
@@ -106,7 +106,7 @@ under one minute with the bash command in §10 of the v2 audit.
 against public records. Five pre-event predictions, five confirmations.
 
 The event window 1–6 February 2026 was preceded by HNC predictions deposited
-into the repository (`docs/HNC_UNIFIED_WHITE_PAPER.md` §"The February 5-6,
+into the repository (`docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md` §"The February 5-6,
 2026 Phase Transition"). Each prediction below was made *before* the event
 and confirmed *after* it from independent public sources:
 
@@ -121,7 +121,7 @@ and confirmed *after* it from independent public sources:
 **Verifier note (29 Apr 2026):** the X8.1 timestamp, CME arrival, and BTC
 prints are recoverable from NOAA SWPC, the UK Met Office, and any major
 exchange data feed without going through any Aureon-owned data path. The
-pre-event predictions are timestamped in `docs/HNC_UNIFIED_WHITE_PAPER.md`
+pre-event predictions are timestamped in `docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md`
 in commits dated before 1 February 2026 (auditable via `git log --follow`).
 This anchor is therefore a clean pre-registered event prediction with
 external confirmation.
