@@ -10,16 +10,20 @@
 
 ![In-House LLM: Aureon-7B + HNC-v2](https://img.shields.io/badge/in--house%20LLM-Aureon--7B%20%2B%20HNC--v2-00b894.svg)
 ![External LLMs Required: ZERO](https://img.shields.io/badge/external%20LLMs-NONE%20(100%25%20sovereign)-blue.svg)
+[![HF Model: GaryLeckey/aureon-7b](https://img.shields.io/badge/%F0%9F%A4%97%20HF%20Model-GaryLeckey%2Faureon--7b-ffd21e.svg)](https://huggingface.co/GaryLeckey/aureon-7b)
+[![HF Space: GaryLeckey/aureon-os](https://img.shields.io/badge/%F0%9F%A4%97%20HF%20Space-GaryLeckey%2Faureon--os-ff9d00.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
 ![Autonomy: Full Plug-and-Play](https://img.shields.io/badge/autonomy-live%20armed%20%26%20plug--and--play-success.svg)
 ![Release boundary: HOLD](https://img.shields.io/badge/release%20boundary-HOLD-orange.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 
+**[Plug & Play Boot](#autonomous-plug-and-play-with-built-in-aureon-7b-llm-zero-external-models)** | **[Live UI Gallery](#live-console--autonomous-ui-gallery)** | **[Hugging Face 7B & Spaces](#hugging-face-ecosystem--aureon-7b-live-spaces--isambard-ai-archives)** | **[Developer Guide](#developer-plug-and-play--dependencies-guide)**
+
 *A product of [R&A Consulting and Brokerage Services Ltd](COMPANY.md) — trading as **Aureon Zorza Technologies** · Belfast, Northern Ireland · Silver-level Innovate NI innovator.*
 
 </div>
 
-> **100% Self-Contained & Plug-and-Play — No OpenAI, Anthropic, or External LLM Needed:** Aureon OS ships directly with its own in-house **Aureon 7B (`aureon-7b-v65k`)** tokenizer, configs, and **40.37M-parameter Conversational & Tool-Use LoRA** ([`models/aureon-7b-v65k/`](models/aureon-7b-v65k/)) alongside the **HNC Harmonic LLM v2** Ogham32 + GPNC 1.750-bit prime-compressed model ([`models/aureon-hnc-v2-ogham32/`](models/aureon-hnc-v2-ogham32/)). Any user can clone `main` and boot the full live-armed autonomous stack in one command via [`scripts/launch/aureon-plug-live.cmd`](scripts/launch/aureon-plug-live.cmd) (Windows) or [`./scripts/launch/aureon-plug-live.sh`](scripts/launch/aureon-plug-live.sh) (Linux/macOS) — see **[Autonomous Plug-and-Play with Built-In Aureon 7B LLM](#autonomous-plug-and-play-with-built-in-aureon-7b-llm-zero-external-models)** below.
+> **Built-In Aureon 7B + HNC v2 LLM (Zero External LLMs):** Ships with [`models/aureon-7b-v65k/`](models/aureon-7b-v65k/), [`GaryLeckey/aureon-7b`](https://huggingface.co/GaryLeckey/aureon-7b), and [`models/aureon-hnc-v2-ogham32/`](models/aureon-hnc-v2-ogham32/). Boot live via `scripts\launch\aureon-plug-live.cmd` or `./scripts/launch/aureon-plug-live.sh`.
 
 How this project is reviewed, tested, and kept safe is described in [`docs/TRUST.md`](docs/TRUST.md).
 
@@ -131,6 +135,10 @@ Older notes in `docs/` (for example `docs/AUREON_MIND_STATUS.md`), `aureon-tradi
 
 ## Autonomous Plug-and-Play with Built-In Aureon 7B LLM (Zero External Models)
 
+<div align="center">
+<img src="docs/images/aureon_sovereign_architecture_banner.svg" alt="Aureon OS Sovereign Architecture — Built-in Aureon 7B + HNC Harmonic LLM v2 + 46 Organs + 4-Venue Execution" width="100%" />
+</div>
+
 Aureon OS is engineered as a **fully sovereign, live-armed autonomous organism** that runs 100% on its own in-house language models, native neural audio stack, 1,561-node Connectome, 46 supervised organs, and dual-key governed multi-exchange execution router — **requiring zero OpenAI, Claude, Gemini, or external cloud LLM APIs (`borrowed_model_fallback=False`)**.
 
 ### 1 · Built-In Aureon LLM & Neural Audio Stack Included in This Repo
@@ -197,6 +205,74 @@ python scripts/aureon_autonomous_plug_and_play.py --stop
 | `http://127.0.0.1:8787/` | **FocusDirector & Cognition Stack** | Real-time WebSocket `/command-stream`, `/api/cognition`, and HNC/Auris/QGITA brain-proof telemetry. |
 | `http://127.0.0.1:8077/mcp` | **Public MCP Server** | Local Model Context Protocol server exposing HNC, Auris, and QGITA tools. |
 | `http://127.0.0.1:8799/` | **Organism Circulation Bus** | Shared ThoughtBus, Mycelium, and ChirpBus OCDM pulse circulation across all 46 supervised organs. |
+
+---
+
+## Live Console & Autonomous UI Gallery
+
+Real screenshots captured directly from the running Aureon OS Unified React Console (`http://127.0.0.1:5173/`) and local CUDA `aureon-7b-v65k` + `conversational_lora` runtime (`:11435` / `:8792`) with zero external LLM fallbacks:
+
+<div align="center">
+<img src="docs/images/ui_ship_bridge_command_console.png" alt="Aureon OS Ship Bridge & 3D Planetary Command Console — R3F WebGL2 Globe, GPU Waterfall, 48/48 Wired Core Mesh, and 4-Layer SHA-256 Evidence Spine" width="100%" />
+<br/><sub><b>Ship Bridge &amp; 3D Planetary Command Console (<code>/</code>)</b> — Live R3F WebGL2 geomagnetic Earth globe, GPU ring-buffer waterfall, 48/48 wired trading &amp; harmonic intelligence engines (<code>Chirp 3,683</code>), Dr. Auris 7B Mind Council, and the 4-layer SHA-256 evidence spine (<code>10-9-1 UNITY</code>).</sub>
+</div>
+
+<br/>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui_sovereign_agent_harness_entity_loop.png" alt="Sovereign LLM Agent Harness & Autonomous Living Entity Loop" width="100%" />
+      <br/><sub><b>Sovereign LLM Agent Harness &amp; Living Entity Loop (<code>/console/agent-harness</code>)</b> — Running <code>aureon-7b-v65k · cuda</code> in <code>AUTONOMY: FULL</code> with <code>18/18</code> tools, <code>1,382/1,563</code> woven Connectome nodes (<code>unfelt=0</code>), <code>20/20</code> live scenario benchmark pass rate, Obsidian vault sync, offline neural Auto-Speak, and autonomous skill-authoring cycles.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui_hnc_llm_v2_ogham_gpnc_chirp.png" alt="HNC Harmonic LLM v2 — Ogham32, GPNC Prime Compression & ChirpBus OCDM" width="100%" />
+      <br/><sub><b>HNC Harmonic LLM v2 — Ogham32 + GPNC Prime Compression + ChirpBus OCDM</b> — 100% in-house neural trace &amp; Fleadh Swarm Council verifying <code>9.1429×</code> 1.750-bit Vogel-Prime weight compression (<code>13.03 GiB → 1.43 GiB</code>), <code>0/0</code> RNS-CRT integer matmul error, and <code>+14.908 dB</code> 36-channel Fresnel OCDM SNR.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui_autonomous_code_and_market_feeds.png" alt="100% In-House Live Market Feeds & Sandbox-Verified Code Synthesis" width="100%" />
+      <br/><sub><b>Live Multi-Venue Feeds &amp; Sandbox-Verified Code Synthesis</b> — Real-time Kraken, Binance &amp; Alpaca spot/margin telemetry paired with local <code>aureon-7b-v65k</code> Python code generation, AST + sandbox execution validation (<code>code_validate</code>), and offline neural TTS playback.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui_platform_overview_live.png" alt="Aureon Platform Unified Overview — 99.8% Automation Coverage" width="100%" />
+      <br/><sub><b>Unified Platform Overview (<code>/console/overview</code>)</b> — Real-time multi-exchange, planetary (<code>Kp 1.00</code>, USGS seismic), and HNC/Auris stream (<code>Γ 0.650 · FLOWING · 4/4 Consensus</code>) with <code>99.8%</code> measured organism connectivity and surfacing coverage.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/ui_live_seats_gateway.png" alt="Live Seats Multi-Organ Gateway Proxy" width="100%" />
+      <br/><sub><b>Live Seats Multi-Organ Gateway (<code>/console/seats</code>)</b> — Over 25 dedicated subsystem consoles (Operator Gateway, Circulation Bus, Fusion Seat, Market Status, Orca, Neural Canvas, Thought-Action Hub, Queen Unified, Earth Shield, Trader &amp; Kraken Telemetry) unified under one browser tab bar.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/antarctic_4d_panels.png" alt="4D Planetary, Ionospheric & Antarctic Harmonic Telemetry" width="100%" />
+      <br/><sub><b>4D Planetary, Ionospheric &amp; Antarctic Harmonic Panels</b> — Multi-substrate geophysical, Schumann resonance, and polar ionospheric phase-coherence visualization feeding the canonical HNC field.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Hugging Face Ecosystem — Aureon 7B, Live Spaces & Isambard-AI Archives
+
+All official Aureon language models, public interactive Spaces, BPE-65k tokenizers, and Isambard-AI GH200 supercomputer training & evaluation archives are published under **[`huggingface.co/GaryLeckey`](https://huggingface.co/GaryLeckey)**:
+
+| Type | Official Hugging Face Repository | Contents, Provenance & Integration |
+|---|---|---|
+| **🤗 Canonical 7B LLM** | **[`GaryLeckey/aureon-7b`](https://huggingface.co/GaryLeckey/aureon-7b)** | **Aureon 7B (`aureon-7b-v65k` / `aureon-7b-sft-label-fix`)** — `6,995,383,808` parameters, 28 layers, 3,584 hidden size, 32,768 context, 65,536 byte-level BPE vocabulary, `13.99 GB` BF16 `model.safetensors`. Trained from random initialization on Isambard-AI (`35.18B` pretrain tokens + `62.66M` supervised tokens). Pinned rev `0757a7bdc36b190e9641a4cf421f89b9c66fab05` · SHA-256 `48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb` · auto-fetched by [`scripts/bootstrap_aureon_llm.py`](scripts/bootstrap_aureon_llm.py) and paired with the in-repo 40.37M [`conversational_lora`](models/aureon-7b-v65k/conversational_lora/). |
+| **🚀 Live HF Space** | **[`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os)** | **Aureon OS Public Demonstration Space** — Hosted Docker Space showcasing Aureon OS HNC, Auris, and read-only cognitive telemetry in the browser ([`deploy/huggingface/`](deploy/huggingface/README.md)). |
+| **📦 Public MCP Mirror** | **[`GaryLeckey/aureon-public`](https://huggingface.co/GaryLeckey/aureon-public)** | Public read-only Model Context Protocol & pinned source verification mirror. |
+| **📚 Pretrain & SFT Data** | **[`datasets/GaryLeckey/aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data)** | Isambard-AI pretraining inputs, [`aureon_tokenizer.json`](models/aureon-7b-v65k/hf/tokenizer.json) provenance report, and curated SFT datasets ([card](huggingface/aureon-isambard-data/README.md)). |
+| **📈 Checkpoints & Evals** | **[`datasets/GaryLeckey/aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs)** | Complete `runs/aureon-7b-v65k` (through step `19,000` / `35.18B` tokens) and `runs/aureon-7b-sft-label-fix` checkpoint manifests, training logs, and 1,125-row evaluation receipts ([card](huggingface/aureon-isambard-runs/README.md)). |
+| **🏛️ Cluster Evidence** | **[`datasets/GaryLeckey/aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive)** | Full Isambard-AI HNC organism research, mathematical validation, and cluster provenance archive ([card](huggingface/aureon-isambard-archive/README.md)). |
+
+**Bundled Local Gradio Space Apps Included in [`huggingface/`](huggingface/README.md) (100% Offline Loopback `127.0.0.1`):**
+
+- **[`huggingface/hnc-field/`](huggingface/hnc-field/)** — Interactive HNC Master Formula $\Lambda(t)$ Reality Field & Multiverse Extension explorer.
+- **[`huggingface/auris-coherence/`](huggingface/auris-coherence/)** — 9-Node Auris Coherence Council & market-texture replay inspector.
+- **[`huggingface/qgita-snr/`](huggingface/qgita-snr/)** — QGITA Signal-to-Noise Ratio, Fibonacci Time-Compression Point (FTCP), and Lighthouse event analyzer.
+- **[`huggingface/aureon-7b/`](huggingface/aureon-7b/)** — Canonical Aureon 7B model card, evaluation summary, and Hub validation scripts.
 
 ---
 
@@ -431,8 +507,10 @@ flowchart TB
 | **Multi-user platform** | End-user sign-in with **per-user encrypted keys**, each user reasoning on their own models, and a default-deny boundary between a signed-in user's account and the instance's control plane. | [`aureon/operator/identity.py`](aureon/operator/identity.py) · [MULTI_TENANT_AUTH.md](docs/architecture/MULTI_TENANT_AUTH.md) |
 
 <div align="center">
-<img src="public/hnc_dashboard.png" alt="Aureon HNC dashboard" width="48%" />
-<img src="public/harmonic_wave_analysis.png" alt="Harmonic wave analysis" width="48%" />
+<img src="public/hnc_dashboard.png" alt="Aureon HNC dashboard" width="32%" />
+<img src="public/harmonic_wave_analysis.png" alt="Harmonic wave analysis" width="32%" />
+<img src="public/market_pattern_analysis.png" alt="Multi-horizon harmonic market pattern analysis" width="32%" />
+<br/><sub>Left to right: HNC Coherence Telemetry · Multi-Band Harmonic Wave Spectrum · Multi-Horizon Market Pattern &amp; QGITA Phase Analysis</sub>
 </div>
 
 ### Operator preflight, containers, and the strict suite

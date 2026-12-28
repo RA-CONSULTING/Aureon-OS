@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-label="Aureon OS Sovereign Architecture — Built-in Aureon 7B + HNC Harmonic LLM v2">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="50%" stop-color="#0d1424"/>
+      <stop offset="100%" stop-color="#09101d"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Background & Subtle Grid -->
+  <rect width="1280" height="520" rx="16" fill="url(#bg)" stroke="#1e293b" stroke-width="2"/>
+  <g stroke="#1e293b" stroke-width="0.6" opacity="0.45">
+    <line x1="0" y1="86" x2="1280" y2="86"/>
+    <line x1="320" y1="86" x2="320" y2="480"/>
+    <line x1="960" y1="86" x2="960" y2="480"/>
+  </g>
+
+  <!-- Top Header Bar -->
+  <rect x="24" y="18" width="1232" height="54" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+  <circle cx="52" cy="45" r="11" fill="url(#goldGrad)" filter="url(#glow)"/>
+  <text x="74" y="42" fill="#f8fafc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="0.8">AUREON OS — HARMONIC NEXUS CORE</text>
+  <text x="74" y="60" fill="#94a3b8" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12">100% Sovereign In-House AI Operating System · Built-In Aureon 7B + HNC LLM v2 · Zero External Cloud LLMs Required</text>
+
+  <!-- Header Pills -->
+  <rect x="850" y="30" width="186" height="28" rx="14" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+  <text x="943" y="48" text-anchor="middle" fill="#6ee7b7" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" font-weight="700">EXTERNAL LLMs: ZERO</text>
+  <rect x="1048" y="30" width="192" height="28" rx="14" fill="#451a03" stroke="#f59e0b" stroke-width="1"/>
+  <text x="1144" y="48" text-anchor="middle" fill="#fcd34d" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" font-weight="700">46 ORGANS · 16 LIVE PORTS</text>
+
+  <!-- COLUMN 1: PLANETARY & MARKET SUBSTRATES -->
+  <rect x="24" y="102" width="276" height="368" rx="12" fill="#0b1324" stroke="#1e3a5f" stroke-width="1.5"/>
+  <rect x="24" y="102" width="276" height="36" rx="12" fill="#0f2342"/>
+  <text x="162" y="125" text-anchor="middle" fill="#7dd3fc" font-family="Segoe UI, Inter, sans-serif" font-size="13" font-weight="700" letter-spacing="0.6">1 · PLANETARY &amp; MARKET FEEDS</text>
+
+  <g font-family="Segoe UI, Inter, sans-serif" font-size="11.5">
+    <rect x="40" y="152" width="244" height="58" rx="8" fill="#111c33" stroke="#1e3a5f"/>
+    <text x="54" y="172" fill="#38bdf8" font-weight="700">Solar &amp; Geomagnetic Observatory</text>
+    <text x="54" y="190" fill="#cbd5e1">NOAA SWPC · Kp/Solar Wind · GOES-18 XRS</text>
+    <text x="54" y="204" fill="#64748b" font-size="10.5">Schumann 7.83 Hz · ROTI Ionosphere</text>
+
+    <rect x="40" y="222" width="244" height="58" rx="8" fill="#111c33" stroke="#1e3a5f"/>
+    <text x="54" y="242" fill="#38bdf8" font-weight="700">Celestial &amp; Seismic Ephemeris</text>
+    <text x="54" y="260" fill="#cbd5e1">NASA JPL DE440 · Exoplanet Sky Map</text>
+    <text x="54" y="274" fill="#64748b" font-size="10.5">USGS Seismic · EONET · 190 Seer Runes</text>
+
+    <rect x="40" y="292" width="244" height="58" rx="8" fill="#111c33" stroke="#1e3a5f"/>
+    <text x="54" y="312" fill="#38bdf8" font-weight="700">Single-Flow Market Substrate</text>
+    <text x="54" y="330" fill="#cbd5e1">Kraken · Capital.com · Alpaca · Binance</text>
+    <text x="54" y="344" fill="#64748b" font-size="10.5">WebSocket + Shared Cache (0 dup calls)</text>
+
+    <rect x="40" y="362" width="244" height="92" rx="8" fill="#111c33" stroke="#1e3a5f"/>
+    <text x="54" y="382" fill="#38bdf8" font-weight="700">Open Knowledge &amp; Connectome</text>
+    <text x="54" y="400" fill="#cbd5e1">1,563-Node Woven Connectome</text>
+    <text x="54" y="416" fill="#cbd5e1">1,670+ Note Obsidian Knowledge Vault</text>
+    <text x="54" y="434" fill="#64748b" font-size="10.5">Wikipedia · Open-Web · 12 Wisdom Corpora</text>
+  </g>
+
+  <!-- COLUMN 2 (CENTER): IN-HOUSE SOVEREIGN LLM & 3-GEAR COGNITION -->
+  <rect x="336" y="102" width="608" height="368" rx="12" fill="#0d1526" stroke="#f59e0b" stroke-width="1.8"/>
+  <rect x="336" y="102" width="608" height="36" rx="12" fill="#291a07"/>
+  <text x="640" y="125" text-anchor="middle" fill="#fcd34d" font-family="Segoe UI, Inter, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0.7">2 · IN-HOUSE SOVEREIGN LLM CORE &amp; 3-GEAR ORGANISM MIND (:11435 + :8792)</text>
+
+  <!-- Top Cards inside Center: Aureon 7B + HNC LLM v2 -->
+  <rect x="354" y="152" width="280" height="118" rx="10" fill="#131c31" stroke="#f59e0b" stroke-width="1.3"/>
+  <text x="368" y="173" fill="#fbbf24" font-family="Segoe UI, Inter, sans-serif" font-size="13" font-weight="700">Aureon 7B (aureon-7b-v65k)</text>
+  <text x="368" y="191" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• 6.995B Params · BPE-65k · Isambard-AI GH200</text>
+  <text x="368" y="208" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• Bundled 40.37M Conversational QLoRA in Git</text>
+  <text x="368" y="225" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• 4-bit NF4 (~6 GB VRAM) + CPU Fallback</text>
+  <text x="368" y="242" fill="#6ee7b7" font-family="Consolas, monospace" font-size="10.5">HF: GaryLeckey/aureon-7b (SHA-256 Pinned)</text>
+  <text x="368" y="258" fill="#94a3b8" font-family="Consolas, monospace" font-size="10">GPU Logit-Constrained JSON Contract Decoder</text>
+
+  <rect x="648" y="152" width="278" height="118" rx="10" fill="#131c31" stroke="#10b981" stroke-width="1.3"/>
+  <text x="662" y="173" fill="#34d399" font-family="Segoe UI, Inter, sans-serif" font-size="13" font-weight="700">HNC Harmonic LLM v2 (Bundled)</text>
+  <text x="662" y="191" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• Ships 100% Inside Repo (models/ · 15.3 MiB)</text>
+  <text x="662" y="208" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• Ogham32 Reversible 5-bit FST/DP Codec</text>
+  <text x="662" y="225" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="11">• GPNC 1.750-bit Vogel-Prime (9.14× Compress)</text>
+  <text x="662" y="242" fill="#6ee7b7" font-family="Consolas, monospace" font-size="10.5">Carry-Free RNS-CRT Exact Integer Matmul</text>
+  <text x="662" y="258" fill="#94a3b8" font-family="Consolas, monospace" font-size="10">36-Ch Discrete Fresnel OCDM ChirpBus (+14.9dB)</text>
+
+  <!-- Middle Bar: 3 Interlocking Gears -->
+  <rect x="354" y="282" width="572" height="72" rx="10" fill="#111a2e" stroke="#475569" stroke-width="1.2"/>
+  <text x="640" y="302" text-anchor="middle" fill="#fde68a" font-family="Segoe UI, Inter, sans-serif" font-size="12" font-weight="700">PRE-INFERENCE 3-GEAR ORGANISM EVIDENCE ENGINE (ALL 3 GEARS ENGAGED)</text>
+  <rect x="368" y="312" width="176" height="32" rx="6" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="456" y="332" text-anchor="middle" fill="#bae6fd" font-family="Consolas, monospace" font-size="11" font-weight="700">GEAR 1: HNC Field Λ(t)</text>
+  <rect x="552" y="312" width="176" height="32" rx="6" fill="#1e293b" stroke="#f59e0b"/>
+  <text x="640" y="332" text-anchor="middle" fill="#fde68a" font-family="Consolas, monospace" font-size="11" font-weight="700">GEAR 2: 9-Node Auris</text>
+  <rect x="736" y="312" width="176" height="32" rx="6" fill="#1e293b" stroke="#10b981"/>
+  <text x="824" y="332" text-anchor="middle" fill="#a7f3d0" font-family="Consolas, monospace" font-size="11" font-weight="700">GEAR 3: QGITA FTCP</text>
+
+  <!-- Bottom Bar inside Center: Sovereign Agent Harness, Entity Loop & Offline Neural Voice -->
+  <rect x="354" y="366" width="572" height="88" rx="10" fill="#111c2d" stroke="#0ea5e9" stroke-width="1.2"/>
+  <text x="370" y="387" fill="#7dd3fc" font-family="Segoe UI, Inter, sans-serif" font-size="12.5" font-weight="700">Sovereign Agent Harness (:8792) · Living Entity Loop · Offline Neural Audio</text>
+  <text x="370" y="406" fill="#cbd5e1" font-family="Segoe UI, Inter, sans-serif" font-size="11">• Fleadh Swarm Council · 27 Guarded Tools · CodeArchitect AST Skill Forge · Self-Questioning AI</text>
+  <text x="370" y="424" fill="#cbd5e1" font-family="Segoe UI, Inter, sans-serif" font-size="11">• Autonomous Self-Run Repair Loop (9/9 Green) · Safe 2-Step Desktop &amp; Shell Control</text>
+  <text x="370" y="442" fill="#6ee7b7" font-family="Segoe UI, Inter, sans-serif" font-size="11">• 100% Local Neural Speech: Kokoro-82M ONNX (24kHz) + 5 Piper VITS Voices + Faster-Whisper STT</text>
+
+  <!-- COLUMN 3: GOVERNED EXECUTION & CONSOLE -->
+  <rect x="980" y="102" width="276" height="368" rx="12" fill="#0b1324" stroke="#065f46" stroke-width="1.5"/>
+  <rect x="980" y="102" width="276" height="36" rx="12" fill="#063729"/>
+  <text x="1118" y="125" text-anchor="middle" fill="#6ee7b7" font-family="Segoe UI, Inter, sans-serif" font-size="13" font-weight="700" letter-spacing="0.6">3 · GOVERNED LIVE EXECUTION</text>
+
+  <g font-family="Segoe UI, Inter, sans-serif" font-size="11.5">
+    <rect x="996" y="152" width="244" height="74" rx="8" fill="#102027" stroke="#10b981"/>
+    <text x="1010" y="172" fill="#34d399" font-weight="700">10-9-1 Unity &amp; Governance</text>
+    <text x="1010" y="190" fill="#cbd5e1">EconomicGovernanceBoundary</text>
+    <text x="1010" y="206" fill="#cbd5e1">Queen Conscience + Druidic Council</text>
+    <text x="1010" y="220" fill="#6ee7b7" font-size="10.5">Venue-Native Marks · [SCALE_GUARD]</text>
+
+    <rect x="996" y="238" width="244" height="114" rx="8" fill="#111c33" stroke="#059669"/>
+    <text x="1010" y="258" fill="#fcd34d" font-weight="700">4-Venue Multi-Exchange Router</text>
+    <text x="1010" y="278" fill="#e2e8f0">• Capital.com — Indices, Gold, FX CFDs</text>
+    <text x="1010" y="296" fill="#e2e8f0">• Kraken — Crypto Spot &amp; Margin Army</text>
+    <text x="1010" y="314" fill="#e2e8f0">• Alpaca — Live US Equities &amp; ETFs</text>
+    <text x="1010" y="332" fill="#e2e8f0">• Binance — Crypto Spot &amp; Liquidity</text>
+    <text x="1010" y="346" fill="#94a3b8" font-size="10">Paper/Public mode when .env keys unset</text>
+
+    <rect x="996" y="364" width="244" height="90" rx="8" fill="#111c33" stroke="#38bdf8"/>
+    <text x="1010" y="384" fill="#38bdf8" font-weight="700">Unified Console &amp; HF Spaces</text>
+    <text x="1010" y="402" fill="#cbd5e1">React + R3F 3D Globe (:5173)</text>
+    <text x="1010" y="418" fill="#cbd5e1">Operator (:8790) · Public MCP (:8077)</text>
+    <text x="1010" y="436" fill="#7dd3fc" font-size="10.5">HF Space: spaces/GaryLeckey/aureon-os</text>
+  </g>
+
+  <!-- Connecting Flow Arrows -->
+  <g stroke="#f59e0b" stroke-width="2.2" fill="none">
+    <line x1="300" y1="286" x2="334" y2="286"/>
+    <polygon points="335,286 327,281 327,291" fill="#f59e0b" stroke="none"/>
+    <line x1="944" y1="286" x2="978" y2="286"/>
+    <polygon points="979,286 971,281 971,291" fill="#10b981" stroke="none"/>
+  </g>
+
+  <!-- Footer -->
+  <text x="640" y="500" text-anchor="middle" fill="#64748b" font-family="Segoe UI, Inter, sans-serif" font-size="11">R&amp;A Consulting and Brokerage Services Ltd (NI696693) · Aureon Zorza Technologies · MIT License · github.com/RA-CONSULTING/Aureon-OS · huggingface.co/GaryLeckey</text>
+</svg>
