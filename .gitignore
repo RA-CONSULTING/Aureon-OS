@@ -329,3 +329,6 @@ queen_conscience_state.json
 sandbox_brain_learning.json
 trained_probability_matrix.json
 unified_learning_state.json
+
+pids/
+*.pid
