@@ -186,10 +186,11 @@ def _phi_capital_deal_owned(deal_id, venue=None) -> bool:
 OLLAMA_CACHE = RADAR_DIR / "ollama_cache"
 OLLAMA_CACHE.mkdir(exist_ok=True)
 
-# Load environment variables from .env
+# Load environment variables from .env (radar-local overrides, root fallback)
 try:
     from dotenv import load_dotenv
     load_dotenv(RADAR_DIR / ".env")
+    load_dotenv(RADAR_DIR.parent / ".env", override=False)
 except ImportError:
     pass  # dotenv not installed, rely on system env
 
@@ -1423,7 +1424,11 @@ class AureonPhiRadar:
                                     continue
                                 # Dynamic, account-aware sizing. Skip the symbol if the
                                 # live account cannot afford even the minimum lot.
-                                live_size = self._compute_live_size(symbol, price, stop_level)
+                                self._pending_live_direction = direction
+                                try:
+                                    live_size = self._compute_live_size(symbol, price, stop_level)
+                                finally:
+                                    self._pending_live_direction = ""
                                 if live_size is None:
                                     logger.warning(f"[LIVE] {symbol} skipped: account cannot "
                                                    f"afford a viable position [fail-closed]")
@@ -1883,14 +1888,32 @@ class AureonPhiRadar:
         live account. Returns None when even the minimum lot cannot be afforded
         or the risk would exceed the daily risk budget."""
         try:
-            # Venue-aware balance: US equities route to Alpaca, so size against
-            # Alpaca buying power rather than Capital.com balance.
+            # Venue-aware balance: US equities route to Alpaca when LONG with
+            # sufficient cash, and fall back to Capital.com CFDs for SHORTs
+            # (cash Alpaca accounts have shorting_enabled=False) or low USD cash.
+            direction = str(getattr(self, "_pending_live_direction", "") or "")
             classification = _classify_symbol(symbol)
             asset_class = classification.get("asset_class", "")
-            if asset_class == "us_equity" and hasattr(self, "router"):
+            short_via_capital = (
+                asset_class == "us_equity"
+                and str(direction or "").strip().upper() in ("SHORT", "SELL")
+                and hasattr(self, "router")
+                and not self.router._alpaca_short_enabled()
+            )
+            use_alpaca_equity = (
+                asset_class == "us_equity"
+                and hasattr(self, "router")
+                and not short_via_capital
+            )
+            if use_alpaca_equity:
                 balance_usd = self.router.venue_balance("alpaca", "USD")
                 gbpusd = self._get_price("GBPUSD") or 1.35
                 balance_gbp = balance_usd / gbpusd
+                if balance_usd < 1.50:
+                    cap_gbp = self.capital_dual.get_live_balance()
+                    if isinstance(cap_gbp, (int, float)) and cap_gbp >= 1.0:
+                        balance_gbp = cap_gbp
+                        use_alpaca_equity = False
             else:
                 balance_gbp = self.capital_dual.get_live_balance()
                 gbpusd = self._get_price("GBPUSD") or 1.35
@@ -1916,10 +1939,9 @@ class AureonPhiRadar:
                     "forex": 3.333, "stock": 20.0, "commodity": 10.0,
                     "index": 5.0, "crypto": 50.0,
                 }.get(category, 10.0)
-            # US single stocks now route to Alpaca (Reg-T ~50% margin) when live
-            # trading is enabled. Use the more conservative Alpaca margin so the
-            # aggregate exposure cap does not reject the order after sizing.
-            if symbol.upper() in ("AAPL", "TSLA", "NVDA") and os.getenv("APCA_LIVE") == "true":
+            # US single stocks route to Alpaca (Reg-T ~50% margin) when live
+            # trading is enabled and routed to Alpaca; Capital CFDs use 20%.
+            if symbol.upper() in ("AAPL", "TSLA", "NVDA") and os.getenv("APCA_LIVE") == "true" and use_alpaca_equity:
                 margin_factor = 50.0
             if min_deal_size is None:
                 min_deal_size = {"US100": 0.001}.get(symbol.upper(), 0.01)
@@ -2777,6 +2799,76 @@ class AureonPhiRadar:
                      f"{close_result.get('error')}")
         return False
 
+    def _get_position_mark(
+        self,
+        pot: HoneyPot,
+        broker_marks: Optional[Dict[Tuple[str, str], Dict[str, Any]]] = None,
+    ) -> Tuple[Optional[float], Optional[float]]:
+        """Return (current_price, broker_unrealized_plpc) from the pot's native venue.
+
+        Alpaca, Kraken, and Binance positions are NEVER priced via Capital.com so
+        Capital's raw-cents single-stock quotes or mismatched epics cannot trigger
+        false exits on non-Capital positions.
+        """
+        venue = str(getattr(pot, "venue", "capital") or "capital").strip().lower()
+        sym = str(getattr(pot, "symbol", "") or "").strip().upper()
+
+        if venue == "alpaca":
+            mark = (broker_marks or {}).get(("alpaca", sym))
+            if isinstance(mark, dict):
+                try:
+                    px = float(mark.get("current_price") or 0.0)
+                except (TypeError, ValueError):
+                    px = 0.0
+                plpc = mark.get("unrealized_plpc")
+                plpc_val = (
+                    float(plpc)
+                    if isinstance(plpc, (int, float)) and not isinstance(plpc, bool)
+                    else None
+                )
+                if px > 0:
+                    return px, plpc_val
+
+            try:
+                alpaca_getter = getattr(self.router, "_alpaca_adapter", None)
+                alpaca = alpaca_getter() if callable(alpaca_getter) else None
+                if alpaca is not None and hasattr(alpaca, "get_quote"):
+                    q = alpaca.get_quote(sym) or {}
+                    px = float(q.get("last") or q.get("ask") or q.get("bid") or 0.0)
+                    if px > 0:
+                        return px, None
+            except Exception as e:
+                logger.debug(f"[PRICE] Alpaca quote fallback failed for {sym}: {e}")
+
+            try:
+                from aureon_price_feed import get_price
+                px = get_price(sym, capital_connector=None, prefer_capital=False)
+                if px and px > 0:
+                    return float(px), None
+            except Exception as e:
+                logger.debug(f"[PRICE] Public quote fallback failed for Alpaca {sym}: {e}")
+            return None, None
+
+        if venue in ("kraken", "binance"):
+            mark = (broker_marks or {}).get((venue, sym))
+            if isinstance(mark, dict):
+                try:
+                    px = float(mark.get("current_price") or 0.0)
+                except (TypeError, ValueError):
+                    px = 0.0
+                if px > 0:
+                    return px, None
+            try:
+                from aureon_price_feed import get_price
+                px = get_price(sym, capital_connector=None, prefer_capital=False)
+                if px and px > 0:
+                    return float(px), None
+            except Exception as e:
+                logger.debug(f"[PRICE] Public quote fallback failed for {venue} {sym}: {e}")
+            return None, None
+
+        return self._get_price(pot.symbol), None
+
     def _check_honey_pot(self):
         """Check all active live positions for target hit, DTP trigger, or expiry.
 
@@ -2787,15 +2879,52 @@ class AureonPhiRadar:
         if not self.live_positions:
             return
 
+        broker_marks: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        if any(
+            not _phi_is_capital_venue(getattr(p, "venue", "capital"))
+            for p in self.live_positions
+        ) and hasattr(self.router, "get_open_positions"):
+            try:
+                for bp in self.router.get_open_positions() or []:
+                    if not isinstance(bp, dict):
+                        continue
+                    key = (
+                        str(bp.get("venue") or "").strip().lower(),
+                        str(bp.get("symbol") or "").strip().upper(),
+                    )
+                    if key[0] and key[1]:
+                        broker_marks[key] = bp
+            except Exception as e:
+                logger.debug(f"[PRICE] broker_marks snapshot failed: {e}")
+
         still_open: List[HoneyPot] = []
         closed_any = False
 
         for pot in self.live_positions:
             try:
-                current_price = self._get_price(pot.symbol)
+                current_price, broker_plpc = self._get_position_mark(pot, broker_marks)
                 if not current_price:
                     still_open.append(pot)
                     continue
+
+                entry_px = float(getattr(pot, "entry_price", 0.0) or 0.0)
+                if entry_px > 0:
+                    ratio = float(current_price) / entry_px
+                    if ratio > 1.50 or ratio < 0.50:
+                        plpc_confirmed = (
+                            isinstance(broker_plpc, (int, float))
+                            and math.isfinite(broker_plpc)
+                            and abs(float(broker_plpc)) >= 0.40
+                        )
+                        if not plpc_confirmed:
+                            logger.error(
+                                f"[SCALE_GUARD] refusing unverified >50% price jump on "
+                                f"{pot.symbol} venue={getattr(pot, 'venue', 'capital')}: "
+                                f"entry={entry_px} quote={current_price} ratio={ratio:.2f}x "
+                                f"broker_plpc={broker_plpc!r} — skipping exit [fail-closed]"
+                            )
+                            still_open.append(pot)
+                            continue
 
                 age = time.time() - pot.opened_at
                 # Ignore target_hit if we have no meaningful target (e.g.

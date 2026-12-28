@@ -229,8 +229,13 @@ def _build_gate_status(root: Path, states: Dict[str, Dict[str, Any]], prompt: st
         "frontend_package": (root / "frontend" / "package.json").exists(),
         "pytest_tests": (root / "tests").exists(),
     }
-    stress_ok = bool(_state_signal(states, "ok"))
-    complex_status = str(_state_signal(states, "status") or "")
+    stress_payload = states.get("state/aureon_complex_build_stress_audit_last_run.json")
+    if isinstance(stress_payload, dict) and stress_payload:
+        stress_ok = bool(stress_payload.get("ok"))
+        complex_status = str(stress_payload.get("status") or "")
+    else:
+        stress_ok = bool(_state_signal(states, "ok"))
+        complex_status = str(_state_signal(states, "status") or "")
     gates: List[Dict[str, Any]] = []
     for blueprint in CODING_GATE_BLUEPRINTS:
         gate_id = blueprint["id"]

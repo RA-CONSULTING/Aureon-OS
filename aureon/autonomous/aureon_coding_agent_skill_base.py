@@ -24,8 +24,46 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Sequence
 
+from aureon.core.aureon_baton_link import link_system as _baton_link
+
+_baton_link(__name__)
+
 from aureon.autonomous.aureon_saas_system_inventory import repo_root_from
 from aureon.obsidian_paths import resolve_obsidian_note_path
+
+
+def _emit_organism_pulse(topic: str, payload: dict[str, Any]) -> None:
+    """Broadcast skill-base state across ThoughtBus, Mycelium, Connectome & ChirpBus."""
+    try:
+        from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+        get_thought_bus().publish(
+            Thought(source="aureon_coding_agent_skill_base", topic=topic, payload=payload)
+        )
+    except Exception:
+        pass
+    try:
+        from aureon.core.aureon_connectome import get_connectome
+
+        conn = get_connectome()
+        conn.touch(__name__)
+        conn.weave(__name__)
+    except Exception:
+        pass
+    try:
+        from aureon.core.aureon_mycelium import get_mycelium
+
+        myc = get_mycelium()
+        if hasattr(myc, "connect_system"):
+            myc.connect_system("aureon_coding_agent_skill_base")
+    except Exception:
+        pass
+    try:
+        from aureon.core.chirp_bus_ocdm import emit_ogham_swar_chirp
+
+        emit_ogham_swar_chirp("skill base synced coherent", coherence=0.9, confidence=0.9)
+    except Exception:
+        pass
 
 SCHEMA_VERSION = "aureon-coding-agent-skill-base-v2"
 DEFAULT_OUTPUT_JSON = Path("docs/audits/aureon_coding_agent_skill_base.json")
@@ -2772,6 +2810,13 @@ def render_markdown(profile: dict[str, Any]) -> str:
     lines = [
         "# Aureon Coding Agent Skill Base",
         "",
+        "Links: [[00_Aureon_Connectome_MOC|Connectome MOC]] · "
+        "[[Connectome/autonomous/aureon.autonomous.aureon_coding_agent_skill_base|Connectome Node]] · "
+        "[[Domains/autonomous|Autonomous Domain]] · "
+        "[[04_Validated_Skills_Index|Validated Skills Index]] · "
+        "[[Aureon Self Understanding/unified_self_evolution_loop|Unified Self-Evolution Loop]] · "
+        "[[autonomy/self_questioning_ai|Self-Questioning AI]]",
+        "",
         f"- Generated: `{profile.get('generated_at')}`",
         f"- Status: `{profile.get('status')}`",
         f"- Goal: {profile.get('goal')}",
@@ -2863,6 +2908,15 @@ def write_profile(profile: dict[str, Any], root: Path) -> dict[str, Any]:
         vault_path.parent.mkdir(parents=True, exist_ok=True)
         vault_path.write_text(markdown, encoding="utf-8")
         created_files.append(str(vault_path))
+    _emit_organism_pulse(
+        "autonomy.coding_skill_base.updated",
+        {
+            "status": profile.get("status"),
+            "skill_count": (profile.get("summary") or {}).get("skill_count", 0),
+            "coder_agent_count": (profile.get("summary") or {}).get("coder_agent_count", 0),
+            "vault_note": str(vault_path),
+        },
+    )
     return {"writer": BOUNDED_LOCAL_WRITER, "created_files": created_files}
 
 

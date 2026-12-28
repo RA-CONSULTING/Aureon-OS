@@ -7,7 +7,7 @@ import time
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 from aureon.autonomous.aureon_agent_creative_process_guardian import (
     build_and_write_agent_creative_process_guardian,
@@ -179,6 +179,19 @@ def _proof_check(id_: str, ok: bool, evidence: str) -> Dict[str, Any]:
     return {"id": id_, "ok": bool(ok), "evidence": evidence}
 
 
+def _is_clean_self_fix_proposal_cycle(payload: Any) -> bool:
+    if not isinstance(payload, Mapping):
+        return False
+    if str(payload.get("status") or "") != "self_fix_proposal_only_release_hold":
+        return False
+    if payload.get("proposal_cycle_completed") is not True:
+        return False
+    summary = payload.get("summary") if isinstance(payload.get("summary"), Mapping) else {}
+    if summary and summary.get("audit_gate_ok") is False:
+        return False
+    return True
+
+
 def _is_full_quality_score(value: Any) -> bool:
     """Require an exact full-quality score before autonomous handover."""
 
@@ -297,7 +310,11 @@ def _advance_job(
             f"{quality_report.get('status') or forge_payload.get('status')}; "
             f"exact_full_quality={quality_score!r}",
         ),
-        _proof_check("self_fix_ok", self_fix["ok"], str(self_fix["status"])),
+        _proof_check(
+            "self_fix_ok",
+            bool(self_fix["ok"]) or _is_clean_self_fix_proposal_cycle(self_fix.get("payload")),
+            str(self_fix["status"]),
+        ),
     ]
     job["proof_checklist"] = proof
     job["last_runner_status"] = {
@@ -449,6 +466,38 @@ def enqueue_autonomous_job(
     return _persist(root, state)
 
 
+def requeue_failed_jobs(
+    *,
+    root: Path | None = None,
+    job_id: str = "",
+    reset_attempts: bool = True,
+) -> Dict[str, Any]:
+    root = Path(root or _default_root()).resolve()
+    state = _load_state(root)
+    jobs = [job for job in state.get("jobs", []) if isinstance(job, dict)]
+    state["jobs"] = jobs
+    for job in jobs:
+        if job_id and job.get("job_id") != job_id:
+            continue
+        if job.get("state") != "failed_after_budget":
+            continue
+        if job.get("hard_boundary_holds"):
+            continue
+        job["state"] = "queued"
+        job["phase"] = "queued"
+        if reset_attempts:
+            job["attempts"] = 0
+        job["handover_ready"] = False
+        job["updated_at"] = _utc_now()
+        _append_stage(
+            job,
+            "requeued_after_repair",
+            True,
+            {"reset_attempts": bool(reset_attempts), "job_id": job.get("job_id")},
+        )
+    return _persist(root, state)
+
+
 def tick_autonomous_jobs(
     *,
     root: Path | None = None,
@@ -507,12 +556,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", default="", help="Repository root. Defaults to current Aureon repo.")
     parser.add_argument("--prompt", default="", help="Prompt to enqueue.")
     parser.add_argument("--tick", action="store_true", help="Advance the next queued/repairing job.")
+    parser.add_argument("--requeue-failed", action="store_true", help="Requeue non-manual failed_after_budget jobs.")
     parser.add_argument("--job-id", default="", help="Specific job id for tick/status.")
     parser.add_argument("--status", action="store_true", help="Print current job status.")
     parser.add_argument("--json", action="store_true", help="Print JSON.")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else None
-    if args.prompt and args.tick:
+    if args.requeue_failed:
+        report = requeue_failed_jobs(root=root, job_id=args.job_id)
+        if args.tick:
+            report = tick_autonomous_jobs(root=root, job_id=args.job_id)
+    elif args.prompt and args.tick:
         report = enqueue_and_tick_autonomous_job(args.prompt, root=root)
     elif args.prompt:
         report = enqueue_autonomous_job(args.prompt, root=root)

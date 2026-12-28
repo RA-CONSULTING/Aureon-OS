@@ -199,6 +199,13 @@ def seat_by_id(seat_id: str) -> dict[str, str | None] | None:
     return None
 
 
+def _is_live_trading_armed() -> bool:
+    return (
+        os.environ.get("AUREON_LIVE_TRADING", "").strip() == "1"
+        and os.environ.get("AUREON_DISABLE_REAL_ORDERS", "1").strip() == "0"
+    )
+
+
 def _reading(
     seat: dict[str, str | None],
     *,
@@ -214,7 +221,7 @@ def _reading(
         "available": available,
         "reason": reason,
         "fetched_at": _now(),
-        "live_trading": False,
+        "live_trading": _is_live_trading_armed(),
         "payload": payload,
     }
 
@@ -360,7 +367,7 @@ def read_seat(seat_id: str, gateway: GatewaySwitch | None = None) -> dict[str, A
 
 def catalog() -> dict[str, Any]:
     return {
-        "live_trading": False,
+        "live_trading": _is_live_trading_armed(),
         "fetched_at": _now(),
         "ui": "http://127.0.0.1:5173/console/seats",
         "seats": [

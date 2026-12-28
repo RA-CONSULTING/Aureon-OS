@@ -298,6 +298,22 @@ queen_shield_stats.json
 /sero_space_weather/
 thoughts.jsonl.*
 
+# Runtime lockfiles, live radar journals, and local runtime-generated skill/app scratch
+aureon/exchanges/.kraken_nonce.lock
+aureon/trading/barter_graph_cache.json
+aureon_radar/aureon_bridge_signals.jsonl
+aureon_radar/fused_signals.jsonl
+aureon_radar/live_trades.jsonl
+aureon_radar/orca_live_journal.jsonl
+aureon_radar/orca_live_monitor_shadow.jsonl
+aureon_radar/radar_state.json
+aureon_radar/strategic_analysis.jsonl
+orca_executions.json
+frontend/public/aureon_adaptive_skills/
+frontend/public/aureon_generated_apps/
+state/plug_live/
+
+
 # Live cognitive, probability, and Wiki research runtime caches (regenerated locally)
 adaptive_learned_patterns.json
 aureon/core/public/

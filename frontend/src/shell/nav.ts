@@ -275,6 +275,14 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Cognition & LLM",
     items: [
       {
+        path: "/cognition/harness",
+        label: "Agent Harness",
+        description: "100% in-house natural-language LLM agent harness, CodeArchitect skill forge & 12-scenario benchmarks",
+        icon: Bot,
+        Component: lazy(() => import("./pages/AgentHarnessPage")),
+        live: true,
+      },
+      {
         path: "/cognition/consciousness",
         label: "Consciousness",
         description: "The organism's inner capabilities, categorized — self-perception, selfhood, purpose, governance, workforce & body",
@@ -494,5 +502,6 @@ export const HASH_REDIRECTS: Record<string, string> = {
   "#security": "/platform/console#security",
   "#inventory": "/platform/console#inventory",
   "#agents": "/cognition/agents",
+  "#harness": "/cognition/harness",
   "#evidence": "/platform/console#evidence",
 };

@@ -1,0 +1,27 @@
+{
+  "bundled_conversational_lora": {
+    "alpha": 32.0,
+    "format": "aureon-lora-v1",
+    "path": "models/aureon-7b-v65k/conversational_lora",
+    "r": 16,
+    "trainable_params": 40370176
+  },
+  "bundled_hnc_v2": {
+    "compression": "GPNC 1.750-bit Vogel-Prime + Ogham32 5-bit transducer",
+    "path": "models/aureon-hnc-v2-ogham32"
+  },
+  "canonical_base_weights": {
+    "bootstrap_command": "python scripts/bootstrap_aureon_llm.py",
+    "filename": "model.safetensors",
+    "hub_repo": "GaryLeckey/aureon-7b",
+    "revision": "0757a7bdc36b190e9641a4cf421f89b9c66fab05",
+    "sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+    "size_bytes": 13990806664
+  },
+  "external_llm_required": false,
+  "model_name": "aureon-7b-v65k",
+  "parameters": 6995383808,
+  "provider_mode": "own",
+  "schema": "aureon.bundled_llm_manifest.v1",
+  "vocab_size": 65536
+}

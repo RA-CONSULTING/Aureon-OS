@@ -147,6 +147,15 @@ def _probe(entry: Dict[str, str]) -> Dict[str, Any]:
             result = result.to_dict()
         if not isinstance(result, dict):
             return {"available": True, "truth_status": "real_derived"}
+        if entry.get("key") == "wave_relay" and not result.get("available"):
+            try:
+                from aureon.swarm.wave_relay import read_latest_relay_status
+
+                latest = read_latest_relay_status(max_age_s=3600.0)
+                if isinstance(latest, dict) and latest.get("available"):
+                    result = latest
+            except Exception:
+                pass
         return {"available": bool(result.get("available", True)),
                 "truth_status": str(result.get("truth_status", "real_derived"))}
     except Exception as exc:  # noqa: BLE001 — a dormant/failing organ is no_data, never a crash

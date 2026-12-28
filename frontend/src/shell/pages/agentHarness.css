@@ -1,0 +1,157 @@
+/* Modern Web Guidance: single-row tabs, responsive container-query table, native modal dialog */
+
+.harness-tablist {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.25rem;
+  border-bottom: 1px solid hsl(var(--border));
+  scroll-snap-type: inline proximity;
+}
+
+.harness-tablist [role="tab"] {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.harness-tablist [role="tab"]:hover {
+  color: hsl(var(--foreground));
+}
+
+.harness-tablist [role="tab"][aria-selected="true"] {
+  color: hsl(var(--primary));
+}
+
+.harness-tablist [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid hsl(var(--primary));
+}
+
+.harness-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 68vh);
+  container-type: inline-size;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+}
+
+.harness-table-wrapper table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+.harness-table-wrapper caption {
+  text-align: left;
+  padding: 0.65rem 0.9rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.35);
+}
+
+.harness-table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.harness-table-wrapper thead th {
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.harness-table-wrapper tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: hsl(var(--card));
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  font-weight: 600;
+}
+
+.harness-table-wrapper tbody td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  vertical-align: top;
+}
+
+@container (width < 640px) {
+  .harness-table-wrapper table,
+  .harness-table-wrapper thead,
+  .harness-table-wrapper tbody,
+  .harness-table-wrapper tr,
+  .harness-table-wrapper th,
+  .harness-table-wrapper td {
+    display: block;
+  }
+
+  .harness-table-wrapper thead {
+    display: none;
+  }
+
+  .harness-table-wrapper tr {
+    margin-block-end: 0.85rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.5rem;
+  }
+
+  .harness-table-wrapper tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: hsl(var(--muted));
+  }
+
+  .harness-table-wrapper table {
+    --col-2: "Category";
+    --col-3: "Tools & Proof";
+    --col-4: "Latency";
+    --col-5: "Result";
+    --col-6: "Actions";
+  }
+
+  .harness-table-wrapper td:nth-child(2)::before { content: var(--col-2) ": "; font-weight: 600; color: hsl(var(--muted-foreground)); }
+  .harness-table-wrapper td:nth-child(3)::before { content: var(--col-3) ": "; font-weight: 600; color: hsl(var(--muted-foreground)); }
+  .harness-table-wrapper td:nth-child(4)::before { content: var(--col-4) ": "; font-weight: 600; color: hsl(var(--muted-foreground)); }
+  .harness-table-wrapper td:nth-child(5)::before { content: var(--col-5) ": "; font-weight: 600; color: hsl(var(--muted-foreground)); }
+  .harness-table-wrapper td:nth-child(6)::before { content: var(--col-6) ": "; font-weight: 600; color: hsl(var(--muted-foreground)); }
+}
+
+dialog.harness-dialog {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  max-width: min(840px, 92vw);
+  width: 100%;
+  padding: 0;
+}
+
+dialog.harness-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.harness-dialog::backdrop {
+  background: rgb(2 6 23 / 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

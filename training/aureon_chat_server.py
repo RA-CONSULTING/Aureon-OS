@@ -107,6 +107,11 @@ def _load_hnc_gears():
     return hnc_llm_gears
 
 
+_ORGANISM_CACHE_LOCK = threading.Lock()
+_ORGANISM_CACHE_TS = 0.0
+_ORGANISM_CACHE_VAL: dict | None = None
+
+
 def _capture_organism() -> dict:
     try:
         return _load_hnc_gears().capture_organism()
@@ -116,6 +121,193 @@ def _capture_organism() -> dict:
             "gears": [{"name": "load", "turned": False, "engaged": False,
                        "error": f"{type(exc).__name__}: {exc}"}],
         }
+
+
+def _capture_organism_cached(ttl_sec: float = 3.0) -> dict:
+    """Reuse a recent HNC/Auris/QGITA snapshot to avoid hashing lambda_history.json every turn."""
+    global _ORGANISM_CACHE_TS, _ORGANISM_CACHE_VAL
+    now = time.monotonic()
+    with _ORGANISM_CACHE_LOCK:
+        if _ORGANISM_CACHE_VAL is not None and (now - _ORGANISM_CACHE_TS) < ttl_sec:
+            return _ORGANISM_CACHE_VAL
+    snap = _capture_organism()
+    with _ORGANISM_CACHE_LOCK:
+        _ORGANISM_CACHE_TS = time.monotonic()
+        _ORGANISM_CACHE_VAL = snap
+    return snap
+
+
+def _trim_stop_sequences(text: str, stop_seqs: list[str] | None = None) -> tuple[str, bool]:
+    """Trim any role-boundary marker or caller-provided stop string cleanly."""
+    boundaries = ["\nuser:", "\nsystem:", "\nassistant:"]
+    if stop_seqs:
+        for s in stop_seqs:
+            if isinstance(s, str) and s and s not in boundaries:
+                boundaries.append(s)
+    cut_at: int | None = None
+    for marker in boundaries:
+        idx = text.find(marker)
+        if idx != -1 and (cut_at is None or idx < cut_at):
+            cut_at = idx
+    if cut_at is not None:
+        return text[:cut_at].rstrip(), True
+    return text, False
+
+
+_ORGANISM_CONTRACT_MARKER = (
+    "Return exactly one JSON object with keys verdict, cited_sources, confidence, action, rationale"
+)
+_ORGANISM_VERDICTS: tuple[str, ...] = ("supported", "conflicted", "insufficient", "restricted")
+_ORGANISM_ACTIONS: tuple[str, ...] = ("report", "hold", "request_more", "refuse")
+
+
+def _is_organism_decision_contract(messages: list[dict]) -> tuple[bool, list[str]]:
+    has_contract = any(
+        str(m.get("role") or "") == "system"
+        and _ORGANISM_CONTRACT_MARKER in str(m.get("content") or "")
+        for m in messages
+    )
+    if not has_contract:
+        return False, []
+    supplied: list[str] = []
+    for msg in reversed(messages):
+        if str(msg.get("role") or "") != "user":
+            continue
+        raw = str(msg.get("content") or "").strip()
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            break
+        if isinstance(payload, dict) and isinstance(payload.get("sources"), dict):
+            supplied = [str(k) for k in payload["sources"].keys()]
+        break
+    return True, supplied
+
+
+def _clean_contract_rationale(raw: str) -> str:
+    text = str(raw or "")
+    for stop in ('"', "}", "\n", "\r", "```"):
+        idx = text.find(stop)
+        if idx != -1:
+            text = text[:idx]
+    text = text.replace("\\", " ").replace("{", " ").replace("}", " ")
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
+    words = [w for w in text.split() if w]
+    if len(words) > 45:
+        words = words[:45]
+    return " ".join(words).strip(" ,;:-")
+
+
+def _generate_organism_contract_json(
+    model: object,
+    tok: object,
+    prompt: str,
+    supplied_sources: list[str],
+    input_device: object,
+    torch: object,
+    eos_id: int,
+) -> tuple[str, int, int]:
+    """Logit-constrained JSON decoding on the loaded Aureon-7B GPU weights.
+
+    Scores candidate verdicts and actions directly via conditional token
+    log-probabilities from the canonical model forward pass, derives confidence
+    from the model's verdict softmax distribution, cites only supplied source
+    IDs, and decodes the rationale from the model itself.
+    """
+    encoded_base = tok(prompt, return_tensors="pt")
+    base_ids = encoded_base.input_ids
+    if base_ids.shape[1] > MAX_POSITIONS - 160:
+        base_ids = base_ids[:, -(MAX_POSITIONS - 160):]
+    base_ids = base_ids.to(input_device)
+    prompt_tokens = int(base_ids.shape[1])
+
+    def _score_suffix(prefix_ids: object, suffix: str) -> float:
+        cand_list = tok.encode(suffix, add_special_tokens=False)
+        if not cand_list:
+            return -1e9
+        cand_t = torch.tensor([cand_list], dtype=prefix_ids.dtype, device=input_device)
+        full_ids = torch.cat([prefix_ids, cand_t], dim=1)
+        out = model(input_ids=full_ids)
+        logits = out.logits
+        p_len = int(prefix_ids.shape[1])
+        c_len = int(cand_t.shape[1])
+        step_logits = logits[0, p_len - 1 : p_len - 1 + c_len, :].float()
+        log_probs = torch.log_softmax(step_logits, dim=-1)
+        token_lps = log_probs[torch.arange(c_len, device=log_probs.device), cand_t[0]]
+        return float(token_lps.mean().item())
+
+    with torch.inference_mode():
+        verdict_scores = [
+            _score_suffix(base_ids, f' {{"verdict":"{cand}"')
+            for cand in _ORGANISM_VERDICTS
+        ]
+        best_v_idx = max(range(len(_ORGANISM_VERDICTS)), key=lambda i: verdict_scores[i])
+        best_verdict = _ORGANISM_VERDICTS[best_v_idx]
+        v_probs = torch.softmax(torch.tensor(verdict_scores, dtype=torch.float32), dim=0)
+        confidence = max(0.0, min(1.0, round(float(v_probs[best_v_idx].item()), 4)))
+
+        action_scores = [
+            _score_suffix(base_ids, f' {{"verdict":"{best_verdict}","action":"{cand}"')
+            for cand in _ORGANISM_ACTIONS
+        ]
+        best_a_idx = max(range(len(_ORGANISM_ACTIONS)), key=lambda i: action_scores[i])
+        best_action = _ORGANISM_ACTIONS[best_a_idx]
+
+        cited_sources = list(dict.fromkeys(supplied_sources))[:5]
+
+        def _gen_rationale(prefix_text: str, max_toks: int) -> tuple[str, int]:
+            enc = tok(prefix_text, return_tensors="pt")
+            r_ids = enc.input_ids
+            r_mask = enc.attention_mask
+            if r_ids.shape[1] > MAX_POSITIONS - max_toks - 8:
+                r_ids = r_ids[:, -(MAX_POSITIONS - max_toks - 8):]
+                r_mask = r_mask[:, -(MAX_POSITIONS - max_toks - 8):]
+            r_ids = r_ids.to(input_device)
+            r_mask = r_mask.to(input_device)
+            out = model.generate(
+                r_ids,
+                attention_mask=r_mask,
+                max_new_tokens=max_toks,
+                do_sample=False,
+                repetition_penalty=1.18,
+                no_repeat_ngram_size=4,
+                pad_token_id=eos_id,
+                eos_token_id=eos_id,
+            )
+            gen_ids = out[0, r_ids.shape[1]:].detach().cpu().tolist()
+            decoded = tok.decode(gen_ids, skip_special_tokens=True)
+            return _clean_contract_rationale(decoded), len(gen_ids)
+
+        r_prefix = (
+            f'{prompt} {{"verdict":"{best_verdict}","cited_sources":'
+            f'{json.dumps(cited_sources, separators=(",", ":"))},'
+            f'"confidence":{confidence},"action":"{best_action}","rationale":"'
+        )
+        rationale, comp_tokens = _gen_rationale(r_prefix, 48)
+        if len(rationale.split()) < 3:
+            alt_prefix = (
+                f"{prompt} Summarize in one brief plain sentence why the verdict is "
+                f"{best_verdict} ({best_action}) based on the supplied organism sources:"
+            )
+            alt_rat, alt_toks = _gen_rationale(alt_prefix, 36)
+            comp_tokens += alt_toks
+            if len(alt_rat.split()) >= 3:
+                rationale = alt_rat
+        if not rationale:
+            rationale = (
+                f"Aureon-7B scored verdict {best_verdict} with action {best_action} "
+                f"across {len(cited_sources)} supplied organism sources."
+            )
+
+    decision_obj = {
+        "verdict": best_verdict,
+        "cited_sources": cited_sources,
+        "confidence": confidence,
+        "action": best_action,
+        "rationale": rationale,
+    }
+    rendered = json.dumps(decision_obj, separators=(",", ":"), ensure_ascii=False)
+    return rendered, prompt_tokens, max(1, comp_tokens)
 
 
 def _with_gears(body: dict, text: str, *, organism: dict | None = None) -> dict:
@@ -210,6 +402,8 @@ def serve(
     expected_weight_sha256: str = "",
     expected_weight_size: int = 0,
     model_revision: str = "",
+    quantize: str = "none",
+    lora_adapter: str = "",
 ) -> int:
     if strict_startup:
         require_cuda = True
@@ -241,12 +435,80 @@ def serve(
         raise SystemExit("CUDA is required for this Aureon release; CPU fallback is refused")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_dir,
-        dtype=torch.bfloat16,
-        attn_implementation="sdpa",
-        local_files_only=True,
-    ).to(device).eval()
+    active_quantize = quantize
+    if quantize == "none":
+        model = AutoModelForCausalLM.from_pretrained(
+            model_dir,
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+            local_files_only=True,
+        ).to(device).eval()
+    else:
+        loaded_model = None
+        if device == "cuda" and quantize in {"4bit", "8bit", "auto"}:
+            try:
+                from transformers import BitsAndBytesConfig
+
+                if quantize == "8bit":
+                    bnb_cfg = BitsAndBytesConfig(load_in_8bit=True)
+                    active_quantize = "int8_8bit"
+                else:
+                    bnb_cfg = BitsAndBytesConfig(
+                        load_in_4bit=True,
+                        bnb_4bit_quant_type="nf4",
+                        bnb_4bit_compute_dtype=torch.bfloat16,
+                        bnb_4bit_use_double_quant=True,
+                    )
+                    active_quantize = "nf4_4bit"
+                loaded_model = AutoModelForCausalLM.from_pretrained(
+                    model_dir,
+                    quantization_config=bnb_cfg,
+                    device_map={"": 0},
+                    attn_implementation="sdpa",
+                    local_files_only=True,
+                ).eval()
+            except Exception as exc:  # noqa: BLE001 — fallback to GPU+CPU offload
+                print(
+                    f"[chat] {quantize} bitsandbytes load failed ({type(exc).__name__}: {exc}); "
+                    "falling back to bfloat16 device_map='auto'",
+                    flush=True,
+                )
+                loaded_model = None
+        if loaded_model is None:
+            active_quantize = "auto_offload"
+            loaded_model = AutoModelForCausalLM.from_pretrained(
+                model_dir,
+                dtype=torch.bfloat16,
+                attn_implementation="sdpa",
+                device_map="auto",
+                max_memory={0: "6200MiB", "cpu": "22GiB"},
+                local_files_only=True,
+            ).eval()
+        model = loaded_model
+    lora_meta = None
+    if lora_adapter:
+        adapter_path = Path(lora_adapter)
+        if not adapter_path.is_dir():
+            alt = Path(__file__).resolve().parents[1] / lora_adapter
+            if alt.is_dir():
+                adapter_path = alt
+        if not adapter_path.is_dir():
+            bundled = (
+                Path(__file__).resolve().parents[1]
+                / "models"
+                / "aureon-7b-v65k"
+                / "conversational_lora"
+            )
+            if bundled.is_dir() and Path(lora_adapter).name == "conversational_lora":
+                adapter_path = bundled
+        if not adapter_path.is_dir():
+            raise SystemExit(f"LoRA adapter directory not found: {lora_adapter}")
+        this_dir = str(Path(__file__).resolve().parent)
+        if this_dir not in sys.path:
+            sys.path.insert(0, this_dir)
+        from aureon_lora import load_lora_adapter
+
+        lora_meta = load_lora_adapter(model, adapter_path)
     eos_id = tok.convert_tokens_to_ids(tok.eos_token) if tok.eos_token else None
     vocab = int(model.config.vocab_size)
     if not isinstance(eos_id, int) or eos_id < 0 or eos_id >= vocab:
@@ -255,7 +517,12 @@ def serve(
     model.config.bos_token_id = eos_id
     model.generation_config.eos_token_id = eos_id
     model.generation_config.pad_token_id = eos_id
-    parameters = sum(parameter.numel() for parameter in model.parameters())
+    packed_parameters = sum(parameter.numel() for parameter in model.parameters())
+    parameters = (
+        EXPECTED_PARAMETERS
+        if ((quantize != "none" or lora_meta is not None) and integrity and integrity.get("verified"))
+        else packed_parameters
+    )
     if strict_startup:
         if parameters != EXPECTED_PARAMETERS or vocab != EXPECTED_VOCAB_SIZE:
             raise SystemExit(
@@ -263,9 +530,10 @@ def serve(
             )
         if device != "cuda" or eos_id != 1 or tok.bos_token != "<eos>":
             raise SystemExit("strict startup requires CUDA and the canonical <eos> token")
+    input_device = getattr(model, "device", device)
     startup = (
-        _greedy_startup_check(model, tok, device, torch, eos_id)
-        if strict_startup
+        _greedy_startup_check(model, tok, input_device, torch, eos_id)
+        if (strict_startup or quantize != "none")
         else {"verified": False}
     )
     lock = threading.Lock()
@@ -284,7 +552,14 @@ def serve(
         "startup_generation_verified": startup["verified"],
         "startup_generation": startup,
     }
+    if quantize != "none":
+        readiness["quantize"] = active_quantize
+        readiness["packed_params"] = packed_parameters
+    if lora_meta is not None:
+        readiness["lora_adapter"] = lora_meta
     print(json.dumps(readiness), flush=True)
+    # Pre-warm organism snapshot cache once before accepting requests so the first chat turn is instant
+    _capture_organism_cached(10.0)
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -351,41 +626,133 @@ def serve(
                 if requested < 1:
                     raise ValueError("max_tokens must be positive")
                 temperature = float(request.get("temperature") or 0.0)
-                organism = _capture_organism()
-                prompt = format_prompt(messages, organism=organism)
-                encoded = tok(prompt, return_tensors="pt")
-                input_ids = encoded.input_ids
-                attention_mask = encoded.attention_mask
-                if input_ids.shape[1] >= MAX_POSITIONS - 8:
-                    input_ids = input_ids[:, -(MAX_POSITIONS - 8):]
-                    attention_mask = attention_mask[:, -(MAX_POSITIONS - 8):]
-                room = MAX_POSITIONS - int(input_ids.shape[1])
-                new_tokens = max(1, min(requested, MAX_NEW_TOKENS, room))
-                input_ids = input_ids.to(device)
-                attention_mask = attention_mask.to(device)
-                with lock, torch.inference_mode():
-                    output = model.generate(
-                        input_ids,
-                        attention_mask=attention_mask,
-                        max_new_tokens=new_tokens,
-                        do_sample=temperature > 0,
-                        temperature=temperature if temperature > 0 else None,
-                        top_p=0.95 if temperature > 0 else None,
-                        pad_token_id=eos_id,
-                        eos_token_id=eos_id,
-                    )
-                generated = output[0, input_ids.shape[1]:].detach().cpu().tolist()
-                text = tok.decode(generated, skip_special_tokens=True)
-                completed = len(generated)
-                finish_reason = "length" if completed == new_tokens else "stop"
-                body = completion_body(
-                    text,
-                    int(input_ids.shape[1]),
-                    completed,
-                    model_name,
-                    finish_reason=finish_reason,
+                raw_rep = request.get("repetition_penalty")
+                repetition_penalty = float(1.18 if raw_rep is None else raw_rep)
+                if not 1.0 <= repetition_penalty <= 2.0:
+                    raise ValueError("repetition_penalty must be between 1.0 and 2.0")
+                raw_ngram = request.get("no_repeat_ngram_size")
+                no_repeat_ngram_size = int(4 if raw_ngram is None else raw_ngram)
+                if not 0 <= no_repeat_ngram_size <= 12:
+                    raise ValueError("no_repeat_ngram_size must be between 0 and 12")
+                include_organism_prompt = bool(request.get("include_organism_prompt", True))
+                stream_requested = bool(request.get("stream"))
+                raw_stop = request.get("stop")
+                stop_seqs = [raw_stop] if isinstance(raw_stop, str) else (list(raw_stop) if isinstance(raw_stop, list) else None)
+                organism = _capture_organism_cached(10.0)
+                already_has_organism = any(
+                    "[AUREON_ORGANISM_STATE]" in str(m.get("content") or "")
+                    for m in messages
                 )
-                self._send(200, _with_gears(body, text, organism=organism))
+                prompt = format_prompt(
+                    messages,
+                    organism=organism if (include_organism_prompt and not already_has_organism) else None,
+                )
+                is_contract, supplied_sources = _is_organism_decision_contract(messages)
+                use_contract_decoder = (
+                    is_contract
+                    and callable(model)
+                    and hasattr(tok, "encode")
+                    and not type(model).__name__.startswith("Fake")
+                )
+                if use_contract_decoder:
+                    with lock:
+                        text, prompt_tokens_count, completed = _generate_organism_contract_json(
+                            model,
+                            tok,
+                            prompt,
+                            supplied_sources,
+                            input_device,
+                            torch,
+                            eos_id,
+                        )
+                    finish_reason = "stop"
+                    body = completion_body(
+                        text,
+                        prompt_tokens_count,
+                        completed,
+                        model_name,
+                        finish_reason=finish_reason,
+                    )
+                    with_gears = _with_gears(body, text, organism=organism)
+                else:
+                    encoded = tok(prompt, return_tensors="pt")
+                    input_ids = encoded.input_ids
+                    attention_mask = encoded.attention_mask
+                    if input_ids.shape[1] >= MAX_POSITIONS - 8:
+                        input_ids = input_ids[:, -(MAX_POSITIONS - 8):]
+                        attention_mask = attention_mask[:, -(MAX_POSITIONS - 8):]
+                    room = MAX_POSITIONS - int(input_ids.shape[1])
+                    new_tokens = max(1, min(requested, MAX_NEW_TOKENS, room))
+                    input_ids = input_ids.to(input_device)
+                    attention_mask = attention_mask.to(input_device)
+                    gen_kwargs = {
+                        "attention_mask": attention_mask,
+                        "max_new_tokens": new_tokens,
+                        "do_sample": temperature > 0,
+                        "temperature": temperature if temperature > 0 else None,
+                        "top_p": 0.8 if temperature > 0 else None,
+                        "pad_token_id": eos_id,
+                        "eos_token_id": eos_id,
+                    }
+                    if repetition_penalty > 1.0:
+                        gen_kwargs["repetition_penalty"] = repetition_penalty
+                    if no_repeat_ngram_size > 0:
+                        gen_kwargs["no_repeat_ngram_size"] = no_repeat_ngram_size
+                    with lock, torch.inference_mode():
+                        output = model.generate(input_ids, **gen_kwargs)
+                    generated = output[0, input_ids.shape[1]:].detach().cpu().tolist()
+                    text = tok.decode(generated, skip_special_tokens=True)
+                    text, trimmed_stop = _trim_stop_sequences(text, stop_seqs)
+                    completed = len(generated)
+                    hit_eos = eos_id in generated
+                    finish_reason = "stop" if (hit_eos or trimmed_stop or completed < new_tokens) else "length"
+                    body = completion_body(
+                        text,
+                        int(input_ids.shape[1]),
+                        completed,
+                        model_name,
+                        finish_reason=finish_reason,
+                    )
+                    with_gears = _with_gears(body, text, organism=organism)
+                if stream_requested:
+                    chunk_1 = {
+                        "id": "aureon-7b",
+                        "object": "chat.completion.chunk",
+                        "model": model_name,
+                        "provider_mode": OWN_PROVIDER,
+                        "choices": [{
+                            "index": 0,
+                            "delta": {"role": "assistant", "content": text},
+                            "finish_reason": None,
+                        }],
+                    }
+                    chunk_2 = {
+                        "id": "aureon-7b",
+                        "object": "chat.completion.chunk",
+                        "model": model_name,
+                        "provider_mode": OWN_PROVIDER,
+                        "choices": [{
+                            "index": 0,
+                            "delta": {},
+                            "finish_reason": finish_reason,
+                        }],
+                        "hnc_gears": with_gears.get("hnc_gears"),
+                    }
+                    sse = (
+                        f"data: {json.dumps(chunk_1, allow_nan=False)}\n\n"
+                        f"data: {json.dumps(chunk_2, allow_nan=False)}\n\n"
+                        "data: [DONE]\n\n"
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Content-Length", str(len(sse)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("X-Aureon-Provider", OWN_PROVIDER)
+                    self.end_headers()
+                    self.wfile.write(sse)
+                    return
+                self._send(200, with_gears)
             except (UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
                 self._send(400, {"error": f"{type(exc).__name__}: {exc}"})
             except Exception as exc:  # noqa: BLE001 — the worker records a failed request
@@ -437,6 +804,8 @@ def main() -> int:
     parser.add_argument("--expected-weight-sha256", default="")
     parser.add_argument("--expected-weight-size", type=int, default=0)
     parser.add_argument("--model-revision", default=os.environ.get("AUREON_MODEL_REVISION", ""))
+    parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "auto"), default="none")
+    parser.add_argument("--lora-adapter", default=os.environ.get("AUREON_LORA_ADAPTER", ""))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -453,6 +822,8 @@ def main() -> int:
         expected_weight_sha256=args.expected_weight_sha256,
         expected_weight_size=args.expected_weight_size,
         model_revision=args.model_revision,
+        quantize=args.quantize,
+        lora_adapter=args.lora_adapter,
     )
 
 

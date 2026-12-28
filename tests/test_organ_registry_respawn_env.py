@@ -142,5 +142,44 @@ class AuditModeRespawnTests(unittest.TestCase):
         self.assertNotIn("AUREON_PARENT_" + SUPPRESS, self.nested_launch)
 
 
+class LiveArmedRespawnEnvTests(unittest.TestCase):
+    """Ensure clean envs stay fail-closed while live-armed launches survive respawn."""
+
+    def test_clean_env_keeps_unified_market_trader_fail_closed(self):
+        with tempfile.TemporaryDirectory(prefix="aureon-clean-trader-") as workspace:
+            with mock.patch.dict(os.environ, {"SERO_WORKSPACE": workspace}, clear=True):
+                registry = importlib.reload(importlib.import_module("aureon_fusion.organ_registry"))
+                env = dict(registry.ORGANS["unified_market_trader"]["env"])
+            self.assertEqual(env["AUREON_DISABLE_REAL_ORDERS"], "1")
+            self.assertEqual(env["AUREON_DISABLE_EXCHANGE_MUTATIONS"], "1")
+            self.assertEqual(env["AUREON_ORDER_INTENT_PUBLISH"], "0")
+            self.assertEqual(env["AUREON_LIVE_TRADING"], "0")
+            self.assertEqual(env["AUREON_UNIFIED_ORDER_EXECUTOR"], "0")
+
+    def test_live_armed_launcher_env_survives_supervisor_respawn(self):
+        with tempfile.TemporaryDirectory(prefix="aureon-live-trader-") as workspace:
+            launcher_env = {
+                "SERO_WORKSPACE": workspace,
+                "AUREON_LIVE_TRADING": "1",
+                "AUREON_DISABLE_REAL_ORDERS": "0",
+                "AUREON_DISABLE_EXCHANGE_MUTATIONS": "0",
+                AUDIT: "0",
+            }
+            supervisor_env = _supervisor_env(launcher_env)
+            with mock.patch.dict(os.environ, supervisor_env, clear=True):
+                registry = importlib.reload(importlib.import_module("aureon_fusion.organ_registry"))
+                respawn = dict(registry.ORGANS["unified_market_trader"]["env"])
+            self.assertEqual(respawn["AUREON_LIVE_TRADING"], "1")
+            self.assertEqual(respawn["AUREON_DISABLE_REAL_ORDERS"], "0")
+            self.assertEqual(respawn["AUREON_DISABLE_EXCHANGE_MUTATIONS"], "0")
+            self.assertEqual(respawn["AUREON_ORDER_INTENT_PUBLISH"], "1")
+            self.assertEqual(respawn["AUREON_UNIFIED_ORDER_EXECUTOR"], "1")
+            self.assertEqual(respawn["CONFIRM_LIVE"], "yes")
+            self.assertEqual(respawn["AUREON_ORDER_AUTHORITY_MODE"], "intent_only_runtime_gated")
+            self.assertEqual(respawn["AUREON_ORDER_TICKET_REQUIRES_EXECUTOR"], "1")
+            with mock.patch.dict(os.environ, {"SERO_WORKSPACE": workspace}, clear=True):
+                importlib.reload(registry)
+
+
 if __name__ == "__main__":
     unittest.main()

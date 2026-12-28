@@ -126,6 +126,18 @@ export default function OperatorChatPage() {
 
       <LiveDataNotice />
 
+      <Card className="border-primary/40 bg-primary/5">
+        <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+          <span>
+            Want live 100% in-house natural-language task execution, CodeArchitect skills, and 12-scenario benchmarks on local{" "}
+            <strong className="font-mono">aureon-7b-v65k</strong>?
+          </span>
+          <Button asChild size="sm" variant="default">
+            <Link to="/cognition/harness">Open Sovereign 7B Agent Harness</Link>
+          </Button>
+        </CardContent>
+      </Card>
+
       <div className="flex-1 overflow-y-auto rounded-lg border border-border/60" ref={scrollRef}>
         <div className="space-y-4 p-4">
           {turns.length === 0 && needsKey && (

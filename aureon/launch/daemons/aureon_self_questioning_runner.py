@@ -6,6 +6,10 @@ has main(); this seat calls it. It drives SelfQuestioningAI with a real
 sleep between cycles, writes no orders, and does not change live switches.
 """
 
+from aureon.core.aureon_baton_link import link_system as _baton_link
+
+_baton_link(__name__)
+
 import importlib.util
 from pathlib import Path
 

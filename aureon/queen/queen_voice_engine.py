@@ -39,8 +39,11 @@ try:
 except ImportError:
     GTTS_AVAILABLE = False
 
+_VOICE_DEBUG = os.environ.get("AUREON_VOICE_DEBUG", "0") == "1"
+
 # Debug: Track where we are
-safe_print("🔊 [DEBUG] Setting SDL_AUDIODRIVER before pygame import...")
+if _VOICE_DEBUG:
+    safe_print("🔊 [DEBUG] Setting SDL_AUDIODRIVER before pygame import...")
 
 # MUST set this BEFORE importing pygame to prevent hanging on Windows
 import os
@@ -53,12 +56,13 @@ if sys.platform == 'win32':
     os.environ['SDL_VIDEODRIVER'] = 'dummy'
     # Optional: Disable pygame audio entirely on Windows if issues persist
     if os.environ.get('AUREON_DISABLE_PYGAME_AUDIO', '0') == '1':
-        safe_print("🔊 [DEBUG] PYGAME AUDIO DISABLED (AUREON_DISABLE_PYGAME_AUDIO=1)")
+        if _VOICE_DEBUG:
+            safe_print("🔊 [DEBUG] PYGAME AUDIO DISABLED (AUREON_DISABLE_PYGAME_AUDIO=1)")
         PYGAME_FORCE_DISABLED = True
 
-safe_print("🔊 [DEBUG] Now importing pygame...")
-
-safe_print("🔊 [DEBUG] pygame import will be deferred (lazy)")
+if _VOICE_DEBUG:
+    safe_print("🔊 [DEBUG] Now importing pygame...")
+    safe_print("🔊 [DEBUG] pygame import will be deferred (lazy)")
 
 # pygame can crash/hang on import on some Windows setups.
 # We only import+init it if/when we actually need to play audio.

@@ -21,8 +21,46 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
+from aureon.core.aureon_baton_link import link_system as _baton_link
+
+_baton_link(__name__)
+
 from aureon.autonomous.aureon_capability_forge import REPO_ROOT
 from aureon.operator.coherence_gate import compute_evolution_flow
+
+
+def _emit_evolution_pulse(topic: str, payload: Dict[str, Any]) -> None:
+    """Publish evolution cycles onto ThoughtBus, Mycelium, Connectome & ChirpBus."""
+    try:
+        from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+        get_thought_bus().publish(
+            Thought(source="aureon_unified_self_evolution_loop", topic=topic, payload=payload)
+        )
+    except Exception:
+        pass
+    try:
+        from aureon.core.aureon_connectome import get_connectome
+
+        conn = get_connectome()
+        conn.touch(__name__)
+        conn.weave(__name__)
+    except Exception:
+        pass
+    try:
+        from aureon.core.aureon_mycelium import get_mycelium
+
+        myc = get_mycelium()
+        if hasattr(myc, "connect_system"):
+            myc.connect_system("aureon_unified_self_evolution_loop")
+    except Exception:
+        pass
+    try:
+        from aureon.core.chirp_bus_ocdm import emit_ogham_swar_chirp
+
+        emit_ogham_swar_chirp("evolution cycle synced coherent", coherence=0.92, confidence=0.9)
+    except Exception:
+        pass
 
 
 SCHEMA_VERSION = "aureon-unified-self-evolution-loop-v1"
@@ -217,6 +255,13 @@ def _make_markdown(report: Dict[str, Any]) -> str:
     lines = [
         "# Aureon Unified Self-Evolution Loop",
         "",
+        "Links: [[00_Aureon_Connectome_MOC|Connectome MOC]] · "
+        "[[Connectome/autonomous/aureon.autonomous.aureon_unified_self_evolution_loop|Connectome Node]] · "
+        "[[Domains/autonomous|Autonomous Domain]] · "
+        "[[Aureon Self Understanding/aureon_coding_agent_skill_base|Coding Agent Skill Base]] · "
+        "[[autonomy/self_questioning_ai|Self-Questioning AI]] · "
+        "[[03_Autonomous_Goals_and_Directives|Autonomous Goals & Directives]]",
+        "",
         f"- status: {report.get('status')}",
         f"- generated_at: {report.get('generated_at')}",
         f"- evolution_flow: {flow.get('flow')}",
@@ -247,6 +292,86 @@ def _make_markdown(report: Dict[str, Any]) -> str:
         ]
     )
     return "\n".join(lines) + "\n"
+
+
+def _run_inhouse_7b_evolution_swarm(
+    prompt: str,
+    flow: Dict[str, Any],
+    orders: Sequence[Dict[str, Any]],
+    *,
+    model_name: str = "aureon-7b-v65k",
+) -> Dict[str, Any]:
+    """Run a bounded 2-worker in-house aureon-7b-v65k evolution swarm (architect + implementer)."""
+    order_ids = [str(o.get("id") or "") for o in list(orders)[:5] if isinstance(o, dict)]
+    evidence = (
+        f"flow={flow.get('flow')} field={flow.get('field_status')} "
+        f"patch_batch_limit={flow.get('patch_batch_limit')} "
+        f"work_orders={','.join(order_ids) or 'none'}"
+    )
+    workers: list[Dict[str, Any]] = []
+    roles = (
+        ("architect", "Identify the smallest coherent internal repair step for this organism objective."),
+        ("implementer", "Propose a bounded test-verified validation action for the top work order."),
+    )
+    try:
+        from aureon.operator.sovereign_autonomous_cognition import query_aureon_7b
+
+        for role, instruction in roles:
+            res = query_aureon_7b(
+                f"Role={role}. Objective={prompt[:180]}. {instruction}",
+                evidence_summary=evidence,
+                voice="natural",
+                dialect="standard_plain",
+                max_tokens=80,
+                temperature=0.0,
+            )
+            ok = bool(res.get("ok"))
+            workers.append(
+                {
+                    "role": role,
+                    "model": model_name,
+                    "ok": ok,
+                    "elapsed_ms": res.get("elapsed_ms", 0),
+                    "text": str(res.get("text") or "")[:240],
+                }
+            )
+    except Exception as exc:
+        workers.append({"role": "architect", "model": model_name, "ok": False, "error": type(exc).__name__})
+
+    succ = sum(1 for w in workers if w.get("ok"))
+    council_lead = ""
+    try:
+        from aureon.intelligence.aureon_fleadh_swarm_council import FleadhSwarmCouncil
+
+        council = FleadhSwarmCouncil()
+        if hasattr(council, "convene"):
+            c_out = council.convene(prompt[:160])
+            council_lead = str((c_out or {}).get("lead") or "")
+    except Exception:
+        pass
+    return {
+        "status": "aureon_7b_inhouse_swarm_synthesized" if succ > 0 else "aureon_7b_inhouse_swarm_degraded",
+        "ok": succ > 0,
+        "provider_mode": "aureon_own_model",
+        "workers": workers,
+        "synthesis": {
+            "answer": {
+                "consensus": f"Proceed with {flow.get('flow') or 'observe'} cycle targeting {order_ids[0] if order_ids else 'organism_coherence'}.",
+                "council_lead": council_lead,
+                "next_bounded_action": f"Execute and test {order_ids[0] if order_ids else 'skill_library_and_connectome_audit'}.",
+                "worker_notes": [w.get("text", "") for w in workers if w.get("ok")],
+            }
+        },
+        "summary": {
+            "recruited_worker_count": len(workers),
+            "successful_worker_count": succ,
+            "distinct_worker_models": 1,
+            "api_call_count": len(workers),
+            "research_packet_count": len(order_ids),
+            "internal_blocking": False,
+            "credential_values_exposed": False,
+        },
+    }
 
 
 def build_and_write_unified_self_evolution_loop(
@@ -308,32 +433,79 @@ def build_and_write_unified_self_evolution_loop(
     if run_ollama:
         try:
             switchboard = None
+            own_model_active = False
+            own_model_name = "aureon-7b-v65k"
             if swarm_requested or self_questioning is None:
                 from aureon.integrations.ollama import OllamaModelSwitchboard
 
                 switchboard = OllamaModelSwitchboard()
+                sb_snap = switchboard.snapshot()
+                if int(sb_snap.get("catalog_size") or 0) == 0 and self_questioning is None:
+                    try:
+                        import urllib.request
+                        from aureon.inhouse_ai.own_model_config import aureon_own_route
+
+                        base_url, cfg_model = aureon_own_route()
+                        ready_url = base_url.rsplit("/v1", 1)[0].rstrip("/") + "/readyz"
+                        with urllib.request.urlopen(ready_url, timeout=2.0) as resp:
+                            ready_payload = json.loads(resp.read().decode("utf-8"))
+                        if isinstance(ready_payload, dict) and ready_payload.get("ready") is True:
+                            own_model_active = True
+                            own_model_name = str(ready_payload.get("model") or cfg_model)
+                    except Exception:
+                        own_model_active = False
             if swarm_requested:
-                if phi_swarm is None:
+                if phi_swarm is not None:
+                    phi_swarm_report = phi_swarm.run(
+                        str(prompt or "Continuously audit and evolve the Aureon backend as one organism."),
+                        flow,
+                    )
+                elif own_model_active:
+                    phi_swarm_report = _run_inhouse_7b_evolution_swarm(
+                        str(prompt or "Continuously audit and evolve the Aureon backend as one organism."),
+                        flow,
+                        orders,
+                        model_name=own_model_name,
+                    )
+                else:
                     from aureon.integrations.ollama import HNCPhiOllamaSwarm
 
                     phi_swarm = HNCPhiOllamaSwarm(repo_root=root, switchboard=switchboard)
-                phi_swarm_report = phi_swarm.run(
-                    str(prompt or "Continuously audit and evolve the Aureon backend as one organism."),
-                    flow,
-                )
+                    phi_swarm_report = phi_swarm.run(
+                        str(prompt or "Continuously audit and evolve the Aureon backend as one organism."),
+                        flow,
+                    )
             if self_questioning is None:
                 from aureon.autonomous.aureon_self_questioning_ai import SelfQuestioningAI
 
-                reasoning_bridge, selection = switchboard.bridge_for("self_evolution")
-                model_switchboard = switchboard.snapshot()
-                model_switchboard["active_selection"] = selection.to_dict()
-                model_switchboard["status"] = "live_catalog_routed"
-                self_questioning = SelfQuestioningAI(
-                    repo_root=root,
-                    ollama=reasoning_bridge,
-                    state_path=root / "state" / "self_questioning_ai_cycles.jsonl",
-                    safe_mode=True,
-                )
+                if own_model_active:
+                    model_switchboard = {
+                        "status": "aureon_own_model_routed",
+                        "catalog_size": 1,
+                        "lanes": {"self_evolution": own_model_name, "coding": own_model_name},
+                        "active_selection": {
+                            "lane": "self_evolution",
+                            "model": own_model_name,
+                            "provider_mode": "aureon_own_model",
+                            "endpoint_reachable": True,
+                        },
+                    }
+                    self_questioning = SelfQuestioningAI(
+                        repo_root=root,
+                        state_path=root / "state" / "self_questioning_ai_cycles.jsonl",
+                        safe_mode=True,
+                    )
+                else:
+                    reasoning_bridge, selection = switchboard.bridge_for("self_evolution")
+                    model_switchboard = switchboard.snapshot()
+                    model_switchboard["active_selection"] = selection.to_dict()
+                    model_switchboard["status"] = "live_catalog_routed"
+                    self_questioning = SelfQuestioningAI(
+                        repo_root=root,
+                        ollama=reasoning_bridge,
+                        state_path=root / "state" / "self_questioning_ai_cycles.jsonl",
+                        safe_mode=True,
+                    )
             cycle = self_questioning.run_cycle(
                 questions=[_reasoning_question(prompt, flow, orders, phi_swarm_report)],
                 include_audit=False,
@@ -352,9 +524,10 @@ def build_and_write_unified_self_evolution_loop(
             }
 
     ok = not reasoning_error
+    ans_src = str(reasoning.get("answer_source") or "")
     status = (
         "unified_self_evolution_reasoned"
-        if run_ollama and str(reasoning.get("answer_source") or "").startswith("ollama")
+        if run_ollama and (ans_src.startswith("ollama") or ans_src.startswith("aureon_7b"))
         else "unified_self_evolution_native_fallback"
         if run_ollama
         else "unified_self_evolution_observed"
@@ -435,6 +608,16 @@ def build_and_write_unified_self_evolution_loop(
     for rel in (DEFAULT_STATE_PATH, DEFAULT_AUDIT_JSON, DEFAULT_PUBLIC_JSON):
         _write_json(_rooted(root, rel), report)
     _write_text(_rooted(root, DEFAULT_AUDIT_MD), _make_markdown(report))
+    _emit_evolution_pulse(
+        "autonomy.unified_self_evolution.cycle",
+        {
+            "status": report.get("status"),
+            "flow": (report.get("summary") or {}).get("flow"),
+            "work_orders": (report.get("summary") or {}).get("autonomous_work_order_count", 0),
+            "reasoning_source": (report.get("summary") or {}).get("reasoning_source"),
+            "vault_note": report.get("vault_note", ""),
+        },
+    )
     return report
 
 

@@ -260,13 +260,38 @@ class SelfQuestioningAI:
             vault_path=str(vault_path),
             prefer_filesystem=prefer_fs,
         )
+        self._ollama_injected = ollama is not None
         self.ollama = ollama or OllamaBridge(
             chat_model=os.environ.get("AUREON_SELF_QUESTIONING_OLLAMA_MODEL") or None,
             timeout_s=self.ollama_timeout_s,
         )
-        self.thought_bus = thought_bus or ThoughtBus(
-            persist_path=str(self.repo_root / "state" / "self_questioning_thoughts.jsonl")
-        )
+        if thought_bus is not None:
+            self.thought_bus = thought_bus
+        else:
+            try:
+                from aureon.core.aureon_thought_bus import get_thought_bus
+
+                self.thought_bus = get_thought_bus()
+            except Exception:
+                self.thought_bus = ThoughtBus(
+                    persist_path=str(self.repo_root / "state" / "self_questioning_thoughts.jsonl")
+                )
+        try:
+            from aureon.core.aureon_connectome import get_connectome
+
+            _conn = get_connectome()
+            _conn.touch(__name__)
+            _conn.weave(__name__)
+        except Exception:
+            pass
+        try:
+            from aureon.core.aureon_mycelium import get_mycelium
+
+            _myc = get_mycelium()
+            if hasattr(_myc, "connect_system"):
+                _myc.connect_system("self_questioning_ai")
+        except Exception:
+            pass
         self.last_cycle: Optional[SelfQuestioningCycle] = None
         self._cycle_lock = threading.Lock()
 
@@ -380,7 +405,56 @@ class SelfQuestioningAI:
             },
         )
         self._publish_safe_research_actions(cycle)
+        if cycle.answer_source == "aureon_7b_local" and not self._ollama_injected:
+            self._handoff_to_entity_and_contracts(cycle)
         return cycle
+
+    def _handoff_to_entity_and_contracts(self, cycle: SelfQuestioningCycle) -> None:
+        """Broadcast 7B self-questioning conclusions and enqueue at most 1 non-duplicate work order."""
+        top_action = next(
+            (a for a in cycle.next_actions if not a.blocked and a.action_type != "no_op"),
+            None,
+        )
+        self._publish(
+            "autonomy.self_question.entity_handoff",
+            {
+                "cycle_id": cycle.cycle_id,
+                "answer_source": cycle.answer_source,
+                "summary": cycle.summary[:240],
+                "top_action": asdict(top_action) if top_action else None,
+            },
+        )
+        if top_action is None:
+            return
+        try:
+            from aureon.core.organism_contracts import OrganismContractStack
+
+            stack = OrganismContractStack(
+                thought_bus=self.thought_bus,
+                state_path=self.repo_root / "state" / "organism_contract_stack.json",
+                source="self_questioning_ai",
+            )
+            queued = []
+            try:
+                raw_q = getattr(stack, "list_queue", None)
+                if callable(raw_q):
+                    queued = list(raw_q("organism.capability_growth") or [])
+            except Exception:
+                queued = []
+            if len(queued) >= 8:
+                return
+            existing_titles = {str(getattr(item, "title", "") or (item.get("title") if isinstance(item, dict) else "")).lower() for item in queued}
+            if top_action.title.lower() in existing_titles:
+                return
+            if hasattr(stack, "create_goal_workflow"):
+                stack.create_goal_workflow(
+                    f"Self-questioning next step: {top_action.title}",
+                    skills=["self_questioning_ai", "aureon_autonomous_entity_loop"],
+                    route_surfaces=["cognition", "code", "memory"],
+                    source="self_questioning_ai",
+                )
+        except Exception:
+            pass
 
     def _busy_cycle(self, questions: Optional[Sequence[str]]) -> SelfQuestioningCycle:
         now = _utc_now()
@@ -732,6 +806,82 @@ class SelfQuestioningAI:
     ) -> Dict[str, Any]:
         ollama_snapshot = context.get("ollama") or self._safe_snapshot(self.ollama)
         if not self._ollama_ready(ollama_snapshot):
+            # Prefer live in-house aureon-7b-v65k (:11435) when no mock/custom Ollama bridge was injected
+            if not self._ollama_injected:
+                try:
+                    from aureon.operator.sovereign_autonomous_cognition import audit_prose, query_aureon_7b
+
+                    facts = self._inner_loop_facts(context, ollama_snapshot)
+                    counts = ((context.get("mind_wiring") or {}).get("counts") or {})
+                    audit = context.get("integration_audit") or {}
+                    obs = context.get("obsidian") or {}
+                    ev = json.dumps(facts, default=_json_default)[:1200]
+                    local_prompt = (
+                        "Questions: " + " | ".join(str(q) for q in questions[:4])
+                        + "\nSummarize Aureon's current autonomy posture and safest next action in 2 concise plain-English sentences."
+                    )
+                    r7 = query_aureon_7b(
+                        local_prompt,
+                        evidence_summary=ev,
+                        voice="natural",
+                        dialect="standard_plain",
+                        max_tokens=120,
+                        temperature=0.0,
+                    )
+                    if r7.get("ok") and str(r7.get("text") or "").strip():
+                        raw_txt = str(r7["text"]).strip()
+                        garbled = (
+                            audit_prose(raw_txt).violation_count > 0
+                            or raw_txt.startswith("```")
+                            or bool(
+                                re.search(
+                                    r"\d[a-zA-Z]{3,}|pursuitasync|milliseconds|\bHz\b|Lambda\s+Gamma|has not been used since|\.\d{8,}|[/=]\s*$",
+                                    raw_txt,
+                                    re.IGNORECASE,
+                                )
+                            )
+                            or bool(re.search(r"step\s+\d+|Lambda\(t\)\s*=\s*0\.\d", raw_txt))
+                        )
+                        grounded_summary = (
+                            f"aureon-7b-v65k self-check active: mind_wiring={counts or 'unknown'}, "
+                            f"integration={audit.get('passed', 'n/a')}/{audit.get('total', 'n/a')}, "
+                            f"obsidian={obs.get('note_count', 'n/a')} notes."
+                        )
+                        summary_txt = grounded_summary if garbled else raw_txt[:260]
+                        derived_actions = [
+                            a for a in self._fallback_actions(context)
+                            if "ollama" not in a.title.lower() and "ollama" not in a.details.lower()
+                        ]
+                        scan_probs = ((context.get("self_scan") or {}).get("problems") or [])
+                        cap_gaps = ((context.get("capability_growth_loop") or {}).get("summary") or {}).get("latest_gap_count", 0)
+                        if scan_probs or cap_gaps:
+                            derived_actions.append(
+                                SelfQuestionAction(
+                                    title="Queue autonomous skill/repair evolution pass from self-questioning gaps",
+                                    action_type="queue_research",
+                                    priority=2,
+                                    risk="low",
+                                    details=f"Route {len(scan_probs)} self-scan finding(s) and {cap_gaps} capability gap(s) into the entity loop.",
+                                ).sanitised()
+                            )
+                        return {
+                            "summary": summary_txt[:260],
+                            "answers": [
+                                {
+                                    "question": str(q),
+                                    "answer": (raw_txt[:300] if not garbled else grounded_summary),
+                                    "evidence": [
+                                        "aureon-7b-v65k local inference (:11435)",
+                                        "ThoughtBus + Connectome + Obsidian",
+                                    ],
+                                }
+                                for q in questions[:4]
+                            ],
+                            "next_actions": [asdict(a) for a in derived_actions],
+                            "answer_source": "aureon_7b_local",
+                        }
+                except Exception as exc:
+                    errors.append(f"aureon_7b_local_error:{type(exc).__name__}")
             return self._fallback_answer(questions, context, "ollama_unavailable")
         chat_model = self._select_chat_model(ollama_snapshot)
         if not chat_model:
@@ -1196,6 +1346,12 @@ class SelfQuestioningAI:
             "",
             f"# Self Questioning Cycle {cycle.cycle_id}",
             "",
+            "Links: [[00_Aureon_Connectome_MOC|Connectome MOC]] · "
+            "[[autonomy/self_questioning_ai|Self-Questioning AI Log]] · "
+            "[[Connectome/autonomous/aureon.autonomous.aureon_self_questioning_ai|Connectome Node]] · "
+            "[[Aureon Self Understanding/aureon_coding_agent_skill_base|Coding Agent Skill Base]] · "
+            "[[Aureon Self Understanding/unified_self_evolution_loop|Unified Self-Evolution Loop]]",
+            "",
             "## Summary",
             "",
             cycle.summary,
@@ -1307,6 +1463,10 @@ class SelfQuestioningAI:
                     payload=payload,
                 )
             )
+            from aureon.core.chirp_bus_ocdm import emit_ogham_swar_chirp
+
+            if topic.startswith("autonomy.self_question"):
+                emit_ogham_swar_chirp("self questioning cycle coherent", coherence=0.91, confidence=0.9)
         except Exception:
             pass
 

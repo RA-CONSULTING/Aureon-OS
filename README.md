@@ -6,9 +6,11 @@
 
 ### — Harmonic Nexus Core —
 
-**The operating system for evidence-heavy, high-control work: a grounded AI operating layer.**
-Trading research · autonomous operator · planetary/HNC research · a coding organism — one auditable system.
+**The sovereign AI operating system for autonomous cognition, planetary/HNC deep reasoning, self-evolving code, and live multi-venue execution — powered 100% by its own built-in Aureon LLM with zero external LLM APIs.**
 
+![In-House LLM: Aureon-7B + HNC-v2](https://img.shields.io/badge/in--house%20LLM-Aureon--7B%20%2B%20HNC--v2-00b894.svg)
+![External LLMs Required: ZERO](https://img.shields.io/badge/external%20LLMs-NONE%20(100%25%20sovereign)-blue.svg)
+![Autonomy: Full Plug-and-Play](https://img.shields.io/badge/autonomy-live%20armed%20%26%20plug--and--play-success.svg)
 ![Release boundary: HOLD](https://img.shields.io/badge/release%20boundary-HOLD-orange.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
@@ -16,6 +18,8 @@ Trading research · autonomous operator · planetary/HNC research · a coding or
 *A product of [R&A Consulting and Brokerage Services Ltd](COMPANY.md) — trading as **Aureon Zorza Technologies** · Belfast, Northern Ireland · Silver-level Innovate NI innovator.*
 
 </div>
+
+> **100% Self-Contained & Plug-and-Play — No OpenAI, Anthropic, or External LLM Needed:** Aureon OS ships directly with its own in-house **Aureon 7B (`aureon-7b-v65k`)** tokenizer, configs, and **40.37M-parameter Conversational & Tool-Use LoRA** ([`models/aureon-7b-v65k/`](models/aureon-7b-v65k/)) alongside the **HNC Harmonic LLM v2** Ogham32 + GPNC 1.750-bit prime-compressed model ([`models/aureon-hnc-v2-ogham32/`](models/aureon-hnc-v2-ogham32/)). Any user can clone `main` and boot the full live-armed autonomous stack in one command via [`scripts/launch/aureon-plug-live.cmd`](scripts/launch/aureon-plug-live.cmd) (Windows) or [`./scripts/launch/aureon-plug-live.sh`](scripts/launch/aureon-plug-live.sh) (Linux/macOS) — see **[Autonomous Plug-and-Play with Built-In Aureon 7B LLM](#autonomous-plug-and-play-with-built-in-aureon-7b-llm-zero-external-models)** below.
 
 How this project is reviewed, tested, and kept safe is described in [`docs/TRUST.md`](docs/TRUST.md).
 
@@ -122,6 +126,77 @@ Older notes in `docs/` (for example `docs/AUREON_MIND_STATUS.md`), `aureon-tradi
 | **Guarded offline** | No `.env`. `./install.sh` sets guarded autonomy, `AUREON_LLM_OFFLINE=1`, and real orders disabled in that process. `./install.sh` skips `.env`. | Off for that process. |
 | **Read-only market fetch** | No exchange key. The read-only fetch command, run with `AUREON_DISABLE_REAL_ORDERS=1`, is in [`docs/PUBLIC_ENV.md`](docs/PUBLIC_ENV.md). | That command sends no order. |
 | **Template copy** | The copied file ships `AUREON_DISABLE_REAL_ORDERS` and `AUREON_DRY_RUN`, paper and demo venue URLs, blank exchange key names, and no live-trading assignment. | Those lines are the file. They are not a lock. A full+keyed master boot overrides the disable and dry-run flags. |
+
+---
+
+## Autonomous Plug-and-Play with Built-In Aureon 7B LLM (Zero External Models)
+
+Aureon OS is engineered as a **fully sovereign, live-armed autonomous organism** that runs 100% on its own in-house language models, native neural audio stack, 1,561-node Connectome, 46 supervised organs, and dual-key governed multi-exchange execution router — **requiring zero OpenAI, Claude, Gemini, or external cloud LLM APIs (`borrowed_model_fallback=False`)**.
+
+### 1 · Built-In Aureon LLM & Neural Audio Stack Included in This Repo
+
+| Component | Repository Path / Bootstrap | What It Does |
+|---|---|---|
+| **Aureon 7B (`aureon-7b-v65k`) Config, BPE-65k Tokenizer & Manifest** | [`models/aureon-7b-v65k/hf/`](models/aureon-7b-v65k/hf/) (ships in Git) + canonical 13.99 GB base weights auto-fetched & SHA-256 verified from [`GaryLeckey/aureon-7b`](https://huggingface.co/GaryLeckey/aureon-7b) (`rev 0757a7bdc36b`) | 6.995B-parameter in-house model driving local chat, tool planning, Python code synthesis, Self-Questioning AI, and GPU logit-constrained Dr. Auris 3-gear JSON organism decisions on `http://127.0.0.1:11435/v1`. Runs in 4-bit NF4 (`~5.8–6.3 GB` VRAM on RTX GPUs) or CPU fallback. |
+| **Aureon 7B Conversational & Agentic LoRA (`40.37M` params)** | [`models/aureon-7b-v65k/conversational_lora/`](models/aureon-7b-v65k/conversational_lora/) (**ships directly in Git**, two `< 39 MiB` Safetensors shards, zero Git LFS needed) | Pure-PyTorch `aureon-lora-v1` QLoRA adapter ([`training/aureon_lora.py`](training/aureon_lora.py)) trained in-house on 599 tool-grounded assistant, live market, HNC telemetry, and AST-verified coding turns (`final_loss=0.2443`), leaving canonical 7B base weights 100% SHA-256 immutable. |
+| **HNC Harmonic LLM v2 (Ogham32 + GPNC Prime Compression)** | [`models/aureon-hnc-v2-ogham32/`](models/aureon-hnc-v2-ogham32/) (**ships 100% inside Git**: `model_bf16.safetensors` `10.93 MiB` + `model_gpnc_1p75b.pt` `4.38 MiB`) | Reversible 32-state 5-bit Ogham32 transducer ([`ogham_wavepacket.py`](aureon/decoders/ogham_wavepacket.py)), Walsh-Hadamard + Vogel-Prime 1.750-bit quantization (`9.14×` compression) with exact carry-free RNS-CRT integer matmul ([`gpnc_prime_compression.py`](aureon/core/gpnc_prime_compression.py)), and 36-channel discrete Fresnel OCDM [`chirp_bus_ocdm.py`](aureon/core/chirp_bus_ocdm.py). |
+| **Offline Open-Source Neural Speech (TTS + STT + VAD)** | `python scripts/bootstrap_aureon_llm.py --with-audio` ([`aureon_neural_audio.py`](aureon/intelligence/aureon_neural_audio.py)) | 100% local voice I/O via **Kokoro-82M v1.0 ONNX** (24 kHz, 54 voices), **5 Piper VITS** regional voices, **Faster-Whisper base int8** STT, and **Silero VAD** — zero cloud speech APIs. |
+
+### 2 · One-Command Autonomous Plug-and-Play Launch (Any Machine)
+
+Clone `main` and run the turnkey autonomous launcher. It automatically creates `.venv` (if needed), installs Python and frontend dependencies, stages the bundled in-repo LoRA and HNC v2 models, fetches and SHA-256-verifies the canonical `aureon-7b-v65k` base weights on first run, auto-detects CUDA GPU vs. CPU, and boots the entire Aureon OS stack:
+
+**Windows (Command Prompt or PowerShell):**
+
+```powershell
+git clone https://github.com/RA-CONSULTING/Aureon-OS.git
+cd Aureon-OS
+scripts\launch\aureon-plug-live.cmd --with-audio
+```
+
+**Linux & macOS:**
+
+```bash
+git clone https://github.com/RA-CONSULTING/Aureon-OS.git
+cd Aureon-OS
+chmod +x scripts/launch/aureon-plug-live.sh
+./scripts/launch/aureon-plug-live.sh --with-audio
+```
+
+**Inspect status, chat directly with Aureon 7B in the terminal, or stop the stack:**
+
+```bash
+# Check live JSON readiness across in-house LLM weights, GPU, armed venues, and ports
+python scripts/aureon_autonomous_plug_and_play.py --status
+
+# Verify or stage in-house LLM weights standalone (no server boot)
+python scripts/bootstrap_aureon_llm.py --check-only
+
+# Talk directly to the Sovereign Autonomous Agent & Aureon 7B in your terminal
+python scripts/talk_to_aureon.py --repl
+
+# Build / sync the 1,660+ note Obsidian Connectome Knowledge Vault
+python -m aureon.integrations.obsidian.connectome_vault_builder
+
+# Stop all recorded plug-live services cleanly
+python scripts/aureon_autonomous_plug_and_play.py --stop
+```
+
+### 3 · Live-Armed Autonomous Capabilities & Service Map
+
+- **Zero-Key Out-of-the-Box Mode**: When `.env` has no exchange keys, the entire cognitive organism runs live on real public market & planetary feeds (NOAA space weather, Schumann resonance, NASA/DE440 ephemeris, Yahoo/Binance public tickers, Wikipedia/open-web synthesis) in paper/public-telemetry mode.
+- **Live-Armed Multi-Exchange Execution**: Adding valid API credentials to your local `.env` (untracked) for **Capital.com** (`CAPITAL_API_KEY`, `CAPITAL_IDENTIFIER`, `CAPITAL_PASSWORD`, `CAPITAL_DEMO=0`), **Kraken** (`KRAKEN_API_KEY`, `KRAKEN_API_SECRET`), **Alpaca** (`ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `APCA_LIVE=true`), and/or **Binance** (`BINANCE_API_KEY`, `BINANCE_API_SECRET`) automatically arms live multi-venue execution through `UnifiedMarketTrader`, `MultiExchangeRouter`, and `Phi-Radar` under `EconomicGovernanceBoundary`, `live_runtime_unity` (`10-9-1` HNC/Auris + Druidic Council + Queen Conscience), venue-native mark pricing, and fail-closed `[SCALE_GUARD]` protection.
+
+| Local Endpoint | Subsystem | Role |
+|---|---|---|
+| `http://127.0.0.1:5173/` | **Unified React Console** | Full Aureon OS command bridge, Planetary & Solar Observatory, Live Seats, and Sovereign Agent Harness UI (`/console/agent-harness`). |
+| `http://127.0.0.1:11435/v1` | **Aureon 7B In-House LLM Server** | Local CUDA (`nf4_4bit`) / CPU OpenAI-compatible `/v1/chat/completions` & `/readyz` with bundled `conversational_lora` and logit-constrained JSON organism contract decoding. |
+| `http://127.0.0.1:8792/` | **Sovereign Agent Harness & Entity Loop** | Autonomous task planner, Fleadh Swarm Council, 27 guarded repo/API/Obsidian/desktop tools, CodeArchitect sandbox skill forge, neural TTS/STT, and continuous Living Entity Loop. |
+| `http://127.0.0.1:8790/` | **Aureon Operator Gateway** | Switchboard API, `/healthz`, `/readyz`, `/metrics`, and seat proxy across all live organs. |
+| `http://127.0.0.1:8791/` | **Unified Market Status Server** | Real-time 4-venue readiness, balances, positions, and tick telemetry (`Capital.com`, `Kraken`, `Alpaca`, `Binance`). |
+| `http://127.0.0.1:8787/` | **FocusDirector & Cognition Stack** | Real-time WebSocket `/command-stream`, `/api/cognition`, and HNC/Auris/QGITA brain-proof telemetry. |
+| `http://127.0.0.1:8077/mcp` | **Public MCP Server** | Local Model Context Protocol server exposing HNC, Auris, and QGITA tools. |
+| `http://127.0.0.1:8799/` | **Organism Circulation Bus** | Shared ThoughtBus, Mycelium, and ChirpBus OCDM pulse circulation across all 46 supervised organs. |
 
 ---
 

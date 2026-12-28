@@ -656,6 +656,8 @@ class MindThoughtActionHub:
         # Setup web app
         self.app = web.Application()
         self.app.router.add_get('/', self.handle_index)
+        self.app.router.add_get('/health', self.handle_health)
+        self.app.router.add_get('/healthz', self.handle_health)
         self.app.router.add_get('/ws', self.handle_websocket)
         self.app.router.add_get('/api/mindmap', self.handle_mindmap)
         self.app.router.add_get('/api/thoughts', self.handle_thoughts)
@@ -1398,6 +1400,17 @@ class MindThoughtActionHub:
     async def handle_index(self, request):
         """Serve dashboard HTML."""
         return web.Response(text=MIND_THOUGHT_ACTION_HTML, content_type='text/html')
+
+    async def handle_health(self, request):
+        """Fast loopback health endpoint for seat proxy and monitors."""
+        return web.json_response({
+            'ok': True,
+            'service': 'mind_thought_action_hub',
+            'listening': True,
+            'initialized': self.initialized,
+            'recent_thoughts': len(self.recent_thoughts),
+            'recent_actions': len(self.recent_actions),
+        })
     
     async def handle_websocket(self, request):
         """Handle WebSocket connections."""

@@ -1,0 +1,56 @@
+{
+  "source_checkpoint": "sft_0001578.pt",
+  "step": 1578,
+  "tokens": 62658432,
+  "params": 6995383808,
+  "params_b": 6.995,
+  "vocab_size": 65536,
+  "eos_token": "<eos>",
+  "schema_version": 1,
+  "model_name": "aureon-7b",
+  "parameters": 6995383808,
+  "architecture": "Qwen2ForCausalLM",
+  "random_initialization": true,
+  "training_run": "aureon-7b-sft-label-fix",
+  "base_checkpoint": "runs/aureon-7b-v65k/pinned/ckpt_0017000.pt",
+  "base_source_step": 17000,
+  "evidence_jobs": {
+    "sft": "8602598",
+    "export": "8602600",
+    "evaluation": "8602611"
+  },
+  "sft_step": 1578,
+  "supervised_tokens": 62658432,
+  "num_hidden_layers": 28,
+  "hidden_size": 3584,
+  "max_position_embeddings": 32768,
+  "dtype": "bf16",
+  "tokenizer": {
+    "type": "byte-level BPE",
+    "eos_token": "<eos>",
+    "eos_token_id": 1,
+    "bos_token": "<eos>",
+    "bos_token_id": 1
+  },
+  "source_path": "/lus/lfs1aip2/projects/u6vs/hnc-organism/runs/aureon-7b-sft-label-fix/hf",
+  "destination_path": "/lus/lfs1aip2/projects/u6vs/aureon-hf-release/model-overlay",
+  "weights": {
+    "filename": "model.safetensors",
+    "copied": false
+  },
+  "evaluation": {
+    "file": "eval-sft-label-fix.json",
+    "rows": 1125,
+    "parse_rate": 0.4624183006535948,
+    "parse_scored": 612,
+    "symbol_recall": 0.2411196294744682,
+    "symbol_scored": 775,
+    "line_f1": 0.035554558485818205,
+    "implement_rows": 638,
+    "implement_symbol_recall": 0.30049261083743845,
+    "implement_line_f1": 0.016413346611668555,
+    "explain_rows": 66,
+    "explain_symbol_recall": 0.061392267344648296,
+    "explain_line_f1": 0.19042254384675905
+  }
+}

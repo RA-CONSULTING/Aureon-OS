@@ -298,6 +298,11 @@ def _unlock_file(handle) -> None:
         except Exception:
             pass
 
+# Kraken rejects nonces above signed int64 max (e.g. 20-digit corrupted values)
+# with EAPI:Bad request.
+_MAX_KRAKEN_NONCE = (1 << 63) - 1
+
+
 def _read_nonce_text(text: str) -> int:
     text = (text or "").strip()
     if not text:
@@ -305,13 +310,17 @@ def _read_nonce_text(text: str) -> int:
     if text.startswith("{"):
         try:
             payload = json.loads(text)
-            return int(payload.get("nonce") or 0)
+            val = int(payload.get("nonce") or 0)
         except Exception:
             return 0
-    try:
-        return int(text)
-    except Exception:
+    else:
+        try:
+            val = int(text)
+        except Exception:
+            return 0
+    if val <= 0 or val > _MAX_KRAKEN_NONCE:
         return 0
+    return val
 
 def _nonce_clock_ns() -> int:
     """Nanosecond clock.
@@ -344,21 +353,28 @@ def _sibling_nonce_files() -> list[str]:
 
 
 def _locked_nonce_update(choose) -> int:
-    """Persist one nonce under an exclusive file lock, then return it.
+    """Persist one nonce under an exclusive sidecar lock, then return it.
 
-    The value is not returned until the file has it. An unlocked fallback
-    would send a nonce Kraken remembers and the next process would not.
+    Using a dedicated ``.lock`` file avoids opening ``NONCE_FILE`` in ``a+``
+    mode where concurrent ``_lock_file`` calls can append ``"0"`` onto an
+    existing 19-digit nanosecond nonce and overflow Kraken's signed int64.
     """
 
     parent = os.path.dirname(os.path.abspath(NONCE_FILE))
     if parent:
         os.makedirs(parent, exist_ok=True)
+    lock_path = f"{NONCE_FILE}.lock"
     with _nonce_lock:
-        with open(NONCE_FILE, "a+", encoding="utf-8") as handle:
-            _lock_file(handle)
+        with open(lock_path, "a+", encoding="utf-8") as lock_handle:
+            _lock_file(lock_handle)
             try:
-                handle.seek(0)
-                last_nonce = _read_nonce_text(handle.read())
+                last_nonce = 0
+                if os.path.exists(NONCE_FILE):
+                    try:
+                        with open(NONCE_FILE, "r", encoding="utf-8") as reader:
+                            last_nonce = _read_nonce_text(reader.read())
+                    except OSError:
+                        last_nonce = 0
                 for extra in _sibling_nonce_files():
                     try:
                         if os.path.exists(extra):
@@ -369,17 +385,46 @@ def _locked_nonce_update(choose) -> int:
                 new_nonce = int(choose(last_nonce))
                 if new_nonce <= last_nonce:
                     new_nonce = last_nonce + 1
-                handle.seek(0)
-                handle.truncate()
-                handle.write(str(new_nonce))
-                handle.flush()
+                if new_nonce <= 0 or new_nonce > _MAX_KRAKEN_NONCE:
+                    new_nonce = max(_nonce_clock_ns(), 1) + _next_nonce_offset()
+                if new_nonce > _MAX_KRAKEN_NONCE:
+                    new_nonce = _MAX_KRAKEN_NONCE
+                payload = str(new_nonce)
+                tmp_path = f"{NONCE_FILE}.tmp.{os.getpid()}.{time.time_ns()}"
+                replaced = False
                 try:
-                    os.fsync(handle.fileno())
-                except OSError:
-                    pass
+                    with open(tmp_path, "w", encoding="utf-8") as writer:
+                        writer.write(payload)
+                        writer.flush()
+                        try:
+                            os.fsync(writer.fileno())
+                        except OSError:
+                            pass
+                    for attempt in range(5):
+                        try:
+                            os.replace(tmp_path, NONCE_FILE)
+                            replaced = True
+                            break
+                        except OSError:
+                            if attempt < 4:
+                                time.sleep(0.01)
+                finally:
+                    if not replaced and os.path.exists(tmp_path):
+                        try:
+                            os.unlink(tmp_path)
+                        except OSError:
+                            pass
+                if not replaced:
+                    with open(NONCE_FILE, "w", encoding="utf-8") as writer:
+                        writer.write(payload)
+                        writer.flush()
+                        try:
+                            os.fsync(writer.fileno())
+                        except OSError:
+                            pass
                 return new_nonce
             finally:
-                _unlock_file(handle)
+                _unlock_file(lock_handle)
 
 
 def _get_next_nonce() -> int:
@@ -413,14 +458,19 @@ def _persist_nonce_floor(sent: int, error_text: str = "") -> int:
     mentioned: list[int] = []
     for token in re.findall(r"\d{6,}", error_text or ""):
         try:
-            mentioned.append(int(token))
+            candidate = int(token)
+            if 0 < candidate <= _MAX_KRAKEN_NONCE:
+                mentioned.append(candidate)
         except ValueError:
             continue
-    floor = max([int(sent or 0), *mentioned, 0])
-    target = floor + 1_000_000_000
+    safe_sent = int(sent or 0)
+    if safe_sent < 0 or safe_sent > _MAX_KRAKEN_NONCE:
+        safe_sent = 0
+    floor = max([safe_sent, *mentioned, 0])
+    target = min(floor + 1_000_000_000, _MAX_KRAKEN_NONCE)
 
     def choose(last_nonce: int) -> int:
-        return max(_nonce_clock_ns(), int(last_nonce) + 1, target)
+        return min(max(_nonce_clock_ns(), int(last_nonce) + 1, target), _MAX_KRAKEN_NONCE)
 
     return _locked_nonce_update(choose)
 

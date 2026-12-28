@@ -155,3 +155,23 @@ def test_capital_asset_registry_does_not_emit_secret_like_market_fields():
     rendered = json.dumps(report)
     assert "SECRET-DO-NOT-EMIT" not in rendered
     assert "apiKey" not in rendered
+
+
+def test_capital_asset_registry_prioritizes_gold_even_after_budget_index():
+    client = FakeCapitalClient()
+    extra = [
+        {"symbol": f"SYM{i}", "epic": f"CS.D.SYM{i}.CFD.IP", "instrumentName": f"Sym {i}", "instrumentType": "SHARES"}
+        for i in range(5)
+    ]
+    gold_row = client.markets[0]
+    client.markets = extra + [gold_row]
+    client.snapshots["CS.D.SYM0.CFD.IP"] = client.snapshots["CS.D.AAPL.CFD.IP"]
+
+    report = build_capital_asset_registry(client=client, max_snapshots=2)
+    assets = {asset["symbol"]: asset for asset in report["assets"]}
+
+    assert report["summary"]["snapshot_enriched_count"] == 2
+    assert assets["GOLD"]["snapshot_status"] == "fresh_snapshot"
+    assert assets["GOLD"]["trade_ready"] is True
+    assert assets["SYM0"]["snapshot_status"] == "fresh_snapshot"
+    assert assets["SYM1"]["snapshot_status"] == "snapshot_not_sampled_budget"

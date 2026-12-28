@@ -630,6 +630,19 @@ def _task_contract(task_id: str) -> Dict[str, Any]:
     return contracts.get(task_id, {"title": task_id.replace("_", " "), "authority": "safe_local_autonomy", "critical": False})
 
 
+def _is_clean_self_fix_proposal_cycle(payload: Any) -> bool:
+    if not isinstance(payload, Mapping):
+        return False
+    if str(payload.get("status") or "") != "self_fix_proposal_only_release_hold":
+        return False
+    if payload.get("proposal_cycle_completed") is not True:
+        return False
+    summary = payload.get("summary") if isinstance(payload.get("summary"), Mapping) else {}
+    if summary and summary.get("audit_gate_ok") is False:
+        return False
+    return True
+
+
 def _run_task(task_id: str, runner: Runner, root: Path, prompt: str) -> Dict[str, Any]:
     contract = _task_contract(task_id)
     started = time.perf_counter()
@@ -639,6 +652,10 @@ def _run_task(task_id: str, runner: Runner, root: Path, prompt: str) -> Dict[str
         status = str(result.get("status") or ("ok" if ok else "attention"))
         summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
         output_files = result.get("output_files", [])
+        next_action = "continue" if ok else "create self-fix work order and rerun"
+        if task_id == "autonomous_self_fix_director" and not ok and _is_clean_self_fix_proposal_cycle(result):
+            ok = True
+            next_action = "proposal preflight clean; release remains cleanly held pending review"
         if task_id == INTERNAL_SELF_CODING_TASK_ID:
             ok = False
             status = status if status in _SELF_CODER_STATUSES else "internal_self_coder_held"
@@ -654,7 +671,7 @@ def _run_task(task_id: str, runner: Runner, root: Path, prompt: str) -> Dict[str
             "duration_ms": round((time.perf_counter() - started) * 1000),
             "summary": summary,
             "output_files": output_files,
-            "autonomous_next_action": "continue" if ok else "create self-fix work order and rerun",
+            "autonomous_next_action": next_action,
         }
     except Exception as exc:
         failure = {

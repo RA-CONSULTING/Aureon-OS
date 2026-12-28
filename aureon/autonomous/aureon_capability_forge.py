@@ -2925,55 +2925,58 @@ if __name__ == "__main__":
                 "next_action": "regenerate with a unique build id before client handover",
             }
         )
+    checks = [
+        {
+            "id": "adaptive_skill_preview_exists",
+            "label": "Browser preview exists",
+            "ok": index_path.exists(),
+            "blocking": True,
+            "evidence": str(index_path),
+        },
+        {
+            "id": "adaptive_skill_metadata_exists",
+            "label": "Skill metadata exists",
+            "ok": metadata_path.exists(),
+            "blocking": True,
+            "evidence": str(metadata_path),
+        },
+        {
+            "id": "adaptive_skill_run_contract_exists",
+            "label": "Local run contract exists",
+            "ok": tool_path.exists(),
+            "blocking": True,
+            "evidence": str(tool_path),
+        },
+        {
+            "id": "domain_specific_worker_present",
+            "label": "Finished domain-specific worker exists when a tool is requested",
+            "ok": not requests_finished_tool,
+            "blocking": requests_finished_tool,
+            "evidence": "generic capsule only"
+            if requests_finished_tool
+            else "generic capsule/prototype request",
+        },
+        {
+            "id": "local_only_generation",
+            "label": "Skill was generated locally",
+            "ok": True,
+            "blocking": True,
+            "evidence": "no external API calls",
+        },
+    ] + uniqueness_checks
+    passed_checks = sum(1 for item in checks if item.get("ok"))
+    computed_score = round(passed_checks / len(checks), 4) if checks else 0.0
+    quality_score = computed_score if handover_ready else min(0.68, computed_score)
     quality = {
         "schema_version": "aureon-artifact-quality-report-v1",
         "status": "artifact_quality_passed" if handover_ready else "artifact_quality_blocked",
         "generated_at": _utc_now(),
         "task_family": task_family,
         "provider_policy": "local_only_v1",
-        "score": 0.9 if handover_ready else 0.68,
+        "score": quality_score,
         "minimum_score": 0.8,
         "handover_ready": handover_ready,
-        "checks": [
-            {
-                "id": "adaptive_skill_preview_exists",
-                "label": "Browser preview exists",
-                "ok": index_path.exists(),
-                "blocking": True,
-                "evidence": str(index_path),
-            },
-            {
-                "id": "adaptive_skill_metadata_exists",
-                "label": "Skill metadata exists",
-                "ok": metadata_path.exists(),
-                "blocking": True,
-                "evidence": str(metadata_path),
-            },
-            {
-                "id": "adaptive_skill_run_contract_exists",
-                "label": "Local run contract exists",
-                "ok": tool_path.exists(),
-                "blocking": True,
-                "evidence": str(tool_path),
-            },
-            {
-                "id": "domain_specific_worker_present",
-                "label": "Finished domain-specific worker exists when a tool is requested",
-                "ok": not requests_finished_tool,
-                "blocking": requests_finished_tool,
-                "evidence": "generic capsule only"
-                if requests_finished_tool
-                else "generic capsule/prototype request",
-            },
-            {
-                "id": "local_only_generation",
-                "label": "Skill was generated locally",
-                "ok": True,
-                "blocking": True,
-                "evidence": "no external API calls",
-            },
-        ]
-        + uniqueness_checks,
+        "checks": checks,
         "snags": snags,
         "regeneration_attempts": [
             {

@@ -97,3 +97,21 @@ def test_coding_status_attaches_unblocker_state(tmp_path: Path) -> None:
 
     assert status["coding_capability_unblocker"]["status"] == report["status"]
     assert status["last_run"]["coding_capability_unblocker"]["schema_version"] == "aureon-coding-capability-unblocker-v1"
+
+
+def test_quality_handover_gate_reads_stress_audit_not_first_state_input(tmp_path: Path) -> None:
+    _write_repo_surfaces(tmp_path)
+    _write_json(
+        tmp_path / "state" / "aureon_coding_organism_last_run.json",
+        {"ok": False, "status": "coding_organism_ready_with_attention"},
+    )
+    _write_json(
+        tmp_path / "state" / "aureon_complex_build_stress_audit_last_run.json",
+        {"ok": True, "status": "complex_build_stress_certified"},
+    )
+
+    report = build_and_write_coding_capability_unblocker("Verify handover gate.", root=tmp_path)
+    gates = {gate["id"]: gate for gate in report["autonomous_gates"]}
+    assert gates["quality_handover_gate"]["open"] is True
+    assert gates["quality_handover_gate"]["evidence"] == "complex_build_stress_certified"
+    assert report["ok"] is True

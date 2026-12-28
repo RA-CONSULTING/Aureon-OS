@@ -1,0 +1,142 @@
+{
+  "schema": "aureon.hnc_v2_gpnc_verification.v1",
+  "generated_utc": "2026-12-28T15:42:26+00:00",
+  "local_v2_prototype": {
+    "architecture": "HNCHarmonicLLMv2",
+    "params": 5645113,
+    "auris_kv_heads": 9,
+    "q_heads": 18,
+    "d_model": 288,
+    "n_layers": 6,
+    "vocab_size_ogham32_hybrid": 288,
+    "corpus_bytes": 51773,
+    "ogham32_causal_fst_bpb": 5.9744,
+    "ogham32_compression_vs_utf8": 1.339,
+    "inline_eq_dollar_cue_recall_pct": 100.0,
+    "train_steps": 80,
+    "train_seconds": 11.68,
+    "train_loss_start": 5.8404,
+    "train_loss_end": 1.793,
+    "val_loss_bf16": 4.2387,
+    "val_loss_gpnc_1p75b": 4.1611,
+    "gpnc_val_loss_delta_nats": -0.0776,
+    "gpnc_compression": {
+      "converted_layers": 42,
+      "backbone_bf16_bytes": 10948608,
+      "backbone_gpnc_1p75b_bytes": 1197504,
+      "backbone_compression_ratio": 9.1429,
+      "bits_per_param": 1.75
+    },
+    "ogham32_sample_continuation": "He and AAwith Asist and AAAAA",
+    "chirp_bus_swar": {
+      "emitted": false,
+      "singleton_bus_id": 1392438190224,
+      "input_bytes": 30,
+      "payload_bits": 150,
+      "bits_per_byte": 5.0,
+      "swar_words": 3,
+      "syms_5bit": 30
+    },
+    "saved_dir": "runs/aureon-hnc-v2-ogham32"
+  },
+  "canonical_7b_gpnc_benchmark": {
+    "ok": true,
+    "source_model": "aureon-7b-v65k",
+    "read_only_canonical_preserved": true,
+    "sampled_tensors": 5,
+    "sampled_params": 97255424,
+    "measured_bits_per_param": 1.75,
+    "measured_ratio_vs_bf16": 9.1429,
+    "mean_cosine_similarity": 0.8945,
+    "projected_full_7b_bf16_gib": 13.03,
+    "projected_full_7b_gpnc_1p75b_gib": 1.43,
+    "tensors": [
+      {
+        "tensor": "model.layers.0.self_attn.q_proj.weight",
+        "shape": [
+          3584,
+          3584
+        ],
+        "n_params": 12845056,
+        "bits_per_param": 1.75,
+        "bf16_mb": 25.69,
+        "gpnc_1p75b_mb": 2.81,
+        "ratio_vs_bf16": 9.1429,
+        "cosine_similarity": 0.8924
+      },
+      {
+        "tensor": "model.layers.0.self_attn.k_proj.weight",
+        "shape": [
+          512,
+          3584
+        ],
+        "n_params": 1835008,
+        "bits_per_param": 1.75,
+        "bf16_mb": 3.67,
+        "gpnc_1p75b_mb": 0.4,
+        "ratio_vs_bf16": 9.1429,
+        "cosine_similarity": 0.8919
+      },
+      {
+        "tensor": "model.layers.0.self_attn.v_proj.weight",
+        "shape": [
+          512,
+          3584
+        ],
+        "n_params": 1835008,
+        "bits_per_param": 1.75,
+        "bf16_mb": 3.67,
+        "gpnc_1p75b_mb": 0.4,
+        "ratio_vs_bf16": 9.1429,
+        "cosine_similarity": 0.8924
+      },
+      {
+        "tensor": "model.layers.0.self_attn.o_proj.weight",
+        "shape": [
+          3584,
+          3584
+        ],
+        "n_params": 12845056,
+        "bits_per_param": 1.75,
+        "bf16_mb": 25.69,
+        "gpnc_1p75b_mb": 2.81,
+        "ratio_vs_bf16": 9.1429,
+        "cosine_similarity": 0.8931
+      },
+      {
+        "tensor": "model.layers.14.mlp.gate_proj.weight",
+        "shape": [
+          18944,
+          3584
+        ],
+        "n_params": 67895296,
+        "bits_per_param": 1.75,
+        "bf16_mb": 135.79,
+        "gpnc_1p75b_mb": 14.85,
+        "ratio_vs_bf16": 9.1429,
+        "cosine_similarity": 0.9028
+      }
+    ]
+  },
+  "algebraic_checks": {
+    "baker_spectral_gap_6_primes": 0.012903,
+    "rns_p8_matmul_max_err": 0,
+    "rns_p12_matmul_max_err": 0,
+    "ocdm_36ch_fresnel": {
+      "frame_size": 1024,
+      "n_channels": 36,
+      "noiseless_max_err": 5.551115123125783e-16,
+      "input_snr_db": 0.0,
+      "matched_filter_output_snr_db": 14.908,
+      "checkpoint_frame_bytes": 1024,
+      "compression_vs_2949120b": 288.0
+    },
+    "hybrid_polar_qjl_kv_bpe": 1.25,
+    "godel_is_face": true,
+    "godel_shared_face_gcd": 133
+  },
+  "epistemic_gates": {
+    "gate_01_04_math_code_and_7b_slice": "VERIFIED",
+    "gate_05_full_70b_280b_pretraining": "TO_VERIFY (unrun full-scale Isambard-AI / multi-node DiLoCo)"
+  }
+}

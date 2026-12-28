@@ -202,3 +202,44 @@ def test_production_launcher_supervises_autonomous_self_run_loop() -> None:
     assert "SelfRunIntervalSec" in script
     assert "aureon.autonomous.aureon_autonomous_self_run_loop --forever" in script
     assert "Autonomous self-run coding loop" in script
+
+
+def test_self_run_loop_accepts_clean_proposal_only_self_fix_but_fails_audit_failure(tmp_path: Path) -> None:
+    def _clean_proposal(root: Path, prompt: str) -> dict:
+        return {
+            "ok": False,
+            "proposal_cycle_completed": True,
+            "proposal_only": True,
+            "release_hold": True,
+            "status": "self_fix_proposal_only_release_hold",
+            "summary": {"audit_gate_ok": True},
+        }
+
+    def _failed_audit(root: Path, prompt: str) -> dict:
+        return {
+            "ok": False,
+            "proposal_cycle_completed": True,
+            "proposal_only": True,
+            "release_hold": True,
+            "status": "self_fix_failed_audit",
+            "summary": {"audit_gate_ok": False},
+        }
+
+    clean = build_and_write_autonomous_self_run_loop(
+        root=tmp_path,
+        include_stress=False,
+        runner_overrides=_self_run_overrides(autonomous_self_fix_director=_clean_proposal),
+    )
+    assert clean["status"] == "self_run_autonomous_safe"
+    assert clean["summary"]["critical_failure_count"] == 0
+    sf_task = next(t for t in clean["cycles"][0]["tasks"] if t["id"] == "autonomous_self_fix_director")
+    assert sf_task["ok"] is True
+    assert sf_task["status"] == "self_fix_proposal_only_release_hold"
+
+    failed = build_and_write_autonomous_self_run_loop(
+        root=tmp_path,
+        include_stress=False,
+        runner_overrides=_self_run_overrides(autonomous_self_fix_director=_failed_audit),
+    )
+    assert failed["status"] == "self_run_repairing"
+    assert failed["summary"]["critical_failure_count"] == 1

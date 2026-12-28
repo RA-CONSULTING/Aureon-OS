@@ -6,6 +6,7 @@ from pathlib import Path
 from aureon.autonomous.aureon_autonomous_job_executor import (
     enqueue_autonomous_job,
     get_autonomous_job_status,
+    requeue_failed_jobs,
     tick_autonomous_jobs,
 )
 
@@ -160,3 +161,57 @@ def test_executor_attaches_compact_state_to_coding_bridge(tmp_path: Path) -> Non
     bridge = json.loads(bridge_path.read_text(encoding="utf-8"))
     assert bridge["autonomous_job_executor"]["status"] == "autonomous_jobs_ready"
     assert bridge["summary"]["autonomous_job_executor_status"] == "autonomous_jobs_ready"
+
+
+def test_job_executor_accepts_clean_self_fix_proposal_and_fails_audit_failure(tmp_path: Path) -> None:
+    q1 = enqueue_autonomous_job("build a clean proposal check", root=tmp_path, attempt_budget=1)
+    j1 = q1["jobs"][0]["job_id"]
+    ov_clean = _runner_overrides()
+    ov_clean["autonomous_self_fix_director"] = lambda root, prompt: {
+        "ok": False,
+        "proposal_cycle_completed": True,
+        "status": "self_fix_proposal_only_release_hold",
+        "summary": {"audit_gate_ok": True},
+    }
+    r1 = tick_autonomous_jobs(root=tmp_path, job_id=j1, runner_overrides=ov_clean)
+    assert r1["jobs"][0]["state"] == "handover_ready"
+    sf1 = next(c for c in r1["jobs"][0]["proof_checklist"] if c["id"] == "self_fix_ok")
+    assert sf1["ok"] is True
+
+    q2 = enqueue_autonomous_job("build a failing audit check", root=tmp_path, attempt_budget=1)
+    j2 = q2["jobs"][1]["job_id"]
+    ov_fail = _runner_overrides()
+    ov_fail["autonomous_self_fix_director"] = lambda root, prompt: {
+        "ok": False,
+        "proposal_cycle_completed": True,
+        "status": "self_fix_failed_audit",
+        "summary": {"audit_gate_ok": False},
+    }
+    r2 = tick_autonomous_jobs(root=tmp_path, job_id=j2, runner_overrides=ov_fail)
+    job2 = next(j for j in r2["jobs"] if j["job_id"] == j2)
+    assert job2["state"] == "failed_after_budget"
+    sf2 = next(c for c in job2["proof_checklist"] if c["id"] == "self_fix_ok")
+    assert sf2["ok"] is False
+
+
+def test_requeue_failed_jobs_then_tick_reaches_handover_ready(tmp_path: Path) -> None:
+    queued = enqueue_autonomous_job("build a repaired job", root=tmp_path, attempt_budget=1)
+    job_id = queued["jobs"][0]["job_id"]
+    failed = tick_autonomous_jobs(
+        root=tmp_path,
+        job_id=job_id,
+        runner_overrides=_runner_overrides(handover_ready=False),
+    )
+    assert failed["jobs"][0]["state"] == "failed_after_budget"
+
+    requeued = requeue_failed_jobs(root=tmp_path, job_id=job_id)
+    assert requeued["jobs"][0]["state"] == "queued"
+    assert requeued["jobs"][0]["attempts"] == 0
+
+    recovered = tick_autonomous_jobs(
+        root=tmp_path,
+        job_id=job_id,
+        runner_overrides=_runner_overrides(handover_ready=True, score=1.0),
+    )
+    assert recovered["jobs"][0]["state"] == "handover_ready"
+    assert recovered["ok"] is True

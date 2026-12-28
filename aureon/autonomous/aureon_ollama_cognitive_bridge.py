@@ -184,16 +184,46 @@ def _source_contract(root: Path, name: str, paths: Iterable[Path], max_age_sec: 
     }
 
 
+def _probe_own_model_snapshot(timeout_s: float = 2.0) -> Dict[str, Any]:
+    """Probe Aureon's pinned local aureon-7b-v65k inference server (/readyz)."""
+    if os.environ.get("AUREON_DISABLE_OWN_MODEL_PROBE", "").strip() == "1":
+        return {}
+    try:
+        import urllib.request
+        from aureon.inhouse_ai.own_model_config import aureon_own_route
+
+        base_url, model_name = aureon_own_route()
+        ready_url = base_url.rsplit("/v1", 1)[0].rstrip("/") + "/readyz"
+        with urllib.request.urlopen(ready_url, timeout=max(0.5, min(timeout_s, 3.0))) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict) and data.get("ready") is True:
+            resolved = str(data.get("model") or model_name)
+            return {
+                "reachable": True,
+                "base_url": base_url,
+                "chat_model": resolved,
+                "models": [resolved],
+                "running": [resolved],
+                "version": "aureon-7b-native",
+                "provider_mode": "aureon_own_model",
+                "device": str(data.get("device") or ""),
+                "quantize": str(data.get("quantize") or ""),
+            }
+    except Exception:
+        return {}
+    return {}
+
+
 def _ollama_snapshot() -> Dict[str, Any]:
     try:
         from aureon.integrations.ollama import OllamaBridge
 
         timeout_s = float(os.environ.get("AUREON_OLLAMA_BRIDGE_TIMEOUT_S", "2") or 2)
-        return OllamaBridge(timeout_s=max(0.25, timeout_s)).snapshot()
+        snap = OllamaBridge(timeout_s=max(0.25, timeout_s)).snapshot()
     except Exception as exc:
         from aureon.ollama_config import resolve_ollama_native_base_url
 
-        return {
+        snap = {
             "reachable": False,
             "base_url": resolve_ollama_native_base_url(),
             "chat_model": os.environ.get("AUREON_LLM_MODEL") or os.environ.get("AUREON_OLLAMA_MODEL") or "",
@@ -201,6 +231,11 @@ def _ollama_snapshot() -> Dict[str, Any]:
             "running": [],
             "error": str(exc),
         }
+    if not snap.get("reachable"):
+        own = _probe_own_model_snapshot(timeout_s=2.0)
+        if own:
+            return own
+    return snap
 
 
 def _resolve_model(snapshot: Dict[str, Any]) -> Dict[str, Any]:

@@ -115,6 +115,33 @@ def test_same_nanosecond_nonces_are_unique(
     assert int(nonce_path.read_text(encoding="utf-8")) == second
 
 
+def test_nonce_recovers_from_corrupted_int64_overflow_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    nonce_path = tmp_path / ".kraken_nonce"
+    nonce_path.write_text("17984796804488688301", encoding="utf-8")
+    monkeypatch.setattr(kraken_module, "NONCE_FILE", str(nonce_path))
+    monkeypatch.setattr(kraken_module, "_sibling_nonce_files", lambda: [])
+    monkeypatch.setattr(kraken_module, "_nonce_offset_counter", 0)
+    monkeypatch.setattr(
+        kraken_module.time,
+        "time_ns",
+        lambda: 1_798_483_900_000_000_000,
+    )
+
+    nonce = kraken_module._get_next_nonce()
+
+    assert 1_790_000_000_000_000_000 < nonce <= (1 << 63) - 1
+    assert nonce_path.read_text(encoding="utf-8") == str(nonce)
+    assert kraken_module._read_nonce_text("17984796804488688301") == 0
+    floored = kraken_module._persist_nonce_floor(
+        17984796804488688301,
+        "EAPI:Invalid nonce 17984796804488688301",
+    )
+    assert 1_790_000_000_000_000_000 < floored <= (1 << 63) - 1
+
+
 class _Clock:
     def __init__(self) -> None:
         self.value = NOW

@@ -65,6 +65,28 @@ TRADEABLE_MARKET_STATES = {
     "AVAILABLE",
 }
 
+PRIORITY_SNAPSHOT_SYMBOLS = frozenset(
+    {
+        "GOLD",
+        "XAUUSD",
+        "GOLDUS",
+        "GOLDAU",
+        "SILVER",
+        "XAGUSD",
+        "USOIL",
+        "OILCRUDE",
+        "UKOIL",
+        "BRENT",
+        "US500",
+        "US100",
+        "VIX",
+        "DXY",
+        "EURUSD",
+        "GBPUSD",
+        "USDJPY",
+    }
+)
+
 CSV_FIELDS = [
     "symbol",
     "epic",
@@ -404,6 +426,27 @@ def build_capital_asset_registry(
         errors.append("capital_client_disabled_or_missing_credentials")
 
     budget = _snapshot_budget(max_snapshots, len(markets))
+    sampled_indices: set[int] = set()
+    if budget > 0:
+        for index, row in enumerate(markets):
+            if len(sampled_indices) >= budget:
+                break
+            if not isinstance(row, dict):
+                continue
+            cand = _canonical(
+                _first_text(
+                    row.get("symbol"),
+                    row.get("epic"),
+                    row.get("marketId"),
+                    row.get("instrumentName"),
+                )
+            )
+            if cand in PRIORITY_SNAPSHOT_SYMBOLS:
+                sampled_indices.add(index)
+        for index in range(len(markets)):
+            if len(sampled_indices) >= budget:
+                break
+            sampled_indices.add(index)
     assets: list[dict[str, Any]] = []
     for index, row in enumerate(markets):
         if not isinstance(row, dict):
@@ -412,7 +455,7 @@ def build_capital_asset_registry(
         market_info: dict[str, Any] = {}
         snapshot_status = "snapshot_not_sampled_budget"
         snapshot_error = ""
-        if epic and index < budget:
+        if epic and index in sampled_indices:
             try:
                 snapshot = client._get_market_snapshot(epic, cache_ttl=snapshot_cache_ttl)  # type: ignore[attr-defined]
                 if isinstance(snapshot, dict) and snapshot:

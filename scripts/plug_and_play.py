@@ -486,9 +486,12 @@ def make_handler() -> type[BaseHTTPRequestHandler]:
             if path == "/command-stream" and (self.headers.get("Upgrade") or "").lower() == "websocket":
                 self._handle_focus_ws()
                 return
-            if path in {"/healthz", "/readyz"}:
+            if path in {"/health", "/healthz", "/readyz"}:
                 report = probe_services()
-                self._send(200 if report["ok"] else 503, report)
+                if path == "/health":
+                    self._send(200, {"ok": True, "service": "aureon-plug-stack", **report})
+                else:
+                    self._send(200 if report["ok"] else 503, report)
                 return
             if path == "/api/cognition":
                 try:
@@ -987,10 +990,39 @@ def stop_recorded() -> int:
     return 0
 
 
+def start_stack_only() -> int:
+    """Run only the :8787 FocusDirector/cognition HTTP+WS+SSE server."""
+    import threading
+
+    arm_this_process()
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    _get_live_focus_director()
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", STACK_PORT), make_handler())
+    except OSError as exc:
+        raise SystemExit(f"health port {STACK_PORT} is in use: {exc}") from exc
+    thread = threading.Thread(target=server.serve_forever, name="aureon-plug-stack-only", daemon=True)
+    thread.start()
+    print(f"aureon-plug stack-only listening on http://127.0.0.1:{STACK_PORT}", flush=True)
+    print(f"ws focus   ws://127.0.0.1:{STACK_PORT}/command-stream", flush=True)
+    print(f"health     http://127.0.0.1:{STACK_PORT}/health", flush=True)
+
+    def _handle_stop(_signum: int, _frame: object) -> None:
+        server.shutdown()
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _handle_stop)
+    signal.signal(signal.SIGINT, _handle_stop)
+    thread.join()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if "--stop" in args:
         return stop_recorded()
+    if "--stack-only" in args:
+        return start_stack_only()
     if "--smoke" in args:
         return start(smoke_mode=True)
     return start(smoke_mode=False)

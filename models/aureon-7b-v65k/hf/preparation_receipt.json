@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "hash_algorithm": "sha256",
+  "source_path": "/lus/lfs1aip2/projects/u6vs/hnc-organism/runs/aureon-7b-sft-label-fix/hf",
+  "destination_path": "/lus/lfs1aip2/projects/u6vs/aureon-hf-release/model-overlay",
+  "derived_eos_token": "<eos>",
+  "derived_eos_token_id": 1,
+  "weights_copied": false,
+  "source_hashes": {
+    "config.json": "00ff873888e7586fd59fcf63a2d65d10aecc7bb8d0b1c4ab7546dd8ce973195e",
+    "tokenizer_config.json": "0ae75522d7b049fba89fe1ee48ef8a264d8884732b16778e6cb3d9b37dd4b001",
+    "tokenizer.json": "a56cd7377ac027d911d055439a4c69f832e39a520671f4aa36454ccbb9562537",
+    "aureon_export.json": "2b801787c8b3c3b7772ac2dd19dbb9915ec40e0edf7eb7b99947b394dab03f1e",
+    "model.safetensors": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb"
+  },
+  "output_hashes": {
+    "config.json": "2afe1cf05ddaf272c2f925f318bb62ecc65b212c0bbf7c3d16e573bac2feff0e",
+    "generation_config.json": "8cfa1721b40d9481cf95daf58e7e87c107aab2d69f1cddfc9d38bd3483d67a79",
+    "tokenizer_config.json": "8fd04b29482045c1412c6ac4813194f12e19c251e9aec314892bf2c95f7f3b90",
+    "tokenizer.json": "887b1f105d60c4a577abf3ad352671f49801eb00a0e63b42ce08f7a1325679a8",
+    "aureon_export.json": "5352809d66f8ca4ba0cae40c1e7db4fafbf181d48e8e731f4d2391bf5acceafa"
+  }
+}

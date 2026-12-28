@@ -321,6 +321,83 @@ def _queen_mind_spec() -> dict:
     return spec
 
 
+def _env_truthy(val: str | None) -> bool:
+    return str(val or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_falsy(val: str | None) -> bool:
+    return str(val or "").strip().lower() in {"0", "false", "no", "off"}
+
+
+def _unified_market_trader_env() -> dict:
+    """Build unified_market_trader child env preserving an explicit live arm.
+
+    Clean, audit, deployment-hold, and test environments stay fail-closed with
+    real orders/mutations/intent-publishing disabled. When the parent launcher
+    explicitly arms live trading, supervisor respawns preserve that live state
+    instead of stripping it back to analysis-only HOLD.
+    """
+    base = _without_inherited_suppression(os.environ)
+    live_armed = (
+        _env_truthy(base.get("AUREON_LIVE_TRADING"))
+        and _env_falsy(base.get("AUREON_DISABLE_REAL_ORDERS"))
+        and _env_falsy(base.get("AUREON_DISABLE_EXCHANGE_MUTATIONS"))
+        and not _env_truthy(base.get("AUREON_DEPLOYMENT_HOLD"))
+        and not _env_truthy(base.get("AUREON_AUDIT_MODE"))
+    )
+    radar_env = AUREON_RADAR / ".env"
+    env_file = str(radar_env) if radar_env.is_file() else str(WORKSPACE / ".env")
+    overrides = {
+        # The supervisor runs with suppressed imports; this service needs native
+        # provider clients while mutation authority follows live_armed below.
+        "AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS": "0",
+        "AUREON_AUDIT_MODE": "0",
+        "AUREON_ENV_FILE": env_file,
+        "UNIFIED_LIGHTWEIGHT_KRAKEN_BOOT": "1",
+        "UNIFIED_KRAKEN_SPOT_COST_BASIS_PROBE": "0",
+        "CAPITAL_MIND_MAP_REFRESH_ENABLED": "0",
+        "UNIFIED_CAPITAL_TICK_TIMEOUT_SEC": "5",
+        "UNIFIED_KRAKEN_TICK_TIMEOUT_SEC": "5",
+        "UNIFIED_EXCHANGE_DASHBOARD_PAYLOAD_TIMEOUT_SEC": "2",
+        "UNIFIED_ORDERBOOK_PROBE_MAX_PER_TICK": "2",
+        "UNIFIED_INTEL_ORDERBOOK_MAX_BONUS": "0",
+        "PYTHONUTF8": "1",
+    }
+    if live_armed:
+        overrides.update({
+            "AUREON_DISABLE_REAL_ORDERS": "0",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "0",
+            "AUREON_ORDER_INTENT_PUBLISH": "1",
+            "AUREON_LIVE_TRADING": "1",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "1",
+            "AUREON_DRY_RUN": "0",
+            "DRY_RUN": "0",
+            "LIVE": "1",
+            "CONFIRM_LIVE": base.get("CONFIRM_LIVE") or "yes",
+            "AUREON_ORDER_AUTHORITY_MODE": (
+                base.get("AUREON_ORDER_AUTHORITY_MODE") or "intent_only_runtime_gated"
+            ),
+            "AUREON_ORDER_TICKET_REQUIRES_EXECUTOR": (
+                base.get("AUREON_ORDER_TICKET_REQUIRES_EXECUTOR") or "1"
+            ),
+            "UNIFIED_CAPITAL_TICK_TIMEOUT_SEC": (
+                base.get("UNIFIED_CAPITAL_TICK_TIMEOUT_SEC") or "20"
+            ),
+            "UNIFIED_KRAKEN_TICK_TIMEOUT_SEC": (
+                base.get("UNIFIED_KRAKEN_TICK_TIMEOUT_SEC") or "20"
+            ),
+        })
+    else:
+        overrides.update({
+            "AUREON_DISABLE_REAL_ORDERS": "1",
+            "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
+            "AUREON_ORDER_INTENT_PUBLISH": "0",
+            "AUREON_LIVE_TRADING": "0",
+            "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
+        })
+    return _radar_env(overrides)
+
+
 # Fixed launch commands. The radar bridge command is deliberately a plain
 # `python aureon_bridge.py` — signal/dry-run only, never live execution.
 # The table is in dependency order: data feeders first, radar organs last.
@@ -332,20 +409,7 @@ ORGANS = {
         "args": ["--interval", "2"], "cwd": str(AUREON_UPSTREAM),
         "mode": "continuous (provider analysis; order and exchange mutation holds)",
         "log": str(LOGS / "organ_unified_market_trader.log"),
-        "env": _radar_env({
-            # The supervisor runs with suppressed imports; this analysis service
-            # needs native provider clients, with mutations held separately below.
-            "AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS": "0", "AUREON_AUDIT_MODE": "0",
-            "AUREON_ENV_FILE": str(AUREON_RADAR / ".env"),
-            "AUREON_DISABLE_REAL_ORDERS": "1", "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
-            "AUREON_ORDER_INTENT_PUBLISH": "0", "AUREON_LIVE_TRADING": "0",
-            "AUREON_UNIFIED_ORDER_EXECUTOR": "0", "UNIFIED_LIGHTWEIGHT_KRAKEN_BOOT": "1",
-            "UNIFIED_KRAKEN_SPOT_COST_BASIS_PROBE": "0", "CAPITAL_MIND_MAP_REFRESH_ENABLED": "0",
-            "UNIFIED_CAPITAL_TICK_TIMEOUT_SEC": "5", "UNIFIED_KRAKEN_TICK_TIMEOUT_SEC": "5",
-            "UNIFIED_EXCHANGE_DASHBOARD_PAYLOAD_TIMEOUT_SEC": "2",
-            "UNIFIED_ORDERBOOK_PROBE_MAX_PER_TICK": "2", "UNIFIED_INTEL_ORDERBOOK_MAX_BONUS": "0",
-            "PYTHONUTF8": "1",
-        }),
+        "env": _unified_market_trader_env(),
     },
     "organism_circulation": {
         "module": "aureon.core.organism_circulation",
@@ -776,7 +840,7 @@ ORGANS = {
         "cwd": str(AUREON_UPSTREAM),
         "mode": "continuous (HNC live Λ(t) field)",
         "log": str(LOGS / "organ_hnc_live_daemon.log"),
-        "env": _launch_env({
+        "env": _radar_env({
             "AUREON_DISABLE_REAL_ORDERS": "1",
             "AUREON_DISABLE_EXCHANGE_MUTATIONS": "1",
             "AUREON_ORDER_INTENT_PUBLISH": "0",
@@ -800,6 +864,8 @@ ORGANS = {
             "AUREON_UNIFIED_ORDER_EXECUTOR": "0",
             "AUREON_READONLY_COGNITION": "1",
             "AUREON_SHARED_SUBSTRATE_ONLY": "1",
+            "AUREON_LLM_ALLOW_HTTP_IN_AUDIT": "1",
+            "AUREON_LLM_REQUEST_TIMEOUT_S": "25",
             "AUREON_WAVE_BOOTSTRAP": "0",
             "AUREON_LEGACY_UNIFICATION_ON_BOOT": "0",
             "AUREON_ORGANISM_BREATH_S": "20",

@@ -68,8 +68,17 @@ from aureon.queen.hnc_human_loop import HNCHumanLoop
 from aureon.vault.aureon_vault import AureonVault
 
 SCHEMA_VERSION = "aureon.thought_to_voice.v1"
-DEFAULT_OUT_DIR = Path("/home/antigravity/aureon-screenplay/thought_to_voice")
-DEFAULT_AUDIT_PATH = Path("/home/antigravity/aureon-screenplay/aureon_thought_to_voice_audit.json")
+_LINUX_SCREENPLAY_DIR = Path("/home/antigravity/aureon-screenplay")
+DEFAULT_OUT_DIR = (
+    _LINUX_SCREENPLAY_DIR / "thought_to_voice"
+    if _LINUX_SCREENPLAY_DIR.is_dir()
+    else _REPO_ROOT / "state" / "thought_to_voice"
+)
+DEFAULT_AUDIT_PATH = (
+    _LINUX_SCREENPLAY_DIR / "aureon_thought_to_voice_audit.json"
+    if _LINUX_SCREENPLAY_DIR.is_dir()
+    else _REPO_ROOT / "state" / "aureon_thought_to_voice_audit.json"
+)
 
 _WORD_RE = re.compile(r"[A-Za-z0-9']+")
 _STOP = frozenset({

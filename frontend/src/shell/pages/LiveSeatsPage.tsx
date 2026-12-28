@@ -136,13 +136,35 @@ function SeatPanel({ seat }: { seat: SeatTab }) {
 
 export default function LiveSeatsPage() {
   const [params, setParams] = useSearchParams();
+  const [liveTrading, setLiveTrading] = useState(false);
   const requested = params.get("seat") || SEAT_TABS[0].id;
   const active = SEAT_TABS.some((seat) => seat.id === requested) ? requested : SEAT_TABS[0].id;
+
+  useEffect(() => {
+    let stop = false;
+    const check = async () => {
+      try {
+        const res = await fetch("/api/seats", { cache: "no-store" });
+        const body = (await res.json()) as { live_trading?: boolean };
+        if (!stop) setLiveTrading(body?.live_trading === true);
+      } catch {
+        // leave false on error
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 10000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>PAPER UNTIL EXCHANGE KEYS</Badge>
+        <Badge variant={liveTrading ? "default" : "secondary"}>
+          {liveTrading ? "LIVE & ARMED (EXCHANGE KEYS ACTIVE)" : "PAPER UNTIL EXCHANGE KEYS"}
+        </Badge>
         <Badge variant="outline">live readings only</Badge>
       </div>
       <div>

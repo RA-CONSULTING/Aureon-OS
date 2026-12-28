@@ -22,6 +22,13 @@ CLI:
 
 from __future__ import annotations
 
+try:
+    from aureon.core.aureon_baton_link import link_system as _baton_link
+
+    _baton_link(__name__)
+except Exception:
+    pass
+
 import argparse
 import json
 import sys

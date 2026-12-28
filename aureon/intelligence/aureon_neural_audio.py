@@ -46,9 +46,24 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 SCHEMA_VERSION = "aureon.neural_audio.v1"
-DEFAULT_MODELS_DIR = Path(
-    os.getenv("AUREON_AUDIO_MODELS_DIR", "/home/antigravity/aureon-audio-models")
-)
+
+
+def _resolve_default_models_dir() -> Path:
+    env_dir = (os.getenv("AUREON_AUDIO_MODELS_DIR") or "").strip()
+    if env_dir:
+        return Path(env_dir)
+    linux_default = Path("/home/antigravity/aureon-audio-models")
+    if linux_default.is_dir():
+        return linux_default
+    return _REPO_ROOT.parent / "aureon-audio-models"
+
+
+DEFAULT_MODELS_DIR = _resolve_default_models_dir()
+
+# Ensure repo .venv Scripts directory is visible to shutil.which/subprocess (e.g. bundled ffmpeg.exe)
+_VENV_SCRIPTS = _REPO_ROOT / ".venv" / "Scripts"
+if (_VENV_SCRIPTS / "ffmpeg.exe").is_file() and str(_VENV_SCRIPTS) not in os.environ.get("PATH", ""):
+    os.environ["PATH"] = str(_VENV_SCRIPTS) + os.pathsep + os.environ.get("PATH", "")
 
 # Check optional packages cleanly without crashing import on bare environments
 HAS_SOUNDFILE = importlib.util.find_spec("soundfile") is not None
@@ -58,8 +73,14 @@ HAS_PIPER = (
     or importlib.util.find_spec("piper") is not None
 )
 HAS_FASTER_WHISPER = importlib.util.find_spec("faster_whisper") is not None
-HAS_FFMPEG = shutil.which("ffmpeg") is not None
-HAS_ESPEAK_NG = shutil.which("espeak-ng") is not None
+HAS_FFMPEG = (
+    shutil.which("ffmpeg") is not None
+    or (_VENV_SCRIPTS / "ffmpeg.exe").is_file()
+)
+HAS_ESPEAK_NG = (
+    shutil.which("espeak-ng") is not None
+    or importlib.util.find_spec("espeakng_loader") is not None
+)
 
 # ---------------------------------------------------------------------------
 # Voice & Dialect Routing Maps
@@ -67,6 +88,7 @@ HAS_ESPEAK_NG = shutil.which("espeak-ng") is not None
 
 # Kokoro-82M voice spec: (voice_id_or_blend, lang_code)
 KOKORO_VOICE_BY_AUREON_VOICE: dict[str, tuple[str | tuple[tuple[str, float], ...], str]] = {
+    "natural": ("bf_emma", "en-gb"),
     "poet": ("bm_fable", "en-gb"),
     "gangster": ("bm_george", "en-gb"),
     "street_poet": ((("bm_fable", 0.5), ("bm_george", 0.5)), "en-gb"),
@@ -99,6 +121,7 @@ PIPER_VOICE_BY_DIALECT: dict[str, str] = {
 }
 
 PIPER_FALLBACK_VOICE_BY_AUREON_VOICE: dict[str, str] = {
+    "natural": "en_GB-jenny_dioco-medium",
     "poet": "en_GB-alba-medium",
     "gangster": "en_GB-northern_english_male-medium",
     "street_poet": "en_GB-alan-medium",
@@ -583,13 +606,56 @@ class AureonNeuralAudioEngine:
 
         t0 = time.perf_counter()
         try:
-            subprocess.check_call(
-                ["espeak-ng", "-v", espeak_voice, "-s", "160", "-w", str(dest), clean],
-                timeout=15,
-            )
-            synth_sec = time.perf_counter() - t0
-            data, sr_int = sf.read(str(dest), dtype="float32", always_2d=False)
-            pcm_bytes_len = int(dest.stat().st_size)
+            if shutil.which("espeak-ng") is not None:
+                subprocess.check_call(
+                    ["espeak-ng", "-v", espeak_voice, "-s", "160", "-w", str(dest), clean],
+                    timeout=15,
+                )
+                synth_sec = time.perf_counter() - t0
+                data, sr_int = sf.read(str(dest), dtype="float32", always_2d=False)
+                pcm_bytes_len = int(dest.stat().st_size)
+            else:
+                # In-process ctypes fallback using bundled espeakng_loader DLL
+                import ctypes
+                import espeakng_loader
+
+                lib = espeakng_loader.load_library()
+                if lib is None:
+                    raise RuntimeError("espeakng_loader library unavailable")
+                data_path = espeakng_loader.get_data_path().encode("utf-8")
+                sr_int = int(lib.espeak_Initialize(2, 0, data_path, 0))
+                if sr_int <= 0:
+                    sr_int = 22050
+                chunks_i16: list[np.ndarray] = []
+                CB_TYPE = ctypes.CFUNCTYPE(
+                    ctypes.c_int,
+                    ctypes.POINTER(ctypes.c_short),
+                    ctypes.c_int,
+                    ctypes.c_void_p,
+                )
+
+                def _cb(wav_ptr, num_samples, _events):
+                    if wav_ptr and num_samples > 0:
+                        buf = ctypes.cast(
+                            wav_ptr, ctypes.POINTER(ctypes.c_short * num_samples)
+                        ).contents
+                        chunks_i16.append(np.ctypeslib.as_array(buf).copy())
+                    return 0
+
+                cb_ref = CB_TYPE(_cb)
+                lib.espeak_SetSynthCallback(cb_ref)
+                lib.espeak_SetVoiceByName(espeak_voice.encode("utf-8"))
+                lib.espeak_SetParameter(1, 160, 0)  # espeakRATE=1
+                enc = clean.encode("utf-8")
+                lib.espeak_Synth(enc, len(enc) + 1, 0, 0, 0, 1, None, None)
+                lib.espeak_Synchronize()
+                synth_sec = time.perf_counter() - t0
+                if not chunks_i16:
+                    raise RuntimeError("espeak-ng DLL returned zero samples")
+                arr_i16 = np.concatenate(chunks_i16)
+                data = arr_i16.astype(np.float32) / 32768.0
+                sf.write(str(dest), data, sr_int, subtype="PCM_16")
+                pcm_bytes_len = int(dest.stat().st_size)
         finally:
             if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
@@ -642,12 +708,50 @@ class AureonNeuralAudioEngine:
             "speech_ratio": round(speech_dur / max(total_dur, 1e-6), 4),
         }
 
+    def play_wav(self, wav_path: Path | str, *, block: bool = True) -> dict[str, Any]:
+        """Play a synthesized WAV file aloud via sounddevice with Windows winsound fallback."""
+        path = Path(wav_path)
+        if not path.is_file():
+            return {"ok": False, "error": f"wav_not_found:{path}"}
+        errors: list[str] = []
+        try:
+            import sounddevice as sd
+            import soundfile as sf
+
+            data, sr = sf.read(str(path), dtype="float32", always_2d=False)
+            sd.play(data, int(sr), blocking=bool(block))
+            return {
+                "ok": True,
+                "backend": "sounddevice",
+                "sample_rate_hz": int(sr),
+                "wav_path": str(path),
+            }
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"sounddevice:{exc}")
+
+        if sys.platform == "win32":
+            try:
+                import winsound
+
+                flags = winsound.SND_FILENAME | (0 if block else winsound.SND_ASYNC)
+                winsound.PlaySound(str(path), flags)
+                return {
+                    "ok": True,
+                    "backend": "winsound",
+                    "wav_path": str(path),
+                }
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"winsound:{exc}")
+
+        return {"ok": False, "error": "; ".join(errors) or "no_playback_backend", "wav_path": str(path)}
+
     def transcribe(
         self,
-        audio_path: Path | str,
+        audio_path: Path | str | np.ndarray,
         *,
         language: Optional[str] = None,
         vad_filter: bool = True,
+        initial_prompt: Optional[str] = None,
     ) -> dict[str, Any]:
         """Transcribe audio offline via Faster-Whisper base (CTranslate2 int8)."""
         if not self.whisper_ready():
@@ -659,16 +763,24 @@ class AureonNeuralAudioEngine:
                 "borrowed_model_fallback": False,
             }
 
-        arr, total_dur = _load_audio_16k_mono(Path(audio_path))
+        if isinstance(audio_path, np.ndarray):
+            arr = np.asarray(audio_path, dtype=np.float32)
+            if arr.ndim > 1:
+                arr = arr.mean(axis=1)
+            total_dur = float(len(arr)) / 16000.0
+        else:
+            arr, total_dur = _load_audio_16k_mono(Path(audio_path))
         with self._lock:
             wm = self._get_whisper()
             t0 = time.perf_counter()
-            seg_iter, info = wm.transcribe(
-                arr,
-                language=language,
-                vad_filter=vad_filter,
-                beam_size=5,
-            )
+            kwargs: dict[str, Any] = {
+                "language": language,
+                "vad_filter": vad_filter,
+                "beam_size": 5,
+            }
+            if initial_prompt:
+                kwargs["initial_prompt"] = initial_prompt
+            seg_iter, info = wm.transcribe(arr, **kwargs)
             segments = []
             texts = []
             for seg in seg_iter:

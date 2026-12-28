@@ -373,11 +373,41 @@ class PublicHttpMiddleware:
                 await self.app(scope, receive, send)
                 return
             started = False
+            resp_status = 200
+            resp_headers: list[tuple[bytes, bytes]] = []
+            resp_chunks: list[bytes] = []
 
             async def send_wrapper(message) -> None:
-                nonlocal started
-                if message.get("type") == "http.response.start":
+                nonlocal started, resp_status, resp_headers
+                mtype = message.get("type")
+                if mtype == "http.response.start":
                     started = True
+                    resp_status = int(message.get("status", 200))
+                    resp_headers = [
+                        (k, v)
+                        for k, v in (message.get("headers") or [])
+                        if k.lower() not in (b"transfer-encoding", b"content-length")
+                    ]
+                    return
+                if mtype == "http.response.body":
+                    chunk = message.get("body") or b""
+                    if chunk:
+                        resp_chunks.append(chunk)
+                    if not message.get("more_body", False):
+                        full_body = b"".join(resp_chunks)
+                        out_headers = list(resp_headers)
+                        out_headers.append((b"content-length", str(len(full_body)).encode("ascii")))
+                        await send({
+                            "type": "http.response.start",
+                            "status": resp_status,
+                            "headers": out_headers,
+                        })
+                        await send({
+                            "type": "http.response.body",
+                            "body": full_body,
+                            "more_body": False,
+                        })
+                    return
                 await send(message)
 
             try:

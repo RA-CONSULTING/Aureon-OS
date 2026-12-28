@@ -660,6 +660,8 @@ def _install_docker(runner: Runner) -> tuple[bool, str]:
     if not base:
         return False, "docker compose plugin not installed"
     compose = compose_file(runner.repo)
+    if os.environ.get("AUREON_SKIP_DOCKER_BUILD", "").strip() == "1":
+        return True, "docker images ready; build skipped (AUREON_SKIP_DOCKER_BUILD=1)"
     stage = runner.repo / "scripts" / "stage_selfhost_image.py"
     if stage.is_file():
         # The compose build context deploy/selfhost/image is empty in git; fill it first.

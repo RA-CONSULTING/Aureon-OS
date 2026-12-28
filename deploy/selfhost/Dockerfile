@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     AUREON_FUSION_ARM_LIVE=
 
 WORKDIR /app
-RUN pip install --no-cache-dir redis \
+RUN pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pythonhosted.org redis \
     && mkdir -p /var/log/aureon
 COPY aureon_fusion /app/aureon_fusion
 COPY aureon /app/aureon

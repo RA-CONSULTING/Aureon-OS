@@ -26,5 +26,6 @@ tests/fixtures/courseops_21/** text eol=lf
 aureon/**/*.py text eol=lf
 huggingface/**/*.py text eol=lf
 mcp/aureon_public/**/*.py text eol=lf
+scripts/**/*.sh text eol=lf
 phenolic_fingerprint.py text eol=lf
 docs/mcp/inventory.json text eol=lf

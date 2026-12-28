@@ -817,7 +817,8 @@ class StatusHandler(BaseHTTPRequestHandler):
             if path in {"/api/flight-test", "/api/reboot-advice"}:
                 self._json(200, _flight_test())
                 return
-            probes_param = parse_qs(raw_query).get("probes", ["1"])[0].strip().lower()
+            default_probes = "0" if path == "/health" else "1"
+            probes_param = parse_qs(raw_query).get("probes", [default_probes])[0].strip().lower()
             exchange_probes = probes_param not in {"0", "false", "no", "off"}
             payload = _read_status(exchange_probes=exchange_probes)
             if path == "/health":

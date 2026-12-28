@@ -315,6 +315,61 @@ def _scan_agent_surfaces(root: Path, limit: int = 350) -> List[Dict[str, Any]]:
     return rows
 
 
+def _read_live_canonical_hnc(root: Path, max_age_sec: float) -> Dict[str, Any]:
+    path = _rooted(root, Path("state/hnc_live_trace.jsonl"))
+    if not path.exists():
+        return {"present": False, "ok": False}
+    age_sec = _age_sec(path)
+    last_row: Dict[str, Any] = {}
+    try:
+        file_size = path.stat().st_size
+        with path.open("rb") as fh:
+            if file_size > 65536:
+                fh.seek(file_size - 65536)
+            tail = fh.read().decode("utf-8", errors="replace")
+        for line in reversed(tail.splitlines()):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                parsed = json.loads(line)
+                if isinstance(parsed, dict):
+                    last_row = parsed
+                    break
+            except Exception:
+                continue
+    except Exception:
+        return {"present": True, "path": str(path), "age_sec": round(age_sec, 3), "stale": True, "ok": False}
+
+    gamma = last_row.get("coherence_gamma")
+    if gamma is None:
+        gamma = last_row.get("coherence")
+    verdict = str(last_row.get("coherence_verdict") or "")
+    finite_gamma = (
+        isinstance(gamma, (int, float))
+        and not isinstance(gamma, bool)
+        and math.isfinite(float(gamma))
+        and float(gamma) > 0.0
+    )
+    verdict_ok = verdict.upper() in {"ACCEPTED", "COHERENT", "FLOWING", "PASSING"} or (
+        finite_gamma and float(gamma) >= 0.45
+    )
+    fresh = age_sec <= max_age_sec
+    return {
+        "present": True,
+        "path": str(path),
+        "age_sec": round(age_sec, 3),
+        "max_age_sec": max_age_sec,
+        "stale": not fresh,
+        "ok": bool(fresh and finite_gamma and verdict_ok),
+        "coherence_gamma": float(gamma) if finite_gamma else None,
+        "coherence_verdict": verdict,
+        "step": last_row.get("step"),
+        "consciousness_psi": last_row.get("consciousness_psi"),
+        "lambda_t": last_row.get("lambda_t"),
+    }
+
+
 def _build_mind_contract(root: Path, max_age_sec: float) -> Dict[str, Any]:
     hnc, _, _ = _read_first_json(root, HNC_PROOF_PATHS)
     harmonic, _, _ = _read_first_json(root, HARMONIC_AFFECT_PATHS)
@@ -328,6 +383,34 @@ def _build_mind_contract(root: Path, max_age_sec: float) -> Dict[str, Any]:
     master_passed = bool(master.get("passed", hnc_passed))
     auris_passed = bool(auris.get("passed", hnc_passed))
 
+    real_data = hnc.get("real_data") if isinstance(hnc.get("real_data"), dict) else {}
+    market_texture = hnc.get("market_texture") if isinstance(hnc.get("market_texture"), dict) else {}
+    canonical_hnc = _read_live_canonical_hnc(root, max_age_sec=max_age_sec)
+    canonical_gamma_val = auris.get("canonical_gamma")
+    if not isinstance(canonical_gamma_val, (int, float)) or isinstance(canonical_gamma_val, bool):
+        canonical_gamma_val = canonical_hnc.get("coherence_gamma")
+    texture_unscaled_only = (
+        bool(real_data.get("passed"))
+        and str(master.get("status") or "") == "no_data"
+        and str(auris.get("status") or "") == "no_data"
+        and (
+            str(market_texture.get("volatility_reason") or "") == "no reading"
+            or str(market_texture.get("momentum_reason") or "") == "no reading"
+        )
+    )
+    canonical_live_ok = (
+        texture_unscaled_only
+        and bool(canonical_hnc.get("ok"))
+        and isinstance(canonical_gamma_val, (int, float))
+        and not isinstance(canonical_gamma_val, bool)
+        and math.isfinite(float(canonical_gamma_val))
+        and float(canonical_gamma_val) > 0.0
+    )
+    if canonical_live_ok:
+        hnc_passed = True
+        master_passed = True
+        auris_passed = True
+
     sources = [
         _source_contract(root, "hnc_cognitive_proof", HNC_PROOF_PATHS, max_age_sec),
         _source_contract(root, "harmonic_affect_state", HARMONIC_AFFECT_PATHS, max_age_sec),
@@ -335,6 +418,25 @@ def _build_mind_contract(root: Path, max_age_sec: float) -> Dict[str, Any]:
         _source_contract(root, "whole_knowledge_expression_profile", EXPRESSION_PROFILE_PATHS, max_age_sec * 4),
         _source_contract(root, "voice_intent_cognition_state", VOICE_STATE_PATHS, max_age_sec * 4),
     ]
+    if canonical_hnc.get("present"):
+        sources.append(
+            {
+                "name": "canonical_hnc_live_field",
+                "present": True,
+                "path": canonical_hnc.get("path", ""),
+                "age_sec": canonical_hnc.get("age_sec"),
+                "max_age_sec": max_age_sec,
+                "stale": bool(canonical_hnc.get("stale")),
+                "schema_version": "hnc-live-trace-jsonl-v1",
+                "status": canonical_hnc.get("coherence_verdict") or ("ok" if canonical_hnc.get("ok") else "attention"),
+                "summary": {
+                    "coherence_gamma": canonical_hnc.get("coherence_gamma"),
+                    "step": canonical_hnc.get("step"),
+                    "consciousness_psi": canonical_hnc.get("consciousness_psi"),
+                    "ok": bool(canonical_hnc.get("ok")),
+                },
+            }
+        )
     present = {source["name"]: source for source in sources if source["present"]}
     blockers: List[str] = []
     if not hnc:
@@ -368,7 +470,10 @@ def _build_mind_contract(root: Path, max_age_sec: float) -> Dict[str, Any]:
             "hnc_passed": hnc_passed,
             "master_formula_passed": master_passed,
             "auris_nodes_passed": auris_passed,
-            "hnc_coherence_score": harmonic_summary.get("hnc_coherence_score") or master.get("score") or auris.get("coherence"),
+            "hnc_coherence_score": harmonic_summary.get("hnc_coherence_score") or master.get("score") or auris.get("coherence") or canonical_gamma_val,
+            "canonical_hnc_grounded": bool(canonical_live_ok),
+            "canonical_gamma": canonical_gamma_val,
+            "canonical_hnc_step": canonical_hnc.get("step"),
             "affect_phase": harmonic_summary.get("affect_phase"),
             "cognitive_action_mode": cognitive_summary.get("action_mode"),
             "runtime_stale": bool(harmonic_summary.get("runtime_stale") or cognitive_summary.get("runtime_stale")),

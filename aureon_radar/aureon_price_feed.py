@@ -13,6 +13,7 @@ Gary Leckey | 2026 | Free data, paid execution
 
 import json
 import logging
+import re
 import sys
 import time
 from pathlib import Path
@@ -37,29 +38,49 @@ COINGECKO_TTL_S = 60
 _price_cache: Dict[str, dict] = {}
 _CACHE_TTL = 5  # 5 second cache
 
+# ── US EQUITY SYMBOLS (Alpaca / Yahoo USD reference) ──
+_US_EQUITY_SYMBOLS = {
+    "AAPL", "TSLA", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "NFLX", "AMD",
+    "INTC", "CRM", "UBER", "COIN", "PLTR", "ARKK", "QQQ", "SPY", "IWM",
+    "XLE", "XOP", "VDE", "OIH", "IXC", "USO", "UNG", "GLD", "SLV",
+}
+
+_NON_EQUITY_SHORT_SYMBOLS = {
+    "GOLD", "SILVER", "US100", "US500", "US30", "UK100", "GER40", "USOIL", "UKOIL",
+}
+
 # ── YAHOO FINANCE SYMBOL MAP ──
 # Covers: stocks, indices, forex, commodities, crypto
 YAHOO_MAP = {
     # Forex
     "USDJPY": "USDJPY=X", "EURUSD": "EURUSD=X", "GBPUSD": "GBPUSD=X",
     # Indices
-    "US100": "^NDX",
-    # Stocks  
-    "AAPL": "AAPL", "TSLA": "TSLA", "NVDA": "NVDA",
+    "US100": "^NDX", "US500": "^GSPC", "US30": "^DJI", "UK100": "^FTSE", "GER40": "^GDAXI",
+    # Stocks & ETFs
+    "AAPL": "AAPL", "TSLA": "TSLA", "NVDA": "NVDA", "MSFT": "MSFT",
+    "AMZN": "AMZN", "GOOGL": "GOOGL", "META": "META", "NFLX": "NFLX",
+    "AMD": "AMD", "INTC": "INTC", "CRM": "CRM", "UBER": "UBER",
+    "COIN": "COIN", "PLTR": "PLTR", "ARKK": "ARKK", "QQQ": "QQQ",
+    "SPY": "SPY", "IWM": "IWM", "XLE": "XLE", "XOP": "XOP",
+    "VDE": "VDE", "OIH": "OIH", "IXC": "IXC", "USO": "USO",
+    "UNG": "UNG", "GLD": "GLD", "SLV": "SLV",
     # Commodities (futures)
     "GOLD": "GC=F", "SILVER": "SI=F", "OIL_CRUDE": "CL=F", "NATURALGAS": "NG=F",
     # Crypto (Yahoo has these too)
     "BTCUSD": "BTC-USD", "ETHUSD": "ETH-USD",
+    "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD",
 }
 
 # ── BINANCE MAP ──
 BINANCE_MAP = {
     "BTCUSD": "BTCUSDT", "ETHUSD": "ETHUSDT",
+    "BTCUSDT": "BTCUSDT", "ETHUSDT": "ETHUSDT",
 }
 
 # ── COINGECKO MAP ──
 COINGECKO_MAP = {
     "BTCUSD": "bitcoin", "ETHUSD": "ethereum",
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum",
 }
 
 # ── CAPITAL SCALING FIX ──
@@ -77,14 +98,28 @@ CAPITAL_SCALE = {
     "AAPL": 0.01,        # 31976 → 319.76 (single-stock CFDs quoted in cents)
     "TSLA": 0.01,        # 35338 → 353.38
     "NVDA": 0.01,        # 22997 → 229.97
+    "MSFT": 0.01,        # 46500 → 465.00
+    "AMZN": 0.01,        # single-stock CFDs quoted in cents
+    "GOOGL": 0.01,
+    "NFLX": 0.01,
+    "AMD": 0.01,
+    "INTC": 0.01,
+    "CRM": 0.01,
+    "UBER": 0.01,
+    "COIN": 0.01,
+    "PLTR": 0.01,
 }
 
 
 def _fetch_yahoo(symbol: str) -> Optional[float]:
     """Fetch from Yahoo Finance (free, no auth needed)."""
-    yahoo_sym = YAHOO_MAP.get(symbol)
+    sym = str(symbol or "").strip().upper()
+    yahoo_sym = YAHOO_MAP.get(sym)
     if not yahoo_sym:
-        return None
+        if re.fullmatch(r"[A-Z]{1,5}", sym) and sym not in _NON_EQUITY_SHORT_SYMBOLS:
+            yahoo_sym = sym
+        else:
+            return None
     try:
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(yahoo_sym)}?interval=1d&range=1d"
         # Browser-like UA — Yahoo rejects obvious bot agents
@@ -149,21 +184,36 @@ def _fetch_coingecko(symbol: str) -> Optional[float]:
     return None
 
 
-def _fetch_capital(capital_connector, symbol: str) -> Optional[float]:
+def _fetch_capital(
+    capital_connector,
+    symbol: str,
+    reference_price: Optional[float] = None,
+) -> Optional[float]:
     """Fetch live price from Capital.com and normalize to Yahoo-style units."""
     if not capital_connector:
         return None
+    sym = str(symbol or "").strip().upper()
     try:
-        ticker = capital_connector.get_ticker(symbol)
+        ticker = capital_connector.get_ticker(sym)
         if ticker and ticker.get("price"):
             raw = float(ticker["price"])
             # Normalize from Capital's native quote units to Yahoo-style units.
-            scale = CAPITAL_SCALE.get(symbol, 1.0)
+            scale = CAPITAL_SCALE.get(sym, 1.0)
             fixed = raw * scale
-            logger.info(f"[PRICE] Capital {symbol} raw={raw} scaled={fixed}")
+            if reference_price and reference_price > 0:
+                if abs(fixed / reference_price - 1.0) > 0.25:
+                    if abs((raw * 0.01) / reference_price - 1.0) <= 0.15:
+                        fixed = raw * 0.01
+                    else:
+                        logger.warning(
+                            f"[PRICE] Rejecting mismatched Capital quote for {sym}: "
+                            f"raw={raw} scaled={fixed} vs ref={reference_price}"
+                        )
+                        return None
+            logger.info(f"[PRICE] Capital {sym} raw={raw} scaled={fixed}")
             return fixed
     except Exception as e:
-        logger.debug(f"Capital failed for {symbol}: {e}")
+        logger.debug(f"Capital failed for {sym}: {e}")
     return None
 
 
@@ -176,9 +226,10 @@ def get_price(symbol: str, capital_connector=None, prefer_capital: bool = False)
     4. CoinGecko (crypto)
     5. Capital.com (fallback when not preferred)
     """
+    sym = str(symbol or "").strip().upper()
     # Check cache (skip when execution-grade Capital freshness is requested)
-    if not prefer_capital and symbol in _price_cache:
-        cached = _price_cache[symbol]
+    if not prefer_capital and sym in _price_cache:
+        cached = _price_cache[sym]
         if time.time() - cached["time"] < _CACHE_TTL:
             return cached["price"]
 
@@ -186,41 +237,52 @@ def get_price(symbol: str, capital_connector=None, prefer_capital: bool = False)
     source = None
 
     # 1. Capital.com first when execution-grade freshness is required.
+    # For US equities, cross-verify Capital quotes against Yahoo USD reference
+    # so unscaled cents or wrong-epic matches (e.g., META) cannot poison pricing.
     if prefer_capital and capital_connector is not None:
-        price = _fetch_capital(capital_connector, symbol)
-        if price:
-            source = "capital"
+        if sym in _US_EQUITY_SYMBOLS:
+            yahoo_ref = _fetch_yahoo(sym)
+            price = _fetch_capital(capital_connector, sym, reference_price=yahoo_ref)
+            if price:
+                source = "capital"
+            elif yahoo_ref:
+                price = yahoo_ref
+                source = "yahoo"
+        else:
+            price = _fetch_capital(capital_connector, sym)
+            if price:
+                source = "capital"
 
     # 2. Yahoo Finance first for normal/non-trading calls
     if not price:
-        price = _fetch_yahoo(symbol)
+        price = _fetch_yahoo(sym)
         if price:
             source = "yahoo"
 
     # 3. Binance for crypto
     if not price:
-        price = _fetch_binance(symbol)
+        price = _fetch_binance(sym)
         if price:
             source = "binance"
 
     # 4. CoinGecko for crypto fallback
     if not price:
-        price = _fetch_coingecko(symbol)
+        price = _fetch_coingecko(sym)
         if price:
             source = "coingecko"
 
     # 5. Capital.com fallback
     if not price:
-        price = _fetch_capital(capital_connector, symbol)
+        price = _fetch_capital(capital_connector, sym)
         if price:
             source = "capital"
 
     if price:
-        _price_cache[symbol] = {"price": price, "time": time.time()}
+        _price_cache[sym] = {"price": price, "time": time.time()}
         if source:
-            logger.info(f"[PRICE] {symbol} = {price} (via {source})")
+            logger.info(f"[PRICE] {sym} = {price} (via {source})")
     else:
-        logger.warning(f"[PRICE] Could not fetch {symbol}")
+        logger.warning(f"[PRICE] Could not fetch {sym}")
 
     return price
 

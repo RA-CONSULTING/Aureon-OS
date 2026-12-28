@@ -12,7 +12,10 @@ from __future__ import annotations
 import importlib.util
 import os
 from dataclasses import dataclass
+import io
 from typing import Optional
+
+import numpy as np
 
 try:
     import speech_recognition as sr  # type: ignore
@@ -23,6 +26,23 @@ except Exception:
 HAS_SPEECH_RECOGNITION = sr is not None
 HAS_POCKETSPHINX = importlib.util.find_spec("pocketsphinx") is not None
 HAS_FASTER_WHISPER = importlib.util.find_spec("faster_whisper") is not None
+
+AUREON_WHISPER_INITIAL_PROMPT = (
+    "Aureon, Aureon-OS, Queen Sero, HNC, Lambda, Gamma, Auris, QGITA, "
+    "Schumann, Connectome, Mycelium, CodeArchitect, Belfast, Kraken, Binance, Alpaca."
+)
+_WHISPER_SILENCE_HALLUCINATIONS = frozenset({
+    "thank you",
+    "thank you.",
+    "thanks for watching",
+    "thanks for watching.",
+    "thank you for watching",
+    "thank you for watching.",
+    "you",
+    "bye",
+    "bye.",
+    "mbc",
+})
 
 
 @dataclass
@@ -100,7 +120,7 @@ class KimiVoiceAdapter:
             self.last_backend = "unavailable"
             return KimiRecognitionResult(ok=False, backend=self.last_backend, reason="speech_recognition_unavailable")
 
-        last_error = "recognition_failed"
+        last_error = "no_speech_detected"
         for _ in range(self.capture_retries):
             recognizer = sr.Recognizer()
             self._configure_recognizer(recognizer)
@@ -113,16 +133,82 @@ class KimiVoiceAdapter:
                         phrase_time_limit=phrase_time_limit,
                     )
                 return self.recognize_audio(recognizer, audio)
+            except sr.WaitTimeoutError as exc:
+                self.last_backend = self._backend_order()[0] if self._backend_order() else "unavailable"
+                return KimiRecognitionResult(ok=False, backend=self.last_backend, reason=str(exc))
             except Exception as exc:
                 last_error = str(exc)
         self.last_backend = self._backend_order()[-1] if self._backend_order() else "unavailable"
         return KimiRecognitionResult(ok=False, backend=self.last_backend, reason=last_error)
+
+    def _recognize_faster_whisper_audio(self, audio: "sr.AudioData") -> KimiRecognitionResult:
+        """Transcribe captured sr.AudioData 100% locally via Silero VAD + Faster-Whisper."""
+        import soundfile as sf
+        from faster_whisper import vad as fw_vad
+        from aureon.intelligence.aureon_neural_audio import get_neural_audio_engine
+
+        eng = get_neural_audio_engine()
+        if not eng.whisper_ready():
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason="whisper_model_unavailable",
+            )
+        wav_bytes = audio.get_wav_data(convert_rate=16000, convert_width=2)
+        arr, _sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
+        arr = np.asarray(arr, dtype=np.float32)
+        if arr.ndim > 1:
+            arr = arr.mean(axis=1)
+        rms = float(np.sqrt(np.mean(arr ** 2))) if len(arr) else 0.0
+        if len(arr) < 1600 or rms < 0.0035:
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason="no_speech_detected",
+            )
+        stamps = fw_vad.get_speech_timestamps(arr, sampling_rate=16000)
+        if not stamps:
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason="no_speech_detected",
+            )
+        res = eng.transcribe(
+            arr,
+            language="en",
+            vad_filter=True,
+            initial_prompt=AUREON_WHISPER_INITIAL_PROMPT,
+        )
+        text = str(res.get("text") or "").strip()
+        if not res.get("ok") or not text:
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason=str(res.get("error") or "empty_transcript"),
+            )
+        if text.lower() in _WHISPER_SILENCE_HALLUCINATIONS and rms < 0.015 and float(res.get("duration_sec") or 0.0) < 2.2:
+            return KimiRecognitionResult(
+                ok=False,
+                backend="faster_whisper",
+                reason="no_speech_detected",
+            )
+        return KimiRecognitionResult(ok=True, text=text, backend="faster_whisper")
 
     def recognize_audio(self, recognizer: "sr.Recognizer", audio: "sr.AudioData") -> KimiRecognitionResult:
         backends = self._backend_order()
         last_error = "recognition_failed"
         for backend in backends:
             try:
+                if backend == "faster_whisper":
+                    fw_res = self._recognize_faster_whisper_audio(audio)
+                    self.last_backend = "faster_whisper"
+                    if fw_res.ok:
+                        return fw_res
+                    # Do NOT fall back to cloud Google STT when Silero VAD confirms silence
+                    if fw_res.reason in {"no_speech_detected", "empty_transcript"}:
+                        return fw_res
+                    last_error = fw_res.reason or "faster_whisper_failed"
+                    continue
                 if backend == "sphinx":
                     text = recognizer.recognize_sphinx(audio)
                 elif backend == "google":
@@ -139,11 +225,23 @@ class KimiVoiceAdapter:
         self.last_backend = backends[-1] if backends else "unavailable"
         return KimiRecognitionResult(ok=False, backend=self.last_backend, reason=last_error)
 
+    def _whisper_ready(self) -> bool:
+        if importlib.util.find_spec("faster_whisper") is None:
+            return False
+        try:
+            from aureon.intelligence.aureon_neural_audio import get_neural_audio_engine
+
+            return bool(get_neural_audio_engine().whisper_ready())
+        except Exception:
+            return False
+
     def status(self) -> dict:
+        whisper_pkg = importlib.util.find_spec("faster_whisper") is not None
         return {
             "speech_recognition_available": HAS_SPEECH_RECOGNITION,
             "pocketsphinx_available": HAS_POCKETSPHINX,
-            "faster_whisper_available": HAS_FASTER_WHISPER,
+            "faster_whisper_available": whisper_pkg,
+            "faster_whisper_ready": self._whisper_ready(),
             "configured_backend": self.backend,
             "last_backend": self.last_backend,
             "microphone_index": self.microphone_index,
@@ -158,19 +256,27 @@ class KimiVoiceAdapter:
         }
 
     def _backend_order(self) -> list[str]:
+        whisper_ok = self._whisper_ready()
+        if self.backend in {"faster_whisper", "whisper", "local"}:
+            return ["faster_whisper"] if whisper_ok else []
         if self.backend == "sphinx":
             return ["sphinx"] if HAS_POCKETSPHINX else []
         if self.backend == "google":
             return ["google"]
         if self.backend == "google_first":
             order = ["google"]
+            if whisper_ok:
+                order.append("faster_whisper")
             if HAS_POCKETSPHINX:
                 order.append("sphinx")
             return order
         order: list[str] = []
+        if whisper_ok:
+            order.append("faster_whisper")
         if HAS_POCKETSPHINX:
             order.append("sphinx")
-        order.append("google")
+        if os.getenv("AUREON_STT_OFFLINE_ONLY", "0").strip().lower() not in {"1", "true", "yes"}:
+            order.append("google")
         return order
 
     def _configure_recognizer(self, recognizer: "sr.Recognizer") -> None:

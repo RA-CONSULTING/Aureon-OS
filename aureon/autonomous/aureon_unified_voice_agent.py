@@ -173,7 +173,8 @@ def main() -> int:
     parser.add_argument("--dialect", type=str, default="", help="Dialect variety override")
     parser.add_argument("--status", action="store_true", help="Print unified status")
     parser.add_argument("--no-speak", action="store_true", help="Disable spoken replies")
-    parser.add_argument("--speech-backend", type=str, default="", help="Speech backend: auto, google, google_first, sphinx")
+    parser.add_argument("--live-desktop", action="store_true", help="Arm SafeDesktopControl live with voice auto-approval (FAILSAFE=True)")
+    parser.add_argument("--speech-backend", type=str, default="", help="Speech backend: auto, faster_whisper, google, google_first, sphinx")
     parser.add_argument("--mic-device-index", type=int, default=-1, help="Override microphone device index")
     args = parser.parse_args()
 
@@ -181,8 +182,12 @@ def main() -> int:
         os.environ["AUREON_SPEECH_BACKEND"] = args.speech_backend
     if args.mic_device_index >= 0:
         os.environ["AUREON_MIC_DEVICE_INDEX"] = str(args.mic_device_index)
+    if args.live_desktop:
+        os.environ["AUREON_AUTO_APPROVE_LIVE_VOICE"] = "1"
 
     agent = UnifiedVoiceAgent(speak_enabled=not args.no_speak, peer_id=args.peer)
+    if args.live_desktop:
+        agent.loop.voice_bridge.desktop_control.arm_live()
 
     if args.demo and agent.loop.two_way is not None:
         print(json.dumps(agent.loop.two_way.run_demo(synthesize_audio=True), indent=2))

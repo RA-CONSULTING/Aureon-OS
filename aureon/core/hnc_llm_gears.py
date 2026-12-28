@@ -36,9 +36,31 @@ def parse_hnc_object(text: str) -> dict[str, Any] | None:
 
 
 def _load_hnc_history() -> dict[str, Any] | None:
-    from aureon.core.aureon_lambda_engine import LambdaEngine
+    from pathlib import Path
+    from aureon.core.aureon_lambda_engine import (
+        LambdaEngine,
+        validate_history_receipt,
+    )
 
-    return LambdaEngine().last_history_receipt
+    engine = LambdaEngine()
+    receipt = engine.last_history_receipt
+    if receipt is not None:
+        return receipt
+    # Under AUREON_AUDIT_MODE / AUREON_SUPPRESS_IMPORT_SIDE_EFFECTS,
+    # LambdaEngine suppresses shared-state loading on init. Read the canonical
+    # v3 history file read-only so QGITA can verify it against the live field.
+    if getattr(engine, "_history_load_status", None) == "shared_state_suppressed":
+        state_path = getattr(engine, "_state_path", None) or (
+            Path(__file__).resolve().parents[2] / "state" / "lambda_history.json"
+        )
+        try:
+            path = Path(state_path)
+            if path.is_file():
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                return validate_history_receipt(raw)
+        except Exception:
+            return None
+    return None
 
 
 def _published_lambda_t(field: Any) -> float | None:

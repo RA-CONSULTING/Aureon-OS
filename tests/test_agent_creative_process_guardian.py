@@ -129,3 +129,87 @@ def test_goal_engine_routes_creative_process_guardian(tmp_path: Path, monkeypatc
     assert plan.status == "completed"
     assert [step.intent for step in plan.steps] == ["agent_creative_process_guardian"]
     assert plan.steps[0].validation_result["valid"] is True
+
+
+def test_creative_process_guardian_accepts_fresh_canonical_hnc_when_market_texture_unscaled(tmp_path: Path) -> None:
+    _seed_repo(tmp_path)
+    _seed_mind_sources(tmp_path, passed=False)
+    (tmp_path / "docs" / "audits" / "aureon_harmonic_affect_state.json").write_text(
+        json.dumps({"schema_version": "aureon-harmonic-affect-state-v1", "status": "ok", "summary": {}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "aureon_hnc_cognitive_proof.json").write_text(
+        json.dumps(
+            {
+                "status": "attention",
+                "passed": False,
+                "real_data": {"passed": True, "status": "live"},
+                "market_texture": {
+                    "volatility": None,
+                    "volatility_reason": "no reading",
+                    "momentum": None,
+                    "momentum_reason": "no reading",
+                },
+                "master_formula": {"passed": False, "score": None, "status": "no_data"},
+                "auris_nodes": {"passed": False, "coherence": None, "canonical_gamma": 0.70, "status": "no_data"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "hnc_live_trace.jsonl").write_text(
+        json.dumps({"step": 4200, "coherence_gamma": 0.70, "coherence_verdict": "ACCEPTED", "consciousness_psi": 0.87}) + "\n",
+        encoding="utf-8",
+    )
+
+    report = build_agent_creative_process_guardian(root=tmp_path, goal="check canonical HNC fallback", refresh_inputs=False)
+    assert report["summary"]["hnc_auris_ready"] is True
+    assert report["organism_mind_contract"]["summary"]["canonical_hnc_grounded"] is True
+    assert report["ok"] is True
+
+
+def test_creative_process_guardian_stays_blocked_without_real_data_or_fresh_canonical_hnc(tmp_path: Path) -> None:
+    _seed_repo(tmp_path)
+    _seed_mind_sources(tmp_path, passed=False)
+    (tmp_path / "docs" / "audits" / "aureon_harmonic_affect_state.json").write_text(
+        json.dumps({"schema_version": "aureon-harmonic-affect-state-v1", "status": "ok", "summary": {}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "aureon_hnc_cognitive_proof.json").write_text(
+        json.dumps(
+            {
+                "status": "attention",
+                "passed": False,
+                "real_data": {"passed": False, "status": "no_data"},
+                "market_texture": {"volatility_reason": "no reading", "momentum_reason": "no reading"},
+                "master_formula": {"passed": False, "score": None, "status": "no_data"},
+                "auris_nodes": {"passed": False, "coherence": None, "canonical_gamma": 0.70, "status": "no_data"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "hnc_live_trace.jsonl").write_text(
+        json.dumps({"step": 4200, "coherence_gamma": 0.70, "coherence_verdict": "ACCEPTED"}) + "\n",
+        encoding="utf-8",
+    )
+
+    report_no_real_data = build_agent_creative_process_guardian(root=tmp_path, goal="check fail-closed", refresh_inputs=False)
+    assert report_no_real_data["summary"]["hnc_auris_ready"] is False
+    assert report_no_real_data["ok"] is False
+
+    (tmp_path / "state" / "aureon_hnc_cognitive_proof.json").write_text(
+        json.dumps(
+            {
+                "status": "attention",
+                "passed": False,
+                "real_data": {"passed": True, "status": "live"},
+                "market_texture": {"volatility_reason": "no reading", "momentum_reason": "no reading"},
+                "master_formula": {"passed": False, "score": None, "status": "no_data"},
+                "auris_nodes": {"passed": False, "coherence": None, "canonical_gamma": 0.70, "status": "no_data"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "state" / "hnc_live_trace.jsonl").unlink()
+    report_missing_trace = build_agent_creative_process_guardian(root=tmp_path, goal="check missing trace", refresh_inputs=False)
+    assert report_missing_trace["summary"]["hnc_auris_ready"] is False
+    assert report_missing_trace["ok"] is False

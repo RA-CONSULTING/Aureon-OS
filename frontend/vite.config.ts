@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
   const stackUrl = process.env.VITE_STACK_URL || "http://127.0.0.1:8787";
   const stackWsUrl = stackUrl.replace(/^http/, "ws");
   const mcpPublicUrl = process.env.VITE_MCP_PUBLIC_URL || "http://127.0.0.1:8077";
+  const harnessUrl = process.env.VITE_HARNESS_URL || "http://127.0.0.1:8792";
 
   const apiProxy: ProxyOptions = {
     target: operatorUrl,
@@ -59,6 +60,11 @@ export default defineConfig(({ mode }) => {
         target: mcpPublicUrl,
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/mcp-public/, "/mcp"),
+      },
+      "/harness-api": {
+        target: harnessUrl,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/harness-api/, "/api"),
       },
       "/operator-mcp": apiProxy,
       "/api": apiProxy,

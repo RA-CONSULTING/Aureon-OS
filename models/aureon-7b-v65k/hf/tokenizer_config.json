@@ -1,0 +1,9 @@
+{
+  "tokenizer_class": "PreTrainedTokenizerFast",
+  "model_max_length": 4096,
+  "eos_token": "<eos>",
+  "bos_token": "<eos>",
+  "pad_token": "<eos>",
+  "unk_token": null,
+  "clean_up_tokenization_spaces": false
+}

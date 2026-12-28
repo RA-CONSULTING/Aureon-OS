@@ -73,7 +73,7 @@ _CAPITAL_STOCK_CFDS = {"AAPL", "TSLA", "NVDA", "MSFT", "AMZN", "GOOGL", "META"}
 
 # Maps a symbol to its preferred venue list (in priority order).
 _VENUE_PRECEDENCE: Dict[str, List[str]] = {
-    "us_equity": ["alpaca"],
+    "us_equity": ["alpaca", "capital"],
     "crypto": ["binance", "kraken"],
     "forex": ["capital"],
     "commodity": ["capital"],
@@ -850,6 +850,7 @@ class MultiExchangeRouter:
                         "size": abs(qty),
                         "entry_price": entry,
                         "current_price": current,
+                        "unrealized_plpc": float(p.get("unrealized_plpc") or 0.0),
                         "target_price": None,
                         "stop_level": None,
                         "venue": "alpaca",
