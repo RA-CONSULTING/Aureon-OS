@@ -1,0 +1,52 @@
+{
+  "title": "The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression: Algebraic Proofs, Gate F5 Ablations, and Full-7B Consumer-GPU Evaluation",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-28",
+  "version": "2.1.0",
+  "language": "eng",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "creators": [
+    {
+      "name": "Leckey, Gary Anthony",
+      "affiliation": "R&A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies / Aureon Institute, Belfast, Northern Ireland, UK)",
+      "orcid": "0009-0004-2792-4649"
+    }
+  ],
+  "description": "<p>Peer-review-ready arXiv preprint (Version 2.1) presenting the formal algebraic proofs, open-source software integration in <code>RA-CONSULTING/Aureon-OS</code>, pre-registered five-arm Gate F5 GPU ablations, and full 6.995B <code>aureon-7b-v65k</code> consumer-GPU (8 GiB NVIDIA GeForce RTX 5060) empirical evaluation of <strong>The HNC Harmonic LLM (v2.1)</strong>.</p><p><strong>Key Results:</strong> (1) Proves prefix-free lossless invertibility for the 32-state 5-bit <em>Ogham32</em> spatial-quinary transducer (100.000% exact byte match across 10,000 causal FST and 1,000 framed DP vectors), B&eacute;zout Chinese Remainder isomorphism Z_4 x Z_5 ~= Z_20 with 0% control aliasing, isometric Clifford Torus T^2 in S^3 embedding eliminating the 3.76x modulo-5 chord cliff, and strict causality of dynamic wavepacket cross-decoding; (2) Executes the five-arm Gate F5 GPU screening suite (seed=202601), showing full Ogham32 (Arm T1) beats raw UTF-8 dynamic patching (Arm B0, -0.0649 bpb prose), seed-42 permuted 5-bit null (Arm B1, -1.1271 bpb prose), and Gaussian phase-ablated Ogham32 (Arm B2), cuts KV sequence length 6.40x (4.26x speedup), and lifts inline arithmetic/code operator boundary recall from 84.13% to 100.00% (+15.87 pts); (3) Proves the Walsh-Hadamard activation-transpose identity x W^T = FWHT(pad(x) * s_in) W_rot^T and stream-compresses all 196 linear matrices (6.525B linear params) of canonical <code>aureon-7b-v65k</code> into exact 13-byte (1.750-bit/param) Vogel-Prime spiral quads on an 8 GiB RTX 5060 GPU (12.1543 GiB BF16 -&gt; 1.3296 GiB physical CUDA buffers = 9.1412x compression; 2.3236 GiB total loaded VRAM; 0.8948 mean cosine similarity) alongside a 4-bit NF4 + HNC v2 runtime benchmark (4.1480 GiB VRAM, 13.59 tok/s fluent generation) and 36-channel prime-slot Discrete Fresnel OCDM verification (+14.908 dB SNR @ 0 dB AWGN; 5.55e-16 noiseless error).</p>",
+  "keywords": [
+    "Harmonic Nexus Core",
+    "Aureon OS",
+    "Ogham32",
+    "Token-Free Language Models",
+    "Byte Latent Transformer",
+    "Geometric Prime Number Compression",
+    "Walsh-Hadamard Quantization",
+    "Residue Number System",
+    "Orthogonal Chirp Division Multiplexing",
+    "Quaternion Neural Networks"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25199671",
+      "relation": "isNewVersionOf",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "10.5281/zenodo.25199672",
+      "relation": "continues",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "https://github.com/RA-CONSULTING/Aureon-OS",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://huggingface.co/GaryLeckey/aureon-7b",
+      "relation": "references",
+      "resource_type": "model"
+    }
+  ]
+}

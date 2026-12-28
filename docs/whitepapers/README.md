@@ -2,6 +2,7 @@
 
 - [`HNC_Harmonic_LLM_White_Paper.pdf`](HNC_Harmonic_LLM_White_Paper.pdf) — HNC Harmonic LLM v1 Architectural White Paper
 - [`HNC_Harmonic_LLM_v2.pdf`](HNC_Harmonic_LLM_v2.pdf) — HNC Harmonic LLM v2 (Ogham32 + GPNC Prime Compression + ChirpBus OCDM)
+- [`HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf`](HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf) — *The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression: Algebraic Proofs, Gate F5 Ablations, and Full-7B Consumer-GPU Evaluation* (arXiv Preprint, compiled from [`papers/hnc_ogham32_gpnc_v2_arxiv/`](../../papers/hnc_ogham32_gpnc_v2_arxiv/main.tex))
 - [`hnc_ogham32_v2_preprint.pdf`](hnc_ogham32_v2_preprint.pdf) — *The HNC Harmonic LLM (v2): Token-Free 5-Bit Ogham Wavepackets, Geometric Prime Number Compression, and Fresnel OCDM Telemetry* (Preprint)
 - [`5BIT_OGHAM_HNC_LLM_INTEGRATION.md`](5BIT_OGHAM_HNC_LLM_INTEGRATION.md) — 5-Bit Ogham32 Wavepacket Transducer, Clifford Torus `S^3` Phase Seeding, and Gate F5 Falsification Protocol
 - [`HNC_UNIFIED_WHITE_PAPER.md`](HNC_UNIFIED_WHITE_PAPER.md) — HNC Unified Theoretical & Empirical White Paper
