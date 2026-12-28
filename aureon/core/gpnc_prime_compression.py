@@ -331,8 +331,126 @@ def gpnc_decompress_tensor(packed: Dict[str, Any], *, dtype: torch.dtype = torch
     return _incoherence_unrotate_2d(rot_t, in_d, layer_id, pad_in, blk_in).to(dtype=dtype)
 
 
+def pack_26bit_quads_torch(codes_u32: torch.Tensor) -> Tuple[torch.Tensor, int]:
+    """Bit-pack N x 26-bit integer codes into exact (ceil(N/4), 13) uint8 bytes (0 wasted bits)."""
+    flat = codes_u32.reshape(-1).to(torch.int64) & 0x3FFFFFF
+    n_blocks = int(flat.numel())
+    quad_pad = (4 - (n_blocks % 4)) % 4
+    if quad_pad:
+        flat = torch.nn.functional.pad(flat, (0, quad_pad))
+    q = flat.view(-1, 4)
+    c0, c1, c2, c3 = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
+    out = torch.empty((q.shape[0], 13), dtype=torch.uint8, device=flat.device)
+    out[:, 0] = (c0 & 0xFF).to(torch.uint8)
+    out[:, 1] = ((c0 >> 8) & 0xFF).to(torch.uint8)
+    out[:, 2] = ((c0 >> 16) & 0xFF).to(torch.uint8)
+    out[:, 3] = (((c0 >> 24) & 0x03) | ((c1 & 0x3F) << 2)).to(torch.uint8)
+    out[:, 4] = ((c1 >> 6) & 0xFF).to(torch.uint8)
+    out[:, 5] = ((c1 >> 14) & 0xFF).to(torch.uint8)
+    out[:, 6] = (((c1 >> 22) & 0x0F) | ((c2 & 0x0F) << 4)).to(torch.uint8)
+    out[:, 7] = ((c2 >> 4) & 0xFF).to(torch.uint8)
+    out[:, 8] = ((c2 >> 12) & 0xFF).to(torch.uint8)
+    out[:, 9] = (((c2 >> 20) & 0x3F) | ((c3 & 0x03) << 6)).to(torch.uint8)
+    out[:, 10] = ((c3 >> 2) & 0xFF).to(torch.uint8)
+    out[:, 11] = ((c3 >> 10) & 0xFF).to(torch.uint8)
+    out[:, 12] = ((c3 >> 18) & 0xFF).to(torch.uint8)
+    return out, n_blocks
+
+
+def unpack_26bit_quads_torch(packed_u8: torch.Tensor, n_blocks: int) -> torch.Tensor:
+    """Unpack (n_quads, 13) uint8 bytes back into N x int32 26-bit codes on GPU or CPU."""
+    b = packed_u8.to(torch.int32)
+    c0 = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16) | ((b[:, 3] & 0x03) << 24)
+    c1 = ((b[:, 3] >> 2) & 0x3F) | (b[:, 4] << 6) | (b[:, 5] << 14) | ((b[:, 6] & 0x0F) << 22)
+    c2 = ((b[:, 6] >> 4) & 0x0F) | (b[:, 7] << 4) | (b[:, 8] << 12) | ((b[:, 9] & 0x3F) << 20)
+    c3 = ((b[:, 9] >> 6) & 0x03) | (b[:, 10] << 2) | (b[:, 11] << 10) | (b[:, 12] << 18)
+    return torch.stack((c0, c1, c2, c3), dim=1).reshape(-1)[:n_blocks]
+
+
+def gpnc_compress_tensor_torch(
+    weight: torch.Tensor,
+    *,
+    layer_id: int = 0,
+    compute_device: torch.device | str | None = None,
+    storage_device: torch.device | str | None = None,
+    chunk_blocks: int = 262_144,
+) -> Dict[str, Any]:
+    """Fast chunked PyTorch GPU/CPU GPNC 1.750-bit Vogel-Prime spiral compressor."""
+    if weight.ndim != 2:
+        raise ValueError(f"Expected 2D weight tensor, got shape {tuple(weight.shape)}")
+    orig_shape = tuple(int(s) for s in weight.shape)
+    n_params = int(weight.numel())
+    comp_dev = torch.device(compute_device) if compute_device is not None else weight.device
+    store_dev = torch.device(storage_device) if storage_device is not None else comp_dev
+
+    with torch.no_grad():
+        w_rot, pad_in, blk_in = _incoherence_rotate_2d(weight.detach().to(comp_dev, dtype=torch.float32), layer_id)
+        flat = w_rot.reshape(-1)
+        pad_128 = (128 - (int(flat.numel()) % 128)) % 128
+        if pad_128:
+            flat = torch.nn.functional.pad(flat, (0, pad_128))
+        sb = flat.view(-1, 128)
+        rms_f32 = torch.sqrt(torch.mean(sb * sb, dim=1))
+        rms_fp16 = rms_f32.to(torch.float16)
+        scales_f32 = torch.clamp(rms_fp16.float(), min=1e-8)
+        blocks = (sb / scales_f32[:, None]).view(-1, 8, 2)
+        n_blocks = int(blocks.shape[0])
+
+        cb = torch.from_numpy(_VOGEL_CB_8).to(device=comp_dev, dtype=torch.float32)  # (8, 2)
+        gains = torch.from_numpy(_VOGEL_GAIN_LEVELS).to(device=comp_dev, dtype=torch.float32)  # (4,)
+        cand32 = (gains[:, None, None] * cb[None, :, :]).view(4, 8, 2)  # (4, 8, 2)
+        shifts = (torch.arange(8, device=comp_dev, dtype=torch.int32) * 3)[None, :]
+
+        codes_out = torch.empty((n_blocks,), dtype=torch.int32, device=comp_dev)
+        for start in range(0, n_blocks, chunk_blocks):
+            end = min(start + chunk_blocks, n_blocks)
+            blk = blocks[start:end]  # (B, 8, 2)
+            # (B, 1, 8, 1, 2) - (1, 4, 1, 8, 2) -> (B, 4, 8, 8)
+            diff = blk[:, None, :, None, :] - cand32[None, :, None, :, :]
+            dist2 = (diff * diff).sum(dim=-1)
+            min_d, syms = dist2.min(dim=-1)  # (B, 4, 8)
+            tot_err = min_d.sum(dim=-1)  # (B, 4)
+            best_g = tot_err.argmin(dim=-1)  # (B,)
+            best_syms = syms[torch.arange(blk.shape[0], device=comp_dev), best_g].to(torch.int32)  # (B, 8)
+            packed_c = ((best_syms & 0x7) << shifts).sum(dim=-1, dtype=torch.int32) | (
+                (best_g.to(torch.int32) & 0x3) << 24
+            )
+            codes_out[start:end] = packed_c
+
+        packed_u8, n_blk = pack_26bit_quads_torch(codes_out)
+        packed_u8 = packed_u8.to(store_dev)
+        scales_store = rms_fp16.to(store_dev)
+
+    payload_bits = n_params * 1.75
+    bf16_bytes = n_params * 2.0
+    comp_bytes = payload_bits / 8.0
+    return {
+        "mode": "base_1p75b",
+        "layer_id": int(layer_id),
+        "shape": list(orig_shape),
+        "n_params": n_params,
+        "n_blocks": n_blk,
+        "pad_in": pad_in,
+        "blk_in": blk_in,
+        "pad_super": pad_128,
+        "packed_26b_u8": packed_u8,
+        "scales_fp16": scales_store,
+        "bits_per_param": 1.75,
+        "compressed_bytes_exact": int(math.ceil(comp_bytes)),
+        "physical_buffer_bytes": int(packed_u8.numel() + scales_store.numel() * 2),
+        "bf16_bytes": int(bf16_bytes),
+        "compression_ratio_vs_bf16": round(bf16_bytes / max(comp_bytes, 1e-9), 4),
+    }
+
+
 class GPNCPrimeSpiralLinear(nn.Module):
-    """Drop-in linear layer storing weights in 1.750-bit GPNC Vogel-Prime spiral format."""
+    """GPU/CPU-native linear layer storing weights in exact 1.750-bit byte-packed GPNC format.
+
+    Uses the orthogonal Walsh-Hadamard transpose identity:
+        x @ W^T = FWHT(pad(x) * s_in) @ W_rot^T
+    avoiding per-step FWHT over the full weight matrix while storing only `(n_quads, 13)` uint8
+    packed 26-bit Vogel-Prime spiral codes + `float16` superblock RMS scales (`9.14x` smaller than BF16).
+    """
 
     def __init__(self, packed: Dict[str, Any], bias: torch.Tensor | None = None) -> None:
         super().__init__()
@@ -345,35 +463,272 @@ class GPNCPrimeSpiralLinear(nn.Module):
         self.bits_per_param = float(packed["bits_per_param"])
         self.compression_ratio_vs_bf16 = float(packed["compression_ratio_vs_bf16"])
 
-        self.register_buffer("codes_26b", torch.from_numpy(packed["codes_26b"].astype(np.int64)))
-        self.register_buffer("scales_fp16", torch.from_numpy(packed["scales_fp16"].copy()))
+        if "packed_26b_u8" in packed:
+            p_u8 = packed["packed_26b_u8"]
+            if not isinstance(p_u8, torch.Tensor):
+                p_u8 = torch.from_numpy(np.asarray(p_u8, dtype=np.uint8))
+            self.n_blocks = int(packed["n_blocks"])
+        else:
+            raw_codes = packed["codes_26b"]
+            codes_t = (
+                raw_codes
+                if isinstance(raw_codes, torch.Tensor)
+                else torch.from_numpy(np.asarray(raw_codes, dtype=np.int64))
+            )
+            p_u8, self.n_blocks = pack_26bit_quads_torch(codes_t)
+
+        scales = packed["scales_fp16"]
+        scales_t = (
+            scales.to(dtype=torch.float16, device=p_u8.device)
+            if isinstance(scales, torch.Tensor)
+            else torch.from_numpy(np.asarray(scales, dtype=np.float16).copy()).to(p_u8.device)
+        )
+
+        self.register_buffer("packed_26b", p_u8.contiguous())
+        self.register_buffer("scales_fp16", scales_t.contiguous())
+
+        cb32 = (_VOGEL_GAIN_LEVELS[:, None, None] * _VOGEL_CB_8[None, :, :]).reshape(32, 2)
+        self.register_buffer(
+            "_cb32",
+            torch.from_numpy(cb32.astype(np.float32)).to(device=p_u8.device),
+            persistent=False,
+        )
+        self.register_buffer(
+            "_shifts8",
+            (torch.arange(8, dtype=torch.int32, device=p_u8.device) * 3)[None, :],
+            persistent=False,
+        )
+        in_pad = self.in_features + self.pad_in
+        self.register_buffer(
+            "_sign_in",
+            _seeded_sign_vector(in_pad, self.layer_id * 1009 + 17, p_u8.device, torch.float32),
+            persistent=False,
+        )
+
         if bias is not None:
-            self.register_buffer("bias", bias.detach().clone())
+            self.register_buffer("bias", bias.detach().clone().to(p_u8.device))
         else:
             self.bias = None
 
+    @property
+    def codes_26b(self) -> torch.Tensor:
+        return unpack_26bit_quads_torch(self.packed_26b, self.n_blocks).to(torch.int64)
+
+    def _load_from_state_dict(
+        self,
+        state_dict: Dict[str, Any],
+        prefix: str,
+        local_metadata: Dict[str, Any],
+        strict: bool,
+        missing_keys: List[str],
+        unexpected_keys: List[str],
+        error_msgs: List[str],
+    ) -> None:
+        legacy_key = prefix + "codes_26b"
+        packed_key = prefix + "packed_26b"
+        if legacy_key in state_dict and packed_key not in state_dict:
+            legacy_codes = state_dict.pop(legacy_key)
+            p_u8, n_blk = pack_26bit_quads_torch(legacy_codes)
+            self.n_blocks = n_blk
+            state_dict[packed_key] = p_u8.to(self.packed_26b.device)
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
+        )
+
     @classmethod
-    def from_linear(cls, linear: nn.Linear, layer_id: int = 0) -> "GPNCPrimeSpiralLinear":
-        packed = gpnc_compress_tensor(linear.weight.detach(), layer_id=layer_id, mode="base_1p75b")
+    def from_linear(
+        cls,
+        linear: nn.Linear,
+        layer_id: int = 0,
+        *,
+        compute_device: torch.device | str | None = None,
+        storage_device: torch.device | str | None = None,
+    ) -> "GPNCPrimeSpiralLinear":
+        packed = gpnc_compress_tensor_torch(
+            linear.weight.detach(),
+            layer_id=layer_id,
+            compute_device=compute_device,
+            storage_device=storage_device if storage_device is not None else linear.weight.device,
+        )
         return cls(packed, bias=linear.bias)
 
+    def physical_bytes(self) -> int:
+        total = int(self.packed_26b.numel() * self.packed_26b.element_size())
+        total += int(self.scales_fp16.numel() * self.scales_fp16.element_size())
+        if self.bias is not None:
+            total += int(self.bias.numel() * self.bias.element_size())
+        return total
+
+    def dequantize_rotated_weight(self, dtype: torch.dtype = torch.float32) -> torch.Tensor:
+        """Unpack rotated GPNC weight tensor W_rot of shape (out_features, in_features + pad_in)."""
+        codes = unpack_26bit_quads_torch(self.packed_26b, self.n_blocks)
+        g_base = (((codes >> 24) & 0x3) << 3)[:, None]
+        idx5 = ((codes[:, None] >> self._shifts8) & 0x7) | g_base
+        rec = self._cb32.to(dtype=dtype)[idx5]
+        rec_sb = rec.view(-1, 128) * self.scales_fp16.to(dtype=dtype)[:, None]
+        flat = rec_sb.view(-1)
+        if self.pad_super:
+            flat = flat[: -self.pad_super]
+        return flat.view(self.out_features, self.in_features + self.pad_in)
+
     def dequantize_weight(self, dtype: torch.dtype = torch.float32) -> torch.Tensor:
-        packed = {
-            "mode": "base_1p75b",
-            "layer_id": self.layer_id,
-            "shape": [self.out_features, self.in_features],
-            "pad_in": self.pad_in,
-            "blk_in": self.blk_in,
-            "pad_super": self.pad_super,
-            "codes_26b": self.codes_26b.detach().cpu().numpy().astype(np.uint32),
-            "scales_fp16": self.scales_fp16.detach().cpu().numpy().astype(np.float16),
-        }
-        return gpnc_decompress_tensor(packed, dtype=dtype).to(self.scales_fp16.device)
+        """Reconstruct full unrotated weight matrix W of shape (out_features, in_features)."""
+        w_rot = self.dequantize_rotated_weight(dtype=torch.float32)
+        in_pad = self.in_features + self.pad_in
+        x = fwht_last_dim(w_rot.view(self.out_features, -1, self.blk_in)).view(self.out_features, in_pad)
+        x = x * self._sign_in
+        if self.pad_in:
+            x = x[:, : self.in_features]
+        return x.to(dtype=dtype)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        w = self.dequantize_weight(dtype=x.dtype)
-        b = self.bias.to(dtype=x.dtype) if self.bias is not None else None
-        return nn.functional.linear(x, w, b)
+        orig_dtype = x.dtype
+        compute_dtype = orig_dtype if orig_dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float32
+        x_in = x.to(compute_dtype)
+        if self.pad_in:
+            x_in = torch.nn.functional.pad(x_in, (0, self.pad_in))
+        lead_shape = x_in.shape[:-1]
+        in_pad = x_in.shape[-1]
+        x_rot = x_in * self._sign_in.to(dtype=compute_dtype)
+        x_rot = fwht_last_dim(x_rot.reshape(-1, in_pad // self.blk_in, self.blk_in)).reshape(*lead_shape, in_pad)
+        w_rot = self.dequantize_rotated_weight(dtype=compute_dtype)
+        b = self.bias.to(dtype=compute_dtype) if self.bias is not None else None
+        return nn.functional.linear(x_rot, w_rot, b).to(orig_dtype)
+
+
+def load_hf_causal_lm_gpnc(
+    model_dir: str | Any,
+    *,
+    device: str | torch.device = "cuda",
+    dtype: torch.dtype = torch.bfloat16,
+    compress_lm_head: bool = False,
+) -> Tuple[nn.Module, Dict[str, Any]]:
+    """Stream-load a HuggingFace CausalLM directly into exact 1.750-bit GPNCPrimeSpiralLinear layers.
+
+    Instantiates the model skeleton on `meta` device (zero 14 GB BF16 host RAM spike), then streams
+    each tensor from `model.safetensors`, compressing backbone linear layers on `device` into 1.750-bit
+    Vogel-Prime spiral buffers while keeping norms and embeddings in `dtype`.
+    """
+    from pathlib import Path
+    from safetensors import safe_open
+    from transformers import AutoConfig, AutoModelForCausalLM
+
+    target_dev = torch.device(device)
+    m_dir = Path(model_dir).resolve()
+    st_path = m_dir / "model.safetensors"
+    if not st_path.is_file():
+        raise FileNotFoundError(f"Missing model.safetensors in {m_dir}")
+
+    cfg = AutoConfig.from_pretrained(str(m_dir), local_files_only=True)
+    cfg.attn_implementation = "sdpa"
+    with torch.device("meta"):
+        model = AutoModelForCausalLM.from_config(cfg, torch_dtype=dtype)
+
+    linear_targets = {"q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"}
+    if compress_lm_head:
+        linear_targets.add("lm_head")
+
+    module_map: Dict[str, Tuple[nn.Module, str, nn.Module]] = {}
+    for parent_name, parent_mod in model.named_modules():
+        for child_name, child_mod in list(parent_mod.named_children()):
+            full_name = f"{parent_name}.{child_name}".lstrip(".")
+            module_map[full_name] = (parent_mod, child_name, child_mod)
+
+    converted_layers = 0
+    gpnc_params = 0
+    gpnc_bytes = 0
+    bf16_equiv_bytes = 0
+    dense_params = 0
+    dense_bytes = 0
+
+    with safe_open(str(st_path), framework="pt", device="cpu") as fh:
+        all_keys = list(fh.keys())
+        key_set = set(all_keys)
+        handled_keys: set[str] = set()
+
+        for layer_seq, key in enumerate(all_keys):
+            if key in handled_keys or not key.endswith(".weight"):
+                continue
+            mod_path = key[: -len(".weight")]
+            if mod_path not in module_map:
+                continue
+            parent_mod, child_name, child_mod = module_map[mod_path]
+            leaf = mod_path.rsplit(".", 1)[-1]
+            bias_key = f"{mod_path}.bias"
+            has_bias = bias_key in key_set
+
+            if isinstance(child_mod, nn.Linear) and leaf in linear_targets:
+                w_cpu = fh.get_tensor(key)
+                b_t = fh.get_tensor(bias_key).to(device=target_dev, dtype=dtype) if has_bias else None
+                packed = gpnc_compress_tensor_torch(
+                    w_cpu,
+                    layer_id=converted_layers,
+                    compute_device=target_dev,
+                    storage_device=target_dev,
+                )
+                del w_cpu
+                g_mod = GPNCPrimeSpiralLinear(packed, bias=b_t)
+                setattr(parent_mod, child_name, g_mod)
+                handled_keys.add(key)
+                if has_bias:
+                    handled_keys.add(bias_key)
+                converted_layers += 1
+                gpnc_params += int(packed["n_params"])
+                gpnc_bytes += g_mod.physical_bytes()
+                bf16_equiv_bytes += int(packed["bf16_bytes"])
+
+        # Materialize remaining non-quantized parameters & buffers directly onto target_dev
+        for mod_name, mod in model.named_modules():
+            for p_name, param in list(mod._parameters.items()):
+                if param is None or param.device.type != "meta":
+                    continue
+                full_k = f"{mod_name}.{p_name}".lstrip(".")
+                if full_k in key_set:
+                    t = fh.get_tensor(full_k).to(device=target_dev, dtype=dtype)
+                    mod._parameters[p_name] = nn.Parameter(t, requires_grad=False)
+                    handled_keys.add(full_k)
+                    dense_params += int(t.numel())
+                    dense_bytes += int(t.numel() * t.element_size())
+            for b_name, buf in list(mod._buffers.items()):
+                if buf is None or buf.device.type != "meta":
+                    continue
+                full_k = f"{mod_name}.{b_name}".lstrip(".")
+                if full_k in key_set:
+                    mod._buffers[b_name] = fh.get_tensor(full_k).to(device=target_dev)
+                else:
+                    # Re-create deterministic non-persistent buffers such as rotary inv_freq
+                    mod._buffers[b_name] = torch.zeros(buf.shape, dtype=buf.dtype, device=target_dev)
+
+    # Re-initialize any meta rotary embedding inv_freq buffers cleanly from config
+    for mod in model.modules():
+        inv_freq = getattr(mod, "inv_freq", None)
+        if isinstance(inv_freq, torch.Tensor) and float(inv_freq.abs().sum().item()) == 0.0:
+            dim = int(inv_freq.numel() * 2)
+            base = float(getattr(cfg, "rope_theta", 10000.0))
+            freq = 1.0 / (base ** (torch.arange(0, dim, 2, dtype=torch.float32, device=target_dev) / float(dim)))
+            mod.register_buffer("inv_freq", freq, persistent=False)
+
+    if getattr(cfg, "tie_word_embeddings", False):
+        model.tie_weights()
+
+    model.eval()
+    total_bytes = gpnc_bytes + dense_bytes
+    stats = {
+        "mode": "gpnc_1p75b",
+        "converted_linear_layers": converted_layers,
+        "gpnc_linear_params": gpnc_params,
+        "dense_other_params": dense_params,
+        "total_logical_params": gpnc_params + dense_params,
+        "gpnc_linear_bytes": gpnc_bytes,
+        "gpnc_linear_gib": round(gpnc_bytes / (1024**3), 4),
+        "bf16_linear_equiv_gib": round(bf16_equiv_bytes / (1024**3), 4),
+        "linear_compression_ratio_vs_bf16": round(bf16_equiv_bytes / max(gpnc_bytes, 1), 4),
+        "dense_other_gib": round(dense_bytes / (1024**3), 4),
+        "total_model_footprint_gib": round(total_bytes / (1024**3), 4),
+        "compress_lm_head": compress_lm_head,
+        "device": str(target_dev),
+    }
+    return model, stats
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -515,11 +870,15 @@ class HybridPolarQJLKVCache:
         rest = k[sink:]
         if layer_idx in FIB_CHECKPOINT_LAYERS:
             # 2-bit PolarQuant angular quantization on Hadamard-preconditioned pairs
-            pairs = rest.reshape(rest.shape[0], -1, 2)
+            pairs = rest.reshape(rest.shape[0], d // 2, 2)
             angles = np.arctan2(pairs[..., 1], pairs[..., 0])
             radii = np.hypot(pairs[..., 0], pairs[..., 1])
             q_ang = np.clip(np.round((angles + math.pi) / (2.0 * math.pi) * 3.0), 0, 3).astype(np.uint8)
-            r_norm = np.mean(radii, axis=-1).astype(np.float16)
+            r_norm = (
+                np.mean(radii, axis=-1).astype(np.float16)
+                if radii.shape[0] > 0
+                else np.zeros((0,), dtype=np.float16)
+            )
             return {
                 "method": "polarquant_2b",
                 "layer_idx": layer_idx,
@@ -532,7 +891,11 @@ class HybridPolarQJLKVCache:
         proj = self._chirp_projection(layer_idx)
         norms = np.linalg.norm(rest, axis=-1).astype(np.float16)
         sketch = (rest @ proj) >= 0.0
-        packed_bits = np.packbits(sketch, axis=-1)
+        packed_bits = (
+            np.packbits(sketch, axis=-1)
+            if rest.shape[0] > 0
+            else np.zeros((0, (d + 7) // 8), dtype=np.uint8)
+        )
         return {
             "method": "qjl_1b",
             "layer_idx": layer_idx,
@@ -548,11 +911,15 @@ class HybridPolarQJLKVCache:
         sink_scores = cached["sink_fp16"].astype(np.float32) @ q
         if cached["method"] == "polarquant_2b":
             q_ang = cached["q_ang"].astype(np.float32)
+            if q_ang.shape[0] == 0:
+                return sink_scores
             angles = (q_ang / 3.0) * (2.0 * math.pi) - math.pi
             r = cached["r_norm_fp16"].astype(np.float32)[..., None]
             rec = np.stack([r * np.cos(angles), r * np.sin(angles)], axis=-1).reshape(q_ang.shape[0], -1)
             tail = rec @ q
         else:
+            if cached["packed_signs"].shape[0] == 0:
+                return sink_scores
             proj = self._chirp_projection(int(cached["layer_idx"]))
             signs = np.unpackbits(cached["packed_signs"], axis=-1)[:, : q.shape[0]].astype(np.float32)
             signs = signs * 2.0 - 1.0
@@ -673,10 +1040,14 @@ __all__ = [
     "first_n_primes",
     "fwht_last_dim",
     "gpnc_compress_tensor",
+    "gpnc_compress_tensor_torch",
     "gpnc_decompress_tensor",
+    "load_hf_causal_lm_gpnc",
     "mod5_phi_rope_freqs",
+    "pack_26bit_quads_torch",
     "prime_log_frequencies",
     "rns_matmul_int",
     "su2_rotor_sandwich",
+    "unpack_26bit_quads_torch",
     "verify_baker_spectral_gap",
 ]

@@ -61,6 +61,8 @@ def _infer_layer_device(layer: nn.Module) -> torch.device:
         return weight.device
     for p in layer.parameters():
         return p.device
+    for b in layer.buffers():
+        return b.device
     return torch.device("cpu")
 
 

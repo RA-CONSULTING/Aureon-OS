@@ -36,6 +36,11 @@ def test_with_gears_attaches_a_receipt_and_keeps_the_reply(chat_server) -> None:
     gears = out["hnc_gears"]
     assert [gear["name"] for gear in gears["gears"]] == ["parse", "field", "auris", "qgita"]
     assert gears["parsed"] is True
+    v2 = out["hnc_v2"]
+    assert v2["schema"] == "aureon.hnc_v2_ogham_ocdm.v1"
+    assert v2["ogham32_roundtrip_verified"] is True
+    assert v2["ocdm_36ch_noiseless_err"] < 1e-12
+    assert v2["wavepacket_patches"] >= 1
 
 
 def test_with_gears_on_unparseable_text_still_returns_a_receipt(chat_server) -> None:
@@ -45,3 +50,4 @@ def test_with_gears_on_unparseable_text_still_returns_a_receipt(chat_server) -> 
 
     assert out["choices"][0]["message"]["content"] == "salad"
     assert out["hnc_gears"]["parsed"] is False
+    assert out["hnc_v2"]["ogham32_roundtrip_verified"] is True

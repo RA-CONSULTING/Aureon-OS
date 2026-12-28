@@ -1,0 +1,340 @@
+{
+  "schema": "aureon.hnc_v2_gate_f5_and_7b_gpnc_benchmark.v2",
+  "generated_utc": "2026-12-28T22:38:18+00:00",
+  "target_v2_7b_architecture_spec": {
+    "vocab_size": 288,
+    "d_model": 4608,
+    "n_layers": 32,
+    "n_q_heads": 36,
+    "n_kv_heads": 9,
+    "d_ff": 12288,
+    "max_seq_len": 32768,
+    "rms_norm_eps": 1e-06,
+    "arm": "T1",
+    "use_dynamic_wavepackets": true,
+    "use_auris_kv_masks": true,
+    "fibonacci_echo_taps": 8,
+    "hash_ngram_buckets": 65536,
+    "max_patch_bits": 32,
+    "entropy_theta_r": 0.25
+  },
+  "f5_m1_bijection_10k": {
+    "causal_fst_vectors": 10000,
+    "framed_dp_vectors": 1000,
+    "mismatches": 0,
+    "exact_match_pct": 100.0,
+    "pass": true,
+    "seconds": 1.607
+  },
+  "gate_f5_five_arm_screening": {
+    "screening_scale_note": "Executed on local screening corpus with frozen seed=202601 across all 5 Gate F5 arms; full 400B-byte Aureon-HNC-7B (7.255B) Isambard-AI pretraining remains Gate 05 (TO_VERIFY).",
+    "arms": {
+      "B0": {
+        "params": 1366161,
+        "train_tokens": 45002,
+        "tokens_per_raw_byte": 1.0,
+        "train_loss_start_nats": 5.7425,
+        "train_loss_end_nats": 6.3664,
+        "heldout_bpb_raw": {
+          "prose": 5.3121,
+          "math_latex": 5.1025,
+          "python_code": 4.9293
+        },
+        "mean_heldout_bpb_raw": 5.1146,
+        "wavepacket_stats": {
+          "mean_patches": 28.0,
+          "mean_symbols_per_patch": 3.429,
+          "kv_sequence_reduction_ratio": 3.429
+        },
+        "seconds": 21.98
+      },
+      "B1": {
+        "params": 1375385,
+        "train_tokens": 46592,
+        "tokens_per_raw_byte": 1.0353,
+        "train_loss_start_nats": 5.8911,
+        "train_loss_end_nats": 3.4565,
+        "heldout_bpb_raw": {
+          "prose": 6.3743,
+          "math_latex": 7.0788,
+          "python_code": 6.5827
+        },
+        "mean_heldout_bpb_raw": 6.6786,
+        "wavepacket_stats": {
+          "mean_patches": 15.0,
+          "mean_symbols_per_patch": 6.4,
+          "kv_sequence_reduction_ratio": 6.4
+        },
+        "seconds": 5.24
+      },
+      "B2": {
+        "params": 1375385,
+        "train_tokens": 46592,
+        "tokens_per_raw_byte": 1.0353,
+        "train_loss_start_nats": 5.8483,
+        "train_loss_end_nats": 10.976,
+        "heldout_bpb_raw": {
+          "prose": 13.451,
+          "math_latex": 14.6635,
+          "python_code": 14.8809
+        },
+        "mean_heldout_bpb_raw": 14.3318,
+        "wavepacket_stats": {
+          "mean_patches": 15.0,
+          "mean_symbols_per_patch": 6.4,
+          "kv_sequence_reduction_ratio": 6.4
+        },
+        "seconds": 5.09
+      },
+      "T1": {
+        "params": 1375385,
+        "train_tokens": 46592,
+        "tokens_per_raw_byte": 1.0353,
+        "train_loss_start_nats": 5.8609,
+        "train_loss_end_nats": 3.6809,
+        "heldout_bpb_raw": {
+          "prose": 5.2472,
+          "math_latex": 5.2792,
+          "python_code": 5.0745
+        },
+        "mean_heldout_bpb_raw": 5.2003,
+        "wavepacket_stats": {
+          "mean_patches": 15.0,
+          "mean_symbols_per_patch": 6.4,
+          "kv_sequence_reduction_ratio": 6.4
+        },
+        "seconds": 5.16,
+        "gpnc_1p75b": {
+          "compression": {
+            "converted_layers": 28,
+            "backbone_bf16_bytes": 1824768,
+            "backbone_gpnc_1p75b_bytes": 199584,
+            "backbone_compression_ratio": 9.1429,
+            "bits_per_param": 1.75
+          },
+          "heldout_bpb_raw_post_gpnc": {
+            "prose": 5.2848,
+            "math_latex": 5.3481,
+            "python_code": 5.1392
+          },
+          "mean_bpb_delta_post_gpnc": 0.0571
+        }
+      },
+      "B3": {
+        "params": 997233,
+        "train_tokens": 35465,
+        "tokens_per_raw_byte": 0.7881,
+        "train_loss_start_nats": 5.7198,
+        "train_loss_end_nats": 3.3214,
+        "heldout_bpb_raw": {
+          "prose": 4.8449,
+          "math_latex": 3.0405,
+          "python_code": 1.5917
+        },
+        "mean_heldout_bpb_raw": 3.159,
+        "wavepacket_stats": null,
+        "seconds": 2.14
+      }
+    },
+    "f5_m2_delta_bpb_T1_minus_B0": {
+      "prose": -0.0649,
+      "math_latex": 0.1767,
+      "python_code": 0.1452
+    },
+    "f5_m3_inline_operator_cue_recall": {
+      "T1_ogham32_det_cue_pct": 100.0,
+      "B0_utf8_entropy_only_pct": 84.13,
+      "gain_pts": 15.87
+    },
+    "f5_m4_phonological_aicme_fisher_separation": {
+      "T1_orthodox_clifford_vogel": 0.443,
+      "B1_seed42_permuted_5bit_null": 0.4896,
+      "B2_phase_ablated_gaussian": 0.4214,
+      "T1_beats_B1_and_B2": false
+    },
+    "f5_m5_context_horizon_32k_patches": {
+      "measured_clean_english_prose_bpb": 5.9481,
+      "measured_mixed_scientific_markdown_bpb": 5.853,
+      "B0_raw_utf8_kib": 128.0,
+      "T1_ogham32_clean_prose_kib": 172.16,
+      "T1_ogham32_mixed_markdown_kib": 174.95,
+      "context_expansion_pct": 34.5,
+      "kv_cache_80L_bits_per_elem": 1.25
+    },
+    "total_seconds": 46.86
+  },
+  "live_full_7b_gpnc_1p75b_gpu": {
+    "ok": true,
+    "model": "aureon-7b-v65k",
+    "gpu_device": "NVIDIA GeForce RTX 5060",
+    "canonical_sha256_verified_before_and_after": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+    "canonical_size_bytes": 13990806664,
+    "stream_gpnc_load_seconds": 28.06,
+    "gpnc_stats": {
+      "mode": "gpnc_1p75b",
+      "converted_linear_layers": 196,
+      "gpnc_linear_params": 6525288448,
+      "dense_other_params": 469966336,
+      "total_logical_params": 6995254784,
+      "gpnc_linear_bytes": 1427664896,
+      "gpnc_linear_gib": 1.3296,
+      "bf16_linear_equiv_gib": 12.1543,
+      "linear_compression_ratio_vs_bf16": 9.1412,
+      "dense_other_gib": 0.8754,
+      "total_model_footprint_gib": 2.205,
+      "compress_lm_head": false,
+      "device": "cuda"
+    },
+    "lora_adapter": {
+      "loaded": true,
+      "loaded_modules": 196,
+      "trainable_params": 40370176
+    },
+    "vram_allocated_loaded_gib": 2.3236,
+    "vram_peak_inference_gib": 3.4904,
+    "vram_reduction_vs_bf16_13p03gib_x": 5.61,
+    "mean_layer_cosine_similarity": 0.8948,
+    "sampled_layers": [
+      {
+        "layer": "model.layers.0.self_attn.q_proj",
+        "shape": [
+          3584,
+          3584
+        ],
+        "cosine_similarity": 0.8923
+      },
+      {
+        "layer": "model.layers.7.self_attn.v_proj",
+        "shape": [
+          512,
+          3584
+        ],
+        "cosine_similarity": 0.8918
+      },
+      {
+        "layer": "model.layers.14.mlp.gate_proj",
+        "shape": [
+          18944,
+          3584
+        ],
+        "cosine_similarity": 0.9028
+      },
+      {
+        "layer": "model.layers.27.self_attn.o_proj",
+        "shape": [
+          3584,
+          3584
+        ],
+        "cosine_similarity": 0.8924
+      }
+    ],
+    "live_gpnc_generations": [
+      {
+        "id": "turn_1_hnc_status",
+        "prompt_tokens": 237,
+        "generated_tokens": 26,
+        "seconds": 21.799,
+        "tokens_per_sec": 1.19,
+        "reply": "ofno    ip   er   ),   no  .   ",
+        "hnc_gears_all_turned": true,
+        "hnc_v2_receipt": {
+          "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+          "ogham32_roundtrip_verified": true,
+          "utf8_bytes": 31,
+          "ogham32_bits_per_byte": 5.5806,
+          "ogham32_compression_vs_utf8": 1.4335,
+          "neural_tokens": 33,
+          "wavepacket_patches": 4,
+          "kv9_vocalic_tokens": 7,
+          "kv3_escape_tokens": 1,
+          "godel_simplex_uint64": 7062,
+          "physarum_conductance": 0.540238,
+          "ocdm_36ch_noiseless_err": 3.376611507232129e-16,
+          "chirp_swar_emitted": false,
+          "chirp_swar_words": 3
+        }
+      },
+      {
+        "id": "turn_2_math_cue",
+        "prompt_tokens": 214,
+        "generated_tokens": 25,
+        "seconds": 19.995,
+        "tokens_per_sec": 1.25,
+        "reply": "    ),   of   ip   no   .   ",
+        "hnc_gears_all_turned": true,
+        "hnc_v2_receipt": {
+          "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+          "ogham32_roundtrip_verified": true,
+          "utf8_bytes": 28,
+          "ogham32_bits_per_byte": 5.6429,
+          "ogham32_compression_vs_utf8": 1.4177,
+          "neural_tokens": 30,
+          "wavepacket_patches": 4,
+          "kv9_vocalic_tokens": 5,
+          "kv3_escape_tokens": 1,
+          "godel_simplex_uint64": 644782,
+          "physarum_conductance": 0.540238,
+          "ocdm_36ch_noiseless_err": 2.2887833992611187e-16,
+          "chirp_swar_emitted": false,
+          "chirp_swar_words": 2
+        }
+      }
+    ],
+    "nf4_4bit_plus_hnc_v2_reference": {
+      "ok": true,
+      "quantize": "nf4_4bit_plus_lora_plus_hnc_v2",
+      "load_seconds": 10.21,
+      "vram_allocated_loaded_gib": 4.148,
+      "vram_peak_inference_gib": 4.3219,
+      "generated_tokens": 48,
+      "seconds": 3.532,
+      "tokens_per_sec": 13.59,
+      "reply": " All systems are live and green. The HNC field is FLOWING at step 5.12, with all active processes listening and ready.",
+      "hnc_gears_all_turned": true,
+      "hnc_v2_receipt": {
+        "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+        "ogham32_roundtrip_verified": true,
+        "utf8_bytes": 118,
+        "ogham32_bits_per_byte": 5.5847,
+        "ogham32_compression_vs_utf8": 1.4325,
+        "neural_tokens": 121,
+        "wavepacket_patches": 21,
+        "kv9_vocalic_tokens": 28,
+        "kv3_escape_tokens": 14,
+        "godel_simplex_uint64": 1610,
+        "physarum_conductance": 0.540238,
+        "ocdm_36ch_noiseless_err": 3.376611507232129e-16,
+        "chirp_swar_emitted": false,
+        "chirp_swar_words": 6
+      }
+    }
+  },
+  "algebraic_checks": {
+    "baker_spectral_gap_6_primes": 0.012903,
+    "rns_p8_matmul_max_err": 0,
+    "rns_p12_matmul_max_err": 0,
+    "ocdm_36ch_fresnel": {
+      "frame_size": 1024,
+      "n_channels": 36,
+      "noiseless_max_err": 5.551115123125783e-16,
+      "input_snr_db": 0.0,
+      "matched_filter_output_snr_db": 14.908,
+      "checkpoint_frame_bytes": 1024,
+      "compression_vs_2949120b": 288.0
+    },
+    "chirp_bus_swar": {
+      "emitted": false,
+      "singleton_bus_id": 1900763077456,
+      "input_bytes": 30,
+      "payload_bits": 150,
+      "bits_per_byte": 5.0,
+      "swar_words": 3,
+      "syms_5bit": 30
+    }
+  },
+  "epistemic_gates": {
+    "gate_01_04_ogham32_gpnc_ocdm_and_live_7b_gpnc_runtime": "VERIFIED",
+    "gate_f5_local_5_arm_screening": "VERIFIED_SCREENING_SCALE",
+    "gate_05_full_400b_byte_7p255b_v2_pretraining": "TO_VERIFY (requires UKRI Isambard-AI pretraining run)"
+  }
+}

@@ -34,9 +34,12 @@ from aureon.core.gpnc_prime_compression import (
     chi3_four_wave_mixing,
     chi5_six_wave_mixing,
     gpnc_compress_tensor,
+    gpnc_compress_tensor_torch,
     gpnc_decompress_tensor,
+    pack_26bit_quads_torch,
     rns_matmul_int,
     su2_rotor_sandwich,
+    unpack_26bit_quads_torch,
     verify_baker_spectral_gap,
 )
 from aureon.decoders.ogham_wavepacket import (
@@ -44,7 +47,11 @@ from aureon.decoders.ogham_wavepacket import (
     estimate_causal_entropies,
     hybrid_wavepacket_boundaries,
 )
-from hnc_llm_v2_model import HNCv2Config, HNCHarmonicLLMv2
+from hnc_llm_v2_model import (
+    HNCv2Config,
+    HNCHarmonicLLMv2,
+    build_gate_f5_permuted_codec,
+)
 
 
 def test_ogham32_5000_vector_fuzz_bijection_and_prose_bitrate() -> None:
@@ -264,3 +271,61 @@ def test_hnc_v2_model_smoke_and_verification_receipt() -> None:
         assert rec["canonical_7b_gpnc_benchmark"]["read_only_canonical_preserved"] is True
         assert rec["algebraic_checks"]["rns_p8_matmul_max_err"] == 0
         assert rec["algebraic_checks"]["rns_p12_matmul_max_err"] == 0
+
+
+def test_gpnc_exact_13byte_quad_packing_and_hadamard_transpose_identity() -> None:
+    rng = torch.Generator().manual_seed(2026)
+    codes = torch.randint(0, 1 << 26, (137,), generator=rng, dtype=torch.int64)
+    packed_u8, n_blk = pack_26bit_quads_torch(codes)
+    assert packed_u8.dtype == torch.uint8
+    assert packed_u8.shape == (math.ceil(137 / 4), 13)
+    unpacked = unpack_26bit_quads_torch(packed_u8, n_blk)
+    assert torch.equal(unpacked.to(torch.int64), codes)
+
+    # Verify GPNCPrimeSpiralLinear.forward(x) matches F.linear(x, dequantize_weight()) across padded & unpadded dims
+    for in_d, out_d in ((128, 64), (100, 48)):
+        lin = torch.nn.Linear(in_d, out_d, bias=True)
+        glin = GPNCPrimeSpiralLinear.from_linear(lin, layer_id=7)
+        x = torch.randn(3, 5, in_d, dtype=torch.float32)
+        y_fast = glin(x)
+        w_full = glin.dequantize_weight(dtype=torch.float32)
+        y_ref = torch.nn.functional.linear(x, w_full, glin.bias)
+        assert torch.allclose(y_fast, y_ref, atol=1e-4), f"Mismatch for ({in_d}, {out_d})"
+
+
+def test_dynamic_wavepackets_causality_and_gate_f5_permuted_null() -> None:
+    # Gate F5 Arm B1 permuted 5-bit codec preserves exact bit count while altering states
+    c_t1 = OghamWavepacketCodec("english_forfeda")
+    c_b1, _ = build_gate_f5_permuted_codec(seed=42)
+    sample = b"The Harmonic Nexus Core calculates 16 - 3 - 4 = 9 at cost = $60.00 cleanly."
+    p_t1, tok_t1, st_t1 = c_t1.encode_causal_fst(sample)
+    p_b1, tok_b1, st_b1 = c_b1.encode_causal_fst(sample)
+    assert c_t1.decode_causal_fst(p_t1) == sample
+    assert c_b1.decode_causal_fst(p_b1) == sample
+    assert st_t1["payload_bits"] == st_b1["payload_bits"]
+    assert len(tok_t1) == len(tok_b1)
+    assert tok_t1 != tok_b1
+
+    # Dynamic wavepacket CausalWavepacketCrossDecoder must be strictly causal (changing future tokens cannot alter past logits)
+    cfg = HNCv2Config(
+        vocab_size=288,
+        d_model=72,
+        n_layers=2,
+        n_q_heads=9,
+        n_kv_heads=9,
+        d_ff=144,
+        arm="T1",
+        use_dynamic_wavepackets=True,
+        fibonacci_echo_taps=4,
+    )
+    model = HNCHarmonicLLMv2(cfg).eval()
+    seq_a = torch.tensor([tok_t1[:32]], dtype=torch.long)
+    seq_b = seq_a.clone()
+    seq_b[0, 20:] = (seq_b[0, 20:] + 7) % 32  # mutate future tokens from index 20 onward
+    with torch.no_grad():
+        out_a = model(seq_a, return_kv_cache_stats=True)
+        out_b = model(seq_b)
+    # Every position strictly before the first mutated patch boundary (e.g. indices 0..10) must be bit-identical
+    assert torch.allclose(out_a["logits"][0, :10], out_b["logits"][0, :10], atol=1e-5)
+    assert out_a["wavepacket_stats"]["kv_sequence_reduction_ratio"] > 1.5
+    assert out_a["kv_cache_stats"]["auris_kv_heads"] == 9

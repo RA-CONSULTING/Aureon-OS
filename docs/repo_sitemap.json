@@ -2,7 +2,7 @@
   "name": "Aureon Repo-Wide Sitemap",
   "snapshot_date": "2026-07-13",
   "source": "git ls-files",
-  "tracked_file_count": 16962,
+  "tracked_file_count": 16966,
   "primary_documents": [
     "README.md",
     "docs/REPO_SITEMAP.md",
@@ -44,7 +44,7 @@
     },
     {
       "path": "archive/",
-      "files": 42,
+      "files": 41,
       "category": "archive",
       "role": "Historical bundles and backups"
     },
@@ -86,7 +86,7 @@
     },
     {
       "path": "docs/",
-      "files": 661,
+      "files": 663,
       "category": "documentation",
       "role": "Documentation, runbooks, research, architecture, and sitemap"
     },
@@ -110,7 +110,7 @@
     },
     {
       "path": "imports/",
-      "files": 1243,
+      "files": 1241,
       "category": "provenance",
       "role": "Imported historical/source bundles"
     },
@@ -152,7 +152,7 @@
     },
     {
       "path": "scripts/",
-      "files": 430,
+      "files": 431,
       "category": "operator tooling",
       "role": "Diagnostics, runners, reports, validation scripts"
     },
@@ -194,7 +194,7 @@
     },
     {
       "path": "VERIFICATION AND VALIDATION/",
-      "files": 14,
+      "files": 13,
       "category": "validation",
       "role": "Formal validation documents"
     },

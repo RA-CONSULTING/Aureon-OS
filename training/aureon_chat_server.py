@@ -310,10 +310,117 @@ def _generate_organism_contract_json(
     return rendered, prompt_tokens, max(1, comp_tokens)
 
 
+_HNC_V2_LOCK = threading.Lock()
+_HNC_V2_CODEC = None
+_HNC_V2_OCDM = None
+_HNC_V2_GODEL_PRIMES: tuple[int, ...] = (
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
+    59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131,
+)
+_HNC_V2_CONDUCTANCE: dict[int, float] = {}
+
+
+def _build_hnc_v2_envelope(text: str, *, organism: dict | None = None) -> dict:
+    """Compute lossless Ogham32 wavepacket, 64-bit Godel-Prime simplex, and 36-ch Fresnel OCDM SWAR receipt."""
+    global _HNC_V2_CODEC, _HNC_V2_OCDM
+    root = Path(__file__).resolve().parents[1]
+    root_text = str(root)
+    if root_text not in sys.path:
+        sys.path.insert(0, root_text)
+
+    from aureon.core.chirp_bus_ocdm import OCDMFresnelModem, emit_ogham_swar_chirp
+    from aureon.decoders.ogham_wavepacket import (
+        OghamWavepacketCodec,
+        estimate_causal_entropies,
+        hybrid_wavepacket_boundaries,
+    )
+    import numpy as np
+
+    with _HNC_V2_LOCK:
+        if _HNC_V2_CODEC is None:
+            _HNC_V2_CODEC = OghamWavepacketCodec("english_forfeda")
+        if _HNC_V2_OCDM is None:
+            _HNC_V2_OCDM = OCDMFresnelModem(frame_size=1024, n_channels=36)
+        codec = _HNC_V2_CODEC
+        modem = _HNC_V2_OCDM
+
+    raw = (text or "").encode("utf-8")
+    packed, neural_toks, stats = codec.encode_causal_fst(raw)
+    roundtrip_ok = codec.decode_causal_fst(packed) == raw
+    bpb = round(stats["payload_bits"] / len(raw), 4) if raw else 0.0
+    ents = estimate_causal_entropies(neural_toks) if neural_toks else []
+    bounds = hybrid_wavepacket_boundaries(neural_toks, ents) if neural_toks else []
+    kv9_vocalic = sum(1 for t in neural_toks if t < 32 and codec.is_vocalic(t))
+    kv3_escape = sum(1 for t in neural_toks if codec.is_raw_escape(t))
+
+    # Charted 64-bit Godel-Prime Simplicial Mycelia vertex product over top <=4 Ogham32 states
+    ogham5 = [t for t in neural_toks if 0 <= t < 32]
+    unique_anchors: list[int] = []
+    for st in ogham5:
+        if st not in unique_anchors:
+            unique_anchors.append(st)
+        if len(unique_anchors) == 4:
+            break
+    simplex_g = 1
+    for st in unique_anchors:
+        simplex_g *= _HNC_V2_GODEL_PRIMES[st]
+
+    gamma = 0.85
+    conf = 0.90
+    if isinstance(organism, dict):
+        for g_item in organism.get("gears") or []:
+            if isinstance(g_item, dict) and g_item.get("name") == "field":
+                try:
+                    gamma = float(g_item.get("coherence_gamma") or g_item.get("coherence") or gamma)
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(g_item, dict) and g_item.get("name") == "auris":
+                try:
+                    conf = float(g_item.get("confidence") or conf)
+                except (TypeError, ValueError):
+                    pass
+
+    with _HNC_V2_LOCK:
+        d_cur = _HNC_V2_CONDUCTANCE.get(simplex_g, 0.5)
+        q_pow = abs(max(0.1, gamma)) ** 1.80
+        d_next = max(0.0, round(d_cur + 0.1 * ((q_pow / (1.0 + q_pow)) - 0.05 * d_cur), 6))
+        _HNC_V2_CONDUCTANCE[simplex_g] = d_next
+
+    # 36-channel prime-slot Discrete Fresnel OCDM wavepacket modulation check
+    ch_syms = np.zeros(36, dtype=np.complex128)
+    z_vogel, _ = codec.build_vogel_clifford_tables()
+    for idx, tok_id in enumerate(neural_toks[:36]):
+        ch_syms[idx] = z_vogel[tok_id & 0x1F]
+    waveform = modem.modulate(ch_syms)
+    recovered = modem.demodulate(waveform)
+    ocdm_err = float(np.max(np.abs(recovered - ch_syms))) if len(neural_toks) > 0 else 0.0
+
+    chirp_tag = (text or "ok").strip()[:64] or "ok"
+    swar = emit_ogham_swar_chirp(chirp_tag, coherence=gamma, confidence=conf)
+
+    return {
+        "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+        "ogham32_roundtrip_verified": roundtrip_ok,
+        "utf8_bytes": len(raw),
+        "ogham32_bits_per_byte": bpb,
+        "ogham32_compression_vs_utf8": round(8.0 / bpb, 4) if bpb > 0 else 1.0,
+        "neural_tokens": len(neural_toks),
+        "wavepacket_patches": len(bounds),
+        "kv9_vocalic_tokens": kv9_vocalic,
+        "kv3_escape_tokens": kv3_escape,
+        "godel_simplex_uint64": simplex_g,
+        "physarum_conductance": d_next,
+        "ocdm_36ch_noiseless_err": ocdm_err,
+        "chirp_swar_emitted": bool(swar.get("emitted")),
+        "chirp_swar_words": int(swar.get("swar_words", swar.get("swar_uint64_words", 0))),
+    }
+
+
 def _with_gears(body: dict, text: str, *, organism: dict | None = None) -> dict:
-    """Reuse the pre-generation organism snapshot in the response receipt."""
+    """Reuse the pre-generation organism snapshot and attach HNC v2 Ogham32/OCDM telemetry."""
     try:
         gears = _load_hnc_gears()
+        out = gears.attach_gears(body, text, organism=organism)
     except Exception as exc:  # noqa: BLE001
         out = dict(body)
         out["hnc_gears"] = {
@@ -321,8 +428,15 @@ def _with_gears(body: dict, text: str, *, organism: dict | None = None) -> dict:
             "parsed": False,
             "gears": [{"name": "load", "turned": False, "error": f"{type(exc).__name__}: {exc}"}],
         }
-        return out
-    return gears.attach_gears(body, text, organism=organism)
+    try:
+        out["hnc_v2"] = _build_hnc_v2_envelope(text, organism=organism)
+    except Exception as exc:  # noqa: BLE001
+        out["hnc_v2"] = {
+            "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+            "ogham32_roundtrip_verified": False,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+    return out
 
 
 def completion_body(
@@ -436,6 +550,7 @@ def serve(
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
     active_quantize = quantize
+    gpnc_meta = None
     if quantize == "none":
         model = AutoModelForCausalLM.from_pretrained(
             model_dir,
@@ -443,6 +558,18 @@ def serve(
             attn_implementation="sdpa",
             local_files_only=True,
         ).to(device).eval()
+    elif quantize == "gpnc":
+        root = Path(__file__).resolve().parents[1]
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from aureon.core.gpnc_prime_compression import load_hf_causal_lm_gpnc
+
+        model, gpnc_meta = load_hf_causal_lm_gpnc(
+            model_dir,
+            device=device,
+            dtype=torch.bfloat16,
+        )
+        active_quantize = "gpnc_1p75b"
     else:
         loaded_model = None
         if device == "cuda" and quantize in {"4bit", "8bit", "auto"}:
@@ -555,6 +682,8 @@ def serve(
     if quantize != "none":
         readiness["quantize"] = active_quantize
         readiness["packed_params"] = packed_parameters
+    if gpnc_meta is not None:
+        readiness["gpnc"] = gpnc_meta
     if lora_meta is not None:
         readiness["lora_adapter"] = lora_meta
     print(json.dumps(readiness), flush=True)
@@ -737,6 +866,7 @@ def serve(
                             "finish_reason": finish_reason,
                         }],
                         "hnc_gears": with_gears.get("hnc_gears"),
+                        "hnc_v2": with_gears.get("hnc_v2"),
                     }
                     sse = (
                         f"data: {json.dumps(chunk_1, allow_nan=False)}\n\n"
@@ -804,7 +934,7 @@ def main() -> int:
     parser.add_argument("--expected-weight-sha256", default="")
     parser.add_argument("--expected-weight-size", type=int, default=0)
     parser.add_argument("--model-revision", default=os.environ.get("AUREON_MODEL_REVISION", ""))
-    parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "auto"), default="none")
+    parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "gpnc", "auto"), default="none")
     parser.add_argument("--lora-adapter", default=os.environ.get("AUREON_LORA_ADAPTER", ""))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()

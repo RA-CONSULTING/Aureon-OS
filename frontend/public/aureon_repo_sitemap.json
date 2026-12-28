@@ -21,7 +21,7 @@
     "frontend/public/aureon_organism_runtime_status.json",
     "frontend/public/aureon_autonomous_capability_switchboard.json"
   ],
-  "tracked_file_count": 16962,
+  "tracked_file_count": 16966,
   "validation_script": "scripts/validation/validate_repo_navigation_contract.py",
   "validation_command": "python scripts/validation/validate_repo_navigation_contract.py",
   "frontend_navigation_tab": "#repo-map",

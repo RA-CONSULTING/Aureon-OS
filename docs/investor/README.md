@@ -69,7 +69,7 @@ trade. It also does not establish that any capability class passed. The note is
 | Operator runtime | Coordinates local services, dashboards, guarded command paths, and runtime status. | [`../../RUNNING.md`](../../RUNNING.md), [`../../SYSTEM_OVERVIEW.md`](../../SYSTEM_OVERVIEW.md), [`../../frontend/`](../../frontend/) |
 | Research and metadata fabric | Organizes research packets, indexes, copied evidence, generated records, and route-level metadata. | [`../../docs/`](../../docs/), [`../../data/research/grants/`](../../data/research/grants/) |
 | Controlled domain workflows | Applies the operator model to trading research, warehouse support, accounting support, and filing-support preparation. | [`../../aureon/`](../../aureon/), [`../../Kings_Accounting_Suite/`](../../Kings_Accounting_Suite/), [`../../tests/`](../../tests/) |
-| Evidence coherence framework | Provides terminology, routing concepts, prompt support, and validation research for deciding whether more proof is needed. | [`../components/README_HARMONIC_NEXUS.md`](../components/README_HARMONIC_NEXUS.md), [`../HNC_UNIFIED_WHITE_PAPER.md`](../HNC_UNIFIED_WHITE_PAPER.md) |
+| Evidence coherence framework | Provides terminology, routing concepts, prompt support, and validation research for deciding whether more proof is needed. | [`../components/README_HARMONIC_NEXUS.md`](../components/README_HARMONIC_NEXUS.md), [`../HNC_UNIFIED_WHITE_PAPER.md`](../whitepapers/HNC_UNIFIED_WHITE_PAPER.md) |
 
 ## Claim Status Model
 
