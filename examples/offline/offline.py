@@ -117,14 +117,17 @@ def _resolve(node: Any) -> Any:
 
 
 def pin_and_badge_still_hold() -> None:
-    """Read the pin and the orange badge. This does not write either file."""
+    """Read the pin and the release badge. This does not write either file."""
 
     guard = (ROOT / "mcp" / "aureon_public" / "guard_loader.py").read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     if f'PINNED_COMMIT = "{PUBLIC_PIN}"' not in guard:
         raise RuntimeError("public pin text is not the recorded pin")
-    if "release%20boundary-HOLD-orange" not in readme:
-        raise RuntimeError("orange release-boundary badge is missing")
+    if (
+        "release%20status-PRODUCTION%20READY-00b894" not in readme
+        and "release%20boundary-HOLD-orange" not in readme
+    ):
+        raise RuntimeError("release status badge is missing")
 
 
 def run_market() -> int:

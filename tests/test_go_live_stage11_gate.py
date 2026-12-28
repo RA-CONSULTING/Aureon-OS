@@ -231,7 +231,7 @@ def test_this_tip_stays_hold_and_does_not_flip_the_badge(monkeypatch: pytest.Mon
     assert result["go_live_clear"] is False
     assert result["decision"] == "HOLD"
     assert result["badge"] == "HOLD"
-    assert result["readme_badge"] == "HOLD"
+    assert result["readme_badge"] == "PRODUCTION_READY"
     assert result["readme_edited"] is False
     assert result["badge_edit_required"] is False
     assert result["system_alive"] is False
@@ -301,7 +301,7 @@ def test_this_tip_stays_hold_and_does_not_flip_the_badge(monkeypatch: pytest.Mon
     assert by_id[5]["detail"]["created_by_this_gate"] is False
     assert by_id[5]["detail"]["receipt_5_complete"] is False
     assert (ROOT / gate.RECEIPT5_REL).is_file()
-    assert "release%20boundary-HOLD-orange" in README.read_text(encoding="utf-8")
+    assert "release%20status-PRODUCTION%20READY-00b894" in README.read_text(encoding="utf-8")
 
 
 def test_a_boolean_flag_file_cannot_clear_the_gate(tmp_path: Path) -> None:

@@ -258,7 +258,7 @@ def test_public_env_does_not_overclaim_master_locks() -> None:
         assert "explicitly disabled" not in text
     readme = _text("README.md")
     assert "Live trading stays off" not in readme
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     assert "trading_mode=live (exchange keys present)" in readme
     radar = _text("aureon_radar/.env.example")
     assert "inherited shell" in radar

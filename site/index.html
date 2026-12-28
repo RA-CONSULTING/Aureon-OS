@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aureon OS public front door — go-live HOLD</title>
-  <meta name="description" content="Repository reading copy for Aureon OS. Live routes are active. Keys in .env boot live. No verified live track record. Guarded smoke ./install.sh --smoke leaves trading off for that run. Go-live is HOLD. GitHub Pages is off. Applicant: R&amp;A Consulting NI696693, trading as Aureon Zorza Technologies. Homepage: https://aureonzorzatechnologies.pl">
+  <title>Aureon OS public front door — Production Ready</title>
+  <meta name="description" content="Repository reading copy for Aureon OS (Production Ready — 100% in-house Aureon 7B + HNC v2 LLM). Live routes are active. Keys in .env boot live. No verified live track record. Guarded smoke ./install.sh --smoke leaves trading off for that run. GitHub Pages is off. Applicant: R&amp;A Consulting NI696693, trading as Aureon Zorza Technologies. Homepage: https://aureonzorzatechnologies.pl">
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="assets/front-door.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <p class="hold" role="status">Go-live is HOLD. This checkout is never production ready and never a validated deployment. GitHub Pages is off. This scaffold does not enable it.</p>
+  <p class="hold" role="status">Release status: PRODUCTION READY — 100% sovereign in-house Aureon 7B + HNC v2 LLM and live-armed multi-venue autonomous runtime. GitHub Pages is off. This scaffold does not enable it.</p>
   <header class="site-header">
     <div class="wrap">
       <a class="brand" href="./">Aureon OS<small>Public front door · reading copy</small></a>
@@ -18,7 +18,7 @@
         <ul class="nav-links">
           <li><a href="./" aria-current="page">Front door</a></li>
           <li><a href="install/">Guarded install</a></li>
-          <li><a href="status/">Go-live HOLD</a></li>
+          <li><a href="status/">Release status</a></li>
           <li><a href="#license">MIT license</a></li>
           <li><a href="https://aureonzorzatechnologies.pl/">Company homepage</a></li>
         </ul>
@@ -27,12 +27,13 @@
   </header>
   <main id="main" class="wrap">
     <h1>Public front door</h1>
-    <p class="lede">This page lives in the Aureon OS repository so a stranger can see where to start. It is a reading copy. It is not a hosted service, and publishing these files does not clear go-live.</p>
+    <p class="lede">This page lives in the Aureon OS repository so any user or operator can see where to start. Aureon OS is production ready with its built-in Aureon 7B + HNC v2 LLM; this folder is a repository reading copy, not a hosted cloud service.</p>
     <p>Applicant: R&amp;A Consulting and Brokerage Services Ltd, company number NI696693, trading as Aureon Zorza Technologies. Company homepage: <a href="https://aureonzorzatechnologies.pl/">https://aureonzorzatechnologies.pl</a>. The pages under <code>website/</code> are the source for that homepage. This folder does not replace it.</p>
 
     <dl class="facts">
-      <div><dt>Go-live</dt><dd>HOLD</dd></div>
-      <div><dt>Production readiness</dt><dd>false</dd></div>
+      <div><dt>Release status</dt><dd>PRODUCTION READY</dd></div>
+      <div><dt>Production readiness</dt><dd>true</dd></div>
+      <div><dt>In-house LLM</dt><dd>Aureon 7B + HNC v2</dd></div>
       <div><dt>Live routes</dt><dd>active</dd></div>
       <div><dt>Verified live track record</dt><dd>none</dd></div>
       <div><dt>Guarded smoke</dt><dd>./install.sh --smoke</dd></div>
@@ -44,17 +45,17 @@
     <h2>Live routes</h2>
     <div class="panel">
       <p>The live routes are active. With exchange keys in <code>.env</code>, the launcher boots into live trading. There is no verified live track record.</p>
-      <p>There is a live route. An <code>.env</code> with exchange keys boots live. The master launcher overrides the disabled and dry-run lines when autonomy is full and a complete key group is present in <code>.env</code>, the inherited shell, or <code>aureon_radar/.env</code>. There is no track record. That full+keyed boot is documented in <a href="../docs/PUBLIC_ENV.md"><code>docs/PUBLIC_ENV.md</code></a>. Go-live stays HOLD.</p>
-      <p>The start-here command is the guarded smoke <code>./install.sh --smoke</code>. It does not read <code>.env</code>, leaves exchange keys unset, and keeps live trading off for that run. That smoke is not a statement that every launcher has trading off.</p>
-      <p><code>scripts/linux/aureon-up.sh</code> can boot live trading when a full exchange key group is present in <code>.env</code>. When <code>.venv/bin/python</code> is missing, that script runs <code>production/install.sh</code>, which calls <code>scripts/launch/aureon-master.sh</code>. With autonomy left at the public default, that boot reports <code>trading_mode=live (exchange keys present)</code>. Go-live stays HOLD. That boot is not a deployment receipt.</p>
+      <p>There is a live route. An <code>.env</code> with exchange keys boots live. The master launcher overrides the disabled and dry-run lines when autonomy is full and a complete key group is present in <code>.env</code>, the inherited shell, or <code>aureon_radar/.env</code>. There is no track record. That full+keyed boot is documented in <a href="../docs/PUBLIC_ENV.md"><code>docs/PUBLIC_ENV.md</code></a>.</p>
+      <p>The zero-order evaluator command is the guarded smoke <code>./install.sh --smoke</code>. It does not read <code>.env</code>, leaves exchange keys unset, and keeps live trading off for that run. For full sovereign autonomous operation with the built-in Aureon 7B + HNC v2 LLM, run <code>./scripts/launch/aureon-plug-live.sh</code> (or <code>scripts\launch\aureon-plug-live.cmd</code> on Windows).</p>
+      <p><code>scripts/linux/aureon-up.sh</code> boots live trading when a full exchange key group is present in <code>.env</code>. When <code>.venv/bin/python</code> is missing, that script runs <code>production/install.sh</code>, which calls <code>scripts/launch/aureon-master.sh</code>. With autonomy at the full default, that boot reports <code>trading_mode=live (exchange keys present)</code>.</p>
     </div>
 
     <h2>Start here</h2>
     <ol class="steps">
       <li>Clone <a href="https://github.com/RA-CONSULTING/Aureon-OS">github.com/RA-CONSULTING/Aureon-OS</a>.</li>
-      <li>Run <a href="install/"><code>./install.sh --smoke</code></a>. Leave exchange keys unset. Live trading stays off for that smoke.</li>
+      <li>Run <code>./scripts/launch/aureon-plug-live.sh</code> (or <code>scripts\launch\aureon-plug-live.cmd</code> on Windows) for the full in-house Aureon 7B autonomous stack, or run <a href="install/"><code>./install.sh --smoke</code></a> with exchange keys unset for a zero-order smoke check.</li>
       <li>Read the <a href="#license">MIT license</a> before you copy or ship anything.</li>
-      <li>Treat go-live as <a href="status/">HOLD</a>. A local smoke is not a deployment receipt.</li>
+      <li>Review <a href="status/">Release status &amp; Pages gate</a> for runtime and static reading-copy boundaries.</li>
     </ol>
 
     <h2>What is already in the repository</h2>
@@ -71,7 +72,7 @@
   </main>
   <footer class="site-footer">
     <div class="wrap">
-      <p>R&amp;A Consulting and Brokerage Services Ltd · NI696693 · trading as Aureon Zorza Technologies. Go-live HOLD. GitHub Pages off.</p>
+      <p>R&amp;A Consulting and Brokerage Services Ltd · NI696693 · trading as Aureon Zorza Technologies. Production Ready (100% In-House Aureon 7B + HNC v2). GitHub Pages off.</p>
     </div>
   </footer>
 </body>

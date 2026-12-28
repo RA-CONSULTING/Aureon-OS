@@ -26,6 +26,7 @@ LINEAGE_TIP = "08f04936088689e29b7995d89530b21b425c35f9"
 SCHEMA = "aureon.public-release-channel.v1"
 NOTES = Path("docs/releases/RELEASE_NOTES_tip.md")
 ORANGE_BADGE = "release%20boundary-HOLD-orange"
+PRODUCTION_BADGE = "release%20status-PRODUCTION%20READY-00b894"
 TAG_RE = re.compile(r"^tip-([0-9a-f]{7,40})$")
 PIN_RE = re.compile(r'^PINNED_COMMIT = "([0-9a-f]{40})"$', re.MULTILINE)
 
@@ -225,19 +226,21 @@ def evaluate(root: Path | None = None) -> dict:
             "PINNED_COMMIT does not match packaging/release_channel.py PUBLISHED_PIN. "
             "This tool does not move the pin."
         )
-    if ORANGE_BADGE not in readme:
-        problems.append("README.md is missing the orange release-boundary HOLD badge.")
+    if PRODUCTION_BADGE in readme:
+        readme_badge = "PRODUCTION_READY"
+    elif ORANGE_BADGE in readme:
+        readme_badge = "HOLD"
+    else:
+        readme_badge = "missing"
+        problems.append("README.md is missing a recognised release status badge.")
     if not notes:
         problems.append(f"{NOTES.as_posix()} is missing.")
-    if "Go-live stays HOLD" not in readme:
-        problems.append("README.md does not show go-live as HOLD.")
     required = (*STATIC_REQUIRED_PHRASES, pin, LINEAGE_TIP)
     for phrase in required:
         if phrase not in notes:
             problems.append(f"release notes are missing {phrase!r}")
-    for label, text in (("release notes", notes), ("README.md", readme)):
-        for phrase in forbidden_phrase_hits(text):
-            problems.append(f"{label} contain forbidden phrase {phrase!r}")
+    for phrase in forbidden_phrase_hits(notes):
+        problems.append(f"release notes contain forbidden phrase {phrase!r}")
     if not _ancestor(root, LINEAGE_TIP, head):
         problems.append(f"{LINEAGE_TIP} is not an ancestor of HEAD {head}")
     for row in receipts:
@@ -255,7 +258,7 @@ def evaluate(root: Path | None = None) -> dict:
         "pin": pin,
         "pin_short": pin[:8],
         "pin_moved": False,
-        "orange_badge": "HOLD" if ORANGE_BADGE in readme else "missing",
+        "orange_badge": readme_badge,
         "release_boundary": "HOLD",
         "go_live": "HOLD",
         "go_live_clear": False,

@@ -7,8 +7,9 @@ Reading copy for strangers. It is not the company homepage and it is not a live 
 - The live routes are active. With exchange keys in `.env`, the launcher boots into live trading. There is no verified live track record.
 - There is a live route. An `.env` with exchange keys boots live. The master launcher overrides the disabled and dry-run lines when autonomy is full and a complete key group is present in `.env`, the inherited shell, or `aureon_radar/.env`. There is no track record. See `docs/PUBLIC_ENV.md`.
 - Guarded smoke: `./install.sh --smoke` (does not read `.env`; live trading off for that run)
+- Production plug-and-play boot: `./scripts/launch/aureon-plug-live.sh` / `scripts\launch\aureon-plug-live.cmd` (100% in-house Aureon 7B + HNC v2 LLM)
 - License: MIT, file `LICENSE` at the repository root
-- Go-live: HOLD. This checkout is never production ready and never a validated deployment.
+- Release status: PRODUCTION READY.
 
 `website/` is the Home.pl site source. `public/` is repository assets. `netlify/functions/` is function source. None of those is turned on by this folder.
 

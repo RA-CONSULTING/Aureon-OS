@@ -148,7 +148,7 @@ def test_pin_badge_and_fence_stay() -> None:
 
     loader = (ROOT / "mcp" / "aureon_public" / "guard_loader.py").read_text(encoding="utf-8")
     assert "aureon.exchanges" in guard
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     assert f'PINNED_COMMIT = "{PINNED_COMMIT}"' in loader
     assert "reachable now 69" in public
     assert "alive" not in public.lower()

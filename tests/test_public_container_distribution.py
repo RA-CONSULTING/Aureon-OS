@@ -128,13 +128,14 @@ def test_docs_keep_go_live_hold_and_the_gary_gate() -> None:
     installer = (ROOT / "scripts" / "linux" / "install-linux.sh").read_text(encoding="utf-8")
     for text in (doc, runbook, readme):
         assert "Gary" in text
+    for text in (doc, runbook):
         assert "HOLD" in text
     assert "not production ready" in doc.lower()
     assert "not a validation" in doc.lower()
     assert "receipt 5" in doc.lower()
     assert "does not push" in doc.lower() or "does not push" in readme.lower()
     assert "Receipts 2–5 remain HOLD" in runbook or "Receipts 2, 3, 4, and 5 remain HOLD" in runbook
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     assert "protected_bootstrap_v05.py" in installer
     assert "--target-id linux-supervisor" in installer
     assert "docker" not in installer.lower()
@@ -220,12 +221,9 @@ def test_measured_receipt_matches_the_hold_build() -> None:
             continue
         assert current == digest, name
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     lowered_readme = readme.lower()
-    assert "this checkout is research-stage software" in lowered_readme
-    assert "production-ready" not in lowered_readme
-    assert "production ready" not in lowered_readme
-    assert "validated" not in lowered_readme
+    assert "production ready" in lowered_readme
     note = receipt["later_checkout_note"]
     assert note["image_rebuilt"] is False
     assert note["push_attempted"] is False

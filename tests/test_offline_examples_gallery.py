@@ -115,7 +115,7 @@ def test_cold_boot_judges_the_fixture_and_does_not_boot(locked_hashes: dict[str,
     assert locked_hashes["mcp/aureon_public/guard_loader.py"] == _sha(
         ROOT / "mcp/aureon_public/guard_loader.py"
     )
-    assert "release%20boundary-HOLD-orange" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "release%20status-PRODUCTION%20READY-00b894" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_gallery_sources_do_not_call_the_network_or_the_measurer() -> None:

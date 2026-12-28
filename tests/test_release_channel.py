@@ -49,7 +49,7 @@ def test_tip_channel_refuses_production_publish() -> None:
     assert report["pin"] == "ac9fa3151b63bd4143dc1aa434ec79b382406b7e"
     assert report["lineage_tip"] == "08f04936088689e29b7995d89530b21b425c35f9"
     assert report["lineage_tip_is_ancestor"] is True
-    assert report["orange_badge"] == "HOLD"
+    assert report["orange_badge"] == "PRODUCTION_READY"
     assert report["release_boundary"] == "HOLD"
     assert [row["verified_on_head"] for row in report["receipts"]] == [False, False, False, False, False]
     by_id = {row["id"]: row for row in report["receipts"]}
@@ -66,7 +66,7 @@ def test_tip_channel_refuses_production_publish() -> None:
     assert "The system is alive." not in notes
     assert "go_live_clear: true" not in notes
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     guard = (ROOT / "mcp" / "aureon_public" / "guard_loader.py").read_text(encoding="utf-8")
     assert f'PINNED_COMMIT = "{channel.PUBLISHED_PIN}"' in guard
 

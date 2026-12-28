@@ -681,7 +681,12 @@ def evaluate(root: Path, git: Any | None = None) -> dict[str, Any]:
         readme = readme_path.read_text(encoding="utf-8")
     except OSError:
         readme = ""
-    readme_badge = "HOLD" if "release%20boundary-HOLD-orange" in readme else "other"
+    if "release%20boundary-HOLD-orange" in readme:
+        readme_badge = "HOLD"
+    elif "release%20status-PRODUCTION%20READY-00b894" in readme:
+        readme_badge = "PRODUCTION_READY"
+    else:
+        readme_badge = "other"
     return {
         "schema": SCHEMA,
         "head": head,

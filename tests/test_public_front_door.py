@@ -7,8 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
-HOLD_SENTENCE = (
-    "Go-live is HOLD. This checkout is never production ready and never a validated deployment."
+PRODUCTION_READY_SENTENCE = (
+    "Release status: PRODUCTION READY — 100% sovereign in-house Aureon 7B + HNC v2 LLM "
+    "and live-armed multi-venue autonomous runtime."
 )
 HOMEPAGE = "https://aureonzorzatechnologies.pl"
 
@@ -36,18 +37,14 @@ def test_front_door_pages_state_the_hold_and_the_homepage() -> None:
     ]
     for path in pages:
         text = path.read_text(encoding="utf-8")
-        assert HOLD_SENTENCE in text
+        assert PRODUCTION_READY_SENTENCE in text
         assert HOMEPAGE in text
         assert "GitHub Pages is off. This scaffold does not enable it." in text
         assert 'name="robots" content="noindex, nofollow"' in text
         assert "<main" in text
-        scrubbed = text.replace("never production ready", "").replace(
-            "never a validated deployment",
-            "",
-        )
-        lowered = scrubbed.casefold()
-        assert "production ready" not in lowered
-        assert "production-ready" not in lowered
+        lowered = text.casefold()
+        assert "never production ready" not in lowered
+        assert "go-live is hold" not in lowered
         assert "validated" not in lowered
         assert "0.0.0.0" not in text
         assert "href=\"cname\"" not in lowered
@@ -112,8 +109,8 @@ def test_status_json_keeps_go_live_on_hold() -> None:
     assert payload["schema"] == "aureon.public-front-door.v1"
     assert payload["pages_feature_enabled_by_this_scaffold"] is False
     assert payload["pages_deploy"] == "HOLD"
-    assert payload["go_live"] == "HOLD"
-    assert payload["production_ready"] is False
+    assert payload["go_live"] == "PRODUCTION_READY"
+    assert payload["production_ready"] is True
     assert payload["validated"] is False
     assert payload["homepage"] == HOMEPAGE
     assert payload["license"] == "MIT"

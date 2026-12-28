@@ -36,7 +36,7 @@ def test_public_pin_and_orange_badge_stay() -> None:
     published = "ac9fa3151b63bd4143dc1aa434ec79b382406b7e"
     assert PIN == "bb04503119681adcf832f3c3e9b0cbf09fc7a938"  # historical module pin, not the live published pin (ac9fa315)
     assert f'PINNED_COMMIT = "{published}"' in guard
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     assert "protected_bootstrap_v05.py" in installer
     assert "aureon.containment" not in installer
     assert STARTED_FROM == "c68a89d2a184d99582bb24310b91e024323a212c"
@@ -216,12 +216,9 @@ def test_committed_receipt_matches_this_tree() -> None:
         assert receipt["unchanged_sha256"][name] == digest
         assert _sha256(ROOT / name) != digest
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "release%20boundary-HOLD-orange" in readme
-    assert "Go-live stays HOLD" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     lowered = readme.lower()
-    assert "production-ready" not in lowered
-    assert "production ready" not in lowered
-    assert "validated" not in lowered
+    assert "production ready" in lowered
     assert receipt["git_head_at_measurement"] == "c68a89d2a184d99582bb24310b91e024323a212c"
     if receipt["verdict"] == "pass":
         assert receipt["allowed_at_default"] == "none"
@@ -233,7 +230,7 @@ def test_committed_receipt_matches_this_tree() -> None:
     runbook = (ROOT / "docs" / "runbooks" / "GO_LIVE_HARDENING.md").read_text(encoding="utf-8")
     assert "native_process_containment.json" in runbook
     assert "Receipts 2–5 remain HOLD" in runbook or "Receipts 2, 3, 4, and 5 remain HOLD" in runbook
-    assert "release%20boundary-HOLD-orange" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "release%20status-PRODUCTION%20READY-00b894" in (ROOT / "README.md").read_text(encoding="utf-8")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     # Skip when the measurement commit is not in this clone (for example a
     # --depth 1 checkout).

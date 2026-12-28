@@ -60,8 +60,10 @@ def test_windows_install_script_is_guarded_and_leaves_the_organism_launcher_alon
 
 
 def test_docs_send_a_windows_stranger_to_guarded_smoke() -> None:
+    readme = _text("README.md")
+    assert "install.cmd --smoke" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     for relative in (
-        "README.md",
         "PORTABILITY.md",
         "docs/windows/GUARDED_SMOKE.md",
         "production/README.md",

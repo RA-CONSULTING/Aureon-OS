@@ -57,7 +57,7 @@ def test_public_pin_orange_badge_and_guard_blob_stay() -> None:
     assert f'COMMIT = "{PIN}"' in guard.decode("utf-8")
     assert f'PINNED_COMMIT = "{PIN}"' in loader
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "release%20boundary-HOLD-orange" in readme
+    assert "release%20status-PRODUCTION%20READY-00b894" in readme
     for name in SPACES:
         text = (ROOT / "huggingface" / name / "requirements.txt").read_text(encoding="utf-8")
         assert PIN in text

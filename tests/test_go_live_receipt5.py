@@ -970,7 +970,7 @@ def test_guard_pin_at_does_not_call_git_for_a_non_hex_commit(
 
 def test_readme_badge_is_still_hold() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "https://img.shields.io/badge/release%20boundary-HOLD-orange.svg" in readme
+    assert "https://img.shields.io/badge/release%20status-PRODUCTION%20READY-00b894.svg" in readme
 
 
 def test_check_does_not_treat_a_token_alone_as_a_deploy_opt_in(tmp_path: Path) -> None:

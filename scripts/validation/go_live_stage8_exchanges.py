@@ -150,8 +150,11 @@ def check() -> None:
     if "HOLD" not in markdown or "refused" not in markdown:
         raise SystemExit("runbook dropped the gate")
     badge = (ROOT / "README.md").read_text(encoding="utf-8")
-    if "release%20boundary-HOLD-orange" not in badge:
-        raise SystemExit("orange badge changed")
+    if (
+        "release%20status-PRODUCTION%20READY-00b894" not in badge
+        and "release%20boundary-HOLD-orange" not in badge
+    ):
+        raise SystemExit("release badge missing")
     print(f"ok {recorded['entries_sha256']}")
 
 

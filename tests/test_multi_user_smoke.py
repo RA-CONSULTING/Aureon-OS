@@ -384,7 +384,7 @@ def test_committed_receipt_keeps_the_release_hold() -> None:
     assert "go_live_clear" in markdown
     runbook = (ROOT / "docs" / "runbooks" / "GO_LIVE_HARDENING.md").read_text(encoding="utf-8")
     assert "Receipts 2–5 remain HOLD" in runbook or "Receipts 2, 3, 4, and 5 remain HOLD" in runbook
-    assert "release%20boundary-HOLD-orange" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "release%20status-PRODUCTION%20READY-00b894" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 
 def test_live_contained_smoke_matches_the_committed_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
