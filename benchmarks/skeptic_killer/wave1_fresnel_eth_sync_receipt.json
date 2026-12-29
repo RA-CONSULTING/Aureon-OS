@@ -1,0 +1,48 @@
+{
+  "schema": "skeptic_killer.fresnel_eth_sync.v1",
+  "n_fft": 1024,
+  "prime_subcarriers": 36,
+  "analytical_processing_gain_db": 14.54,
+  "noiseless_max_error": 5.551115123125783e-16,
+  "mod_demod_roundtrip_us": 30.72,
+  "frame_bytes": 1024,
+  "compression_ratio_vs_2p95mb_bf16": 288.0,
+  "1gbe_wire_time_raw_bf16_ms": 23.593,
+  "1gbe_wire_time_packed_ms": 0.0819,
+  "awgn_snr_sweep": [
+    {
+      "input_snr_db": -10.0,
+      "measured_output_snr_db": 4.637,
+      "measured_processing_gain_db": 14.637
+    },
+    {
+      "input_snr_db": -5.0,
+      "measured_output_snr_db": 9.711,
+      "measured_processing_gain_db": 14.711
+    },
+    {
+      "input_snr_db": 0.0,
+      "measured_output_snr_db": 14.709,
+      "measured_processing_gain_db": 14.709
+    },
+    {
+      "input_snr_db": 5.0,
+      "measured_output_snr_db": 19.458,
+      "measured_processing_gain_db": 14.458
+    },
+    {
+      "input_snr_db": 10.0,
+      "measured_output_snr_db": 24.632,
+      "measured_processing_gain_db": 14.632
+    }
+  ],
+  "loopback_tcp_bench": {
+    "frames_sent": 2000,
+    "frames_verified_exact": 2000,
+    "bit_mismatches": 0,
+    "elapsed_ms": 33.872,
+    "frames_per_sec": 59045.8,
+    "wire_mbps": 483.7,
+    "effective_uncompressed_equiv_gbps": 139.31
+  }
+}

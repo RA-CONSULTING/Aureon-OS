@@ -1,0 +1,51 @@
+{
+  "device": "NVIDIA GeForce RTX 5060",
+  "bijection_10k_mismatches": 0,
+  "arms": {
+    "B0": {
+      "kv_reduction_x": 3.84,
+      "heldout_bpb": {
+        "prose": 4.6685,
+        "math": 5.1381,
+        "code": 4.9376
+      },
+      "mean_bpb": 4.9147,
+      "sec": 11.59
+    },
+    "B1": {
+      "kv_reduction_x": 4.063,
+      "heldout_bpb": {
+        "prose": 5.3219,
+        "math": 5.9612,
+        "code": 5.4196
+      },
+      "mean_bpb": 5.5676,
+      "sec": 5.52
+    },
+    "B2": {
+      "kv_reduction_x": 4.063,
+      "heldout_bpb": {
+        "prose": 4.8909,
+        "math": 4.5167,
+        "code": 5.1518
+      },
+      "mean_bpb": 4.8531,
+      "sec": 4.71
+    },
+    "T1": {
+      "kv_reduction_x": 4.063,
+      "heldout_bpb": {
+        "prose": 4.8509,
+        "math": 4.498,
+        "code": 5.1849
+      },
+      "mean_bpb": 4.8446,
+      "sec": 3.02
+    }
+  },
+  "clean_prose_kv_reduction_x": 6.774,
+  "operator_cue_recall_pct": {
+    "T1": 100.0,
+    "B0": 94.0
+  }
+}
