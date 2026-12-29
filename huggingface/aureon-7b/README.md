@@ -159,3 +159,29 @@ result remains at `runs/eval-sft-label-fix.json` in the run archive.
   imply Qwen-level capability.
 - The metadata overlay alone is not a loadable model; the original bf16 weights
   must be supplied separately.
+
+## Bundled Modular LoRA Knowledge Hats (Pure-PyTorch Multi-Hat QLoRA)
+
+While the canonical base `model.safetensors` (`13,990,806,664` bytes, SHA-256
+`48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb`) remains 100%
+immutable, Aureon-OS ships three pure-PyTorch `aureon-lora-v1` (`r=16, alpha=32`,
+`40,370,176` params, `196` linear modules) **Modular LoRA Knowledge Hats** under
+`adapters/` (and mirrored standalone in
+[`GaryLeckey/aureon-7b-knowledge-hats`](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats))
+that share the same 4-bit NF4 base weights with zero-copy `ContextVar` switching
+(`training/aureon_lora.py`, `training/aureon_chat_server.py --lora-adapter ... --coding-lora ...`):
+
+| Knowledge Hat | Hub Path | Training Corpus & Measured Result |
+| --- | --- | --- |
+| **`conversational_lora`** | `adapters/conversational_lora/` | 608 rows spanning the 83-record HNC Master Compendium (Vol. 1–7), peer-reviewed scientific parallels, tool-grounded assistant turns, and live telemetry (`final_loss=0.0153`; `3/3` prose/HNC non-regression under dual-hat serving). |
+| **`coding_lora`** | `adapters/coding_lora/` | 246 execution-verified Python algorithm, concurrency, data-structure, and bug-repair capsules (`0` held-out leakage across `OTF1–OTF8`, `final_loss=0.0029`). Lifts direct raw 7B execution passes from `0/15 -> 11/15` across Tiers 1–4 (including 16-thread `TokenBucketLimiter` and 2-bug self-repair) while Unified Aureon-OS + On-The-Fly Expander scores `15/15` core (`116/116` assertions) + `8/8` unseen held-out tasks (`35/35` assertions) in `benchmarks/internal_coding_hat_and_otf_benchmark.json`. |
+| **`gpnc_residual_lora`** | `adapters/gpnc_residual_lora/` | Truncated-SVD quantization-residual calibration over 1.750-bit Vogel-Prime GPNC linear layers (`196/196` layers calibrated). |
+
+## Companion Aureon-OS Subsystems & Hugging Face Ecosystem
+
+- **Source Repository**: [`RA-CONSULTING/Aureon-OS`](https://github.com/RA-CONSULTING/Aureon-OS)
+- **Standalone Modular Knowledge Hats**: [`GaryLeckey/aureon-7b-knowledge-hats`](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats)
+- **HNC Harmonic LLM v2 (5-bit Ogham32 + 1.750-bit GPNC + 36-ch OCDM)**: [`GaryLeckey/aureon-hnc-v2-ogham32`](https://huggingface.co/GaryLeckey/aureon-hnc-v2-ogham32) (also mirrored under `hnc_v2_ogham32/`)
+- **Live Public Telemetry Space**: [`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+- **Public MCP Code Mirror**: [`GaryLeckey/aureon-public`](https://huggingface.co/GaryLeckey/aureon-public)
+- **Isambard Datasets & Benchmarks**: [`GaryLeckey/aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data) · [`GaryLeckey/aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs) · [`GaryLeckey/aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive)

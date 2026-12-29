@@ -32,3 +32,13 @@ The existing evaluation measured a parse rate of 46.24% over 1,125 rows, symbol 
 Every regular file is inventoried with relative path, size, SHA-256, destination, and provenance. Batches upload directly from Isambard and are reconciled against exact Hub revisions. Credentials, private keys, session material, sensitive personal data, and unclear third-party material are blocked and explicitly reported rather than omitted from accounting.
 
 Aureon-authored code and documentation retain their upstream terms. This archive does not relicense third-party content, upstream model artifacts, or datasets that may appear in historical runs. `license: other` reflects that mixed provenance. Exact repository revisions and any unresolved blockers will be recorded in the final release manifest.
+
+## December 2026 Consolidated Additions
+
+- **`benchmarks/`**: 10 machine-verifiable local RTX 5060 live benchmark receipts covering:
+  - Dual-Stage Internal `coding_lora` Hat + Held-Out Unseen On-The-Fly Coding Expansion (`internal_coding_hat_and_otf_benchmark.json`: `CONV 3/3`, `Raw7B 0/15 -> 11/15`, `AureonOS 15/15` + `8/8` unseen OTF + `29` Plumber-sealed simplices).
+  - Unified 5-Tier Coding Skills (`unified_coding_skills_benchmark.json`: `15/15`, `116/116` assertions).
+  - 27-Domain / 43-Provider Open-Source Coverage (`full_24_domain_coverage_benchmark.json`: `15/15`) & Universal Ingestion (`universal_open_source_ingestion_benchmark.json`).
+  - Frontier Physics & Reasoning (`frontier_physics_and_reasoning_benchmark.json`: `12/12`), Novel Unseen Metacognitive Concepts (`unified_metacognition_novel_concepts_benchmark.json`: `8/8`), Natural-World Multi-Hop Memory & Decay (`natural_world_and_memory_limits_benchmark.json`: `10/10`), and Live Origami + Russian-Doll Knowledge Streaming (`live_unseen_knowledge_benchmark.json`, `live_origami_russian_doll_receipt.json`).
+  - HNC Research LoRA evaluation (`aureon_7b_hnc_research_lora_benchmark.json`).
+- **`adapters/`**: Full training configuration & provenance manifests (`adapter_config.json`) for `conversational_lora`, `coding_lora`, and `gpnc_residual_lora` (weights hosted in [GaryLeckey/aureon-7b-knowledge-hats](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats) and [GaryLeckey/aureon-7b](https://huggingface.co/GaryLeckey/aureon-7b)).

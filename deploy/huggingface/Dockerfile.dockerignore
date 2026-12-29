@@ -67,9 +67,12 @@ dist
 !organism/**
 !server/**
 !training/aureon_chat_server.py
+!training/aureon_lora.py
 !training/
 !training/scratch/
 !training/scratch/aureon_tokenizer.json
+!data/
+!data/real_data_sources.json
 !wisdom_data/
 !wisdom_data/celtic_wisdom.json
 !hnc_rf_benchmark/**

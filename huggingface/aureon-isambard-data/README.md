@@ -44,3 +44,10 @@ The transfer inventory records relative path, byte size, SHA-256, category, dest
 Credentials, private keys, session material, sensitive personal data, and material without redistribution permission are excluded and reported. A blocked item is not silently dropped from accounting. Final release verification requires all blockers to be resolved; an explicitly acknowledged partial upload is only a migration checkpoint, not the completed release.
 
 Canonical model: [GaryLeckey/aureon-7b](https://huggingface.co/GaryLeckey/aureon-7b). Source: [RA-CONSULTING/Aureon-OS](https://github.com/RA-CONSULTING/Aureon-OS). Public demonstration: [GaryLeckey/aureon-os](https://huggingface.co/spaces/GaryLeckey/aureon-os). Exact revisions will be linked in the final release manifest after validation.
+
+## December 2026 Consolidated Additions
+
+- **`sft/aureon_hnc_full_research_sft.jsonl`**: 608-row in-house supervised corpus covering the 83-record HNC Master Compendium, peer-reviewed scientific parallels, and tool-grounded assistant turns.
+- **`sft/aureon_coding_sft.jsonl`**: 246 execution-verified Python algorithm, concurrency, data-structure, and bug-repair capsules (`0` held-out leakage across `OTF1–OTF8`).
+- **`compendiums/`**: Complete 7-volume HNC Master Compendium (`HNC_Compendium_Vol1` through `HNC_Compendium_Vol7_Peer_Reviewed_Citations_and_Scientific_Parallels.md`).
+- **`tokenizer/aureon_tokenizer.json`**: Canonical 65,536-token byte-level BPE tokenizer paired with [GaryLeckey/aureon-7b](https://huggingface.co/GaryLeckey/aureon-7b) and [GaryLeckey/aureon-7b-knowledge-hats](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats).

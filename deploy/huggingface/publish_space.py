@@ -63,7 +63,9 @@ ALLOWED_ROOTS = (
     "supabase/migrations/",
 )
 ALLOWED_FILES = frozenset({
+    "data/real_data_sources.json",
     "training/aureon_chat_server.py",
+    "training/aureon_lora.py",
     "training/scratch/aureon_tokenizer.json",
     "wisdom_data/celtic_wisdom.json",
 })

@@ -29,3 +29,9 @@ Historical logs, cancelled jobs, partial outputs, alternate experiments, and sou
 The transfer does not silently discard material. Its public inventory records relative path, size, SHA-256, category, destination, and provenance. Blocked items appear in an explicit report with reasons. Credentials, private keys, session material, sensitive personal data, and material without redistribution permission are never approved for public upload.
 
 Aureon-authored material retains its existing license. Third-party snapshots and evidence retain their own terms; `license: other` denotes mixed provenance and grants no additional rights. Exact revisions, transferred totals, verification results, and unresolved blockers belong in the final signed release manifest after the real release paths pass.
+
+## December 2026 Consolidated Additions
+
+- **`compendiums/`**: Complete 7-volume HNC Master Compendium (83 Zenodo records + peer-reviewed scientific parallels in Vol. 7).
+- **`hardware_verification/`**: Verification receipts for SystemVerilog RTL & simulation suites (`edge_gpnc`, `japan_assured_chirp`, `photonic_metasurface`, `qgita_sense`, `quantum_qgita_readout`).
+- **`release_manifest_2026_12_29.json`**: Cross-linked release manifest connecting `RA-CONSULTING/Aureon-OS`, [GaryLeckey/aureon-7b](https://huggingface.co/GaryLeckey/aureon-7b), [GaryLeckey/aureon-7b-knowledge-hats](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats), [GaryLeckey/aureon-hnc-v2-ogham32](https://huggingface.co/GaryLeckey/aureon-hnc-v2-ogham32), [GaryLeckey/aureon-public](https://huggingface.co/GaryLeckey/aureon-public), [spaces/GaryLeckey/aureon-os](https://huggingface.co/spaces/GaryLeckey/aureon-os), and the three Isambard datasets.
