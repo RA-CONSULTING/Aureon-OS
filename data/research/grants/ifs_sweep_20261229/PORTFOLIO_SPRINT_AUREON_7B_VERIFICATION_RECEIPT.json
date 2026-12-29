@@ -1,0 +1,227 @@
+{
+  "sprint": "Complete 4-Grant IFS Portfolio Sprint (2624, 2609, 2586, 2616)",
+  "generated_utc": "2026-12-29T15:07:19.532084+00:00",
+  "anti_slop_audit": {
+    "total_sections": 94,
+    "slop_failures": [],
+    "per_competition": {
+      "2624": {
+        "sections": 25,
+        "passed": 25,
+        "flagged": []
+      },
+      "2609": {
+        "sections": 20,
+        "passed": 20,
+        "flagged": []
+      },
+      "2586": {
+        "sections": 22,
+        "passed": 22,
+        "flagged": []
+      },
+      "2616": {
+        "sections": 27,
+        "passed": 27,
+        "flagged": []
+      }
+    }
+  },
+  "compliance_readiness": {
+    "raw": "ComplianceReport(checks=(ComplianceCheck(name='legal_entity', status='pass', detail='R&A Consulting and Brokerage Services Ltd (corroborated by COMPANY.md)', source='data/research/grants/autopilot_status.json', blocking=True, remedy='record the legal entity in a repository document'), ComplianceCheck(name='company_number', status='pass', detail='NI696693 (corroborated by COMPANY.md)', source='data/research/grants/autopilot_status.json', blocking=True, remedy='record the company number in a repository document'), ComplianceCheck(name='registered_office', status='pass', detail='1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX (corroborated by COMPANY.md)', source='data/research/grants/autopilot_status.json', blocking=True, remedy='record the registered office in a repository document'), ComplianceCheck(name='statutory_filings_current', status='pass', detail='company_compliance_risk_active, company_confirmation_statement_warning_active recorded false', source='pipeline.json', blocking=True, remedy='file the outstanding statutory return with the registrar, or record its resolution'), ComplianceCheck(name='human_approval_rule', status='pass', detail='Final legal external submission buttons require exact action-time confirmation for the specific application.', source='data/research/grants/autopilot_status.json', blocking=True, remedy='record the approval rule in a document the OS can read'), ComplianceCheck(name='prior_grant_status', status='pass', detail='7 of 8 ledger applications carry a recorded submission timestamp; 0 carry an exact AWARDED status \u2014 e.g. APP-AIRR-001, APP-IFS-NEXT-WAVE-10209601, APP-IFS-FLF-R11-2499-20260709, APP-IFS-CLEAN-ENERGY-FLEX-2509-20260709, APP-IFS-CFI-SEN-2511-20260709, APP-AIRR-RAPID-ACCESS-20260709 (+1 more)', source='pipeline.json', blocking=False, remedy='compile the prior-funding declaration from the application ledger'), ComplianceCheck(name='application_evidence_complete', status='pass', detail='all 1 live applications carry at least one document', source='pipeline.json', blocking=True, remedy='attach the evidence pack to every application in a live lifecycle')), generated_at=datetime.datetime(2026, 12, 29, 15, 6, 49, 755274, tzinfo=datetime.timezone.utc), root='C:\\\\Users\\\\Alfie\\\\.gemini\\\\antigravity\\\\scratch\\\\Aureon-OS', ledger_path='C:\\\\Users\\\\Alfie\\\\.gemini\\\\antigravity\\\\scratch\\\\Aureon-OS\\\\data\\\\research\\\\grants\\\\pipeline.json', sources_read=('pipeline.json', 'data/research/grants/autopilot_status.json'), problems=('RECONCILIATION_*.md: none found in C:\\\\Users\\\\Alfie\\\\.gemini\\\\antigravity\\\\scratch\\\\Aureon-OS\\\\data\\\\research\\\\grants',))"
+  },
+  "pipeline_and_dossiers": {
+    "pipeline_updated": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\pipeline.json",
+    "dossiers_written": [
+      "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\dossiers\\APP-IFS-2624-STRAND2-10223185-20261229.md",
+      "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\dossiers\\APP-IFS-2609-UK-NL-QUANTUM-20261229.md",
+      "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\dossiers\\APP-IFS-2586-GLOBALSTARS-JAPAN-20261229.md",
+      "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\dossiers\\APP-IFS-2616-NATIONAL-MATERIALS-20261229.md"
+    ]
+  },
+  "aureon_7b_safe_audit": {
+    "started": true,
+    "model_response": {
+      "id": "chatcmpl-aureon-1798556839522",
+      "object": "chat.completion",
+      "created": 1798556839,
+      "model": "aureon-7b-v65k",
+      "provider_mode": "aureon_own_model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": " Peer-reviewed reference: Auristic Oscillation vs Harmonic Decay (PRL 1980, DOI: 10.1109/TCOMM.2016.2594792). HNC Parallel: Implementation directly in `aureon/core/ETAPdata_dm.py` across N=36 Fresnel channels with prime-slot pilot tones, verified at 1."
+          },
+          "finish_reason": "length"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1175,
+        "completion_tokens": 96,
+        "total_tokens": 1271
+      },
+      "hnc_gears": {
+        "schema": "aureon.hnc-llm-organism.v1",
+        "gears": [
+          {
+            "name": "parse",
+            "turned": true,
+            "engaged": false
+          },
+          {
+            "name": "field",
+            "turned": true,
+            "engaged": true,
+            "available": true,
+            "receipt_id": "hnc:live_field:13dac2151c520b0ae06a779a",
+            "memory_receipt_id": "hnc:lambda_history:9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+            "freshness_status": "fresh",
+            "lambda_t": 467.347851662271,
+            "coherence": 0.7036933316802725,
+            "coherence_gamma": 0.7036933316802725,
+            "coherence_verdict": "ACCEPTED",
+            "symbolic_life_score": 0.6230622322698829,
+            "consciousness_psi": 0.8768717920752711,
+            "step": 7353,
+            "source_timestamp": 1798556744.0
+          },
+          {
+            "name": "auris",
+            "turned": true,
+            "engaged": true,
+            "available": true,
+            "consensus": "NEUTRAL",
+            "confidence": 0.7,
+            "agreeing": 5,
+            "total": 9,
+            "lighthouse_cleared": false,
+            "grounded_inputs": 6,
+            "total_inputs": 7,
+            "evidence_ratio": 0.8571,
+            "ungrounded_nodes": [
+              "Tiger",
+              "Owl",
+              "Panda"
+            ],
+            "blocker": null
+          },
+          {
+            "name": "qgita",
+            "turned": true,
+            "engaged": true,
+            "source": "hnc_lambda_history",
+            "receipt_id": "hnc:lambda_history:9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+            "canonical_hash": "9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+            "field_receipt_id": "hnc:live_field:13dac2151c520b0ae06a779a",
+            "step_count": 7353,
+            "samples": 100,
+            "time_basis": "hnc_step_index",
+            "max_g_eff": 0.0,
+            "current_lighthouse_intensity": 0.03200636842402796,
+            "global_R": 0.9957684320269898,
+            "c_linear": 0.90745434055153,
+            "c_nonlinear": 0.907474634056967,
+            "c_phi": 0.9506767267072096,
+            "q_anomaly": 0.042903217349117014,
+            "ftcp_count": 0,
+            "lhe_count": 0,
+            "structural_event": false
+          }
+        ],
+        "all_turned": true,
+        "all_engaged": true,
+        "parsed": false,
+        "phase": "pre_inference",
+        "authority": "evidence_only",
+        "pre_inference_organism_snapshot": {
+          "schema": "aureon.hnc-llm-organism.v1",
+          "gears": [
+            {
+              "name": "field",
+              "turned": true,
+              "engaged": true,
+              "available": true,
+              "receipt_id": "hnc:live_field:13dac2151c520b0ae06a779a",
+              "memory_receipt_id": "hnc:lambda_history:9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+              "freshness_status": "fresh",
+              "lambda_t": 467.347851662271,
+              "coherence": 0.7036933316802725,
+              "coherence_gamma": 0.7036933316802725,
+              "coherence_verdict": "ACCEPTED",
+              "symbolic_life_score": 0.6230622322698829,
+              "consciousness_psi": 0.8768717920752711,
+              "step": 7353,
+              "source_timestamp": 1798556744.0
+            },
+            {
+              "name": "auris",
+              "turned": true,
+              "engaged": true,
+              "available": true,
+              "consensus": "NEUTRAL",
+              "confidence": 0.7,
+              "agreeing": 5,
+              "total": 9,
+              "lighthouse_cleared": false,
+              "grounded_inputs": 6,
+              "total_inputs": 7,
+              "evidence_ratio": 0.8571,
+              "ungrounded_nodes": [
+                "Tiger",
+                "Owl",
+                "Panda"
+              ],
+              "blocker": null
+            },
+            {
+              "name": "qgita",
+              "turned": true,
+              "engaged": true,
+              "source": "hnc_lambda_history",
+              "receipt_id": "hnc:lambda_history:9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+              "canonical_hash": "9671b739fc55202c0ea2a2a269d9342983cbe115b166872c9b657437658f1713",
+              "field_receipt_id": "hnc:live_field:13dac2151c520b0ae06a779a",
+              "step_count": 7353,
+              "samples": 100,
+              "time_basis": "hnc_step_index",
+              "max_g_eff": 0.0,
+              "current_lighthouse_intensity": 0.03200636842402796,
+              "global_R": 0.9957684320269898,
+              "c_linear": 0.90745434055153,
+              "c_nonlinear": 0.907474634056967,
+              "c_phi": 0.9506767267072096,
+              "q_anomaly": 0.042903217349117014,
+              "ftcp_count": 0,
+              "lhe_count": 0,
+              "structural_event": false
+            }
+          ],
+          "all_turned": true,
+          "all_engaged": true,
+          "phase": "pre_inference",
+          "authority": "evidence_only"
+        }
+      },
+      "hnc_v2": {
+        "schema": "aureon.hnc_v2_ogham_ocdm.v1",
+        "ogham32_roundtrip_verified": true,
+        "utf8_bytes": 252,
+        "ogham32_bits_per_byte": 6.3571,
+        "ogham32_compression_vs_utf8": 1.2584,
+        "neural_tokens": 261,
+        "wavepacket_patches": 52,
+        "kv9_vocalic_tokens": 57,
+        "kv3_escape_tokens": 78,
+        "godel_simplex_uint64": 246238,
+        "physarum_conductance": 0.890372,
+        "ocdm_36ch_noiseless_err": 3.510833468576701e-16,
+        "chirp_swar_emitted": false,
+        "chirp_swar_words": 6
+      }
+    },
+    "error": null
+  },
+  "receipt_sha256": "435a6dae49c08cede59a2e0c212d0922d359f2165b74018403f293fcb51a5c9c"
+}

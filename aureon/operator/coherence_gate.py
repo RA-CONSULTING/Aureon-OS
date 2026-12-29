@@ -273,6 +273,42 @@ def compute_evolution_flow(
     }
 
 
+def apply_temporal_balance_tightening(
+    aperture_result: Dict[str, Any],
+    compliance_result: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Tighten-only bridge: SLB Balance or Temporal Law violations may narrow reach, never widen it."""
+    if not isinstance(aperture_result, dict):
+        raise ValueError("aperture_result must be a dict")
+    current = str(aperture_result.get("aperture") or "refuse")
+    if current not in APERTURES:
+        current = "refuse"
+    if not isinstance(compliance_result, dict) or compliance_result.get("ok") is True:
+        return dict(aperture_result)
+
+    violations = list(compliance_result.get("violations") or [])
+    cur_idx = APERTURES.index(current)
+    severe_codes = (
+        "Phi-1:",
+        "Phi-3:",
+        "Phi-4:",
+        "Phi-6:",
+        "Phi-9:",
+        "Phi-10:",
+    )
+    target = "refuse" if any(v.startswith(severe_codes) for v in violations) else "local_only"
+    target_idx = APERTURES.index(target)
+    tightened = APERTURES[max(cur_idx, target_idx)]
+    reasons = list(aperture_result.get("reasons") or [])
+    reasons.append(f"temporal_balance_tighten({tightened}): {', '.join(violations)}")
+    return {
+        **aperture_result,
+        "aperture": tightened,
+        "reasons": reasons,
+        "temporal_law_violations": violations,
+    }
+
+
 def reach_for(aperture: str, all_tools: Set[str]) -> Set[str] | None:
     """The tool names the aperture admits — ``None`` means unrestricted."""
     if aperture == "full":

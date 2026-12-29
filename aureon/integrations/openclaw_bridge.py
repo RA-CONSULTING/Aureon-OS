@@ -213,6 +213,17 @@ def build_compact_messages_for_7b(
             {"role": "system", "content": compact_system_instruction("", last_user_text=latest_user)}
         )
 
+    # Automatically ground HNC / Zenodo / Substack research queries in exact local 6-volume corpus facts
+    if normalized and normalized[-1]["role"] == "user" and "[TOOL_EVIDENCE]" not in normalized[-1]["content"]:
+        try:
+            from aureon.intelligence.hnc_research_retriever import get_hnc_research_retriever
+
+            ev_block = get_hnc_research_retriever().format_tool_evidence(latest_user, top_k=2)
+            if ev_block:
+                normalized[-1]["content"] = f"{normalized[-1]['content']}\n\n{ev_block}"
+        except Exception:
+            pass
+
     if len(normalized) > 8:
         normalized = normalized[-8:]
     final_messages.extend(normalized)

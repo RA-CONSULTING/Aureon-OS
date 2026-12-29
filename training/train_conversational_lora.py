@@ -35,10 +35,13 @@ from aureon_chat_server import (
 from aureon_lora import (
     ASSISTANT_SYSTEM,
     CODE_ASSISTANT_SYSTEM,
+    initialize_gpnc_residual_lora,
     inject_lora,
+    load_lora_adapter,
     lora_parameters,
     save_lora_adapter,
 )
+from streaming_corpus_loader import iter_jsonl_stream, iter_tar_shard_stream
 
 
 def lr_schedule(step: int, total: int, peak_lr: float, warmup: int) -> float:
@@ -54,13 +57,16 @@ def load_tokenized_rows(
     tok: Any,
     eos_id: int,
     seq_len: int,
+    *,
+    stream_tar: str = "",
 ) -> tuple[list[dict[str, list[int]]], int]:
     rows: list[dict[str, list[int]]] = []
     dropped = 0
-    for line in data_path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        rec = json.loads(line)
+    if stream_tar:
+        source_iter = iter_tar_shard_stream(stream_tar, dedup=True, anti_slop=False)
+    else:
+        source_iter = iter_jsonl_stream(data_path, dedup=False, anti_slop=False)
+    for rec in source_iter:
         messages = rec.get("messages") or []
         response = str(rec.get("response") or "").strip()
         if not messages or not response:
@@ -164,7 +170,47 @@ def run_sanity_prompts(model: Any, tok: Any, eos_id: int, device: str) -> list[d
                 {"role": "system", "content": ASSISTANT_SYSTEM},
                 {"role": "user", "content": "who are you?"},
             ],
-            80,
+            96,
+        ),
+        (
+            "hnc_llm_v2_1_ogham_gpnc",
+            [
+                {"role": "system", "content": ASSISTANT_SYSTEM},
+                {"role": "user", "content": "Explain The HNC Harmonic LLM v2.1, Ogham32 wavepackets, and 1.75-bit GPNC compression results on Aureon 7B."},
+            ],
+            360,
+        ),
+        (
+            "hnc_master_formula",
+            [
+                {"role": "system", "content": ASSISTANT_SYSTEM},
+                {"role": "user", "content": "What is the canonical HNC master equation and what do its terms represent?"},
+            ],
+            360,
+        ),
+        (
+            "pefcphis_and_lssp",
+            [
+                {"role": "system", "content": ASSISTANT_SYSTEM},
+                {"role": "user", "content": "What are PEFCphiS and the Leckey Substrate Scaling Protocol (LSSP) in computational neuroscience?"},
+            ],
+            360,
+        ),
+        (
+            "epas_and_luminacell",
+            [
+                {"role": "system", "content": ASSISTANT_SYSTEM},
+                {"role": "user", "content": "Summarize EPAS Unified Architecture v2 and LuminaCell / Diffractive Wave Computing."},
+            ],
+            360,
+        ),
+        (
+            "compute_awards_and_corpus",
+            [
+                {"role": "system", "content": ASSISTANT_SYSTEM},
+                {"role": "user", "content": "What national supercomputing compute awards and Zenodo corpus back Gary Leckey's Aureon research?"},
+            ],
+            360,
         ),
     ]
 
@@ -183,8 +229,6 @@ def run_sanity_prompts(model: Any, tok: Any, eos_id: int, device: str) -> list[d
                 attention_mask=attn,
                 max_new_tokens=max_new,
                 do_sample=False,
-                repetition_penalty=1.12,
-                no_repeat_ngram_size=4,
                 pad_token_id=eos_id,
                 eos_token_id=eos_id,
             )
@@ -211,6 +255,37 @@ def main() -> int:
     ap.add_argument("--model", default=str(REPO_ROOT / "runs" / "aureon-7b-v65k" / "hf"))
     ap.add_argument("--data", default=str(TRAINING_DIR / "sft" / "aureon_assistant_sft.jsonl"))
     ap.add_argument("--out", default=str(REPO_ROOT / "runs" / "aureon-7b-v65k" / "conversational_lora"))
+    ap.add_argument(
+        "--resume-lora",
+        default="",
+        help="Optional existing LoRA adapter directory to warm-start continual fine-tuning from.",
+    )
+    ap.add_argument(
+        "--mirror-sharded-out",
+        default="",
+        help="Optional secondary directory (e.g. models/aureon-7b-v65k/conversational_lora) to save <45 MiB Git-safe shards.",
+    )
+    ap.add_argument(
+        "--quantize",
+        choices=("4bit", "gpnc"),
+        default="4bit",
+        help="Base weight runtime: 4bit NF4 (default) or 1.750-bit Vogel-Prime GPNC.",
+    )
+    ap.add_argument(
+        "--gpnc-residual-init",
+        action="store_true",
+        help="SVD-initialize LoRA A/B on exact quantization residual W_target - W_gpnc.",
+    )
+    ap.add_argument(
+        "--prior-lora",
+        default="",
+        help="Optional prior LoRA adapter directory to fold into W_target during GPNC residual calibration.",
+    )
+    ap.add_argument(
+        "--stream-tar",
+        default="",
+        help="Optional WebDataset-style POSIX .tar/.tar.gz shard streamed zero-copy instead of JSONL.",
+    )
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--batch-size", type=int, default=2)
     ap.add_argument("--grad-accum", type=int, default=4)
@@ -240,35 +315,72 @@ def main() -> int:
     if eos_id != 1:
         raise SystemExit(f"Expected canonical Aureon <eos>=1, got {eos_id}")
 
-    rows, dropped = load_tokenized_rows(Path(args.data), tok, eos_id, args.seq_len)
+    rows, dropped = load_tokenized_rows(Path(args.data), tok, eos_id, args.seq_len, stream_tar=args.stream_tar)
     if not rows:
         raise SystemExit("No training rows loaded")
     print(json.dumps({"rows_loaded": len(rows), "dropped": dropped}, sort_keys=True), flush=True)
 
-    bnb_cfg = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.bfloat16,
-        bnb_4bit_use_double_quant=True,
-    )
-    model = AutoModelForCausalLM.from_pretrained(
-        args.model,
-        quantization_config=bnb_cfg,
-        device_map={"": 0},
-        attn_implementation="sdpa",
-        local_files_only=True,
-    )
+    gpnc_meta = None
+    if args.quantize == "gpnc":
+        from aureon.core.gpnc_prime_compression import load_hf_causal_lm_gpnc
+
+        model, gpnc_meta = load_hf_causal_lm_gpnc(
+            args.model,
+            device="cuda",
+            dtype=torch.bfloat16,
+        )
+        print(json.dumps({"loaded_gpnc_base": gpnc_meta}, sort_keys=True), flush=True)
+    else:
+        bnb_cfg = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=True,
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            quantization_config=bnb_cfg,
+            device_map={"": 0},
+            attn_implementation="sdpa",
+            local_files_only=True,
+        )
     model.config.use_cache = False
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.enable_input_require_grads()
 
-    replaced = inject_lora(model, r=args.r, alpha=args.alpha, dropout=args.dropout, dtype=torch.bfloat16)
+    resume_meta = None
+    residual_meta = None
+    if args.quantize == "gpnc" and args.gpnc_residual_init:
+        residual_meta = initialize_gpnc_residual_lora(
+            model,
+            args.model,
+            r=args.r,
+            alpha=args.alpha,
+            dropout=args.dropout,
+            prior_lora_dir=args.prior_lora or None,
+            compute_device="cuda",
+            dtype=torch.bfloat16,
+        )
+        replaced_count = int(residual_meta["lora_modules_total"])
+        print(json.dumps({"gpnc_residual_lora_initialized": residual_meta}, sort_keys=True), flush=True)
+    elif args.resume_lora and Path(args.resume_lora).is_dir():
+        resume_meta = load_lora_adapter(
+            model,
+            args.resume_lora,
+            trainable=True,
+            dropout=args.dropout,
+        )
+        replaced_count = int(resume_meta.get("loaded_modules") or 0)
+        print(json.dumps({"warm_started_from_lora": resume_meta}, sort_keys=True), flush=True)
+    else:
+        replaced = inject_lora(model, r=args.r, alpha=args.alpha, dropout=args.dropout, dtype=torch.bfloat16)
+        replaced_count = len(replaced)
     params = lora_parameters(model)
     n_trainable = sum(p.numel() for p in params)
     print(
         json.dumps(
             {
-                "lora_modules": len(replaced),
+                "lora_modules": replaced_count,
                 "trainable_params": n_trainable,
                 "vram_allocated_mb": round(torch.cuda.memory_allocated() / 1e6, 1),
             },
@@ -348,9 +460,28 @@ def main() -> int:
         "optimizer_steps": opt_step,
         "final_loss": final_loss,
         "train_seconds": round(time.perf_counter() - started, 1),
+        "warm_started": bool(resume_meta is not None),
+        "quantize": args.quantize,
+        "corpus": Path(args.stream_tar or args.data).name,
     }
+    if gpnc_meta is not None:
+        meta["gpnc_base_stats"] = gpnc_meta
+    if residual_meta is not None:
+        meta["gpnc_residual_init"] = residual_meta
     saved_cfg = save_lora_adapter(model, args.out, config_meta=meta)
     print(json.dumps({"saved_adapter": saved_cfg}, sort_keys=True), flush=True)
+    if args.mirror_sharded_out:
+        mirror_dir = Path(args.mirror_sharded_out)
+        if mirror_dir.is_dir():
+            for old_f in mirror_dir.glob("*.safetensors"):
+                old_f.unlink()
+        sharded_cfg = save_lora_adapter(
+            model,
+            mirror_dir,
+            config_meta=meta,
+            max_shard_bytes=45 * 1024 * 1024,
+        )
+        print(json.dumps({"mirrored_sharded_adapter": sharded_cfg}, sort_keys=True), flush=True)
 
     sanity = run_sanity_prompts(model, tok, eos_id, "cuda")
     print("=== SANITY_PROMPTS ===", flush=True)

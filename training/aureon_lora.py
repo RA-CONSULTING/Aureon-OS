@@ -7,15 +7,36 @@ Zero external PEFT downloads: works directly on `nn.Linear` and `bitsandbytes`
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import math
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 import torch
 import torch.nn as nn
 from safetensors.torch import load_file as safetensors_load_file
 from safetensors.torch import save_file as safetensors_save_file
+
+_ACTIVE_LORA_HAT: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "aureon_active_lora_hat", default="default"
+)
+
+
+def get_active_lora_hat() -> str:
+    """Return the active Modular LoRA Knowledge Hat name for the current execution context."""
+    return _ACTIVE_LORA_HAT.get()
+
+
+@contextlib.contextmanager
+def use_lora_hat(hat_name: str) -> Iterator[str]:
+    """Temporarily switch active Modular LoRA Knowledge Hat (`default`, `coding`, `base_only`, etc.)."""
+    token = _ACTIVE_LORA_HAT.set(str(hat_name or "default").strip().lower())
+    try:
+        yield _ACTIVE_LORA_HAT.get()
+    finally:
+        _ACTIVE_LORA_HAT.reset(token)
 
 DEFAULT_TARGET_MODULES: tuple[str, ...] = (
     "q_proj",
@@ -99,15 +120,49 @@ class LoRALinear(nn.Module):
             torch.zeros((self.out_features, self.r), dtype=dtype, device=device)
         )
         nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
+        self.extra_hats_A = nn.ParameterDict()
+        self.extra_hats_B = nn.ParameterDict()
+        self.extra_hat_scalings: dict[str, float] = {}
+
+    def register_hat(
+        self,
+        hat_name: str,
+        weight_a: torch.Tensor,
+        weight_b: torch.Tensor,
+        *,
+        r: int,
+        alpha: float,
+    ) -> None:
+        key = str(hat_name).strip().lower()
+        dev = self.lora_A.device
+        dt = self.lora_A.dtype
+        self.extra_hats_A[key] = nn.Parameter(
+            weight_a.detach().to(device=dev, dtype=dt).contiguous(), requires_grad=False
+        )
+        self.extra_hats_B[key] = nn.Parameter(
+            weight_b.detach().to(device=dev, dtype=dt).contiguous(), requires_grad=False
+        )
+        self.extra_hat_scalings[key] = float(alpha) / float(max(int(r), 1))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         base_out = self.base_layer(x)
-        x_cast = x if x.dtype == self.lora_A.dtype else x.to(self.lora_A.dtype)
+        hat = get_active_lora_hat()
+        if hat in ("none", "base_only"):
+            return base_out
+        if hat in self.extra_hats_A and hat in self.extra_hats_B:
+            mat_a = self.extra_hats_A[hat]
+            mat_b = self.extra_hats_B[hat]
+            scale = self.extra_hat_scalings.get(hat, 1.0)
+        else:
+            mat_a = self.lora_A
+            mat_b = self.lora_B
+            scale = self.scaling
+        x_cast = x if x.dtype == mat_a.dtype else x.to(mat_a.dtype)
         if self.training:
             x_cast = self.dropout(x_cast)
-        delta = nn.functional.linear(nn.functional.linear(x_cast, self.lora_A), self.lora_B)
-        if self.scaling != 1.0:
-            delta = delta * self.scaling
+        delta = nn.functional.linear(nn.functional.linear(x_cast, mat_a), mat_b)
+        if scale != 1.0:
+            delta = delta * scale
         return base_out + (delta if delta.dtype == base_out.dtype else delta.to(base_out.dtype))
 
 
@@ -256,7 +311,13 @@ def _load_adapter_safetensors(src_dir: Path, cfg: dict[str, Any]) -> tuple[dict[
     return merged, f"{src_dir} ({len(shard_paths)} shards)"
 
 
-def load_lora_adapter(model: nn.Module, adapter_dir: str | Path) -> dict[str, Any]:
+def load_lora_adapter(
+    model: nn.Module,
+    adapter_dir: str | Path,
+    *,
+    trainable: bool = False,
+    dropout: float = 0.0,
+) -> dict[str, Any]:
     """Inject LoRA structure from adapter_config.json and load single or sharded safetensors."""
     src_dir = Path(adapter_dir).resolve()
     cfg_path = src_dir / "adapter_config.json"
@@ -269,7 +330,14 @@ def load_lora_adapter(model: nn.Module, adapter_dir: str | Path) -> dict[str, An
     alpha = float(cfg.get("alpha", 32.0))
     targets = tuple(cfg.get("target_modules") or DEFAULT_TARGET_MODULES)
 
-    inject_lora(model, r=r, alpha=alpha, dropout=0.0, target_modules=targets, dtype=torch.bfloat16)
+    inject_lora(
+        model,
+        r=r,
+        alpha=alpha,
+        dropout=dropout if trainable else 0.0,
+        target_modules=targets,
+        dtype=torch.bfloat16,
+    )
 
     loaded = 0
     with torch.no_grad():
@@ -283,14 +351,17 @@ def load_lora_adapter(model: nn.Module, adapter_dir: str | Path) -> dict[str, An
             dev = module.lora_A.device
             module.lora_A.copy_(state[key_a].to(device=dev, dtype=module.lora_A.dtype))
             module.lora_B.copy_(state[key_b].to(device=dev, dtype=module.lora_B.dtype))
-            module.lora_A.requires_grad = False
-            module.lora_B.requires_grad = False
+            module.lora_A.requires_grad = bool(trainable)
+            module.lora_B.requires_grad = bool(trainable)
             loaded += 1
 
     if loaded == 0:
         raise RuntimeError(f"Adapter {src_dir} matched 0 LoRA modules on model")
 
-    model.eval()
+    if trainable:
+        model.train()
+    else:
+        model.eval()
     return {
         "adapter_dir": str(src_dir),
         "format": cfg.get("format", "aureon-lora-v1"),
@@ -305,14 +376,221 @@ def load_lora_adapter(model: nn.Module, adapter_dir: str | Path) -> dict[str, An
     }
 
 
+def register_named_lora_hat(
+    model: nn.Module,
+    hat_name: str,
+    adapter_dir: str | Path,
+) -> dict[str, Any]:
+    """Attach an additional read-only Modular LoRA Knowledge Hat onto an existing LoRA-wrapped model."""
+    key = str(hat_name or "").strip().lower()
+    if not key or key in ("default", "none", "base_only"):
+        raise ValueError(f"Invalid named LoRA hat: {hat_name!r}")
+
+    has_lora = any(isinstance(m, LoRALinear) for m in model.modules())
+    if not has_lora:
+        meta = load_lora_adapter(model, adapter_dir, trainable=False, dropout=0.0)
+        return {"hat_name": key, "registered_as_default": True, **meta}
+
+    src_dir = Path(adapter_dir).resolve()
+    cfg_path = src_dir / "adapter_config.json"
+    if not cfg_path.is_file():
+        raise FileNotFoundError(f"Missing Aureon LoRA adapter_config.json in {src_dir}")
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    state, weights_label = _load_adapter_safetensors(src_dir, cfg)
+    r = int(cfg.get("r", 16))
+    alpha = float(cfg.get("alpha", 32.0))
+
+    loaded = 0
+    with torch.no_grad():
+        for name, module in model.named_modules():
+            if not isinstance(module, LoRALinear):
+                continue
+            key_a = f"{name}.lora_A"
+            key_b = f"{name}.lora_B"
+            if key_a not in state or key_b not in state:
+                raise KeyError(f"Missing LoRA tensors for module {name} in {weights_label}")
+            module.register_hat(key, state[key_a], state[key_b], r=r, alpha=alpha)
+            loaded += 1
+
+    if loaded == 0:
+        raise RuntimeError(f"Named hat {key!r} from {src_dir} matched 0 LoRALinear modules")
+
+    model.eval()
+    return {
+        "hat_name": key,
+        "adapter_dir": str(src_dir),
+        "format": cfg.get("format", "aureon-lora-v1"),
+        "r": r,
+        "alpha": alpha,
+        "loaded_modules": loaded,
+        "trainable_params": int(cfg.get("trainable_params") or 0),
+        "base_weight_sha256": cfg.get("base_weight_sha256"),
+        "trained_rows": cfg.get("trained_rows"),
+        "final_loss": cfg.get("final_loss"),
+    }
+
+
+def initialize_gpnc_residual_lora(
+    model: nn.Module,
+    base_model_dir: str | Path,
+    *,
+    r: int = 16,
+    alpha: float = 32.0,
+    dropout: float = 0.0,
+    target_modules: Iterable[str] = DEFAULT_TARGET_MODULES,
+    prior_lora_dir: str | Path | None = None,
+    svd_oversample: int = 8,
+    svd_niter: int = 2,
+    compute_device: str | torch.device = "cuda",
+    dtype: torch.dtype = torch.bfloat16,
+) -> dict[str, Any]:
+    """Wrap GPNCPrimeSpiralLinear layers in LoRALinear and SVD-initialize on the exact quantization residual.
+
+    For each targeted linear layer where ``W_gpnc`` is the 1.750-bit Vogel-Prime spiral base weight,
+    computes ``R = W_target - W_gpnc`` (optionally folding a prior BF16/4-bit LoRA adapter's delta
+    into ``W_target = W_bf16 + (B_prior @ A_prior) * scale_prior``), then assigns the top-r truncated
+    randomized SVD of ``R`` directly into ``(lora_A, lora_B)``.
+
+    Streams tensors one-by-one from ``base_model_dir/model.safetensors`` (read-only) so host RAM and
+    RTX 5060 VRAM stay bounded well under 8 GiB.
+    """
+    from safetensors import safe_open
+
+    base_dir = Path(base_model_dir).resolve()
+    st_path = base_dir / "model.safetensors"
+    if not st_path.is_file():
+        raise FileNotFoundError(f"Missing canonical model.safetensors in {base_dir}")
+
+    comp_dev = torch.device(compute_device)
+    replaced = inject_lora(
+        model,
+        r=r,
+        alpha=alpha,
+        dropout=dropout,
+        target_modules=target_modules,
+        dtype=dtype,
+    )
+    if not replaced:
+        raise RuntimeError("No target linear layers matched for GPNC-Residual LoRA injection")
+
+    prior_state: dict[str, torch.Tensor] | None = None
+    prior_scale = 1.0
+    prior_folded = False
+    if prior_lora_dir is not None and str(prior_lora_dir).strip():
+        p_dir = Path(prior_lora_dir).resolve()
+        p_cfg_path = p_dir / "adapter_config.json"
+        if p_cfg_path.is_file():
+            p_cfg = json.loads(p_cfg_path.read_text(encoding="utf-8"))
+            prior_state, _ = _load_adapter_safetensors(p_dir, p_cfg)
+            p_r = int(p_cfg.get("r", 16))
+            p_alpha = float(p_cfg.get("alpha", 32.0))
+            prior_scale = p_alpha / float(max(p_r, 1))
+            prior_folded = True
+
+    cos_before_vals: list[float] = []
+    cos_after_vals: list[float] = []
+    err_before_vals: list[float] = []
+    err_after_vals: list[float] = []
+    calibrated = 0
+
+    with safe_open(str(st_path), framework="pt", device="cpu") as fh:
+        key_set = set(fh.keys())
+        for name, module in model.named_modules():
+            if not isinstance(module, LoRALinear):
+                continue
+            w_key = f"{name}.weight"
+            if w_key not in key_set:
+                continue
+            if not hasattr(module.base_layer, "dequantize_weight"):
+                continue
+
+            with torch.no_grad():
+                w_target = fh.get_tensor(w_key).to(device=comp_dev, dtype=torch.float32)
+                if prior_state is not None:
+                    ka = f"{name}.lora_A"
+                    kb = f"{name}.lora_B"
+                    if ka in prior_state and kb in prior_state:
+                        pa = prior_state[ka].to(device=comp_dev, dtype=torch.float32)
+                        pb = prior_state[kb].to(device=comp_dev, dtype=torch.float32)
+                        w_target = w_target + (pb @ pa) * prior_scale
+                        del pa, pb
+
+                w_gpnc = module.base_layer.dequantize_weight(dtype=torch.float32).to(comp_dev)
+                residual = w_target - w_gpnc
+
+                norm_t = float(torch.linalg.norm(w_target).item())
+                norm_r0 = float(torch.linalg.norm(residual).item())
+                err_before_vals.append(norm_r0 / max(norm_t, 1e-12))
+
+                flat_t = w_target.reshape(-1)
+                flat_g = w_gpnc.reshape(-1)
+                cos0 = float(
+                    torch.nn.functional.cosine_similarity(flat_t.unsqueeze(0), flat_g.unsqueeze(0)).item()
+                )
+                cos_before_vals.append(cos0)
+
+                q_rank = min(module.r + int(svd_oversample), min(int(residual.shape[0]), int(residual.shape[1])))
+                u_mat, s_vec, v_mat = torch.svd_lowrank(residual, q=q_rank, niter=int(svd_niter))
+                u_r = u_mat[:, : module.r]
+                s_r = torch.clamp(s_vec[: module.r], min=0.0)
+                v_r = v_mat[:, : module.r]
+                sqrt_s = torch.sqrt(s_r)
+                inv_sqrt_scale = 1.0 / math.sqrt(max(module.scaling, 1e-12))
+
+                lora_b_f32 = (u_r * sqrt_s.unsqueeze(0)) * inv_sqrt_scale
+                lora_a_f32 = (sqrt_s.unsqueeze(1) * v_r.T) * inv_sqrt_scale
+
+                dev = module.lora_A.device
+                module.lora_B.copy_(lora_b_f32.to(device=dev, dtype=module.lora_B.dtype))
+                module.lora_A.copy_(lora_a_f32.to(device=dev, dtype=module.lora_A.dtype))
+
+                # Measure post-calibration reconstruction fidelity in exact BF16-stored adapter dtype
+                delta = (module.lora_B.float().to(comp_dev) @ module.lora_A.float().to(comp_dev)) * module.scaling
+                w_rec = w_gpnc + delta
+                norm_r1 = float(torch.linalg.norm(w_target - w_rec).item())
+                err_after_vals.append(norm_r1 / max(norm_t, 1e-12))
+                cos1 = float(
+                    torch.nn.functional.cosine_similarity(
+                        flat_t.unsqueeze(0), w_rec.reshape(-1).unsqueeze(0)
+                    ).item()
+                )
+                cos_after_vals.append(cos1)
+
+                del w_target, w_gpnc, residual, u_mat, s_vec, v_mat, u_r, s_r, v_r, lora_b_f32, lora_a_f32, delta, w_rec
+                calibrated += 1
+                if comp_dev.type == "cuda" and calibrated % 14 == 0:
+                    torch.cuda.empty_cache()
+
+    if comp_dev.type == "cuda":
+        torch.cuda.empty_cache()
+
+    mean = lambda vals: round(sum(vals) / len(vals), 6) if vals else 0.0
+    return {
+        "layers_calibrated": calibrated,
+        "lora_modules_total": len(replaced),
+        "r": int(r),
+        "alpha": float(alpha),
+        "prior_lora_folded": prior_folded,
+        "prior_lora_dir": str(prior_lora_dir) if prior_folded else None,
+        "mean_cosine_before": mean(cos_before_vals),
+        "mean_cosine_after": mean(cos_after_vals),
+        "mean_rel_error_before": mean(err_before_vals),
+        "mean_rel_error_after": mean(err_after_vals),
+    }
+
+
 __all__ = [
     "ASSISTANT_SYSTEM",
     "CODE_ASSISTANT_SYSTEM",
     "DEFAULT_TARGET_MODULES",
     "LoRALinear",
     "VOICE_SYSTEM_PREFIX",
+    "get_active_lora_hat",
+    "initialize_gpnc_residual_lora",
     "inject_lora",
     "load_lora_adapter",
     "lora_parameters",
+    "register_named_lora_hat",
     "save_lora_adapter",
+    "use_lora_hat",
 ]

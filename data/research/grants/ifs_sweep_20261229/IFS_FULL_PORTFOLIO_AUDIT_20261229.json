@@ -1,0 +1,176 @@
+{
+  "audited_utc": "2026-12-29T14:40:43.136353+00:00",
+  "total_open": 16,
+  "competitions": [
+    {
+      "id": 2624,
+      "tier": "TIER_1_SOLO_ELIGIBLE_HIGH_MATCH_GATE",
+      "title": "Increasing Energy Efficiency of AI Systems Strand 2",
+      "url": "https://apply-for-innovation-funding.service.gov.uk/competition/2624/overview/0d597772-a841-4b82-ab80-51c09cda2206",
+      "closes": "2027-01-20T11:00:00Z",
+      "grant_range_gbp": [
+        1000000,
+        3000000
+      ],
+      "sme_rate_pct": 70,
+      "solo_eligible": true,
+      "interview": "In-person London (16-24 Mar 2027)",
+      "recommended_bundle": "DISTINCT non-overlapping Theme 3 (Sensing: Aureon QGITA-Sense Deterministic Edge AI Sensor & Autonomous Module) or Theme 2 (Photonic Interconnects) \u2014 strictly zero overlap with submitted Strand 1 #10223183 (Theme 1 Compute GPNC).",
+      "key_gate": "\u00a31M minimum grant at 70% requires >=\u00a3428,572 SME match funding (or UK partner share) + London in-person interview + higher TRL direct prototype.",
+      "scope_text": "Direct prototype development AI hardware compute photonic interconnects data movement sensing edge AI sensors autonomous systems power energy systems semiconductor enabling technologies Scaling Inference Lab benchmarking energy efficiency route to market 2030.",
+      "aureon_scout_fit_score": 0.0247,
+      "aureon_scout_matched_terms": [
+        "aureon",
+        "autonomous"
+      ]
+    },
+    {
+      "id": 2609,
+      "tier": "TIER_2_PARTNER_REQUIRED_BEST_TIMELINE",
+      "title": "UK-Netherlands Co-Innovation for Quantum Technology 2026",
+      "url": "https://apply-for-innovation-funding.service.gov.uk/competition/2609/overview/abb7b168-af66-4a29-956b-41b058d01a9b",
+      "closes": "2027-02-09T11:00:00Z",
+      "grant_range_gbp": [
+        250000,
+        400000
+      ],
+      "sme_rate_pct": 70,
+      "solo_eligible": false,
+      "interview": "None (33% historical success rate)",
+      "recommended_bundle": "Hybrid Quantum-Classical Control & QGITA Noise-Robust Metrology/Readout System paired with an independent Netherlands quantum business (Delft/QuTech/Eindhoven, applying in parallel to RVO).",
+      "key_gate": "Must secure >=1 independent Netherlands for-profit business partner (RVO parallel application) by 9 Feb 2027; second-generation quantum tech only.",
+      "scope_text": "Second-generation quantum technologies entanglement quantum networking quantum computing algorithms software hybrid workflows quantum sensing imaging quantum hardware manufacturing control electronics detectors lasers optics cryogenics.",
+      "aureon_scout_fit_score": 0.0494,
+      "aureon_scout_matched_terms": [
+        "business",
+        "control",
+        "system",
+        "workflows"
+      ]
+    },
+    {
+      "id": 2586,
+      "tier": "TIER_2_PARTNER_REQUIRED_HIGH_FIT",
+      "title": "Eureka collaborative R&D: Globalstars Japan 2027",
+      "url": "https://apply-for-innovation-funding.service.gov.uk/competition/2586/overview/d9e61ae4-6e56-4f38-9206-5d91ef98c916",
+      "closes": "2027-01-20T11:00:00Z",
+      "grant_range_gbp": [
+        0,
+        600000
+      ],
+      "sme_rate_pct": 70,
+      "solo_eligible": false,
+      "interview": "None",
+      "recommended_bundle": "UK-Japan Assured Edge AI / Semiconductors / Cyber / Advanced Connectivity / Space Hardware Co-Development (Fresnel OCDM + deterministic fail-closed telemetry for Japanese robotics or space SME).",
+      "key_gate": "Must secure >=1 independent Japanese SME partner applying to NEDO + Eureka PDF upload by 19 Jan 2027 11pm GMT (20% UK subcontracting cap).",
+      "scope_text": "Semiconductors quantum artificial intelligence cyber security advanced connectivity technologies biotechnology engineering biology space industrial research innovative products route to market 2-3 years.",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "research"
+      ]
+    },
+    {
+      "id": 2616,
+      "tier": "TIER_2_INVESTOR_PARTNER_REQUIRED",
+      "title": "Investor Partnerships - National Materials Innovation Programme 1",
+      "url": "https://apply-for-innovation-funding.service.gov.uk/competition/2616/overview/d8e92206-e9dc-43d5-8d52-4fbfbd78339c",
+      "closes": "2027-01-19T11:00:00Z",
+      "grant_range_gbp": [
+        35000,
+        1400000
+      ],
+      "sme_rate_pct": 70,
+      "solo_eligible": true,
+      "interview": "None",
+      "recommended_bundle": "Theme 5 (Next-Gen Electronics/Telecoms/Sensors) or Theme 7 (Photonic/RF Metamaterials & Metasurfaces \u2014 Illumination Chip / Diffractive Photonic Hardware Substrate, primary physical materials R&D).",
+      "key_gate": "Requires approved Innovate UK Investor Partner invitation + EOI submitted by 12 Jan 2027 with >=1x aligned equity investment; digital/AI software-primary bids excluded.",
+      "scope_text": "Advanced materials material systems next generation electronics telecoms sensors wide bandgap quantum materials metamaterials metasurfaces RF THz photonic convergent electronic photonic hardware.",
+      "aureon_scout_fit_score": 0.0,
+      "aureon_scout_matched_terms": []
+    },
+    {
+      "id": 2623,
+      "tier": "ALREADY_SUBMITTED",
+      "title": "Increasing Energy Efficiency of AI Systems Strand 1",
+      "closes": "2027-01-20T11:00:00Z",
+      "reason": "SUBMITTED TODAY as IFS #10223183 (max 1 SME lead application)."
+    },
+    {
+      "id": 2605,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Knowledge Transfer Partnership (KTP): 2026 - 2027 Round 4",
+      "closes": "2027-01-27T11:00:00Z",
+      "reason": "Requires UK academic/RTO lead AND business partner must have >=2 FTEs (R&A has 1 FTE)."
+    },
+    {
+      "id": 2613,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Scaling Interoperable V2X: bidirectional charging",
+      "closes": "2027-01-27T11:00:00Z",
+      "reason": "\u00a32M-\u00a37.5M collaborative-only (>=3 UK orgs spanning DNOs/EV OEMs/energy suppliers + IEA Task 53 member)."
+    },
+    {
+      "id": 2610,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "DRIVE35 Scale-up Fund Drawdown 6",
+      "closes": "2027-01-27T11:00:00Z",
+      "reason": "\u00a32.5M-\u00a320M ZEV manufacturing facility build requiring >\u00a35M costs + 2x private co-investment (>=\u00a35M) + Coventry interview."
+    },
+    {
+      "id": 2604,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Healthy Soils and Water for a Sustainable Environment",
+      "closes": "2027-01-28T11:00:00Z",
+      "reason": "Collaborative-only (\u00a31M-\u00a35M) restricted to benefiting England farmers/growers/foresters."
+    },
+    {
+      "id": 2638,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Engineering Biology Value Chain Growth Fund: Pilot",
+      "closes": "2027-02-17T11:00:00Z",
+      "reason": "No direct grant funding (business support only); strictly core engineering biology enablers with >=3 commercial proofs."
+    },
+    {
+      "id": 2627,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Engineering Biology Infrastructure Scale-Up Fund: Phase 1 Design",
+      "closes": "2027-02-03T11:00:00Z",
+      "reason": "Collaborative-only for engineering biology scale-up infrastructure consortia."
+    },
+    {
+      "id": 2608,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Underground hydrogen storage demonstrator DEVEX support",
+      "closes": "2027-01-13T11:00:00Z",
+      "reason": "Requires specific UK subsurface UHS site, land access, and FEL-3 FEED engineering."
+    },
+    {
+      "id": 2606,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Testing and validating underground hydrogen storage components",
+      "closes": "2027-01-27T11:00:00Z",
+      "reason": "Single national \u00a32.5M-\u00a35M consortium covering UHS subsurface materials, compressors, and metering."
+    },
+    {
+      "id": 2620,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "ICURe Exploit FY 27/28 - FY29/30",
+      "closes": "2027-01-15T11:00:00Z",
+      "reason": "UK academic institution lead only (\u00a35.5M-\u00a37M programme delivery)."
+    },
+    {
+      "id": 2637,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Commercialising Knowledge Assets Fund (CKAF) Spring",
+      "closes": "2027-04-27T11:00:00Z",
+      "reason": "UK public-sector research establishments (PSREs) / UKRI institutes / ALBs only."
+    },
+    {
+      "id": 2625,
+      "tier": "INELIGIBLE_OR_OUT_OF_SCOPE",
+      "title": "Full ADOPT Grant: Round 11",
+      "closes": "2027-02-03T11:00:00Z",
+      "reason": "Active farming/growing/forestry businesses in England only."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "project": "Aureon-NL QGITA-Readout (Competition 2609 - UK-NL Quantum Technology 2026)",
+  "generated_utc": "2026-12-29T15:07:33.734064+00:00",
+  "n_shots": 4000,
+  "measurement_window_us": 1.024,
+  "qubit_t1_us": 18.0,
+  "reference_google_willow_ro_err": 0.0077,
+  "reference_ibm_heron_r3_ro_err": 0.0039,
+  "boxcar_readout_fidelity": 0.9835,
+  "qgita_readout_fidelity": 0.99325,
+  "boxcar_assignment_error": 0.0165,
+  "qgita_assignment_error": 0.00675,
+  "readout_error_reduction_pct": 59.09,
+  "t1_jumps_simulated": 106,
+  "t1_jumps_recovered": 39,
+  "chsh_bell_s_boxcar": 2.6237,
+  "chsh_bell_s_qgita": 2.7306,
+  "chsh_classical_bound": 2.0,
+  "feedback_latency_envelope_ns": 240.0,
+  "safety_fsm_checks_passed": 3,
+  "safety_fsm_checks_total": 3,
+  "receipt_sha256": "63512b5246898f25d33db55a7f2a63a4cdaf0f13045e629ebea69a35a66d7b2b"
+}

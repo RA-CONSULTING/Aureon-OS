@@ -1,0 +1,1598 @@
+--- PAGE 1 ---
+Increasing Energy Efficiency of 
+AI Systems - Applicant Briefing
+Date: 25 November 2026
+The webinar will start at 13:30 
+▪
+This briefing will be recorded. A copy of the slides and the recording link will be made available on IFS
+▪
+Please enter any questions that you may have in the Q&A box
+▪
+For more information on the competition process, please view our YouTube channel
+
+
+--- PAGE 2 ---
+Welcome and 
+introductions
+Beth McGarvie
+Competition Manager, Innovate UK
+Pilar Sepulveda
+Associate Director, UKRI R&D Missions Accelerator 
+Programme (MAP)
+Sirisha Mulagala
+Head of Programme Management, UKRI R&D MAP 
+Richard Duffy
+Head of Semiconductor Sector Growth, BIST
+Mike Bishop
+Head of Communications, UK Semiconductor Centre
+Dr Iain Mauchline
+Head of Semiconductors, UKRI Innovate UK
+
+
+--- PAGE 3 ---
+Agenda
+1. Key Dates
+2. Competition Summary & Scope
+3. Eligibility criteria
+4. Innovation Funding Service (IFS)
+5. Funding Rules
+6. Assessment
+7. Use of AI
+8. Additional Support
+9. Q&A 
+
+
+--- PAGE 4 ---
+Key dates
+Timeline
+Date
+Competition Opens
+24 November 2026
+Submission Deadline
+20 January 2027 at 11am
+Applicants informed
+5 April 2027 by 5pm
+Project dates
+Start by 1 June 2027
+End by  29 February 2028 (Strand 1)
+28 February 2030 (Strand 2)
+
+
+--- PAGE 5 ---
+R&DMAP AI Hardware 
+Challenge Competition 
+introduction
+Pilar Sepulveda
+R&D MAP Associate Director 
+
+
+--- PAGE 6 ---
+UKRI R&D Missions Accelerator Programme
+R&D MAP is a £500 million strategic initiative that drives 
+research and innovation to deliver clear, measurable, and 
+time-bound targets that directly tackle the UK's most 
+pressing societal and economic challenges. 
+The programme framework includes five missions:
+• Safer streets 
+• Breaking down barriers to opportunity 
+• Clean energy superpower 
+• An NHS fit for the future health 
+• Kickstart economic growth 
+Problem 
+Statement 
+Challenge  
+Statement 
+Pull-through 
+Plan
+
+
+--- PAGE 7 ---
+How it works
+Mission Problems 
+identified
+Government Mission 
+Boards identify key 
+problems
+Problems articulated 
+as formal statements
+R&I Challenges 
+created
+UKRI translates 
+problems into 
+focused, time-bound 
+challenges
+Clear, measurable 
+ambitions set
+Adoption and pull 
+through
+Scale successful 
+innovations
+Solutions progress to 
+deployment-ready 
+status and pulled 
+through
+Real world impact
+Government 
+implement pull-
+through plans
+Improved services, 
+productivity, growth
+Solutions Developed
+Challenge teams 
+engage academia, 
+industry, third sector
+Bespoke R&I activities 
+funded
+Technologies, services, 
+IP developed
+Phase 1
+Phase 2
+Phase 3
+Phase 4
+Phase 5
+
+
+--- PAGE 8 ---
+AI Hardware Challenge 
+This challenge aims to transform the UK's ability to translate its excellence in AI hardware 
+research into deployment and commercial success, establishing a world-leading pathway from 
+research to market. 
+Key Objectives
+•
+Build the early-stage AI Hardware pipeline
+•
+Increase the flow of technologies into validation environments
+•
+Deliver deployment pathways into national infrastructure 
+•
+Crowd-in private investment
+•
+Support economic growth and UK capability
+
+
+--- PAGE 9 ---
+BIST
+AI Hardware Plan
+Richard Duffy
+Head of Semiconductor Sector Growth
+
+
+--- PAGE 10 ---
+BIST  Department for Business, Innovation, Science and Trade
+AT A G L AN C E
+A national plan for the hardware underpinning AI
+The UK AI Hardware Plan sets out how the government will 
+secure Britain's future capability in the chips and 
+semiconductor technologies that underpin AI.
+Built around an end-to-end pipeline of innovation:  
+1. Develop → 2. Demonstrate → 3. Deploy → 4. Scale 
+£1.1bn+
+targeted public investment
+UK AI Hardware Plan
+2
+
+
+--- PAGE 11 ---
+BIST  Department for Business, Innovation, Science and Trade
+T H E O P P O R T U N I T Y
+Future of AI hardware is heterogeneous & diversifying
+T H E O P P O R T U N I T Y
+• Hardware biggest economic upside of AI, 
+$2.8tn spend on AI data centre chips to '28
+• Energy efficient compute key constraint on 
+AI roll out
+• Market is diversifying in response – shift 
+towards inference and edge
+• Trajectory towards heterogeneous AI 
+compute systems
+UK AI Hardware Plan
+3
+1980s–90s
+CPU
+2000s–2020
+CPU + GPU
+PRESENT
+CPU + GPU + AI accelerators 
+(NPU/TPU/AI ASIC)
+CPU + GPU + AI accelerators 
+(NPU/TPU/AI ASIC) + Photonics + 
+Quantum + Neuromorphic
+FUTURE
+
+
+--- PAGE 12 ---
+BIST  Department for Business, Innovation, Science and Trade
+O B J E C T I V E S
+What the plan sets out to achieve
+01
+Build globally-competitive AI hardware companies in the UK
+02
+Maximise adoption of UK-developed technologies in AI systems
+03
+Establish the UK as one of the leading places to develop and scale 
+AI hardware
+UK AI Hardware Plan
+5
+
+
+--- PAGE 13 ---
+BIST  Department for Business, Innovation, Science and Trade
+How the UK is defining AI hardware
+UK AI Hardware Plan
+6
+Compute
+Photonic interconnect
+Sensing
+Power and energy systems
+"The chips and semiconductor technologies that 
+underpin AI, required to enable capability across 
+data centre , edge and embodied AI systems"
+D E F I N I T I O N
+
+
+--- PAGE 14 ---
+BIST  Department for Business, Innovation, Science and Trade
+F R AM E W O R K
+£1.1bn of support across four pillars
+£120m
+Innovation
+R&D MAP, Scaling 
+Inference Lab, UKRI 
+R&D calls to support 
+innovation.
+£80m
+Skills
+Grow semiconductor 
+and AI-hardware skills 
+to meet the sector’s 
+talent needs.
+£750m
+Procurement
+New heterogeneous AI 
+supercomputer for the 
+AI Research Resource 
+(AIRR).
+£150m
+Investment
+£150m British Business 
+Bank cornerstone for a 
+deeptech hardware 
+venture fund (+ £500m 
+SovAI fund)
+One connected route from research to deployment — so ideas developed in the UK are also demonstrated, 
+deployed and scaled here.
+UK AI Hardware Plan
+8
+
+
+--- PAGE 15 ---
+BIST  Department for Business, Innovation, Science and Trade
+I N T E R V E N T I O N S I N F O C U S
+AI hardware innovation activities
+R&D funding – R&D MAP & Investor Partnership
+•
+R&D support for UK innovators to develop and demonstrate novel AI hardware 
+— from compute and interconnects to sensing and power — feeding the 
+procurement and investment interventions.
+•
+Focus on technology commercialisation, not early-stage research.
+Prototype to production
+•
+Testbed, infrastructure and R&D support for promising technology to cross the 
+“valley of death” from lab prototype to commercial product. 
+•
+Transition of the Compound Semiconductor Catapult to the "Semiconductor 
+Catapult“, expanding the current remit incl. a focus on AI Hardware.
+•
+UK Semiconductor Centre brokering foundry partnerships internationally.
+F L A G S H I P T E S T B E D
+Testbed to evaluate AI technologies at 
+rack scale against commercial systems, 
+providing strategic insights for future AI 
+infrastructure investment and to help 
+bring technology to market. Delivered by 
+Cambridge-based CommonAI.
+UK AI Hardware Plan
+10
+
+
+--- PAGE 16 ---
+UK Semiconductor 
+Centre
+Mike Bishop
+Head of Communications
+
+
+--- PAGE 17 ---
+UK Semiconductor Centre
+WHO WE ARE
+Government-funded national 
+body connecting and 
+promoting the UK 
+semiconductor industry
+WHAT WE DO
+Accelerate the scale-up and 
+success of UK semiconductor 
+businesses, strengthening the 
+UK's position as a globally 
+competitive semiconductor 
+nation.
+OUR MISSIONS
+Scale-up
+Investment
+Skills & Workforce
+International Partnerships
+Coordination
+uksc.org.uk
+Your gateway to the UK semiconductor industry
+Investors
+Academia
+Government
+Industry
+RTOs
+Industry Bodies
+
+
+--- PAGE 18 ---
+uksc.org.uk
+Creating, connecting and 
+facilitating opportunities
+£32m
+Increasing the energy 
+efficiency of AI hardware 
+systems (Strand 1 & 2)
+Map
+Identify UK 
+capabilities, 
+partners and 
+facilities
+Connect
+Introduce 
+partners across 
+industry, 
+academia and 
+innovation
+Convene
+Bring people 
+together 
+through events 
+and activities
+Signpost
+Highlight 
+opportunities, 
+requirements, 
+key dates
+Faster 
+introductions
+Clearer 
+routes
+Visible 
+capabilities
+Stronger 
+scale-up 
+pathways
+Repeat 
+collaboration
+The UKSC is here to facilitate introductions, connect and convene partners, and signpost 
+to relevant opportunities, requirements and deadlines
+
+
+--- PAGE 19 ---
+uksc.org.uk
+support@uksc.org.uk
+UK Semiconductor Centre
+https://www.uksemicentre.org.uk
+
+
+--- PAGE 20 ---
+Innovate UK
+Turning Breakthrough 
+Ideas into Industry Giants
+Dr Iain Mauchline
+Head of Semiconductors
+
+
+--- PAGE 21 ---
+•
+UK Research and Innovation (UKRI) is a non-
+departmental public body sponsored by the 
+Department for Business, Innovation, Science 
+and Trade (DBIST).
+•
+UKRI’s (UKRI) mission is to advance 
+knowledge, improve lives, and drive growth.
+•
+Innovate UK is part of UKRI and is the UK's 
+innovation agency.
+Innovate UK’s role
+We back deep tech businesses in the UK's priority 
+sectors for national benefit, supporting their journey 
+from startup to scaling business to industry leader. 
+We provide the funding, expert support and 
+connections to help breakthrough ideas reach their 
+potential, improve lives and drive economic growth.
+Who are UKRI and Innovate UK?
+
+
+--- PAGE 22 ---
+OUR VISION
+Our vision is for a UK where breakthrough 
+ideas become industry giants.
+OUR MISSION
+Our mission is to accelerate business 
+innovation for the nation.
+OUR VISION
+AND MISSION
+We will help breakthrough 
+technologies become 
+scalable businesses – turning 
+innovation into commercial 
+and economic growth.
+
+
+--- PAGE 23 ---
+THE OPPORTUNITY
+▪
+UK’s discovery research base, 
+spanning the public and the private 
+sectors, is world leading.
+ 
+▪
+We will help breakthrough technologies 
+become scalable businesses – turning 
+innovation into commercial and 
+economic growth. 
+
+
+--- PAGE 24 ---
+WORKING WITH US
+▪
+If you are an ambitious, 
+innovative business with 
+technology ready to 
+commercialise, we are here 
+for you.
+ 
+▪
+If you’re ready to scale, we’re 
+ready to back you. 
+
+
+--- PAGE 25 ---
+UK Modern Industrial Strategy - Digital and Technologies
+The UK's Modern Industrial Strategy backs 8 Sectors (aka IS-8)
+▪Advanced Manufacturing
+▪Clean Energy Industries, 
+▪Creative Industries, 
+▪Defence, 
+▪Digital and Technologies, 
+▪Life Sciences 
+▪Financial Services
+▪Professional & Business Services
+Digital and Technologies Sector Plan emphasises the 
+importance of semiconductors as one of the “frontier technologies”,  
+along with
+▪Advanced Connectivity Technologies
+▪AI
+▪Cyber Security
+▪Engineering Biology
+▪Quantum Technologies
+▪Semiconductors
+A blue background with white text
+AI-generated content may be incorrect.
+
+
+--- PAGE 26 ---
+The Ubiquitous AI (“…the AI Hardware Action Plan”)
+▪“AI hardware should be understood as the chips and 
+semiconductor technologies that underpin AI, required to enable 
+capability across data centre, edge and embodied AI systems.” 
+▪Compute
+▪Photonic interconnects 
+▪Data movement
+▪Sensing
+▪Power systems
+▪Thermal Management
+▪“The UK has differentiated strengths within industry and academia 
+across this range of AI enabling semiconductor technology 
+areas”
+
+
+--- PAGE 27 ---
+Semiconductors Power the AI Revolution
+▪
+AI performance is driven by: 
+▪
+GPUs
+▪
+AI accelerators
+▪
+High bandwidth memory
+▪
+Photonic interconnects
+▪
+Edge AI processors
+▪
+Growing AI workloads require: 
+▪
+Increased energy efficiency
+▪
+Advanced packaging
+▪
+Chiplet architectures
+▪
+High-performance networking
+▪
+Compound semiconductors and photonics are becoming critical to future AI infrastructure.
+ Shift: AI efficiency = Enabling Semiconductor Technologies 
+ UK Strengths: Design, Power electronics, Thermal Management, Photonics, Adv Computing
+ Opportunity: Position the UK within global AI supply chains through leadership in enabling 
+semiconductor technologies.
+
+
+--- PAGE 28 ---
+AI Hardware 
+Challenge Competition 
+summary and Scope
+Pilar Sepulveda
+R&D MAP Associate Director 
+
+
+--- PAGE 29 ---
+AI Hardware Challenge
+Increasing Energy Efficiency of AI Systems 
+• UK Research and Innovation (UKRI) will invest up to £32 million through the AI Hardware 
+Challenge as part of the Economic Growth Mission within the UKRI R&D Missions Accelerator 
+Programme. 
+• This competition aims to support the development of innovative AI hardware technologies that 
+improve the performance, energy efficiency, security, scalability and deployment of future AI 
+systems. 
+• The opportunity will help accelerate the translation of the UK's research excellence in AI 
+hardware into commercially successful technologies, companies and infrastructure deployments.
+
+
+--- PAGE 30 ---
+The competition is centred around the strategic objective of increasing the energy 
+efficiency of AI hardware and will support projects across five key themes including:
+1.
+Compute 
+2.
+Photonic interconnects and data movement
+3.
+Sensing 
+4.
+Power and energy systems 
+5.
+Semiconductor enabling technologies
+Your proposal must fall within one or more of the themes. 
+If your application does not align with the theme and specific priority you select, it will 
+not be sent for assessment.
+Increasing Energy Efficiency of AI Systems: Competition Themes
+
+
+--- PAGE 31 ---
+Increasing Energy Efficiency of AI Systems: Competition Themes
+Theme 1: 
+Compute
+Theme 2: Photonic 
+Interconnects and 
+Data Movement
+Theme 3: 
+Sensing
+Theme 4: 
+Power and Energy 
+Systems
+Theme 5: 
+Semiconductor Enabling 
+Technologies
+Scope
+• Edge inference
+• Optical AI compute
+• Energy-efficient 
+embedded AI
+• Neuromorphic 
+computing
+• Compute in memory
+• Advanced materials
+Expected outcome
+• Reduced energy 
+consumption for AI 
+inference
+• New UK export 
+opportunities
+Scope
+• Photonic integrated 
+circuits (PICs)
+• Silicon photonics
+• Optical switching
+• Optical networking
+• Advanced materials
+Expected outcome
+• Lower data-centre 
+energy usage 
+• Faster AI networking
+• New UK export 
+opportunities
+Scope
+• AI sensors
+• Photonic sensing
+• Edge AI sensors
+• Robotics hardware
+• Autonomous systems
+• Advanced materials
+Expected outcome
+• Reduce AI processing 
+and data movement 
+requirements
+• Increased adoption of 
+AI in physical systems
+Scope
+• High Efficiency Power 
+conversion
+• Wide-bandgap 
+semiconductors
+• AI power optimisation
+• Thermal management
+• Energy delivery systems
+• Advanced materials
+Expected outcome
+• Reduced infrastructure 
+operating costs
+• Increased sustainability
+• Improved AI scalability
+Scope
+• Advanced packaging 
+and Heterogeneous 
+integration
+• Advanced assembly
+• System integration
+• Metrology and 
+characterisation
+• Process development
+Constraint: 
+Must be linked back to 
+overarching theme of 
+Energy Efficiency.
+
+
+--- PAGE 32 ---
+Competition Strand 1
+Increasing Energy Efficiency of AI Systems Strand 1: A staged pathway 
+combining feasibility and prototype development for emerging technologies
+▪Phase 1: Feasibility projects up to 9-months from £100,000 to £500,000 per 
+project.
+▪Phase 2: Successful projects may progress to a 24-month prototype development 
+phase with funding of £1 million to £3 million per project.
+Progression from feasibility to prototype development is not guaranteed.
+Projects must demonstrate achievement of agreed technical and commercial 
+objectives and will be assessed through an independent review process before 
+selection.
+The competition is split into two strands
+
+
+--- PAGE 33 ---
+Competition Strand 2
+Increasing Energy Efficiency of AI Systems Strand 2: A direct prototype 
+development route for technologies that are ready to accelerate towards 
+commercialisation and deployment 
+▪Projects of £1 million to £3 million for a period up to 33 months.
+▪Projects must demonstrate a clear route to deployment, commercialisation and 
+impact.
+▪The competition will adopt a stage-gate, fail fast approach to funding delivery. 
+▪All projects exceeding 12 months in duration will be subject to formal stage gate 
+reviews.
+The competition is split into two strands
+
+
+--- PAGE 34 ---
+A Collaborative Approach
+The UK Semiconductor Centre will play a key role advising the development and 
+delivery of this programme, guiding the strategic priorities alongside building a network 
+of manufacturing and foundry partners to support UK innovators to develop their 
+technology. 
+We aim to provide a route for suitable technologies developed in this competition to be 
+tested in the Scaling Inference Lab (SIL) being delivered by CommonAI. SIL's 
+support is expected to include independent benchmarking and validation, and 
+integration into multi-rack test systems. 
+Community building and networking across the cohort will be encouraged and 
+promoted.
+
+
+--- PAGE 35 ---
+Projects that we will not fund
+We are not funding projects that: 
+•
+do not align with the competition scope or priority areas
+•
+lack clear technical novelty, defensibility or AI hardware innovation
+•
+fail to demonstrate a quantified market opportunity, measurable outcomes and technology 
+readiness level (TRL) progression
+•
+lack clear intellectual property (IP) rights, commercialisation pathways or validation plans
+•
+consist primarily of routine integration, deployment, infrastructure development or non-R&D 
+activities
+We cannot fund projects that are dependent on:
+•
+export performance: giving a subsidy to an organisation on the condition that it exports a certain 
+quantity of its products to another country
+•
+domestic inputs usage: giving a subsidy to an organisation on the condition that it uses a set 
+percentage of UK components in their product
+
+
+--- PAGE 36 ---
+Eligibility criteria
+
+
+--- PAGE 37 ---
+Strand 1 
+Eligibility criteria – your project 
+Your project must:
+▪have a total eligible grant funding request between £100,000 and £500,000
+▪last between 6 and 9 months
+▪carry out all of its project work in the UK
+▪intend to exploit the results from or in the UK
+▪start by 1 June 2027 
+▪end by 29 February 2028
+
+
+--- PAGE 38 ---
+Stand 1
+Eligibility criteria – Lead organisation
+To work alone your organisation must be a UK registered:
+▪ micro, small or medium sized enterprise (SME)
+▪ academic that must demonstrate a clear route to commercialisation
+Academic institutions can work alone. Academics must demonstrate a credible plan 
+to commercialise project outputs through the creation of a spin out company.
+More information on the different types of organisation can be found in our Funding 
+rules.
+
+
+--- PAGE 39 ---
+Strand 1 Eligibility criteria – Partners & 
+Subcontractors
+Non-funded partners
+Your project can include partners that do not receive any of this competition’s funding, for example, 
+non-UK businesses. Their costs will count towards the total project costs.
+Subcontractors
+Subcontractors are allowed in this competition.
+Subcontractors can be from anywhere in the UK and you must select them through your usual 
+procurement process. All subcontractor costs must be justified and appropriate to the total project 
+costs.
+Subcontractor costs are limited to 30% of each partner’s total costs.
+
+
+--- PAGE 40 ---
+Strand 1 Eligibility criteria – Number of 
+applications
+Number of applications
+An SME or Academic can only lead on one application. Any further applications by the same 
+organisation as lead will be made ineligible.
+You can apply to both strands of the AI Hardware competition. Each application must be for a 
+different project. The same project cannot receive funding through more than one strand.
+
+
+--- PAGE 41 ---
+Strand 2
+Eligibility criteria – your project
+Your project must:
+▪have a total eligible grant funding request between £1 million and £3 million
+▪last between 24 and 33 months
+▪carry out all of its project work in the UK
+▪intend to exploit the results from or in the UK
+▪start by 1 June 2027 
+▪end by 28 February 2030
+
+
+--- PAGE 42 ---
+Strand 2 Eligibility criteria – Lead 
+organisation
+To work alone your organisation must be a UK registered:
+▪micro, small or medium sized enterprise (SME)
+▪academic that must demonstrate a clear route to commercialisation
+To lead a collaborative project your organisation must be an SME, an academic or a research 
+and technology organisation (RTO).
+If the lead organisation is an RTO it must collaborate with two businesses (one SME, and one 
+business of any size).
+Academic institutions can lead and work alone. Academics must demonstrate a credible plan to 
+commercialise project outputs through the creation of a spin out company.
+More information on the different types of organisation can be found in our Funding rules.
+
+
+--- PAGE 43 ---
+Strand 2
+Eligibility criteria – Collaboration
+For this competition your project can be collaborative
+In all collaborative projects there must be:
+▪
+at least two grant claiming partners 
+▪
+evidence of an effective collaboration (This means one partner must not account for more than 70% of 
+the eligible costs and you must include rationale for the collaboration and describe the structure in the 
+application.)
+For example:
+If the total project costs are £1,000,000 the maximum costs that can be 
+accounted for by any partner, including the lead, is £700,000 
+
+
+--- PAGE 44 ---
+Strand 2
+Eligibility criteria – Project team
+Project team
+To collaborate with the lead, your organisation must be one of the following UK registered:
+▪
+business of any size
+▪
+academic institution
+▪
+charity
+▪
+not for profit
+▪
+public sector organisation
+▪
+research and technology organisation (RTO)
+
+
+--- PAGE 45 ---
+Strand 2 Eligibility criteria – Partners & 
+Subcontractors
+Non-funded partners
+Your project can include partners that do not receive any of this competition’s funding, for example, 
+non-UK businesses. Their costs will count towards the total project costs.
+Subcontractors
+Subcontractors are allowed in this competition.
+Subcontractors can be from anywhere in the UK and you must select them through your usual 
+procurement process. All subcontractor costs must be justified and appropriate to the total project 
+costs.
+Subcontractor costs are limited to 30% of each partner’s total costs
+
+
+--- PAGE 46 ---
+Strand 2 Eligibility criteria – Number of 
+applications
+Number of applications
+An SME, academic or RTO can only lead on one application. Any further applications by the same 
+organisation as lead will be made ineligible.
+An SME, academic or RTO that is leading an application can be included as a collaborator in two 
+further applications and if not leading, can collaborate in any number of applications.
+A business, academic institution, RTO, charity, not for profit or public sector organisation, or 
+business can collaborate in any number of applications.
+You can apply to both strands of the AI Hardware competition. Each application must be for a 
+different project. The same project cannot receive funding through more than one strand.
+
+
+--- PAGE 47 ---
+Previously submitted applications
+Previously submitted application
+Not a previously submitted application
+A previously submitted application is an 
+application Innovate UK judges as not 
+materially different from one you have 
+submitted before (but it can be updated based 
+on the assessors' feedback).
+If you have previously submitted an 
+application that reached our assessment 
+stage, you can re-apply once more with the 
+same proposal.
+A brand-new application, project or idea that you 
+have not previously submitted into an Innovate UK 
+competition.
+or
+A previously submitted or ineligible application 
+which:
+•
+has been updated based on assessor 
+feedback
+•
+and is materially different from the application 
+submitted before
+•
+and fits with the scope of this competition
+
+
+--- PAGE 48 ---
+Innovation Funding Service 
+(IFS)
+
+
+--- PAGE 49 ---
+To create an account select the radio button that aligns with 
+your organisation type to apply as the project lead or partner..
+For pre-existing businesses and Research organisations
+Use Companies House lookup using your company number. 
+This facilitates our checks later if you are successful.
+Academic Institutions
+Are asked to enter their name and select from the list of 
+organisations presented
+If your organisation is yet to be formed
+You will need to enter your information manually, should you 
+be successful, you will need to be a registered organisation to 
+receive funding.
+
+
+--- PAGE 50 ---
+Application questions – unscored questions
+Application Form
+Word count
+Appendix
+Question 1
+Theme
+Multiple choice
+No
+Question 2
+Applicant location
+400 words
+No
+Question 3
+Animal testing
+Multiple choice
+No
+Question 4 
+Permits and licences
+Multiple choice
+No
+Question 5
+International Collaboration
+400 words
+No
+Question 6
+Export licence
+Multiple choice
+No
+Question 7
+Trusted Research and Innovation
+400 words
+No
+
+
+--- PAGE 51 ---
+Application questions – unscored questions
+Application Form
+Word count
+Appendix
+Question 8
+Innovation nature
+Multiple choice
+No
+Question 9
+Intellectual property
+Multiple choice
+No
+Question 10
+Commercial impact
+Multiple choice
+No
+Question 11 
+Intellectual property detail
+400 words
+No
+
+
+--- PAGE 52 ---
+Application questions – scored questions
+Application Form
+Word count
+Appendix
+Question 12
+Problem
+400 words
+No
+Question 13
+Idea
+400 words
+No
+Question 14
+Benefits
+400 words
+No
+Question 15
+Milestones
+400 words
+No
+Question 16
+Delivery
+400 words
+No
+Question 17
+Skills
+400 words
+No
+Question 18
+Customer detail
+400 words
+No
+Question 19
+Differentiate
+400 words
+No
+Question 20
+Route to market
+400 words
+No
+Question 21
+Risk detail
+400 words
+Yes - mandatory
+
+
+--- PAGE 53 ---
+NATIONAL SECURITY AND INVESTMENT ACT
+Subject to certain criteria, UK applicants are legally required to tell the government about acquisitions of 
+certain entities in 17 sensitive areas of the economy (called ‘notifiable acquisitions’).
+https://www.gov.uk/government/publications/national-security-and-investment-act-guidance-on-notifiable-
+acquisitions/national-security-and-investment-act-guidance-on-notifiable-acquisitions
+These 17 areas are:
+▪Advanced Materials
+▪Advanced Robotics
+▪Artificial Intelligence
+▪Civil Nuclear
+▪Communications
+▪Computing Hardware
+▪Critical Suppliers to Government
+▪Cryptographic Authentication
+▪Data Infrastructure
+                     If there is significant uncertainty about whether an acquisition is notifiable, you may contact the
+                          government on investment.screening@cabinetoffice.gov.uk to seek a view or get legal advice 
+from your own sources.
+▪Defence
+▪Energy
+▪Military and Dual-Use
+▪Quantum Technologies
+▪Satellite and Space Technologies
+▪Suppliers to the Emergency 
+Services
+▪Synthetic Biology
+▪Transport
+
+
+--- PAGE 54 ---
+UK Strategic Export Controls - overview
+UK strategic export controls - GOV.UK
+The UK government has put together this guidance for those who export or transfer goods, 
+software or technology (including data, information and technical assistance) which might be 
+subject to strategic export controls.
+It explains what control lists are, as well as who they apply to and when, so that exporters 
+can make sure they comply with the law.
+Applicants should assess how these controls may impact the project and confirm if they will 
+need a licence (see question 5).
+
+
+--- PAGE 55 ---
+Q5 International Collaboration (not scored)
+Does your proposed work involve any international collaboration or engagement? 
+You must provide details of any expected international collaboration or engagement. You must 
+include a list of the names and the countries any international project co-leads, project partners, 
+visiting researchers, or other collaborators are based in. You must also include details of any 
+subcontractors or service providers. 
+If your proposed work does not involve international collaboration or engagement, your answer must 
+confirm this. 
+
+
+--- PAGE 56 ---
+Q7 Trusted Research and Innovation (not scored)
+You must explain if your proposed project work relates to UKRI’s Trusted Research and Innovation 
+Principles, including:
+▪a list of any dual-use (both military and non-military) applications to your research 
+▪a list of the areas where your project is relevant to one or more of the 17 areas of the UK National 
+Security and Investment (NSI) Act )
+▪whether an export control license is required for this project under the academic export control 
+guidance and the status of any applications
+▪a list of any items or substances on the UK Strategic Export Control List 
+We may ask you to provide additional TR&I information at a later date, in line with UKRI TR&I 
+Principles and funding terms and conditions
+
+
+--- PAGE 57 ---
+Project Impact Questions
+▪Each organisation in your application will complete the Project Impact questions within the ‘Supporting 
+information’ section
+▪The Project Impact questions ask for data about your business and innovation and its contribution to the UK 
+economy, society, and the environment
+▪Visit the Project Impact guidance page for more information, the types of questions you will be asked and 
+how to get further support
+▪By providing this data, you are enabling us to better understand the impact of our support. It will help us 
+identify success stories and provide evidence to government and the public of the value of supporting 
+innovative businesses
+For more information:
+▪
+Watch Our Impact Management Framework video 
+▪
+How is the Project Impact data collected? video 
+
+
+--- PAGE 58 ---
+Your project cost categories
+Labour
+Overheads
+Materials
+Capital Usage
+Subcontractors
+Travel & 
+Subsistence
+Other
+View our Application Finances Instructional Video
+
+
+--- PAGE 59 ---
+Your project finances
+Your project costs
+Add your project costs by category – refer to previous slide for link to 
+instructional video
+Your project location
+Enter postcode for where most of the project work will take place.
+Your organisation
+Add details of your organisation including size, turnover and number 
+of employees
+Your funding
+Include your funding level percentage according to the competition’s 
+funding rules.
+You can declare Other Public Sector Funding here if you have 
+previously received public money for exactly the same activities
+
+
+--- PAGE 60 ---
+Checking your finances are complete
+Check your finances have been 
+correctly entered, with the correct 
+costs, funding level % and funding 
+sought figures, as per the eligibility 
+criteria of the competition.
+If collaborative, the lead must 
+ensure that all partners have 
+marked their finances as complete.
+For strand 2 research 
+organisation participation must 
+be no greater than 30% of the 
+total project costs for 
+collaborative projects.
+
+
+--- PAGE 61 ---
+Terms and conditions
+Before you can submit your application, all 
+organisations in an application must agree to the 
+draft terms and conditions for this competition. 
+Please ensure you share the T&Cs with your legal 
+team at the earliest possible opportunity. 
+
+
+--- PAGE 62 ---
+Submitting your application
+Customer Support can help resolve any issues you might have when submitting but only if they are 
+contacted before the deadline. 
+Once the deadline has passed, your application cannot be submitted
+
+
+--- PAGE 63 ---
+Editing a submitted application
+Reopen by 
+clicking here
+Remember to click 
+‘Submit application ’
+
+
+--- PAGE 64 ---
+Use of AI in applications
+With the advances in AI technology, it is only natural to use technology to support you in applying to our 
+competitions. Whilst we don’t recommend or advise against it, we would like to make you aware of the following 
+which could potentially impact your project.
+Pros
+Removes barriers for people with 
+disabilities and non-English speakers
+▪Allows you to rephrase your content 
+to meet the word count in a question
+▪Ensures all aspects of a question are 
+answered
+▪Can aid a better understanding of:
+•
+intended/wider market
+•
+best practice in project 
+management
+•
+complementary technologies and 
+advances in the industry
+•
+expected project impacts
+Cons
+It is not always accurate in its 
+assumptions and can get things wrong
+▪AI learns from the information you 
+give it as well as what it has already 
+learnt
+▪May provide a generic response 
+meaning your application could use 
+similar phrasing to others
+▪AI can be detected as non-human 
+as it lacks expression and insight 
+because it relies on logic to 
+summarise information based on the 
+question asked
+
+
+--- PAGE 65 ---
+Changes for 
+academics
+
+
+--- PAGE 66 ---
+Academic cost categories
+Following TRAC guidelines academic cost are 
+captured under the following categories:
+▪Directly incurred
+▪Directly allocated
+▪Indirect costs
+▪Exceptions
+If your project is successful, Innovate UK will fund an 
+academic partner at 80% of FEC. The remaining 20% 
+is not counted as part of your contribution to your 
+project and must not be included in the total project 
+costs.
+Please note: Costs of PhD students is not eligible for 
+inclusion in research organisation project costs.
+
+
+--- PAGE 67 ---
+Academic cost categories
+▪
+A mandatory requirement to 
+upload their detailed costs
+▪
+Must be a PDF format
+▪
+Approved by their research office
+
+
+--- PAGE 68 ---
+Funding rules
+
+
+--- PAGE 69 ---
+You are unable to claim funding if:
+▪you are an overseas organisation - your company number begins with FC
+▪your organisation is setup as a branch - your company number begins with BR
+▪you are a collaboration with no formal structure of ownership or control - your 
+company number begins with ML
+▪you are a Crown Dependency:
+➢if your company is based in Jersey - your company number begins with JE
+➢if your company is based in Guernsey
+➢if your company is based in the Isle of Man
+
+
+--- PAGE 70 ---
+Other Innovate UK Projects
+If you have an overdue final claim or Independent Accountant Report (IAR) on a live Innovate UK 
+project, you will not be eligible to apply to this competition, as a lead or a partner organisation.
+We will not award you any further funding if you:
+▪
+applied to a previous competition as the lead or sole company and were awarded funding by 
+Innovate UK, but did not make a substantial effort to exploit that award
+▪
+applied to a previous competition as the lead or sole company and failed to comply with grant 
+terms and conditions
+Please note if you have a live project in progress 
+this does not prohibit you from entering this competition
+
+
+--- PAGE 71 ---
+Compliance with the UK Subsidy Control regime
+On 4th January 2023, the Subsidy Control Act 2022 came into effect. 
+This provides a framework for public authorities to design and award subsidies in a compliant way, whilst 
+minimising any negative effects of subsidies both within the UK and Internationally. 
+Innovate UK offers funding in line with the UK’s obligations and commitments to Subsidy Control. To 
+ensure that Innovate UK remains compliant with the UK’s international Subsidy Control duties in respect of:
+▪the EU-UK Trade and Cooperation Agreement;
+▪the subsidy control act 2022 
+▪Article 10 of the Windsor Framework (successful applicants which are affected by the Windsor 
+Framework will be funded in line with EU State aid regulations)
+▪Article 138 of the Withdrawal Agreement (some Union law applicable after 31 December 2020 in 
+relation to the UK’s participation in Union programmes and activities)
+▪the Subsidies and Countervailing measures within the WTO (ASCM)
+▪any other Free Trade Agreements active at the time of award
+All awards will be conditional on compliance at all times with the UK’s international obligations on 
+Subsidy Control - this will be reflected in the terms and conditions of any award.
+
+
+--- PAGE 72 ---
+Subsidy Control (and State Aid where relevant)
+The Subsidy Control Act 2022 definition of a ‘subsidy’ means financial assistance which:
+1. is given by a public authority. This can be at any level: central, devolved, regional or local government or a 
+public body.
+2. makes a contribution (this could be a financial or an in-kind contribution) to an enterprise, conferring an 
+economic advantage that is not available on market terms. 
+3. affects international trade. 
+For awards made from 4 January 2023, the majority are subject to Subsidy Control Act 2022. EU State aid rules 
+now only apply in certain limited circumstances.
+Financial viability and eligibility
+Innovate UK is unable to award funding to organisations that are considered to be in financial difficulty. All 
+applicant organisations are subjected to financial viability and eligibility checks to ensure they are suitable for 
+public funding.
+General guidance on Subsidy control (and State aid where relevant).
+
+
+--- PAGE 73 ---
+Article 10 of the Windsor Framework
+The EU and the UK formally adopted the Windsor Framework on 24 March 2023.
+The Windsor Framework replaces the Northern Ireland Protocol, providing a new legal and UK constitutional 
+framework.
+Article 10 provides that European Union State aid rules will continue to apply to the UK in respect of measures 
+which affect trade in goods or the electricity market between Northern Ireland and the EU.
+Article 10 does not directly apply to subsidies for services, and such subsidies will need to comply with the UK’s 
+subsidy control regime. 
+Undertakings in difficulty
+In the unusual circumstance of an award having to be made under the EU GBER regulation (State aid), the 
+applicant must pass ‘undertaking in difficulty’ checks as defined by GBER (2014).
+Guidance on Article 10 of the Windsor Framework 
+
+
+--- PAGE 74 ---
+Assessment
+
+
+--- PAGE 75 ---
+YouTube Playlist
+
+
+--- PAGE 76 ---
+Project Set Up
+
+
+--- PAGE 77 ---
+Project Set Up
+If you pass the technical assessment, you will have a further eight steps detailed in your notification to 
+complete in Project Setup before being able to start your project.
+These are:
+▪Project details
+▪Project team
+▪Documents
+▪You will be allocated a Monitoring Service Provider (MSP)
+▪Bank details
+▪Finance checks
+▪Spend profile
+▪Grant Offer Letter
+Please share the T&Cs with your legal team at the earliest possible opportunity to avoid any delays.
+You are expected to complete all the steps above within 60 calendar days of receiving your notification. 
+Failure to do so may result in funding being withdrawn. 
+Work can only commence on your project once you have received your Go Live email
+
+
+--- PAGE 78 ---
+How you get paid
+▪
+Grants are claimed and paid out following authorisation, quarterly in arrears
+▪
+Organisations being funded at less than 100% will need to provide evidence that 
+they will have funding available to meet their share of costs
+▪
+You can only claim for costs incurred between your project’s start and end date
+▪
+Grant can only be paid into an approved UK bank account 
+
+
+--- PAGE 79 ---
+Accepted business bank accounts, subject to change
+▪Advance Payment Solutions 
+(Part of Cashplus Ltd)
+▪Allica Bank
+▪Allied Irish Banks
+▪Bank of Ireland (UK)
+▪Bank of Scotland 
+▪Bank of America
+▪Barclays
+▪BNP Paribas
+▪C Hoare & Co
+▪CAF Bank
+▪Citi Bank UK
+▪Clear Bank
+▪Commerz Bank 
+▪Coutts
+▪Danske Bank
+▪Deutsche Bank
+▪DNB Bank ASA
+▪Guaranty Trust Bank (UK) 
+Limited
+▪Handelsbanken Plc
+▪HSBC
+▪J.P. Morgan UK
+▪Lloyds
+▪Metro Bank
+▪Mettle
+▪Mizuho Bank Ltd
+▪MUFG Bank Ltd
+▪Monzo
+▪NatWest
+▪Nordea
+▪Revolut
+▪Royal Bank of Scotland 
+(RBS)
+▪Santander
+▪Skandinaviska Enskilda 
+Banken Ab (Publ) [SEB]
+▪Starling
+▪The Bank of East Asia
+▪The Co-operative Bank
+▪Tide Bank
+▪Triodos Bank
+▪TSB Bank
+▪Ulster Bank
+▪Unity Trust Bank
+▪Virgin Money
+▪Wells Fargo Bank N.A.
+
+
+--- PAGE 80 ---
+Additional 
+support
+
+
+--- PAGE 81 ---
+Reasonable adjustments
+We welcome and encourage applications from people of all backgrounds and are committed to 
+making our application process accessible to everyone. This includes making reasonable 
+adjustments, for people who have a disability or a long-term condition and face barriers 
+applying to us.
+You can contact us at any time to ask for guidance. We recommend you contact us at least 15 
+working days before this competition’s closing date to allow us to put the most suitable support 
+in place. The support we can provide may be limited if you contact us close to the competition 
+deadline.
+You can contact Innovate UK by email or call 0300 321 4357. Our phone lines are open from 
+9am to 12pm and 2pm to 5pm UK time, Monday to Friday (excluding bank holidays).
+
+
+--- PAGE 82 ---
+Reasonable adjustments – what we need 
+from you
+To apply for a reasonable adjustment we will need to collect some information from you, below is the list of what we need:
+▪
+Name
+▪
+Organisation
+▪
+Email address
+▪
+Phone number
+▪
+Competition you are applying to
+▪
+Application number if you’ve started an application
+▪
+Consent to pass info to Innovate UK Business Connect
+This information must be given to Innovate UK Customer Support Services, Business Connect are unable to provide support 
+without a referral from CSS
+Further information on the process can be found here https://iuk-business-connect.org.uk/how-we-help/reasonable-
+adjustments-service/ 
+
+
+--- PAGE 83 ---
+Reasonable adjustments – what can we do
+Below is a list of possible adjustments we can make, this list is not exhaustive and not every 
+adjustment will be appropriate for you, adjustments will be made on a case-by-case basis:
+▪
+Proofreading
+▪
+Clarifying language
+▪
+Resources
+▪
+Introduction to experts
+▪
+Time management
+▪
+Note-taking
+
+
+--- PAGE 84 ---
+Reasonable adjustments – what we cannot 
+do
+The reasonable adjustments offered are designed to remove barriers to applying, they 
+are not designed to make decisions for you or give you advice on an application. With 
+that in mind, the support we offer does not include the below:
+▪
+Providing deadline extensions
+▪
+Choosing which competition to apply to
+▪
+Developing an idea
+▪
+Advising whether your idea is in scope for a competition
+▪
+Offering financial advice
+▪
+Helping with research
+
+
+--- PAGE 85 ---
+Business Growth
+
+
+--- PAGE 86 ---
+Business Growth
+The indispensable partner for ambitious innovators
+Innovate UK Business Growth equips innovation-focused businesses to 
+make the best strategic choices and harness the right resources to 
+accelerate their growth. 
+Thousands of innovators benefit from our intensive and tailored advisory 
+support to achieve their ambitious goals every year.
+We are in their corner – do you want us in yours? Visit iukbg.ukri.org to
+learn more.
+▪97% of clients would recommend us
+▪94% say we impacted their growth
+
+
+--- PAGE 87 ---
+Who do we support?
+▪Ambitious, innovation-focused businesses that have won an Innovate UK 
+competition, and are growing strongly or have high growth potential, may be 
+suitable for support
+▪Registered at Companies House with up to 250 employees​
+▪Management teams motivated to engage fully with us to help achieve growth 
+milestones​
+
+
+--- PAGE 88 ---
+A comprehensive 
+spectrum of innovation 
+and commercial 
+expertise, providing 
+high quality strategic 
+advisory support 
+A single access point
+to the most significant 
+regional, national and 
+international innovation 
+resources
+1:1 support that is 
+flexible and tailored in 
+focus and timescale to 
+the individual needs of 
+innovative businesses
+A service designed around your needs 
+– high quality support combining:
+
+
+--- PAGE 89 ---
+Cyber Action Toolkit
+The NCSC has created a free Cyber Action Toolkit that gives clear bite-sized actions to 
+protect small businesses, their money and reputation from cyber crime.
+Search “NCSC cyber toolkit” or click here: https://cybertoolkit.service.ncsc.gov.uk/ 
+
+
+--- PAGE 90 ---
+Useful 
+information
+
+
+--- PAGE 91 ---
+Useful information
+▪
+UKRI’s General Guidance
+▪
+Innovate UK Business Connect’s Good Application Guide
+▪
+Who we fund
+▪
+Collaboration Agreement Guidance: Lambert Toolkit
+▪
+Innovate UK: Shaping the Future
+Funding opportunities
+To find out more about the competitions currently available you can visit either the Innovation Funding Service (IFS) or 
+the funding finder on the UKRI website. Through these links, you can review the competitions available and decide 
+which ones may be right for you.
+You can sign up to our newsletter to receive all the latest information on our competitions straight to your inbox 
+or register for email alerts to get page updates from Innovate UK.
+The government also offers other opportunities for businesses to get finance and support
+Innovate UK reserves the rights to host competitions on a needs basis and will adjust each competition criteria and 
+scope accordingly. We may occasionally run closed competitions that are for invited applicants only. These are run 
+based on the challenge requirement or need.
+
+
+--- PAGE 92 ---
+Contact
+Innovate UK ukri.org/councils/innovate-uk
+Innovate UK Business Connect https://iuk-business-connect.org.uk/
+Customer Support Services
+0300 321 4357 (Monday - Friday 9am-12pm and 2pm-5pm)
+support@iuk.ukri.org  

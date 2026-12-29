@@ -1,0 +1,905 @@
+{
+  "schema": "aureon.internal_coding_hat_and_otf_benchmark.v1",
+  "timestamp_utc": "2026-12-29T20:00:55Z",
+  "elapsed_total_s": 1564.03,
+  "governance": {
+    "orders": 0,
+    "observation_only": true,
+    "external_cloud_llms": 0,
+    "canonical_base_sha256_verified": true,
+    "local_development_only": true,
+    "production_release": false
+  },
+  "part_a_dual_hat_and_non_regression": {
+    "dual_hat_ready": true,
+    "knowledge_hats": [
+      "conversational",
+      "coding",
+      "base_only"
+    ],
+    "conversational_probes_passed": 3,
+    "conversational_probes_total": 3,
+    "probes": [
+      {
+        "id": "CONV1",
+        "active_knowledge_hat": "conversational",
+        "elapsed_ms": 10537,
+        "passed": true,
+        "preview": "The Harmonic Nexus Core (HNC) is a two-stage structural event detector: Stage 1 scans signals on a phi-spaced Fibonacci grid for Phase-Transition Candidate Points (FTCPs), and Stag"
+      },
+      {
+        "id": "CONV2",
+        "active_knowledge_hat": "conversational",
+        "elapsed_ms": 29594,
+        "passed": true,
+        "preview": "Ogham32 is a reversible 32-state (5-bit) spatial-quinary transducer that replaces static BPE subword tables with four 5-score Ogham aicmi, five Forfeda digraphs, and explicit shift"
+      },
+      {
+        "id": "CONV3",
+        "active_knowledge_hat": "conversational",
+        "elapsed_ms": 3302,
+        "passed": true,
+        "preview": "Across Aureon, a two-sentence overview of how Aureon Plumber protects folded knowledge envelopes and routes the confirmation pipeline to review phases."
+      }
+    ]
+  },
+  "part_b_internal_coding_hat_uplift": {
+    "pre_hat_raw_7b_baseline": 0,
+    "raw_7b_coding_hat_passed": 11,
+    "aureon_os_passed": 15,
+    "direct_7b_hat_wins_inside_aureon_os": 11,
+    "total_scenarios": 15,
+    "hidden_assertions_passed": 116,
+    "hidden_assertions_total": 116,
+    "scenarios": [
+      {
+        "id": "C1",
+        "tier": 1,
+        "title": "String Normalization & Two-Pointer Palindrome",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 11664,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 15294
+        }
+      },
+      {
+        "id": "C2",
+        "tier": 1,
+        "title": "Sieve of Eratosthenes & Prime Factorization",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 25313,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 74,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 48828
+        }
+      },
+      {
+        "id": "C3",
+        "tier": 1,
+        "title": "Merge Overlapping & Touching Closed Intervals",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 13766,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 16611
+        }
+      },
+      {
+        "id": "C4",
+        "tier": 2,
+        "title": "O(1) LRU Cache Class (5,000-Op Throughput Verified)",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 17657,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 85,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 19278
+        }
+      },
+      {
+        "id": "C5",
+        "tier": 2,
+        "title": "Dynamic Programming Levenshtein Edit Distance",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 31118,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 108,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 27707
+        }
+      },
+      {
+        "id": "C6",
+        "tier": 2,
+        "title": "Prefix Trie with '.' Wildcard Search",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 25155,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 106,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 43159
+        }
+      },
+      {
+        "id": "C7",
+        "tier": 3,
+        "title": "Weighted Dijkstra Shortest Path + Exact Path Reconstruction",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 32461,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 139,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 40918
+        }
+      },
+      {
+        "id": "C8",
+        "tier": 3,
+        "title": "Topological Dependency Resolver with Cycle Detection",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 24965,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 77,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 52290
+        }
+      },
+      {
+        "id": "C9",
+        "tier": 3,
+        "title": "Thread-Safe Token-Bucket Rate Limiter (16-Thread Race Verified)",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 20965,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 95,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 53500
+        }
+      },
+      {
+        "id": "C10",
+        "tier": 4,
+        "title": "2-Bug Binary Search Self-Repair (IndexError + Infinite Loop)",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 12102,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 23710
+        }
+      },
+      {
+        "id": "C11",
+        "tier": 4,
+        "title": "2-Bug Kadane Max-Subarray Self-Repair (Negatives + Reset)",
+        "raw_7b_coding_hat": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 9407,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 79,
+          "winning_source": "aureon_7b_coding_hat_direct",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 12811
+        }
+      },
+      {
+        "id": "C12",
+        "tier": 5,
+        "title": "Safe AST Math & Boolean Expression Compiler (Zero eval/exec)",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 11,
+          "failures": [
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('2 + 3 * 4**2') == 50]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('-(10 - 3) * 2') == -14]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('(x**2 + y**2)**0.5', {'x': 3, 'y': 4}) == 5.0]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('1 < x <= 5 and not (x == 2)', {'x': 4}) is True]"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 9489,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 11,
+          "tests_total": 11,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 115,
+          "winning_source": "aureon_unified_code_architect",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 28447
+        }
+      },
+      {
+        "id": "C13",
+        "tier": 5,
+        "title": "Nested Transactional In-Memory Key-Value Database Engine",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected an indented block after 'if' statement on line 48 (<unknown>, line 48)"
+          ],
+          "elapsed_ms": 36756,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 10,
+          "tests_total": 10,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 78,
+          "winning_source": "aureon_unified_code_architect",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 40826
+        }
+      },
+      {
+        "id": "C14",
+        "tier": 5,
+        "title": "Frontier HNC Carry-Free RNS + Exact CRT Signed Matrix Multiply",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected an indented block after 'if' statement on line 8 (<unknown>, line 9)"
+          ],
+          "elapsed_ms": 12356,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 82,
+          "winning_source": "aureon_unified_code_architect",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 33562
+        }
+      },
+      {
+        "id": "C15",
+        "tier": 5,
+        "title": "Zero-Web-Call Code-Mycelia Multi-Hop Composition (LRU + TokenBucket)",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 8)"
+          ],
+          "elapsed_ms": 22643,
+          "active_knowledge_hat": "coding"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 112,
+          "winning_source": "aureon_unified_code_architect",
+          "active_knowledge_hat": "coding",
+          "wall_ms": 60585
+        }
+      }
+    ]
+  },
+  "part_c_on_the_fly_unseen_expansion": {
+    "raw_7b_coding_hat_passed": 0,
+    "aureon_os_otf_passed": 8,
+    "total_scenarios": 8,
+    "hidden_assertions_passed": 35,
+    "hidden_assertions_total": 35,
+    "live_layer01_algo_specs_acquired": 6,
+    "replay_ledger_rows_before": 15,
+    "replay_ledger_rows_after": 23,
+    "coding_status_coding_hat_loaded": true,
+    "scenarios": [
+      {
+        "id": "OTF1",
+        "title": "Unseen Fenwick Tree / Binary Indexed Tree (O(log n) Point Update & Range Sum)",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax. Perhaps you forgot a comma? (<unknown>, line 8)"
+          ],
+          "elapsed_ms": 13553
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 73,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 10544155,
+          "replay_total_rows": 16,
+          "wall_ms": 48697
+        }
+      },
+      {
+        "id": "OTF2",
+        "title": "Unseen SHA-256 ConsistentHashRing with Virtual Replicas",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 7)"
+          ],
+          "elapsed_ms": 15126
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 4,
+          "tests_total": 4,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 82,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "bisect.bisect_left",
+            "bisect.bisect_right",
+            "bisect.insort",
+            "hashlib.sha256",
+            "hashlib.blake2b"
+          ],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 57961045,
+          "replay_total_rows": 17,
+          "wall_ms": 75446
+        }
+      },
+      {
+        "id": "OTF3",
+        "title": "Unseen Prefix-Free Huffman Codec (`huffman_encode` / `huffman_decode`)",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 6,
+          "failures": [
+            "NameError: name 'huffman_encode' is not defined [assert huffman_encode('') == ('', {})]",
+            "NameError: name 'huffman_decode' is not defined [assert huffman_decode('', {}) == '']",
+            "NameError: name 'huffman_encode' is not defined [b1, c1 = huffman_encode('zzzzzz')]",
+            "skipped_after_setup_error@3"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 14549
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 106,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "heapq.heappush",
+            "heapq.heappop",
+            "heapq.heapify",
+            "heapq.nlargest"
+          ],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 90909895,
+          "replay_total_rows": 18,
+          "wall_ms": 42402
+        }
+      },
+      {
+        "id": "OTF4",
+        "title": "Unseen A* 2D Grid Shortest Path with Manhattan Heuristic",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 5)"
+          ],
+          "elapsed_ms": 20730
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "heapq.heappush",
+            "heapq.heappop",
+            "threading.Lock",
+            "ast.parse",
+            "ast.walk",
+            "ast.unparse"
+          ],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 10344365,
+          "replay_total_rows": 19,
+          "wall_ms": 52163
+        }
+      },
+      {
+        "id": "OTF5",
+        "title": "Unseen Cryptographic SHA-256 MerkleTree + Inclusion Proof Verifier",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: closing parenthesis ')' does not match opening parenthesis '[' (<unknown>, line 8)"
+          ],
+          "elapsed_ms": 35037
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 1,
+          "tests_total": 1,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 79,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "hashlib.sha256",
+            "hashlib.blake2b"
+          ],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 32002735,
+          "replay_total_rows": 20,
+          "wall_ms": 109707
+        }
+      },
+      {
+        "id": "OTF6",
+        "title": "Unseen Bit-Packed Double-Hashed BloomFilter",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected an indented block after function definition on line 12 (<unknown>, line 13)"
+          ],
+          "elapsed_ms": 36314
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 3,
+          "tests_total": 3,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 80,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "hashlib.sha256",
+            "hashlib.blake2b"
+          ],
+          "layer01_sources_used": [
+            "wikipedia_rest_api"
+          ],
+          "layer01_records_count": 1,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 232544045,
+          "replay_total_rows": 21,
+          "wall_ms": 93285
+        }
+      },
+      {
+        "id": "OTF7",
+        "title": "Unseen 3-Bug CircularRingBuffer Autonomous AST Self-Repair",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 9,
+          "failures": [
+            "NameError: name 'CircularRingBuffer' is not defined [rb = CircularRingBuffer(3)]",
+            "skipped_after_setup_error@1",
+            "skipped_after_setup_error@2",
+            "skipped_after_setup_error@3"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 6196
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 75,
+          "extra_notes": [],
+          "winning_source": "aureon_ast_beam_self_repair",
+          "has_unified_diff": true,
+          "stdlib_introspected": [
+            "bisect.bisect_left",
+            "bisect.bisect_right"
+          ],
+          "layer01_sources_used": [],
+          "layer01_records_count": 0,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 11717795,
+          "replay_total_rows": 22,
+          "wall_ms": 9206
+        }
+      },
+      {
+        "id": "OTF8",
+        "title": "Unseen Zero-Web-Call Multi-Hop Mycelia Composition (`VerifiedMerkleConsistentRouter`)",
+        "raw_7b_coding_hat": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 7)"
+          ],
+          "elapsed_ms": 31868
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 1,
+          "tests_total": 1,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 118,
+          "extra_notes": [],
+          "winning_source": "aureon_otf_compositional_expander",
+          "has_unified_diff": false,
+          "stdlib_introspected": [
+            "bisect.bisect_left",
+            "bisect.bisect_right",
+            "hashlib.sha256",
+            "hashlib.blake2b"
+          ],
+          "layer01_sources_used": [],
+          "layer01_records_count": 0,
+          "mycelia_recall_hops": 4,
+          "mycelia_recall_web_calls": 0,
+          "godel_id": 44272885,
+          "replay_total_rows": 23,
+          "wall_ms": 88704
+        }
+      }
+    ]
+  },
+  "part_d_plumber_enclave": {
+    "plumber_seal_ok": true,
+    "plumber_restored_simplices": 29,
+    "plumber_low_gamma_quarantined": true,
+    "enclave_ok": true
+  }
+}

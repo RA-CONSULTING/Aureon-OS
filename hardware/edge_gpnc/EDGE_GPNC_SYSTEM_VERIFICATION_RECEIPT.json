@@ -1,0 +1,101 @@
+{
+  "schema": "aureon.edge_gpnc_hardware_system_verification.v1",
+  "generated_utc": "2026-12-29T15:07:33.593072+00:00",
+  "rtl_modules": [
+    "hardware/edge_gpnc/rtl/gpnc_vogel_decoder.sv",
+    "hardware/edge_gpnc/rtl/rns_p8_mac_tile.sv",
+    "hardware/edge_gpnc/rtl/ocdm_fresnel_framer.sv",
+    "hardware/edge_gpnc/rtl/fail_closed_safety_fsm.sv",
+    "hardware/edge_gpnc/rtl/aureon_edge_gpnc_top.sv"
+  ],
+  "layer1_gpnc_and_rns": {
+    "gpnc_bits_per_param": 1.75,
+    "gpnc_tensor_cosine_similarity": 0.8862,
+    "rtl_vogel_decoder_sample_q3_12": [
+      1072,
+      -987,
+      -2678,
+      -3226
+    ],
+    "rns_p8_rtl_dot_product": -12567,
+    "rns_p8_exact_dot_product": -12567,
+    "rns_p8_dot_abs_err": 0,
+    "rns_p8_32x32_matmul_max_err": 0,
+    "rns_p12_32x32_matmul_max_err": 0,
+    "baker_spectral_gap_6_primes": 0.012903
+  },
+  "layer2_ocdm_ble_interconnect": {
+    "frame_size": 1024,
+    "n_channels": 36,
+    "noiseless_max_err": 5.551115123125783e-16,
+    "input_snr_db": 0.0,
+    "matched_filter_output_snr_db": 14.908,
+    "checkpoint_frame_bytes": 1024,
+    "compression_vs_2949120b": 288.0,
+    "ble_dle_pdu_count": 5,
+    "ble_dle_pdu_sizes": [
+      251,
+      251,
+      251,
+      251,
+      20
+    ],
+    "frame_crc16_hex": "0x26F1",
+    "ble_ocdm_end_to_end_exact": true
+  },
+  "layer3_fail_closed_safety_fsm": {
+    "clock_mhz": 150.0,
+    "halt_latency_ns": 6.67,
+    "normal_token_receipt_sha256": "d9b985aef1374619809cca5d31b88a4f45cd519780ba1bef79fe298a3cd08629",
+    "fault_injection_scenarios": [
+      {
+        "scenario": "over_temperature",
+        "halted_fail_closed": true,
+        "fault_code": 1,
+        "receipt_sha256": "691176bfda621bdbf38c8a5634f385a51e4a9c47c4c5a050675e3538756c536b"
+      },
+      {
+        "scenario": "voltage_droop",
+        "halted_fail_closed": true,
+        "fault_code": 2,
+        "receipt_sha256": "73ba5c61a3d9f9371ea65515be22c39904a8aff005e20a64065d5f1db1a18ac5"
+      },
+      {
+        "scenario": "corrupted_ble_frame",
+        "halted_fail_closed": true,
+        "fault_code": 8,
+        "receipt_sha256": "324f5b8f3bcae310e48529df64027d5f7441354eb49c46ebafecb8aaf7f41b71"
+      }
+    ],
+    "fault_injection_detection_pct": 100.0,
+    "sha256_receipt_chain_count": 4,
+    "sha256_receipt_chain_valid": true
+  },
+  "energy_and_power_model": {
+    "model_params_b": 7.0,
+    "weight_footprint_gib": {
+      "bf16": 13.039,
+      "int8": 6.519,
+      "gpnc_1p75b": 1.426,
+      "compression_vs_bf16": 9.1429,
+      "dram_bytes_reduction_pct": 89.06
+    },
+    "energy_per_token_mj": {
+      "bf16_dram_baseline_mj": 2247.7,
+      "int8_dram_baseline_mj": 1122.8,
+      "edge_gpnc_fpga_phase1_mj": 50.98,
+      "edge_gpnc_asic_phase2_mj": 27.97,
+      "fpga_gain_vs_bf16_x": 44.09,
+      "fpga_gain_vs_int8_x": 22.03,
+      "asic_gain_vs_bf16_x": 80.35
+    },
+    "inter_node_sync_energy": {
+      "wifi_2_95mb_bf16_mj": 306.708,
+      "ble_5x_1024b_ocdm_mj": 0.1134,
+      "ble_power_mw": 18.0,
+      "ble_airtime_ms": 6.3,
+      "link_energy_reduction_x": 2704.0
+    }
+  },
+  "system_receipt_sha256": "7d8fa3784846f8525f45c1a40f467e50b31efd43e655c48a6af6022f40f461d3"
+}

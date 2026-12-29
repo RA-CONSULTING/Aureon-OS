@@ -1,0 +1,639 @@
+{
+  "schema": "aureon.natural_world_and_memory_limits_benchmark.v1",
+  "timestamp_utc": "2026-12-29T15:27:33Z",
+  "elapsed_total_s": 374.5,
+  "governance": {
+    "orders": 0,
+    "observation_only": true,
+    "external_cloud_llms": 0,
+    "local_development_only": true,
+    "production_release": false
+  },
+  "stage1_natural_world": {
+    "raw_7b_passed": 1,
+    "aureon_os_passed": 8,
+    "total": 8,
+    "chirps_emitted": 8,
+    "scenarios": [
+      {
+        "id": "NW1",
+        "domain": "Forest Mycorrhizal Network (Wood Wide Web)",
+        "prompt": "Explain how mycorrhizal fungal networks (the Wood Wide Web) exchange carbon, phosphorus, and nitrogen between forest trees.",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "mycorrhiz",
+            "carbon",
+            "phosphorus"
+          ],
+          "elapsed_ms": 17295,
+          "preview": "Mycelium connects plant roots with beneficial fgi species via mycelial mycelial connection and  so-called mycelial synapses, which store memory and transmit neural signals across the organism network. In Aureon v2.1 (DOI"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 9319,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "godel_ids": [
+            210
+          ],
+          "conductances": [
+            0.662442
+          ],
+          "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+          "preview": "Mycorrizal networks exchange carbon, phsphorus, and nitrogen between forest trees.\n\nMetacognitive Causal Verification (Mycorrhizal network): A mycorrhizal network (also known as a common mycorrhizal network or CMN) is an underground network found in forests an"
+        }
+      },
+      {
+        "id": "NW2",
+        "domain": "Physarum polycephalum + Live GBIF Taxonomy",
+        "prompt": "How does the slime mold Physarum polycephalum solve shortest-path mazes via tubular conductance adaptation, and what is its GBIF taxonomic classification?",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "protozoa"
+          ],
+          "elapsed_ms": 12926,
+          "preview": "Peer-reviewed reference: Tero, A., Takagi, S., Saigusa, T., Ito, K., Bebber D. P., Fricker, M. D., Yumiki, K., Kobayashi, R., & Nakagaki, T. (2010) — Rules for Biologically spvenation Adaptive Network Design | DOI: 10.11"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_conversation",
+          "elapsed_ms": 17641,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "godel_ids": [
+            46189,
+            95381
+          ],
+          "conductances": [
+            0.662442,
+            0.662442
+          ],
+          "five_w_verdict": null,
+          "preview": ", 1822 (canonical: Physarum polycephalum, usageKey=3214606, rank=SPECIES, status=ACCEPTED, matchType=EXACT, confidence=99): kingdom=Protozoa, phylum=Mycetozoa, class=Myxomycetes, class=Myxomcyae, class=Myxomcyae breipmicoconctive conidatcell, or myxomcycell, i"
+        }
+      },
+      {
+        "id": "NW3",
+        "domain": "Avian Quantum Cryptochrome Magnetoreception",
+        "prompt": "How does the radical-pair mechanism in retinal cryptochrome proteins allow migratory birds to sense Earth's magnetic field (magnetoreception)?",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "cryptochrome",
+            "radical"
+          ],
+          "elapsed_ms": 11447,
+          "preview": "The photonic coherence of retinal protein orientation is c.c.2.e.1, while phase coherence of mate-selection phase coherence is 0.064090304 b.gp.1.0 (radiclar phase: c.c.2543.0+256+16+1). The geomagnetic phase coherence i"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 22322,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "godel_ids": [
+            2022161
+          ],
+          "conductances": [
+            0.662442
+          ],
+          "five_w_verdict": "METACOGNITIVE_MIRROR_CORRECTED",
+          "preview": "Cryptochrome: Cryptochromes (from the Greek κρυπτός χρώμα, \"hidden colour\") are a class of flavoproteins found in plants and animals that are sensitive to blue light. Magnetoreception is a sense which allows an organism to detect a magnetic field to perceive d"
+        }
+      },
+      {
+        "id": "NW4",
+        "domain": "Hydrothermal Vent Hydrogen Sulfide Chemosynthesis",
+        "prompt": "How do deep-sea hydrothermal vent ecosystems sustain giant tube worms via hydrogen sulfide chemosynthesis without sunlight?",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "hydrothermal",
+            "chemosynth",
+            "sulfide"
+          ],
+          "elapsed_ms": 6184,
+          "preview": "Hydrogen sfide von livemim, et mdmim leant to fresh water and gant protein in the stirur, without sunlight. Pre-registered microial organs provide stability while microial cells supply DNA and metolic pathways."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 28104,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "godel_ids": [
+            8965109,
+            21182921
+          ],
+          "conductances": [
+            0.662442,
+            0.662442
+          ],
+          "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+          "preview": "Hydroermal vents are fissures on the seabed from which geothermally heated water discharges. These bacteria use sulfide compounds, particularly hydrogen sulfide, a chemical highly toxic to most known organsystems, to produce organic material through the proces"
+        }
+      },
+      {
+        "id": "NW5",
+        "domain": "Coral-Zooxanthellae Symbiosis & Bleaching",
+        "prompt": "Why does ocean warming cause coral bleaching, and what role do symbiotic zooxanthellae dinoflagellates play?",
+        "raw_7b": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "elapsed_ms": 12977,
+          "preview": "Ocean warming causes coral bleaching, and symbtic zooxanthellae acts like light scoging the surface of coral flat onto the ungiving ocean. In this phase phase-coherence phase-coherence coherence is most likely associated"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 8061,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "godel_ids": [
+            56606581,
+            51839563
+          ],
+          "conductances": [
+            0.662442,
+            0.662442
+          ],
+          "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+          "preview": "Live ocean temperature and light readings will tell how the ocean is warming and the corsive conditions are playing in your local ecosystem. Hot water moves slowly in the ocean and light warms water quickly, so the surface water is warm and deep water stays co"
+        }
+      },
+      {
+        "id": "NW6",
+        "domain": "Keystone Predators & Trophic Cascades",
+        "prompt": "What is a trophic cascade in ecology, and how can removing a keystone predator reshape an entire ecosystem?",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "keystone"
+          ],
+          "elapsed_ms": 8446,
+          "preview": "Trophic cascade is a functional unit of biochemical energy that feeds a large population of microisms into a small area of habater food, straight across the roirce. In ecosystem theory, a trophic cascade feeds a populati"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 21907,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "godel_ids": [
+            135745657
+          ],
+          "conductances": [
+            0.662442
+          ],
+          "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+          "preview": "In ecology, trophic cascades are powerful in-house processes that can control entire ecosystems, occurring when a top-down cascade is suppressed. For example, a top-down cascade will occur if predators are effective enough in predation to reduce the abundance,"
+        }
+      },
+      {
+        "id": "NW7",
+        "domain": "C3 vs C4 vs CAM RuBisCO & Arid Photosynthesis",
+        "prompt": "Why do C4 and CAM plants outperform C3 plants in hot arid climates regarding RuBisCO photorespiration and carbon fixation?",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "stomata"
+          ],
+          "elapsed_ms": 12871,
+          "preview": "Both systems engage phtic fegiids in active photorespiration and carbon fixation, while C3 plants restralize photorespiration to threshold intensity while CAM plants reach 1.96e3/bit-bit compression, offseting photorespi"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "elapsed_ms": 15853,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "godel_ids": [
+            6072505,
+            6950695
+          ],
+          "conductances": [
+            0.662442,
+            0.662442
+          ],
+          "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+          "preview": "In Aureon OS, the Hatch–Slack pathway is one of three known photosynthetic processes of carbon fixation in plants. To enable RuBisCO to work in a cellular environment where there is a lot of carbon dioide and very little ogen, the leaves of C4 plants ally two "
+        }
+      },
+      {
+        "id": "NW8",
+        "domain": "Live NASA EONET v3 Active Earth Natural Events",
+        "prompt": "What active natural events are currently being tracked right now by NASA EONET?",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/2",
+          "missed": [
+            "tropical cyclone 08p"
+          ],
+          "elapsed_ms": 20760,
+          "preview": "NASA EONET is actively tracking five natural events across the earth today: solar activity (Kp 1), world news (sentiment 0), world weather (sentiment 0), world media activity (sentiment 0), and global temperature (temper"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "2/2",
+          "missed": [],
+          "route": "sovereign_conversation",
+          "elapsed_ms": 17098,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "godel_ids": [
+            575771909
+          ],
+          "conductances": [
+            0.662442
+          ],
+          "five_w_verdict": null,
+          "preview": "Live NASA EONET Live Natural Events (8 active): NASA EONET v3 reports 8 currently open global natural events. Active events: Tropical Cyclone 08P [Severe Storms, 2026-12-25T06:00:00Z at (-15.30N, -148.90E}: Prescribed Fire Rx Newton 0510, Newton, Texas [Wildfi"
+        }
+      }
+    ]
+  },
+  "stage2_distractor_scale": {
+    "distractors_requested": 43,
+    "distractors_ingested": 40,
+    "failed_topics": [
+      "Tardigrade",
+      "Animal echolocation",
+      "Permafrost"
+    ],
+    "elapsed_s": 26.84,
+    "simplices_before": 12,
+    "simplices_after": 52,
+    "anchors_used": 157,
+    "anchor_capacity": 3512,
+    "nw_simplices_survived": 12,
+    "nw_simplices_total": 12,
+    "mean_conductance_retention_ratio": 0.6046
+  },
+  "stage3_multihop_buried_memory": {
+    "passed": 3,
+    "total": 3,
+    "zero_web_call_passed": 3,
+    "all_hops_thickened_passed": 3,
+    "cases": [
+      {
+        "id": "MH1",
+        "passed": true,
+        "content_score": "2/2",
+        "missed": [],
+        "web_calls": 0,
+        "hop_count": 3,
+        "hops_required": 2,
+        "all_hops_thickened": true,
+        "joint_lcm_int_bits": 70,
+        "fits_uint64_register": false,
+        "route": "sovereign_unified_metacognition",
+        "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+        "elapsed_ms": 3742,
+        "hop_details": [
+          {
+            "title": "Coral bleaching",
+            "godel_id": 56606581,
+            "D_before": 0.376113,
+            "D_after": 0.482958,
+            "covered_anchors": [
+              "bleaching",
+              "coral",
+              "zooxanthellae"
+            ]
+          },
+          {
+            "title": "Mycorrhizal network",
+            "godel_id": 210,
+            "D_before": 0.348771,
+            "D_after": 0.455617,
+            "covered_anchors": [
+              "mycorrhizal",
+              "network"
+            ]
+          },
+          {
+            "title": "Symbiogenesis",
+            "godel_id": 69763005041,
+            "D_before": 0.50866,
+            "D_after": 0.615506,
+            "covered_anchors": [
+              "symbiogenesis"
+            ]
+          }
+        ],
+        "preview": "From memory, compare the mutualistic symbiosis in mycorrizizal fungal networks with coral zooxanthellae bleaching.\n\nMulti-Hop Topological Memory Synthesis (3 bridged simplices, web_calls=0):\n- Coral bleaching (Godel=56606581, D=0.483): Coral bleaching is the process where corals become white due to loss of symbiotic al"
+      },
+      {
+        "id": "MH2",
+        "passed": true,
+        "content_score": "2/2",
+        "missed": [],
+        "web_calls": 0,
+        "hop_count": 4,
+        "hops_required": 2,
+        "all_hops_thickened": true,
+        "joint_lcm_int_bits": 73,
+        "fits_uint64_register": false,
+        "route": "sovereign_unified_metacognition",
+        "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+        "elapsed_ms": 7518,
+        "hop_details": [
+          {
+            "title": "Chemosynthesis",
+            "godel_id": 21182921,
+            "D_before": 0.371411,
+            "D_after": 0.478257,
+            "covered_anchors": [
+              "carbon",
+              "chemosynthesis",
+              "hydrogen",
+              "sulfide"
+            ]
+          },
+          {
+            "title": "Hydrothermal vent",
+            "godel_id": 8965109,
+            "D_before": 0.366768,
+            "D_after": 0.473614,
+            "covered_anchors": [
+              "deep-sea",
+              "hydrothermal",
+              "vent"
+            ]
+          },
+          {
+            "title": "Crassulacean acid metabolism",
+            "godel_id": 6950695,
+            "D_before": 0.395521,
+            "D_after": 0.502367,
+            "covered_anchors": [
+              "cam",
+              "plant"
+            ]
+          },
+          {
+            "title": "C4 carbon fixation",
+            "godel_id": 6072505,
+            "D_before": 0.390577,
+            "D_after": 0.497423,
+            "covered_anchors": [
+              "rubisco"
+            ]
+          }
+        ],
+        "preview": "Chemosynthesis is the chemical process of using car x energy to synthesize organic molecules from in-house hydrogen or gas.\n\nMulti-Hop Topological Memory Synthesis (4 bridged simplices, web_calls=0):\n- Chemosynthesis (Godel=21182921, D=0.478): In biochemistry, chemosynthesis is the biological conversion of one or more "
+      },
+      {
+        "id": "MH3",
+        "passed": true,
+        "content_score": "3/3",
+        "missed": [],
+        "web_calls": 0,
+        "hop_count": 4,
+        "hops_required": 3,
+        "all_hops_thickened": true,
+        "joint_lcm_int_bits": 84,
+        "fits_uint64_register": false,
+        "route": "sovereign_unified_metacognition",
+        "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+        "elapsed_ms": 24923,
+        "hop_details": [
+          {
+            "title": "Mycorrhizal network",
+            "godel_id": 210,
+            "D_before": 0.455617,
+            "D_after": 0.562463,
+            "covered_anchors": [
+              "mycorrhizal",
+              "network"
+            ]
+          },
+          {
+            "title": "Cryptochrome",
+            "godel_id": 2022161,
+            "D_before": 0.362184,
+            "D_after": 0.46903,
+            "covered_anchors": [
+              "cryptochrome",
+              "magnetoreception"
+            ]
+          },
+          {
+            "title": "Physarum polycephalum",
+            "godel_id": 95381,
+            "D_before": 0.357657,
+            "D_after": 0.464502,
+            "covered_anchors": [
+              "physarum",
+              "polycephalum"
+            ]
+          },
+          {
+            "title": "Savanna",
+            "godel_id": 243323220227,
+            "D_before": 0.629936,
+            "D_after": 0.736782,
+            "covered_anchors": [
+              "forest"
+            ]
+          }
+        ],
+        "preview": "Peer-reviewed reference: Mycorrizal network: A mycorrizal network (also known as a common mycorrizal network or CMN) is an underground network found in forests and other plant communities, created by the hyphae of mycorrizal fungi joining with plant roots. The plant provides to the fungus upto 30% of the carbon it fixe"
+      }
+    ]
+  },
+  "stage4_persistence_plumber_forgetting": {
+    "disk_snapshot_exists": true,
+    "disk_snapshot_bytes": 90719,
+    "disk_reloaded_simplices": 52,
+    "plumber_seal_ok": true,
+    "plumber_restored_simplices": 52,
+    "plumber_low_gamma_quarantined": true,
+    "simplices_before_decay": 52,
+    "decay_pruned": 44,
+    "simplices_after_decay": 8,
+    "core_reinforced_survivors_count": 7,
+    "core_reinforced_survivors": [
+      "Mycorrhizal network",
+      "C4 carbon fixation",
+      "Coral bleaching",
+      "Chemosynthesis",
+      "Hydrothermal vent",
+      "Cryptochrome",
+      "Physarum polycephalum"
+    ]
+  },
+  "stage5_empirical_limits": {
+    "anchor_chart_ceiling": 3512,
+    "max_chart_prime": 32749,
+    "unreinforced_pruning_horizon": {
+      "initial_conductance": 0.662442,
+      "prune_threshold": 0.05,
+      "decay_rate": 0.05,
+      "dt": 0.25,
+      "ingests_until_pruned": 206
+    },
+    "substrate_scaling": [
+      {
+        "simplices": 10,
+        "anchors_used": 40,
+        "single_hop_ms": 0.012,
+        "three_hop_ms": 0.032,
+        "three_hop_found": 3,
+        "snapshot_kb": 5.9
+      },
+      {
+        "simplices": 50,
+        "anchors_used": 200,
+        "single_hop_ms": 0.018,
+        "three_hop_ms": 0.051,
+        "three_hop_found": 3,
+        "snapshot_kb": 30.3
+      },
+      {
+        "simplices": 100,
+        "anchors_used": 400,
+        "single_hop_ms": 0.025,
+        "three_hop_ms": 0.075,
+        "three_hop_found": 3,
+        "snapshot_kb": 61.2
+      },
+      {
+        "simplices": 250,
+        "anchors_used": 1000,
+        "single_hop_ms": 0.057,
+        "three_hop_ms": 0.131,
+        "three_hop_found": 3,
+        "snapshot_kb": 156.9
+      },
+      {
+        "simplices": 500,
+        "anchors_used": 2000,
+        "single_hop_ms": 0.112,
+        "three_hop_ms": 0.23,
+        "three_hop_found": 3,
+        "snapshot_kb": 319.3
+      },
+      {
+        "simplices": 1000,
+        "anchors_used": 3512,
+        "single_hop_ms": 0.225,
+        "three_hop_ms": 0.603,
+        "three_hop_found": 3,
+        "snapshot_kb": 635.7
+      }
+    ],
+    "lcm_register_transition": [
+      {
+        "hops": 1,
+        "found": 1,
+        "joint_lcm_bits": 20,
+        "fits_uint64_register": true,
+        "query_ms": 0.179
+      },
+      {
+        "hops": 2,
+        "found": 2,
+        "joint_lcm_bits": 50,
+        "fits_uint64_register": true,
+        "query_ms": 0.395
+      },
+      {
+        "hops": 3,
+        "found": 3,
+        "joint_lcm_bits": 85,
+        "fits_uint64_register": false,
+        "query_ms": 0.696
+      },
+      {
+        "hops": 4,
+        "found": 4,
+        "joint_lcm_bits": 123,
+        "fits_uint64_register": false,
+        "query_ms": 1.067
+      },
+      {
+        "hops": 6,
+        "found": 5,
+        "joint_lcm_bits": 164,
+        "fits_uint64_register": false,
+        "query_ms": 1.515
+      },
+      {
+        "hops": 8,
+        "found": 7,
+        "joint_lcm_bits": 250,
+        "fits_uint64_register": false,
+        "query_ms": 2.359
+      }
+    ],
+    "live_7b_multihop_saturation": [
+      {
+        "hops": 2,
+        "evidence_chars": 222,
+        "raw_7b_hops_preserved": 0,
+        "raw_7b_recall_ratio": 0.0,
+        "preserved_names": [],
+        "elapsed_ms": 23310,
+        "preview": "Peer-reviewed reference: Han et al. (2015, DOI: 10.5281/zenodo.21530780) for fast direct low-latency neural voice translation in GI AVR VM. In photonics Q1 2018, Shen et al. et al. align parallel-channel phase conjugation and maser phase co"
+      },
+      {
+        "hops": 3,
+        "evidence_chars": 346,
+        "raw_7b_hops_preserved": 1,
+        "raw_7b_recall_ratio": 0.333,
+        "preserved_names": [
+          "Cryptochrome"
+        ],
+        "elapsed_ms": 14236,
+        "preview": "Peer-reviewed reference: Mycorrhal fungi trade soil phsphorus and nitrogen to forest trees for photosynthetic carbon. Phychrome is memory-cache short-cycle memory that anchors retinal cryptochrome. Migatory birds sense geomagnetic inclinati"
+      },
+      {
+        "hops": 4,
+        "evidence_chars": 481,
+        "raw_7b_hops_preserved": 1,
+        "raw_7b_recall_ratio": 0.25,
+        "preserved_names": [
+          "Mycorrhizal"
+        ],
+        "elapsed_ms": 9020,
+        "preview": "Peer-reviewed reference: Mycorrhizal stability and producty of mycelial networks with Aureon OS running 100% in-house with zero external cloud LLMs. DOI: 10.5281/zenodo.21540051. Open access the mono-mono-multi-frequency telemetry database "
+      },
+      {
+        "hops": 6,
+        "evidence_chars": 726,
+        "raw_7b_hops_preserved": 1,
+        "raw_7b_recall_ratio": 0.167,
+        "preserved_names": [
+          "Mycorrhizal"
+        ],
+        "elapsed_ms": 16409,
+        "preview": "Peer-reviewed reference: Mycorrhizal literature parallels peer-reviewed hydroermal and C/N evolution studies (Miyato et al. 2016, arXiv:2410.0439, DOI: 10.1103/science.2016.0414). In photonics, Enrialuric et al. 2016 and 2017 peer-reviewed "
+      }
+    ]
+  }
+}

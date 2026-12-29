@@ -17,7 +17,7 @@ from typing import Any, Dict, Sequence, Tuple
 
 import numpy as np
 
-from aureon.core.aureon_chirp_bus import get_chirp_bus
+import aureon.core.aureon_chirp_bus as _aureon_chirp_bus
 from aureon.core.gpnc_prime_compression import first_n_primes
 from aureon.decoders.ogham_wavepacket import OghamWavepacketCodec
 
@@ -150,7 +150,7 @@ def emit_ogham_swar_chirp(
     emitted = False
     bus_id = None
     try:
-        bus = get_chirp_bus()
+        bus = _aureon_chirp_bus.get_chirp_bus()
         bus_id = id(bus)
         emitted = bool(
             bus.emit_signal(
@@ -197,7 +197,7 @@ def emit_v2_checkpoint_chirp(
 ) -> bool:
     """Broadcast a lightweight HNC v2 Fibonacci-checkpoint telemetry chirp onto singleton bus."""
     try:
-        bus = get_chirp_bus()
+        bus = _aureon_chirp_bus.get_chirp_bus()
         return bool(
             bus.emit_signal(
                 signal_type="HNC_V2_OCDM_CKPT",

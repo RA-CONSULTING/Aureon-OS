@@ -1,0 +1,31 @@
+{
+  "adapter_module_count": 196,
+  "alpha": 32.0,
+  "base_model": "aureon-7b-v65k",
+  "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+  "corpus": "aureon_coding_sft.jsonl",
+  "dropout": 0.0,
+  "epochs": 4,
+  "final_loss": 0.0029,
+  "format": "aureon-lora-v1",
+  "optimizer_steps": 108,
+  "quantize": "4bit",
+  "r": 16,
+  "shards": [
+    "adapter_model-00001-of-00002.safetensors",
+    "adapter_model-00002-of-00002.safetensors"
+  ],
+  "target_modules": [
+    "down_proj",
+    "gate_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "up_proj",
+    "v_proj"
+  ],
+  "train_seconds": 750.2,
+  "trainable_params": 40370176,
+  "trained_rows": 211,
+  "warm_started": false
+}

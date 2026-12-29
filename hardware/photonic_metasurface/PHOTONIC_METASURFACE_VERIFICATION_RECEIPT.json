@@ -1,0 +1,26 @@
+{
+  "project": "Aureon Diffractive-Meta (Comp. 2616 - Investor Partnerships: National Materials 1)",
+  "generated_utc": "2026-12-29T15:07:33.773680+00:00",
+  "material_system": "Foundry-compatible Si3N4 nanopillar metasurface on fused silica (SiO2) at 1550 nm",
+  "wavelength_nm": 1550.0,
+  "pitch_nm": 775.0,
+  "full_2pi_etch_depth_nm": 2787.8,
+  "eight_level_step_height_nm": 348.5,
+  "fabrication_etch_sigma_nm": 6.0,
+  "thermal_phase_sigma_deg": 1.0,
+  "ideal_mask_port_coupling_eff": 0.9999,
+  "three_bit_etched_mean_coupling_eff": 0.9519,
+  "three_bit_etched_std_coupling_eff": 0.0011,
+  "null_port_crosstalk_mean": 0.005475,
+  "optical_extinction_contrast_db": 22.4,
+  "published_quartz_dwc_baselines": {
+    "quartz_bv2_ideal_success": 0.9935,
+    "quartz_bv2_3bit_drift1deg_success": 0.9384,
+    "quartz_bv3_ideal_success": 0.9043,
+    "quartz_bv3_3bit_drift1deg_success": 0.8013,
+    "quartz_grover2_ideal_success": 0.9917,
+    "quartz_grover2_3bit_drift1deg_success": 0.9372
+  },
+  "passive_optical_insertion_power_mw": 0.0,
+  "receipt_sha256": "6639fe619ae1212908a715693829ccdafa613177a013635d7c51eee74b3a4016"
+}

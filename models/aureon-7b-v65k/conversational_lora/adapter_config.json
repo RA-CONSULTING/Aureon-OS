@@ -3,11 +3,12 @@
   "alpha": 32.0,
   "base_model": "aureon-7b-v65k",
   "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+  "corpus": "aureon_hnc_full_research_sft.jsonl",
   "dropout": 0.0,
   "epochs": 3,
-  "final_loss": 0.2443,
+  "final_loss": 0.0153,
   "format": "aureon-lora-v1",
-  "optimizer_steps": 225,
+  "optimizer_steps": 228,
   "r": 16,
   "shards": [
     "adapter_model-00001-of-00002.safetensors",
@@ -22,7 +23,8 @@
     "up_proj",
     "v_proj"
   ],
-  "train_seconds": 1294.5,
+  "train_seconds": 1758.7,
   "trainable_params": 40370176,
-  "trained_rows": 599
+  "trained_rows": 608,
+  "warm_started": true
 }

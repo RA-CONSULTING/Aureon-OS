@@ -550,6 +550,22 @@ class AureonCognition:
             if qa:
                 blocks.append(f"[aureon_qa_dataset] {qa}")
 
+            try:
+                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                lwm = get_live_topological_world_memory()
+                if lwm.records_by_godel:
+                    lwm_ev = lwm.format_tool_evidence(prompt, top_k=2)
+                    if lwm_ev:
+                        blocks.append(lwm_ev)
+                        sources.append({
+                            "title": "live_topological_world_memory",
+                            "path": "aureon/intelligence/live_knowledge_streamer.py",
+                            "score": "layer01",
+                        })
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("topological world memory lookup skipped: %s", exc)
+
         system = _OPERATOR_PERSONA
         if not self._allow_repo_grounding:
             system += (

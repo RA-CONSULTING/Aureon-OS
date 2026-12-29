@@ -1,0 +1,48 @@
+{
+  "project": "Aureon QGITA-Sense (Competition 2624 - Strand 2 - Theme 3 Sensing)",
+  "generated_utc": "2026-12-29T15:07:33.658467+00:00",
+  "stream_samples": 4000,
+  "planted_structural_events": 8,
+  "detected_events": 8,
+  "event_recall": 1.0,
+  "false_wake_frames": 2,
+  "woken_frames": 86,
+  "duty_cycle_pct": 2.183,
+  "sleep_duty_pct": 97.817,
+  "always_on_power_mw": 185.0,
+  "qgita_sense_avg_power_mw": 5.888,
+  "energy_reduction_x": 31.42,
+  "energy_per_second_always_on_mj": 185.0,
+  "energy_per_second_qgita_mj": 5.888,
+  "rtl_vs_float_lighthouse_max_err": 0.000585,
+  "canonical_ftcp_detections_first_400": 0,
+  "fault_injection_checks_passed": 4,
+  "fault_injection_checks_total": 4,
+  "fault_scenarios": [
+    {
+      "name": "adc_rail_saturation",
+      "triggered": true,
+      "halt_cycles": 1,
+      "code": "0001"
+    },
+    {
+      "name": "supply_voltage_droop",
+      "triggered": true,
+      "halt_cycles": 1,
+      "code": "0010"
+    },
+    {
+      "name": "classifier_watchdog_timeout",
+      "triggered": true,
+      "halt_cycles": 1,
+      "code": "0100"
+    },
+    {
+      "name": "wake_flood_rate_breach",
+      "triggered": true,
+      "halt_cycles": 1,
+      "code": "1000"
+    }
+  ],
+  "receipt_sha256": "1d3bd2aa47bea8a17d5f4a28be5f6a5de2d3eca9ee8cc1200df8a05ea1b0fe7d"
+}

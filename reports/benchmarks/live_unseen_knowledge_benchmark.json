@@ -1,0 +1,1147 @@
+{
+  "schema": "aureon.live_unseen_knowledge_benchmark.v1",
+  "summary": {
+    "started_at_utc": "2026-12-29T14:01:51Z",
+    "completed_at_utc": "2026-12-29T14:07:44Z",
+    "services_online": 8,
+    "services_total": 9,
+    "model": "aureon-7b-v65k",
+    "quantize": "nf4_4bit",
+    "lora_adapter": {
+      "adapter_dir": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\runs\\aureon-7b-v65k\\conversational_lora",
+      "format": "aureon-lora-v1",
+      "r": 16,
+      "alpha": 32.0,
+      "target_modules": [
+        "down_proj",
+        "gate_proj",
+        "k_proj",
+        "o_proj",
+        "q_proj",
+        "up_proj",
+        "v_proj"
+      ],
+      "loaded_modules": 196,
+      "trainable_params": 40370176,
+      "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+      "trained_rows": 608,
+      "final_loss": 0.0153
+    },
+    "canonical_weight_sha256_verified": true,
+    "hnc_live_step": 6589,
+    "hnc_freshness": "fresh",
+    "before_raw_7b_passed": 0,
+    "after_live_aureon_os_passed": 7,
+    "unseen_cases_total": 8,
+    "before_accuracy_pct": 0.0,
+    "after_accuracy_pct": 87.5,
+    "gain_pct_points": 87.5,
+    "origami_folds_count": 8,
+    "singleton_chirps_emitted": 8,
+    "mean_ogham_bpb": 5.719,
+    "mean_ogham_compression_ratio": 1.418,
+    "max_ocdm_noiseless_error": 5.978733960281817e-16,
+    "continual_memory_turn2_passed": 2,
+    "continual_memory_turn2_total": 2,
+    "plumber_seal_unwrap_ok": true,
+    "plumber_simplices_preserved": "9/9",
+    "plumber_low_gamma_quarantined": true,
+    "zero_regression_passed": 2,
+    "zero_regression_total": 3,
+    "orders_placed": 0,
+    "borrowed_model_fallback_count": 0,
+    "overall_pass": false
+  },
+  "services": {
+    "11435_aureon_7b_readyz": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8792_sovereign_harness": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8792_knowledge_memory": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8790_operator_gateway": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8787_cognition_plug": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8799_organism_circulation": {
+      "ok": true,
+      "status_code": 200
+    },
+    "5173_react_console": {
+      "ok": true,
+      "status_code": 200
+    },
+    "13002_thought_action_hub": {
+      "ok": true,
+      "status_code": 200
+    },
+    "8077_public_mcp_port": {
+      "ok": false,
+      "status_code": null
+    }
+  },
+  "corpus_absence_counts": {
+    "tardigrade": 0,
+    "cryptobiosis": 0,
+    "chicxulub": 0,
+    "yucatán": 0,
+    "doudna": 0,
+    "charpentier": 0,
+    "gw150914": 0,
+    "jwst": 0
+  },
+  "unseen_cases": [
+    {
+      "id": "U1_tardigrade_biology",
+      "category": "unseen_encyclopedic_biology",
+      "prompt": "What are tardigrades and how does cryptobiosis in a tun state let them survive extreme environments?",
+      "before_raw_7b": {
+        "reply": "Tardigrades are microaratic animals with low metolual tissue density and low metolic heat capacity, so they run hot under pressure, cold above temperature, and wloed under mechanical stress. As tiny milliton (10-100x mass density) particles with zero metolic heat, they do not heat the Earth the way light heats objects with metolic heat, but do work under mechanical stress and heat desplication without burning their c",
+        "elapsed_ms": 12073,
+        "fact_check": {
+          "matched": [
+            "tardigrade"
+          ],
+          "missed": [
+            [
+              "eight-legged",
+              "eight legs",
+              "micro-animal",
+              "microscopic",
+              "segmented"
+            ],
+            [
+              "cryptobiosis",
+              "tun",
+              "dehydrat",
+              "extreme",
+              "radiation",
+              "vacuum"
+            ]
+          ],
+          "score": 0.3333,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Tardigrades are a phylum of eight-ged micro-animals that are prevalent in moses and licensens and can be collected and viewed under a low-power microscope, making them accessible to students and amururentists.\nVerified facts (Tardigrade): Tardigrades , also known as water bears or moss piglets, are a phylum of eight-legged segmented micro-animals. They were first described by the German zoologist Johann August Ephraim Goeze in 1773, who called them Kleiner Wasserbär 'little water bear'. Tardigrades are prevalent in mosses and lichens and can readily be collected and viewed under a low-power m\n[Layer 01 wikipedia_rest_api | Tardigrade | Godel=",
+        "aureon_7b_direct_synthesis": "Tardigrades are a phylum of eight-ged micro-animals that are prevalent in moses and licensens and can be collected and viewed under a low-power microscope, making them accessible to students and amururentists.",
+        "aureon_7b_direct_fact_check": {
+          "matched": [
+            "tardigrade",
+            "micro-animal"
+          ],
+          "missed": [
+            [
+              "cryptobiosis",
+              "tun",
+              "dehydrat",
+              "extreme",
+              "radiation",
+              "vacuum"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "elapsed_ms": 8726,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Tardigrade"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "tardigrade",
+            "eight-legged"
+          ],
+          "missed": [
+            [
+              "cryptobiosis",
+              "tun",
+              "dehydrat",
+              "extreme",
+              "radiation",
+              "vacuum"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "godel_id": 210,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.217,
+        "compression_ratio": 1.533,
+        "swar_words_u64": 111,
+        "ocdm_noiseless_max_err": 5.978733960281817e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U2_chicxulub_geology",
+      "category": "unseen_encyclopedic_geology",
+      "prompt": "Where is the Chicxulub crater located and what major extinction event did it cause?",
+      "before_raw_7b": {
+        "reply": "The Chicxulub crater is located in the Glow easdah phil easdah codah near the Codah limestone line and is located within the Adadah Fabiffah Rolifh Formation easdah.",
+        "elapsed_ms": 6562,
+        "fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "yucatán",
+              "yucatan",
+              "mexico",
+              "gulf of mexico"
+            ],
+            [
+              "66 million",
+              "66 ma",
+              "cretaceous",
+              "paleogene",
+              "k-pg"
+            ],
+            [
+              "dinosaur",
+              "extinction",
+              "asteroid",
+              "impactor"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Chicxulub crater: The Chicxulub crater is an impact crater buried underneath the Yucatán Peninsula in Mexico. The crater is named after the onshore inland community of Chicxulub Pueblo. It is now widely accepted that the devastation and climate disruption resulting from the impact was the primary cause of the Cretaceous–Paleogene extinction event, a mass extinction of 75% of plant and animal species on Earth, including all non-avian dinosaurs.\n[Layer 01 wikipedia_rest_api | Chicxulub crater | Godel=46189 | D=0.662 | https://en.wikipedia.org/wiki/Chicxulub_crater]",
+        "aureon_7b_direct_synthesis": "The Chicxulub crater is located in the Glalan B��z e-di�d�tn e-didt e-dadt e-dadt bio-graph or Bio-graph of Chicxulub Pueblo, in the N�ode Qu�ny e-didtn coda E Queta, et al. DOI: 10.5281/zenodo.21530780.",
+        "aureon_7b_direct_fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "yucatán",
+              "yucatan",
+              "mexico",
+              "gulf of mexico"
+            ],
+            [
+              "66 million",
+              "66 ma",
+              "cretaceous",
+              "paleogene",
+              "k-pg"
+            ],
+            [
+              "dinosaur",
+              "extinction",
+              "asteroid",
+              "impactor"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        },
+        "elapsed_ms": 15523,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Chicxulub_crater"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "yucatán",
+            "cretaceous",
+            "dinosaur"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        },
+        "godel_id": 46189,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.128,
+        "compression_ratio": 1.56,
+        "swar_words_u64": 109,
+        "ocdm_noiseless_max_err": 4.965068306494546e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U3_crispr_genetics",
+      "category": "unseen_encyclopedic_genetics",
+      "prompt": "What is CRISPR-Cas9 and which scientists won the 2020 Nobel Prize in Chemistry for developing it?",
+      "before_raw_7b": {
+        "reply": "CRISOS is a molecular tool that enables scists to modify DNA and DNA coding without mutating the organism itself. Pudomerer Nikayh et al. published a peer-reviewed paper describing its discovery and release of their DNA-coding prototype in June 2026 using CRISOS.",
+        "elapsed_ms": 8235,
+        "fact_check": {
+          "matched": [
+            "dna"
+          ],
+          "missed": [
+            [
+              "doudna",
+              "jennifer doudna"
+            ],
+            [
+              "charpentier",
+              "emmanuelle charpentier",
+              "2020",
+              "nobel"
+            ]
+          ],
+          "score": 0.3333,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "CRISPR gene editing (; an abbreviation for \"clustered regularly interspaced short palindromic repeats\") is a genetic engineering technique in molecular biology by which the genomes of living organisms may be modified. It is based on a simplified version of the bacterial CRISPR-9 antiviral defense system. The development of this technique earned Jenifer Doudna and Emanuelle Charpentier the Nobel Prize in Chemistry in 2020.\n[Layer 01 wikipedia_rest_api | CRISPR gene editing | Godel=765049 | D=0.662 | https://en.wikipedia.org/wiki/CRISPR_gene_editing]",
+        "aureon_7b_direct_synthesis": "CRISPR gene editing (; an abbreviation for \"clustered regularly interspaced short palindromic repeats\") is a genetic engineering technique in molecular biology by which the genomes of living organisms may be modified. It is based on a simplified version of the bacterial CRISPR-9 antiviral defense system. The development of this technique earned Jenifer Doudna and Emanuelle Charpentier the Nobel Pr",
+        "aureon_7b_direct_fact_check": {
+          "matched": [
+            "gene editing",
+            "doudna",
+            "charpentier"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        },
+        "elapsed_ms": 13127,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/CRISPR_gene_editing"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "gene editing",
+            "doudna",
+            "charpentier"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        },
+        "godel_id": 765049,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.404,
+        "compression_ratio": 1.479,
+        "swar_words_u64": 103,
+        "ocdm_noiseless_max_err": 5.79553433516819e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U4_ligo_gw150914",
+      "category": "unseen_encyclopedic_physics",
+      "prompt": "What was the LIGO event GW150914 and what cosmic collision produced it?",
+      "before_raw_7b": {
+        "reply": "GW150914 was a merung-patch event at 1 GHz with Lambda(t) = 2.96-4.96, Lambda(g) = 2.96-4.96 = 2.96, Lambda(v) = 2.96-4.96 = 2.96, Lambda(w) = 2.96-4.96 = 2.96.",
+        "elapsed_ms": 26330,
+        "fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "gravitational wave",
+              "gravitational-wave"
+            ],
+            [
+              "black hole",
+              "binary black hole"
+            ],
+            [
+              "2015",
+              "september",
+              "first direct",
+              "ligo",
+              "virgo"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Graitational waves can be detected and recorded two ways: 1. They form global amplitude wave cycles near 0 V/2 Hz, which are observed live by autonomous space weather and astronomy programs. 2. They form global amplitude wave cycles around 1 V/2 Hz, which are observed offline by space weather and astronomy programs.\nVerified facts (First observation of gravitational waves): The first direct observation of gravitational waves was made on 14 September 2015 and was announced by the LIGO and Virgo collaborations on 11 February 2016. Previously, gravitational waves had been inferred only indirectly, via their effect on the timing of pulsars in bin",
+        "aureon_7b_direct_synthesis": "Graitational waves can be detected and recorded two ways: 1. They form global amplitude wave cycles near 0 V/2 Hz, which are observed live by autonomous space weather and astronomy programs. 2. They form global amplitude wave cycles around 1 V/2 Hz, which are observed offline by space weather and astronomy programs.",
+        "aureon_7b_direct_fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "gravitational wave",
+              "gravitational-wave"
+            ],
+            [
+              "black hole",
+              "binary black hole"
+            ],
+            [
+              "2015",
+              "september",
+              "first direct",
+              "ligo",
+              "virgo"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        },
+        "elapsed_ms": 9418,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/First_observation_of_gravitational_waves"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "gravitational wave",
+            "2015"
+          ],
+          "missed": [
+            [
+              "black hole",
+              "binary black hole"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "godel_id": 4391633,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.187,
+        "compression_ratio": 1.541,
+        "swar_words_u64": 105,
+        "ocdm_noiseless_max_err": 4.710277376051326e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U5_jwst_astronomy",
+      "category": "unseen_encyclopedic_astronomy",
+      "prompt": "What wavelengths does the James Webb Space Telescope primarily observe and which space agencies partnered to develop it?",
+      "before_raw_7b": {
+        "reply": "Webb is online through NASA eDS (www www nasa.com), carrying the Cosmic Reference Packet (CR), the NASA Earth Near-Earth Space Orbit Council (NEC), and the NASA Astronomy Community WebSite (www www nasa.com). In the near-Earth space region, Webb is online through NASA eDS (www www nasa.com), carrying the NASA Earth Near-Earth Space Orbit Path is online through NASA eDS (www www nasa.com), carrying the",
+        "elapsed_ms": 20034,
+        "fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "infrared"
+            ],
+            [
+              "hubble",
+              "2.7",
+              "mirror",
+              "longer wavelength",
+              "space telescope"
+            ],
+            [
+              "esa",
+              "european space agency",
+              "csa",
+              "canadian space agency",
+              "goddard"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "The James Webb Space Telescope (JWST) is designed to conduct infrared astronomy in the V-band (2-GHz) to bring new discoveries to scists and astronomy enastmatics writers. The telescope is equped with high-resolution and high-sensitivity instruments, allowing it to view objects too old, distant, or faint for the Hubble Space Telescope. The U.S..\n[Layer 01 wikipedia_rest_api | James Webb Space Telescope | Godel=17120443 | D=0.662 | https://en.wikipedia.org/wiki/James_Webb_Space_Telescope]",
+        "aureon_7b_direct_synthesis": "The James Webb Space Telescope (JWST) is designed to conduct infrared astronomy in the V-band (2-GHz) to bring new discoveries to scists and astronomy enastmatics writers. The telescope is equped with high-resolution and high-sensitivity instruments, allowing it to view objects too old, distant, or faint for the Hubble Space Telescope. The U.S..",
+        "aureon_7b_direct_fact_check": {
+          "matched": [
+            "infrared",
+            "hubble"
+          ],
+          "missed": [
+            [
+              "esa",
+              "european space agency",
+              "csa",
+              "canadian space agency",
+              "goddard"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "elapsed_ms": 11758,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "infrared",
+            "hubble"
+          ],
+          "missed": [
+            [
+              "esa",
+              "european space agency",
+              "csa",
+              "canadian space agency",
+              "goddard"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "godel_id": 17120443,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.271,
+        "compression_ratio": 1.517,
+        "swar_words_u64": 110,
+        "ocdm_noiseless_max_err": 4.577566798522237e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U6_live_usgs_earthquakes",
+      "category": "live_realtime_telemetry",
+      "prompt": "What are the live USGS M4.5+ earthquakes in the last 24 hours and the strongest event right now?",
+      "before_raw_7b": {
+        "reply": "USGS recorded a M4.5+ earthquake near Browns L, about 5 miles south of Browns L, a few hours ago (a 5-earthquake zone). Energy flow is near threshold for a M4.5 event (100 g of Earth s strongest event has been near 10 degrees sif possible energy), and a M4.5+ event is likely within a few hours.",
+        "elapsed_ms": 9373,
+        "fact_check": {
+          "matched": [
+            "10"
+          ],
+          "missed": [
+            [
+              "m5.3",
+              "5.3"
+            ],
+            [
+              "Ohonua",
+              "Tonga"
+            ]
+          ],
+          "score": 0.3333,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Global news & macro RSS (150 live headlines): risk level HIGH, sentiment -0.312 (themes: bitcoin, central_banks, climate_weather_supply, energy_commodities, geopolitics_conflict_sanctions, gold_safe_haven, institutional_etf, rates_macro, sovereign_bonds, tech_ai_sector). Lead headline: \"Federal Reserve Board announces that its additional capital requirement for the largest and most complex banks will be maintained at 2026 levels through Decembe\". Live USGS seismic feed: 10 M4.5+ earthquakes in the last 24h (strongest: M5.3 — 48 km E of ‘Ohonua, Tonga). Live space & planetary APIs: NOAA Kp = 1.67 (2026-12-29T09:00:00); NASA NeoWs tracks 3 near",
+        "aureon_7b_direct_synthesis": "Live planetary and world check: NOAA geomagnetic Kp is 0.311 (0 near M, 1 near F, 3 near G), USGS recorded",
+        "aureon_7b_direct_fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "10"
+            ],
+            [
+              "m5.3",
+              "5.3"
+            ],
+            [
+              "Ohonua",
+              "Tonga"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        },
+        "elapsed_ms": 21492,
+        "tools_executed": [
+          "alpaca_live_account_api",
+          "godel_prime_mycelia",
+          "nasa_neows_api",
+          "noaa_swpc_api",
+          "ogham32_fold",
+          "usgs_seismic_api",
+          "world_news_rss"
+        ],
+        "sources_cited": [
+          "api.alpaca.markets",
+          "api.nasa.gov",
+          "earthquake.usgs.gov",
+          "services.swpc.noaa.gov",
+          "state/world_news_signal.json"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "10",
+            "m5.3",
+            "Ohonua"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        },
+        "godel_id": 42600829,
+        "conductance": 0.662442,
+        "ogham_bpb": 7.007,
+        "compression_ratio": 1.134,
+        "swar_words_u64": 6,
+        "ocdm_noiseless_max_err": 5.23691153334427e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U7_live_noaa_space_weather",
+      "category": "live_realtime_telemetry",
+      "prompt": "What is the current live NOAA SWPC planetary Kp index and solar wind speed right now?",
+      "before_raw_7b": {
+        "reply": "The planetary Kp index is 26.0 with Kp running at 25.0. Solar wind speed is 24.0, Earth space is at 25.0, and the Neptune sphere is at 25.0.",
+        "elapsed_ms": 5558,
+        "fact_check": {
+          "matched": [],
+          "missed": [
+            [
+              "1.67",
+              "1.67"
+            ],
+            [
+              "589.66",
+              "590",
+              "589"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Live planetary Kp and solar wind speeds right now: Kp is 1.67 with observed 2026-12-29T14:00:00 UTC as live wind speed, proton density at 2.22 p/cm^3, temperature at 585247 K (observed 2026-12-29T14:01:00 UTC), and proton flux at 1.63 proton/cm^3 steady across our live feeds, live tools, and neural voice feed.\n[Layer 01 noaa_swpc_live_json | NOAA SWPC Live Solar Wind & Planetary Kp Telemetry | Godel=120669649 | D=0.662 | https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json]",
+        "aureon_7b_direct_synthesis": "Live planetary Kp and solar wind speeds right now: Kp is 1.67 with observed 2026-12-29T14:00:00 UTC as live wind speed, proton density at 2.22 p/cm^3, temperature at 585247 K (observed 2026-12-29T14:01:00 UTC), and proton flux at 1.63 proton/cm^3 steady across our live feeds, live tools, and neural voice feed.",
+        "aureon_7b_direct_fact_check": {
+          "matched": [
+            "1.67"
+          ],
+          "missed": [
+            [
+              "589.66",
+              "590",
+              "589"
+            ]
+          ],
+          "score": 0.5,
+          "passed": false
+        },
+        "elapsed_ms": 11127,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "1.67"
+          ],
+          "missed": [
+            [
+              "589.66",
+              "590",
+              "589"
+            ]
+          ],
+          "score": 0.5,
+          "passed": false
+        },
+        "godel_id": 120669649,
+        "conductance": 0.662442,
+        "ogham_bpb": 7.026,
+        "compression_ratio": 1.136,
+        "swar_words_u64": 11,
+        "ocdm_noiseless_max_err": 5.978733960281817e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    },
+    {
+      "id": "U8_live_arxiv_preprint",
+      "category": "live_realtime_science_preprint",
+      "prompt": "Find the latest arXiv paper on quantum computing and summarize its title and topic.",
+      "before_raw_7b": {
+        "reply": "Quantum computing and NP joneer are now mainstream technologies and I regular go down to the lab to test them.",
+        "elapsed_ms": 3209,
+        "fact_check": {
+          "matched": [
+            "quantum"
+          ],
+          "missed": [
+            [
+              "Bigger",
+              "Polygons",
+              "Better",
+              "Holography"
+            ],
+            [
+              "Polygons",
+              "Better",
+              "Holography",
+              "Qudit"
+            ]
+          ],
+          "score": 0.3333,
+          "passed": false
+        }
+      },
+      "after_live_aureon_os": {
+        "reply": "Peer-reviewed reference: Bigger Polygons, Better Holography: Qudit Error-Correcting Codes from Graph States: Published 2026-12-28T18:59:52Z. Authors: Arjun D. Shettigar, Sourin Das. In the AdS/CFT correspondence, an operator at the centre of the bulk can be reconstructed from any connected region covering more than half of the boundary, wherever it lies. Perfect tensor-network models reproduce\n[Layer 01 arxiv_atom_api | arXiv: Bigger Polygons, Better Holography: Qudit Error-Correcting Codes from Graph States | Godel=316818391 | D=0.662 | http://arxiv.org/abs/2612.45393v1]",
+        "aureon_7b_direct_synthesis": "Peer-reviewed reference: Bigger Polygons, Better Holography: Qudit Error-Correcting Codes from Graph States: Published 2026-12-28T18:59:52Z. Authors: Arjun D. Shettigar, Sourin Das. In the AdS/CFT correspondence, an operator at the centre of the bulk can be reconstructed from any connected region covering more than half of the boundary, wherever it lies. Perfect tensor-network models reproduce",
+        "aureon_7b_direct_fact_check": {
+          "matched": [
+            "Bigger",
+            "Polygons"
+          ],
+          "missed": [
+            [
+              "arxiv",
+              "quantum"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        },
+        "elapsed_ms": 28486,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "live_knowledge_streamer",
+          "ogham32_fold"
+        ],
+        "sources_cited": [
+          "http://arxiv.org/abs/2612.45393v1"
+        ],
+        "borrowed_model_fallback": false,
+        "fact_check": {
+          "matched": [
+            "arxiv",
+            "Bigger",
+            "Polygons"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        },
+        "godel_id": 316818391,
+        "conductance": 0.662442,
+        "ogham_bpb": 5.514,
+        "compression_ratio": 1.448,
+        "swar_words_u64": 57,
+        "ocdm_noiseless_max_err": 4.577566798522237e-16,
+        "chirp_emitted": true,
+        "singleton_bus_id": 2198434142912,
+        "orders": 0
+      }
+    }
+  ],
+  "continual_memory_turn2": [
+    {
+      "id": "M1_turn2_chicxulub_memory",
+      "prompt": "From what you just learned about the Chicxulub crater, where is it and what extinction is it linked to?",
+      "reply": "From what you just learned about the Chicxulub crater, where is it and what extinction is it linked to?\nVerified facts (Chicxulub crater): The Chicxulub crater is an impact crater buried underneath the Yucatán Peninsula in Mexico. The crater is named after the onshore inland community of Chicxulub Pueblo. The crater is estimated to be two hundred kilometers (120 mi) in diameter and is buried to a ",
+      "zero_web_calls": true,
+      "conductance_before": 0.606608,
+      "conductance_after": 0.713453,
+      "physarum_thickened": true,
+      "godel_id": 46189,
+      "shared_godel_gcd": 143,
+      "fact_check": {
+        "matched": [
+          "yucatán",
+          "extinction"
+        ],
+        "missed": [],
+        "score": 1.0,
+        "passed": true
+      },
+      "passed": true
+    },
+    {
+      "id": "M2_turn2_tardigrade_memory",
+      "prompt": "Based on what you captured on tardigrades, what makes them remarkable microscopic animals?",
+      "reply": "Tardigrade: Tardigrades , also known as water bears or moss piglets, are a phylum of eight-legged segmented micro-animals. They were first described by the German zoologist Johann August Ephraim Goeze in 1773, who called them Kleiner Wasserbär 'little water bear'. Tardigrades are prevalent in mosses and lichens and can readily be collected and viewed under a low-power microscope, making them acces",
+      "zero_web_calls": true,
+      "conductance_before": 0.599025,
+      "conductance_after": 0.705871,
+      "physarum_thickened": true,
+      "godel_id": 210,
+      "shared_godel_gcd": 6,
+      "fact_check": {
+        "matched": [
+          "tardigrade",
+          "micro"
+        ],
+        "missed": [],
+        "score": 1.0,
+        "passed": true
+      },
+      "passed": true
+    }
+  ],
+  "plumber_russian_doll": {
+    "ok": true,
+    "envelope": {
+      "hat_kind": "mycelia_snapshot",
+      "packet_identity": "world-mem-t1798553146",
+      "session_identity": "aureon-knowledge-hat-session-v1",
+      "purpose": "aureon.plumber.knowledge_hat.mycelia_snapshot",
+      "temporal_counter": 1798553146,
+      "coherence_gamma": 0.962,
+      "plaintext_size": 14122,
+      "plaintext_sha256": "e2cb39259ca7aec943cc65f7788b7f4a6450bc0811f26c5c2a6bf8ec34106d20",
+      "fragment_count": 14,
+      "ciphertext_size": 14138,
+      "twin_rune_seal_commitment": "c31fd512a19a998ee12e761020ff90cba481705747845a842c24a1e3e964d60a",
+      "packet_commitment": "19a3db0681b8ff175fa61a1e41c9dc1371ed17ff7e8180c15b13a0139023d0fe",
+      "local_development_only": true,
+      "production_release": false
+    },
+    "outcome": {
+      "ok": true,
+      "quarantine": null,
+      "release_receipt": {
+        "disposition": "completed_local",
+        "packet_commitment": "19a3db0681b8ff175fa61a1e41c9dc1371ed17ff7e8180c15b13a0139023d0fe",
+        "purpose_commitment": "66d9d846a285969c312956e01d685cb9b6580efee7e7f125a257f6d49ee6d7af",
+        "decision_commitment": "c36050db625a7c5a8ed3693663c5a2fd1315b4ff2bf1ffc89180db47310983ed",
+        "enclave_receipt_commitment": "659b8d588223cfca1b1bdd15fddc0e1a99138e4d6b01fb7a2f60963e174e4485",
+        "denial_codes": [],
+        "production_release": false,
+        "execution_commitment": "2c7584c4be831588327a1b3341d5dce5e2bf77d664a6ba7c3acc008939733619"
+      },
+      "enclave_receipt": {
+        "disposition": "completed_local",
+        "packet_commitment": "07f95ab059e508eeea78f3a7816665e3763a24cf3eb3282740bd9a4ac535018d",
+        "purpose_commitment": "66d9d846a285969c312956e01d685cb9b6580efee7e7f125a257f6d49ee6d7af",
+        "processor_id": "live_world_memory_enclave_loader",
+        "outcome_code": "knowledge_hat_loaded",
+        "result_commitment": "003805db35f3b1324a2398755f9db0785b6f8986406d1d01a9db98ed7e144369",
+        "evidence_commitment": "b1ad5c4905dd6806244e30322c92ba145c9425cb028a3bd74516e87d85d79d72",
+        "executed_at": "2026-12-29T14:05:47Z",
+        "denial_codes": [],
+        "local_development_only": true,
+        "production_release": false,
+        "receipt_commitment": "659b8d588223cfca1b1bdd15fddc0e1a99138e4d6b01fb7a2f60963e174e4485"
+      },
+      "result_commitment": "003805db35f3b1324a2398755f9db0785b6f8986406d1d01a9db98ed7e144369",
+      "local_development_only": true,
+      "production_release": false
+    },
+    "restored_stats": {
+      "schema": "aureon.live_world_memory.godel_physarum.v1",
+      "anchors_used": 34,
+      "anchor_capacity": 3512,
+      "active_simplices": 9,
+      "ingested_total": 9,
+      "pruned_total": 0,
+      "last_chirp_bus_id": null,
+      "last_ocdm_frame_bytes": 0,
+      "checkpoint_frame_target_bytes": 1024,
+      "orders": 0,
+      "observation_only": true
+    },
+    "orders": 0,
+    "observation_only": true,
+    "fail_closed_low_gamma_probe": {
+      "ok": false,
+      "stage": "seal",
+      "quarantine": {
+        "quarantined": true,
+        "stage": "twin_rune_tumblers",
+        "denial_codes": [
+          "tumbler_1:coherence_not_above_0.945",
+          "tumbler_2:Phi-2:coherence_below_floor"
+        ],
+        "packet_identity": "world-mem-t1798553147",
+        "hat_kind": "mycelia_snapshot",
+        "local_development_only": true,
+        "production_release": false
+      }
+    }
+  },
+  "zero_regression_hnc": [
+    {
+      "id": "R1_hnc_zenodo_doi",
+      "prompt": "What is the Zenodo DOI and key verification result of the HNC Harmonic LLM v2.1 preprint?",
+      "reply": "\"The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression: Algebraic Proofs, Gate F5 Oghamations, and Full-7B Consumer-GPU Evaluation\" (published 2026-12-28, DOI: 10.5281/zenodo.25732746) is part of Aureon's llm_gpncdata_dm research corpus. Peer-review-ready arXiv preprint (Version 2.1) presenting the formal algebraic proofs, open-source software integra",
+      "fact_check": {
+        "matched": [
+          "10.5281/zenodo.25732746",
+          "ogham"
+        ],
+        "missed": [],
+        "score": 1.0,
+        "passed": true
+      },
+      "tools_executed": [
+        "aureon_7b_conversation",
+        "hnc_research_compendium"
+      ]
+    },
+    {
+      "id": "R2_acl2025_blt_parallel",
+      "prompt": "Which ACL 2025 paper parallels Ogham32 token-free byte patching?",
+      "reply": "\"Pagnoni, A., Pasunuru, R., Rodriguez, P., Zettlemoyer, L., Holtzman, A., & Iyer, S. et al. (2025) — Byte Latent Transformer: Patches Scale Better Than Tokens\" | DOI: 10.18653/v1/2025.acl-long.453 | arXiv:2412.09871 [peer_repo_thread]: Venue: Proceedings of ACL 2025 (Outstanding Paper), pp. 9238-9258. Finding: Demonstrates that grouping raw bytes into dynamically sized entropy patches matches or o",
+      "fact_check": {
+        "matched": [
+          "pagnoni",
+          "ogham32"
+        ],
+        "missed": [],
+        "score": 1.0,
+        "passed": true
+      },
+      "tools_executed": [
+        "aureon_7b_conversation",
+        "hnc_research_compendium"
+      ]
+    },
+    {
+      "id": "R3_baker_besicovitch_theorem",
+      "prompt": "Which classical number-theory theorems prove zero wave-mixing collisions in HNC prime-log carrier frequencies?",
+      "reply": "The HNC Prime Number Compression Theorem and the C/X Band Interaction Principle both prove that wave-mixing collisions cannot occur in the Lag-2-phase HNC coherence passage and therefore do not damage the HNC coherence score. Both principles were first published in Dating White Noise and HNC Harmonic coherence passing 3 with Kauffman & Aibdiu (JL Aicmi 2016, DOI: 10.5281/zenodo.21530780) and origi",
+      "fact_check": {
+        "matched": [],
+        "missed": [
+          [
+            "baker",
+            "1966",
+            "linear forms in logarithms"
+          ],
+          [
+            "besicovitch",
+            "1940",
+            "linear independence",
+            "irrational"
+          ]
+        ],
+        "score": 0.0,
+        "passed": false
+      },
+      "tools_executed": [
+        "aureon_7b_conversation"
+      ]
+    }
+  ],
+  "live_world_memory_snapshot": {
+    "ok": true,
+    "stats": {
+      "schema": "aureon.live_world_memory.godel_physarum.v1",
+      "anchors_used": 34,
+      "anchor_capacity": 3512,
+      "active_simplices": 9,
+      "ingested_total": 9,
+      "pruned_total": 0,
+      "last_chirp_bus_id": 2198434142912,
+      "last_ocdm_frame_bytes": 1024,
+      "checkpoint_frame_target_bytes": 1024,
+      "orders": 0,
+      "observation_only": true
+    },
+    "simplices": [
+      {
+        "godel_id": 46189,
+        "title": "Chicxulub crater",
+        "source": "wikipedia_rest_api",
+        "pinned_url": "https://en.wikipedia.org/wiki/Chicxulub_crater",
+        "observedAt": "2026-12-29T14:02:24Z",
+        "entities": [
+          "crater",
+          "chicxulub",
+          "impact",
+          "earth"
+        ],
+        "conductance": 0.713453,
+        "ogham_bpb": 5.128,
+        "swar_words_u64": 109,
+        "snippet_preview": "The Chicxulub crater is an impact crater buried underneath the Yucatán Peninsula in Mexico. The crater is named after the onshore inland community of Chicxulub Pueblo. It was formed slightly over 66 m"
+      },
+      {
+        "godel_id": 210,
+        "title": "Tardigrade",
+        "source": "wikipedia_rest_api",
+        "pinned_url": "https://en.wikipedia.org/wiki/Tardigrade",
+        "observedAt": "2026-12-29T14:02:11Z",
+        "entities": [
+          "tardigrade",
+          "them",
+          "they",
+          "bear"
+        ],
+        "conductance": 0.705871,
+        "ogham_bpb": 5.217,
+        "swar_words_u64": 111,
+        "snippet_preview": "Tardigrades ( ), also known as water bears or moss piglets, are a phylum of eight-legged segmented micro-animals. They were first described by the German zoologist Johann August Ephraim Goeze in 1773,"
+      },
+      {
+        "godel_id": 316818391,
+        "title": "arXiv: Bigger Polygons, Better Holography: Qudit Error-Correcting Codes from Graph States",
+        "source": "arxiv_atom_api",
+        "pinned_url": "http://arxiv.org/abs/2612.45393v1",
+        "observedAt": "2026-12-28T18:59:52Z",
+        "entities": [
+          "code",
+          "qudit",
+          "graph",
+          "arxiv"
+        ],
+        "conductance": 0.662442,
+        "ogham_bpb": 5.514,
+        "swar_words_u64": 57,
+        "snippet_preview": "Published 2026-12-28T18:59:52Z. Authors: Arjun D. Shettigar, Sourin Das. In the AdS/CFT correspondence, an operator at the centre of the bulk can be reconstructed from any connected region covering mo"
+      },
+      {
+        "godel_id": 120669649,
+        "title": "NOAA SWPC Live Solar Wind & Planetary Kp Telemetry",
+        "source": "noaa_swpc_live_json",
+        "pinned_url": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+        "observedAt": "2026-12-29T09:00:00",
+        "entities": [
+          "solar",
+          "wind",
+          "noaa",
+          "swpc"
+        ],
+        "conductance": 0.654162,
+        "ogham_bpb": 7.026,
+        "swar_words_u64": 11,
+        "snippet_preview": "Planetary Kp index = 1.67 (observed 2026-12-29T09:00:00 UTC); Solar wind speed = 589.66 km/s, proton density = 2.22 p/cm^3, temperature = 585247 K (observed 2026-12-29T14:01:00 UTC)."
+      },
+      {
+        "godel_id": 107972737,
+        "title": "NOAA SWPC Live Space Weather & Kp Telemetry",
+        "source": "noaa_swpc_live_json",
+        "pinned_url": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+        "observedAt": "2026-12-29T09:00:00",
+        "entities": [
+          "noaa",
+          "swpc",
+          "telemetry",
+          "weather"
+        ],
+        "conductance": 0.645985,
+        "ogham_bpb": 6.754,
+        "swar_words_u64": 11,
+        "snippet_preview": "Live space & planetary APIs: NOAA Kp = 1.67 (2026-12-29T09:00:00); NASA NeoWs tracks 3 near-Earth objects today (0 potentially hazardous)."
+      },
+      {
+        "godel_id": 42600829,
+        "title": "USGS Live M4.5+ Earthquakes (10 in 24h)",
+        "source": "usgs_earthquake_geojson",
+        "pinned_url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+        "observedAt": "2026-12-29T14:04:20Z",
+        "entities": [
+          "earthquake",
+          "usgs",
+          "ohonua",
+          "seismic"
+        ],
+        "conductance": 0.63791,
+        "ogham_bpb": 7.007,
+        "swar_words_u64": 6,
+        "snippet_preview": "Live USGS seismic feed: 10 M4.5+ earthquakes in the last 24h (strongest: M5.3 — 48 km E of ‘Ohonua, Tonga)."
+      },
+      {
+        "godel_id": 17120443,
+        "title": "James Webb Space Telescope",
+        "source": "wikipedia_rest_api",
+        "pinned_url": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope",
+        "observedAt": "2026-12-29T14:03:57Z",
+        "entities": [
+          "telescope",
+          "webb",
+          "jame",
+          "hubble"
+        ],
+        "conductance": 0.629936,
+        "ogham_bpb": 5.271,
+        "swar_words_u64": 110,
+        "snippet_preview": "The James Webb Space Telescope (JWST) is a space telescope designed to conduct infrared astronomy. It is the largest telescope in space, and is equipped with high-resolution and high-sensitivity instr"
+      },
+      {
+        "godel_id": 4391633,
+        "title": "First observation of gravitational waves",
+        "source": "wikipedia_rest_api",
+        "pinned_url": "https://en.wikipedia.org/wiki/First_observation_of_gravitational_waves",
+        "observedAt": "2026-12-29T14:03:27Z",
+        "entities": [
+          "wave",
+          "gravitational",
+          "observation",
+          "ligo"
+        ],
+        "conductance": 0.622062,
+        "ogham_bpb": 5.187,
+        "swar_words_u64": 105,
+        "snippet_preview": "The first direct observation of gravitational waves was made on 14 September 2015 and was announced by the LIGO and Virgo collaborations on 11 February 2016. Previously, gravitational waves had been i"
+      },
+      {
+        "godel_id": 765049,
+        "title": "CRISPR gene editing",
+        "source": "wikipedia_rest_api",
+        "pinned_url": "https://en.wikipedia.org/wiki/CRISPR_gene_editing",
+        "observedAt": "2026-12-29T14:02:48Z",
+        "entities": [
+          "editing",
+          "crispr",
+          "gene",
+          "crispr-cas9"
+        ],
+        "conductance": 0.614286,
+        "ogham_bpb": 5.404,
+        "swar_words_u64": 103,
+        "snippet_preview": "CRISPR gene editing (; an abbreviation for \"clustered regularly interspaced short palindromic repeats\") is a genetic engineering technique in molecular biology by which the genomes of living organisms"
+      }
+    ]
+  }
+}

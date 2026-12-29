@@ -1,0 +1,215 @@
+{
+  "audited_utc": "2026-12-29T16:11:49.782438+00:00",
+  "applicant": {
+    "legal_name": "R&A Consulting and Brokerage Services Ltd",
+    "company_number": "NI696693",
+    "incorporated": "2023-04-26",
+    "age_years_dec2026": 3.68,
+    "location": "1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX",
+    "fte": 1
+  },
+  "total_external_opportunities": 10,
+  "opportunities": [
+    {
+      "id": "UKSA-ESA-ARTES-WINTER-2026",
+      "tier": "TIER_1_SOLO_ELIGIBLE_IMMEDIATE",
+      "title": "UK Space Agency / ESA ARTES Winter General Call 2026 (\u00a322M Envelope)",
+      "funder": "UK Space Agency & European Space Agency (ESA)",
+      "portal": "GOV.UK (Stage 1) + ESA-STAR (Stage 2/3)",
+      "deadline": "2027-01-18T12:00:00Z",
+      "stage_dates": "Stage 1: 18 Jan 2027 12:00 GMT | Outcome: 1 Feb 2027 | Stage 2 Outline: 15 Mar 2027 | Stage 3 Full: 25 Jun 2027",
+      "funding_rate_pct": 75,
+      "solo_eligible": true,
+      "funding_band": "Up to 75% SME funding (\u00a322M envelope; typical \u00a3150k-\u00a3500k SME study/dev)",
+      "recommended_project": "Aureon-Space Assured SatCom Modem: Anti-Jam 36-Channel Fresnel OCDM + TMR SEU-Scrubbing LEO Baseband (national security & defence resilience focus \u2014 zero overseas partner required!)",
+      "existing_prototype": "hardware/japan_assured_chirp/ (+15.64 dB SNR, 0.00% SER vs 1.33% OFDM under jammer, 4/4 TMR)",
+      "key_gate": "Must pass UKSA Stage 1 Strategic Fit sift by 18 Jan 2027 midday GMT; 25% SME match required only after Stage 3 full award.",
+      "scope_text": "satellite communications national security defence resilience anti-jam modem space ground network components systems commercial growth",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "aureon"
+      ]
+    },
+    {
+      "id": "ESA-BIC-UK-MARCH-2027",
+      "tier": "TIER_1_SOLO_ELIGIBLE_EQUITY_FREE",
+      "title": "ESA Business Incubation Centre UK (ESA BIC UK \u2014 STFC)",
+      "funder": "STFC / UK Space Agency / ESA",
+      "portal": "ESA BIC UK (esa-bic.org.uk / stfc.ac.uk)",
+      "deadline": "2027-03-12T12:00:00Z",
+      "stage_dates": "Cohort cut-off: 12 Mar 2027 12:00 GMT (recurring cohorts)",
+      "funding_rate_pct": 100,
+      "solo_eligible": true,
+      "funding_band": "\u00a351,720 equity-free grant + STFC technical/business support",
+      "recommended_project": "Aureon Space Edge Avionics & Anti-Jam Optical/RF Telemetry (NI696693 incorporated 26 Apr 2023 = 3.7 yrs old, strictly under 5-year age cap!)",
+      "existing_prototype": "hardware/japan_assured_chirp/ + hardware/photonic_metasurface/",
+      "key_gate": "Company must be <5 years old (NI696693 incorporated 26 Apr 2023 -> ELIGIBLE!) and engage STFC BIC campus team pre-submission.",
+      "scope_text": "space startup incubation satellite telemetry edge computing optical communications transfer space technology equity-free funding",
+      "aureon_scout_fit_score": 0.0247,
+      "aureon_scout_matched_terms": [
+        "aureon",
+        "year"
+      ]
+    },
+    {
+      "id": "UKDI-DASA-CYCLE-2027-1",
+      "tier": "TIER_1_SOLO_ELIGIBLE_100PCT_CONTRACT",
+      "title": "UK Defence Innovation (UKDI, formerly DASA) Open Call Cycles 2027-1 / 2027-2",
+      "funder": "UK Ministry of Defence (UKDI)",
+      "portal": "GOV.UK UK Defence Innovation Submission Service",
+      "deadline": "2027-01-31T12:00:00Z",
+      "stage_dates": "Cycle 2027-1: Stage 1 Jan 2027 / Stage 2 Mar 2027 | Cycle 2027-2: Stage 1 Mar 2027 / Stage 2 May 2027 | Cycle 2027-3: May/Jul 2027",
+      "funding_rate_pct": 100,
+      "solo_eligible": true,
+      "funding_band": "100% funded R&D contracts (zero match funding; typically \u00a350k-\u00a3350k Phase 1; SME keeps IP with MoD Crown user rights)",
+      "recommended_project": "Tactical Unattended Ultra-Low-Power Edge AI Sensor (QGITA-Sense Tactical) OR Anti-Jam Fresnel OCDM Tactical Comms + Fail-Closed Autonomy Safety Gate",
+      "existing_prototype": "hardware/qgita_sense/ + hardware/japan_assured_chirp/",
+      "key_gate": "Paid in arrears via formal defence contract against milestones; recommend quick call with NI/UK Regional UKDI Innovation Partner before submission.",
+      "scope_text": "defence security innovation 100% contract autonomous sensing anti-jam communications tactical edge AI resilience fail-closed hardware",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "autonomous"
+      ]
+    },
+    {
+      "id": "INVEST-NI-RD-TDI-VOUCHER-2027",
+      "tier": "TIER_1_SOLO_ELIGIBLE_ROLLING_NI",
+      "title": "Invest Northern Ireland: Project Definition (up to \u00a3100k), TDI (up to \u00a315k), Grant for R&D & Innovation Vouchers (\u00a310k)",
+      "funder": "Invest Northern Ireland",
+      "portal": "investni.com (via Invest NI Client Executive)",
+      "deadline": "2027-12-31T23:59:00Z",
+      "stage_dates": "Project Definition & TDI: OPEN CONTINUOUSLY NOW | Innovation Vouchers: Periodic batch calls (watch Q1/Q2 2027)",
+      "funding_rate_pct": 70,
+      "solo_eligible": true,
+      "funding_band": "TDI up to \u00a315k | Project Definition up to \u00a3100k | Grant for R&D \u00a350k-\u00a3500k+ | Innovation Voucher up to \u00a310k (100% paid to university)",
+      "recommended_project": "Belfast Local R&D Co-Funding: QUB ECIT FPGA/PCB Bench Bring-Up, UKCA/EMC Pre-Testing, Patent/FTO Costs & Prototype Scoping (R&A is already Innovate NI Silver Level Innovator!)",
+      "existing_prototype": "All 5 verified Aureon-OS hardware prototypes (Belfast BT12 4HX)",
+      "key_gate": "Requires registering/consulting with an Invest NI Client Executive; check Subsidy Control cumulation with UKRI grants (strictly separate cost lines!).",
+      "scope_text": "Northern Ireland SME research development prototype scoping technical development incentive innovation voucher Belfast hardware electronics",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "research"
+      ]
+    },
+    {
+      "id": "HORIZON-EIC-PATHFINDER-OPEN-2027",
+      "tier": "TIER_2_CONSORTIUM_100PCT_FRONTIER",
+      "title": "Horizon Europe EIC Pathfinder Open 2027 (Two-Stage \u2014 10-Page Short Proposal) + Challenges (29 Sep)",
+      "funder": "European Innovation Council (Horizon Europe \u2014 UK Associated)",
+      "portal": "EU Funding & Tenders Portal",
+      "deadline": "2027-02-25T16:00:00Z",
+      "stage_dates": "Pathfinder Open Stage 1 (10-page short): 25 Feb 2027 17:00 CET | Stage 2 Full: 16 Sep 2027 | Pathfinder Challenges (CLOWAI Reliable AI Agents, Quantum Energetics, Adv. Materials): 29 Sep 2027",
+      "funding_rate_pct": 100,
+      "solo_eligible": false,
+      "funding_band": "Up to \u20ac4,000,000 at 100% funding (zero match!)",
+      "recommended_project": "Pathfinder Open (25 Feb): Diffractive Wave Computing & Programmable Photonic Metasurfaces (DOI 10.5281/zenodo.24781297) with Tyndall Cork (IE) + TU Delft/Dutch Partner (NL) | Pathfinder Challenges (29 Sep): Reliable AI Agents (CLOWAI \u2014 Aureon Action Governor) or Quantum Energetics!",
+      "existing_prototype": "aureon/wave/dwc/official/ + hardware/photonic_metasurface/ + hardware/quantum_qgita_readout/",
+      "key_gate": "Requires consortium of >=3 legal entities from >=3 Horizon/Associated countries (e.g., UK + Ireland + Netherlands); TRL 1-4 visionary science.",
+      "scope_text": "Horizon Europe EIC Pathfinder 100% grant breakthrough deep tech diffractive wave computing photonics quantum energetics reliable AI agents CLOWAI",
+      "aureon_scout_fit_score": 0.0247,
+      "aureon_scout_matched_terms": [
+        "aureon",
+        "open"
+      ]
+    },
+    {
+      "id": "EUROSTARS-CALL-12-MARCH-2027",
+      "tier": "TIER_2_PARTNER_FLEXIBLE_37_COUNTRIES",
+      "title": "Eurostars Call 12 (Eureka / Horizon Europe / Innovate UK)",
+      "funder": "Eureka / Innovate UK (UK SMEs)",
+      "portal": "Eureka Eurostars Portal + Innovate UK",
+      "deadline": "2027-03-04T13:00:00Z",
+      "stage_dates": "Opened 17 Dec 2026 | Closes: 4 Mar 2027 14:00 CET (13:00 UK time)",
+      "funding_rate_pct": 60,
+      "solo_eligible": false,
+      "funding_band": "Up to \u20ac360,000 UK SME grant at 60% funding rate (UK SMEs only funded)",
+      "recommended_project": "Cross-Border Belfast (UK) + Republic of Ireland (Dublin/Cork/Galway) OR European SME Co-Development \u2014 Commercial Edge Sensing / Quantum Control / Assured Telemetry (market launch within 2 yrs)",
+      "existing_prototype": "hardware/qgita_sense/ or hardware/quantum_qgita_readout/ or hardware/japan_assured_chirp/",
+      "key_gate": "Requires >=2 independent entities from >=2 of 37 Eurostars countries (UK + Ireland qualifies!) with SMEs carrying >=50% of costs.",
+      "scope_text": "Eurostars international SME collaborative R&D market oriented innovative product Ireland UK Europe hardware software",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "control"
+      ]
+    },
+    {
+      "id": "HORIZON-EIC-ACCELERATOR-2027",
+      "tier": "TIER_2_SOLO_SCALEUP_LATER_2027",
+      "title": "Horizon Europe EIC Accelerator 2027 (UK Grant-Only Route)",
+      "funder": "European Innovation Council (Horizon Europe \u2014 UK Associated)",
+      "portal": "EU Funding & Tenders Portal",
+      "deadline": "2027-09-01T16:00:00Z",
+      "stage_dates": "Step 1 Short Proposal: CONTINUOUSLY OPEN (monthly batches) | Step 2 Full Cutoffs: 20 Jan, 17 Mar, 1 Sep, 4 Nov 2027",
+      "funding_rate_pct": 70,
+      "solo_eligible": true,
+      "funding_band": "Up to \u20ac2,500,000 Grant-Only (70% rate \u2014 UK SMEs cannot take EIC Fund equity)",
+      "recommended_project": "Scale-up commercialisation of Aureon Edge-GPNC / QGITA-Sense / Diffractive-Meta once TRL 5+ hardware proof & commercial traction exist (target Sep/Nov 2027 full cutoff)",
+      "existing_prototype": "hardware/edge_gpnc/ + hardware/qgita_sense/",
+      "key_gate": "UK SMEs can win EIC Grant-Only ONCE across 2021-2027 and must prove independent scaling/match financing + TRL 5+ evidence -> best targeted for Sep/Nov 2027.",
+      "scope_text": "EIC Accelerator single SME deep tech scale up TRL 5 grant only European commercialisation AI hardware sensors photonics",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "aureon"
+      ]
+    },
+    {
+      "id": "ESA-BASS-OSIP-OPEN-CALL",
+      "tier": "TIER_2_SOLO_ROLLING_SPACE",
+      "title": "ESA Business Applications (BASS) & OSIP Always-Open Call",
+      "funder": "ESA / UK Space Agency",
+      "portal": "ESA OSIP (ideas.esa.int) / ESA BASS",
+      "deadline": "2027-12-31T23:59:00Z",
+      "stage_dates": "Continuous / Always-Open (submit Activity Pitch Questionnaire anytime)",
+      "funding_rate_pct": 50,
+      "solo_eligible": true,
+      "funding_band": "50% UKSA funding for Proof-of-Concept & Pilot projects (typically \u20ac75k-\u20ac300k)",
+      "recommended_project": "Space-Enabled Remote Offshore/Infrastructure Monitoring pairing SatCom backhaul with Aureon QGITA-Sense edge anomaly modules",
+      "existing_prototype": "hardware/qgita_sense/ + hardware/japan_assured_chirp/",
+      "key_gate": "50% match required (lower rate than ARTES 75% and ESA BIC 100%, so rank behind ARTES & ESA BIC UK).",
+      "scope_text": "ESA OSIP BASS space enabled downstream service proof of concept pilot satellite communications earth observation",
+      "aureon_scout_fit_score": 0.0247,
+      "aureon_scout_matched_terms": [
+        "aureon",
+        "modules"
+      ]
+    },
+    {
+      "id": "EPSRC-OPENSOURCE-SEMI-SEC-2027",
+      "tier": "TIER_3_UNIVERSITY_LEAD_PARTNER_ROLE",
+      "title": "EPSRC / DSIT Open-Source Semiconductor Security (\u00a32.4M Pool)",
+      "funder": "UKRI EPSRC / DSIT",
+      "portal": "UKRI Funding Service (University Lead)",
+      "deadline": "2027-01-14T16:00:00Z",
+      "stage_dates": "Round 1 closes 14 Jan 2027 16:00 GMT (Round 2 expected Autumn 2027)",
+      "funding_rate_pct": 80,
+      "solo_eligible": false,
+      "funding_band": "Up to \u00a3240k @ 80% FEC to UK university lead; SME joins as industrial project partner",
+      "recommended_project": "Join QUB ECIT Belfast (ECIT@qub.ac.uk) as UK SME industrial partner contributing open fail-closed hardware FSM & TMR root-of-trust RTL benchmarks",
+      "existing_prototype": "hardware/edge_gpnc/rtl/fail_closed_safety_fsm.sv + hardware/japan_assured_chirp/rtl/tmr_fail_closed_telemetry_rot.sv",
+      "key_gate": "UK research organisation must lead; tight 14 Jan cutoff for Round 1 -> pitch immediately for Round 1 partner slot OR lock QUB consortium for Autumn 2027 Round 2.",
+      "scope_text": "open source semiconductor security secure by design hardware verification FPGA RISC-V root of trust EPSRC",
+      "aureon_scout_fit_score": 0.0123,
+      "aureon_scout_matched_terms": [
+        "open"
+      ]
+    },
+    {
+      "id": "WATCHLIST-NATO-DIANA-2028-AND-ARIA-SEEDS",
+      "tier": "TIER_3_WATCHLIST_2027_OPENINGS",
+      "title": "Watchlist: NATO DIANA 2028 Cohort (Opens ~Jun 2027) & ARIA Rolling Opportunity Seeds",
+      "funder": "NATO DIANA / UK ARIA",
+      "portal": "diana.nato.int & aria.org.uk/funding-opportunities/",
+      "deadline": "2027-07-01T12:00:00Z",
+      "stage_dates": "NATO DIANA 2027 closed 3 Jul 2026 -> 2028 cohort expected Jun 2027 (\u20ac100k-\u20ac400k, 100% non-dilutive) | ARIA Seeds rolling up to \u00a3500k (100%)",
+      "funding_rate_pct": 100,
+      "solo_eligible": true,
+      "funding_band": "NATO DIANA \u20ac100k Phase 1 + \u20ac300k Phase 2 (100% non-dilutive) | ARIA Opportunity Seeds up to \u00a3500k (100%)",
+      "recommended_project": "Monitor ARIA Nature-Inspired Computation / Trust Everything seeds + prep QGITA-Sense / Assured-Chirp for NATO DIANA 2028 & Dynamic Challenges",
+      "existing_prototype": "All 5 verified Aureon-OS hardware prototypes",
+      "key_gate": "Not open for intake today; bookmark for Q1/Q2 2027 opening windows. (Note: InterTradeIreland Innovation Boost requires >=5 FTEs, so defer until Belfast hires join.)",
+      "scope_text": "NATO DIANA multidomain sensing autonomy comms quantum ARIA opportunity seeds 100% non-dilutive",
+      "aureon_scout_fit_score": 0.0,
+      "aureon_scout_matched_terms": []
+    }
+  ]
+}

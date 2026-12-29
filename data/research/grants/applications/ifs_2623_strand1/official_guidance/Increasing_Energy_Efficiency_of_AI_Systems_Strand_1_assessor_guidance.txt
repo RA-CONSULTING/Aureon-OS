@@ -1,0 +1,567 @@
+--- PAGE 1 ---
+Increasing Energy Efficiency of AI Systems Strand 1 
+assessor guidance for applicants 
+ 
+This document contains the guidance and scoring used by the Assessors when 
+reviewing your application. Assessors will review your answers for each scored 
+question and mark each of them between 1 and 10 (1 being the lowest and 10 being 
+the highest).  
+Any questions that are not scored will not be reviewed by the Assessor. 
+ 
+Question 1. Theme (not scored) 
+Select one main theme from the specific themes list in the ‘Scope’ section of this 
+competition. You cannot choose more than one. 
+Theme 1: Compute 
+Theme 2: Photonic Interconnects and Data Movement 
+Theme 3: Sensing 
+Theme 4: Power and Energy Systems 
+Theme 5: Semiconductor Enabling Technologies 
+ 
+Question 2: Applicant location (not scored) 
+You must state the name and full registered address of your organisation and any 
+non-funded partners or UK subcontractors working on your project.  
+We are collecting this information to understand more about the geographical 
+location of all applicants. 
+ 
+Question 3. Animal testing (not scored) 
+Will your project involve any trials with animals or animal testing? 
+You must select one option: 
+• Yes 
+• No 
+ 
+
+
+--- PAGE 2 ---
+We will only support innovation projects conducted to the highest standards of 
+animal welfare. 
+Further information for proposals involving animal testing is available at the UKRI 
+Good Research Hub and NC3R’s animal welfare guidance. 
+ 
+Question 4. Permits and licences (not scored) 
+Will you have the correct permits and licences in place to carry out your project? 
+We are unable to fund projects which do not have the correct permits or licences in 
+place by your project start date. 
+You must select one option: 
+• 
+Yes 
+• 
+No 
+• 
+In process of being applied for 
+• 
+Not applicable 
+ 
+Question 5. International collaboration (not scored) 
+Does your proposed work involve any international collaboration or engagement? 
+You must provide details of any expected international collaboration or engagement. 
+You must include a list of the names and the countries, any international project co-
+leads, project partners, visiting researchers, or other collaborators are based in. 
+Overseas subcontractors are not permitted.  
+If your proposed work does not involve international collaboration or engagement, 
+your answer must confirm this. 
+ 
+Question 6. Export licence (not scored) 
+You must indicate whether an export control license is required for this project under 
+the academic export control guidance. 
+You must select one option: 
+• Yes  
+• No 
+ 
+Question 7. Trusted Research and Innovation (not scored) 
+
+
+--- PAGE 3 ---
+You must explain if your proposed project work relates to UKRI’s Trusted Research 
+and Innovation (TR&I) Principles, including: 
+• 
+a list of any dual use (both military and non-military) applications to your 
+research 
+• 
+a list of the areas where your project is relevant to one or more of the 17 
+areas of the UK National Security and Investment (NSI) Act 
+• 
+whether an export control license is required for this project under 
+the academic export control guidance and the status of any applications 
+• 
+a list of any items or substances on the UK Strategic Export Control List 
+If your proposed work does not relate to UKRI’s TR&I Principles, your answer must 
+confirm this. 
+We may ask you to provide additional TR&I information at a later date, in line with 
+UKRI TR&I Principles and funding terms and conditions. 
+ 
+Question 8. Innovation nature (not scored) 
+Which of these options, if any, best represents the nature of your innovation?  
+• new product, technology or service  
+• improved product, service, or solution  
+• other, specify  
+• do not know 
+ 
+Question 9. Intellectual property (not scored) 
+Do you intend or need to use formal Intellectual Property (IP) for your innovation?  
+You can read more in the UK Government guide to understanding intellectual 
+property. 
+• Yes 
+• No 
+• Do not know 
+ 
+Question 10. Commercial impact (not scored) 
+
+
+--- PAGE 4 ---
+Explain how the research organisation will translate the innovation into commercial 
+impact 
+This question only applies to research organisations.  If you are not a research 
+organisation, state ‘Not applicable’.   
+Describe the key steps required before commercial deployment, the anticipated 
+timeline for market entry, and any barriers to commercialisation and how these will 
+be addressed.  
+ 
+Question 11. Intellectual property detail (not scored) 
+Describe your formal Intellectual Property (IP) strategy and the progress you have 
+made? 
+You can read more in the UK Government guide to understanding intellectual 
+property. 
+ 
+Question 12. Problem  
+What is the problem that your innovation will address?   
+Describe the problem clearly. Focus on the issue itself, not your solution.  
+In your answer you must describe:   
+• 
+how widespread the issue is  
+• 
+what the consequences are if it remains unaddressed  
+You must detail any research or evidence that supports your response.  
+Your responses to this question must focus on the problem it addresses not the 
+detail of your innovation. 
+Question 12. Problem: Assessor guidance and scoring 
+Scores 9 – 10  
+• The problem, context, and causes are clearly defined and specific to AI 
+energy efficiency and the AI hardware themes  
+• The scale and significance of the problem is compellingly evidenced or 
+quantified 
+• Consequences of failing to address the problem are clearly articulated and 
+well supported   
+• Strong and credible evidence from multiple sources is provided    
+
+
+--- PAGE 5 ---
+Scores 7 – 8   
+• The problem is clearly described and relevant to AI hardware 
+• The strategic relevance of the problem to AI energy efficiency is suitably 
+evidenced 
+• The scale and consequences of the problem are explained with reasonable 
+detail 
+• Good supporting evidence from credible sources are provided  
+Scores 5 – 6   
+• The problem is described and includes a basic overview of its relevance to AI 
+Hardware 
+• Some discussion of the scale and consequences is provided but lacks depth 
+or specificity 
+• Limited but credible evidence is provided   
+Scores 3 – 4   
+• The problem description lacks clarity, specificity, or context 
+• Discussion of scale and consequences is limited or poorly evidenced 
+• Supporting evidence is minimal, anecdotal, or weak 
+Scores 1 – 2   
+• The problem is unclear, vague, or poorly defined 
+• Little or no discussion of scale or consequences 
+• No meaningful evidence, data, or research is provided 
+ 
+Question 13. Idea  
+Provide a detailed description of your idea. 
+You must refer to the problem you have identified in the question 12 Problem above, 
+and how this idea intends to address it. 
+Do not consider market sizing, project management or risks in your answer. 
+Question 13. Idea: Assessor guidance and scoring 
+Scores 9 – 10  
+
+
+--- PAGE 6 ---
+• The idea demonstrates a clear contribution to the AI Hardware themes 
+including improvements in AI hardware performance, energy efficiency, 
+scalability, or infrastructure capability 
+• There is a strong and direct link between the identified problem and the 
+proposed solution 
+• There is a clear understanding of the scientific, technical, or research 
+principles underlying the idea 
+• The potential benefits to increasing the energy efficacy of AI systems are 
+clearly articulated 
+Scores 7 – 8  
+• The idea is clearly described and relevant to the AI hardware themes 
+• There is a good explanation of how the proposed approach addresses the 
+problem 
+• The scientific, technical, or research principles underlying the idea are 
+credible 
+• The expected benefits are clear and logically linked to the problem 
+Scores 5 – 6  
+• The idea is described at a basic level and is mostly relevant to the identified 
+problem 
+• The connection between the problem and the proposed solution is articulated 
+but lacks detail 
+• The anticipated benefits are credible but not fully explained 
+Scores 3 – 4  
+• The idea is only partially described or lacks important detail 
+• The relationship between the identified problem and the proposed solution is 
+weak or unclear 
+• The expected benefits are unclear or poorly justified 
+Scores 1 – 2  
+• The idea is unclear, vague, or insufficiently described  
+• There is little or no connection between the identified problem and the 
+proposed solution 
+ 
+
+
+--- PAGE 7 ---
+Question 14. Benefits  
+Outline the benefits you expect to result from your innovation in more detail.   
+In your explanation, include specific metrics or indicators that you intend to use to 
+measure these benefits.   
+Question 14. Benefits: Assessor guidance and scoring 
+Scores 9 – 10  
+• The benefits contributing to more energy efficient AI systems and 
+infrastructure arising from the project are clearly understood, including who 
+will benefit, how and through what benefit pathways, for example, customers, 
+supply chain partners, the broader industry and the UK economy 
+• The contribution to AI hardware capability, performance, scalability, 
+sustainability, and energy efficiency is clearly explained and supported by 
+measurable indicators, benchmarks, or targets 
+• Economic, social and environmental benefits are considered and quantified 
+where possible 
+• Expected regional benefits and contributions to government priorities are 
+described with compelling evidence to justify claims 
+• Any possible negative impacts are identified and fully mitigated where 
+appropriate 
+Scores 7 – 8  
+• There is good awareness of the benefits the project could generate, including 
+who may benefit and the pathways through which benefits could be realised 
+• Some evidence of social, economic and environmental benefits is considered  
+• Expected regional benefits and contributions to government priorities are 
+described 
+• Benefits relating to AI hardware capability, sustainability, or energy efficiency 
+are identified, with some indication of how success will be measured 
+• Any possible negative impacts are identified and partially mitigated where 
+appropriate 
+Scores 5 – 6  
+• There is basic awareness of the potential benefits of the project and some 
+understanding of how these could be realised 
+• Some relevant beneficiaries or benefit areas are identified, but gaps remain  
+
+
+--- PAGE 8 ---
+• Limited evidence is provided to support social, economic, environmental or 
+regional benefits 
+• Little mitigation is offered where there may be negative impacts 
+Scores 3 – 4  
+• The applicant provides some information about possible benefits and wider 
+impacts, but significant gaps remain in who may benefit and how benefits 
+could be realised 
+Scores 1 – 2  
+• There is no or very limited information about the potential benefits of the 
+project beyond the project team, including who may benefit or how those 
+benefits could be realised 
+ 
+Question 15. Milestones  
+What are the key milestones you are aiming to achieve through this award?  
+You must focus specifically on what the funding from this competition will enable you 
+to do. 
+Your milestones must fit within your anticipated timeline for project delivery.  
+You don’t need to provide the full project plan in the answer to this question. 
+Question 15. Milestones: Assessor guidance and scoring 
+Scores 9 – 10  
+• Milestones are specific, measurable, and make logical connections to project 
+objectives  
+• Milestones include measurable indicators relating to AI hardware 
+performance, efficiency improvement, power reduction, prototype validation, 
+manufacturability, or deployment readiness where relevant 
+• Clear outputs or success indicators provided for all milestones  
+• Milestones are appropriately ambitious whilst realistic for the project 
+timeframe 
+• Clear articulation of how milestone achievement would significantly advance 
+the innovation for future development, scale-up, adoption, or investment 
+Scores 7 – 8  
+• Milestones are clear, measurable and relevant to project objectives 
+
+
+--- PAGE 9 ---
+• Clear outputs or success indicators provided for most milestones   
+• Proposed milestones are achievable within the project timeframe  
+• Milestones would make a meaningful contribution to progression towards 
+commercially and technically viable AI hardware technology 
+Scores 5 – 6  
+• The milestones are mostly measurable and relevant to project objectives   
+• Some outputs or measures of success lack specificity or clarity   
+• Most milestones are achievable within the project timeframe  
+• Relationship between milestones and innovation advancement is apparent but 
+not fully developed 
+Scores 3 – 4  
+• The milestones are vague, poorly defined, or insufficiently linked to project 
+objectives 
+• Success indicators or expected outputs are mostly absent 
+• The sequencing of milestones is mostly unclear or unrealistic for the project 
+timeframe 
+• The milestones will not realistically contribute to innovation progression 
+Scores 1 – 2  
+• Few or no meaningful milestones are described and not relevant to project 
+objectives 
+• No measurable outputs or indicators of success are provided to demonstrate 
+progress will be achieved 
+ 
+Question 16. Delivery 
+What steps will you be taking to ensure successful delivery of your milestones? 
+Your response must consider how you will achieve these key milestones. 
+Question 16. Delivery: Assessor guidance and scoring 
+Scores 9 – 10  
+• The delivery approach demonstrates a clear pathway towards validating 
+energy efficiency claims, performance improvements, manufacturing 
+readiness, or deployment potential 
+
+
+--- PAGE 10 ---
+• A strong understanding of any technical, scientific, operational, or 
+development steps demonstrated throughout   
+• Methods for monitoring progress and evaluating success are clearly defined  
+• Dependencies, resources, expertise, facilities, data, and other inputs are 
+clearly articulated and aligned to milestones 
+Scores 7 – 8  
+• The planned approach is clearly described and credible, with proposed 
+activities connected to milestone delivery 
+• Most dependencies and delivery requirements have been considered 
+• Planning and progress monitoring is clearly evidenced 
+• Clear explanation of key resources or capabilities to support milestone 
+delivery 
+Scores 5 – 6  
+• The delivery approach is appropriate but lacks detail in some areas 
+• The connection between activities and milestone achievement is apparent but 
+not fully developed 
+• Some key resources, expertise, or delivery requirements are inadequately 
+described 
+• Only partial explanation of methods for monitoring progress or success 
+Scores 3 – 4  
+• The proposed approach lacks clarity or sufficient detail with significant gaps in 
+delivery planning 
+• Key resources, expertise, or delivery requirements are not clearly identified 
+• Little evidence provided to ensure that progress will be monitored effectively 
+Scores 1 – 2  
+• The delivery approach is unclear, unrealistic, or not credible 
+• There is little or no explanation of how milestones will be achieved 
+ 
+Question 17. Skills  
+What skills, capabilities or experience does your team have that will help you deliver 
+your innovation? 
+
+
+--- PAGE 11 ---
+You must include any skills, knowledge, or experiences that are applicable. 
+Question 17. Skills: Assessor guidance and scoring 
+Scores 9 – 10  
+• The team is exceptionally well qualified to deliver the proposed innovation 
+with directly relevant expertise across critical disciplines such as AI hardware, 
+semiconductors, photonics, sensing, compute architectures, power systems, 
+advanced manufacturing, system integration, or commercialisation 
+• Access to all critical resources, equipment and facilities has been considered 
+and planned 
+• There is strong evidence of previous successful delivery of comparable 
+research or innovation   
+Scores 7 – 8  
+• The team has strong and relevant experience for the proposed project across 
+critical disciplines such as AI hardware, semiconductors, photonics, sensing, 
+compute architectures, power systems, advanced manufacturing, system 
+integration, or commercialisation 
+• Good evidence of previous delivery of related research, innovation, 
+technology development, or hardware projects is provided  
+• Access to essential facilities, equipment, and specialist resources is explained 
+• Any skills gaps appear manageable and there is a credible plan to address 
+them 
+Scores 5 – 6  
+• Most the capabilities required to deliver the project have been identified   
+• Evidence of comparable delivery is limited or incomplete 
+• Access to certain facilities, equipment, or specialist resources is unclear  
+• There are identifiable skills or experience gaps and plans to address them 
+lack detail 
+Scores 3 – 4  
+• There are significant gaps in the team's skills, experience, or resources. 
+Important technical skills are missing 
+• Evidence of delivering similar innovations or projects is limited 
+• Access to critical facilities, equipment, infrastructure, or partners is not clearly 
+demonstrated 
+
+
+--- PAGE 12 ---
+Scores 1 – 2  
+• The team lacks the necessary skills, experience, or resources required to 
+deliver the project or exploit the results 
+• No credible plan is provided to address capability gaps 
+ 
+Question 18. Customers detail  
+What are the key characteristics or needs of your target customers? 
+Question 18. Customers detail: Assessor guidance and scoring 
+Scores 9 – 10  
+• The target customers are clearly identified in detail  
+• Exceptional understanding of customer needs or characteristics evidenced by 
+engagement activities, market validation, industry insight, or direct customer 
+input 
+• The customer need is closely aligned to the proposed innovation with 
+evidence of a genuine demand for the proposed solution 
+• Clear understanding of market insight and technical requirements where 
+relevant  
+Scores 7 – 8  
+• The target customers are clearly identified with some evidence of customer 
+engagement or market validation 
+• Good understanding of customer needs and requirements connected to the 
+proposed innovation 
+• Demonstrable market insight and technical requirements where relevant 
+Scores 5 – 6  
+• The target customers are described at a high level 
+• Some customer needs and challenges are identified. Limited evidence of 
+customer engagement or validation is provided 
+• Reasonable understanding of customer requirements but lacks depth or 
+linkage to innovation 
+Scores 3 – 4  
+• The target customers are poorly defined or too broad 
+
+
+--- PAGE 13 ---
+• The understanding of customer needs is weak and not clearly linked to the 
+innovation 
+• Little evidence of customer engagement or validation provided 
+Scores 1 – 2  
+• The target customers are unclear or not identifies 
+• There is little or no understanding of customer needs 
+ 
+Question 19. Differentiate  
+How does your business or innovation set itself apart from the competitors you have 
+identified? 
+Provide specific examples and evidence where possible. 
+Question 19. Differentiate: Assessor guidance and scoring 
+Scores 9 – 10  
+• The competitive landscape is clearly understood and evidenced. Relevant 
+competitors, alternative technologies, and substitute solutions are identified and 
+assessed 
+• The innovation represents a significant improvement over existing approaches in 
+one or more ways supported by evidence of differentiation 
+• The response demonstrates a realistic understanding of competitor strengths and 
+weaknesses 
+• Clearly evidenced competitive advantage which can be sustained and expanded 
+over time to compete in the intended market 
+Scores 7 – 8  
+• The main competitors and alternative approaches are clearly identified 
+• Clear explanation how the innovation is differentiated from existing solutions and 
+evidence provided to support claims of competitive advantage 
+• Demonstrates good awareness of the competitive environment 
+Scores 5 – 6  
+• The applicant identifies some competitors or alternative approaches 
+• Differentiation lacks strong evidence or supporting detail. Claims regarding 
+competitive advantage are plausible but partially substantiated 
+• Demonstrates a basic understanding of the competitive landscape 
+
+
+--- PAGE 14 ---
+Scores 3 – 4  
+• Competitors are poorly identified or only partially considered 
+• Differentiation of the innovation is unclear or weak. Limited evidence is provided to 
+support claims of competitive advantage 
+• Little understanding of the competitive environment 
+Scores 1 – 2  
+• Little or no understanding of the competitive landscape. Claims are unsupported or 
+not credible 
+• Relevant competitors or alternative solutions are not identified 
+ 
+Question 20. Route to market  
+Outline the key steps and timeline for bringing your innovation to market. In your 
+response, include detailed information on the following areas where relevant:  
+• product development milestones: describe the critical phases and checkpoints 
+in your product development process  
+• supply chain and manufacturing: explain your strategy for sourcing materials 
+and manufacturing your product, including any partnerships or logistical 
+considerations 
+• sales channels and partnerships: identify your planned sales channels and 
+any strategic partnerships that will facilitate market entry 
+Question 20. Route to market: Assessor guidance and scoring 
+Scores 9 – 10  
+• The route to market demonstrates a credible pathway from prototype to 
+deployment within AI infrastructure, semiconductor supply chains, edge AI 
+systems, sensing applications, data-centre environments, or other target 
+sectors 
+• Product development milestones demonstrate a strong understanding of 
+technology maturation, validation, prototyping, qualification, commercialisation 
+and adoption 
+• Supply chain and manufacturing strategies are clearly articulated, with strong 
+evidence that critical materials, components, fabrication, and delivery 
+requirements can be secured 
+• Manufacturing, testing, validation and scaling activities appropriate to 
+hardware technologies are clearly described 
+
+
+--- PAGE 15 ---
+• Sales channels and strategic partnerships are highly relevant and provide a 
+credible route to customer adoption 
+Scores 7 – 8 
+• The route to market is clear and credible. Key development milestones and 
+commercialisation activities are described logically   
+• The timeline appears achievable and aligned with the innovation's maturity 
+• The manufacturing and supply chain approach is well considered, 
+demonstrating good awareness of the practical requirements of deploying AI 
+hardware technologies at scale 
+• Relevant commercial, manufacturing, or deployment partnerships are 
+identified, and sales channel strategies are clearly explained 
+Scores 5 – 6 
+• The route to market is broadly plausible and the timeline is credible but not 
+fully justified 
+• Progression from development to commercialisation is described but lacks 
+detail in some areas. Milestones are identified but success measures or 
+dependencies are incomplete 
+• Supply chain, manufacturing, or scaling plans are only partially described 
+• Sales channels or commercial partnerships lack clarity or evidence 
+Scores 3 – 4 
+• The route to market is weak or insufficiently developed. Development 
+milestones are vague, incomplete, or incorrectly sequenced 
+• Manufacturing and supply chain considerations are limited or largely absent 
+• Partnerships and sales channels are poorly defined 
+Scores 1 – 2 
+• There is little or no credible route to market 
+• The response provides little confidence that the innovation could reach 
+commercial adoption 
+ 
+Question 21. Risk detail  
+You must outline the top three risks in more detail. For each identified risk, explain 
+what actions you will take to mitigate its impact. 
+
+
+--- PAGE 16 ---
+You must submit a risk register as an appendix to support your answer. It must be a 
+PDF no larger than 10MB. It can be up to two A4 pages and must be legible at 100% 
+zoom. 
+Question 21. Risk detail: Assessor guidance and scoring 
+Scores 9 – 10  
+• Three principal risks are clearly identified, highly relevant, and appropriately 
+prioritised 
+• In depth understanding of the technical, commercial, regulatory, operational, 
+and project delivery challenges associated with the proposed innovation 
+• Mitigation actions are specific, proportionate, practical, and credible 
+• Dependencies on key inputs for example facilities, expertise, supply chains, 
+testing infrastructure, data, or equipment are clearly understood and actively 
+managed 
+Scores 7 – 8  
+• Three key risks and uncertainties are clearly identified and are relevant to the 
+project 
+• Appropriate mitigation strategies are provided for each major risk 
+• Critical dependencies and project inputs are recognised 
+• Relevant regulatory, security, environmental, or operational considerations are 
+identified 
+Scores 5 – 6  
+• Three key risks have been identified 
+• Mitigation strategies are presented but lack sufficient detail or contingency 
+• Some important dependencies, constraints, or project inputs have not fully 
+considered 
+• Regulatory, operational, manufacturing, or commercial risks only partially 
+addressed 
+Scores 3 – 4  
+• Risks are inadequately considered or poorly prioritised 
+• Mitigation plans are weak, generic, or unrealistic 
+• Dependencies and constraints, and critical are not clearly identified 
+Scores 1 – 2  
+
+
+--- PAGE 17 ---
+• The risk assessment is superficial, and major risks are not recognised 
+• Mitigation actions are absent, unrealistic, or inadequate 

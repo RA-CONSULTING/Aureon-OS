@@ -7,12 +7,36 @@
     "simulation_fallback_default": false
   },
   "sources": {
+    "arxiv_atom": {
+      "name": "arXiv Open-Access Scientific Preprints",
+      "category": "scholarly",
+      "auth_env": null,
+      "endpoint": "https://export.arxiv.org/api/query",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
+    "aureon_verified_code_mycelia": {
+      "name": "Aureon Verified Sovereign Code & Algorithm Mycelia",
+      "category": "code_synthesis",
+      "auth_env": null,
+      "endpoint": "https://github.com/RA-CONSULTING/Aureon-OS/blob/main/aureon/intelligence/unified_coding_engine.py",
+      "freshness_ttl_sec": 86400,
+      "derived_metrics_allowed": true
+    },
     "binance_public": {
       "name": "Binance Public Market Data",
       "category": "market",
       "auth_env": null,
       "endpoint": "https://api.binance.com/api/v3/ticker/24hr",
       "freshness_ttl_sec": 30,
+      "derived_metrics_allowed": true
+    },
+    "binance_public_ws": {
+      "name": "Binance Public Market MiniTicker WebSocket",
+      "category": "market_ws",
+      "auth_env": null,
+      "endpoint": "wss://stream.binance.com:9443/ws",
+      "freshness_ttl_sec": 15,
       "derived_metrics_allowed": true
     },
     "biometric_sensor": {
@@ -23,12 +47,36 @@
       "freshness_ttl_sec": 60,
       "derived_metrics_allowed": true
     },
+    "bluesky_jetstream_ws": {
+      "name": "Bluesky Jetstream Public Global Firehose WebSocket",
+      "category": "realtime_ws",
+      "auth_env": null,
+      "endpoint": "wss://jetstream2.us-east.bsky.network/subscribe",
+      "freshness_ttl_sec": 30,
+      "derived_metrics_allowed": true
+    },
+    "breaking_world_rss": {
+      "name": "Multi-Wire Breaking Geopolitical RSS (Google News, BBC, UN, Guardian, Al Jazeera, NPR)",
+      "category": "geopolitics_live",
+      "auth_env": null,
+      "endpoint": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "freshness_ttl_sec": 90,
+      "derived_metrics_allowed": true
+    },
     "capital_com": {
       "name": "Capital.com API",
       "category": "exchange",
       "auth_env": "CAPITAL_API_KEY",
       "endpoint": "https://api-capital.backend-capital.com",
       "freshness_ttl_sec": 60,
+      "derived_metrics_allowed": true
+    },
+    "coinbase_public_ws": {
+      "name": "Coinbase Exchange Public Ticker WebSocket",
+      "category": "market_ws",
+      "auth_env": null,
+      "endpoint": "wss://ws-feed.exchange.coinbase.com",
+      "freshness_ttl_sec": 15,
       "derived_metrics_allowed": true
     },
     "coingecko": {
@@ -47,6 +95,14 @@
       "freshness_ttl_sec": 86400,
       "derived_metrics_allowed": true
     },
+    "gbif_species": {
+      "name": "GBIF Global Biodiversity Species Match",
+      "category": "biodiversity",
+      "auth_env": null,
+      "endpoint": "https://api.gbif.org/v1/species/match",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
     "gdelt": {
       "name": "GDELT Project",
       "category": "news",
@@ -63,6 +119,14 @@
       "freshness_ttl_sec": 30,
       "derived_metrics_allowed": true
     },
+    "kraken_public_ws_v2": {
+      "name": "Kraken Public Spot & Gold WebSocket v2",
+      "category": "market_ws",
+      "auth_env": null,
+      "endpoint": "wss://ws.kraken.com/v2",
+      "freshness_ttl_sec": 15,
+      "derived_metrics_allowed": true
+    },
     "kraken_private": {
       "name": "Kraken Private Account API",
       "category": "exchange",
@@ -77,6 +141,14 @@
       "auth_env": "NASA_API_KEY",
       "endpoint": "https://api.nasa.gov/DONKI",
       "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "nasa_eonet_v3": {
+      "name": "NASA EONET v3 Natural Events (Open & Historical)",
+      "category": "earth_hazard",
+      "auth_env": null,
+      "endpoint": "https://eonet.gsfc.nasa.gov/api/v3/events",
+      "freshness_ttl_sec": 180,
       "derived_metrics_allowed": true
     },
     "nasa_firms": {
@@ -127,6 +199,38 @@
       "freshness_ttl_sec": 900,
       "derived_metrics_allowed": true
     },
+    "open_meteo_geocoding": {
+      "name": "Open-Meteo Global Geocoding API",
+      "category": "weather",
+      "auth_env": null,
+      "endpoint": "https://geocoding-api.open-meteo.com/v1/search",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "openalex_works": {
+      "name": "OpenAlex Global Scholarly Works Catalog",
+      "category": "scholarly",
+      "auth_env": null,
+      "endpoint": "https://api.openalex.org/works",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
+    "openlibrary_books": {
+      "name": "Internet Archive Open Library Bibliography",
+      "category": "books_history",
+      "auth_env": null,
+      "endpoint": "https://openlibrary.org/search.json",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "pubmed_ncbi": {
+      "name": "NCBI PubMed Biomedical Literature (E-utilities)",
+      "category": "biomedical",
+      "auth_env": null,
+      "endpoint": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
     "test_fixture": {
       "name": "Test Fixture",
       "category": "fixture",
@@ -134,6 +238,14 @@
       "endpoint": "local:test-fixture",
       "freshness_ttl_sec": 0,
       "derived_metrics_allowed": false
+    },
+    "themealdb_open": {
+      "name": "TheMealDB Open Culinary Recipe Database",
+      "category": "culinary_howto",
+      "auth_env": null,
+      "endpoint": "https://www.themealdb.com/api/json/v1/1/search.php",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
     },
     "usgs_earthquake": {
       "name": "USGS Earthquake Hazards Program",
@@ -151,12 +263,236 @@
       "freshness_ttl_sec": 900,
       "derived_metrics_allowed": true
     },
+    "wikibooks_howto": {
+      "name": "Wikibooks Cookbook & Procedural Manuals",
+      "category": "culinary_howto",
+      "auth_env": null,
+      "endpoint": "https://en.wikibooks.org/w/api.php",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "wikidata_entities": {
+      "name": "Wikidata Structured Knowledge Graph",
+      "category": "knowledge_graph",
+      "auth_env": null,
+      "endpoint": "https://www.wikidata.org/w/api.php",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
+    "wikimedia_eventstreams": {
+      "name": "Wikimedia Global RecentChanges Live SSE Stream",
+      "category": "realtime_stream",
+      "auth_env": null,
+      "endpoint": "https://stream.wikimedia.org/v2/stream/recentchange",
+      "freshness_ttl_sec": 30,
+      "derived_metrics_allowed": true
+    },
+    "wikipedia_rest": {
+      "name": "Wikipedia REST & Action Encyclopedia",
+      "category": "encyclopedia",
+      "auth_env": null,
+      "endpoint": "https://en.wikipedia.org/w/api.php",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
+    "worldbank_open": {
+      "name": "World Bank Open Macroeconomic Indicators",
+      "category": "macro",
+      "auth_env": null,
+      "endpoint": "https://api.worldbank.org/v2",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
     "yahoo_finance": {
       "name": "Yahoo Finance Public Quote Data",
       "category": "market",
       "auth_env": null,
       "endpoint": "https://query1.finance.yahoo.com",
       "freshness_ttl_sec": 300,
+      "derived_metrics_allowed": true
+    },
+    "nvd_cve": {
+      "name": "NIST National Vulnerability Database CVE 2.0",
+      "category": "cybersecurity",
+      "auth_env": null,
+      "endpoint": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "freshness_ttl_sec": 900,
+      "derived_metrics_allowed": true
+    },
+    "cisa_kev": {
+      "name": "CISA Known Exploited Vulnerabilities Catalog",
+      "category": "cybersecurity",
+      "auth_env": null,
+      "endpoint": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "freshness_ttl_sec": 1800,
+      "derived_metrics_allowed": true
+    },
+    "github_public": {
+      "name": "GitHub Public Repositories Search API",
+      "category": "software",
+      "auth_env": null,
+      "endpoint": "https://api.github.com/search/repositories",
+      "freshness_ttl_sec": 600,
+      "derived_metrics_allowed": true
+    },
+    "pypi_registry": {
+      "name": "Python Package Index (PyPI) JSON API",
+      "category": "software",
+      "auth_env": null,
+      "endpoint": "https://pypi.org/pypi",
+      "freshness_ttl_sec": 900,
+      "derived_metrics_allowed": true
+    },
+    "npm_registry": {
+      "name": "npm Open Package Registry Search API",
+      "category": "software",
+      "auth_env": null,
+      "endpoint": "https://registry.npmjs.org/-/v1/search",
+      "freshness_ttl_sec": 900,
+      "derived_metrics_allowed": true
+    },
+    "hackernews_algolia": {
+      "name": "Hacker News Algolia Live Tech Search API",
+      "category": "tech_news",
+      "auth_env": null,
+      "endpoint": "https://hn.algolia.com/api/v1/search_by_date",
+      "freshness_ttl_sec": 180,
+      "derived_metrics_allowed": true
+    },
+    "us_federal_register": {
+      "name": "U.S. Federal Register Legal & Regulatory API",
+      "category": "law_policy",
+      "auth_env": null,
+      "endpoint": "https://www.federalregister.gov/api/v1/documents.json",
+      "freshness_ttl_sec": 1800,
+      "derived_metrics_allowed": true
+    },
+    "uk_legislation": {
+      "name": "UK National Archives Legislation Atom API",
+      "category": "law_policy",
+      "auth_env": null,
+      "endpoint": "https://www.legislation.gov.uk/all/data.feed",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "nih_pubchem": {
+      "name": "NIH PubChem PUG-REST Chemical Compound API",
+      "category": "chemistry",
+      "auth_env": null,
+      "endpoint": "https://pubchem.ncbi.nlm.nih.gov/rest/pug",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "us_openfda": {
+      "name": "U.S. FDA OpenFDA Drug Labeling API",
+      "category": "pharmacology",
+      "auth_env": null,
+      "endpoint": "https://api.fda.gov/drug/label.json",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "nominatim_osm": {
+      "name": "OpenStreetMap Nominatim Global Geocoding API",
+      "category": "geography",
+      "auth_env": null,
+      "endpoint": "https://nominatim.openstreetmap.org/search",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "wheretheiss": {
+      "name": "WhereTheISS Live Orbital Satellite Telemetry",
+      "category": "spaceflight",
+      "auth_env": null,
+      "endpoint": "https://api.wheretheiss.at/v1/satellites/25544",
+      "freshness_ttl_sec": 30,
+      "derived_metrics_allowed": true
+    },
+    "nasa_jpl_cad": {
+      "name": "NASA/JPL Small-Body Close-Approach Data (CAD) API",
+      "category": "astronomy",
+      "auth_env": null,
+      "endpoint": "https://ssd-api.jpl.nasa.gov/cad.api",
+      "freshness_ttl_sec": 1800,
+      "derived_metrics_allowed": true
+    },
+    "free_dictionary": {
+      "name": "Free Dictionary English Lexicon & Phonetics API",
+      "category": "linguistics",
+      "auth_env": null,
+      "endpoint": "https://api.dictionaryapi.dev/api/v2/entries/en",
+      "freshness_ttl_sec": 86400,
+      "derived_metrics_allowed": true
+    },
+    "wikisource_texts": {
+      "name": "Wikisource Primary Historical Documents API",
+      "category": "primary_texts",
+      "auth_env": null,
+      "endpoint": "https://en.wikisource.org/w/api.php",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "artic_museum": {
+      "name": "Art Institute of Chicago Open-Access Artworks API",
+      "category": "arts_culture",
+      "auth_env": null,
+      "endpoint": "https://api.artic.edu/api/v1/artworks/search",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "tvmaze_open": {
+      "name": "TVMaze Open Broadcast & Media Encyclopedia API",
+      "category": "arts_culture",
+      "auth_env": null,
+      "endpoint": "https://api.tvmaze.com/search/shows",
+      "freshness_ttl_sec": 3600,
+      "derived_metrics_allowed": true
+    },
+    "frankfurter_ecb_fx": {
+      "name": "Frankfurter European Central Bank FX Rates API",
+      "category": "fx_rates",
+      "auth_env": null,
+      "endpoint": "https://api.frankfurter.dev/v1/latest",
+      "freshness_ttl_sec": 900,
+      "derived_metrics_allowed": true
+    },
+    "uk_grid_carbon": {
+      "name": "UK National Grid ESO Live Generation & Carbon API",
+      "category": "energy_grid",
+      "auth_env": null,
+      "endpoint": "https://api.carbonintensity.org.uk/generation",
+      "freshness_ttl_sec": 300,
+      "derived_metrics_allowed": true
+    },
+    "espn_public_sports": {
+      "name": "ESPN Public Global Sports Scoreboard API",
+      "category": "sports",
+      "auth_env": null,
+      "endpoint": "https://site.api.espn.com/apis/site/v2/sports",
+      "freshness_ttl_sec": 120,
+      "derived_metrics_allowed": true
+    },
+    "mempool_space_ws": {
+      "name": "Mempool.space Live Bitcoin Blockchain & Fee WebSocket",
+      "category": "blockchain_ws",
+      "auth_env": null,
+      "endpoint": "wss://mempool.space/api/v1/ws",
+      "freshness_ttl_sec": 15,
+      "derived_metrics_allowed": true
+    },
+    "nostr_primal_ws": {
+      "name": "Nostr Decentralized Signed Global Relay WebSocket",
+      "category": "realtime_ws",
+      "auth_env": null,
+      "endpoint": "wss://relay.primal.net",
+      "freshness_ttl_sec": 30,
+      "derived_metrics_allowed": true
+    },
+    "deribit_public_ws": {
+      "name": "Deribit Public Derivatives Index WebSocket v2",
+      "category": "market_ws",
+      "auth_env": null,
+      "endpoint": "wss://www.deribit.com/ws/api/v2",
+      "freshness_ttl_sec": 15,
       "derived_metrics_allowed": true
     }
   }

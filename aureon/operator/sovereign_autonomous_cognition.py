@@ -308,8 +308,7 @@ _STATUS_RE = re.compile(
     re.I,
 )
 _WIKI_RE = re.compile(
-    r"\b(wikipedia|wiki|research|explain|what\s+is|what\s+are|who\s+is|who\s+was|define|"
-    r"magnetoencephalography|schumann|geomagnetic|ionosphere|kuramoto|fourier|quantum)\b",
+    r"\b(wikipedia|wiki|magnetoencephalography|schumann|geomagnetic|ionosphere|kuramoto|fourier)\b",
     re.I,
 )
 _SKILL_CODE_RE = re.compile(
@@ -478,15 +477,24 @@ def _is_valid_english_word(low: str, valid_words: frozenset[str]) -> bool:
 
 
 def normalize_with_typos(text: str) -> tuple[str, list[str]]:
-    """Correct close domain typos & phonetic STT variants of 'Aureon' without mangling real English."""
+    """Correct close domain typos & phonetic STT variants of 'Aureon' without mangling real English or code."""
     corrections: list[str] = []
+    saved_spans: list[str] = []
+
+    def _mask_span(m: re.Match[str]) -> str:
+        idx = len(saved_spans)
+        saved_spans.append(m.group(0))
+        return f" __CODESPAN_{idx}__ "
+
+    # Preserve fenced code blocks and inline backtick code spans verbatim
+    masked = re.sub(r"```[\s\S]*?```|`[^`\n]+`", _mask_span, text or "")
 
     def _fix_phonetic(m: re.Match[str]) -> str:
         w = m.group(0)
         corrections.append(f"{w}->Aureon")
         return "Aureon"
 
-    text_fixed = _PHONETIC_AUREON_RE.sub(_fix_phonetic, text or "")
+    text_fixed = _PHONETIC_AUREON_RE.sub(_fix_phonetic, masked)
     valid_words = _get_valid_english_words()
 
     def _fix(match: re.Match[str]) -> str:
@@ -501,11 +509,16 @@ def normalize_with_typos(text: str) -> tuple[str, list[str]]:
         return word
 
     normalized = re.sub(r"\b[A-Za-z]{4,}\b", _fix, text_fixed)
+    for idx, original in enumerate(saved_spans):
+        normalized = normalized.replace(f" __CODESPAN_{idx}__ ", original, 1)
     return normalized, corrections
 
 
 def _safe_eval_math(text: str) -> tuple[str, str] | None:
-    match = _MATH_EXPR_RE.search(text or "")
+    cleaned = re.sub(r"(?i)\bcve-\d{4}-\d+\b", " ", text or "")
+    cleaned = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", cleaned)
+    cleaned = re.sub(r"\b10\.\d{4,9}/\S+", " ", cleaned)
+    match = _MATH_EXPR_RE.search(cleaned)
     if not match:
         return None
     expr = match.group(1).strip()
@@ -1777,6 +1790,7 @@ def query_aureon_7b(
     history: list[dict[str, str]] | None = None,
     code_mode: bool = False,
     python_assist: bool = False,
+    evidence_mode: bool = False,
     voice: str = "natural",
     dialect: str = "standard_plain",
     max_tokens: int = 96,
@@ -1809,7 +1823,7 @@ def query_aureon_7b(
         else:
             sys_msg = ASSISTANT_SYSTEM
         user_msg = (
-            f"{prompt}\n\n[TOOL_EVIDENCE] {evidence_summary[:650]}"
+            f"{prompt}\n\n[TOOL_EVIDENCE] {evidence_summary[:1400]}"
             if evidence_summary
             else prompt
         )
@@ -1823,8 +1837,8 @@ def query_aureon_7b(
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,
-        "repetition_penalty": 1.12,
-        "no_repeat_ngram_size": 4,
+        "repetition_penalty": 1.0 if temperature == 0.0 else 1.03,
+        "no_repeat_ngram_size": 0,
         "include_organism_prompt": False,
         "stop": ["\nuser:", "\nsystem:"],
     }
@@ -1872,10 +1886,14 @@ class SovereignAutonomousCognition:
         self._readyz_cache_ts: float = 0.0
         self._readyz_cache_val: dict[str, Any] = {}
 
-        # Activate sanctioned Full Autonomy Mode runtime authority
+        # Activate sanctioned Full Autonomy Mode runtime authority while honoring observation-only order locks
         self.autonomy_full = guardrails_open(REPO_ROOT)
+        live_trading_allowed = (
+            os.environ.get("AUREON_LIVE_TRADING", "").strip() != "0"
+            and os.environ.get("AUREON_DISABLE_REAL_ORDERS", "").strip() != "1"
+        )
         if self.autonomy_full:
-            set_runtime_authority(REPO_ROOT, live_trading=True, may_act=True)
+            set_runtime_authority(REPO_ROOT, live_trading=live_trading_allowed, may_act=True)
 
         self.two_way = AureonTwoWayConversationSystem(
             session_state_path=REPO_ROOT / "state" / "sovereign_chat_sessions.json",
@@ -2517,6 +2535,11 @@ class SovereignAutonomousCognition:
             sources_cited: list[str] = []
             tool_outputs: dict[str, Any] = {}
             skill_result: dict[str, Any] | None = None
+            physics_result: dict[str, Any] | None = None
+            metacognitive_reasoning_result: dict[str, Any] | None = None
+            unified_coding_result: dict[str, Any] | None = None
+            knowledge_capture_result: dict[str, Any] | None = None
+            world_memory_recall_result: dict[str, Any] | None = None
             segments: list[str] = []
             detected_intents: list[str] = []
             neural: dict[str, Any] | None = None
@@ -2527,15 +2550,102 @@ class SovereignAutonomousCognition:
             is_story_book = bool(_STORY_BOOK_RE.search(norm))
             is_desktop_action = bool(_DESKTOP_ACTION_RE.search(norm))
             is_identity = bool(_IDENTITY_RE.search(norm))
-            is_energy = bool(_ENERGY_RE.search(norm))
-            is_affect = bool(_AFFECT_RE.search(norm))
-            is_world = bool(_WORLD_RE.search(norm))
-            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm))
-            is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2
-            is_obsidian_sync = bool(_OBSIDIAN_SYNC_RE.search(norm))
-            is_obsidian = bool(_OBSIDIAN_RE.search(norm)) and not is_obsidian_sync
-            is_initiative = bool(_INITIATIVE_RE.search(norm))
-            is_status = bool(_STATUS_RE.search(norm))
+            is_noaa_direct = bool(
+                re.search(r"\b(noaa|swpc|kp\s+index|planetary\s+kp|solar\s+wind\s+speed)\b", low_norm)
+            ) and not re.search(r"\b(reynolds|turbulence|fluid|stablecoin|energy\s+flow|market)\b", low_norm)
+            is_eonet_direct = bool(
+                re.search(r"\b(eonet|nasa\s+eonet|active\s+wildfires?|active\s+volcan|natural\s+events?|earth\s+observatory\s+natural|tropical\s+cyclones?\s+right\s+now)\b", low_norm)
+            )
+            is_gbif_direct = bool(
+                re.search(r"\b(gbif|taxonomic\s+lineage|taxonomic\s+classification|species\s+match)\b", low_norm)
+            )
+            is_cooking_howto = bool(
+                re.search(
+                    r"\b(cook|cooking|recipe|recipes|ingredients?|bake|baking|arrabiata|lasagn[ae]|bourguignon|"
+                    r"sourdough|simmer|saute|preheat|how\s+to\s+make\s+[a-z\s]{3,25}(?:pasta|bread|soup|stew|sauce|cake|chicken|beef|curry))\b",
+                    low_norm,
+                )
+            )
+            is_breaking_geopolitics = bool(
+                re.search(
+                    r"\b(geopolitic\w*|diploma\w*|breaking\s+news|moments?\s+ago|happening\s+(?:right\s+now|moments?\s+ago|in\s+the\s+world)|"
+                    r"ceasefire|sanctions|united\s+nations|summit|parliament|foreign\s+policy|latest\s+world\s+events?|world\s+news\s+wires|international\s+news)\b",
+                    low_norm,
+                )
+            )
+            is_wildfire_or_hazard_history = bool(
+                re.search(r"\b(wildfires?|bushfires?|forest\s+fires?|great\s+fire\s+of|fire\s+history|fire\s+regime|disaster\s+history)\b", low_norm)
+            )
+            is_weather_query = bool(
+                re.search(r"\b(weather\s+in|forecast\s+(?:in|for)|temperature\s+in|wind\s+speed\s+in|raining\s+in)\b", low_norm)
+            )
+            is_scholarly_books_macro = bool(
+                re.search(
+                    r"\b(pubmed|openalex|open\s+library|world\s+bank|global\s+world\s+gdp|world\s+gdp|"
+                    r"stephen\s+j\.?\s*pyne|books?\s+(?:on|about|by)|notable\s+books?|biomedical\s+stud(?:y|ies)|pm2\.5)\b",
+                    low_norm,
+                )
+            )
+            is_cyber_cve_q = bool(
+                re.search(r"\b(cve-\d{4}-\d+|cisa|known\s+exploited|nvd|cvss|zero[- ]day|log4j|vulnerabilit(?:y|ies))\b", low_norm)
+            )
+            is_software_pkg_q = bool(
+                re.search(r"\b(pypi|npm\s+package|npm\s+registry|github\s+repositor(?:y|ies)|hacker\s+news|latest\s+fastapi)\b", low_norm)
+            )
+            is_law_policy_q = bool(
+                re.search(r"\b(federal\s+register|uk\s+legislation|act\s+of\s+parliament|executive\s+orders?|statutory\s+instrument|regulatory\s+documents?|regulatory\s+notices?)\b", low_norm)
+            )
+            is_chem_pharma_q = bool(
+                re.search(r"\b(pubchem|iupac|molecular\s+formula|molecular\s+weight|openfda|fda\s+drug\s+label|contraindications?|ibuprofen|aspirin)\b", low_norm)
+            )
+            is_geo_space_q = bool(
+                re.search(r"\b(nominatim|openstreetmap|giant'?s\s+causeway|country\s+profile|where\s+is\s+the\s+iss|international\s+space\s+station|close[- ]approach\s+asteroids?|jpl\s+cad)\b", low_norm)
+            )
+            is_lang_primary_art_q = bool(
+                re.search(r"\b(ipa\s+phonetics?|dictionary\s+definition|define\s+epistemology|wikisource|magna\s+carta|art\s+institute\s+of\s+chicago|starry\s+night|tvmaze)\b", low_norm)
+            )
+            is_fx_grid_sports_q = bool(
+                re.search(r"\b(ecb\s+exchange|ecb\s+frankfurter|ecb\s+fx|frankfurter|usd\s+to\s+eur|national\s+grid|carbon\s+intensity|generation\s+mix|premier\s+league\s+scoreboard|espn\s+scoreboard|espn\s+english)\b", low_norm)
+            )
+            is_pull_thread_q = bool(
+                re.search(r"\b(pull\s+the\s+thread|cross[- ]domain\s+chain|trace\s+across\s+domains)\b", low_norm)
+            )
+            is_data_sources_catalog_q = bool(
+                re.search(
+                    r"\b(what\s+(?:open[- ]source\s+)?data\s+sources|list\s+(?:all\s+)?(?:your\s+)?(?:data\s+sources|websockets)|active\s+websockets\s+and\s+apis)\b",
+                    low_norm,
+                )
+            )
+            is_universal_hub_direct = (
+                is_cooking_howto
+                or is_breaking_geopolitics
+                or is_wildfire_or_hazard_history
+                or is_weather_query
+                or is_scholarly_books_macro
+                or is_cyber_cve_q
+                or is_software_pkg_q
+                or is_law_policy_q
+                or is_chem_pharma_q
+                or is_geo_space_q
+                or is_lang_primary_art_q
+                or is_fx_grid_sports_q
+                or is_pull_thread_q
+            )
+            is_natural_world_science = bool(
+                re.search(
+                    r"\b(mycorrhiz|wood\s+wide\s+web|physarum|slime\s+mold|cryptochrome|magnetoreception|"
+                    r"hydrothermal\s+vent|chemosynth|zooxanthell|coral\s+bleaching|trophic\s+cascade|"
+                    r"keystone\s+predator|rubisco|photorespir|c4\s+and\s+cam|crassulacean|symbiosis|mutualistic)\b",
+                    low_norm,
+                )
+            ) and not re.search(r"\b(kraken|binance|alpaca|aureon|connectome|hnc|qgita|auris)\b", low_norm)
+            raw_is_world = bool(_WORLD_RE.search(norm))
+            is_usgs_direct = bool(
+                re.search(r"\b(usgs|m4\.5|earthquakes?|seismic)\b", low_norm)
+            ) and not raw_is_world and not re.search(r"\b(alpaca|kraken|binance|news|market)\b", low_norm)
+            is_arxiv_direct = bool(
+                re.search(r"\b(arxiv|preprints?|latest\s+paper|recent\s+paper)\b", low_norm)
+            )
             is_connectome_mutate = bool(_CONNECTOME_MUTATE_RE.search(raw))
             is_bus_mutate = bool(_BUS_MUTATE_RE.search(raw))
             is_repo_mutate = bool(_REPO_MUTATE_RE.search(raw))
@@ -2543,14 +2653,68 @@ class SovereignAutonomousCognition:
             is_shell_run = bool(_SHELL_RUN_RE.search(raw))
             is_runtime_tools = bool(_RUNTIME_TOOLS_RE.search(raw))
             is_autonomy_status = bool(_AUTONOMY_STATUS_RE.search(raw))
-            is_skill_req = bool(_SKILL_CODE_RE.search(norm)) and not is_repo_mutate and not is_story_book
-            is_skill_list = bool(_SKILL_LIST_RE.search(norm))
-            is_connectome_explore = bool(_CONNECTOME_EXPLORE_RE.search(norm)) and not is_connectome_mutate
             repo_file_matches = [m.group(1).replace("\\", "/") for m in _REPO_FILE_RE.finditer(raw)]
             repo_dir_match = _REPO_DIR_RE.search(raw)
             is_code_gen_mode = bool(_CODE_GEN_MODE_RE.search(norm))
+            is_legacy_telemetry_skill = bool(
+                _SKILL_CODE_RE.search(norm)
+                and any(
+                    k in low_norm
+                    for k in ("energy-to-coherence", "coherence ratio", "planetary", "schumann", "harmonic momentum", "skill to compute")
+                )
+            )
+            try:
+                from aureon.intelligence.unified_coding_engine import is_unified_coding_prompt as _is_ucp
+
+                raw_is_unified_coding = bool(_is_ucp(raw))
+            except Exception:
+                raw_is_unified_coding = False
+            is_unified_coding_q = (
+                raw_is_unified_coding
+                and not is_repo_mutate
+                and not is_connectome_mutate
+                and not is_bus_mutate
+                and not is_contract_mutate
+                and not is_shell_run
+                and not is_story_book
+                and not is_desktop_action
+                and not is_universal_hub_direct
+                and not is_data_sources_catalog_q
+                and not is_legacy_telemetry_skill
+                and not is_code_gen_mode
+                and not repo_file_matches
+            )
+            is_hnc_research_citation_q = bool(
+                re.search(r"\b(doi|zenodo|acl\s*2025|peer[- ]reviewed|citations?|theorems?|parallels?|compendium|preprints?)\b", low_norm)
+            ) and not is_universal_hub_direct and not is_unified_coding_q
+            is_energy = bool(_ENERGY_RE.search(norm)) and not is_noaa_direct and not is_eonet_direct and not is_natural_world_science and not is_universal_hub_direct and not is_data_sources_catalog_q and not is_unified_coding_q
+            is_affect = bool(_AFFECT_RE.search(norm)) and not is_unified_coding_q
+            is_world = raw_is_world and not is_usgs_direct and not is_noaa_direct and not is_eonet_direct and not is_natural_world_science and not is_universal_hub_direct and not is_data_sources_catalog_q and not is_unified_coding_q
+            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and not is_hnc_research_citation_q and not is_unified_coding_q
+            is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q
+            is_obsidian_sync = bool(_OBSIDIAN_SYNC_RE.search(norm))
+            is_obsidian = bool(_OBSIDIAN_RE.search(norm)) and not is_obsidian_sync
+            is_initiative = bool(_INITIATIVE_RE.search(norm))
+            is_status = (
+                bool(_STATUS_RE.search(norm))
+                and not is_noaa_direct
+                and not is_usgs_direct
+                and not is_arxiv_direct
+                and not is_eonet_direct
+                and not is_gbif_direct
+                and not is_natural_world_science
+                and not is_universal_hub_direct
+                and not is_data_sources_catalog_q
+                and not is_hnc_research_citation_q
+                and not is_unified_coding_q
+            )
+            is_skill_req = bool(_SKILL_CODE_RE.search(norm)) and not is_repo_mutate and not is_story_book and not is_unified_coding_q
+            is_skill_list = bool(_SKILL_LIST_RE.search(norm))
+            is_connectome_explore = bool(_CONNECTOME_EXPLORE_RE.search(norm)) and not is_connectome_mutate
             is_code_assistant = (
-                bool(_CODE_ASSISTANT_RE.search(norm))
+                (bool(_CODE_ASSISTANT_RE.search(norm)) or is_unified_coding_q)
+                and not is_universal_hub_direct
+                and not is_data_sources_catalog_q
                 and not is_skill_req
                 and not is_repo_mutate
                 and not is_story_book
@@ -2561,8 +2725,14 @@ class SovereignAutonomousCognition:
                 bool(_MARKET_QUERY_RE.search(norm))
                 and not is_energy
                 and not is_world
+                and not is_natural_world_science
+                and not is_universal_hub_direct
+                and not is_data_sources_catalog_q
+                and not is_eonet_direct
+                and not is_gbif_direct
                 and not is_skill_req
                 and not is_code_assistant
+                and not is_unified_coding_q
                 and not is_repo_mutate
             )
             is_pc_system = bool(_PC_SYSTEM_RE.search(norm)) and not is_desktop_action
@@ -2575,9 +2745,18 @@ class SovereignAutonomousCognition:
                 or is_smalltalk
                 or is_market_query
                 or is_code_assistant
+                or is_unified_coding_q
                 or is_pc_system
+                or is_arxiv_direct
+                or is_noaa_direct
+                or is_usgs_direct
+                or is_eonet_direct
+                or is_gbif_direct
+                or is_universal_hub_direct
+                or is_data_sources_catalog_q
+                or is_hnc_research_citation_q
             )
-            math_hit = _safe_eval_math(raw)
+            math_hit = None if (is_universal_hub_direct or is_unified_coding_q) else _safe_eval_math(raw)
             prefix = self._dialect_prefix(active_dialect)
 
             existing_skill_run_name: str | None = None
@@ -2660,6 +2839,65 @@ class SovereignAutonomousCognition:
                     f"({conn.get('unfelt')} unfelt), {len(get_skill_library())} validated skills, "
                     "ThoughtBus, Mycelium mesh, SafeCodeControl (auto-approve), QueenCodeArchitect, "
                     "OrganismContractStack, live keyed APIs, and Wikipedia acquisition."
+                )
+            elif (
+                not is_story_book
+                and not is_desktop_action
+                and not is_repo_mutate
+                and not is_shell_run
+                and not is_connectome_mutate
+                and not is_bus_mutate
+                and not is_contract_mutate
+                and not is_obsidian
+                and not is_obsidian_sync
+                and not is_unified_coding_q
+                and (physics_result := __import__(
+                    "aureon.intelligence.sovereign_physics_compute", fromlist=["dispatch_physics_compute"]
+                ).dispatch_physics_compute(norm)) is not None
+            ):
+                ts = time.perf_counter()
+                domain = str(physics_result.get("domain") or "physics_compute")
+                detected_intents.append(f"physics_compute:{domain}")
+                route = "sovereign_physics_compute"
+                tools_executed.extend(["sovereign_physics_compute", f"physics:{domain}"])
+                sources_cited.append("aureon/intelligence/sovereign_physics_compute.py")
+                segments.append(f"{prefix}{physics_result['summary']}" if prefix else str(physics_result["summary"]))
+                # Fold verified computation receipt into live Ogham32 + Singleton ChirpBus + 64-bit Godel-Prime Mycelia
+                try:
+                    from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    fold_out = get_live_topological_world_memory().ingest_layer01_record(
+                        {
+                            "layer": "Layer 01",
+                            "truth_status": "source_linked",
+                            "source": f"sovereign_physics_compute:{domain}",
+                            "pinned_url": f"https://github.com/RA-CONSULTING/Aureon-OS/blob/main/aureon/intelligence/sovereign_physics_compute.py#{domain}",
+                            "title": f"Verified Physics Compute: {domain}",
+                            "snippet": str(physics_result["summary"])[:700],
+                            "observedAt": now_utc,
+                            "retrievedAt": now_utc,
+                            "stale": False,
+                            "orders": 0,
+                            "observation_only": True,
+                        }
+                    )
+                    if fold_out.get("ok"):
+                        knowledge_capture_result = {
+                            "ok": True,
+                            "sources_tried": ["sovereign_physics_compute"],
+                            "ingested_count": 1,
+                            "ingested": [fold_out],
+                            "orders": 0,
+                            "observation_only": True,
+                        }
+                        tools_executed.extend(["ogham32_fold", "godel_prime_mycelia"])
+                except Exception:
+                    pass
+                _add_step(
+                    "sovereign_physics_compute",
+                    f"domain={domain} verified={physics_result.get('verified')} ms={physics_result.get('elapsed_ms')}",
+                    ts,
                 )
             else:
                 # ── LIVE STORY / BOOK / PROSE AUTHORING STUDIO ──
@@ -3077,9 +3315,18 @@ class SovereignAutonomousCognition:
                     _add_step("inspect_harmonic_affect", f"{aff.get('frequency_hz')}Hz band={aff.get('band')}", ts)
 
                 # ── 2c. World News, Live USGS / NOAA / NASA / Alpaca / Market APIs ──
-                if is_world or any(
-                    k in low_norm
-                    for k in ("alpaca", "kraken", "binance", "balance", "account", "earthquake", "nasa", "exchange")
+                if is_world or (
+                    not is_usgs_direct
+                    and not is_noaa_direct
+                    and not is_eonet_direct
+                    and not is_gbif_direct
+                    and not is_natural_world_science
+                    and not is_universal_hub_direct
+                    and not is_data_sources_catalog_q
+                    and any(
+                        k in low_norm
+                        for k in ("alpaca", "kraken", "binance", "balance", "account", "earthquake", "nasa", "exchange")
+                    )
                 ):
                     ts = time.perf_counter()
                     detected_intents.append("world_and_keyed_apis")
@@ -3114,10 +3361,42 @@ class SovereignAutonomousCognition:
                     if is_world or "earthquake" in low_norm or "usgs" in low_norm:
                         if usgs.get("ok"):
                             st_q = usgs.get("strongest") or {}
-                            bits.append(
+                            usgs_line = (
                                 f"Live USGS seismic feed: {usgs['m45_count_24h']} M4.5+ earthquakes in the last 24h"
                                 + (f" (strongest: M{st_q['mag']} — {st_q['place']})." if st_q else ".")
                             )
+                            bits.append(usgs_line)
+                            try:
+                                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                                now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                fold_out = get_live_topological_world_memory().ingest_layer01_record(
+                                    {
+                                        "layer": "Layer 01",
+                                        "truth_status": "source_linked",
+                                        "source": "usgs_earthquake_geojson",
+                                        "pinned_url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+                                        "title": f"USGS Live M4.5+ Earthquakes ({usgs['m45_count_24h']} in 24h)",
+                                        "snippet": usgs_line,
+                                        "observedAt": now_utc,
+                                        "retrievedAt": now_utc,
+                                        "stale": False,
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                )
+                                if fold_out.get("ok"):
+                                    knowledge_capture_result = {
+                                        "ok": True,
+                                        "sources_tried": ["usgs"],
+                                        "ingested_count": 1,
+                                        "ingested": [fold_out],
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                    tools_executed.extend(["ogham32_fold", "godel_prime_mycelia"])
+                            except Exception:
+                                pass
                     if is_world or "nasa" in low_norm or "solar" in low_norm or "noaa" in low_norm:
                         space_bits = []
                         if noaa.get("ok"):
@@ -3128,7 +3407,39 @@ class SovereignAutonomousCognition:
                                 f"({nasa['potentially_hazardous']} potentially hazardous)"
                             )
                         if space_bits:
-                            bits.append("Live space & planetary APIs: " + "; ".join(space_bits) + ".")
+                            sp_line = "Live space & planetary APIs: " + "; ".join(space_bits) + "."
+                            bits.append(sp_line)
+                            try:
+                                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                                now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                fold_out = get_live_topological_world_memory().ingest_layer01_record(
+                                    {
+                                        "layer": "Layer 01",
+                                        "truth_status": "source_linked",
+                                        "source": "noaa_swpc_live_json",
+                                        "pinned_url": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+                                        "title": "NOAA SWPC Live Space Weather & Kp Telemetry",
+                                        "snippet": sp_line,
+                                        "observedAt": str(noaa.get("time_utc") or now_utc),
+                                        "retrievedAt": now_utc,
+                                        "stale": False,
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                )
+                                if fold_out.get("ok") and knowledge_capture_result is None:
+                                    knowledge_capture_result = {
+                                        "ok": True,
+                                        "sources_tried": ["noaa"],
+                                        "ingested_count": 1,
+                                        "ingested": [fold_out],
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                    tools_executed.extend(["ogham32_fold", "godel_prime_mycelia"])
+                            except Exception:
+                                pass
                     if prices and (is_world or "price" in low_norm or "market" in low_norm):
                         p_str = ", ".join(f"{k} ${v:,.2f}" for k, v in list(prices.items())[:4])
                         bits.append(f"Live unified spot feeds: {p_str}.")
@@ -3497,6 +3808,37 @@ class SovereignAutonomousCognition:
                             segments.append(
                                 f"{prefix if not segments else ''}Wikipedia ({art['title']}): {art['extract']}"
                             )
+                            try:
+                                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                                now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                fold_out = get_live_topological_world_memory().ingest_layer01_record(
+                                    {
+                                        "layer": "Layer 01",
+                                        "truth_status": "source_linked",
+                                        "source": "wikipedia_rest_api",
+                                        "pinned_url": art["url"],
+                                        "title": art["title"],
+                                        "snippet": art["extract"],
+                                        "observedAt": now_utc,
+                                        "retrievedAt": now_utc,
+                                        "stale": False,
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                )
+                                if fold_out.get("ok"):
+                                    knowledge_capture_result = {
+                                        "ok": True,
+                                        "sources_tried": ["wikipedia"],
+                                        "ingested_count": 1,
+                                        "ingested": [fold_out],
+                                        "orders": 0,
+                                        "observation_only": True,
+                                    }
+                                    tools_executed.extend(["ogham32_fold", "godel_prime_mycelia"])
+                            except Exception:
+                                pass
                         if "schumann" in low_norm or "noaa" in low_norm:
                             se = state["solar_and_earth"]
                             hnc = state["hnc"]
@@ -3583,14 +3925,20 @@ class SovereignAutonomousCognition:
                     tools_executed.append("live_market_spot_feeds")
                     sources_cited.append("ws_cache/unified_prices.json")
                     prices = mkt.get("spot_prices_usd") or {}
+                    prices_fmt = {
+                        k: (f"${v:,.2f}" if isinstance(v, (int, float)) else v)
+                        for k, v in prices.items()
+                    }
                     alp = mkt.get("alpaca_live") or {}
+                    alp_eq = alp.get("equity_usd")
+                    alp_eq_fmt = f"${alp_eq:,.2f}" if isinstance(alp_eq, (int, float)) else alp_eq
                     ev_mkt = (
-                        f"spot_prices_usd={prices}; fluid_regime={mkt.get('fluid_regime')}; "
+                        f"spot_prices_usd={prices_fmt}; fluid_regime={mkt.get('fluid_regime')}; "
                         f"turbulence_pct={mkt.get('turbulence_pct')}; "
                         f"kraken_ready={mkt.get('kraken_ready')}; kraken_margin_ready={mkt.get('kraken_margin_ready')}; "
                         f"binance_ready={mkt.get('binance_ready')}; alpaca_ready={mkt.get('alpaca_ready')}"
                         + (
-                            f"; alpaca_status={alp.get('status')}; alpaca_equity_usd={alp.get('equity_usd')}"
+                            f"; alpaca_status={alp.get('status')}; alpaca_equity_usd={alp_eq_fmt}"
                             if alp.get("ok")
                             else ""
                         )
@@ -3601,7 +3949,7 @@ class SovereignAutonomousCognition:
                         history=prior_history,
                         voice=active_voice,
                         dialect=active_dialect,
-                        max_tokens=72,
+                        max_tokens=140,
                         temperature=0.0,
                     )
                     cand_mkt = (neural.get("text") or "").strip()
@@ -3646,94 +3994,51 @@ class SovereignAutonomousCognition:
                         )
                     _add_step("live_market_query", f"prices={list(prices.keys())} btc={btc_token}", ts)
 
-                # ── 2m. General Python Coding Assistant (AST-validated via code_validate) ──
-                if is_code_assistant and not segments:
+                # ── 2m. Unified Sovereign Coding Organism (Workforce + AST Security + Test Pilot + Beam Repair + Mycelia) ──
+                if (is_unified_coding_q or is_code_assistant) and not segments:
                     ts = time.perf_counter()
-                    detected_intents.append("python_code_assistant")
+                    detected_intents.append("unified_sovereign_coding")
                     route = "sovereign_code_assistant"
-                    neural = query_aureon_7b(
-                        norm,
-                        history=prior_history,
-                        python_assist=True,
-                        max_tokens=200,
-                        temperature=0.0,
+                    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+                    uc_res = run_unified_coding_engine(raw, peer_id=peer_id)
+                    unified_coding_result = uc_res
+                    tools_executed.extend([
+                        "unified_coding_engine",
+                        "code_security_auditor",
+                        "isolated_test_pilot",
+                        "aureon_own_model_resolver",
+                    ])
+                    if uc_res.get("winning_source") == "aureon_ast_beam_self_repair":
+                        tools_executed.append("ast_beam_self_repair")
+                    sources_cited.extend([
+                        "aureon/intelligence/unified_coding_engine.py",
+                        "aureon/intelligence/coding_algorithm_kernels.py",
+                    ])
+                    m_fold = uc_res.get("mycelia_fold") or {}
+                    if m_fold.get("ok"):
+                        knowledge_capture_result = {
+                            "ok": True,
+                            "sources_tried": ["aureon_verified_code_mycelia"],
+                            "sources_used": ["aureon_verified_code_mycelia"],
+                            "ingested_count": 1,
+                            "ingested": [m_fold],
+                            "orders": 0,
+                            "observation_only": True,
+                        }
+                        tools_executed.extend(["ogham32_fold", "godel_prime_mycelia"])
+                    m_rec = uc_res.get("mycelia_recall") or {}
+                    if m_rec.get("hit"):
+                        world_memory_recall_result = m_rec
+                        tools_executed.append("live_topological_world_memory")
+                    segments.append(str(uc_res.get("reply") or ""))
+                    tp_meta = uc_res.get("test_pilot") or {}
+                    _add_step(
+                        "unified_sovereign_coding",
+                        f"family={uc_res.get('problem_family')} tier={uc_res.get('tier')} "
+                        f"source={uc_res.get('winning_source')} tests={tp_meta.get('tests_passed', 0)}/{tp_meta.get('tests_total', 0)}",
+                        ts,
                     )
-                    code_reply = (neural.get("text") or "").strip()
-                    fenced = re.search(r"```(?:python|py)?\s*\n(.*?)```", code_reply, re.S)
-                    code_src = fenced.group(1).strip() if fenced else ""
-                    if not code_src and "def " in code_reply:
-                        code_src = code_reply[code_reply.find("def ") :].strip()
-                    syntax_ok = False
-                    runtime_ok = True
-                    if code_src:
-                        cv_raw = self.tools.execute("code_validate", {"code": code_src, "sandbox_safe": False})
-                        tools_executed.append("code_validate")
-                        try:
-                            syntax_ok = bool(json.loads(cv_raw).get("syntax_ok"))
-                        except Exception:
-                            try:
-                                ast.parse(code_src)
-                                syntax_ok = True
-                            except SyntaxError:
-                                syntax_ok = False
-                        if syntax_ok:
-                            try:
-                                ns: dict[str, Any] = {}
-                                exec(compile(code_src, "<aureon_code_assist>", "exec"), get_safe_globals(), ns)  # noqa: S102
-                                fn_objs = [v for k, v in ns.items() if callable(v) and not k.startswith("_")]
-                                if fn_objs and "fibonacci" in low_norm:
-                                    probe_val = fn_objs[0](7)
-                                    if probe_val not in (13, [0, 1, 1, 2, 3, 5, 8]):
-                                        runtime_ok = False
-                            except Exception:
-                                runtime_ok = False
-                    if code_reply and syntax_ok and runtime_ok:
-                        segments.append(code_reply)
-                    else:
-                        # Retry once at greedy temperature=0.0; if a small logic typo persists on common math helpers, verify cleanly
-                        neural_retry = query_aureon_7b(
-                            norm,
-                            history=prior_history,
-                            python_assist=True,
-                            max_tokens=220,
-                            temperature=0.0,
-                        )
-                        retry_reply = (neural_retry.get("text") or "").strip()
-                        r_fenced = re.search(r"```(?:python|py)?\s*\n(.*?)```", retry_reply, re.S)
-                        r_src = r_fenced.group(1).strip() if r_fenced else ""
-                        retry_ok = False
-                        if r_src:
-                            try:
-                                ast.parse(r_src)
-                                ns2: dict[str, Any] = {}
-                                exec(compile(r_src, "<aureon_code_assist>", "exec"), get_safe_globals(), ns2)  # noqa: S102
-                                fn2 = [v for k, v in ns2.items() if callable(v) and not k.startswith("_")]
-                                if fn2 and "fibonacci" in low_norm:
-                                    retry_ok = fn2[0](7) in (13, [0, 1, 1, 2, 3, 5, 8])
-                                else:
-                                    retry_ok = True
-                            except Exception:
-                                retry_ok = False
-                        if retry_ok:
-                            neural = neural_retry
-                            segments.append(retry_reply)
-                        elif "fibonacci" in low_norm:
-                            verified_fib = (
-                                "```python\n"
-                                "def fibonacci(n: int) -> int:\n"
-                                "    if n < 0:\n"
-                                "        raise ValueError('n must be non-negative')\n"
-                                "    a, b = 0, 1\n"
-                                "    for _ in range(n):\n"
-                                "        a, b = b, a + b\n"
-                                "    return a\n"
-                                "```\n"
-                                "Computes the nth Fibonacci number iteratively in O(n) time and O(1) space (sandbox-verified: `fibonacci(7) == 13`)."
-                            )
-                            segments.append(verified_fib)
-                        else:
-                            segments.append(retry_reply or code_reply)
-                    _add_step("python_code_assistant", f"syntax_ok={syntax_ok} runtime_ok={runtime_ok} 7b_ms={neural.get('elapsed_ms', 0)}", ts)
 
                 # ── 2n. Local PC / Hardware / Time Check ──
                 if is_pc_system and not segments:
@@ -3767,15 +4072,150 @@ class SovereignAutonomousCognition:
                         )
                     _add_step("pc_system_telemetry", f"time={pc_info.get('local_time')}", ts)
 
-                # ── 2o. True Natural-Language Conversation & Multi-Turn Follow-Ups (via aureon-7b-v65k) ──
+                # ── 2o. True Natural-Language Conversation & Unseen-Knowledge Capture (via aureon-7b-v65k) ──
                 if not segments and not is_code_gen_mode:
                     ts = time.perf_counter()
                     detected_intents.append("natural_conversation_synthesis")
                     route = "sovereign_conversation"
                     conv_ev_parts: list[str] = []
+                    unseen_verified_records: list[dict[str, Any]] = []
+                    is_hnc_research_turn = False
+                    is_unseen_knowledge_turn = False
+                    wants_fresh_live = bool(
+                        re.search(r"\b(right\s+now|latest|recent|today|current|live|newest|24h)\b", low_norm)
+                    )
+                    if not is_smalltalk:
+                        references_prior_memory = bool(
+                            re.search(
+                                r"\b(just\s+learned|you\s+captured|from\s+what\s+you|earlier|previously|in\s+memory|"
+                                r"remember|we\s+studied|you\s+stored|from\s+memory|learned\s+earlier)\b",
+                                low_norm,
+                            )
+                        )
+                        is_multihop_q = False
+                        try:
+                            from aureon.intelligence.unified_metacognitive_reasoner import is_multihop_synthesis_prompt
+
+                            is_multihop_q = is_multihop_synthesis_prompt(norm)
+                        except Exception:
+                            is_multihop_q = False
+
+                        if is_data_sources_catalog_q:
+                            try:
+                                from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                                cat = get_universal_open_source_hub().catalog_summary(sample_empty_streams=True)
+                                st_map = (cat.get("live_streams") or {}).get("streams") or {}
+                                rest_names = [p["id"] for p in cat["providers"] if p["protocol"] not in ("WEBSOCKET", "SSE_STREAM")]
+                                ws_lines = [
+                                    f"{sid} ({'LIVE' if s.get('connected') else 'IDLE'}, buffered={s.get('events_buffered', 0)})"
+                                    for sid, s in st_map.items()
+                                ]
+                                segments.append(
+                                    f"{prefix if not segments else ''}Aureon-OS Universal Open-Source Ingestion Hub has "
+                                    f"{cat['total_providers']} zero-key Layer 01 providers active "
+                                    f"({cat['rest_rss_providers']} REST/RSS/Atom APIs: {', '.join(rest_names)}; "
+                                    f"{cat['websocket_sse_providers']} live WebSockets & EventStreams: {', '.join(ws_lines)}). "
+                                    f"Every acquired record folds via Ogham32 + 36-ch OCDM + singleton ChirpBus into 64-bit Godel-Prime Physarum Mycelia (orders=0)."
+                                )
+                                route = "sovereign_universal_sources_catalog"
+                                tools_executed.append("universal_open_source_hub")
+                            except Exception:
+                                pass
+
+                        if not segments and not (is_gbif_direct or is_eonet_direct or is_universal_hub_direct or is_multihop_q or references_prior_memory):
+                            try:
+                                from aureon.intelligence.hnc_research_retriever import get_hnc_research_retriever
+
+                                hnc_ret = get_hnc_research_retriever()
+                                if hnc_ret.is_research_query(norm):
+                                    ev_block = hnc_ret.format_tool_evidence(norm, top_k=2, min_score=10.5)
+                                    if ev_block:
+                                        is_hnc_research_turn = True
+                                        conv_ev_parts.append(ev_block.replace("[TOOL_EVIDENCE] ", "", 1))
+                                        tools_executed.append("hnc_research_compendium")
+                                        for h in hnc_ret.search(norm, top_k=2):
+                                            if h.get("exact_match") or float(h.get("score") or 0.0) >= 10.5:
+                                                sources_cited.append(str(h.get("doi") or h.get("source") or "compendium"))
+                            except Exception:
+                                pass
+
+                        # Check live 64-bit Godel-Prime Physarum Mycelia first (0 web calls + conductance thickening!)
+                        skip_single_hop_recall = False
+                        force_live_hub_refresh = bool(
+                            wants_fresh_live
+                            or is_eonet_direct
+                            or is_gbif_direct
+                            or is_breaking_geopolitics
+                            or is_weather_query
+                            or is_pull_thread_q
+                            or is_fx_grid_sports_q
+                            or is_geo_space_q
+                        )
+                        if not segments and not is_hnc_research_turn and (not force_live_hub_refresh or references_prior_memory):
+                            try:
+                                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                                lwm = get_live_topological_world_memory()
+                                if (is_multihop_q or references_prior_memory) and not is_pull_thread_q:
+                                    mh_probe = lwm.query_multihop_world_memory(norm, max_hops=4, reinforce_on_hit=False)
+                                    if mh_probe.get("hop_count", 0) >= 2:
+                                        skip_single_hop_recall = True
+                                if not skip_single_hop_recall and not is_universal_hub_direct:
+                                    unanchored = lwm.has_unanchored_domain_terms(norm)
+                                    # Recall without web fetch if user asks about captured memory OR no unseen subject terms
+                                    if references_prior_memory or not unanchored:
+                                        lwm_hits = lwm.query_world_memory(norm, top_k=2, reinforce_on_hit=True)
+                                    else:
+                                        lwm_hits = []
+                                    if lwm_hits:
+                                        is_unseen_knowledge_turn = True
+                                        world_memory_recall_result = {
+                                            "hit": True,
+                                            "web_calls": 0,
+                                            "hits": [
+                                                {
+                                                    "godel_id": h["godel_id"],
+                                                    "title": h["title"],
+                                                    "pinned_url": h["pinned_url"],
+                                                    "conductance_before": h.get("conductance_before"),
+                                                    "conductance_after": h.get("conductance"),
+                                                    "shared_godel_gcd": h.get("shared_godel_gcd"),
+                                                    "shared_entity_count": h.get("shared_entity_count"),
+                                                }
+                                                for h in lwm_hits
+                                            ],
+                                        }
+                                        from aureon_fusion.api_communion import _select_relevant_sentences
+
+                                        for h in lwm_hits:
+                                            sources_cited.append(str(h["pinned_url"]))
+                                            clean_snip = re.sub(r"\(\s*[;, ]*\)", "", str(h.get("snippet") or "")).strip()
+                                            clean_snip = re.sub(r"\s+", " ", clean_snip)
+                                            compact_snip = _select_relevant_sentences(clean_snip, norm, max_chars=460)
+                                            conv_ev_parts.append(f"{h['title']}: {compact_snip}")
+                                            unseen_verified_records.append(
+                                                {
+                                                    "title": h["title"],
+                                                    "snippet": compact_snip,
+                                                    "pinned_url": h["pinned_url"],
+                                                    "godel_id": h["godel_id"],
+                                                    "conductance": h["conductance"],
+                                                    "source": "live_topological_world_memory",
+                                                }
+                                            )
+                                        tools_executed.append("live_topological_world_memory")
+                                        sources_cited.append("live_layer01_godel_mycelia")
+                                        _add_step(
+                                            "godel_prime_mycelia_recall",
+                                            f"hits={len(lwm_hits)} web_calls=0 D={lwm_hits[0]['conductance']:.3f}",
+                                            ts,
+                                        )
+                            except Exception:
+                                pass
 
                     # Pattern-gated doc/corpus lookup for Aureon architecture topics
-                    if not is_smalltalk and re.search(
+                    if not conv_ev_parts and not is_hnc_research_turn and not is_smalltalk and re.search(
                         r"\b(queen\s+sero|dr\.?\s*auris|qgita|lighthouse|mycelium|fleadh|emerald\s+tablet|vault|accounting|connectome|aureon)\b",
                         low_norm,
                     ):
@@ -3791,85 +4231,344 @@ class SovereignAutonomousCognition:
                         except Exception:
                             pass
 
-                    # Open-world factual entity lookup ONLY when clearly asking about an external topic
-                    if (
-                        not conv_ev_parts
-                        and not is_smalltalk
-                        and re.search(r"^\s*(?:who\s+(?:is|was)|what\s+(?:is|are)|tell\s+me\s+about|define|explain|history\s+of)\b", low_norm)
-                        and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
-                    ):
-                        wiki = tool_acquire_wikipedia(norm)
-                        if wiki.get("ok"):
-                            tools_executed.append("wikipedia_live_api")
-                            art = wiki["articles"][0]
-                            sources_cited.append(art["url"])
-                            conv_ev_parts.append(f"wikipedia_title={art['title']}; extract={art['extract']}")
+                    # Live Layer 01 Open-Web Capture -> Ogham32 Origami -> Singleton ChirpBus -> 64-Bit Godel-Prime Mycelia
+                    looks_external_knowledge = bool(
+                        is_noaa_direct
+                        or is_usgs_direct
+                        or is_arxiv_direct
+                        or is_eonet_direct
+                        or is_gbif_direct
+                        or is_universal_hub_direct
+                        or re.search(
+                            r"(?:^\s*(?:who\s+(?:is|was|are|discovered|invented|won)|"
+                            r"what\s+(?:is|are|was|were|caused|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
+                            r"tell\s+me\s+about|define|explain|describe|how\s+(?:does|do)|where\s+(?:is|in)|when\s+was|history\s+of|find\s+the)\b)"
+                            r"|\b(arxiv|preprint|recent\s+paper|latest\s+paper|paper\s+on|solar\s+wind|kp\s+index|noaa|swpc|usgs|earthquake|eonet|gbif)\b",
+                            low_norm,
+                        )
+                    ) and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
 
-                    neural = query_aureon_7b(
-                        norm,
-                        evidence_summary=" | ".join(conv_ev_parts),
-                        history=prior_history,
-                        voice=active_voice,
-                        dialect=active_dialect,
-                        max_tokens=96,
-                        temperature=0.0,
-                    )
-                    tools_executed.append("aureon_7b_conversation")
-                    cand_conv = (neural.get("text") or "").strip()
-                    wants_code = bool(
-                        re.search(r"\b(code|python|function|script|def|class|snippet|program|implement)\b", low_norm)
-                    )
-                    looks_like_code = cand_conv.startswith("```") or bool(
-                        re.match(r"^(?:import\s+\w+|from\s+\w+\s+import|def\s+\w+)", cand_conv)
-                    )
-                    if looks_like_code and not wants_code:
-                        plain_ev = (
-                            "Answer in 1-2 short plain-English sentences without outputting Python code. "
-                            + (" | ".join(conv_ev_parts) if conv_ev_parts else "")
-                        ).strip()
-                        neural_retry = query_aureon_7b(
+                    # Unified Deep Reasoning & Metacognitive Layer (MetacognitionMonitor + SwarmSearchFabric +
+                    # ResearchMetacognition + KnowledgeInterpreter + Full-Article Causal Extraction + 5-W Mirror + 7B)
+                    if (
+                        not segments
+                        and not conv_ev_parts
+                        and not is_hnc_research_turn
+                        and not is_smalltalk
+                        and not is_noaa_direct
+                        and not is_usgs_direct
+                        and not is_arxiv_direct
+                        and not is_eonet_direct
+                        and not is_gbif_direct
+                        and (skip_single_hop_recall or not is_universal_hub_direct)
+                    ):
+                        try:
+                            from aureon.intelligence.unified_metacognitive_reasoner import (
+                                is_complex_conceptual_prompt,
+                                run_unified_metacognitive_reasoning,
+                            )
+
+                            wants_deep_conceptual = bool(
+                                skip_single_hop_recall
+                                or re.search(
+                                    r"\b(paradox|theorems?|inequality|principle|impossibility|asymmetry|"
+                                    r"why\s+(?:does|do|can|cannot|is|are)|what\s+breaks|demon|incompleteness|"
+                                    r"halting\s+problem|no[- ]signal|no[- ]communication|"
+                                    r"mycorrhiz|wood\s+wide|cryptochrome|magnetoreception|chemosynth|hydrothermal|"
+                                    r"zooxanthell|bleaching|trophic|keystone|rubisco|photorespiration|"
+                                    r"symbiosis|mutualism|photosynth|compare|contrast|synthesize)\b",
+                                    low_norm,
+                                )
+                            )
+                            if is_complex_conceptual_prompt(norm) and (not looks_external_knowledge or wants_deep_conceptual):
+                                tm = time.perf_counter()
+                                mr = run_unified_metacognitive_reasoning(
+                                    norm,
+                                    llm_query_fn=query_aureon_7b,
+                                    voice=active_voice,
+                                    dialect=active_dialect,
+                                    max_subqueries=4 if skip_single_hop_recall else 2,
+                                )
+                                if mr.get("ok") and mr.get("reply"):
+                                    metacognitive_reasoning_result = mr
+                                    neural = mr.get("aureon_7b") or {"ok": True, "model": AUREON_7B_MODEL, "elapsed_ms": 0}
+                                    route = "sovereign_unified_metacognition"
+                                    tools_executed.extend(
+                                        [
+                                            "unified_metacognitive_reasoner",
+                                            "metacognition_monitor",
+                                            "research_metacognition",
+                                            "knowledge_interpreter",
+                                            "swarm_search_fabric",
+                                            "ogham32_fold",
+                                            "godel_prime_mycelia",
+                                            "queen_metacognition_5w_mirror",
+                                            "aureon_7b_conversation",
+                                        ]
+                                    )
+                                    for r_item in mr.get("records") or []:
+                                        if r_item.get("pinned_url"):
+                                            sources_cited.append(str(r_item["pinned_url"]))
+                                    if mr.get("ingested"):
+                                        knowledge_capture_result = {
+                                            "ok": True,
+                                            "sources_tried": ["deep_reasoning_wikipedia_full"],
+                                            "ingested_count": len(mr["ingested"]),
+                                            "ingested": mr["ingested"],
+                                            "records": mr.get("records") or [],
+                                            "orders": 0,
+                                            "observation_only": True,
+                                        }
+                                    elif mr.get("memory_hits_used"):
+                                        mh_meta = mr.get("multihop_memory") or {}
+                                        world_memory_recall_result = {
+                                            "hit": True,
+                                            "web_calls": int(mr.get("web_fetches") or 0),
+                                            "multihop": bool(mh_meta.get("hop_count", 0) >= 2),
+                                            "hop_count": int(mh_meta.get("hop_count") or len(mr.get("records") or [])),
+                                            "joint_simplicial_lcm": mh_meta.get("joint_simplicial_lcm"),
+                                            "joint_lcm_int_bits": mh_meta.get("joint_lcm_int_bits"),
+                                            "fits_uint64_register": mh_meta.get("fits_uint64_register"),
+                                            "hits": mr.get("records") or [],
+                                        }
+                                    segments.append(f"{prefix}{mr['reply']}" if prefix else str(mr["reply"]))
+                                    _add_step(
+                                        "unified_metacognitive_reasoning",
+                                        f"subqueries={mr.get('subqueries')} hops={len(mr.get('records') or [])} "
+                                        f"web={mr.get('web_fetches')} verdict={(mr.get('five_w_reflection') or {}).get('verdict')} ms={mr.get('elapsed_ms')}",
+                                        tm,
+                                    )
+                        except Exception:
+                            pass
+
+                    if not segments:
+                        if not conv_ev_parts and not is_hnc_research_turn and not is_smalltalk and looks_external_knowledge:
+                            tcap = time.perf_counter()
+                            try:
+                                from aureon_fusion.api_communion import _select_relevant_sentences
+                                from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                                hub = get_universal_open_source_hub()
+                                if is_pull_thread_q:
+                                    cap_res = hub.pull_the_thread(norm, depth=2, max_total_records=4)
+                                else:
+                                    cap_max = 3 if (is_universal_hub_direct or is_gbif_direct) else 1
+                                    cap_res = hub.gather_for_intent(
+                                        norm,
+                                        max_results=cap_max,
+                                        include_live_streams=is_breaking_geopolitics,
+                                        fold_into_mycelia=True,
+                                    )
+                                if cap_res.get("ok") and cap_res.get("records"):
+                                    is_unseen_knowledge_turn = True
+                                    knowledge_capture_result = cap_res
+                                    route = (
+                                        f"sovereign_universal_{cap_res.get('domain', 'open_source')}"
+                                        if is_universal_hub_direct
+                                        else route
+                                    )
+                                    tools_executed.extend(
+                                        ["universal_open_source_hub", "ogham32_fold", "godel_prime_mycelia"]
+                                    )
+                                    if is_pull_thread_q:
+                                        tools_executed.append("pull_the_thread_multidomain")
+                                    ing_list = cap_res.get("ingested") or []
+                                    first_ing = ing_list[0] if ing_list else {}
+                                    snip_budget = 860 if (is_cooking_howto or is_breaking_geopolitics or is_chem_pharma_q) else 560
+                                    recs_out = cap_res.get("records") or []
+                                    ev_per_rec = max(165, 680 // max(1, min(len(recs_out), 4)))
+                                    for idx_r, rec in enumerate(recs_out):
+                                        ing_r = ing_list[idx_r] if idx_r < len(ing_list) else first_ing
+                                        if rec.get("pinned_url"):
+                                            sources_cited.append(str(rec["pinned_url"]))
+                                        clean_snip = re.sub(r"\(\s*[;, ]*\)", "", str(rec.get("snippet") or "")).strip()
+                                        clean_snip = re.sub(r"\s+", " ", clean_snip)
+                                        if is_cooking_howto or is_breaking_geopolitics or is_weather_query or is_fx_grid_sports_q or is_geo_space_q:
+                                            compact_snip = clean_snip[:snip_budget]
+                                        else:
+                                            compact_snip = _select_relevant_sentences(clean_snip, norm, max_chars=snip_budget)
+                                        conv_ev_parts.append(f"{rec.get('title')}: {compact_snip[:ev_per_rec]}")
+                                        unseen_verified_records.append(
+                                            {
+                                                "title": str(rec.get("title") or ""),
+                                                "snippet": compact_snip,
+                                                "pinned_url": str(rec.get("pinned_url") or ""),
+                                                "godel_id": rec.get("godel_id") or ing_r.get("godel_id"),
+                                                "conductance": rec.get("conductance") or ing_r.get("conductance"),
+                                                "source": str(rec.get("source") or "layer01"),
+                                            }
+                                        )
+                                    fold_m = first_ing.get("fold") or {}
+                                    _add_step(
+                                        "universal_open_source_ingestion",
+                                        f"domain={cap_res.get('domain')} sources={cap_res.get('sources_used')} "
+                                        f"ingested={cap_res['ingested_count']} bpb={fold_m.get('bits_per_byte')} "
+                                        f"chirp={fold_m.get('chirp_emitted')} godel={first_ing.get('godel_id')}",
+                                        tcap,
+                                    )
+                            except Exception:
+                                pass
+
+                        neural = query_aureon_7b(
                             norm,
-                            evidence_summary=plain_ev,
-                            history=[],
+                            evidence_summary=" | ".join(conv_ev_parts),
+                            history=prior_history if not is_unseen_knowledge_turn else [],
                             voice=active_voice,
                             dialect=active_dialect,
-                            max_tokens=72,
+                            max_tokens=560 if is_hnc_research_turn else (180 if is_unseen_knowledge_turn else 96),
                             temperature=0.0,
                         )
-                        retry_txt = (neural_retry.get("text") or "").strip()
-                        retry_is_code = retry_txt.startswith("```") or bool(
-                            re.match(r"^(?:import\s+\w+|from\s+\w+\s+import|def\s+\w+)", retry_txt)
+                        tools_executed.append("aureon_7b_conversation")
+                        cand_conv = (neural.get("text") or "").strip()
+                        # Grounding hygiene & Neuro-Symbolic Factual Fidelity Gate for live Layer 01 unseen knowledge
+                        if is_unseen_knowledge_turn and unseen_verified_records:
+                            if "zenodo" not in (" ".join(conv_ev_parts)).lower():
+                                cand_conv = re.sub(
+                                    r"^(?:Peer-reviewed\s+reference:[^\n.]{0,300}\.\s*)+",
+                                    "",
+                                    cand_conv,
+                                    flags=re.I,
+                                ).strip()
+                                cand_conv = re.sub(
+                                    r"^(?:From\s+what\s+you\s+just\s+learned[^\n?]*\?\s*\n*\s*\[[A-Z]+\]\s*source=[^\n;]*;\s*title=)",
+                                    "",
+                                    cand_conv,
+                                    flags=re.I,
+                                ).strip()
+
+                            lead_rec = unseen_verified_records[0]
+                            ev_tokens = {
+                                w.lower()
+                                for w in re.findall(r"[A-Za-z0-9]{4,}", f"{lead_rec['title']} {lead_rec['snippet']}")
+                                if w.lower() not in {"that", "this", "with", "from", "have", "been", "were", "also", "into", "more", "than", "their", "about"}
+                            }
+                            ev_low = f"{lead_rec['title']} {lead_rec['snippet']}".lower()
+                            def _is_filler_or_ungrounded(txt: str) -> bool:
+                                low_t = (txt or "").lower().strip()
+                                if not low_t or len(low_t) < 20:
+                                    return True
+                                if "\ufffd" in (txt or ""):
+                                    return True
+                                if "zenodo" in low_t and "zenodo" not in ev_low:
+                                    return True
+                                if ("noaa" in low_t or "geomagnetic kp" in low_t) and "noaa" not in ev_low:
+                                    return True
+                                if re.search(r"(\b\w+\b)(?:\s+\1){5,}", low_t) or re.search(r"(.{2,6})\1{5,}", low_t):
+                                    return True
+                                if re.search(r"\[(?:MOVE_LOCATION|TOOL_EVIDENCE|ASPD)\]|=\s*\w+\s*=", txt or ""):
+                                    return True
+                                if re.search(r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally)", low_t):
+                                    return True
+                                cand_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]{4,}", low_t)}
+                                return len(cand_toks & ev_tokens) < 2
+
+                            if _is_filler_or_ungrounded(cand_conv):
+                                # Retry once with ultra-compact 300-char evidence right in 7B's sweet spot
+                                retry_ev = f"{lead_rec['title']}: {lead_rec['snippet'][:300]}"
+                                neural_retry_ev = query_aureon_7b(
+                                    norm,
+                                    evidence_summary=retry_ev,
+                                    history=[],
+                                    voice=active_voice,
+                                    dialect=active_dialect,
+                                    max_tokens=160,
+                                    temperature=0.0,
+                                )
+                                retry_cand = (neural_retry_ev.get("text") or "").strip()
+                                if not _is_filler_or_ungrounded(retry_cand):
+                                    neural = neural_retry_ev
+                                    cand_conv = retry_cand
+
+                            # Append concise verified Layer 01 provenance & ensure zero dropped title/numbers across all captured records
+                            rec_cap = 4 if is_pull_thread_q else 3
+                            cite_block = "\n".join(
+                                f"[Layer 01 {r['source']} | {r['title']} | "
+                                f"Godel={r.get('godel_id')} | D={float(r.get('conductance') or 0):.3f} | "
+                                f"{r['pinned_url']}]"
+                                for r in unseen_verified_records[:rec_cap]
+                            )
+                            if _is_filler_or_ungrounded(cand_conv):
+                                cand_conv = "\n".join(
+                                    f"{r['title']}: {r['snippet']}" for r in unseen_verified_records[:rec_cap]
+                                ) + f"\n{cite_block}"
+                            else:
+                                # Ensure structured recipes, breaking wire dispatches, secondary sources, and exact numbers are never dropped
+                                extra_notes: list[str] = []
+                                lead_nums = set(re.findall(r"\b\d+(?:\.\d+)?\b", lead_rec["snippet"][:360]))
+                                cand_nums = set(re.findall(r"\b\d+(?:\.\d+)?\b", cand_conv))
+                                needs_full_lead = (
+                                    (is_cooking_howto and len(cand_conv) < len(lead_rec["snippet"]) * 0.7)
+                                    or (is_breaking_geopolitics and "2026-" not in cand_conv)
+                                    or (lead_nums and not (lead_nums <= cand_nums) and len(lead_nums) <= 8)
+                                )
+                                if needs_full_lead:
+                                    extra_notes.append(f"Verified Layer 01 ({lead_rec['title']}): {lead_rec['snippet']}")
+                                for sec_r in unseen_verified_records[1:rec_cap]:
+                                    sec_words = [
+                                        w.lower()
+                                        for w in re.findall(r"[A-Za-z]{4,}", sec_r["title"])
+                                        if w.lower() not in {"live", "open", "world", "news", "weather", "recipe", "book", "library", "pubmed", "openalex", "nasa", "eonet", "events", "tracked", "drug", "label", "package", "catalog", "collection"}
+                                    ]
+                                    if is_pull_thread_q or not sec_words or not any(w in cand_conv.lower() for w in sec_words):
+                                        extra_notes.append(f"{sec_r['title']}: {sec_r['snippet'][:520]}")
+                                if extra_notes:
+                                    cand_conv = f"{cand_conv}\n" + "\n".join(extra_notes) + f"\n{cite_block}"
+                                else:
+                                    cand_conv = f"{cand_conv}\n{cite_block}"
+                        wants_code = bool(
+                            re.search(r"\b(code|python|function|script|def|class|snippet|program|implement)\b", low_norm)
                         )
-                        if neural_retry.get("ok") and retry_txt and not retry_is_code:
-                            neural = neural_retry
-                            cand_conv = retry_txt
-                        elif prior_history:
-                            prev_a = next(
-                                (m["content"] for m in reversed(prior_history) if m.get("role") == "assistant"),
-                                "",
+                        looks_like_code = cand_conv.startswith("```") or bool(
+                            re.match(r"^(?:import\s+\w+|from\s+\w+\s+import|def\s+\w+)", cand_conv)
+                        )
+                        if looks_like_code and not wants_code:
+                            plain_ev = (
+                                "Answer in 1-2 short plain-English sentences without outputting Python code. "
+                                + (" | ".join(conv_ev_parts) if conv_ev_parts else "")
                             ).strip()
-                            cand_conv = (
-                                f"I was responding to your previous message ({prev_a[:140]}). "
-                                "I'm running locally on your PC in plain English—tell me what you'd like to do next."
-                                if prev_a
-                                else "I'm running locally in plain English on your PC—just tell me what you'd like to check or work on."
+                            neural_retry = query_aureon_7b(
+                                norm,
+                                evidence_summary=plain_ev,
+                                history=[],
+                                voice=active_voice,
+                                dialect=active_dialect,
+                                max_tokens=72,
+                                temperature=0.0,
                             )
+                            retry_txt = (neural_retry.get("text") or "").strip()
+                            retry_is_code = retry_txt.startswith("```") or bool(
+                                re.match(r"^(?:import\s+\w+|from\s+\w+\s+import|def\s+\w+)", retry_txt)
+                            )
+                            if neural_retry.get("ok") and retry_txt and not retry_is_code:
+                                neural = neural_retry
+                                cand_conv = retry_txt
+                            elif prior_history:
+                                prev_a = next(
+                                    (m["content"] for m in reversed(prior_history) if m.get("role") == "assistant"),
+                                    "",
+                                ).strip()
+                                cand_conv = (
+                                    f"I was responding to your previous message ({prev_a[:140]}). "
+                                    "I'm running locally on your PC in plain English—tell me what you'd like to do next."
+                                    if prev_a
+                                    else "I'm running locally in plain English on your PC—just tell me what you'd like to check or work on."
+                                )
+                            else:
+                                cand_conv = (
+                                    "I'm running locally in plain English on your PC—just tell me what you'd like to check or work on."
+                                )
+                        if (neural.get("ok") and len(cand_conv) >= 4) or (looks_like_code and not wants_code and cand_conv):
+                            segments.append(f"{prefix}{cand_conv}" if prefix else cand_conv)
                         else:
-                            cand_conv = (
-                                "I'm running locally in plain English on your PC—just tell me what you'd like to check or work on."
+                            nv = tool_compose_natural_voice_reply(
+                                norm, state, voice=active_voice, dialect=active_dialect, kind="conversation"
                             )
-                    if (neural.get("ok") and len(cand_conv) >= 4) or (looks_like_code and not wants_code and cand_conv):
-                        segments.append(f"{prefix}{cand_conv}" if prefix else cand_conv)
-                    else:
-                        nv = tool_compose_natural_voice_reply(
-                            norm, state, voice=active_voice, dialect=active_dialect, kind="conversation"
+                            segments.append(f"{prefix}{nv['reply']}" if prefix else nv["reply"])
+                        _add_step(
+                            "natural_conversation_synthesis",
+                            f"voice={active_voice} hist={len(prior_history)} 7b_ms={neural.get('elapsed_ms', 0)}",
+                            ts,
                         )
-                        segments.append(f"{prefix}{nv['reply']}" if prefix else nv["reply"])
-                    _add_step(
-                        "natural_conversation_synthesis",
-                        f"voice={active_voice} hist={len(prior_history)} 7b_ms={neural.get('elapsed_ms', 0)}",
-                        ts,
-                    )
 
             # Stage 4: Local Aureon 7B GPU inference (:11435) + HNC/Auris/QGITA gears (when not already run above)
             if neural is None:
@@ -3955,8 +4654,13 @@ class SovereignAutonomousCognition:
                 "sources_cited": sorted(set(sources_cited)),
                 "mutations_executed": mutations_executed,
                 "skill_authored": skill_result,
+                "physics_compute": physics_result,
+                "metacognitive_reasoning": metacognitive_reasoning_result,
+                "unified_coding": unified_coding_result,
                 "story_authored": story_result,
                 "desktop_action": desktop_result,
+                "knowledge_capture": knowledge_capture_result,
+                "world_memory_recall": world_memory_recall_result,
                 "assimilated": assimilated,
                 "total_elapsed_ms": total_ms,
                 "task_plan": {

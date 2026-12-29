@@ -284,6 +284,7 @@ sniper_million_model.json
 /aureon_fusion/state/
 /schumann_state.json
 /real_time_data.json
+/harmonic_symbol_table.json
 sero_autonomous_state/
 sero_conscience/
 planetary_monitor/

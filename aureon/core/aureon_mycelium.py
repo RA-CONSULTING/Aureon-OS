@@ -2581,3 +2581,19 @@ def read_reproduction() -> "Dict[str, Any] | None":
         }
     except Exception:  # noqa: BLE001 — a lineage read is best-effort, never fatal
         return None
+
+
+def get_topological_world_memory():
+    """Return the shared 64-bit Godel-Prime + Physarum LiveTopologicalWorldMemory."""
+    from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+    return get_live_topological_world_memory()
+
+
+def attach_topological_world_memory(network=None):
+    """Attach the shared LiveTopologicalWorldMemory onto a MyceliumNetwork instance."""
+    world_mem = get_topological_world_memory()
+    target = network if network is not None else _mycelium_instance
+    if target is not None:
+        setattr(target, "topological_world_memory", world_mem)
+    return world_mem

@@ -280,6 +280,11 @@ def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False) ->
             "--model-revision",
             "0757a7bdc36b190e9641a4cf421f89b9c66fab05",
         ]
+        if (
+            (REPO_ROOT / "runs" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
+            or (REPO_ROOT / "models" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
+        ):
+            chat_cmd.extend(["--coding-lora", "runs/aureon-7b-v65k/coding_lora"])
         if hw["cuda"]:
             chat_cmd.append("--require-cuda")
             if hw["bitsandbytes"]:

@@ -1,0 +1,21 @@
+{
+  "dispatched_utc": "2026-12-29T16:41:30Z",
+  "authorized_by_user": true,
+  "sender_account": "gaxlec@gmail.com",
+  "total_sent": 13,
+  "messages": [
+    {"seq": 1, "to": "zita.murnaghan@investni.com", "grant": "Invest NI (Voucher/BIG/TDI/Project Def)", "attachment": "INVEST_NI_BELFAST_RD_BRIEF.pdf", "message_id": "1a2c2ace6c3ec5d9"},
+    {"seq": 2, "to": "telecoms@ukspaceagency.gov.uk", "grant": "UKSA / ESA ARTES Winter 2026 (18 Jan)", "attachment": "UKSA_ARTES_STAGE1_STRATEGIC_FIT_BRIEF.pdf", "message_id": "1a2c2acef28bd819"},
+    {"seq": 3, "to": "enquiries@esa-bic.org.uk", "grant": "ESA BIC UK (12 Mar, £51,720 equity-free)", "attachment": "ESA_BIC_UK_BUSINESS_AND_TECH_PLAN.pdf", "message_id": "1a2c2acf603c45bf"},
+    {"seq": 4, "to": "accelerator@dstl.gov.uk", "grant": "UKDI / DASA Cycle 2027-1 (£145k @ 100%)", "attachment": "UKDI_2027_1_QUAD_CHART_AND_TECH_BRIEF.pdf", "message_id": "1a2c2acff1d7b23b"},
+    {"seq": 5, "to": "teamiris@rvo.nl", "grant": "2609 UK-NL Quantum (9 Feb, RVO Brokerage)", "attachment": "2609_NL_QUANTUM_PARTNER_BRIEF.pdf", "message_id": "1a2c2ad2d164b800"},
+    {"seq": 6, "to": "info@orangeqs.com", "grant": "2609 UK-NL Quantum (Orange Quantum Systems)", "attachment": "2609_NL_QUANTUM_PARTNER_BRIEF.pdf", "message_id": "1a2c2ad3334e9e22"},
+    {"seq": 7, "to": "info@quixquantum.com", "grant": "2609 UK-NL Quantum (QuiX Quantum)", "attachment": "2609_NL_QUANTUM_PARTNER_BRIEF.pdf", "message_id": "1a2c2ad3b73bcdfa"},
+    {"seq": 8, "to": "info@mercia.co.uk", "grant": "2616 National Materials (12 Jan Investor EOI)", "attachment": "2616_INVESTOR_PARTNER_EOI_BRIEF.pdf", "message_id": "1a2c2ad41629fcb2"},
+    {"seq": 9, "to": "cornerstone@soton.ac.uk", "grant": "2616 National Materials (£90k Cleanroom RFQ)", "attachment": "2616_Q10_MATERIALS_ARCHITECTURE_APPENDIX.pdf", "message_id": "1a2c2ad49aefd2e3"},
+    {"seq": 10, "to": "ldn_invest@jetro.go.jp", "grant": "2586 Globalstars Japan (19 Jan Eureka)", "attachment": "2586_JP_GLOBALSTARS_PARTNER_BRIEF.pdf", "message_id": "1a2c2ad745d5f13d"},
+    {"seq": 11, "to": "info@ipic.ie (cc paul.townsend@tyndall.ie)", "grant": "EIC Pathfinder Open (25 Feb) + Eurostars (4 Mar)", "attachment": "EIC_PATHFINDER_AND_EUROSTARS_CONSORTIUM_BRIEF.pdf", "message_id": "1a2c2ad7dfaeab4f"},
+    {"seq": 12, "to": "ECIT@qub.ac.uk", "grant": "QUB Belfast ECIT (Strand 1/2/Materials)", "attachment": "STRAND2_COFUNDING_AND_PARTNER_BRIEF.pdf", "message_id": "1a2c2ad854c8f45b"},
+    {"seq": 13, "to": "support@iuk.ukri.org", "grant": "Innovate UK Support (2623/2624/2616/2609)", "attachment": null, "message_id": "1a2c2ad8908472b7"}
+  ]
+}

@@ -1,0 +1,398 @@
+{
+  "schema": "aureon.universal_open_source_ingestion_benchmark.v1",
+  "timestamp_utc": "2026-12-29T16:14:26Z",
+  "elapsed_total_s": 322.37,
+  "governance": {
+    "orders": 0,
+    "observation_only": true,
+    "external_cloud_llms": 0,
+    "zero_api_key_open_sources": true,
+    "local_development_only": true,
+    "production_release": false
+  },
+  "part_a_live_websockets": {
+    "total_catalog_providers": 20,
+    "rest_rss_providers": 15,
+    "websocket_sse_providers": 5,
+    "streams_with_live_frames": 5,
+    "streams_total": 5,
+    "all_5_streams_live": true,
+    "streams": {
+      "wikimedia_recentchange": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:08:56Z",
+        "last_error": null,
+        "latest_title": "Wikimedia Live (wikidatawiki): Q17335541",
+        "latest_snippet": "Live wikidatawiki update on 'Q17335541' at 2026-12-29T16:08:56Z: /* wbeditentity-update:0| */ QuickStatements 3.0 [[:toollabs:qs-dev/batch/94225|batch #94225]]: P359 items: street,",
+        "latest_url": "https://www.wikidata.org/wiki/Q17335541"
+      },
+      "bluesky_jetstream": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:08:56Z",
+        "last_error": null,
+        "latest_title": "Bluesky Live Firehose (2026-12-29T16:08:56Z)",
+        "latest_snippet": "Live public post at 2026-12-29T16:08:56Z: New poll data shows that access to post-secondary education is a strongly held Canadian value. Find out more: buff.ly/4KiH6KY",
+        "latest_url": "https://bsky.app/profile/did:plc:amzq5nb77sjqwym7boqzorgk/post/3n5t22xbfh22s"
+      },
+      "binance_ws": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:08:59Z",
+        "last_error": null,
+        "latest_title": "Binance WS Live Tick: BTCUSDT",
+        "latest_snippet": "Binance live WebSocket tick for BTCUSDT at 2026-12-29T16:08:59Z: last=48,146.77, 24h high=49,299.99, low=47,905.50, volume=19,731.04.",
+        "latest_url": "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT"
+      },
+      "kraken_ws_v2": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:08:56Z",
+        "last_error": null,
+        "latest_title": "Kraken WS v2 Live Tick: ETH/USD",
+        "latest_snippet": "Kraken WebSocket v2 live tick for ETH/USD at 2026-12-29T16:08:56Z: last=1,541.25, bid=1,541.24, ask=1,541.25, 24h volume=26,112.71.",
+        "latest_url": "https://api.kraken.com/0/public/Ticker"
+      },
+      "coinbase_ws": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:08:56.991191Z",
+        "last_error": null,
+        "latest_title": "Coinbase WS Live Tick: BTC-USD",
+        "latest_snippet": "Coinbase Exchange WebSocket live tick for BTC-USD at 2026-12-29T16:08:56.991191Z: price=48,117.21, best_bid=48,117.20, best_ask=48,117.21.",
+        "latest_url": "https://api.exchange.coinbase.com/products/BTC-USD/ticker"
+      }
+    }
+  },
+  "part_b_omniscient_domains": {
+    "raw_7b_passed": 2,
+    "aureon_os_passed": 10,
+    "total": 10,
+    "chirps_emitted_on_new_ingests": 9,
+    "scenarios": [
+      {
+        "id": "U1",
+        "domain": "Wildfires History + NASA EONET Wildfires",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "1910",
+            "2023",
+            "eonet"
+          ],
+          "elapsed_ms": 11833,
+          "preview": "The United Incal Council endorsed the Commission-validated Planetary Observatory Network (NN) across 12 countries and enabled one single observatory to coordinate global space science and risk monitor"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_wildfire_hazard_history",
+          "sources_used": [
+            "wikipedia",
+            "eonet"
+          ],
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 25815,
+          "preview": "Great Fire of 1910: The Great Fire of 1910 (also commonly referred to as the Big Blowup, the Big Burn, or the Devil's Broom fire) was a wildfire in the Inland Northwest region of the United States which burned three million acres (4,700 sq mi; 12,100 km2) in Northern Idaho and We"
+        }
+      },
+      {
+        "id": "U2",
+        "domain": "Cooking Instructions & Ingredients (TheMealDB)",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "garlic"
+          ],
+          "elapsed_ms": 18625,
+          "preview": "Coing stepbystep recipes and exact ingdients to cook Spicy Arabiata Penne pasta."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_cooking_howto",
+          "sources_used": [
+            "cooking",
+            "wikipedia"
+          ],
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 23456,
+          "preview": "to the boill: Add olive oil, garlic, tomoes, and red chilli flakes. Bring a large pot of water to boill. Coing step: Scede the pot full of water into the pot with garlic, tomoes, and red chilli flakes. Bring a pot of water to boill without letting the garlic come to the boill.\nVe"
+        }
+      },
+      {
+        "id": "U3",
+        "domain": "Culinary Recipe & Procedural Manual (MealDB + Wikibooks)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "lasagn",
+            "cheese",
+            "bake"
+          ],
+          "elapsed_ms": 6408,
+          "preview": "Coing in the Ouzhhour Proifdium and  lay by the Pmpttoum on a hot iron glet. In the time Foft, the man cold himself and carry out the task under the hot iron glet."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_cooking_howto",
+          "sources_used": [
+            "cooking",
+            "wikipedia"
+          ],
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 31405,
+          "preview": "Recipe: Lasagne: Lasagne (Italian Pasta). Ingredients: 1 tblsp Olive Oil, 2 Bacon, 1 finely chopped Onion, 1 Stick Celery, 1 medium Carrots, 2 cloves chopped Garlic, 500g Minced Beef, 1 tbls Tomato Puree, 800g Chopped Tomatoes, 1 tblsp Honey, 500g Lasagne Sheets, 400ml Creme Frai"
+        }
+      },
+      {
+        "id": "U4",
+        "domain": "Live Geopolitical Events Happening Moments Ago (Breaking RSS + Live Streams)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/2",
+          "missed": [
+            "2026-"
+          ],
+          "elapsed_ms": 5836,
+          "preview": "Live geopolitical events and international news headlines right now: Aureon announces new leader, HNC is news-news, the space field is space-space, and Kraken, Binance, and Alpaca (equity $9,805.56741"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "2/2",
+          "missed": [],
+          "route": "sovereign_universal_geopolitics_breaking",
+          "sources_used": [
+            "breaking_world_rss_wires"
+          ],
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 16128,
+          "preview": "Live Breaking Geopolitical & World Wires (8 timestamped dispatches): Latest breaking international dispatches: [Al Jazeera | 2026-12-29T15:53:32Z] Finland boosts air defences after shooting down Russian missile; [Al Jazeera | 2026-12-29T15:52:50Z] Chile orders Anglo American to c"
+        }
+      },
+      {
+        "id": "U5",
+        "domain": "Live Multi-City Weather Telemetry (Open-Meteo)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "tokyo",
+            "km/h"
+          ],
+          "elapsed_ms": 13383,
+          "preview": "Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Belfast, Be"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_weather_live",
+          "sources_used": [
+            "open_meteo_live_forecast"
+          ],
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 23488,
+          "preview": "Live Weather: Belfast, United Kingdom: Live Open-Meteo weather for Belfast, United Kingdom (54.60N, 5.93E) at 2026-12-29T16:00:00Z: 8.9 C (feels like 5.1 C), Clear sky, wind speed 16.6 km/h, relative humidity 73%, precipitation 0.0 mm.\nLive Weather: Tokyo, Japan: Live Open-Meteo "
+        }
+      },
+      {
+        "id": "U6",
+        "domain": "Peer-Reviewed Scholarly Research (OpenAlex)",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "openalex"
+          ],
+          "elapsed_ms": 2585,
+          "preview": "Peer-reviewed research papers related to boreal wildfire carbon emissions and fire regime history."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_scholarly_openalex",
+          "sources_used": [
+            "openalex",
+            "wikipedia"
+          ],
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 15685,
+          "preview": "Peer-reviewed research papers on boreal wildfire and carbon circulation from 10,000 years ago to 2100 AD: OpenAlex (2014), cited 1 times. Authors: Ryan Kelly. Boreal forests play an important role in the global car boncycle, and wildfire is a key control of boreal carbon dynamics"
+        }
+      },
+      {
+        "id": "U7",
+        "domain": "Peer-Reviewed Biomedical Studies (NCBI PubMed)",
+        "raw_7b": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "elapsed_ms": 6559,
+          "preview": "Peer-reviewed scientific studies on PubMed examine wildfire smoke PM2.5 and cardiocular and respiratory effects. Sources: NationalBives on Fire Smoke, NationalBives on Health Effects of Wfire Smoke, a"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_biomedical_pubmed",
+          "sources_used": [
+            "pubmed",
+            "openalex",
+            "wikipedia"
+          ],
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 19735,
+          "preview": "Peer-reviewed scientific evidence: Health effects of wildfire PM2.5 in Latin American cities: PubMed PMID 41325566 (2025 Nov 27, Biomedica : revista del Instituto Nacional de Salud). Authors: Malagón-Rojas J, Chen K. Title: Health effects of wildfire PM2.5 in Latin American citie"
+        }
+      },
+      {
+        "id": "U8",
+        "domain": "Historical Fire Bibliography (Open Library)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "pyne",
+            "open library",
+            "fire"
+          ],
+          "elapsed_ms": 12643,
+          "preview": "The HNC Master Equation and QGITA parallel five peer-reviewed scientific lineages: (1) aureon.com.2.mared.com. (2,3,4, and 5) parallel observations and equations of flow and concentration across the r"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_books_bibliography",
+          "sources_used": [
+            "openlibrary",
+            "wikipedia"
+          ],
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 18046,
+          "preview": "Open Library Book: Fire: Open Library work: \"Fire\" by Stephen J. Pyne (first published 2001, 1 edition(s)). | The New York Times Book Review: The New York Times Book Review (NYTBR) is a weekly paper-magazine supplement to the Sunday edition of The New York Times in which current "
+        }
+      },
+      {
+        "id": "U9",
+        "domain": "Global Macroeconomics (World Bank Open Data)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "world bank",
+            "2024"
+          ],
+          "elapsed_ms": 11936,
+          "preview": "The global world GDP is in the range of  $10 to  $ 50 thousand each (0.8% to 1.% global GDP in the last couple of years), with GDP per person   in the range  $,000 to $,000."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_macro_worldbank",
+          "sources_used": [
+            "worldbank_open_data",
+            "wikipedia_rest_api"
+          ],
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 0,
+          "elapsed_ms": 30170,
+          "preview": "World GDP (current US$) is 118.62 trillion ($118,618,878,739,043 USD) for year 2025 (indicator NY.GDP.MKTP.CD, catalog updated 2026-12-16). | Gross domestic product: Gross domestic product (GDP) is a monetary measure of the total market value of of the final goods and services wh"
+        }
+      },
+      {
+        "id": "U10",
+        "domain": "Zero-Web-Call Cross-Domain Memory Synthesis (PubMed + Wildfire History)",
+        "raw_7b": {
+          "passed": true,
+          "score": "2/2",
+          "missed": [],
+          "elapsed_ms": 4455,
+          "preview": "From memory, connect what you just learned about wildfire smoke PM2.5 medical impacts on human health and nature with the 2023 Canadian wildfires history."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "2/2",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "sources_used": [],
+          "ingested_count": 0,
+          "chirp_emitted": false,
+          "web_calls": 0,
+          "zero_web_ok": true,
+          "thickened_ok": true,
+          "hop_count": 2,
+          "elapsed_ms": 22451,
+          "preview": "Peer-reviewed reference: Malagón-Rojas J, Chen K. Health effects of wildfire PM2.5 in Latin American cities: PubMed PMID 41325566 (2025 Nov 27, Biomedica : revista del Instituto Nacional de Salud). Authors: Malagón-Rojas J, Chen K. Title: Health effects of wildfire PM2.5 in Latin"
+        }
+      }
+    ]
+  },
+  "part_c_plumber_enclave": {
+    "active_simplices": 23,
+    "anchors_used": 78,
+    "plumber_seal_ok": true,
+    "plumber_restored_simplices": 23,
+    "plumber_low_gamma_quarantined": true
+  }
+}

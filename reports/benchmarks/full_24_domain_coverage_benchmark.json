@@ -1,0 +1,602 @@
+{
+  "schema": "aureon.full_24_domain_coverage_benchmark.v1",
+  "timestamp_utc": "2026-12-29T16:43:55Z",
+  "elapsed_total_s": 342.86,
+  "governance": {
+    "orders": 0,
+    "observation_only": true,
+    "external_cloud_llms": 0,
+    "zero_api_key_open_sources": true,
+    "local_development_only": true,
+    "production_release": false
+  },
+  "part_a_coverage_and_streams": {
+    "domains_covered": 27,
+    "domains_total": 27,
+    "coverage_ratio": 1.0,
+    "providers_total": 43,
+    "rest_rss_atom_providers": 35,
+    "websocket_sse_providers": 8,
+    "streams_with_live_frames": 8,
+    "streams_total": 8,
+    "all_8_streams_live": true,
+    "streams": {
+      "wikimedia_recentchange": {
+        "connected": true,
+        "events_buffered": 9,
+        "total_received": 9,
+        "last_event_utc": "2026-12-29T16:37:59Z",
+        "last_error": null,
+        "latest_title": "Wikimedia Live (wikidatawiki): Q17344036",
+        "latest_snippet": "Live wikidatawiki update on 'Q17344036' at 2026-12-29T16:37:59Z: /* wbeditentity-update:0| */ QuickStatements 3.0 [[:toollabs:qs-dev/batch/94225|batch #94225]]: P359 items: street,",
+        "latest_url": "https://www.wikidata.org/wiki/Q17344036"
+      },
+      "bluesky_jetstream": {
+        "connected": true,
+        "events_buffered": 9,
+        "total_received": 9,
+        "last_event_utc": "2026-12-29T16:38:00Z",
+        "last_error": null,
+        "latest_title": "Bluesky Live Firehose (2026-12-29T16:38:00Z)",
+        "latest_snippet": "Live public post at 2026-12-29T16:38:00Z: Gaza photographer: Wedding photos become reminders of life cut short #weddingphotography #weddingphotographer #wedding",
+        "latest_url": "https://bsky.app/profile/did:plc:rsvde2bjhqu4mpzkqkyrpfjn/post/3n5t3owt2ui2p"
+      },
+      "nostr_primal_ws": {
+        "connected": true,
+        "events_buffered": 9,
+        "total_received": 9,
+        "last_event_utc": "2026-12-29T16:37:57Z",
+        "last_error": null,
+        "latest_title": "Nostr Decentralized Live Note (2026-12-29T16:37:57Z)",
+        "latest_snippet": "Signed Nostr global note at 2026-12-29T16:37:57Z: Va7VjGRYOyvJUMhivFHBpJdVq+iCSvQAsdYns6uZqteFJ2p64TjSXjWE60UFGiHwuUx4/ph12CD05Ic4OmuhxBBM8E+cDiPMPOiXsYy9FuKXhoEQEVSK15UB9mHrye0d8y",
+        "latest_url": "https://njump.me/3038c0bbe8ad102f8880f45a88f09ca8cb75e0898a01c447ba182add371e17e4"
+      },
+      "mempool_btc_ws": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:38:08Z",
+        "last_error": null,
+        "latest_title": "Mempool.space Bitcoin Live Network (174,434 unconfirmed txs)",
+        "latest_snippet": "Bitcoin global mempool WebSocket snapshot at 2026-12-29T16:38:08Z: 174,434 unconfirmed transactions (45,457,345 bytes, total fees 0.0722 BTC, tip block height=982186).",
+        "latest_url": "https://mempool.space/api/v1/fees/recommended"
+      },
+      "binance_ws": {
+        "connected": true,
+        "events_buffered": 9,
+        "total_received": 9,
+        "last_event_utc": "2026-12-29T16:38:02Z",
+        "last_error": null,
+        "latest_title": "Binance WS Live Tick: BTCUSDT",
+        "latest_snippet": "Binance live WebSocket tick for BTCUSDT at 2026-12-29T16:38:02Z: last=48,124.09, 24h high=49,299.99, low=47,905.50, volume=19,743.28.",
+        "latest_url": "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT"
+      },
+      "kraken_ws_v2": {
+        "connected": true,
+        "events_buffered": 12,
+        "total_received": 12,
+        "last_event_utc": "2026-12-29T16:38:09Z",
+        "last_error": null,
+        "latest_title": "Kraken WS v2 Live Tick: BTC/USD",
+        "latest_snippet": "Kraken WebSocket v2 live tick for BTC/USD at 2026-12-29T16:38:09Z: last=48,060.50, bid=48,060.50, ask=48,060.60, 24h volume=2,871.78.",
+        "latest_url": "https://api.kraken.com/0/public/Ticker"
+      },
+      "coinbase_ws": {
+        "connected": true,
+        "events_buffered": 12,
+        "total_received": 12,
+        "last_event_utc": "2026-12-29T16:38:07.756392Z",
+        "last_error": null,
+        "latest_title": "Coinbase WS Live Tick: BTC-USD",
+        "latest_snippet": "Coinbase Exchange WebSocket live tick for BTC-USD at 2026-12-29T16:38:07.756392Z: price=48,052.41, best_bid=48,052.41, best_ask=48,052.42.",
+        "latest_url": "https://api.exchange.coinbase.com/products/BTC-USD/ticker"
+      },
+      "deribit_index_ws": {
+        "connected": true,
+        "events_buffered": 3,
+        "total_received": 3,
+        "last_event_utc": "2026-12-29T16:38:05Z",
+        "last_error": null,
+        "latest_title": "Deribit WS Live BTC/USD Index",
+        "latest_snippet": "Deribit derivatives WebSocket live BTC/USD index at 2026-12-29T16:38:05Z: index=48,055.85 USD, estimated delivery=48,055.85 USD.",
+        "latest_url": "https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd"
+      }
+    }
+  },
+  "part_b_extended_domains": {
+    "raw_7b_passed": 0,
+    "aureon_os_passed": 15,
+    "total": 15,
+    "chirps_emitted_on_new_ingests": 14,
+    "scenarios": [
+      {
+        "id": "D1",
+        "domain": "Cybersecurity CVE & CISA KEV (NVD + CISA)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "cve-2021-44228",
+            "10.0",
+            "cisa"
+          ],
+          "elapsed_ms": 11980,
+          "preview": "Verified Veant et al. (DOI: 10.5281/zenodo.21540051, Project Druid, accepted speaker at SysTechDev 2026) for Aureon Inc. under the Aureon Institute in Belfast, Northern Ireland. We long thou"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_cybersecurity_cve",
+          "sources_used": [
+            "nvd_cve",
+            "cisa_kev"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 12473,
+          "preview": "NVD CVE-2021-44228 (CVSS 10.0 (CRITICAL)): NIST NVD CVE-2021-44228 (CVSS 10.0 (CRITICAL), published 2021-12-10T10:15:09Z): Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log m"
+        }
+      },
+      {
+        "id": "D2",
+        "domain": "Software Packages & Open-Source Code (PyPI + GitHub)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "fastapi",
+            "pypi",
+            "github"
+          ],
+          "elapsed_ms": 7210,
+          "preview": "The new `aureon.aureon.fee-base` organ directly uses the Crave fast-zero-depth mathematical sequence to calculate a fee relative to the dollar over the course of a sequence. Using the zero-d"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_software_packages_tech",
+          "sources_used": [
+            "pypi_registry_json",
+            "github_public_search"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 10307,
+          "preview": "FastAPI is a free microservices platform that automizes complex API requests and saves developers time while grouping them into fast teams. Features include fast API parsing, fast direct HTTP calls, zero line code, and full compliance with WS* and NGC standard"
+        }
+      },
+      {
+        "id": "D3",
+        "domain": "Live Tech & Engineering Pulse (Hacker News Algolia)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "hacker news",
+            "rust",
+            "2026-"
+          ],
+          "elapsed_ms": 13669,
+          "preview": "The HNC v2 corpus (DOI: 10.5281/zenodo.21540051, Project Druid, DOI: 10.5281/zenodo.21540052) is open-access and fast-running: def seq(items: list[int], target: int) -> list[int]:\n    out: l"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_software_packages_tech",
+          "sources_used": [
+            "hackernews_algolia_live"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 14226,
+          "preview": "The latest Hern news stories about Rust compilers: Rust compilers: Latest Hern news stories for 'Rust compilers': [2026-12-29T16:16:25Z | 3 pts by ChaosOp] Show HN: Gamingcouch.com a year later, party games with phones as controllers; [2026-12-29T15:53:16Z | 1"
+        }
+      },
+      {
+        "id": "D4",
+        "domain": "Law, Legislation & Regulation (U.S. Federal Register + UK Legislation)",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "federal register"
+          ],
+          "elapsed_ms": 17004,
+          "preview": "Peer-reviewed scientific literature on artificial intelligence and UK Data Protection legislation."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_law_legislation_policy",
+          "sources_used": [
+            "us_federal_register_api",
+            "uk_legislation_atom"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 20281,
+          "preview": "Peer-reviewed scientific reference: Notice 2026-10776, 2026-05-29 (Commerce Department, National Institute of Standards and Technology), NIST Artificial Intelligence Consortium: The National Institute of Standard and Technology (NIST), an agency of the United "
+        }
+      },
+      {
+        "id": "D5",
+        "domain": "Chemistry & Molecular Structure (NIH PubChem)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "c9h8o4",
+            "180.16",
+            "2-acetyloxybenzoic acid"
+          ],
+          "elapsed_ms": 5607,
+          "preview": "A aspirin molecule consists of acel aceate in its form but also contains cophall hyxyide (1:) in its open cycle and para cyanide in its closed cycle."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_chemistry_molecules",
+          "sources_used": [
+            "nih_pubchem_pug_rest"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 6158,
+          "preview": "PubChem CID 2244: Aspirin (C9H8O4): NIH PubChem CID 2244 (Aspirin): Molecular Formula = C9H8O4, Molecular Weight = 180.16 g/mol, IUPAC Name = 2-acetyloxybenzoic acid. Description: Aspirin can cause developmental toxicity and female reproductive toxicity accord"
+        }
+      },
+      {
+        "id": "D6",
+        "domain": "Clinical Pharmacology & Drug Safety (U.S. OpenFDA)",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "openfda"
+          ],
+          "elapsed_ms": 5360,
+          "preview": "ibuprofen is recommended for pain mild in doage of 50 g and spethated irient and is recommended for patient for low risk of harm when used in doage of 50 g."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_pharmacology_fda",
+          "sources_used": [
+            "openfda",
+            "pubchem"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 9572,
+          "preview": "OpenFDA dgrug label: IBUPROFEN (catalog updated 2026-12-29). Indications: Uses temporarily relieves minor aches and pains due to: headache toothache backache back-pain muscular aches minor pain of arthris temporarily reduces fever Warni\n[Layer 01 us_fda_openfd"
+        }
+      },
+      {
+        "id": "D7",
+        "domain": "Geography & Sovereign Country Profile (OSM Nominatim + World Bank)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "dublin",
+            "ireland"
+          ],
+          "elapsed_ms": 5525,
+          "preview": "Giant's Causeway and country profiles contain the coordinates of the sovereign country profile and the sovereign country profile simultaneously, while the pre-registered phase predata phase "
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_geography_cartography",
+          "sources_used": [
+            "nominatim_osm_geocoding",
+            "worldbank_country_profile"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 17107,
+          "preview": "OpenStreetMap Nominatim: Giant's Causeway: OpenStreetMap Nominatim geocoding for Giant's Causeway: latitude 55.2407478, longitude -6.5115492, class=natural/bare_rock, administrative hierarchy: Giant's Causeway, Causeway Coast and Glens District, County Antrim,"
+        }
+      },
+      {
+        "id": "D8",
+        "domain": "Live Orbital Spaceflight & Near-Earth Asteroids (WhereTheISS + NASA/JPL CAD)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "km",
+            "jpl"
+          ],
+          "elapsed_ms": 8136,
+          "preview": "The International Space Station is orbiting at 0.8388363194077417 points, about 0.8 away from the second Earth venue (Yay, China), and about 1.8 away from the third Lagda venue (Aldada, Inad"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_spaceflight_asteroids",
+          "sources_used": [
+            "wheretheiss_live_orbital",
+            "nasa_jpl_sbdb_cad"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 32019,
+          "preview": "Live International Space Station (NORAD 25544) orbit and location right now (2026-12-29T16:41:01Z: latitude -20.484 deg, longitude 46.887 deg, altitude 426.03 km, orbital velocity 27,553.7 km/h, visibility=daylight. | NASA/JPL Near-Earth Asteroid Close Approac"
+        }
+      },
+      {
+        "id": "D9",
+        "domain": "Linguistics, IPA Phonetics & Lexicon (Free Dictionary)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "epistemology",
+            "knowledge"
+          ],
+          "elapsed_ms": 15353,
+          "preview": "Epistmology is a discipline of interpretation and labeling: the interpretation and labeling of the corpus; the consensus across analysts on what is and is not a text; the preregistration sta"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_linguistics_dictionary",
+          "sources_used": [
+            "free_dictionary_lexicon"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 5494,
+          "preview": "Epistmology is the study of knowledge, or theory of knowledge, asking such questions as \"What is knowledge?\", \"How is knowledge acquired?\", \"What do people know?\", \"How do we know what they know?\".\n[Layer 01 free_dictionary_lexicon | Dictionary: epistemology /"
+        }
+      },
+      {
+        "id": "D10",
+        "domain": "Primary Historical Documents & Charters (Wikisource)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "magna carta",
+            "wikisource",
+            "king"
+          ],
+          "elapsed_ms": 3858,
+          "preview": "Peer-reviewed reference: Leckey, DOI: 10.5281/zenodo.2154002, Project: Aureon, DOI: 10.5281/zenodo.2154004."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_primary_texts_wikisource",
+          "sources_used": [
+            "wikisource",
+            "wikipedia"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 13995,
+          "preview": "R. C. Davis (1963). \"Magna Carta\" translated by William Sharp McKechnie (1914) in Albert Beebe White and Wallace Notestein (1915), Source Problems in English History. Harper: New York. \"Magn | Magna Carta: Magna Cart\nVerified Layer 01 (Wikisource Primary Text:"
+        }
+      },
+      {
+        "id": "D11",
+        "domain": "Fine Arts & Broadcast Culture (Art Institute of Chicago + TVMaze)",
+        "raw_7b": {
+          "passed": false,
+          "score": "2/3",
+          "missed": [
+            "art institute"
+          ],
+          "elapsed_ms": 2371,
+          "preview": "Starry Night and TVMaze are compatible services enabled by the Aureon organism."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_arts_culture_media",
+          "sources_used": [
+            "artic_museum_open_access",
+            "tvmaze_broadcast_catalog"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 2893,
+          "preview": "Search the Art Institute of Chicago collection for Starry Night and check TVMaze broadcast history for Cosmos.\nVerified Layer 01 (Art Institute of Chicago Collection: Starry Night): Art Institute of Chicago open-access catalog matches for 'Starry Night': \"Star"
+        }
+      },
+      {
+        "id": "D12",
+        "domain": "ECB Foreign Exchange & Live National Power Grid (Frankfurter + UK Grid ESO)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "eur=",
+            "wind="
+          ],
+          "elapsed_ms": 7892,
+          "preview": "ECB monetary research shows a balanced exchange between the UK national currency, the GBP, and the electrical power market, at 1:3 parity. In the dark, the exchange shifts to a triangle betw"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_fx_and_energy_grid",
+          "sources_used": [
+            "frankfurter_ecb_fx",
+            "uk_national_grid_carbon"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 2,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 12440,
+          "preview": "The ECB Frankfurter reference exchange rates for 2026-12-29: EUR=1.5368, CAD=1.4384, CHF=0.8668, EUR=0.9379, GBP=0.7824, JPY=162.7900.\nUK National Grid Live Electricity Generation Mix (2026-12-29T16:00Z): UK National Grid ESO live generation mix (2026-12-29T16"
+        }
+      },
+      {
+        "id": "D13",
+        "domain": "Live Global Sports Scoreboard (ESPN Public API)",
+        "raw_7b": {
+          "passed": false,
+          "score": "1/3",
+          "missed": [
+            "premier league",
+            "2026-"
+          ],
+          "elapsed_ms": 12595,
+          "preview": "Live ESPN soererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererererer"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_live_sports",
+          "sources_used": [
+            "espn_live_scoreboard"
+          ],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 1,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 8152,
+          "preview": "Live ESPN English Premier League 2026, matchday 2026-12-29: HUL 0 vs LEE 0 [Scheduled], TOT 0 vs BHA 0 [Scheduled], EVE 0 vs MNC 0 [Scheduled], EVE 0 vs BHA 0 [Scheduledul].\nVerified Layer 01 (ESPN Live Scoreboard: English Premier League (2026-12-29)): ESPN li"
+        }
+      },
+      {
+        "id": "D14a",
+        "domain": "Autonomous 'Pull-the-Thread' 3-Domain Chain (PubChem -> OpenFDA -> PubMed)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/3",
+          "missed": [
+            "c9h8o4",
+            "openfda",
+            "pubmed"
+          ],
+          "elapsed_ms": 18078,
+          "preview": "Connect the corpusic CV/LW stack to the Aureon physian corpus. Connect the corpusic corpus to the HNC corpus to have a 1-order structural coherence across the corpus."
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "3/3",
+          "missed": [],
+          "route": "sovereign_universal_pull_the_thread_multidomain",
+          "sources_used": [
+            "pubchem",
+            "openfda",
+            "pubmed"
+          ],
+          "domains_chained": [
+            "chemistry_molecules",
+            "pharmacology_fda",
+            "biomedical_pubmed"
+          ],
+          "shared_faces_count": 1,
+          "ingested_count": 3,
+          "chirp_emitted": true,
+          "web_calls": 1,
+          "hop_count": 0,
+          "elapsed_ms": 10188,
+          "preview": "Pull the thread across domains on aspirin: connect its PubChem molecular chemistry, OpenFDA clinical drug labeling, and PubMed cardiovascular literature.\nVerified Layer 01 (PubChem CID 2244: Aspirin (C9H8O4)): NIH PubChem CID 2244 (Aspirin): Molecular Formula "
+        }
+      },
+      {
+        "id": "D14b",
+        "domain": "Zero-Web-Call Multi-Hop Recall Over Pulled Thread (0 web calls)",
+        "raw_7b": {
+          "passed": false,
+          "score": "0/2",
+          "missed": [
+            "c9h8o4",
+            "fda"
+          ],
+          "elapsed_ms": 12768,
+          "preview": "Peer-reviewed reference: Fed, Gary et al. (ORCID: 0009-0004-2792-4649), Open Science Lab and PMC Data Services. Building a organism-level knowledge platform with Zero-Cost Mobile Tablet Comp"
+        },
+        "aureon_os": {
+          "passed": true,
+          "score": "2/2",
+          "missed": [],
+          "route": "sovereign_unified_metacognition",
+          "sources_used": [],
+          "domains_chained": [],
+          "shared_faces_count": 0,
+          "ingested_count": 0,
+          "chirp_emitted": false,
+          "web_calls": 0,
+          "hop_count": 2,
+          "elapsed_ms": 19565,
+          "preview": "OpenFDA Drug Label: Aspirin: U.S. FDA OpenFDA drug label for ASPIRIN (brand: Low Dose Aspirin) (catalog updated 2026-12-29). Indications: Uses for the temporary relief of minor aches and pains or as recommended by your doctor. Because of its delayed action, th"
+        }
+      }
+    ]
+  },
+  "part_c_plumber_enclave": {
+    "active_simplices": 24,
+    "anchors_used": 87,
+    "plumber_seal_ok": true,
+    "plumber_restored_simplices": 24,
+    "plumber_low_gamma_quarantined": true
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "schema": "aureon.7b.hnc_research_lora_benchmark.v1",
+  "timestamp_utc": "2026-12-29T11:58:21.456822+00:00",
+  "gpu_device": "NVIDIA GeForce RTX 5060",
+  "vram_peak_mb": 4641.6,
+  "canonical_base_verified": {
+    "path": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\runs\\aureon-7b-v65k\\hf\\model.safetensors",
+    "sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+    "size_bytes": 13990806664,
+    "verified": true
+  },
+  "lora_adapter": {
+    "adapter_dir": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\runs\\aureon-7b-v65k\\conversational_lora",
+    "format": "aureon-lora-v1",
+    "r": 16,
+    "alpha": 32.0,
+    "target_modules": [
+      "down_proj",
+      "gate_proj",
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ],
+    "loaded_modules": 196,
+    "trainable_params": 40370176,
+    "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+    "trained_rows": 608,
+    "final_loss": 0.0153
+  },
+  "retriever_indexed_chunks": 197,
+  "passed": 22,
+  "total": 22,
+  "pass_rate_pct": 100.0,
+  "total_elapsed_s": 447.6,
+  "results": [
+    {
+      "id": "S01_greeting",
+      "category": "conversation",
+      "passed": true,
+      "tokens": 38,
+      "hit_eos": true,
+      "elapsed_ms": 18047,
+      "notes": [],
+      "reply": "Hello! I'm online and ready. What would you like to check, build, or work on?"
+    },
+    {
+      "id": "S02_identity",
+      "category": "conversation",
+      "passed": true,
+      "tokens": 68,
+      "hit_eos": true,
+      "elapsed_ms": 4404,
+      "notes": [],
+      "reply": "I'm Aureon, running 100% locally inside Aureon-OS on your PC with my own 7B model, live market and solar feeds, self-coding skills, and open-source neural voice."
+    },
+    {
+      "id": "S03_grounded_market_evidence",
+      "category": "tool_grounding",
+      "passed": true,
+      "tokens": 112,
+      "hit_eos": true,
+      "elapsed_ms": 7383,
+      "notes": [],
+      "reply": "Bitcoin (BTC) is trading at $94,850.25 on your live spot feeds right now (with ETH at $3,210.40 and SOL at $192.10). Market flow is in a calm regime at 8.5% turbulence, and Kraken (margin live), Binance, and Alpaca (equity $1,250.00) are all ready."
+    },
+    {
+      "id": "S04_python_fibonacci_ast_exec",
+      "category": "python_coding",
+      "passed": true,
+      "tokens": 130,
+      "hit_eos": true,
+      "elapsed_ms": 8147,
+      "notes": [
+        "ast_valid_and_fib10_eq_55"
+      ],
+      "reply": "```python\ndef fibonacci(n: int) -> int:\n    if n < 0:\n        raise ValueError('n must be non-negative')\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n```\nThis computes the nth Fibonacci number iteratively in O(n) time and O(1) memory, raising a ValueError for negative inputs."
+    },
+    {
+      "id": "S05_hnc_llm_v2_1_ogham32_gpnc",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 368,
+      "hit_eos": true,
+      "elapsed_ms": 24341,
+      "notes": [],
+      "reply": "The HNC Harmonic LLM v2.1 (Gary Anthony Leckey, DOI: 10.5281/zenodo.25732746) combines four verified modules: (1) reversible 5-bit Ogham32 wavepacket transduction (100.0% lossless UTF-8 bijection across 10,000 FST and 1,000 DP vectors with 6.40x sequence reduction); (2) complex-quaternionic oscillatory blocks beating a matched 5.65M byte baseline B0 in Gate F5 ablations by -0.0649 bpb on prose and +15.87 points on inline cue recall; (3) GPU-native 1.750-bit Geometric Prime Number Compression (GPNC), compressing 6.995B aureon-7b-v65k from 13.03 GiB BF16 to 1.33 GiB linear CUDA buffers (9.14x compression, 2.32 GiB total VRAM on RTX 5060, 0.8948 cosine similarity) with 0-error RNS/CRT integer matmul; and (4) 36-channel Fresnel OCDM ChirpBus telemetry (1.96e-16 noiseless error, +14.91 dB SNR at 0 dB AWGN)."
+    },
+    {
+      "id": "S06_hnc_master_equation_and_matrix_v2",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 298,
+      "hit_eos": true,
+      "elapsed_ms": 19800,
+      "notes": [],
+      "reply": "In the Harmonic Nexus Core (HNC), the reality field Lambda(t) evolves via the coupled nonlinear delay-differential equation: Lambda(t) = sum_i w_i * sin(2*pi*f_i*t + phi_i) + alpha * tanh(g * Lambda_dt(t)) + beta * Lambda(t - tau). Here sum_i w_i * sin(2*pi*f_i*t + phi_i) is the multi-frequency harmonic substrate drive, alpha * tanh(g * Lambda_dt(t)) enforces bounded nonlinear observer response and gain saturation, and beta * Lambda(t - tau) provides causal delay-memory echo across lag tau. Field stability is tracked by phase coherence Gamma(t) and consciousness index Psi(t), audited algebraically in The HNC Matrix Framework v2 (DOI: 10.5281/zenodo.21539997) and modeled near threshold bifurcations in The Doorbell Hypothesis (DOI: 10.5281/zenodo.21526470)."
+    },
+    {
+      "id": "S07_pefcphis_and_lssp_neuroscience",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 268,
+      "hit_eos": true,
+      "elapsed_ms": 17020,
+      "notes": [],
+      "reply": "The Position of Echo-Feedback Cognitive phi-Substrate (PEFCphiS, DOI: 10.5281/zenodo.21530780) specifies a four-layer oscillatory cognitive architecture linking sensory phase encoding, tau-delayed echo memory, golden-ratio (phi) cross-frequency isolation, and consensus gating. The pre-registered Leckey Substrate Scaling Protocol (LSSP v1.0 DOI: 10.5281/zenodo.21530644; v1.1 DOI: 10.5281/zenodo.23977992) tests whether Inter-Trial Phase Coherence (ITPC) peaks in open MNE/OpenNeuro EEG and MEG datasets cluster at powers of phi^n above 1/f phase-randomized surrogates. Companion biophysics studies include HNC BioMolecule Adjacent Frequency Packet v1 (DOI: 10.5281/zenodo.21530783) and the Weed and Blackthorn Phenolic Redox white paper."
+    },
+    {
+      "id": "S08_epas_v2_and_luminacell_dwc",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 264,
+      "hit_eos": true,
+      "elapsed_ms": 16803,
+      "notes": [],
+      "reply": "EPAS Unified Architecture v2 (DOI: 10.5281/zenodo.21540051, Project Druid, accepted speaker topic at SysTechDev 2026) models a multi-shell electromagnetic, cold-plasma, four-wave-mixing optical phase-conjugation, and acoustic spacecraft defense architecture against orbital debris and EM threats, paired with Project Alfie (hybrid EM-acoustic drive feasibility) and the C/X-Band RF Falsification Pipeline. In photonics, Feedback-Trained Diffractive Wave Computing (DWC, DOI: 10.5281/zenodo.24781297) trains diffractive wave layers via sub-threshold HNC delay-feedback control, alongside LuminaCell v2 (DOI: 10.5281/zenodo.17573586), the Illumination Chip bench-test protocol (DOI: 10.5281/zenodo.21540072), and HNC Harmonic LiDAR v2."
+    },
+    {
+      "id": "S09_qgita_auris_five_gate",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 249,
+      "hit_eos": true,
+      "elapsed_ms": 16929,
+      "notes": [],
+      "reply": "Quantum Gravity in the Act (QGITA, DOI: 10.5281/zenodo.17531133) is a two-stage structural event detector: Stage 1 scans signals on a phi-spaced Fibonacci grid for Phase-Transition Candidate Points (FTCPs), and Stage 2 requires cross-metric consensus across linear coherence c_linear, nonlinear coherence c_nonlinear, golden-phase alignment c_phi, and global order R above colored-noise surrogate thresholds before emitting a Lighthouse Event (LHE). In Aureon OS, QGITA feeds the 9-node Auris Conscience Council and 12-tick Kuramoto Fleadh Swarm Council under the Aureon Five-Gate Epistemic Discipline (F1 well-posedness, F2 provenance, F3 code reproducibility, F4 surrogate null falsification, F5 matched-baseline ablation)."
+    },
+    {
+      "id": "S10_atlantic_seaboard_epigraphy_and_books",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 244,
+      "hit_eos": true,
+      "elapsed_ms": 16446,
+      "notes": [],
+      "reply": "Across 12 open-access monographs—including The Atlantic Seaboard Substrate, Pattern Recognition Archaeology, Maeshowe Seer Decode Report (Rev 2), The Arctic Threshold, The People of the Threshold, From A to B, Validation Metrics Ledger, Dun Dealgan LiDAR, and The phi^2 Chain—Gary Leckey tests geometric, acoustic, and base-5 structural invariances across megalithic chambers and Ogham-Futhork inscriptions with explicit provenance ledgers and statistical null controls. That base-5 Ogham score geometry directly inspired the reversible 5-bit Ogham32 LLM codec. Longer syntheses include his book A Song of Space and Time, The Barons' Banner, HNC Film Reel, and FIPAM MTP-001."
+    },
+    {
+      "id": "S11_compute_awards_orcid_and_corpus",
+      "category": "weight_memory_research",
+      "passed": true,
+      "tokens": 357,
+      "hit_eos": true,
+      "elapsed_ms": 23707,
+      "notes": [],
+      "reply": "Gary Anthony Leckey (ORCID: 0009-0004-2792-4649), Founder and Research Director of R&A Consulting and Brokerage Services Ltd (NI696693, trading as Aureon Zorza Technologies) and Principal Investigator of the Aureon Institute in Belfast, Northern Ireland, has been awarded 40,000 GPU hours on the Isambard-AI UK national AI supercomputer (Bristol Centre for Supercomputing) across two competitive UKRI AIRR Rapid Access awards: Phase 1 Project 0261-1607-9572-1 (20,000 GPUh, GBP 42,800 official compute valuation, August 2026) and Phase 2 Project 0261-0823-6285-1 (20,000 GPUh, GBP 47,000 official compute valuation, November 2026; GBP 89,800 combined), plus AMD Developer Cloud GPU credits and Innovate NI Silver Level Innovator recognition. His open-access corpus spans 81 published Zenodo records (zenodo.org/communities/aureon-institute), 32 Substack essays (garyleckey.substack.com), aureon-7b on Hugging Face, and Aureon OS (github.com/RA-CONSULTING/Aureon-OS)."
+    },
+    {
+      "id": "S12_rag_zenodo_illumination_chip_21540072",
+      "category": "rag_compendium_grounding",
+      "passed": true,
+      "tokens": 247,
+      "hit_eos": true,
+      "elapsed_ms": 16706,
+      "notes": [],
+      "reply": "\"Experimental Protocol v2: Illumination Chip Concept — Bench Test Procedure and Null Criteria\" (published 2026-07-24, DOI: 10.5281/zenodo.21540072) is part of Aureon's optics_dwc_lumina research corpus. Revised second version for peer review. Version 1 presupposed a positive result (objectives stated as validating zero-point energy extraction and recording 350-400 V DC output). Version 2 restates the identical procedure as a falsifiable test: hypothesis and null are pre-registered with an explicit decision rule, control-frame comparison, dual independent instrument chains, raw-data archiving, and null results reported with the same completeness as positive ones. The example data table is explicitly marked."
+    },
+    {
+      "id": "S13_rag_monograph_cx_band_rf_pipeline",
+      "category": "rag_compendium_grounding",
+      "passed": true,
+      "tokens": 203,
+      "hit_eos": true,
+      "elapsed_ms": 13239,
+      "notes": [],
+      "reply": "\"C/X-Band RF Falsification Pipeline\" is part of Aureon's monograph research corpus. Open-Source C/X-Band Archival Ingestion, Time-Synchronization, and Multi-Gate RF Falsification Pipeline (Gates G0 and G2–G6) Building a reproducible, zero-trust radio-astronomy observation benchmark for 5.0–10.0 GHz (C/X-band) archival radio-astronomy observations under the Harmonic Nexus Core Diffractive Wave Computing (HNC-DWC) null-calibration framework requires synchronizing five open-source data ecosystems—Breakthrough Listen spectrograms and raw baseband voltages, historical SGP4 orbital catalogs."
+    },
+    {
+      "id": "S14_rag_monograph_weed_blackthorn_redox",
+      "category": "rag_compendium_grounding",
+      "passed": true,
+      "tokens": 204,
+      "hit_eos": true,
+      "elapsed_ms": 13086,
+      "notes": [],
+      "reply": "\"Weed & Blackthorn Phenolic Redox White Paper\" is part of Aureon's monograph research corpus. Weed–Blackthorn Phenolic Redox Combination — v3.1 Weed–Blackthorn Phenolic Redox Combination A standardised plant-derived multi-compound candidate formulation for in-vitro combination testing Source-backed spectral fingerprint system, negative-evidence record, and a falsifiable in-vitro combination hypothesis Gary Leckey Principal investigator report — Version 3.1 — August 2026 — preprint for peer review BOUNDARY STATEMENT Every concentration in this paper is an in-vitro cell-culture medium concentration or a."
+    },
+    {
+      "id": "S15_peer_overview_12_lineages",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 591,
+      "hit_eos": true,
+      "elapsed_ms": 38008,
+      "notes": [],
+      "reply": "Gary Leckey's HNC corpus parallels 12 peer-reviewed scientific lineages (100+ citations in Compendium Vol 7): (1) token-free byte-patch LLMs and articulatory phonology (Pagnoni et al. ACL 2025 BLT, Xue et al. 2022 ByT5, Fant 1960, Mortensen 2016) -> Ogham32; (2) oscillatory, quaternionic, and simplicial networks (Miyato et al. ICLR 2025 AKOrN, Parcollet ICLR 2019, Su 2024 RoFormer, Bodnar ICML 2021) -> HNC LLM v2.1; (3) sub-2-bit quantization, number theory, and RNS (Tseng ICML 2024 QuIP#, Ma 2024 BitNet b1.58, Vogel 1979, Baker 1966, Garner 1959, Zandieh AAAI 2025 QJL) -> 1.75-bit GPNC; (4) Fresnel OCDM (Ouyang & Zhao 2016, Klauder 1960, Almeida 1994) -> ChirpBus; (5) Kuramoto oscillators, quasicrystals, and E8 criticality (Kuramoto 1984, Shechtman 1984, Coldea Science 2010) -> HNC & QGITA; (6) diffractive photonics, FWM, and diamond masers (Lin & Ozcan Science 2018, Yariv & Pepper 1977, Breeze Nature 2018) -> DWC, EPAS & LuminaCell; plus Physarum/fungal meshes (Tero Science 2010, Adamatzky 2022), MNE/GNW neuroscience (Gramfort 2013, Dehaene 2011), Zurek einselection (2003), Schumann/hydrogen RF (1952, Ewen & Purcell 1951), phenolic Raman spectroscopy, and pre-registration metascience (Nosek PNAS 2018)."
+    },
+    {
+      "id": "S16_peer_ogham32_blt_byt5_phonology",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 377,
+      "hit_eos": true,
+      "elapsed_ms": 24286,
+      "notes": [],
+      "reply": "Ogham32 parallels four peer-reviewed works: Sennrich, Haddow & Birch (ACL 2016, DOI: 10.18653/v1/P16-1162, BPE subwords), Xue et al. (TACL 2022, DOI: 10.1162/tacl_a_00461, ByT5 raw byte Transformers), Pagnoni et al. (ACL 2025 Outstanding Paper, DOI: 10.18653/v1/2025.acl-long.453, Byte Latent Transformer / BLT), and articulatory phonology (Fant 1960; Mortensen et al. COLING 2016 PanPhon). Like BLT, Ogham32 eliminates static 128k-256k BPE embedding tables and groups UTF-8 bytes into ~6.40-byte dynamic patches (beating ByT5 Baseline B1 by -1.1271 bpb in Gate F5), but replaces BLT's auxiliary neural entropy patcher with a zero-parameter, reversible 32-state 5-bit FST/DP codec factored over a 4x5 articulatory-typographic score lattice (Z_4 x Z_5 ~= Z_20) with 100.0% lossless UTF-8 bijection."
+    },
+    {
+      "id": "S17_peer_hnc_llm_v2_akorn_quaternions_simplicial",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 399,
+      "hit_eos": true,
+      "elapsed_ms": 26620,
+      "notes": [],
+      "reply": "HNC Harmonic LLM v2.1 parallels Miyato, Lowe, Geiger & Welling (ICLR 2025 Oral, arXiv:2410.13821, Artificial Kuramoto Oscillatory Neurons / AKOrN), Parcollet, Ravanelli & Bengio et al. (ICLR 2019, arXiv:1806.04418, Quaternion Recurrent Neural Networks), Su et al. (Neurocomputing 2024, DOI: 10.1016/j.neucom.2023.127063, RoFormer rotary phase embeddings), and Bodnar, Bronstein et al. (ICML 2021, arXiv:2103.03212, Message Passing Simplicial Networks). HNC v2.1 lifts AKOrN's phase-synchronized neurons onto the quaternionic Clifford torus T^2 subset S^3 subset H with phi-spaced rotary phases and tau-delay echo, routes higher-order concept triangles via 2-simplex Godel-Prime Simplicial Mycelia, and aligns distributed Gate 05 pretraining with Chinchilla (Hoffmann et al., NeurIPS 2022) and DiLoCo (Douillard et al., arXiv:2311.08105) on Isambard-AI (McIntosh-Smith et al., arXiv:2410.11199)."
+    },
+    {
+      "id": "S18_peer_gpnc_quip_baker_vogel_rns",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 520,
+      "hit_eos": true,
+      "elapsed_ms": 34796,
+      "notes": [],
+      "reply": "GPNC synthesizes six peer-reviewed lineages: (1) Tseng, De Sa et al. (ICML 2024, arXiv:2402.04396, QuIP#) for fast O(d log d) Walsh-Hadamard incoherence preprocessing; (2) Ma et al. (arXiv:2402.17764, BitNet b1.58) and Egiazarian, Alistarh et al. (ICML 2024, arXiv:2401.06118, AQLM) for sub-2-bit LLM compression, achieving 1.750 bits/param (9.14x vs BF16, 1.33 GiB on 6.995B aureon-7b-v65k, 0.8948 cosine) without large learned codebook tables; (3) Vogel (Mathematical Biosciences 1979, DOI: 10.1016/0025-5564(79)90080-4) for golden-angle 2*pi/phi^2 spiral lattice packing; (4) Baker (Mathematika 1966, DOI: 10.1112/S0025579300003971) and Besicovitch (JLMS 1940) for linear independence of prime logarithms (verified spectral gap 0.012903); (5) Garner (IRE 1959) and Samimi et al. (IEEE TCAS-I 2020, Res-DNN) for 0-error carry-free 8-/12-prime RNS/CRT matmul; and (6) Han et al. (arXiv:2502.02617, PolarQuant) plus Zandieh et al. (AAAI 2025, arXiv:2406.03482, QJL) for 1.25 b/el Hybrid PolarQuant-QJL KV caching."
+    },
+    {
+      "id": "S19_peer_physics_kuramoto_quasicrystals_e8",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 399,
+      "hit_eos": true,
+      "elapsed_ms": 26255,
+      "notes": [],
+      "reply": "The HNC Master Equation and QGITA parallel five peer-reviewed physics foundations: (1) Kuramoto (Springer 1984) and Strogatz (Physica D 2000; Westview 2018) for coupled-oscillator phase coherence R*e^{i*psi}, directly implemented in HNC Gamma(t), QGITA global_R, and the 12-tick Fleadh Swarm Council; (2) Shechtman et al. (Phys. Rev. Lett. 1984, DOI: 10.1103/PhysRevLett.53.1951) and Levine & Steinhardt (PRL 1984, DOI: 10.1103/PhysRevLett.53.2477) for aperiodic phi-scaled quasicrystal diffraction order, paralleled by QGITA's Fibonacci quasiperiodic FTCP time-lattice; (3) Coldea et al. (Science 2010, DOI: 10.1126/science.1180085), experimentally measuring the golden-ratio spin-quasiparticle mass ratio m_2/m_1 = phi at CoNb2O6 E8 Ising quantum criticality; (4) Binet (1843) and Vajda (1989) for KAM-optimal golden-ratio irrationality resisting resonant mode-locking; and (5) Haken (1977, Synergetics) and Kauffman (1993) for delayed nonlinear threshold bifurcations in The Doorbell Hypothesis."
+    },
+    {
+      "id": "S20_peer_photonics_ozcan_d2nn_fwm_maser",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 485,
+      "hit_eos": true,
+      "elapsed_ms": 32912,
+      "notes": [],
+      "reply": "Leckey's photonics and directed-field papers parallel six peer-reviewed optics benchmarks: (1) Lin, Rivenson & Ozcan et al. (Science 2018, DOI: 10.1126/science.aat8084, D2NN) and Qian et al. (2020), extended from passive diffractive plates into active HNC delay-feedback wave processors in DWC (10.5281/zenodo.24781297); (2) Reck et al. (PRL 1994), Clements et al. (Optica 2016), and Shen et al. (Nature Photonics 2017) for universal unitary Mach-Zehnder meshes; (3) Hughes & Fan (Sci. Adv. 2019) and Wright & McMahon (Nature 2022) for wave-physics RNNs and physical backpropagation; (4) Vellekoop & Mosk (Opt. Lett. 2007) and Rotter & Gigan (RMP 2017) for scattering wavefront control in Harmonic LiDAR v2; (5) Yariv & Pepper (Opt. Lett. 1977), Boyd (2020), and Zhang et al. (PRL 2007) for four-wave-mixing phase conjugation in EPAS v2 (10.5281/zenodo.21540051); and (6) Jin et al. (2015) and Breeze et al. (Nature 2018) for room-temperature NV-diamond masers in LuminaCell v2, plus Lamoreaux (PRL 1997) and Decca (PRD 2007) Casimir bounds in Illumination Chip v2."
+    },
+    {
+      "id": "S21_peer_neuroscience_pefcphis_lssp",
+      "category": "peer_reviewed_parallels",
+      "passed": true,
+      "tokens": 459,
+      "hit_eos": true,
+      "elapsed_ms": 30631,
+      "notes": [],
+      "reply": "PEFCphiS (10.5281/zenodo.21530780) and LSSP (10.5281/zenodo.21530644, 10.5281/zenodo.23977992) parallel three peer-reviewed neuroscience pillars: (1) reproducible open neuroimaging via Gramfort et al. (Frontiers in Neuroscience 2013, DOI: 10.3389/fnins.2013.00267, MNE-Python), Wakeman & Henson (Scientific Data 2015, DOI: 10.1038/sdata.2015.1), Pernet et al. (Scientific Data 2019, EEG-BIDS), and Delorme's OpenNeuro datasets (ds003061, ds002680) for Morlet Inter-Trial Phase Coherence (ITPC) testing against 1/f phase-randomized surrogates; (2) conscious access and grounding via Dehaene & Changeux (Neuron 2011, Global Neuronal Workspace ignition), Tononi (BMC Neuroscience 2004, IIT), Penrose & Hameroff (Phys. Life Rev. 2014), Harnad (Physica D 1990, Symbol Grounding), and Fields, Hoffman et al. (2018, Conscious Agent Networks); and (3) readiness/P300 timing via Libet (BBS 1985), Soon et al. (Nature Neuroscience 2008), and Polich (Clin. Neurophysiol. 2007, P3a/P3b), bridged to LLM deliberation (Wei et al. NeurIPS 2022 CoT; Yao et al. 2023 Tree of Thoughts)."
+    },
+    {
+      "id": "S22_rag_peer_citation_tero_physarum_mycelium",
+      "category": "rag_peer_reviewed_grounding",
+      "passed": true,
+      "tokens": 268,
+      "hit_eos": true,
+      "elapsed_ms": 18013,
+      "notes": [],
+      "reply": "Peer-reviewed reference: Tero, A., Takagi, S., Saigusa, T., Ito, K., Bebber, D. P., Fricker, M. D., Yumiki, K., Kobayashi, R., & Nakagaki, T. (2010) — Rules for Biologically Inspired Adaptive Network Design (DOI: 10.1126/science.1177894). Venue: Science, 327(5964), 439-442. Finding: Models Physarum tube conductance dynamics dD_ij/dt = f(|Q_ij|) - mu * D_ij, proving decentralized flux reinforcement converges to fault-tolerant, near-Steiner-optimal transport meshes. HNC Parallel: Directly governs edge-weight reinforcement, signal routing, and hive resource allocation across Aureon-OS's 1,561-node Mycelium Connectome."
+    }
+  ]
+}

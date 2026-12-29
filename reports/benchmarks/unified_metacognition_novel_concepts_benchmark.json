@@ -1,0 +1,536 @@
+{
+  "schema": "aureon.unified_metacognition_novel_concepts_benchmark.v1",
+  "summary": {
+    "started_at_utc": "2026-12-29T14:53:25Z",
+    "completed_at_utc": "2026-12-29T14:55:46Z",
+    "novel_concepts_total": 5,
+    "raw_7b_passed": 1,
+    "raw_7b_pct": 20.0,
+    "aureon_unified_passed": 4,
+    "aureon_unified_pct": 80.0,
+    "gain_pct_points": 60.0,
+    "singleton_chirps_emitted": "5/5",
+    "turn2_zero_web_memory_passed": true,
+    "orders_placed": 0,
+    "borrowed_external_llm_calls": 0,
+    "overall_pass": false
+  },
+  "cases": [
+    {
+      "id": "N1_bell_no_signaling",
+      "domain": "quantum_information_theory",
+      "prompt": "If Alice and Bob share maximally entangled Bell-state qubits and Alice measures her qubit along an angle of her choice, why can Alice NOT transmit a faster-than-light bit to Bob even though the correlations violate Bell's inequality?",
+      "raw_7b": {
+        "reply": "Because Alice and Bob are physically   in the same phase-phase state while our quantum systems are nonlinear phase-randomized systems.",
+        "elapsed_ms": 3912,
+        "score": {
+          "matched": [],
+          "missed": [
+            [
+              "no-communication",
+              "no-signaling",
+              "no-signalling",
+              "reduced density",
+              "density matrix",
+              "independent"
+            ],
+            [
+              "faster than light",
+              "faster-than-light",
+              "communicate",
+              "information",
+              "classical"
+            ],
+            [
+              "entangl",
+              "measurement",
+              "bell"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "aureon_os_unified": {
+        "reply": "Bell's theorem: Bell's theorem is a term encompassing a number of closely related results in physics, all of which determine that quantum mechanics is incompatible with local hidden-variable theories, given some basic assumptions about the nature of measurement. In the context of Bell's theorem, local refers to the principle of locality, the idea that a particle can only be influenced by its immediate surroundings, and that interactions mediated by physical fields cannot propagate faster than the speed of light. Bell then showed that quantum physics predicts correlations that violate this inequality. Correlations",
+        "route": "sovereign_unified_metacognition",
+        "elapsed_ms": 14009,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "knowledge_interpreter",
+          "metacognition_monitor",
+          "ogham32_fold",
+          "queen_metacognition_5w_mirror",
+          "research_metacognition",
+          "swarm_search_fabric",
+          "unified_metacognitive_reasoner"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Bell%27s_theorem",
+          "https://en.wikipedia.org/wiki/No-communication_theorem"
+        ],
+        "subqueries": [
+          "correlations violate Bell's inequality",
+          "No-communication theorem",
+          "maximally entangled Bell-state qubits"
+        ],
+        "five_w_verdict": "METACOGNITIVE_MIRROR_CORRECTED",
+        "metacognition_monitor": {
+          "available": true,
+          "self_coherence": 0.5905,
+          "psi": 0.0333,
+          "divergence": 1.0,
+          "contributors": 18,
+          "truth_status": "real_derived"
+        },
+        "research_metacognition": {
+          "interpretations": [
+            {
+              "title": "Bell's theorem",
+              "data_type": "fact",
+              "category": "temporal",
+              "meaning": "Bell's theorem"
+            },
+            {
+              "title": "No-communication theorem",
+              "data_type": "fact",
+              "category": "market",
+              "meaning": "No-communication theorem"
+            }
+          ],
+          "concepts_understood": 3,
+          "concepts_total": 8
+        },
+        "bus_receipts": {
+          "swarm_search_fabric": true,
+          "thoughtbus": true
+        },
+        "chirp_emitted": true,
+        "borrowed_model_fallback": false,
+        "score": {
+          "matched": [
+            "no-communication",
+            "faster-than-light",
+            "entangl"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "N2_twin_paradox_asymmetry",
+      "domain": "special_relativity",
+      "prompt": "In the special-relativistic twin paradox, both twins see the other moving away and returning at speed v. What breaks the symmetry so the traveling twin is unambiguously younger upon reunion?",
+      "raw_7b": {
+        "reply": "Timing Einstein cross-frequency coherence and observer coherence both depend on the separation of light waves in the gravitational field. Relivistic delay control algorithms must be designed to scale with the separation to a single observer, while clock delay control algorithms must be designed to scale with the separation to a multi-observer ensemble.",
+        "elapsed_ms": 14712,
+        "score": {
+          "matched": [],
+          "missed": [
+            [
+              "accelerat",
+              "non-inertial",
+              "inertial frame",
+              "two inertial",
+              "turnaround",
+              "changes frame",
+              "switches"
+            ],
+            [
+              "proper time",
+              "worldline",
+              "shorter",
+              "asymmetry",
+              "symmetric",
+              "younger"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "aureon_os_unified": {
+        "reply": "Twin paradox: In physics, the twin paradox is a thought experiment in special relativity involving twins, one of whom takes a space voyage at relativistic speeds and returns home to find that the twin who remained on Earth has aged more. However, this scenario can be resolved within the standard framework of special relativity: the travelling twin's trajectory involves two different inertial frames, one for the outbound journey and one for the inbound journey. Another way to understand the paradox is to realise the travelling twin is undergoing acceleration, thus becoming a non-inertial observer.\nSpecial relativi",
+        "route": "sovereign_unified_metacognition",
+        "elapsed_ms": 23954,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "knowledge_interpreter",
+          "metacognition_monitor",
+          "ogham32_fold",
+          "queen_metacognition_5w_mirror",
+          "research_metacognition",
+          "swarm_search_fabric",
+          "unified_metacognitive_reasoner"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Special_relativity",
+          "https://en.wikipedia.org/wiki/Twin_paradox"
+        ],
+        "subqueries": [
+          "twin paradox",
+          "special-relativistic twin paradox twins",
+          "special-relativistic twin"
+        ],
+        "five_w_verdict": "METACOGNITIVE_MIRROR_CORRECTED",
+        "metacognition_monitor": {
+          "available": true,
+          "self_coherence": 0.5884,
+          "psi": 0.0333,
+          "divergence": 1.0,
+          "contributors": 18,
+          "truth_status": "real_derived"
+        },
+        "research_metacognition": {
+          "interpretations": [
+            {
+              "title": "Twin paradox",
+              "data_type": "fact",
+              "category": "other",
+              "meaning": "Twin paradox"
+            },
+            {
+              "title": "Special relativity",
+              "data_type": "fact",
+              "category": "system",
+              "meaning": "Special relativity"
+            }
+          ],
+          "concepts_understood": 1,
+          "concepts_total": 8
+        },
+        "bus_receipts": {
+          "swarm_search_fabric": true,
+          "thoughtbus": true
+        },
+        "chirp_emitted": true,
+        "borrowed_model_fallback": false,
+        "score": {
+          "matched": [
+            "accelerat"
+          ],
+          "missed": [
+            [
+              "proper time",
+              "worldline",
+              "shorter",
+              "asymmetry",
+              "symmetric",
+              "younger"
+            ]
+          ],
+          "score": 0.5,
+          "passed": false
+        }
+      }
+    },
+    {
+      "id": "N3_maxwells_demon_landauer",
+      "domain": "statistical_mechanics_info_theory",
+      "prompt": "Why does Maxwell's demon NOT violate the Second Law of Thermodynamics, and what role does Landauer's principle of information erasure play?",
+      "raw_7b": {
+        "reply": "The Second Law implies that the total entropy of a system cannot be created by moving a particle to the state A in a machine with state A = state B + state C, because state A = state B + state C + state D. Therefore the system cannot be created by moving a particle to state A + state B + state C + state D.",
+        "elapsed_ms": 15234,
+        "score": {
+          "matched": [
+            "entropy"
+          ],
+          "missed": [
+            [
+              "landauer",
+              "eras",
+              "memory",
+              "information",
+              "reset"
+            ],
+            [
+              "demon",
+              "maxwell"
+            ]
+          ],
+          "score": 0.3333,
+          "passed": false
+        }
+      },
+      "aureon_os_unified": {
+        "reply": "List of Supernatural and The Winchesters characters: Supernatural is an American television drama series created by writer and producer Eric Kripke. He traps Sam and Dean in an endless thread of television shows where they must play out their roles to survive, while ignoring their attempts at having him join them. Pellegrino was the second choice to play the angel Castiel, losing the role to Misha Collins. Nonetheless, Naomi tips him off to the danger Sam is in and later saves Sam and Dean from Crowley, driving the demon off and helping the Winchesters complete the second trial to seal Hell by enabling a trapped ",
+        "route": "sovereign_unified_metacognition",
+        "elapsed_ms": 13527,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "knowledge_interpreter",
+          "metacognition_monitor",
+          "ogham32_fold",
+          "queen_metacognition_5w_mirror",
+          "research_metacognition",
+          "swarm_search_fabric",
+          "unified_metacognitive_reasoner"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/List_of_Supernatural_and_The_Winchesters_characters",
+          "https://en.wikipedia.org/wiki/Maxwell%27s_demon"
+        ],
+        "subqueries": [
+          "Why does Maxwell's demon",
+          "violate the Second Law",
+          "role does Landauer's principle"
+        ],
+        "five_w_verdict": "METACOGNITIVE_MIRROR_CORRECTED",
+        "metacognition_monitor": {
+          "available": true,
+          "self_coherence": 0.5814,
+          "psi": 0.0333,
+          "divergence": 1.0,
+          "contributors": 18,
+          "truth_status": "real_derived"
+        },
+        "research_metacognition": {
+          "interpretations": [
+            {
+              "title": "List of Supernatural and The Winchesters characters",
+              "data_type": "question",
+              "category": "market",
+              "meaning": "List of Supernatural and The Winchesters characters"
+            },
+            {
+              "title": "Maxwell's demon",
+              "data_type": "question",
+              "category": "system",
+              "meaning": "Maxwell's demon"
+            }
+          ],
+          "concepts_understood": 1,
+          "concepts_total": 8
+        },
+        "bus_receipts": {
+          "swarm_search_fabric": true,
+          "thoughtbus": true
+        },
+        "chirp_emitted": true,
+        "borrowed_model_fallback": false,
+        "score": {
+          "matched": [
+            "entropy",
+            "landauer",
+            "demon"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "N4_godel_incompleteness",
+      "domain": "mathematical_logic",
+      "prompt": "Why does Gödel's first incompleteness theorem prove that any consistent formal system capable of expressing basic arithmetic must contain true statements that cannot be proved within the system?",
+      "raw_7b": {
+        "reply": "True statements cannot be proved within the system: Gdel's first incompleteness theorem proof fails because the como^principal linear coherence of the lattice cannot be proven in a consistent way. Inedently structured empirical frameworks must be validated in order to be valid.",
+        "elapsed_ms": 7113,
+        "score": {
+          "matched": [
+            "consistent",
+            "cannot be proved"
+          ],
+          "missed": [
+            [
+              "gödel",
+              "godel",
+              "self-referen",
+              "encoding",
+              "number"
+            ]
+          ],
+          "score": 0.6667,
+          "passed": true
+        }
+      },
+      "aureon_os_unified": {
+        "reply": "Hes right! Any formal system that allows true statements to be expressed in a clear way can never be constructed: each time an additional, consistent statement is added as an axiom, there are other true statements that still cannot be proved, even with the new axiom.\n\nMetacognitive Causal Verification (Gödel's incompleteness theorems): Gödel's incompleteness theorems are two theorems of mathematical logic that are concerned with the limits of provability in formal axiomatic theories. The first incompleteness theorem shows that, in formal systems that can express basic arithmetic, a complete and consistent finite ",
+        "route": "sovereign_unified_metacognition",
+        "elapsed_ms": 7426,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "knowledge_interpreter",
+          "metacognition_monitor",
+          "ogham32_fold",
+          "queen_metacognition_5w_mirror",
+          "research_metacognition",
+          "swarm_search_fabric",
+          "unified_metacognitive_reasoner"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Fubini%27s_theorem",
+          "https://en.wikipedia.org/wiki/G%C3%B6del%27s_incompleteness_theorems"
+        ],
+        "subqueries": [
+          "s first incompleteness theorem",
+          "del's first incompleteness theorem",
+          "del's first"
+        ],
+        "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+        "metacognition_monitor": {
+          "available": true,
+          "self_coherence": 0.624,
+          "psi": 0.0333,
+          "divergence": 0.8,
+          "contributors": 18,
+          "truth_status": "real_derived"
+        },
+        "research_metacognition": {
+          "interpretations": [
+            {
+              "title": "Gödel's incompleteness theorems",
+              "data_type": "fact",
+              "category": "system",
+              "meaning": "Gödel's incompleteness theorems"
+            },
+            {
+              "title": "Fubini's theorem",
+              "data_type": "question",
+              "category": "code",
+              "meaning": "Fubini's theorem"
+            }
+          ],
+          "concepts_understood": 1,
+          "concepts_total": 8
+        },
+        "bus_receipts": {
+          "swarm_search_fabric": true,
+          "thoughtbus": true
+        },
+        "chirp_emitted": true,
+        "borrowed_model_fallback": false,
+        "score": {
+          "matched": [
+            "consistent",
+            "cannot be proved",
+            "gödel"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "N5_arrow_impossibility",
+      "domain": "social_choice_economics",
+      "prompt": "Why does Arrow's impossibility theorem show that no ranked voting system with three or more candidates can simultaneously satisfy unanimity, independence of irrelevant alternatives, and non-dictatorship?",
+      "raw_7b": {
+        "reply": "We came to this conclusion because the vote values would collapse if every candidate votated only against a fixed list of alternatives. We therefore specalized the system so that each vote would be only against a fixed list of alternatives.",
+        "elapsed_ms": 5934,
+        "score": {
+          "matched": [],
+          "missed": [
+            [
+              "ranked",
+              "voting",
+              "preference",
+              "social welfare",
+              "electoral"
+            ],
+            [
+              "dictator",
+              "non-dictatorship",
+              "unanimity",
+              "independence of irrelevant"
+            ],
+            [
+              "three or more",
+              "impossible",
+              "cannot",
+              "arrow"
+            ]
+          ],
+          "score": 0.0,
+          "passed": false
+        }
+      },
+      "aureon_os_unified": {
+        "reply": "Peer-reviewed research shows that Arrow's impossibility theorem is a key result in social choice theory, proved by American economist Kenneth Arrow. The result is often cited in discussions of voting rules, where it shows no ranked voting rule can eliminate the spoiler effect. While the impossibility theorem shows all ranked voting rules must have spoilers, the frequency of spoilers differs draically by rule.\n\nMetacognitive Causal Verification (Arrow's impossibility theorem): Arrow's impossibility theorem is a key result in social choice theory, proved by American economist Kenneth Arrow. The result is often cite",
+        "route": "sovereign_unified_metacognition",
+        "elapsed_ms": 11774,
+        "tools_executed": [
+          "aureon_7b_conversation",
+          "godel_prime_mycelia",
+          "knowledge_interpreter",
+          "metacognition_monitor",
+          "ogham32_fold",
+          "queen_metacognition_5w_mirror",
+          "research_metacognition",
+          "swarm_search_fabric",
+          "unified_metacognitive_reasoner"
+        ],
+        "sources_cited": [
+          "https://en.wikipedia.org/wiki/Arrow%27s_impossibility_theorem"
+        ],
+        "subqueries": [
+          "does Arrow's impossibility theorem",
+          "Arrow's impossibility theorem show",
+          "Arrow's impossibility"
+        ],
+        "five_w_verdict": "GROUNDED_7B_SYNTHESIS",
+        "metacognition_monitor": {
+          "available": true,
+          "self_coherence": 0.6242,
+          "psi": 0.0333,
+          "divergence": 0.8,
+          "contributors": 18,
+          "truth_status": "real_derived"
+        },
+        "research_metacognition": {
+          "interpretations": [
+            {
+              "title": "Arrow's impossibility theorem",
+              "data_type": "question",
+              "category": "market",
+              "meaning": "Arrow's impossibility theorem"
+            }
+          ],
+          "concepts_understood": 2,
+          "concepts_total": 8
+        },
+        "bus_receipts": {
+          "swarm_search_fabric": true,
+          "thoughtbus": true
+        },
+        "chirp_emitted": true,
+        "borrowed_model_fallback": false,
+        "score": {
+          "matched": [
+            "ranked",
+            "independence of irrelevant",
+            "cannot"
+          ],
+          "missed": [],
+          "score": 1.0,
+          "passed": true
+        }
+      }
+    }
+  ],
+  "turn2_memory_recall": {
+    "reply": "Twin paradox: In physics, the twin paradox is a thought experiment in special relativity involving twins, one of whom takes a space voyage at relativistic speeds and returns home to find that the twin who remained on Earth has aged more. However, this scenario can be resolved within the standard framework of special relativity: the travelling twin's trajectory involves two different inertial frames, one for the outbound journey and one for the in",
+    "zero_web_calls": true,
+    "conductance_before": 0.614286,
+    "conductance_after": 0.721132,
+    "physarum_thickened": true,
+    "score": {
+      "matched": [
+        "inertial frame",
+        "twin"
+      ],
+      "missed": [],
+      "score": 1.0,
+      "passed": true
+    },
+    "passed": true
+  }
+}

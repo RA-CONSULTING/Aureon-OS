@@ -513,6 +513,56 @@ def _greedy_startup_check(model: object, tok: object, device: str, torch: object
         del encoded, input_ids, attention_mask, output
 
 
+def _select_knowledge_hat(
+    request: dict,
+    messages: list[dict],
+    *,
+    has_default_lora: bool,
+    has_coding_lora: bool,
+    is_contract: bool,
+) -> str:
+    """Select active Modular LoRA Knowledge Hat (`conversational`, `coding`, or `base_only`)."""
+    req_hat = str(request.get("knowledge_hat") or "auto").strip().lower()
+    if req_hat in {"none", "base_only"}:
+        return "base_only"
+    if req_hat == "coding" and has_coding_lora:
+        return "coding"
+    if req_hat in {"conversational", "default"}:
+        return "conversational" if has_default_lora else "base_only"
+    if is_contract:
+        return "conversational" if has_default_lora else "base_only"
+    if has_coding_lora:
+        sys_blob = " ".join(
+            str(m.get("content") or "")
+            for m in messages
+            if str(m.get("role") or "").lower() == "system"
+        ).lower()
+        last_user = ""
+        for m in reversed(messages):
+            if str(m.get("role") or "").lower() == "user":
+                last_user = str(m.get("content") or "")
+                break
+        if "[TOOL_EVIDENCE]" not in last_user:
+            if (
+                "sovereign python engineer" in sys_blob
+                or "coding agent working inside the aureon-os" in sys_blob
+                or "[CODE_SPEC_EVIDENCE]" in last_user
+                or bool(
+                    re.search(
+                        r"\b(?:write|implement|code|create|build|fix|repair|debug|compose)\b[\s\S]{0,120}"
+                        r"\b(?:python|def\s+[a-z_][a-z0-9_]*|class\s+[A-Z][A-Za-z0-9_]*|"
+                        r"lrucache|wordtrie|tokenbucket|dijkstra|topological|rns_crt_matmul|"
+                        r"compile_and_eval|transactionalkvstore|cachedratelimitedstore|"
+                        r"fenwick|consistenthash|huffman|astar|merkle|bloomfilter|ringbuffer)\b",
+                        last_user,
+                        re.IGNORECASE,
+                    )
+                )
+            ):
+                return "coding"
+    return "conversational" if has_default_lora else "base_only"
+
+
 def serve(
     model_dir: str,
     port: int,
@@ -526,6 +576,7 @@ def serve(
     model_revision: str = "",
     quantize: str = "none",
     lora_adapter: str = "",
+    coding_lora: str = "",
 ) -> int:
     if strict_startup:
         require_cuda = True
@@ -644,6 +695,30 @@ def serve(
         from aureon_lora import load_lora_adapter
 
         lora_meta = load_lora_adapter(model, adapter_path)
+    coding_lora_meta = None
+    if coding_lora:
+        coding_path = Path(coding_lora)
+        if not coding_path.is_dir():
+            alt_c = Path(__file__).resolve().parents[1] / coding_lora
+            if alt_c.is_dir():
+                coding_path = alt_c
+        if not coding_path.is_dir():
+            bundled_c = (
+                Path(__file__).resolve().parents[1]
+                / "models"
+                / "aureon-7b-v65k"
+                / "coding_lora"
+            )
+            if bundled_c.is_dir() and Path(coding_lora).name == "coding_lora":
+                coding_path = bundled_c
+        if not coding_path.is_dir():
+            raise SystemExit(f"Coding LoRA adapter directory not found: {coding_lora}")
+        this_dir = str(Path(__file__).resolve().parent)
+        if this_dir not in sys.path:
+            sys.path.insert(0, this_dir)
+        from aureon_lora import register_named_lora_hat
+
+        coding_lora_meta = register_named_lora_hat(model, "coding", coding_path)
     eos_id = tok.convert_tokens_to_ids(tok.eos_token) if tok.eos_token else None
     vocab = int(model.config.vocab_size)
     if not isinstance(eos_id, int) or eos_id < 0 or eos_id >= vocab:
@@ -655,7 +730,7 @@ def serve(
     packed_parameters = sum(parameter.numel() for parameter in model.parameters())
     parameters = (
         EXPECTED_PARAMETERS
-        if ((quantize != "none" or lora_meta is not None) and integrity and integrity.get("verified"))
+        if ((quantize != "none" or lora_meta is not None or coding_lora_meta is not None) and integrity and integrity.get("verified"))
         else packed_parameters
     )
     if strict_startup:
@@ -694,6 +769,16 @@ def serve(
         readiness["gpnc"] = gpnc_meta
     if lora_meta is not None:
         readiness["lora_adapter"] = lora_meta
+    if coding_lora_meta is not None:
+        readiness["coding_lora_adapter"] = coding_lora_meta
+    if lora_meta is not None or coding_lora_meta is not None:
+        hats: list[str] = []
+        if lora_meta is not None:
+            hats.append("conversational")
+        if coding_lora_meta is not None:
+            hats.append("coding")
+        hats.append("base_only")
+        readiness["knowledge_hats"] = hats
     print(json.dumps(readiness), flush=True)
     # Pre-warm organism snapshot cache once before accepting requests so the first chat turn is instant
     _capture_organism_cached(10.0)
@@ -775,11 +860,13 @@ def serve(
                     raise ValueError("max_tokens must be positive")
                 temperature = float(request.get("temperature") or 0.0)
                 raw_rep = request.get("repetition_penalty")
-                repetition_penalty = float(1.18 if raw_rep is None else raw_rep)
+                default_rep = (1.0 if temperature == 0.0 else 1.03) if lora_meta is not None else 1.18
+                repetition_penalty = float(default_rep if raw_rep is None else raw_rep)
                 if not 1.0 <= repetition_penalty <= 2.0:
                     raise ValueError("repetition_penalty must be between 1.0 and 2.0")
                 raw_ngram = request.get("no_repeat_ngram_size")
-                no_repeat_ngram_size = int(4 if raw_ngram is None else raw_ngram)
+                default_ngram = 0 if lora_meta is not None else 4
+                no_repeat_ngram_size = int(default_ngram if raw_ngram is None else raw_ngram)
                 if not 0 <= no_repeat_ngram_size <= 12:
                     raise ValueError("no_repeat_ngram_size must be between 0 and 12")
                 include_organism_prompt = bool(request.get("include_organism_prompt", True))
@@ -834,8 +921,41 @@ def serve(
                 effective_messages = (
                     build_compact_messages_for_7b(messages, tools=raw_tools)
                     if openclaw_mode
-                    else messages
+                    else [dict(m) for m in messages]
                 )
+                is_contract, supplied_sources = _is_organism_decision_contract(messages)
+                active_hat = _select_knowledge_hat(
+                    request,
+                    effective_messages,
+                    has_default_lora=lora_meta is not None,
+                    has_coding_lora=coding_lora_meta is not None,
+                    is_contract=is_contract,
+                )
+                if (
+                    lora_meta is not None
+                    and active_hat != "coding"
+                    and not openclaw_mode
+                    and not is_contract
+                    and effective_messages
+                    and str(effective_messages[-1].get("role") or "").lower() == "user"
+                    and isinstance(effective_messages[-1].get("content"), str)
+                    and "[TOOL_EVIDENCE]" not in effective_messages[-1]["content"]
+                    and bool(request.get("enable_research_rag", True))
+                ):
+                    try:
+                        from aureon.intelligence.hnc_research_retriever import get_hnc_research_retriever
+
+                        ev_block = get_hnc_research_retriever().format_tool_evidence(
+                            effective_messages[-1]["content"],
+                            top_k=2,
+                            min_score=10.5,
+                        )
+                        if ev_block:
+                            effective_messages[-1]["content"] = (
+                                f"{effective_messages[-1]['content']}\n\n{ev_block}"
+                            )
+                    except Exception:
+                        pass
                 already_has_organism = any(
                     "[AUREON_ORGANISM_STATE]" in str(m.get("content") or "")
                     for m in effective_messages
@@ -844,7 +964,6 @@ def serve(
                     effective_messages,
                     organism=organism if (include_organism_prompt and not already_has_organism and not openclaw_mode) else None,
                 )
-                is_contract, supplied_sources = _is_organism_decision_contract(messages)
                 use_contract_decoder = (
                     is_contract
                     and callable(model)
@@ -896,7 +1015,17 @@ def serve(
                     if no_repeat_ngram_size > 0:
                         gen_kwargs["no_repeat_ngram_size"] = no_repeat_ngram_size
                     with lock, torch.inference_mode():
-                        output = model.generate(input_ids, **gen_kwargs)
+                        if lora_meta is not None or coding_lora_meta is not None:
+                            this_dir = str(Path(__file__).resolve().parent)
+                            if this_dir not in sys.path:
+                                sys.path.insert(0, this_dir)
+                            from aureon_lora import use_lora_hat
+
+                            hat_ctx_name = "default" if active_hat == "conversational" else active_hat
+                            with use_lora_hat(hat_ctx_name):
+                                output = model.generate(input_ids, **gen_kwargs)
+                        else:
+                            output = model.generate(input_ids, **gen_kwargs)
                     generated = output[0, input_ids.shape[1]:].detach().cpu().tolist()
                     text = tok.decode(generated, skip_special_tokens=True)
                     text, trimmed_stop = _trim_stop_sequences(text, stop_seqs)
@@ -917,6 +1046,8 @@ def serve(
                         tool_calls=[inline_tc] if inline_tc else None,
                     )
                     with_gears = _with_gears(body, text, organism=organism)
+                    if lora_meta is not None or coding_lora_meta is not None:
+                        with_gears["active_knowledge_hat"] = active_hat
                 if stream_requested:
                     sse = build_openai_sse_bytes(with_gears, include_usage=include_stream_usage)
                     self.send_response(200)
@@ -982,6 +1113,7 @@ def main() -> int:
     parser.add_argument("--model-revision", default=os.environ.get("AUREON_MODEL_REVISION", ""))
     parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "gpnc", "auto"), default="none")
     parser.add_argument("--lora-adapter", default=os.environ.get("AUREON_LORA_ADAPTER", ""))
+    parser.add_argument("--coding-lora", default=os.environ.get("AUREON_CODING_LORA_ADAPTER", ""))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -1000,6 +1132,7 @@ def main() -> int:
         model_revision=args.model_revision,
         quantize=args.quantize,
         lora_adapter=args.lora_adapter,
+        coding_lora=args.coding_lora,
     )
 
 

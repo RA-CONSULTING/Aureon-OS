@@ -1,0 +1,21 @@
+{
+  "project": "Aureon-JP Assured-Chirp (Competition 2586 - Globalstars Japan 2027)",
+  "generated_utc": "2026-12-29T15:07:33.762004+00:00",
+  "frame_size_n": 1024,
+  "prime_subcarriers": 36,
+  "cyclic_prefix_samples": 64,
+  "awgn_0db_matched_filter_output_snr_db": 15.636,
+  "noiseless_orthogonality_err": 4.965068306494546e-16,
+  "multipath_doppler_qpsk_symbols_tested": 1800,
+  "ocdm_multipath_doppler_ser": 0.0,
+  "ofdm_baseline_multipath_doppler_ser": 0.01333,
+  "tmr_fault_checks_passed": 4,
+  "tmr_fault_checks_total": 4,
+  "tmr_checks": {
+    "single_rail_seu_scrubbed_without_halt": true,
+    "dual_rail_fault_1cycle_fail_closed": true,
+    "crc32c_tamper_1cycle_fail_closed": true,
+    "mac_auth_failure_1cycle_fail_closed": true
+  },
+  "receipt_sha256": "24e9cc6df70c44a8bfed35a627f03b2ab848dcf7ebc134ab2c79b8e4bb2f92a9"
+}

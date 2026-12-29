@@ -38,11 +38,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 BUNDLED_7B_DIR = REPO_ROOT / "models" / "aureon-7b-v65k"
 BUNDLED_7B_HF = BUNDLED_7B_DIR / "hf"
 BUNDLED_7B_LORA = BUNDLED_7B_DIR / "conversational_lora"
+BUNDLED_7B_CODING_LORA = BUNDLED_7B_DIR / "coding_lora"
+BUNDLED_7B_GPNC_LORA = BUNDLED_7B_DIR / "gpnc_residual_lora"
 BUNDLED_HNC_V2 = REPO_ROOT / "models" / "aureon-hnc-v2-ogham32"
 
 TARGET_7B_DIR = REPO_ROOT / "runs" / "aureon-7b-v65k"
 TARGET_7B_HF = TARGET_7B_DIR / "hf"
 TARGET_7B_LORA = TARGET_7B_DIR / "conversational_lora"
+TARGET_7B_CODING_LORA = TARGET_7B_DIR / "coding_lora"
+TARGET_7B_GPNC_LORA = TARGET_7B_DIR / "gpnc_residual_lora"
 TARGET_HNC_V2 = REPO_ROOT / "runs" / "aureon-hnc-v2-ogham32"
 
 CANONICAL_HF_REPO = "GaryLeckey/aureon-7b"
@@ -66,11 +70,38 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _stage_lora_bundle(bundled_dir: Path, target_dir: Path) -> list[str]:
+    files: list[str] = []
+    if not bundled_dir.is_dir():
+        return files
+    target_dir.mkdir(parents=True, exist_ok=True)
+    single_existing = target_dir / "adapter_model.safetensors"
+    for item in sorted(bundled_dir.iterdir()):
+        if not item.is_file():
+            continue
+        # Do not overwrite an existing unsharded adapter_config.json when
+        # single-file adapter_model.safetensors is already present locally.
+        if (
+            item.name == "adapter_config.json"
+            and single_existing.is_file()
+            and (target_dir / "adapter_config.json").is_file()
+        ):
+            files.append(item.name)
+            continue
+        dest = target_dir / item.name
+        if not dest.is_file() or dest.stat().st_size != item.stat().st_size:
+            shutil.copy2(item, dest)
+        files.append(item.name)
+    return files
+
+
 def stage_bundled_assets() -> dict[str, Any]:
-    """Copy bundled in-repo configs, tokenizer, LoRA shards, and HNC v2 into runs/."""
+    """Copy bundled in-repo configs, tokenizer, LoRA Knowledge Hat shards, and HNC v2 into runs/."""
     staged: dict[str, Any] = {
         "hf_files": [],
         "lora_files": [],
+        "coding_lora_files": [],
+        "gpnc_residual_lora_files": [],
         "hnc_v2_files": [],
     }
     if BUNDLED_7B_HF.is_dir():
@@ -83,21 +114,9 @@ def stage_bundled_assets() -> dict[str, Any]:
                 shutil.copy2(item, dest)
             staged["hf_files"].append(item.name)
 
-    if BUNDLED_7B_LORA.is_dir():
-        TARGET_7B_LORA.mkdir(parents=True, exist_ok=True)
-        single_existing = TARGET_7B_LORA / "adapter_model.safetensors"
-        for item in sorted(BUNDLED_7B_LORA.iterdir()):
-            if not item.is_file():
-                continue
-            # Do not overwrite an existing unsharded adapter_config.json when
-            # single-file adapter_model.safetensors is already present locally.
-            if item.name == "adapter_config.json" and single_existing.is_file() and (TARGET_7B_LORA / "adapter_config.json").is_file():
-                staged["lora_files"].append(item.name)
-                continue
-            dest = TARGET_7B_LORA / item.name
-            if not dest.is_file() or dest.stat().st_size != item.stat().st_size:
-                shutil.copy2(item, dest)
-            staged["lora_files"].append(item.name)
+    staged["lora_files"] = _stage_lora_bundle(BUNDLED_7B_LORA, TARGET_7B_LORA)
+    staged["coding_lora_files"] = _stage_lora_bundle(BUNDLED_7B_CODING_LORA, TARGET_7B_CODING_LORA)
+    staged["gpnc_residual_lora_files"] = _stage_lora_bundle(BUNDLED_7B_GPNC_LORA, TARGET_7B_GPNC_LORA)
 
     if BUNDLED_HNC_V2.is_dir():
         TARGET_HNC_V2.mkdir(parents=True, exist_ok=True)
@@ -112,6 +131,19 @@ def stage_bundled_assets() -> dict[str, Any]:
     return staged
 
 
+def _inspect_lora_bundle(target_dir: Path, bundled_dir: Path) -> dict[str, Any]:
+    active_dir = target_dir if (target_dir / "adapter_config.json").is_file() else bundled_dir
+    ready = (active_dir / "adapter_config.json").is_file() and (
+        (active_dir / "adapter_model.safetensors").is_file()
+        or bool(list(active_dir.glob("adapter_model-*-of-*.safetensors")))
+    )
+    return {
+        "ready": ready,
+        "bundled_in_repo": (bundled_dir / "adapter_config.json").is_file(),
+        "active_dir": str(active_dir.relative_to(REPO_ROOT)) if active_dir.exists() else None,
+    }
+
+
 def inspect_llm_status(*, verify_sha256: bool = False) -> dict[str, Any]:
     """Return read-only status of all in-house Aureon LLM artifacts."""
     weight_file = TARGET_7B_HF / "model.safetensors"
@@ -123,15 +155,6 @@ def inspect_llm_status(*, verify_sha256: bool = False) -> dict[str, Any]:
     if size_matches and verify_sha256:
         actual_sha = _sha256_file(weight_file)
         sha_ok = actual_sha == CANONICAL_WEIGHT_SHA256
-
-    lora_dir = TARGET_7B_LORA if (TARGET_7B_LORA / "adapter_config.json").is_file() else BUNDLED_7B_LORA
-    lora_ready = (
-        (lora_dir / "adapter_config.json").is_file()
-        and (
-            (lora_dir / "adapter_model.safetensors").is_file()
-            or bool(list(lora_dir.glob("adapter_model-*-of-*.safetensors")))
-        )
-    )
 
     hnc_v2_dir = TARGET_HNC_V2 if (TARGET_HNC_V2 / "model_gpnc_1p75b.pt").is_file() else BUNDLED_HNC_V2
     hnc_v2_ready = (
@@ -157,11 +180,9 @@ def inspect_llm_status(*, verify_sha256: bool = False) -> dict[str, Any]:
             "sha256": actual_sha,
             "tokenizer_bundled": (BUNDLED_7B_HF / "tokenizer.json").is_file(),
         },
-        "conversational_lora": {
-            "ready": lora_ready,
-            "bundled_in_repo": (BUNDLED_7B_LORA / "adapter_config.json").is_file(),
-            "active_dir": str(lora_dir.relative_to(REPO_ROOT)) if lora_dir.exists() else None,
-        },
+        "conversational_lora": _inspect_lora_bundle(TARGET_7B_LORA, BUNDLED_7B_LORA),
+        "coding_lora": _inspect_lora_bundle(TARGET_7B_CODING_LORA, BUNDLED_7B_CODING_LORA),
+        "gpnc_residual_lora": _inspect_lora_bundle(TARGET_7B_GPNC_LORA, BUNDLED_7B_GPNC_LORA),
         "hnc_harmonic_llm_v2": {
             "ready": hnc_v2_ready,
             "bundled_in_repo": (BUNDLED_HNC_V2 / "model_gpnc_1p75b.pt").is_file(),

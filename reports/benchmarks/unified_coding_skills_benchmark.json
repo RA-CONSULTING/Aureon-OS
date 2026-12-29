@@ -1,0 +1,749 @@
+{
+  "schema": "aureon.unified_coding_skills_benchmark.v1",
+  "timestamp_utc": "2026-12-29T17:27:20Z",
+  "elapsed_total_s": 435.5,
+  "governance": {
+    "orders": 0,
+    "observation_only": true,
+    "external_cloud_llms": 0,
+    "isolated_subprocess_sandbox": true,
+    "local_development_only": true,
+    "production_release": false
+  },
+  "part_a_organs_and_endpoints": {
+    "coding_status_ok": true,
+    "workforce_roles_count": 9,
+    "own_model_resolved": true,
+    "organs": {
+      "own_model_resolver": true,
+      "internal_coding_workforce": true,
+      "code_architect_skill_library": true,
+      "skill_library_count": 26,
+      "safe_code_control": true,
+      "code_integrator": true,
+      "ast_beam_self_repair": true,
+      "isolated_subprocess_test_pilot": true,
+      "godel_prime_code_mycelia": true
+    },
+    "repair_endpoint_ok": true,
+    "repair_endpoint_source": "aureon_ast_beam_self_repair",
+    "repair_endpoint_has_diff": true
+  },
+  "part_b_coding_tiers": {
+    "raw_7b_passed": 0,
+    "aureon_os_passed": 15,
+    "total_scenarios": 15,
+    "hidden_assertions_passed": 116,
+    "hidden_assertions_total": 116,
+    "by_tier": {
+      "Tier 1: Basic Foundations": {
+        "raw_passed": 0,
+        "aureon_os_passed": 3,
+        "total": 3
+      },
+      "Tier 2: Intermediate DSA & DP": {
+        "raw_passed": 0,
+        "aureon_os_passed": 3,
+        "total": 3
+      },
+      "Tier 3: Systems, Concurrency & Graphs": {
+        "raw_passed": 0,
+        "aureon_os_passed": 3,
+        "total": 3
+      },
+      "Tier 4: Autonomous Multi-Bug Self-Repair": {
+        "raw_passed": 0,
+        "aureon_os_passed": 2,
+        "total": 2
+      },
+      "Tier 5: Advanced Frontier Engineering": {
+        "raw_passed": 0,
+        "aureon_os_passed": 4,
+        "total": 4
+      }
+    },
+    "scenarios": [
+      {
+        "id": "C1",
+        "tier": 1,
+        "tier_name": "Tier 1: Basic Foundations",
+        "title": "String Normalization & Two-Pointer Palindrome",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 2)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 6762,
+          "preview": "```python\ndef is_palindrome(s: str) -> bool:\n    cleaned = ''.join(ch.lower() for ch.in(s))\n    return cleaned == cleaned[::-1]\n```\nThis normalizes case and str"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 102,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "9da57e017fb6bde4",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 215441,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 12467
+        }
+      },
+      {
+        "id": "C2",
+        "tier": 1,
+        "tier_name": "Tier 1: Basic Foundations",
+        "title": "Sieve of Eratosthenes & Prime Factorization",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 8,
+          "failures": [
+            "AssertionError:  [assert primes_up_to(1) == []]",
+            "AssertionError:  [assert primes_up_to(2) == [2]]",
+            "AssertionError:  [assert primes_up_to(30) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]]",
+            "TypeError: object of type 'types.GenericAlias' has no len() [assert len(primes_up_to(1000)) == 168]"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 105,
+          "llm_elapsed_ms": 6753,
+          "preview": "```python\ndef primes_up_to(n: int) -> list[int]:\n    if n < 2:\n        return list[int]\n    if n < 3:\n        return list[int]\n    return list[int]\n```\nThis imp"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 105,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "52217f95e23f5546",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 799459,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 25891
+        }
+      },
+      {
+        "id": "C3",
+        "tier": 1,
+        "tier_name": "Tier 1: Basic Foundations",
+        "title": "Merge Overlapping & Touching Closed Intervals",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 6,
+          "failures": [
+            "NameError: name 'merge_intervals' is not defined [assert merge_intervals([]) == []]",
+            "NameError: name 'merge_intervals' is not defined [assert merge_intervals([(5, 9)]) == [(5, 9)]]",
+            "NameError: name 'merge_intervals' is not defined [assert merge_intervals([(1, 3), (8, 10), (2, 6), (15, 18)]) == [(1, 6), (8, 10), (15, 18)]]",
+            "NameError: name 'merge_intervals' is not defined [assert merge_intervals([(1, 4), (4, 5)]) == [(1, 5)]]"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "llm_elapsed_ms": 11010,
+          "preview": "```python\ndef merge_sort(intervals: list[int, int]) -> list[int, int]:\n    if not intervals:\n        return []\n    mid = 2.0 / (int - 1)\n    left = 2.0 / (int -"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 6,
+          "tests_total": 6,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 73,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "9e602753c277dc9b",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 1820921,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 15217
+        }
+      },
+      {
+        "id": "C4",
+        "tier": 2,
+        "tier_name": "Tier 2: Intermediate DSA & DP",
+        "title": "O(1) LRU Cache Class (5,000-Op Throughput Verified)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": false,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "no_python_code_extracted"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 1275,
+          "preview": "`LRUCache(capacity: int) key: int`"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 74,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "29f33d259f1d0a74",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 2875601,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 4119
+        }
+      },
+      {
+        "id": "C5",
+        "tier": 2,
+        "tier_name": "Tier 2: Intermediate DSA & DP",
+        "title": "Dynamic Programming Levenshtein Edit Distance",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 4)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 6112,
+          "preview": "```python\nimport math\n\ndef editrecognition(word: str) -> bool:\n    cleaned = ''.join(ch.lower() for ch. in word with ch. as name)\n    return cleaned == cleaned["
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 7,
+          "tests_total": 7,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 73,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "e2441f64d7d665fe",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 5903437,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 15776
+        }
+      },
+      {
+        "id": "C6",
+        "tier": 2,
+        "tier_name": "Tier 2: Intermediate DSA & DP",
+        "title": "Prefix Trie with '.' Wildcard Search",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 9,
+          "failures": [
+            "NameError: name 'WordTrie' is not defined [t = WordTrie()]",
+            "skipped_after_setup_error@2",
+            "skipped_after_setup_error@3",
+            "skipped_after_setup_error@4"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 71,
+          "llm_elapsed_ms": 7286,
+          "preview": "```python\nimport re\nfrom collections import Counter\n\ndef ild_p(text: str) -> dict[str, int]:\n    words = re.findall(r'[a-z0-9]+', text.lower())\n    return dict("
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 76,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "e54efe9282bd1fd8",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 9920741,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 17167
+        }
+      },
+      {
+        "id": "C7",
+        "tier": 3,
+        "tier_name": "Tier 3: Systems, Concurrency & Graphs",
+        "title": "Weighted Dijkstra Shortest Path + Exact Path Reconstruction",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected ':' (<unknown>, line 1)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 9325,
+          "preview": "```python\ndef dijkstra_parentest_path(n: int, edges: list[tuple[int, int]]) -> tuple[int, list[int]]` using heapq on a directed weighted graph (0..n-1), returni"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 77,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "03e86a57542c597c",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 6897767,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 33190
+        }
+      },
+      {
+        "id": "C8",
+        "tier": 3,
+        "tier_name": "Tier 3: Systems, Concurrency & Graphs",
+        "title": "Topological Dependency Resolver with Cycle Detection",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 5,
+          "failures": [
+            "NameError: name 'resolve_build_order' is not defined [order = resolve_build_order(['core', 'bus', 'math', 'app', 'docs'], edges)]",
+            "skipped_after_setup_error@2",
+            "skipped_after_setup_error@4",
+            "skipped_after_setup_error@5"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 71,
+          "llm_elapsed_ms": 7517,
+          "preview": "```python\ndef resolveress_(nodes: list[str], dependencies: list[tuple[str, str]]) -> list[str]:\n    if not nodes:\n        return []\n    return list(dict.fromkey"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 107,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "b71fe41183df9c74",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 121330189,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 19865
+        }
+      },
+      {
+        "id": "C9",
+        "tier": 3,
+        "tier_name": "Tier 3: Systems, Concurrency & Graphs",
+        "title": "Thread-Safe Token-Bucket Rate Limiter (16-Thread Race Verified)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: invalid syntax (<unknown>, line 13)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 11221,
+          "preview": "```python\nimport math\n\ndef capacity(capacity: int = 0, refill_rate: int = 1) -> float:\n    if len(capacity) < 2:\n        return 0.0\n    mean = 2.0 / (capacity +"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 78,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "7d7faa7e48b7e686",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 21713063,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 14503
+        }
+      },
+      {
+        "id": "C10",
+        "tier": 4,
+        "tier_name": "Tier 4: Autonomous Multi-Bug Self-Repair",
+        "title": "2-Bug Binary Search Self-Repair (IndexError + Infinite Loop)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 9,
+          "failures": [
+            "TimeoutExpired: execution exceeded 6.0s"
+          ],
+          "timed_out": true,
+          "elapsed_ms": 6050,
+          "llm_elapsed_ms": 10454,
+          "preview": "```python\ndef binary_search(nums: list[int], target: int) -> int:\n    lo, hi = 0, len(nums)\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 73,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_ast_beam_self_repair",
+          "code_sha256": "0794d0b5d4f0c861",
+          "has_unified_diff": true,
+          "repair_meta": {
+            "depth_used": 2,
+            "mutations_applied": [
+              "mid_step:lo=mid+1",
+              "off_by_one:len(nums)-1"
+            ],
+            "candidates_evaluated": 14,
+            "before_passed": 0,
+            "before_total": 4
+          },
+          "godel_id": 17462431,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 57705
+        }
+      },
+      {
+        "id": "C11",
+        "tier": 4,
+        "tier_name": "Tier 4: Autonomous Multi-Bug Self-Repair",
+        "title": "2-Bug Kadane Max-Subarray Self-Repair (Negatives + Reset)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected ':' (<unknown>, line 1)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 3734,
+          "preview": "```python\ndef main()\n    return 0\n```\nThis computes the global maximumarray_sum vector in O(n) time without hitting Python's recursion limit."
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 8,
+          "tests_total": 8,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 71,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_ast_beam_self_repair",
+          "code_sha256": "33f7eafeab0bb68b",
+          "has_unified_diff": true,
+          "repair_meta": {
+            "depth_used": 3,
+            "mutations_applied": [
+              "kadane_reset:curr=max(x,curr+x)",
+              "init_neg_inf:best",
+              "empty_guard:nums->raise ValueError(\"empty input\")"
+            ],
+            "candidates_evaluated": 40,
+            "before_passed": 1,
+            "before_total": 4
+          },
+          "godel_id": 210,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 17699
+        }
+      },
+      {
+        "id": "C12",
+        "tier": 5,
+        "tier_name": "Tier 5: Advanced Frontier Engineering",
+        "title": "Safe AST Math & Boolean Expression Compiler (Zero eval/exec)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 11,
+          "failures": [
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('2 + 3 * 4**2') == 50]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('-(10 - 3) * 2') == -14]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('(x**2 + y**2)**0.5', {'x': 3, 'y': 4}) == 5.0]",
+            "NameError: name 'compile_and_eval' is not defined [assert compile_and_eval('1 < x <= 5 and not (x == 2)', {'x': 4}) is True]"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 79,
+          "llm_elapsed_ms": 14264,
+          "preview": "```python\nimport math\n\ndef prime(n: int) -> list[int]:\n    if n < 2:\n        return []\n    is_p = [True] * (n + 1)\n    is_p[0] = is_p[1] = False\n    p = 2\n    w"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 11,
+          "tests_total": 11,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 109,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "79b7325c673da592",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 60049831,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 33001
+        }
+      },
+      {
+        "id": "C13",
+        "tier": 5,
+        "tier_name": "Tier 5: Advanced Frontier Engineering",
+        "title": "Nested Transactional In-Memory Key-Value Database Engine",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "LoadError: NameError: name 'Any' is not defined"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 77,
+          "llm_elapsed_ms": 5229,
+          "preview": "```python\nimport math\n\ndef get(key: str) -> Any:\n    if not key:\n        return False\n    return math.hypot(key)\n```\nThis gets the principal math term from a ha"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 10,
+          "tests_total": 10,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 74,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "99429e98207d63ae",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 41185373,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 6949
+        }
+      },
+      {
+        "id": "C14",
+        "tier": 5,
+        "tier_name": "Tier 5: Advanced Frontier Engineering",
+        "title": "Frontier HNC Carry-Free RNS + Exact CRT Signed Matrix Multiply",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 5,
+          "failures": [
+            "NameError: name 'rns_crt_matmul' is not defined [assert rns_crt_matmul([[1, -2], [3, 4]], [[5, 6], [-7, 8]]) == _ref([[1, -2], [3, 4]], [[5, 6], [-7, 8]])]",
+            "NameError: name 'rns_crt_matmul' is not defined [assert rns_crt_matmul(A3, B3) == _ref(A3, B3)]",
+            "NameError: name 'rns_crt_matmul' is not defined [assert rns_crt_matmul(AR, BR) == _ref(AR, BR)]",
+            "NameError: name 'rns_crt_matmul' is not defined [try:\n    rns_crt_matmul([[1, 2]], [[3, 4]])\n    raise AssertionError('dimension mismatch not caught')\nexcept ValueError:\n    pass]"
+          ],
+          "timed_out": false,
+          "elapsed_ms": 74,
+          "llm_elapsed_ms": 7067,
+          "preview": "```python\ndef multiuplicate(n: int) -> list[int]:\n    if n < 2:\n        return []\n    seq = [0, 1]\n    while len(seq) < n:\n        seq.append(seq[-1] + seq[-2])"
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 5,
+          "tests_total": 5,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 84,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "44590f622fa8fa5d",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 14237381,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 0,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 11217
+        }
+      },
+      {
+        "id": "C15",
+        "tier": 5,
+        "tier_name": "Tier 5: Advanced Frontier Engineering",
+        "title": "Zero-Web-Call Code-Mycelia Multi-Hop Composition (LRU + TokenBucket)",
+        "raw_7b": {
+          "passed": false,
+          "code_extracted": true,
+          "security_ok": false,
+          "uses_eval_or_exec": false,
+          "tests_passed": 0,
+          "tests_total": 0,
+          "failures": [
+            "syntax_error: expected '(' (<unknown>, line 3)"
+          ],
+          "elapsed_ms": 0,
+          "llm_elapsed_ms": 14908,
+          "preview": "```python\nimport math\n\ndef math.sqrt(n: int) -> float:\n    if n < 0:\n        raise ValueError('n must be non-negative')\n    a, b = 0, 1\n    for _ in range(n):\n "
+        },
+        "aureon_os": {
+          "passed": true,
+          "code_extracted": true,
+          "security_ok": true,
+          "uses_eval_or_exec": false,
+          "tests_passed": 9,
+          "tests_total": 9,
+          "failures": [],
+          "timed_out": false,
+          "elapsed_ms": 110,
+          "extra_notes": [],
+          "route": "sovereign_code_assistant",
+          "winning_source": "aureon_unified_code_architect",
+          "code_sha256": "b6119b9316af1d7b",
+          "has_unified_diff": false,
+          "repair_meta": null,
+          "godel_id": 86472931,
+          "chirp_emitted": true,
+          "mycelia_recall_hops": 6,
+          "mycelia_recall_web_calls": 0,
+          "wall_ms": 11151
+        }
+      }
+    ]
+  },
+  "part_c_plumber_enclave": {
+    "plumber_seal_ok": true,
+    "plumber_restored_simplices": 16,
+    "plumber_low_gamma_quarantined": true,
+    "enclave_ok": true
+  }
+}

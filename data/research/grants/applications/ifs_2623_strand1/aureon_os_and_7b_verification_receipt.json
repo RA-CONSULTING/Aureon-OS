@@ -1,0 +1,802 @@
+{
+  "schema": "aureon.ifs_2623_strand1_verification_and_llm_receipt.v1",
+  "generated_utc": "2026-12-29T13:33:53.783660+00:00",
+  "competition": {
+    "id": 2623,
+    "name": "Increasing Energy Efficiency of AI Systems Strand 1",
+    "theme": "Theme 1: Compute (edge inference / energy efficient embedded AI)",
+    "deadline_utc": "2027-01-20T11:00:00Z"
+  },
+  "deterministic_hardware_verification": {
+    "baker_spectral_gap_6_primes": {
+      "n_primes": 6,
+      "primes": [
+        2,
+        3,
+        5,
+        7,
+        11,
+        13
+      ],
+      "nonzero_combinations": 728,
+      "min_spectral_gap": 0.012903404835907906,
+      "arg_min_coeffs": [
+        -1,
+        -1,
+        0,
+        1,
+        1,
+        -1
+      ]
+    },
+    "rns_crt_matmul": {
+      "matrix_shape": [
+        16,
+        16
+      ],
+      "p8_moduli": [
+        2,
+        3,
+        5,
+        7,
+        11,
+        13,
+        17,
+        19
+      ],
+      "p8_max_abs_err": 0,
+      "p12_moduli": [
+        2,
+        3,
+        5,
+        7,
+        11,
+        13,
+        17,
+        19,
+        23,
+        29,
+        31,
+        37
+      ],
+      "p12_max_abs_err": 0
+    },
+    "ocdm_fresnel_chirp_bus": {
+      "frame_size": 1024,
+      "n_channels": 36,
+      "noiseless_max_err": 5.551115123125783e-16,
+      "input_snr_db": 0.0,
+      "matched_filter_output_snr_db": 14.908,
+      "checkpoint_frame_bytes": 1024,
+      "compression_vs_2949120b": 288.0,
+      "checkpoint_frame_bytes_verified": 1024,
+      "frame_roundtrip_exact": true
+    },
+    "gpnc_canonical_7b_benchmark": {
+      "ok": true,
+      "source_model": "aureon-7b-v65k",
+      "read_only_canonical_preserved": true,
+      "sampled_tensors": 5,
+      "sampled_params": 97255424,
+      "measured_bits_per_param": 1.75,
+      "measured_ratio_vs_bf16": 9.1429,
+      "mean_cosine_similarity": 0.8945,
+      "projected_full_7b_bf16_gib": 13.03,
+      "projected_full_7b_gpnc_1p75b_gib": 1.43,
+      "tensors": [
+        {
+          "tensor": "model.layers.0.self_attn.q_proj.weight",
+          "shape": [
+            3584,
+            3584
+          ],
+          "n_params": 12845056,
+          "bits_per_param": 1.75,
+          "bf16_mb": 25.69,
+          "gpnc_1p75b_mb": 2.81,
+          "ratio_vs_bf16": 9.1429,
+          "cosine_similarity": 0.8924
+        },
+        {
+          "tensor": "model.layers.0.self_attn.k_proj.weight",
+          "shape": [
+            512,
+            3584
+          ],
+          "n_params": 1835008,
+          "bits_per_param": 1.75,
+          "bf16_mb": 3.67,
+          "gpnc_1p75b_mb": 0.4,
+          "ratio_vs_bf16": 9.1429,
+          "cosine_similarity": 0.8919
+        },
+        {
+          "tensor": "model.layers.0.self_attn.v_proj.weight",
+          "shape": [
+            512,
+            3584
+          ],
+          "n_params": 1835008,
+          "bits_per_param": 1.75,
+          "bf16_mb": 3.67,
+          "gpnc_1p75b_mb": 0.4,
+          "ratio_vs_bf16": 9.1429,
+          "cosine_similarity": 0.8924
+        },
+        {
+          "tensor": "model.layers.0.self_attn.o_proj.weight",
+          "shape": [
+            3584,
+            3584
+          ],
+          "n_params": 12845056,
+          "bits_per_param": 1.75,
+          "bf16_mb": 25.69,
+          "gpnc_1p75b_mb": 2.81,
+          "ratio_vs_bf16": 9.1429,
+          "cosine_similarity": 0.8931
+        },
+        {
+          "tensor": "model.layers.14.mlp.gate_proj.weight",
+          "shape": [
+            18944,
+            3584
+          ],
+          "n_params": 67895296,
+          "bits_per_param": 1.75,
+          "bf16_mb": 135.79,
+          "gpnc_1p75b_mb": 14.85,
+          "ratio_vs_bf16": 9.1429,
+          "cosine_similarity": 0.9028
+        }
+      ]
+    },
+    "gpnc_local_v2_prototype": {
+      "architecture": "HNCHarmonicLLMv2",
+      "params": 5645113,
+      "auris_kv_heads": 9,
+      "q_heads": 18,
+      "d_model": 288,
+      "n_layers": 6,
+      "vocab_size_ogham32_hybrid": 288,
+      "corpus_bytes": 51773,
+      "ogham32_causal_fst_bpb": 5.9744,
+      "ogham32_compression_vs_utf8": 1.339,
+      "inline_eq_dollar_cue_recall_pct": 100.0,
+      "train_steps": 80,
+      "train_seconds": 11.68,
+      "train_loss_start": 5.8404,
+      "train_loss_end": 1.793,
+      "val_loss_bf16": 4.2387,
+      "val_loss_gpnc_1p75b": 4.1611,
+      "gpnc_val_loss_delta_nats": -0.0776,
+      "gpnc_compression": {
+        "converted_layers": 42,
+        "backbone_bf16_bytes": 10948608,
+        "backbone_gpnc_1p75b_bytes": 1197504,
+        "backbone_compression_ratio": 9.1429,
+        "bits_per_param": 1.75
+      },
+      "ogham32_sample_continuation": "He and AAwith Asist and AAAAA",
+      "chirp_bus_swar": {
+        "emitted": false,
+        "singleton_bus_id": 1392438190224,
+        "input_bytes": 30,
+        "payload_bits": 150,
+        "bits_per_byte": 5.0,
+        "swar_words": 3,
+        "syms_5bit": 30
+      },
+      "saved_dir": "runs/aureon-hnc-v2-ogham32"
+    },
+    "isambard_canonical_7b_provenance": {
+      "model_name": "aureon-7b",
+      "parameters": 6995383808,
+      "architecture": "Qwen2ForCausalLM",
+      "random_initialization": true,
+      "num_hidden_layers": 28,
+      "hidden_size": 3584,
+      "supervised_tokens": 62658432,
+      "evidence_jobs": {
+        "sft": "8602598",
+        "export": "8602600",
+        "evaluation": "8602611"
+      },
+      "evaluation": {
+        "file": "eval-sft-label-fix.json",
+        "rows": 1125,
+        "parse_rate": 0.4624183006535948,
+        "parse_scored": 612,
+        "symbol_recall": 0.2411196294744682,
+        "symbol_scored": 775,
+        "line_f1": 0.035554558485818205,
+        "implement_rows": 638,
+        "implement_symbol_recall": 0.30049261083743845,
+        "implement_line_f1": 0.016413346611668555,
+        "explain_rows": 66,
+        "explain_symbol_recall": 0.061392267344648296,
+        "explain_line_f1": 0.19042254384675905
+      }
+    },
+    "orcid_and_zenodo": {
+      "orcid_id": "0009-0004-2792-4649",
+      "work_group_count": 74,
+      "recent_dois": [
+        {
+          "title": "Experimental Protocol v2: Illumination Chip Concept \u2014 Bench Test Procedure and Null Criteria",
+          "doi": "10.5281/zenodo.21540072",
+          "date": "2026-07-24"
+        },
+        {
+          "title": "EPAS Unified Architecture v2: A Theoretical Four-Wave Mixing Architecture with Computational Checks",
+          "doi": "10.5281/zenodo.21540051",
+          "date": "2026-07-24"
+        },
+        {
+          "title": "The HNC Matrix Framework v2: Formal Consistency Review and Theoretical Interpretation",
+          "doi": "10.5281/zenodo.21539997",
+          "date": "2026-07-24"
+        },
+        {
+          "title": "HNC BioMolecule Adjacent Frequency Packet: White Paper (v1)",
+          "doi": "10.5281/zenodo.21530783",
+          "date": "2026-07-24"
+        },
+        {
+          "title": "The Position of Echo-Feedback Cognitive \u03c6-Substrate (PEFC\u03c6S): A Four-Layer Architecture for the Harmonic Nexus Core Framework",
+          "doi": "10.5281/zenodo.21530780",
+          "date": "2026-07-24"
+        },
+        {
+          "title": "LSSP Pre-Registration: Detecting \u03c6-Spaced Phase-Coherence Peaks in Open Neural Recordings \u2014 The Leckey Substrate Scaling Protocol (v1.0)",
+          "doi": "10.5281/zenodo.21530644",
+          "date": "2026-04-23"
+        }
+      ]
+    }
+  },
+  "aureon_os_compliance_audit": {
+    "status": "fail",
+    "ready": false,
+    "generated_at": "2026-12-29T13:33:53.807046+00:00",
+    "root": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS",
+    "ledger_path": "C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants\\pipeline.json",
+    "checks": [
+      {
+        "name": "legal_entity",
+        "status": "pass",
+        "detail": "R&A Consulting and Brokerage Services Ltd (corroborated by COMPANY.md)",
+        "source": "data/research/grants/autopilot_status.json",
+        "blocking": true,
+        "remedy": "record the legal entity in a repository document",
+        "is_live_blocker": false,
+        "human_held": false
+      },
+      {
+        "name": "company_number",
+        "status": "pass",
+        "detail": "NI696693 (corroborated by COMPANY.md)",
+        "source": "data/research/grants/autopilot_status.json",
+        "blocking": true,
+        "remedy": "record the company number in a repository document",
+        "is_live_blocker": false,
+        "human_held": false
+      },
+      {
+        "name": "registered_office",
+        "status": "fail",
+        "detail": "data/research/grants/autopilot_status.json says '1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX' but COMPANY.md says 'Belfast, Northern Ireland, United Kingdom' \u2014 the record contradicts itself and a funder will read only one of them",
+        "source": "data/research/grants/autopilot_status.json",
+        "blocking": true,
+        "remedy": "reconcile the registered office across the repository's documents",
+        "is_live_blocker": true,
+        "human_held": false
+      },
+      {
+        "name": "statutory_filings_current",
+        "status": "fail",
+        "detail": "CONFIRMATION_STATEMENT_OVERDUE_ON_COMPANIES_HOUSE (company_compliance_risk_active, company_confirmation_statement_warning_active)",
+        "source": "pipeline.json",
+        "blocking": true,
+        "remedy": "file the outstanding statutory return with the registrar, or record its resolution",
+        "is_live_blocker": true,
+        "human_held": true
+      },
+      {
+        "name": "human_approval_rule",
+        "status": "pass",
+        "detail": "Final legal external submission buttons require exact action-time confirmation for the specific application.",
+        "source": "data/research/grants/autopilot_status.json",
+        "blocking": true,
+        "remedy": "record the approval rule in a document the OS can read",
+        "is_live_blocker": false,
+        "human_held": false
+      },
+      {
+        "name": "prior_grant_status",
+        "status": "pass",
+        "detail": "6 of 7 ledger applications carry a recorded submission timestamp; 0 carry an exact AWARDED status \u2014 e.g. APP-AIRR-001, APP-IFS-NEXT-WAVE-10209601, APP-IFS-FLF-R11-2499-20260709, APP-IFS-CLEAN-ENERGY-FLEX-2509-20260709, APP-IFS-CFI-SEN-2511-20260709, APP-AIRR-RAPID-ACCESS-20260709",
+        "source": "pipeline.json",
+        "blocking": false,
+        "remedy": "compile the prior-funding declaration from the application ledger",
+        "is_live_blocker": false,
+        "human_held": false
+      },
+      {
+        "name": "application_evidence_complete",
+        "status": "pass",
+        "detail": "all 1 live applications carry at least one document",
+        "source": "pipeline.json",
+        "blocking": true,
+        "remedy": "attach the evidence pack to every application in a live lifecycle",
+        "is_live_blocker": false,
+        "human_held": false
+      }
+    ],
+    "blockers": [
+      "registered_office",
+      "statutory_filings_current"
+    ],
+    "blocking_count": 2,
+    "passed_count": 5,
+    "failed_count": 2,
+    "unknown_count": 0,
+    "sources_read": [
+      "pipeline.json",
+      "data/research/grants/autopilot_status.json"
+    ],
+    "problems": [
+      "RECONCILIATION_*.md: none found in C:\\Users\\Alfie\\.gemini\\antigravity\\scratch\\Aureon-OS\\data\\research\\grants"
+    ]
+  },
+  "aureon_7b_server_status": {
+    "ready": true,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "aureon-7b-v65k",
+          "object": "model",
+          "owned_by": "aureon_own_model",
+          "provider_mode": "aureon_own_model"
+        }
+      ],
+      "provider_mode": "aureon_own_model"
+    }
+  },
+  "aureon_7b_llm_outputs": {
+    "hardware_architecture_synthesis": {
+      "ok": true,
+      "status_code": 200,
+      "model": "aureon-7b-v65k",
+      "provider_mode": "aureon_own_model",
+      "borrowed_model_fallback": false,
+      "elapsed_ms": 10692,
+      "usage": {
+        "prompt_tokens": 1143,
+        "completion_tokens": 127,
+        "total_tokens": 1270
+      },
+      "hnc_gears": {
+        "schema": "aureon.hnc-llm-organism.v1",
+        "gears": [
+          {
+            "name": "parse",
+            "turned": true,
+            "engaged": false
+          },
+          {
+            "name": "field",
+            "turned": true,
+            "engaged": false,
+            "available": false,
+            "receipt_id": null,
+            "memory_receipt_id": null,
+            "freshness_status": null,
+            "lambda_t": null,
+            "coherence": null,
+            "coherence_gamma": null,
+            "coherence_verdict": "HOLD",
+            "symbolic_life_score": null,
+            "consciousness_psi": null,
+            "step": null,
+            "source_timestamp": null,
+            "blocker": "fresh_canonical_field_unavailable"
+          },
+          {
+            "name": "auris",
+            "turned": true,
+            "engaged": true,
+            "available": true,
+            "consensus": "NEUTRAL",
+            "confidence": 0.95,
+            "agreeing": 6,
+            "total": 9,
+            "lighthouse_cleared": false,
+            "grounded_inputs": 2,
+            "total_inputs": 7,
+            "evidence_ratio": 0.2857,
+            "ungrounded_nodes": [
+              "Tiger",
+              "Falcon",
+              "Dolphin",
+              "Deer",
+              "Owl",
+              "Panda",
+              "CargoShip"
+            ],
+            "blocker": null
+          },
+          {
+            "name": "qgita",
+            "turned": true,
+            "engaged": false,
+            "blocker": "fresh_canonical_field_unavailable"
+          }
+        ],
+        "all_turned": true,
+        "all_engaged": false,
+        "parsed": false,
+        "phase": "pre_inference",
+        "authority": "evidence_only",
+        "pre_inference_organism_snapshot": {
+          "schema": "aureon.hnc-llm-organism.v1",
+          "gears": [
+            {
+              "name": "field",
+              "turned": true,
+              "engaged": false,
+              "available": false,
+              "receipt_id": null,
+              "memory_receipt_id": null,
+              "freshness_status": null,
+              "lambda_t": null,
+              "coherence": null,
+              "coherence_gamma": null,
+              "coherence_verdict": "HOLD",
+              "symbolic_life_score": null,
+              "consciousness_psi": null,
+              "step": null,
+              "source_timestamp": null,
+              "blocker": "fresh_canonical_field_unavailable"
+            },
+            {
+              "name": "auris",
+              "turned": true,
+              "engaged": true,
+              "available": true,
+              "consensus": "NEUTRAL",
+              "confidence": 0.95,
+              "agreeing": 6,
+              "total": 9,
+              "lighthouse_cleared": false,
+              "grounded_inputs": 2,
+              "total_inputs": 7,
+              "evidence_ratio": 0.2857,
+              "ungrounded_nodes": [
+                "Tiger",
+                "Falcon",
+                "Dolphin",
+                "Deer",
+                "Owl",
+                "Panda",
+                "CargoShip"
+              ],
+              "blocker": null
+            },
+            {
+              "name": "qgita",
+              "turned": true,
+              "engaged": false,
+              "blocker": "fresh_canonical_field_unavailable"
+            }
+          ],
+          "all_turned": true,
+          "all_engaged": false,
+          "phase": "pre_inference",
+          "authority": "evidence_only"
+        }
+      },
+      "text": "Peer-reviewed reference: Ma, S., Wang, H., Wei, F. et al. (2024) & Egiazarian, V., Panferov, A., Frantar, E., Alistarh, D. et al. (2024) \u2014 BitNet b1.58: The Era of 1-Bit LLMs & AQLM: Extreme Compression of LLMs via Additive Quantization.",
+      "anti_slop_audit": {
+        "label": "aureon_7b_output",
+        "word_count": 36,
+        "passed": false,
+        "violation_count": 0,
+        "violations": [],
+        "concrete_hits": 0,
+        "abstract_hits": 0,
+        "grounding_ratio": 0.0
+      }
+    },
+    "ukri_overlap_and_ip_ringfence": {
+      "ok": true,
+      "status_code": 200,
+      "model": "aureon-7b-v65k",
+      "provider_mode": "aureon_own_model",
+      "borrowed_model_fallback": false,
+      "elapsed_ms": 24647,
+      "usage": {
+        "prompt_tokens": 896,
+        "completion_tokens": 360,
+        "total_tokens": 1256
+      },
+      "hnc_gears": {
+        "schema": "aureon.hnc-llm-organism.v1",
+        "gears": [
+          {
+            "name": "parse",
+            "turned": true,
+            "engaged": false
+          },
+          {
+            "name": "field",
+            "turned": true,
+            "engaged": false,
+            "available": false,
+            "receipt_id": null,
+            "memory_receipt_id": null,
+            "freshness_status": null,
+            "lambda_t": null,
+            "coherence": null,
+            "coherence_gamma": null,
+            "coherence_verdict": "HOLD",
+            "symbolic_life_score": null,
+            "consciousness_psi": null,
+            "step": null,
+            "source_timestamp": null,
+            "blocker": "fresh_canonical_field_unavailable"
+          },
+          {
+            "name": "auris",
+            "turned": true,
+            "engaged": true,
+            "available": true,
+            "consensus": "NEUTRAL",
+            "confidence": 0.95,
+            "agreeing": 6,
+            "total": 9,
+            "lighthouse_cleared": false,
+            "grounded_inputs": 2,
+            "total_inputs": 7,
+            "evidence_ratio": 0.2857,
+            "ungrounded_nodes": [
+              "Tiger",
+              "Falcon",
+              "Dolphin",
+              "Deer",
+              "Owl",
+              "Panda",
+              "CargoShip"
+            ],
+            "blocker": null
+          },
+          {
+            "name": "qgita",
+            "turned": true,
+            "engaged": false,
+            "blocker": "fresh_canonical_field_unavailable"
+          }
+        ],
+        "all_turned": true,
+        "all_engaged": false,
+        "parsed": false,
+        "phase": "pre_inference",
+        "authority": "evidence_only",
+        "pre_inference_organism_snapshot": {
+          "schema": "aureon.hnc-llm-organism.v1",
+          "gears": [
+            {
+              "name": "field",
+              "turned": true,
+              "engaged": false,
+              "available": false,
+              "receipt_id": null,
+              "memory_receipt_id": null,
+              "freshness_status": null,
+              "lambda_t": null,
+              "coherence": null,
+              "coherence_gamma": null,
+              "coherence_verdict": "HOLD",
+              "symbolic_life_score": null,
+              "consciousness_psi": null,
+              "step": null,
+              "source_timestamp": null,
+              "blocker": "fresh_canonical_field_unavailable"
+            },
+            {
+              "name": "auris",
+              "turned": true,
+              "engaged": true,
+              "available": true,
+              "consensus": "NEUTRAL",
+              "confidence": 0.95,
+              "agreeing": 6,
+              "total": 9,
+              "lighthouse_cleared": false,
+              "grounded_inputs": 2,
+              "total_inputs": 7,
+              "evidence_ratio": 0.2857,
+              "ungrounded_nodes": [
+                "Tiger",
+                "Falcon",
+                "Dolphin",
+                "Deer",
+                "Owl",
+                "Panda",
+                "CargoShip"
+              ],
+              "blocker": null
+            },
+            {
+              "name": "qgita",
+              "turned": true,
+              "engaged": false,
+              "blocker": "fresh_canonical_field_unavailable"
+            }
+          ],
+          "all_turned": true,
+          "all_engaged": false,
+          "phase": "pre_inference",
+          "authority": "evidence_only"
+        }
+      },
+      "text": "\"5BIT_OGHAM_HNC_LLM_INTEGRATION: **Pre-Registered Gate F5 Falsification Protocol (To verify \u2192 Company-recorded)**\" [foundation_model]: To guard against confirmation bias, **Gate F5** is pre-registered under the Aureon Five-Gate Epistemic Claim Discipline and the Auris Software Experiment Ladder firewall for execution on the **UKRI AIRR Gemini supercomputer (20,000 GPU hours awarded August 24, 2026 to R\\&A Consulting and Brokerage Services Ltd / Aureon Aureon Ionospheric Technologies). All experimental arms share frozen PRNG seeds;$B, 202601, 202603, 202603, 2026-12-14, DOI: 10.5281/zenodo.25199672 [llm_gpnc_hdm]: This Version 2.0 white paper specifies the sovereign architectural redesign of The HNC Harmonic LLM, a four-tier family of token-free, complex- and quaternionic-valued oscillatory foundation models (7.255B, 70.285B, 140.393B, and 280.800B parameters) grounded in the Harmonic Nexus Core (HNC) field framework of Gary A. Leckey and R&A Consulting and Brokerage Services",
+      "anti_slop_audit": {
+        "label": "aureon_7b_output",
+        "word_count": 133,
+        "passed": true,
+        "violation_count": 0,
+        "violations": [],
+        "concrete_hits": 1,
+        "abstract_hits": 0,
+        "grounding_ratio": 1.0
+      }
+    },
+    "assessor_red_team_risks_and_2030_route": {
+      "ok": true,
+      "status_code": 200,
+      "model": "aureon-7b-v65k",
+      "provider_mode": "aureon_own_model",
+      "borrowed_model_fallback": false,
+      "elapsed_ms": 11236,
+      "usage": {
+        "prompt_tokens": 806,
+        "completion_tokens": 164,
+        "total_tokens": 970
+      },
+      "hnc_gears": {
+        "schema": "aureon.hnc-llm-organism.v1",
+        "gears": [
+          {
+            "name": "parse",
+            "turned": true,
+            "engaged": false
+          },
+          {
+            "name": "field",
+            "turned": true,
+            "engaged": false,
+            "available": false,
+            "receipt_id": null,
+            "memory_receipt_id": null,
+            "freshness_status": null,
+            "lambda_t": null,
+            "coherence": null,
+            "coherence_gamma": null,
+            "coherence_verdict": "HOLD",
+            "symbolic_life_score": null,
+            "consciousness_psi": null,
+            "step": null,
+            "source_timestamp": null,
+            "blocker": "fresh_canonical_field_unavailable"
+          },
+          {
+            "name": "auris",
+            "turned": true,
+            "engaged": true,
+            "available": true,
+            "consensus": "NEUTRAL",
+            "confidence": 0.95,
+            "agreeing": 6,
+            "total": 9,
+            "lighthouse_cleared": false,
+            "grounded_inputs": 2,
+            "total_inputs": 7,
+            "evidence_ratio": 0.2857,
+            "ungrounded_nodes": [
+              "Tiger",
+              "Falcon",
+              "Dolphin",
+              "Deer",
+              "Owl",
+              "Panda",
+              "CargoShip"
+            ],
+            "blocker": null
+          },
+          {
+            "name": "qgita",
+            "turned": true,
+            "engaged": false,
+            "blocker": "fresh_canonical_field_unavailable"
+          }
+        ],
+        "all_turned": true,
+        "all_engaged": false,
+        "parsed": false,
+        "phase": "pre_inference",
+        "authority": "evidence_only",
+        "pre_inference_organism_snapshot": {
+          "schema": "aureon.hnc-llm-organism.v1",
+          "gears": [
+            {
+              "name": "field",
+              "turned": true,
+              "engaged": false,
+              "available": false,
+              "receipt_id": null,
+              "memory_receipt_id": null,
+              "freshness_status": null,
+              "lambda_t": null,
+              "coherence": null,
+              "coherence_gamma": null,
+              "coherence_verdict": "HOLD",
+              "symbolic_life_score": null,
+              "consciousness_psi": null,
+              "step": null,
+              "source_timestamp": null,
+              "blocker": "fresh_canonical_field_unavailable"
+            },
+            {
+              "name": "auris",
+              "turned": true,
+              "engaged": true,
+              "available": true,
+              "consensus": "NEUTRAL",
+              "confidence": 0.95,
+              "agreeing": 6,
+              "total": 9,
+              "lighthouse_cleared": false,
+              "grounded_inputs": 2,
+              "total_inputs": 7,
+              "evidence_ratio": 0.2857,
+              "ungrounded_nodes": [
+                "Tiger",
+                "Falcon",
+                "Dolphin",
+                "Deer",
+                "Owl",
+                "Panda",
+                "CargoShip"
+              ],
+              "blocker": null
+            },
+            {
+              "name": "qgita",
+              "turned": true,
+              "engaged": false,
+              "blocker": "fresh_canonical_field_unavailable"
+            }
+          ],
+          "all_turned": true,
+          "all_engaged": false,
+          "phase": "pre_inference",
+          "authority": "evidence_only"
+        }
+      },
+      "text": "The HNC methodology follows from the Planck Foundation equations (Planck Reference Frequency Packet v1: frequency: 5.5281/frequ.195disity) and aligns with the IEEE Gamma Guide for Radio Interference Classification Damper Frequency Packet v1 (threshold frequency: 5.5281/frequ.1950). In photonics, HNC combines photonics with phase matched diffraction focus to create high-quality phase-randomized wavepacket envelopes capable of carrying a nuclear particle beam across ioic delay tau on an engineer PC.",
+      "anti_slop_audit": {
+        "label": "aureon_7b_output",
+        "word_count": 68,
+        "passed": true,
+        "violation_count": 0,
+        "violations": [],
+        "concrete_hits": 1,
+        "abstract_hits": 0,
+        "grounding_ratio": 1.0
+      }
+    }
+  },
+  "receipt_sha256": "ffa7b14768eb9f835b3902d05849bcdef6468b3871e925e1d3c2bdead2a8ba69"
+}

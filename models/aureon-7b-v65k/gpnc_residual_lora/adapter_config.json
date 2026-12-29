@@ -1,0 +1,58 @@
+{
+  "adapter_module_count": 196,
+  "alpha": 32.0,
+  "base_model": "aureon-7b-v65k",
+  "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+  "corpus": "aureon_hnc_full_research_sft.jsonl",
+  "dropout": 0.0,
+  "epochs": 1,
+  "final_loss": 4.726,
+  "format": "aureon-lora-v1",
+  "gpnc_base_stats": {
+    "bf16_linear_equiv_gib": 12.1543,
+    "compress_lm_head": false,
+    "converted_linear_layers": 196,
+    "dense_other_gib": 0.8754,
+    "dense_other_params": 469966336,
+    "device": "cuda",
+    "gpnc_linear_bytes": 1427664896,
+    "gpnc_linear_gib": 1.3296,
+    "gpnc_linear_params": 6525288448,
+    "linear_compression_ratio_vs_bf16": 9.1412,
+    "mode": "gpnc_1p75b",
+    "total_logical_params": 6995254784,
+    "total_model_footprint_gib": 2.205
+  },
+  "gpnc_residual_init": {
+    "alpha": 32.0,
+    "layers_calibrated": 196,
+    "lora_modules_total": 196,
+    "mean_cosine_after": 0.894959,
+    "mean_cosine_before": 0.891603,
+    "mean_rel_error_after": 0.446177,
+    "mean_rel_error_before": 0.452824,
+    "prior_lora_dir": "runs\\aureon-7b-v65k\\conversational_lora",
+    "prior_lora_folded": true,
+    "r": 16
+  },
+  "optimizer_steps": 67,
+  "quantize": "gpnc",
+  "r": 16,
+  "shards": [
+    "adapter_model-00001-of-00002.safetensors",
+    "adapter_model-00002-of-00002.safetensors"
+  ],
+  "target_modules": [
+    "down_proj",
+    "gate_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "up_proj",
+    "v_proj"
+  ],
+  "train_seconds": 893.8,
+  "trainable_params": 40370176,
+  "trained_rows": 536,
+  "warm_started": false
+}

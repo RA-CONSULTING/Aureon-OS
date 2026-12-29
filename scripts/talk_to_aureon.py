@@ -1271,7 +1271,65 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
                 bench = _load_saved_benchmark()
                 st["benchmark_summary"] = bench.get("summary") or {}
                 st["entity_loop"] = entity_loop.compact_status()
+                try:
+                    from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                    st["world_memory"] = get_live_topological_world_memory().stats()
+                except Exception:
+                    st["world_memory"] = {}
                 self._send_json(200, st)
+                return
+            if path == "/api/knowledge/memory":
+                from urllib.parse import parse_qs
+
+                from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                qs = parse_qs(parsed.query or "")
+                try:
+                    lim = max(1, min(200, int((qs.get("limit") or ["30"])[0])))
+                except Exception:
+                    lim = 30
+                mem = get_live_topological_world_memory()
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "stats": mem.stats(),
+                        "simplices": mem.list_simplices(limit=lim),
+                    },
+                )
+                return
+            if path == "/api/sources/catalog":
+                from urllib.parse import parse_qs
+
+                from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                qs = parse_qs(parsed.query or "")
+                sample_flag = (qs.get("sample") or ["0"])[0] in ("1", "true", "yes")
+                self._send_json(200, get_universal_open_source_hub().catalog_summary(sample_empty_streams=sample_flag))
+                return
+            if path == "/api/sources/streams":
+                from urllib.parse import parse_qs
+
+                from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                qs = parse_qs(parsed.query or "")
+                sample_flag = (qs.get("sample") or ["0"])[0] in ("1", "true", "yes")
+                self._send_json(200, get_universal_open_source_hub().multiplexer.streams_status(sample_empty=sample_flag))
+                return
+            if path == "/api/sources/coverage":
+                from urllib.parse import parse_qs
+
+                from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                qs = parse_qs(parsed.query or "")
+                sample_flag = (qs.get("sample") or ["0"])[0] in ("1", "true", "yes")
+                self._send_json(200, get_universal_open_source_hub().domain_coverage_audit(sample_streams=sample_flag))
+                return
+            if path == "/api/coding/status":
+                from aureon.intelligence.unified_coding_engine import coding_system_status
+
+                self._send_json(200, coding_system_status())
                 return
             if path == "/api/skills":
                 self._send_json(200, cog.list_skills_catalog())
@@ -1515,6 +1573,203 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
                         return
                     self._send_json(400, {"ok": False, "error": "provide_skill_name_or_goal"})
                     return
+                if path == "/api/cognition/deep_reason":
+                    from aureon.intelligence.unified_metacognitive_reasoner import run_unified_metacognitive_reasoning
+
+                    q = str(body.get("prompt") or body.get("text") or "").strip()
+                    res = run_unified_metacognitive_reasoning(
+                        q,
+                        llm_query_fn=query_aureon_7b,
+                        voice=str(body.get("voice") or "natural"),
+                        dialect=str(body.get("dialect") or "standard_plain"),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/physics/solve":
+                    from aureon.intelligence.sovereign_physics_compute import dispatch_physics_compute
+
+                    q = str(body.get("prompt") or body.get("text") or "").strip()
+                    res = dispatch_physics_compute(q)
+                    if res is None:
+                        self._send_json(400, {"ok": False, "error": "no_physics_solver_matched"})
+                        return
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/knowledge/stream":
+                    from aureon.intelligence.live_knowledge_streamer import get_live_knowledge_streamer
+
+                    streamer = get_live_knowledge_streamer()
+                    url = str(body.get("url") or "").strip()
+                    query = str(body.get("query") or "").strip()
+                    raw_sources = body.get("sources")
+                    sources_t = tuple(str(s) for s in raw_sources) if isinstance(raw_sources, list) and raw_sources else None
+                    max_results = max(1, min(5, int(body.get("max_results") or 2)))
+                    if url:
+                        res = streamer.stream_url(url)
+                    elif query:
+                        res = streamer.capture_unseen_knowledge(query, max_results=max_results, sources=sources_t)
+                    else:
+                        self._send_json(400, {"ok": False, "error": "provide_query_or_url"})
+                        return
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/knowledge/seal":
+                    from aureon.governance.balance_compliance import BalanceController, BalanceMeasurement
+                    from aureon.intelligence.live_knowledge_streamer import get_live_knowledge_streamer
+
+                    streamer = get_live_knowledge_streamer()
+                    gamma = float(body.get("coherence_gamma") or 0.962)
+                    t_counter = int(body.get("temporal_counter") or int(time.time()))
+                    bal = BalanceController()
+                    bal_status = bal.register(
+                        BalanceMeasurement(
+                            planet=0.92,
+                            people=0.92,
+                            progress=0.92,
+                            profit=0.90,
+                            coherence=min(1.0, max(0.0, gamma)),
+                            dissonance=0.05,
+                        ),
+                        timestamp=time.time(),
+                    )
+                    res = streamer.seal_and_unwrap_world_memory_via_plumber(
+                        coherence_gamma=gamma,
+                        temporal_counter=t_counter,
+                        balance_status=bal_status,
+                    )
+                    if bool(body.get("probe_fail_closed", False)):
+                        low_g = streamer.seal_and_unwrap_world_memory_via_plumber(
+                            coherence_gamma=0.80,
+                            temporal_counter=t_counter + 1,
+                            balance_status=bal_status,
+                        )
+                        res["fail_closed_low_gamma_probe"] = low_g
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/knowledge/multihop":
+                    from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                    q = str(body.get("query") or body.get("prompt") or "").strip()
+                    if not q:
+                        self._send_json(400, {"ok": False, "error": "provide_query"})
+                        return
+                    mem = get_live_topological_world_memory()
+                    res = mem.query_multihop_world_memory(
+                        q,
+                        max_hops=max(1, min(12, int(body.get("max_hops") or 4))),
+                        reinforce_on_hit=bool(body.get("reinforce", True)),
+                        flux=float(body.get("flux") or 0.85),
+                        dt=float(body.get("dt") or 0.25),
+                    )
+                    self._send_json(200, res)
+                    return
+                if path == "/api/knowledge/decay":
+                    from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+                    mem = get_live_topological_world_memory()
+                    steps = max(1, min(50, int(body.get("steps") or 1)))
+                    dt_val = float(body.get("dt") or 1.0)
+                    decay_val = float(body.get("decay") or 0.15)
+                    pruned_acc = 0
+                    last_step: dict[str, Any] = {"remaining": len(mem.records_by_godel), "pruned": 0}
+                    for _ in range(steps):
+                        last_step = mem.decay_step(dt=dt_val, decay=decay_val)
+                        pruned_acc += int(last_step.get("pruned") or 0)
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "steps": steps,
+                            "dt": dt_val,
+                            "decay": decay_val,
+                            "pruned": pruned_acc,
+                            "remaining": int(last_step.get("remaining") or 0),
+                            "memory_stats": mem.stats(),
+                            "orders": 0,
+                            "observation_only": True,
+                        },
+                    )
+                    return
+                if path == "/api/sources/gather":
+                    from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                    q = str(body.get("query") or body.get("prompt") or "").strip()
+                    if not q:
+                        self._send_json(400, {"ok": False, "error": "provide_query"})
+                        return
+                    res = get_universal_open_source_hub().gather_for_intent(
+                        q,
+                        max_results=max(1, min(6, int(body.get("max_results") or 3))),
+                        include_live_streams=bool(body.get("include_live_streams", True)),
+                        fold_into_mycelia=bool(body.get("fold_into_mycelia", True)),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/sources/pull_thread":
+                    from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+                    q = str(body.get("query") or body.get("prompt") or "").strip()
+                    if not q:
+                        self._send_json(400, {"ok": False, "error": "provide_query"})
+                        return
+                    res = get_universal_open_source_hub().pull_the_thread(
+                        q,
+                        depth=max(1, min(4, int(body.get("depth") or 2))),
+                        max_total_records=max(2, min(8, int(body.get("max_results") or 5))),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/coding/solve":
+                    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+                    q = str(body.get("prompt") or body.get("text") or "").strip()
+                    if not q:
+                        self._send_json(400, {"ok": False, "error": "provide_prompt"})
+                        return
+                    res = run_unified_coding_engine(
+                        q,
+                        explicit_tests=str(body.get("tests") or ""),
+                        peer_id=str(body.get("peer_id") or "api_operator"),
+                        skip_llm_draft=bool(body.get("skip_llm_draft", False)),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/coding/repair":
+                    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+                    code_in = str(body.get("code") or "").strip()
+                    tests_in = str(body.get("tests") or "").strip()
+                    q_in = str(body.get("prompt") or "").strip()
+                    if not code_in and not q_in:
+                        self._send_json(400, {"ok": False, "error": "provide_code_or_prompt"})
+                        return
+                    combined = q_in or f"Fix the bugs in this Python implementation so all assertions pass:\n```python\n{code_in}\n```"
+                    if code_in and "```" not in combined:
+                        combined = f"{combined}\n```python\n{code_in}\n```"
+                    res = run_unified_coding_engine(
+                        combined,
+                        explicit_tests=tests_in,
+                        peer_id=str(body.get("peer_id") or "api_repair"),
+                        skip_llm_draft=bool(body.get("skip_llm_draft", False)),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
+                if path == "/api/coding/expand":
+                    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+                    q = str(body.get("prompt") or body.get("text") or "").strip()
+                    if not q:
+                        self._send_json(400, {"ok": False, "error": "provide_prompt"})
+                        return
+                    res = run_unified_coding_engine(
+                        q,
+                        explicit_tests=str(body.get("tests") or ""),
+                        peer_id=str(body.get("peer_id") or "api_otf_expand"),
+                        skip_llm_draft=bool(body.get("skip_llm_draft", False)),
+                        allow_otf_network=bool(body.get("allow_otf_network", True)),
+                    )
+                    self._send_json(200 if res.get("ok") else 422, res)
+                    return
                 if path == "/api/benchmark/run":
                     sids = body.get("scenario_ids")
                     report = run_agent_harness_benchmark(
@@ -1527,6 +1782,13 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
                 self._send_json(404, {"ok": False, "error": "not_found"})
             except Exception as exc:
                 self._send_json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+
+    try:
+        from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
+
+        get_universal_open_source_hub().start_background_streams()
+    except Exception:
+        pass
 
     ThreadingHTTPServer.allow_reuse_address = True
     ThreadingHTTPServer.daemon_threads = True

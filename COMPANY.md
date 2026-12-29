@@ -19,7 +19,7 @@
 | **Registered name** | R&A Consulting and Brokerage Services Ltd |
 | **Company number** | NI696693 (Companies House, Northern Ireland) |
 | **Status** | Active |
-| **Registered office** | Belfast, Northern Ireland, United Kingdom |
+| **Registered office** | 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX |
 | **Director** | Gary Anthony Leckey |
 | **Technology brand / trading name** | Aureon Zorza Technologies |
 | **Research identity** | Aureon Institute |
