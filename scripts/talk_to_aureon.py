@@ -53,8 +53,9 @@ for _noisy in (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TRAINING_DIR = REPO_ROOT / "training"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
+BENCHMARKS_DIR = SCRIPTS_DIR / "benchmarks"
 NLTK_DIR = REPO_ROOT / ".venv" / "nltk_data"
-for _p in (str(REPO_ROOT), str(TRAINING_DIR), str(SCRIPTS_DIR)):
+for _p in (str(REPO_ROOT), str(TRAINING_DIR), str(SCRIPTS_DIR), str(BENCHMARKS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 if NLTK_DIR.is_dir():
@@ -1202,7 +1203,7 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Vary", "Origin")
                 self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-OpenClaw-Model")
 
         def _send_bytes(self, code: int, body: bytes, content_type: str) -> None:
             self.send_response(code)
@@ -1224,7 +1225,7 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
             length = int(self.headers.get("Content-Length") or "0")
             if length == 0:
                 return {}
-            if length < 0 or length > 131072:
+            if length < 0 or length > 4 * 1024 * 1024:
                 raise ValueError("invalid_content_length")
             raw = self.rfile.read(length).decode("utf-8")
             parsed = json.loads(raw) if raw.strip() else {}
@@ -1241,6 +1242,28 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
             path = parsed.path.rstrip("/") or "/"
             if path == "/":
                 self._send_bytes(200, WEB_UI_HTML.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if path == "/v1/models":
+                self._send_json(
+                    200,
+                    {
+                        "object": "list",
+                        "data": [
+                            {
+                                "id": "aureon-sovereign-harness",
+                                "object": "model",
+                                "created": 1798500000,
+                                "owned_by": "aureon_own_model",
+                            },
+                            {
+                                "id": "aureon-7b-v65k",
+                                "object": "model",
+                                "created": 1798500000,
+                                "owned_by": "aureon_own_model",
+                            },
+                        ],
+                    },
+                )
                 return
             if path in ("/api/state", "/healthz"):
                 st = cog._base_telemetry()
@@ -1302,6 +1325,86 @@ def serve_http(cog: SovereignAutonomousCognition, host: str = "127.0.0.1", port:
                 return
 
             try:
+                if path == "/v1/chat/completions":
+                    from aureon.integrations.openclaw_bridge import (
+                        build_openai_chat_response,
+                        build_openai_sse_bytes,
+                        extract_text_content,
+                        maybe_resolve_tool_call,
+                        strip_openclaw_message_envelope,
+                    )
+
+                    messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+                    req_model = str(body.get("model") or "aureon-sovereign-harness")
+                    stream_requested = bool(body.get("stream"))
+                    stream_opts = body.get("stream_options") if isinstance(body.get("stream_options"), dict) else {}
+                    include_usage = bool(stream_opts.get("include_usage", True))
+                    raw_tools = body.get("tools") if isinstance(body.get("tools"), list) else None
+                    tool_choice = body.get("tool_choice")
+
+                    resolved_tc = maybe_resolve_tool_call(messages, raw_tools, tool_choice) if raw_tools else None
+                    if resolved_tc is not None:
+                        resp_payload = build_openai_chat_response(
+                            model=req_model,
+                            provider_mode="aureon_own_model",
+                            tool_calls=[resolved_tc],
+                            prompt_tokens=32,
+                            completion_tokens=24,
+                            finish_reason="tool_calls",
+                        )
+                        if stream_requested:
+                            sse = build_openai_sse_bytes(resp_payload, include_usage=include_usage)
+                            self._send_bytes(200, sse, "text/event-stream; charset=utf-8")
+                        else:
+                            self._send_json(200, resp_payload)
+                        return
+
+                    # Extract latest user prompt or returned OpenClaw tool output (stripping OpenClaw timestamp envelope)
+                    last_msg = messages[-1] if messages else {}
+                    last_role = str(last_msg.get("role") or "").lower()
+                    user_prompt = ""
+                    for m in reversed(messages):
+                        if str(m.get("role") or "").lower() == "user":
+                            txt = strip_openclaw_message_envelope(extract_text_content(m.get("content")))
+                            if txt:
+                                user_prompt = txt
+                                break
+                    if last_role == "tool":
+                        tool_out = extract_text_content(last_msg.get("content")).strip()
+                        tool_name = str(last_msg.get("name") or last_msg.get("tool_call_id") or "tool")
+                        user_prompt = (
+                            f"{user_prompt}\n\n[OpenClaw tool '{tool_name}' output]:\n{tool_out[:3500]}"
+                        ).strip()
+                    if not user_prompt:
+                        user_prompt = str(body.get("prompt") or "status")
+
+                    peer_id = str(body.get("user") or "openclaw_operator")
+                    result = cog.reason(user_prompt, peer_id=peer_id)
+                    reply_text = str(result.get("reply") or result.get("error") or "")
+                    p_toks = max(1, len(user_prompt) // 4)
+                    c_toks = max(1, len(reply_text) // 4)
+                    resp_payload = build_openai_chat_response(
+                        model=req_model,
+                        provider_mode="aureon_own_model",
+                        text=reply_text,
+                        prompt_tokens=p_toks,
+                        completion_tokens=c_toks,
+                        finish_reason="stop",
+                        extra={
+                            "aureon_trace": {
+                                "intent": result.get("intent"),
+                                "route": result.get("route"),
+                                "tools_used": result.get("tools_used"),
+                                "borrowed_fallback": False,
+                            }
+                        },
+                    )
+                    if stream_requested:
+                        sse = build_openai_sse_bytes(resp_payload, include_usage=include_usage)
+                        self._send_bytes(200, sse, "text/event-stream; charset=utf-8")
+                    else:
+                        self._send_json(200, resp_payload)
+                    return
                 if path == "/api/chat":
                     result = cog.reason(
                         str(body.get("text") or body.get("prompt") or ""),

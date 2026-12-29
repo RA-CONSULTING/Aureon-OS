@@ -332,3 +332,14 @@ unified_learning_state.json
 
 pids/
 *.pid
+
+# OpenClaw local workspace bootstrap & memory files (regenerated locally per user)
+/AGENTS.md
+/BOOTSTRAP.md
+/HEARTBEAT.md
+/IDENTITY.md
+/MEMORY.md
+/SOUL.md
+/TOOLS.md
+/USER.md
+/memory/

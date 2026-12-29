@@ -23,8 +23,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 MAX_POSITIONS = 8192
-MAX_REQUEST_BYTES = 64 * 1024
-MAX_NEW_TOKENS = 256
+MAX_REQUEST_BYTES = 4 * 1024 * 1024
+MAX_NEW_TOKENS = 1024
 EXPECTED_WEIGHT_SHA256 = "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb"
 EXPECTED_WEIGHT_SIZE = 13_990_806_664
 EXPECTED_PARAMETERS = 6_995_383_808
@@ -446,13 +446,21 @@ def completion_body(
     model: str,
     *,
     finish_reason: str = "stop",
+    tool_calls: list[dict] | None = None,
 ) -> dict:
+    msg: dict = {"role": "assistant", "content": None if tool_calls else text}
+    if tool_calls:
+        msg["tool_calls"] = tool_calls
+        finish_reason = "tool_calls"
     return {
+        "id": f"chatcmpl-aureon-{int(time.time() * 1000)}",
+        "object": "chat.completion",
+        "created": int(time.time()),
         "model": model,
         "provider_mode": OWN_PROVIDER,
         "choices": [{
             "index": 0,
-            "message": {"role": "assistant", "content": text},
+            "message": msg,
             "finish_reason": finish_reason,
         }],
         "usage": {
@@ -707,6 +715,14 @@ def serve(
             self.end_headers()
             self.wfile.write(raw)
 
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-OpenClaw-Model")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?", 1)[0].rstrip("/")
             if path == "/v1/models":
@@ -751,7 +767,10 @@ def serve(
                     isinstance(message, dict) for message in messages
                 ):
                     raise ValueError("messages must be an array of objects")
-                requested = int(request.get("max_tokens") or 256)
+                raw_max_tokens = request.get("max_tokens")
+                if raw_max_tokens is None:
+                    raw_max_tokens = request.get("max_completion_tokens")
+                requested = int(raw_max_tokens if raw_max_tokens is not None else 512)
                 if requested < 1:
                     raise ValueError("max_tokens must be positive")
                 temperature = float(request.get("temperature") or 0.0)
@@ -765,16 +784,65 @@ def serve(
                     raise ValueError("no_repeat_ngram_size must be between 0 and 12")
                 include_organism_prompt = bool(request.get("include_organism_prompt", True))
                 stream_requested = bool(request.get("stream"))
+                stream_opts = request.get("stream_options") if isinstance(request.get("stream_options"), dict) else {}
+                include_stream_usage = bool(stream_opts.get("include_usage", True))
+                raw_tools = request.get("tools") if isinstance(request.get("tools"), list) else None
+                tool_choice = request.get("tool_choice")
                 raw_stop = request.get("stop")
                 stop_seqs = [raw_stop] if isinstance(raw_stop, str) else (list(raw_stop) if isinstance(raw_stop, list) else None)
                 organism = _capture_organism_cached(10.0)
+
+                root_dir = Path(__file__).resolve().parents[1]
+                if str(root_dir) not in sys.path:
+                    sys.path.insert(0, str(root_dir))
+                from aureon.integrations.openclaw_bridge import (
+                    build_compact_messages_for_7b,
+                    build_openai_sse_bytes,
+                    is_openclaw_request,
+                    maybe_resolve_tool_call,
+                    parse_inline_7b_tool_call,
+                    synthesize_grounded_tool_reply,
+                )
+
+                openclaw_mode = is_openclaw_request(messages, raw_tools)
+                resolved_tc = maybe_resolve_tool_call(messages, raw_tools, tool_choice) if raw_tools else None
+                if resolved_tc is not None:
+                    tc_summary = json.dumps(resolved_tc.get("function") or {}, ensure_ascii=False)
+                    body = completion_body(
+                        "",
+                        max(1, len(tc_summary) // 4),
+                        max(1, len(tc_summary) // 4),
+                        model_name,
+                        finish_reason="tool_calls",
+                        tool_calls=[resolved_tc],
+                    )
+                    with_gears = _with_gears(body, tc_summary, organism=organism)
+                    if stream_requested:
+                        sse = build_openai_sse_bytes(with_gears, include_usage=include_stream_usage)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream")
+                        self.send_header("Content-Length", str(len(sse)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("X-Aureon-Provider", OWN_PROVIDER)
+                        self.end_headers()
+                        self.wfile.write(sse)
+                        return
+                    self._send(200, with_gears)
+                    return
+
+                effective_messages = (
+                    build_compact_messages_for_7b(messages, tools=raw_tools)
+                    if openclaw_mode
+                    else messages
+                )
                 already_has_organism = any(
                     "[AUREON_ORGANISM_STATE]" in str(m.get("content") or "")
-                    for m in messages
+                    for m in effective_messages
                 )
                 prompt = format_prompt(
-                    messages,
-                    organism=organism if (include_organism_prompt and not already_has_organism) else None,
+                    effective_messages,
+                    organism=organism if (include_organism_prompt and not already_has_organism and not openclaw_mode) else None,
                 )
                 is_contract, supplied_sources = _is_organism_decision_contract(messages)
                 use_contract_decoder = (
@@ -832,47 +900,25 @@ def serve(
                     generated = output[0, input_ids.shape[1]:].detach().cpu().tolist()
                     text = tok.decode(generated, skip_special_tokens=True)
                     text, trimmed_stop = _trim_stop_sequences(text, stop_seqs)
+                    if openclaw_mode:
+                        text = synthesize_grounded_tool_reply(messages, text)
                     completed = len(generated)
                     hit_eos = eos_id in generated
-                    finish_reason = "stop" if (hit_eos or trimmed_stop or completed < new_tokens) else "length"
+                    inline_tc = parse_inline_7b_tool_call(text, raw_tools) if raw_tools else None
+                    finish_reason = "tool_calls" if inline_tc else (
+                        "stop" if (hit_eos or trimmed_stop or completed < new_tokens) else "length"
+                    )
                     body = completion_body(
-                        text,
+                        "" if inline_tc else text,
                         int(input_ids.shape[1]),
                         completed,
                         model_name,
                         finish_reason=finish_reason,
+                        tool_calls=[inline_tc] if inline_tc else None,
                     )
                     with_gears = _with_gears(body, text, organism=organism)
                 if stream_requested:
-                    chunk_1 = {
-                        "id": "aureon-7b",
-                        "object": "chat.completion.chunk",
-                        "model": model_name,
-                        "provider_mode": OWN_PROVIDER,
-                        "choices": [{
-                            "index": 0,
-                            "delta": {"role": "assistant", "content": text},
-                            "finish_reason": None,
-                        }],
-                    }
-                    chunk_2 = {
-                        "id": "aureon-7b",
-                        "object": "chat.completion.chunk",
-                        "model": model_name,
-                        "provider_mode": OWN_PROVIDER,
-                        "choices": [{
-                            "index": 0,
-                            "delta": {},
-                            "finish_reason": finish_reason,
-                        }],
-                        "hnc_gears": with_gears.get("hnc_gears"),
-                        "hnc_v2": with_gears.get("hnc_v2"),
-                    }
-                    sse = (
-                        f"data: {json.dumps(chunk_1, allow_nan=False)}\n\n"
-                        f"data: {json.dumps(chunk_2, allow_nan=False)}\n\n"
-                        "data: [DONE]\n\n"
-                    ).encode("utf-8")
+                    sse = build_openai_sse_bytes(with_gears, include_usage=include_stream_usage)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.send_header("Content-Length", str(len(sse)))

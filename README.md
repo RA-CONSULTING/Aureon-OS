@@ -186,6 +186,9 @@ python scripts/talk_to_aureon.py --repl
 # Build / sync the 1,660+ note Obsidian Connectome Knowledge Vault
 python -m aureon.integrations.obsidian.connectome_vault_builder
 
+# Wire OpenClaw (~/.openclaw/openclaw.json + skills) to run 100% locally on Aureon 7B & Sovereign Harness
+python scripts/setup/configure_openclaw_aureon.py --primary aureon/aureon-7b-v65k
+
 # Stop all recorded plug-live services cleanly
 python scripts/aureon_autonomous_plug_and_play.py --stop
 ```
@@ -198,8 +201,8 @@ python scripts/aureon_autonomous_plug_and_play.py --stop
 | Local Endpoint | Subsystem | Role |
 |---|---|---|
 | `http://127.0.0.1:5173/` | **Unified React Console** | Full Aureon OS command bridge, Planetary & Solar Observatory, Live Seats, and Sovereign Agent Harness UI (`/console/agent-harness`). |
-| `http://127.0.0.1:11435/v1` | **Aureon 7B In-House LLM Server** | Local CUDA (`nf4_4bit`) / CPU OpenAI-compatible `/v1/chat/completions` & `/readyz` with bundled `conversational_lora` and logit-constrained JSON organism contract decoding. |
-| `http://127.0.0.1:8792/` | **Sovereign Agent Harness & Entity Loop** | Autonomous task planner, Fleadh Swarm Council, 27 guarded repo/API/Obsidian/desktop tools, CodeArchitect sandbox skill forge, neural TTS/STT, and continuous Living Entity Loop. |
+| `http://127.0.0.1:11435/v1` | **Aureon 7B In-House LLM Server** | Local CUDA (`nf4_4bit` / `gpnc_1p75b`) / CPU OpenAI-compatible `/v1/chat/completions`, `/v1/models`, & `/readyz` with bundled `conversational_lora`, HNC v2 Ogham32/OCDM telemetry, and native OpenClaw `tool_calls` streaming. |
+| `http://127.0.0.1:8792/` | **Sovereign Agent Harness & Entity Loop** | Autonomous task planner, Fleadh Swarm Council, 27 guarded repo/API/Obsidian/desktop tools, CodeArchitect sandbox skill forge, neural TTS/STT, continuous Living Entity Loop, and OpenAI-compatible `/v1/chat/completions` for OpenClaw (`aureon-os/aureon-sovereign-harness`). |
 | `http://127.0.0.1:8790/` | **Aureon Operator Gateway** | Switchboard API, `/healthz`, `/readyz`, `/metrics`, and seat proxy across all live organs. |
 | `http://127.0.0.1:8791/` | **Unified Market Status Server** | Real-time 4-venue readiness, balances, positions, and tick telemetry (`Capital.com`, `Kraken`, `Alpaca`, `Binance`). |
 | `http://127.0.0.1:8787/` | **FocusDirector & Cognition Stack** | Real-time WebSocket `/command-stream`, `/api/cognition`, and HNC/Auris/QGITA brain-proof telemetry. |
