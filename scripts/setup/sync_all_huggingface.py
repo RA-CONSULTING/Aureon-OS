@@ -353,6 +353,104 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
     return targets
 
 
+def _publish_space_git_blob_delta(
+    api: Any,
+    source_commit: str,
+    model_revision: str,
+) -> dict[str, Any]:
+    """Commit only the exact Git-blob SHA-1 / LFS-SHA-256 delta to GaryLeckey/aureon-os Space.
+
+    Uses the exact same allowlist, overrides, required-path gate, and secret scanner as
+    `deploy/huggingface/publish_space.py`, while avoiding re-uploading ~6,500 unchanged files
+    so Hugging Face's 1 GB per-Space storage cap is respected without squashing Space history.
+    """
+    from deploy.huggingface import publish_space
+    from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
+
+    # Anonymous check proves the pinned canonical model revision is publicly readable
+    anon = HfApi(token=False)
+    model_info = anon.model_info(repo_id=publish_space.MODEL_REPOSITORY, revision=model_revision)
+    if getattr(model_info, "private", False):
+        raise RuntimeError("Space publication requires a publicly readable model")
+    if getattr(model_info, "sha", None) != model_revision:
+        raise RuntimeError("anonymous model_info did not resolve the exact requested model_revision")
+
+    entries = publish_space._selected_entries(publish_space._tree_entries(REPO_ROOT, source_commit))
+    entry_by_path = {e.path: e for e in entries}
+    final_map: dict[str, str] = {e.path: e.oid for e in entries}
+    for src, dst in publish_space.OVERRIDES.items():
+        if src not in entry_by_path:
+            raise RuntimeError(f"Required Space override missing from HEAD: {src}")
+        final_map[dst] = entry_by_path[src].oid
+
+    missing = sorted(publish_space.REQUIRED_PATHS - set(final_map.keys()))
+    if missing:
+        raise RuntimeError(f"Space source is incomplete: {missing}")
+
+    remote_info = api.repo_info(publish_space.SPACE_REPOSITORY, repo_type="space", files_metadata=True)
+    remote = {s.rfilename: s for s in (remote_info.siblings or [])}
+
+    ops: list[Any] = []
+    added_or_updated = 0
+    changed_bytes = 0
+
+    with publish_space._blob_reader(REPO_ROOT) as read_blob:
+        for path, oid in sorted(final_map.items()):
+            rem = remote.get(path)
+            if rem is not None and getattr(rem, "blob_id", None) == oid:
+                continue
+            content = read_blob(oid)
+            publish_space._refuse_secret_content(path, content)
+            lfs = getattr(rem, "lfs", None) if rem is not None else None
+            lfs_sha = (lfs.get("sha256") if isinstance(lfs, dict) else getattr(lfs, "sha256", None)) if lfs else None
+            if lfs_sha and hashlib.sha256(content).hexdigest() == lfs_sha:
+                continue
+            ops.append(CommitOperationAdd(path_in_repo=path, path_or_fileobj=content))
+            added_or_updated += 1
+            changed_bytes += len(content)
+
+    to_delete = sorted(set(remote.keys()) - set(final_map.keys()) - {".gitattributes"})
+    for del_path in to_delete:
+        ops.append(CommitOperationDelete(path_in_repo=del_path))
+
+    if ops:
+        print(
+            f"[hf-sync] Committing exact Space delta to {publish_space.SPACE_REPOSITORY}: "
+            f"+/~{added_or_updated} files ({changed_bytes / (1024 * 1024):.2f} MB), -{len(to_delete)} stale files...",
+            flush=True,
+        )
+        commit_info = api.create_commit(
+            repo_id=publish_space.SPACE_REPOSITORY,
+            repo_type="space",
+            operations=ops,
+            commit_message=f"Publish Aureon OS from source {source_commit}",
+        )
+        space_commit = str(getattr(commit_info, "oid", None) or getattr(commit_info, "sha", None) or "")
+    else:
+        space_commit = str(getattr(remote_info, "sha", "") or "")
+
+    api.add_space_variable(
+        repo_id=publish_space.SPACE_REPOSITORY,
+        key=publish_space.MODEL_VARIABLE,
+        value=model_revision,
+    )
+    return {
+        "space_commit": space_commit,
+        "file_count": len(final_map),
+        "delta_files_uploaded": added_or_updated,
+        "delta_mb": round(changed_bytes / (1024 * 1024), 3),
+        "legacy_files_deleted": to_delete,
+        "model_revision": model_revision,
+        "hardware": {
+            "requested": None,
+            "request_accepted": False,
+            "activated": False,
+            "running_verified": False,
+            "sleep_time": None,
+        },
+    }
+
+
 def _verify_public_url(repo_id: str, repo_type: str) -> dict[str, Any]:
     prefix = "" if repo_type == "model" else f"{repo_type}s/"
     url = f"https://huggingface.co/{prefix}{repo_id}/raw/main/README.md"
@@ -365,11 +463,40 @@ def _verify_public_url(repo_id: str, repo_type: str) -> dict[str, Any]:
         return {"url": f"https://huggingface.co/{prefix}{repo_id}", "readme_status": 0, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _verify_all_8_public_repos() -> dict[str, dict[str, Any]]:
+    from huggingface_hub import HfApi
+
+    anon = HfApi(token=False)
+    all_repos = [
+        ("model", "GaryLeckey/aureon-7b"),
+        ("model", "GaryLeckey/aureon-7b-knowledge-hats"),
+        ("model", "GaryLeckey/aureon-hnc-v2-ogham32"),
+        ("model", "GaryLeckey/aureon-public"),
+        ("dataset", "GaryLeckey/aureon-isambard-data"),
+        ("dataset", "GaryLeckey/aureon-isambard-runs"),
+        ("dataset", "GaryLeckey/aureon-isambard-archive"),
+        ("space", "GaryLeckey/aureon-os"),
+    ]
+    verified: dict[str, dict[str, Any]] = {}
+    for rtype, rid in all_repos:
+        info = anon.repo_info(rid, repo_type=rtype)
+        v = _verify_public_url(rid, rtype)
+        verified[rid] = {
+            "repo_type": rtype,
+            "commit_oid": str(info.sha or ""),
+            "private": bool(info.private),
+            "remote_files_count": len(info.siblings or []),
+            **v,
+        }
+    return verified
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Validate all 8 targets & Space staging offline without Hub writes.")
     parser.add_argument("--execute", action="store_true", help="Upload all 8 repositories to Hugging Face Hub as GaryLeckey.")
     parser.add_argument("--skip-space", action="store_true", help="Skip Space upload (only update models & datasets).")
+    parser.add_argument("--space-only", action="store_true", help="Only delta-publish GaryLeckey/aureon-os Space and verify all 8 repos.")
     args = parser.parse_args(argv)
 
     if not args.dry_run and not args.execute:
@@ -425,64 +552,64 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         results: dict[str, Any] = {}
-        for repo_id, spec in targets.items():
-            repo_type = spec["repo_type"]
-            if spec["create"]:
-                api.create_repo(repo_id=repo_id, repo_type=repo_type, private=False, exist_ok=True)
-            ops = [
-                CommitOperationAdd(path_in_repo=remote_path, path_or_fileobj=str(local_path))
-                for remote_path, local_path in sorted(spec["files"].items())
-            ]
-            print(f"[hf-sync] Committing {len(ops)} files to [{repo_type}] {repo_id}...", flush=True)
-            commit_info = api.create_commit(
-                repo_id=repo_id,
-                repo_type=repo_type,
-                operations=ops,
-                commit_message=f"Update {repo_id} from RA-CONSULTING/Aureon-OS@{source_commit[:12]}",
-            )
-            oid = getattr(commit_info, "oid", None) or getattr(commit_info, "commit_url", "")
-            verify = _verify_public_url(repo_id, repo_type)
-            results[repo_id] = {
-                "repo_type": repo_type,
-                "files_uploaded": len(ops),
-                "commit_oid": str(oid),
-                **verify,
-            }
-            print(f"  -> OK oid={str(oid)[:12]} readme_http={verify.get('readme_status')}", flush=True)
+        if not args.space_only:
+            for repo_id, spec in targets.items():
+                repo_type = spec["repo_type"]
+                if spec["create"]:
+                    api.create_repo(repo_id=repo_id, repo_type=repo_type, private=False, exist_ok=True)
+                ops = [
+                    CommitOperationAdd(path_in_repo=remote_path, path_or_fileobj=str(local_path))
+                    for remote_path, local_path in sorted(spec["files"].items())
+                ]
+                print(f"[hf-sync] Committing {len(ops)} files to [{repo_type}] {repo_id}...", flush=True)
+                commit_info = api.create_commit(
+                    repo_id=repo_id,
+                    repo_type=repo_type,
+                    operations=ops,
+                    commit_message=f"Update {repo_id} from RA-CONSULTING/Aureon-OS@{source_commit[:12]}",
+                )
+                oid = getattr(commit_info, "oid", None) or getattr(commit_info, "commit_url", "")
+                verify = _verify_public_url(repo_id, repo_type)
+                results[repo_id] = {
+                    "repo_type": repo_type,
+                    "files_uploaded": len(ops),
+                    "commit_oid": str(oid),
+                    **verify,
+                }
+                print(f"  -> OK oid={str(oid)[:12]} readme_http={verify.get('readme_status')}", flush=True)
 
+        space_meta: dict[str, Any] | None = None
         if not args.skip_space:
-            print("[hf-sync] Publishing live Docker Space GaryLeckey/aureon-os...", flush=True)
-            space_receipt = publish_space.publish_space(
-                REPO_ROOT,
-                model_revision=CANONICAL_MODEL_REV,
-                expected_source=source_commit,
-                publish=True,
-                reviewed_legacy_deletion=True,
-                activate_l40s=False,
-                env={"HF_TOKEN": token},
-            )
-            verify_sp = _verify_public_url("GaryLeckey/aureon-os", "space")
-            results["GaryLeckey/aureon-os"] = {
-                "repo_type": "space",
-                "files_uploaded": space_receipt["file_count"],
-                "legacy_files_deleted": len(space_receipt.get("legacy_files_deleted") or []),
-                "commit_oid": space_receipt["space_commit"],
-                "model_revision": space_receipt["model_revision"],
-                "hardware": space_receipt["hardware"],
-                **verify_sp,
-            }
+            print("[hf-sync] Publishing live Docker Space GaryLeckey/aureon-os (Git-blob delta)...", flush=True)
+            space_meta = _publish_space_git_blob_delta(api, source_commit, CANONICAL_MODEL_REV)
             print(
-                f"  -> OK space_commit={space_receipt['space_commit'][:12]} "
-                f"files={space_receipt['file_count']} deleted_legacy={len(space_receipt.get('legacy_files_deleted') or [])}",
+                f"  -> OK space_commit={space_meta['space_commit'][:12]} "
+                f"staged={space_meta['file_count']} delta_uploaded={space_meta['delta_files_uploaded']} "
+                f"({space_meta['delta_mb']} MB) deleted_legacy={len(space_meta['legacy_files_deleted'])}",
                 flush=True,
             )
+
+        verified_all = _verify_all_8_public_repos()
+        for rid, vinfo in verified_all.items():
+            merged = dict(results.get(rid) or {})
+            merged.update(vinfo)
+            if rid == "GaryLeckey/aureon-os" and space_meta is not None:
+                merged["files_staged"] = space_meta["file_count"]
+                merged["delta_files_uploaded"] = space_meta["delta_files_uploaded"]
+                merged["delta_mb"] = space_meta["delta_mb"]
+                merged["legacy_files_deleted"] = len(space_meta["legacy_files_deleted"])
+                merged["model_revision"] = space_meta["model_revision"]
+                merged["hardware"] = space_meta["hardware"]
+            results[rid] = merged
 
         receipt = {
             "schema": "aureon.huggingface_sync_receipt.v1",
             "timestamp_utc": _utc_now(),
             "owner": EXPECTED_OWNER,
+            "github_repository": "RA-CONSULTING/Aureon-OS",
             "github_source_commit": source_commit,
             "canonical_7b_base_revision": CANONICAL_MODEL_REV,
+            "canonical_7b_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
             "repositories_updated": len(results),
             "results": results,
         }
@@ -490,7 +617,11 @@ def main(argv: list[str] | None = None) -> int:
         RECEIPT_PATH.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"\nSaved receipt: {RECEIPT_PATH}", flush=True)
         print(json.dumps(receipt, indent=2, sort_keys=True))
-        return 0
+        all_ok = all(
+            v.get("readme_status") == 200 and v.get("private") is False
+            for v in results.values()
+        )
+        return 0 if all_ok else 1
 
 
 if __name__ == "__main__":
