@@ -532,6 +532,7 @@ class LiveTopologicalWorldMemory:
             for aid in sorted(set(known_ids)):
                 q_godel *= self.index.primes[aid]
 
+            unique_terms = list(dict.fromkeys(terms))
             scored: list[tuple[float, int, dict[str, Any]]] = []
             for g, rec in self.records_by_godel.items():
                 shared_g = self.index.shared_face(q_godel, g)
@@ -539,6 +540,9 @@ class LiveTopologicalWorldMemory:
                     continue
                 is_exact_face = self.index.is_face(g, q_godel) or self.index.is_face(q_godel, g)
                 shared_n = self._prime_count(shared_g)
+                # Prevent 1-word drift collisions (e.g. "world" matching unrelated novels) on multi-term queries
+                if len(unique_terms) >= 2 and shared_n < 2 and not is_exact_face:
+                    continue
                 cond_before = float(self.index.conductance.get(g, 0.0))
                 score = (shared_n + (0.5 if is_exact_face else 0.0)) * cond_before
                 out = dict(rec)

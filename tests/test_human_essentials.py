@@ -18,11 +18,21 @@ from aureon.intelligence.unified_coding_engine import (
     run_unified_coding_engine,
 )
 from aureon.operator.sovereign_autonomous_cognition import (
+    _AFFECT_RE,
+    _ENERGY_RE,
     _GREETING_RE,
+    _MARKET_QUERY_RE,
+    _OBSIDIAN_RE,
     _STATUS_RE,
+    _WORLD_RE,
     _paraphrase_is_faithful,
 )
-from aureon_fusion.api_communion import _is_derivative_wiki_title, _wikipedia_hit_is_relevant
+from aureon_fusion.api_communion import (
+    _clean_encyclopedia_text,
+    _is_derivative_wiki_title,
+    _is_unrequested_media_extract,
+    _wikipedia_hit_is_relevant,
+)
 
 
 def test_profile_memory_across_turns() -> None:
@@ -187,3 +197,34 @@ def test_knowledge_hygiene_status_and_greeting_guards() -> None:
 
     # Single-word relevance rejects unrelated TV series
     assert _wikipedia_hit_is_relevant("why do we have seasons", "What We Do in the Shadows (TV series)", "American comedy horror TV series.") is False
+
+    # Everyday questions must NEVER be hijacked by Aureon-internal regexes
+    internal_rxs = (_STATUS_RE, _ENERGY_RE, _WORLD_RE, _AFFECT_RE, _MARKET_QUERY_RE, _OBSIDIAN_RE)
+    for q in (
+        "what is renewable energy",
+        "how does an electric field work",
+        "how do I open a bank account",
+        "what is the balance of power in Europe",
+        "how does water flow downhill",
+        "tell me about volcanic obsidian glass",
+        "how do solar panels work",
+        "what causes mood swings",
+        "explain the stock market",
+        "why do earthquakes happen",
+        "what is the price of gold",
+    ):
+        assert not any(rx.search(q) for rx in internal_rxs), f"Everyday prompt hijacked: {q}"
+
+    # Extract-level media gate rejects unrequested books/editorials/films and keeps real encyclopedia hits
+    assert _is_unrequested_media_extract("Stick and Rudder is a book written in 1944 describing how airplanes fly.", "how do airplanes fly") is True
+    assert _is_unrequested_media_extract('"Flying Machines Which Do Not Fly" is an editorial published in the New York Times.', "how do airplanes fly") is True
+    assert _is_unrequested_media_extract("Why We Sleep is a 2017 popular science book about sleep.", "why do we dream") is True
+    assert _is_unrequested_media_extract("An airplane is a fixed-wing aircraft propelled forward by thrust.", "how do airplanes fly") is False
+
+    # Clean encyclopedia text removes IPA/empty pronunciation clutter
+    assert _clean_encyclopedia_text("Obsidian (əb-SID-ee-ən ob-) is volcanic glass. Buoyancy (), or upthrust.") == "Obsidian is volcanic glass. Buoyancy, or upthrust."
+
+    # Tightened paraphrase fidelity catches prefix-truncated BPE garbles and mid-word cutoffs
+    assert _paraphrase_is_faithful("Electr field work: Field B is in the space with strength E gh/2.", "An electric field surrounds charged particles.") is False
+    assert _paraphrase_is_faithful("The 1966 FIFA World Cup was the eth FIFA World Cup, the quadrenial football tourn after 90 minu", "The 1966 FIFA World Cup was the eighth FIFA World Cup, the quadrennial football tournament.") is False
+

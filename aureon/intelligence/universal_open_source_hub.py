@@ -1112,7 +1112,7 @@ class UniversalOpenSourceHub:
             }
         if re.search(
             r"\b(geopolitic\w*|diploma\w*|breaking\s+news|moments?\s+ago|happening\s+(?:right\s+now|moments?\s+ago|in\s+the\s+world)|"
-            r"ceasefire|sanctions|united\s+nations|summit|parliament|world\s+news\s+wires|international\s+news)\b",
+            r"ceasefire|sanctions|united\s+nations|summit|world\s+news\s+wires|international\s+news)\b",
             low,
         ):
             return {
@@ -1158,7 +1158,7 @@ class UniversalOpenSourceHub:
                 "live_streams": [],
                 "multi_perspective": True,
             }
-        if re.search(r"\b(pubmed|biomedical|clinical\s+stud(?:y|ies)|pm2\.5|cardiovascular|respiratory|pathology|vaccine)\b", low):
+        if re.search(r"\b(pubmed|biomedical|clinical\s+stud(?:y|ies)|pm2\.5|cardiovascular|respiratory|pathology|vaccine\s+(?:trial|study|efficacy))\b", low):
             return {
                 "domain": "biomedical_pubmed",
                 "rest_sources": ["pubmed", "openalex", "wikipedia"],
@@ -1200,7 +1200,10 @@ class UniversalOpenSourceHub:
                 "live_streams": [],
                 "multi_perspective": False,
             }
-        if re.search(r"\b(usgs|earthquake|seismic)\b", low):
+        if re.search(
+            r"\b(usgs|m4\.5|(?:recent|latest|today'?s|live|current)\s+(?:earthquakes?|seismic)|earthquakes?\s+(?:today|right\s+now|this\s+week))\b",
+            low,
+        ):
             return {
                 "domain": "seismic_usgs",
                 "rest_sources": ["usgs"],
@@ -1230,7 +1233,7 @@ class UniversalOpenSourceHub:
             }
         return {
             "domain": "general_knowledge",
-            "rest_sources": ["wikipedia", "wikidata", "openalex"],
+            "rest_sources": ["wikipedia", "wikidata"],
             "live_streams": [],
             "multi_perspective": False,
         }

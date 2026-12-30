@@ -826,7 +826,8 @@ def _extract_search_topic(query: str) -> str:
 
     query = _normalize_common_aliases(query)
     cleaned = _re.sub(
-        r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+is|what\s+are|what\s+was|what\s+were|"
+        r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+is|what\s+are|what\s+was|what\s+were|what\s+causes?|"
+        r"what\s+are\s+the\s+symptoms\s+of|how\s+do\s+i|how\s+to|"
         r"why\s+is|why\s+are|why\s+do|why\s+does|why\s+did|when\s+did|when\s+does|when\s+is|how\s+is|how\s+are|"
         r"whats|what's|why\s+do\s+(?:we|you|people|i)\s+(?:have|get|need|see|feel)|why\s+does\s+(?:it|the)|\bwe\b|"
         r"how\s+(?:far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)(?:\s+(?:is|are|was|were|away))?|"
@@ -876,16 +877,34 @@ def _quantity_terms(query: str) -> set[str]:
     return set(_QUANTITY_SYNONYMS.get(m.group(1).lower(), ())) if m else set()
 
 
+def _clean_encyclopedia_text(text: str) -> str:
+    """Strip Wikipedia IPA/pronunciation stubs like '( ; )', '()', '[tuʁ ɛfɛl]' into crisp prose."""
+    import re as _re
+
+    t = " ".join((text or "").split())
+    # Remove IPA phonetic brackets like [tuʁ ɛfɛl] or respelling parentheticals like (əb-SID-ee-ən ob-)
+    t = _re.sub(r"\[[^\]]{1,60}[ˈˌəɛɪɔʊʌɑæʃʒθðŋʁɲɾ][^\]]{0,60}\]", "", t)
+    t = _re.sub(r"\([^)]{0,45}[ˈˌəɛɪɔʊʌɑæʃʒθðŋ][^\)]{0,45}\)", "", t)
+    # Remove empty/half-empty parenthetical pronunciation stubs: "()", "(; )", "( ; )", "(; DNA)" -> "(DNA)"
+    t = _re.sub(r"\(\s*[;,: ]*\s*\)", "", t)
+    t = _re.sub(r"\(\s*[;,]+\s*", "(", t)
+    t = _re.sub(r"\s*[;,]+\s*\)", ")", t)
+    t = _re.sub(r"\s+([,.;:!?])", r"\1", t)
+    t = _re.sub(r"\s{2,}", " ", t)
+    return t.strip()
+
+
 def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 1350) -> str:
     """Keep opening definition sentences plus highest query-relevant sentences from lead text."""
     import re as _re
 
-    text = " ".join((extract or "").split())
+    text = _clean_encyclopedia_text(extract)
     if len(text) <= max_chars:
         return text
     sents = [s.strip() for s in _re.split(r"(?<=[.!?])\s+", text) if s.strip()]
     if len(sents) <= 2:
         return text[:max_chars]
+    q_low = (query or "").lower()
     q_terms = {
         t.lower()
         for t in _re.findall(r"[A-Za-z0-9]{3,}", query or "")
@@ -893,13 +912,27 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
     }
     q_terms |= _quantity_terms(query)
     wants_number = bool(_quantity_terms(query))
-    chosen_idx = [0, 1] if len(sents) >= 2 else [0]
+    wants_who = bool(_re.match(r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed)\b", q_low))
+    wants_when = bool(_re.match(r"^\s*when\s+(?:was|did|were)\b", q_low))
+    wants_why = bool(_re.match(r"^\s*(?:why|what\s+causes?)\b", q_low))
+    chosen_idx = [0]
+    if len(sents) >= 2 and not wants_who:
+        chosen_idx.append(1)
     used_len = sum(len(sents[i]) + 1 for i in chosen_idx)
     scored: list[tuple[int, int]] = []
     for idx in range(len(chosen_idx), len(sents)):
         low_s = sents[idx].lower()
         hits = sum(1 for t in q_terms if t in low_s)
         if wants_number and hits and _re.search(r"\d", low_s):
+            hits += 2
+        if wants_who and _re.search(
+            r"\b(discovered|discoverer|invented|inventor|patented|pioneered|written|authored|created|founded|won|defeated|developed)\b",
+            low_s,
+        ):
+            hits += 4
+        if wants_when and _re.search(r"\b(?:1\d{3}|20\d{2})\b", low_s):
+            hits += 2
+        if wants_why and _re.search(r"\b(because|caused\s+by|due\s+to|result\s+of|occurs?\s+when|mechanism)\b", low_s):
             hits += 2
         if hits > 0:
             scored.append((hits, -idx))
@@ -1074,6 +1107,33 @@ def _is_derivative_wiki_title(title: str, query: str) -> bool:
     return False
 
 
+def _is_unrequested_media_extract(extract: str, query: str) -> bool:
+    """Reject book/film/TV/song/album/essay/game Wikipedia articles unless the user asked about media/works."""
+    import re as _re
+
+    q_low = (query or "").lower()
+    if any(
+        k in q_low
+        for k in (
+            "book", "novel", "author", "wrote", "written", "film", "movie", "director", "directed",
+            "tv", "series", "show", "episode", "song", "album", "band", "singer", "sang", "music",
+            "play", "shakespeare", "tragedy", "comedy", "poem", "essay", "game", "painting", "painted",
+            "mona lisa", "romeo", "hamlet", "macbeth", "odyssey", "iliad",
+        )
+    ):
+        return False
+    lead = (extract or "")[:240]
+    return bool(
+        _re.search(
+            r"\b(?:is|was)\s+an?\s+(?:\d{4}\s+)?(?:[a-z\-]+\s+){0,3}"
+            r"(?:book|novel|film|movie|song|album|single|television\s+series|tv\s+series|video\s+game|"
+            r"essay|editorial|article|documentary|comic|magazine|podcast)\b",
+            lead,
+            _re.I,
+        )
+    )
+
+
 def _fetch_wikipedia_layer01(
     query: str,
     *,
@@ -1089,17 +1149,46 @@ def _fetch_wikipedia_layer01(
     import re as _re_why
 
     is_demographics_q = any(c.startswith("Demographics of ") for c in candidates)
-    # "Why ..." questions: full-question relevance search finds the explanatory article
-    # (e.g. "why is the sky blue" -> "Diffuse sky radiation" rather than the colour "Sky blue").
+    topic_single = _extract_search_topic(query).strip()
+    is_single_noun_why = bool(
+        not is_demographics_q
+        and _re_why.match(r"^\s*why\b", query or "", _re_why.I)
+        and topic_single
+        and len(topic_single.split()) == 1
+        and len(topic_single) >= 4
+    )
+    # "Why ..." multi-word questions (e.g. "why is the sky blue" -> "Diffuse sky radiation"):
+    # full-question search helps; for single-subject "why do earthquakes happen" / "why do we dream",
+    # try the canonical singular/topic title first!
     if not is_demographics_q and _re_why.match(r"^\s*why\b", query or "", _re_why.I):
         full_q = " ".join(_normalize_common_aliases(query).split()).strip(" ?.!")
-        candidates = [full_q] + [c for c in candidates if c != full_q]
+        if is_single_noun_why:
+            sing = (
+                topic_single[:-2]
+                if topic_single.lower().endswith("oes")
+                else (topic_single[:-3] + "y" if topic_single.lower().endswith("ies") else (topic_single[:-1] if topic_single.lower().endswith("s") else topic_single))
+            )
+            for c_ins in (full_q, topic_single, sing):
+                if c_ins and c_ins not in candidates:
+                    candidates.append(c_ins)
+        else:
+            candidates = [full_q] + [c for c in candidates if c != full_q]
     observed_at = _utc_now_iso()
-    # Direct exact-title MediaWiki lookup for concise title or demographics queries (avoids BM25 drift)
-    if len(candidates) == 1 or is_demographics_q:
-        direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
-        if is_demographics_q and len(candidates) >= 3:
-            direct_titles.append(candidates[2])
+    # Direct exact-title MediaWiki lookup for concise title, single-noun why, or demographics queries
+    if len(candidates) == 1 or is_demographics_q or is_single_noun_why:
+        if is_demographics_q:
+            direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
+            if len(candidates) >= 3:
+                direct_titles.append(candidates[2])
+        elif is_single_noun_why:
+            sing = (
+                topic_single[:-2]
+                if topic_single.lower().endswith("oes")
+                else (topic_single[:-3] + "y" if topic_single.lower().endswith("ies") else (topic_single[:-1] if topic_single.lower().endswith("s") else topic_single))
+            )
+            direct_titles = list(dict.fromkeys([sing.capitalize(), topic_single.capitalize()]))
+        else:
+            direct_titles = [candidates[0]]
         for direct_title in direct_titles:
             direct_url = (
                 "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
@@ -1118,12 +1207,13 @@ def _fetch_wikipedia_layer01(
                     if isinstance(page, dict) and not page.get("missing") and page.get("extract"):
                         resolved_title = str(page.get("title") or direct_title)
                         raw_ext = str(page["extract"])
-                        if "may refer to:" in raw_ext[:180].lower():
+                        if "may refer to:" in raw_ext[:180].lower() or _is_unrequested_media_extract(raw_ext, query):
                             continue
                         extract = _select_relevant_sentences(raw_ext, query, max_chars=1350)
                         if extract and (
                             direct_title.startswith("Demographics of ")
                             or is_demographics_q
+                            or is_single_noun_why
                             or _wikipedia_hit_is_relevant(query, resolved_title, extract)
                         ):
                             res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
@@ -1144,10 +1234,14 @@ def _fetch_wikipedia_layer01(
                                 }
                             ]
     def _records_from_hits(hits: list[dict]) -> list[dict]:
-        # Prefer canonical base articles over derivative/film/TV/list/replica pages
+        # Prefer canonical base articles over derivative/film/TV/list/replica/year-specific event pages
+        q_has_year = bool(_re_why.search(r"\b(?:1\d{3}|20\d{2})\b", query or ""))
         ordered_hits = sorted(
             hits,
-            key=lambda h: (1 if _is_derivative_wiki_title(str((h or {}).get("title") or ""), query) else 0),
+            key=lambda h: (
+                1 if _is_derivative_wiki_title(str((h or {}).get("title") or ""), query) else 0,
+                1 if (not q_has_year and _re_why.search(r"\b(?:1\d{3}|20\d{2})\b", str((h or {}).get("title") or ""))) else 0,
+            ),
         )
         records: list[dict] = []
         seen_titles: set[str] = set()
@@ -1219,7 +1313,7 @@ def _fetch_wikipedia_layer01(
                             body = _re_why.sub(r"\n=+[^=\n]+=+\n", " ", str(page["extract"]))
                             extract = _select_relevant_sentences(body, query, max_chars=1350)
                             break
-            if not extract or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
+            if not extract or _is_unrequested_media_extract(extract, query) or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
                 continue
             res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
             pinned_url = f"https://en.wikipedia.org/wiki/{res_encoded}"

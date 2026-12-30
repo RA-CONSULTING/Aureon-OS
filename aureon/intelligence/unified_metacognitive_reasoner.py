@@ -54,6 +54,8 @@ _CONCEPT_STOPWORDS = frozenset(
         "question", "answer", "please", "really", "actually", "problem", "example",
         "wrote", "written", "built", "tall", "high", "deep", "long", "many", "much", "fast",
         "heavy", "compare", "contrast", "difference", "differ", "versus", "invented", "discovered",
+        "happen", "happens", "happened", "occur", "occurs", "occurred", "cause", "causes",
+        "caused", "work", "works", "make", "makes", "made", "exist", "exists", "erupt", "erupts",
     }
 )
 
@@ -138,7 +140,7 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
 
     def _add(q: str) -> None:
         clean = re.sub(r"\s+", " ", (q or "").strip(" .,;:?!'\""))
-        if len(clean) >= 4 and clean.lower() not in {s.lower() for s in subqueries}:
+        if len(clean) >= 3 and clean.lower() not in {s.lower() for s in subqueries}:
             subqueries.append(clean)
 
     # 1. Compound domain mechanisms first (prevents generic regex from pulling pop-culture pages for "demon" etc.)
@@ -312,7 +314,9 @@ def _fetch_full_article_layer01(
     """Fetch a Wikipedia article's full plain-text body via api_communion and rank causal passages."""
     from aureon_fusion.api_communion import (
         _OPEN_WEB_WIKI_HEADERS,
+        _clean_encyclopedia_text,
         _is_derivative_wiki_title,
+        _is_unrequested_media_extract,
         _wikipedia_hit_is_relevant,
         get_json,
     )
@@ -344,8 +348,12 @@ def _fetch_full_article_layer01(
                 break
         if not full_text:
             return None
-        # Reject disambiguation pages ("Storage may refer to: ...")
-        if "disambiguation" in resolved_title.lower() or "may refer to:" in full_text[:240].lower():
+        # Reject disambiguation pages ("Storage may refer to: ...") and unrequested books/films/TV shows
+        if (
+            "disambiguation" in resolved_title.lower()
+            or "may refer to:" in full_text[:240].lower()
+            or _is_unrequested_media_extract(full_text, question)
+        ):
             return None
         if not trust_exact:
             if not _wikipedia_hit_is_relevant(subquery, resolved_title, full_text[:900]) and not _wikipedia_hit_is_relevant(
@@ -353,7 +361,7 @@ def _fetch_full_article_layer01(
             ):
                 return None
 
-        causal_extract = _rank_causal_passages(full_text, question, max_chars=920)
+        causal_extract = _clean_encyclopedia_text(_rank_causal_passages(full_text, question, max_chars=920))
         if not causal_extract:
             return None
 
@@ -376,9 +384,19 @@ def _fetch_full_article_layer01(
 
     # 1. Try direct exact-title lookup first (avoids BM25 drift like "Ice" -> "ICE" or "Storage" disambiguation)
     if len(subquery.split()) <= 5:
-        direct_rec = _try_fetch_title(subquery, trust_exact=True)
-        if direct_rec is not None:
-            return direct_rec
+        direct_cands = [subquery]
+        # Single plural noun ("earthquakes", "volcanoes") -> also try singular exact title
+        if len(subquery.split()) == 1 and len(subquery) >= 5 and subquery.lower().endswith("s"):
+            if subquery.lower().endswith("oes"):
+                direct_cands.append(subquery[:-2])
+            elif subquery.lower().endswith("ies"):
+                direct_cands.append(subquery[:-3] + "y")
+            else:
+                direct_cands.append(subquery[:-1])
+        for dc in direct_cands:
+            direct_rec = _try_fetch_title(dc, trust_exact=True)
+            if direct_rec is not None:
+                return direct_rec
 
     # 2. Fallback to MediaWiki search, preferring canonical non-derivative titles with minimal unasked extra words
     search_url = (
@@ -399,14 +417,17 @@ def _fetch_full_article_layer01(
         return None
 
     q_words = {w.lower() for w in re.findall(r"[a-z]{3,}", f"{subquery} {question}")}
+    q_has_year = bool(re.search(r"\b(?:1\d{3}|20\d{2})\b", question or ""))
 
-    def _hit_rank(h: dict[str, Any]) -> tuple[int, int, int]:
+    def _hit_rank(h: dict[str, Any]) -> tuple[int, int, int, int]:
         t = str((h or {}).get("title") or "").strip()
         deriv = 1 if _is_derivative_wiki_title(t, question) else 0
+        # Penalize year-specific event pages ("2011 Van earthquakes") when the user didn't ask about a year
+        year_pen = 1 if (not q_has_year and re.search(r"\b(?:1\d{3}|20\d{2})\b", t)) else 0
         exact = 0 if t.lower() == subquery.lower() else 1
         t_words = {w.lower() for w in re.findall(r"[a-z]{3,}", t)}
         extra = len(t_words - q_words)
-        return (deriv, exact, extra)
+        return (deriv, year_pen, exact, extra)
 
     ordered_hits = sorted(hits, key=_hit_rank)
     for hit in ordered_hits[:4]:

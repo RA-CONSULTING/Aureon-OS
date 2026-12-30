@@ -201,9 +201,9 @@ _GREETING_RE = re.compile(
     re.I,
 )
 _MARKET_QUERY_RE = re.compile(
-    r"\b(bitcoin|btc|ethereum|eth|solana|sol|crypto|cryptocurrency|"
+    r"\b(bitcoin|btc|ethereum|eth|solana|sol|crypto\s+prices?|cryptocurrency\s+prices?|"
     r"spot\s+prices?|market\s+prices?|market\s+summary|markets?\s+(?:doing|looking)|"
-    r"ticker|portfolio|positions?)\b",
+    r"live\s+ticker|my\s+portfolio|my\s+positions?|open\s+positions?)\b",
     re.I,
 )
 _CODE_ASSISTANT_RE = re.compile(
@@ -290,17 +290,22 @@ _NOT_A_PERSON_NAME = frozenset({
     "from", "earlier", "in", "our", "this", "that", "the", "my", "your", "conversation", "session",
 })
 _ENERGY_RE = re.compile(
-    r"\b(energy|fluid|turbulence|reynolds|reservoir|viscosity|playbook|solar\s+wind|plasma|flow)\b",
+    r"\b(energy\s+(?:flow|field|state|balance|telemetry|regime|status)|"
+    r"fluid\s+(?:regime|dynamics|telemetry|state)|turbulence|reynolds|"
+    r"reservoir\s+(?:musd|balance|state|level)|harmonic\s+yield|playbook|"
+    r"(?:your|my|aureon(?:'s)?|system|live|market)\s+(?:energy|flow|fluid|viscosity))\b",
     re.I,
 )
 _AFFECT_RE = re.compile(
     r"\b(how\s+do\s+you\s+feel|how\s+are\s+you\s+feeling|your\s+feelings?|your\s+mood|"
-    r"harmonic\s+affect|affect\s+state|affect\s+frequency|emotion|metacognition|inner\s+peace|soul\s+protection)\b",
+    r"harmonic\s+affect|affect\s+state|affect\s+frequency|inner\s+peace|soul\s+protection|"
+    r"(?:your|aureon(?:'s)?)\s+(?:emotion|metacognition|affect))\b",
     re.I,
 )
 _WORLD_RE = re.compile(
     r"\b(going\s+on\s+in\s+the\s+world|world\s+news|world\s+view|headlines?|global\s+news|"
-    r"earthquakes?|seismic|usgs|nasa|neo|asteroids?|solar\s+flares?|news|macro|geopolit|"
+    r"(?:recent|latest|live|today'?s|current|active)\s+(?:earthquakes?|seismic|solar\s+flares?|asteroids?|news)|"
+    r"usgs\s+(?:earthquakes?|seismic|feed)|nasa\s+neo|macro\s+regime|geopolit|"
     r"what'?s\s+happening|happening\s+in\s+the\s+world)\b",
     re.I,
 )
@@ -321,7 +326,9 @@ _OBSIDIAN_SYNC_RE = re.compile(
     re.I,
 )
 _OBSIDIAN_RE = re.compile(
-    r"\b(obsidian|knowledge\s+bank|connectome\s+notes?|vault\s+notes?|save\s+to\s+obsidian|note\s+in\s+obsidian)\b",
+    r"\b(obsidian\s+(?:vault|notes?|sync|knowledge|bank|status|graph)|"
+    r"(?:my|your|the|sync|save\s+to|note\s+in|search|check)\s+obsidian|"
+    r"knowledge\s+bank|connectome\s+notes?|vault\s+notes?)\b",
     re.I,
 )
 _INITIATIVE_RE = re.compile(
@@ -331,11 +338,13 @@ _INITIATIVE_RE = re.compile(
     re.I,
 )
 _STATUS_RE = re.compile(
-    r"\b(status|health|coherence|lambda|hnc|auris|council|qgita|lighthouse|"
-    r"solar|observatory|schumann|space\s+weather|kp|connectome|woven|nodes|"
-    r"exchange|exchanges|kraken|binance|alpaca|trading|balance|account|accounts|"
-    r"ready|readiness|live\s+(?:state|status|telemetry|feeds?|mode|system|organism|stack|health|metrics|sensors?)|"
-    r"armed|organism|field|organs|gpu|7b|report|telemetry|prices?|benchmark)\b",
+    r"\b((?:system|organism|live|your|my|aureon(?:'s)?|full)?\s*status|"
+    r"(?:system|organism|your|aureon(?:'s)?)\s+health|health\s+check|coherence|lambda|hnc|auris|council|qgita|lighthouse|"
+    r"solar\s+(?:wind|telemetry|observatory)|space\s+weather|kp\s+index|schumann\s+(?:resonance|telemetry)|"
+    r"connectome|woven\s+nodes?|unfelt\s+nodes?|"
+    r"exchange|exchanges|kraken|binance|alpaca|(?:my|live|trading)\s+(?:balance|account|accounts)|"
+    r"readiness|live\s+(?:state|status|telemetry|feeds?|mode|system|organism|stack|health|metrics|sensors?)|"
+    r"armed|organism|hnc\s+field|live\s+field|organs|gpu|vram|7b|telemetry|benchmark)\b",
     re.I,
 )
 _WIKI_RE = re.compile(
@@ -2146,17 +2155,50 @@ def _norm_number_token(tok: str) -> str:
     return t
 
 
-def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0.72) -> bool:
-    """True when `text` only uses numbers from `evidence` and mostly reuses its vocabulary.
+_COMMON_SHORT_WORDS = frozenset({
+    "the", "and", "for", "are", "but", "not", "you", "all", "can", "had", "her", "was", "one", "our", "out",
+    "day", "get", "has", "him", "his", "how", "man", "new", "now", "old", "see", "two", "way", "who", "boy",
+    "did", "its", "let", "put", "say", "she", "too", "use", "may", "can", "won", "run", "set", "top", "end",
+    "far", "big", "low", "hot", "dry", "wet", "raw", "gas", "ice", "air", "sun", "sky", "sea", "oil", "war",
+    "law", "tax", "act", "age", "era", "row", "key", "bit", "per", "via", "off", "few", "own", "any", "ask",
+    "that", "with", "have", "this", "will", "your", "from", "they", "know", "want", "been", "good", "much",
+    "some", "time", "very", "when", "come", "here", "just", "like", "long", "make", "many", "more", "only",
+    "over", "such", "take", "than", "them", "well", "also", "back", "into", "year", "most", "even", "made",
+    "find", "give", "part", "work", "used", "uses", "call", "each", "both", "high", "near", "same", "form",
+    "area", "body", "city", "life", "line", "name", "side", "type", "unit", "data", "fact", "rate", "size",
+    "mass", "heat", "wave", "flow", "move", "fast", "slow", "cold", "warm", "dark", "deep", "wide", "full",
+    "real", "true", "half", "four", "five", "nine", "zero", "west", "east", "mile", "foot", "feet", "hour",
+    "days", "week", "last", "next", "once", "then", "does", "were", "what", "whom", "into", "onto", "upon",
+    "down", "away", "play", "team", "game", "goal", "held", "beat", "tied", "draw", "rises", "rise", "fall",
+    "rose", "fell", "grew", "grow", "born", "died", "sent", "took", "kept", "left", "main", "open", "pure",
+    "rich", "safe", "soft", "hard", "thin", "tiny", "vast", "weak", "free", "less", "mean", "show", "turn",
+    "help", "need", "keep", "live", "home", "land", "rock", "soil", "tree", "leaf", "seed", "cell", "gene",
+    "atom", "bond", "acid", "salt", "iron", "gold", "wood", "fuel", "wind", "rain", "snow", "star", "moon",
+    "earth", "water", "light", "sound", "force", "power", "field", "state", "level", "value", "point", "space",
+    "speed", "earth", "world", "north", "south", "first", "after", "under", "still", "while", "since", "where",
+    "which", "their", "there", "these", "those", "about", "other", "would", "could", "often", "known", "human",
+    "price", "costs", "money", "trade", "goods", "taxes", "state", "final", "match", "title", "level", "extra",
+})
 
-    Catches the 7B's garbled rewrites ("Pohotsynthesis ... chlorhyricacid", "$59,97.97") while
-    allowing normal paraphrase. Single-digit numbers are always allowed.
+
+def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0.72) -> bool:
+    """True when `text` only uses numbers from `evidence` and faithfully reuses its vocabulary.
+
+    Catches the 7B's garbled rewrites ("Pohotsynthesis", "Electr field ... E gh/2",
+    "eth FIFA World Cup ... quadrenial ... tourn ... 90 minu", "$59,97.97") while allowing
+    clean plain-English paraphrase.
     """
     if not text or not evidence:
         return False
+    stripped = text.strip()
+    if not stripped or stripped[-1] not in ".!?)`\"'":
+        return False  # mid-word / mid-sentence cutoff like "after 90 minu"
+    # Catch obvious token-gluing / broken-punctuation / corrupted-date artefacts from BPE drift
+    if re.search(r",,|[a-z]{2}\d{2}%|\b\d{1,3}-\d{2}-\d{2}T|\b[a-z]{1,2}\s+[a-z]{1,2}/\d", stripped):
+        return False
     ev_low = evidence.lower()
     ev_nums = {_norm_number_token(n) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", ev_low)}
-    for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text):
+    for n in re.findall(r"\d[\d,]*(?:\.\d+)?", stripped):
         nn = _norm_number_token(n)
         if len(nn) <= 1:
             continue
@@ -2166,35 +2208,52 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
             return False  # malformed thousands separators like "59,97.97"
     if min_coverage <= 0:
         return True
-    ev_words = set(re.findall(r"[a-z]{3,}", ev_low))
-    ev_prefixes = {w[:6] for w in ev_words if len(w) >= 6}
-    cand_words = [w for w in re.findall(r"[a-z]{5,}", text.lower())]
-    if len(cand_words) < 4:
-        return True
-    # Proper nouns / capitalised terms must come from the evidence (catches "Maangangut Himal")
-    for cap in re.findall(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z]{3,})\b", text):
+    ev_words = set(re.findall(r"[a-z]{2,}", ev_low))
+    # Proper nouns / capitalised terms must come from the evidence (catches "Maangangut", "Erest", "Electr")
+    for cap in re.findall(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z]{3,})\b", stripped):
         cl = cap.lower()
-        if cl not in ev_words and cl not in _COMMON_PROSE_WORDS and not (len(cl) >= 6 and cl[:6] in ev_prefixes):
+        if cl not in ev_words and cl not in _COMMON_PROSE_WORDS and cl not in _COMMON_SHORT_WORDS:
             return False
-    ok = 0
-    long_ev = [e for e in ev_words if len(e) >= 6]
-    for w in cand_words:
-        if (
-            w in ev_words
-            or w in _COMMON_PROSE_WORDS
-            or (len(w) >= 6 and w[:6] in ev_prefixes)
-            or w.rstrip("s") in ev_words
-            or w[:-2] in ev_words
-        ):
-            ok += 1
-            continue
-        # A near-miss spelling of an evidence term ("pohotsynthesis" vs "photosynthesis") is a garble signal
-        if len(w) >= 6:
-            import difflib as _difflib
 
-            if _difflib.get_close_matches(w, long_ev, n=1, cutoff=0.78):
-                return False
-    return ok / len(cand_words) >= min_coverage
+    def _word_known(w: str) -> bool:
+        if w in ev_words or w in _COMMON_PROSE_WORDS or w in _COMMON_SHORT_WORDS:
+            return True
+        for suf in ("s", "es", "ed", "ing", "ly"):
+            if len(w) > len(suf) + 3 and w.endswith(suf):
+                stem = w[: -len(suf)]
+                if stem in ev_words or (stem + "e") in ev_words:
+                    return True
+        return False
+
+    # Check ALL >=3-char words for garbles/truncations ("eth", "tourn", "minu", "electr", "quadrenial")
+    all_words = re.findall(r"[a-z]{3,}", stripped.lower())
+    if len(all_words) < 4:
+        return True
+    long_ev = [e for e in ev_words if len(e) >= 4]
+    unknown_count = 0
+    ok_long = 0
+    long_total = 0
+    import difflib as _difflib
+
+    for w in all_words:
+        known = _word_known(w)
+        if len(w) >= 5:
+            long_total += 1
+            if known:
+                ok_long += 1
+        if not known:
+            unknown_count += 1
+            # Any unknown word that is a close spelling corruption or prefix-truncation of an evidence word -> reject!
+            if len(w) >= 4:
+                if _difflib.get_close_matches(w, long_ev, n=1, cutoff=0.72):
+                    return False
+                if any(e.startswith(w) and len(e) >= len(w) + 2 for e in long_ev):
+                    return False  # catches truncated subwords like "electr", "tourn", "minu"
+    if unknown_count > max(2, int(len(all_words) * 0.14)):
+        return False
+    if long_total >= 4 and (ok_long / long_total) < min_coverage:
+        return False
+    return True
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3025,7 +3084,10 @@ class SovereignAutonomousCognition:
             ) and not re.search(r"\b(kraken|binance|alpaca|aureon|connectome|hnc|qgita|auris)\b", low_norm)
             raw_is_world = bool(_WORLD_RE.search(norm))
             is_usgs_direct = bool(
-                re.search(r"\b(usgs|m4\.5|earthquakes?|seismic)\b", low_norm)
+                re.search(
+                    r"\b(usgs|m4\.5|(?:recent|latest|today'?s|live|current)\s+(?:earthquakes?|seismic)|earthquakes?\s+(?:today|right\s+now|this\s+week))\b",
+                    low_norm,
+                )
             ) and not raw_is_world and not re.search(r"\b(alpaca|kraken|binance|news|market)\b", low_norm)
             is_arxiv_direct = bool(
                 re.search(r"\b(arxiv|preprints?|latest\s+paper|recent\s+paper)\b", low_norm)
@@ -3797,7 +3859,23 @@ class SovereignAutonomousCognition:
                     and not is_data_sources_catalog_q
                     and any(
                         k in low_norm
-                        for k in ("alpaca", "kraken", "binance", "balance", "account", "earthquake", "nasa", "exchange")
+                        for k in (
+                            "alpaca",
+                            "kraken",
+                            "binance",
+                            "my balance",
+                            "trading balance",
+                            "account balance",
+                            "my account",
+                            "trading account",
+                            "recent earthquake",
+                            "latest earthquake",
+                            "earthquakes today",
+                            "usgs",
+                            "nasa neo",
+                            "exchange readiness",
+                            "exchanges ready",
+                        )
                     )
                 ):
                     ts = time.perf_counter()
@@ -4477,80 +4555,37 @@ class SovereignAutonomousCognition:
                             else ""
                         )
                     )
-                    neural = query_aureon_7b(
-                        norm,
-                        evidence_summary=ev_mkt,
-                        history=prior_history,
-                        voice=active_voice,
-                        dialect=active_dialect,
-                        max_tokens=140,
-                        temperature=0.0,
-                    )
-                    cand_mkt = (neural.get("text") or "").strip()
+                    # Emit verified live spot feed directly (never let neural paraphrase scramble live USD prices)
                     btc_val = prices.get("BTC")
                     btc_token = f"{int(btc_val):,}" if isinstance(btc_val, (int, float)) else ""
-                    # Verify exact asset-to-price pairing wasn't swapped by neural paraphrase
-                    def _asset_paired(aliases: tuple[str, ...], val: Any) -> bool:
-                        if not isinstance(val, (int, float)):
-                            return True
-                        alt = "|".join(aliases)
-                        if not re.search(rf"\b(?:{alt})\b", cand_mkt, re.I):
-                            return True
-                        tok_int = re.escape(f"{int(val):,}")
-                        tok_dec = re.escape(f"{val:,.2f}")
-                        return bool(
-                            re.search(rf"\b(?:{alt})\b[^.;,\n]{{0,36}}(?:{tok_dec}|{tok_int})", cand_mkt, re.I)
-                        )
-
-                    btc_ok = _asset_paired(("bitcoin", "btc"), btc_val) and (
-                        not isinstance(btc_val, (int, float)) or re.search(r"\b(?:bitcoin|btc)\b", cand_mkt, re.I) is not None
+                    p_str = ", ".join(f"{k} ${v:,.2f}" for k, v in prices.items()) if prices else "live tickers syncing"
+                    _asset_names = {"BTC": ("bitcoin", "btc"), "ETH": ("ethereum", "eth", "ether"), "SOL": ("solana", "sol")}
+                    _lead = next(
+                        (
+                            f"{sym} is trading at **${prices[sym]:,.2f}**. "
+                            for sym, names in _asset_names.items()
+                            if isinstance(prices.get(sym), (int, float)) and re.search(rf"\b(?:{'|'.join(names)})\b", low_norm)
+                        ),
+                        "",
                     )
-                    eth_val = prices.get("ETH")
-                    eth_ok = _asset_paired(("ethereum", "eth"), eth_val)
-                    sol_ok = _asset_paired(("solana", "sol"), prices.get("SOL"))
-                    has_grounded_px = bool(
-                        cand_mkt
-                        and btc_ok
-                        and eth_ok
-                        and sol_ok
-                        and len(cand_mkt) >= 24
-                        and cand_mkt[-1] in ".!?"
-                    )
-                    if (
-                        neural.get("ok")
-                        and has_grounded_px
-                        and audit_prose(cand_mkt).violation_count == 0
-                        and _paraphrase_is_faithful(cand_mkt, ev_mkt, min_coverage=0.0)
-                    ):
-                        segments.append(f"{prefix}{cand_mkt}" if prefix else cand_mkt)
-                    else:
-                        p_str = ", ".join(f"{k} ${v:,.2f}" for k, v in prices.items()) if prices else "live tickers syncing"
-                        _asset_names = {"BTC": ("bitcoin", "btc"), "ETH": ("ethereum", "eth", "ether"), "SOL": ("solana", "sol")}
-                        _lead = next(
+                    ex_str = ", ".join(
+                        name
+                        for name, ok in (
+                            ("Kraken (margin live)" if mkt.get("kraken_margin_ready") else "Kraken", mkt.get("kraken_ready")),
+                            ("Binance", mkt.get("binance_ready")),
                             (
-                                f"{sym} is trading at ${prices[sym]:,.2f}. "
-                                for sym, names in _asset_names.items()
-                                if isinstance(prices.get(sym), (int, float)) and re.search(rf"\b(?:{'|'.join(names)})\b", low_norm)
+                                f"Alpaca (equity ${alp.get('equity_usd')})" if alp.get("ok") else "Alpaca",
+                                mkt.get("alpaca_ready") or alp.get("ok"),
                             ),
-                            "",
                         )
-                        ex_str = ", ".join(
-                            name
-                            for name, ok in (
-                                ("Kraken (margin live)" if mkt.get("kraken_margin_ready") else "Kraken", mkt.get("kraken_ready")),
-                                ("Binance", mkt.get("binance_ready")),
-                                (
-                                    f"Alpaca (equity ${alp.get('equity_usd')})" if alp.get("ok") else "Alpaca",
-                                    mkt.get("alpaca_ready") or alp.get("ok"),
-                                ),
-                            )
-                            if ok
-                        ) or "exchanges standing by"
-                        segments.append(
-                            f"{prefix}{_lead}Live spot feeds right now: {p_str}. "
-                            f"Market flow is in a {mkt.get('fluid_regime')} regime "
-                            f"(turbulence {mkt.get('turbulence_pct')}%), with {ex_str} connected."
-                        )
+                        if ok
+                    ) or "exchanges standing by"
+                    segments.append(
+                        f"{prefix}{_lead}Live spot feeds right now: {p_str}. "
+                        f"Market flow is in a {mkt.get('fluid_regime')} regime "
+                        f"(turbulence {mkt.get('turbulence_pct')}%), with {ex_str} connected."
+                    )
+                    neural = {"ok": True, "model": "deterministic_live_spot_feed", "text": segments[-1], "elapsed_ms": 0}
                     _add_step("live_market_query", f"prices={list(prices.keys())} btc={btc_token}", ts)
 
                 # ── 2m. Unified Sovereign Coding Organism (Workforce + AST Security + Test Pilot + Beam Repair + Mycelia) ──
@@ -4823,7 +4858,7 @@ class SovereignAutonomousCognition:
                             r"what'?s\s+(?:the|a|an)\s+|"
                             r"what\s+(?:is|are|was|were|caused|causes|makes?|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
                             r"tell\s+me\s+about|define|explain|describe|"
-                            r"how\s+(?:does|do|is|are|did|far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy|wide|often)|"
+                            r"how\s+(?:does|do|is|are|did|can|far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy|wide|often)|"
                             r"where\s+(?:is|in|are|was|were|do|does)|"
                             r"when\s+(?:was|did|does|is|were)|why\s+(?:is|are|do|does|did|was|were)|"
                             r"compare|contrast|difference\s+between|history\s+of|find\s+the)\b)"
@@ -4993,19 +5028,32 @@ class SovereignAutonomousCognition:
                             except Exception:
                                 pass
 
-                        neural = query_aureon_7b(
-                            norm,
-                            evidence_summary=" | ".join(conv_ev_parts),
-                            history=prior_history if not is_unseen_knowledge_turn else [],
-                            voice=active_voice,
-                            dialect=active_dialect,
-                            max_tokens=560 if is_hnc_research_turn else (180 if is_unseen_knowledge_turn else 96),
-                            temperature=0.0,
-                        )
-                        tools_executed.append("aureon_7b_conversation")
-                        cand_conv = (neural.get("text") or "").strip()
+                        if is_weather_query and unseen_verified_records:
+                            # Present verified live Open-Meteo telemetry directly (zero neural corruption of timestamps/°C/humidity)
+                            cite_block = "\n".join(
+                                f"[Layer 01 {r['source']} | {r['title']} | "
+                                f"Godel={r.get('godel_id')} | D={float(r.get('conductance') or 0):.3f} | "
+                                f"{r['pinned_url']}]"
+                                for r in unseen_verified_records[:2]
+                            )
+                            cand_conv = "\n".join(
+                                f"{r['title']}: {r['snippet']}" for r in unseen_verified_records[:2]
+                            ) + f"\n{cite_block}"
+                            neural = {"ok": True, "model": "open_meteo_layer01_direct", "text": cand_conv, "elapsed_ms": 0}
+                        else:
+                            neural = query_aureon_7b(
+                                norm,
+                                evidence_summary=" | ".join(conv_ev_parts),
+                                history=prior_history if not is_unseen_knowledge_turn else [],
+                                voice=active_voice,
+                                dialect=active_dialect,
+                                max_tokens=560 if is_hnc_research_turn else (180 if is_unseen_knowledge_turn else 96),
+                                temperature=0.0,
+                            )
+                            tools_executed.append("aureon_7b_conversation")
+                            cand_conv = (neural.get("text") or "").strip()
                         # Grounding hygiene & Neuro-Symbolic Factual Fidelity Gate for live Layer 01 unseen knowledge
-                        if is_unseen_knowledge_turn and unseen_verified_records:
+                        if is_unseen_knowledge_turn and unseen_verified_records and not is_weather_query:
                             if "zenodo" not in (" ".join(conv_ev_parts)).lower():
                                 cand_conv = re.sub(
                                     r"^(?:Peer-reviewed\s+reference:[^\n.]{0,300}\.\s*)+",
@@ -5037,7 +5085,7 @@ class SovereignAutonomousCognition:
                                     return True
                                 if ("noaa" in low_t or "geomagnetic kp" in low_t) and "noaa" not in ev_low:
                                     return True
-                                if re.search(r"(\b\w+\b)(?:\s+\1){5,}", low_t) or re.search(r"(.{2,6})\1{5,}", low_t):
+                                if re.search(r"(\b\w{2,}\b)(?:[\s,;:-]+\1){2,}", low_t) or re.search(r"(.{2,6})\1{5,}", low_t):
                                     return True
                                 if re.search(r"\[(?:MOVE_LOCATION|TOOL_EVIDENCE|ASPD)\]|=\s*\w+\s*=", txt or ""):
                                     return True
