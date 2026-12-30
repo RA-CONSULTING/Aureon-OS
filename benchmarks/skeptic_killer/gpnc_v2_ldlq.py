@@ -223,7 +223,8 @@ def quantize_linear_gpnc_v2_ldlq(
         codes_26b = torch.empty((out_pad, in_pad // 16), dtype=torch.int32, device=dev)
 
         if hessian_rot is not None:
-            H = hessian_rot.to(device=dev, dtype=torch.float32).clone()
+            # Operate in-place when hessian_rot is already float32 on compute device to save 1.44 GB on 7B down_proj
+            H = hessian_rot if (hessian_rot.device == dev and hessian_rot.dtype == torch.float32) else hessian_rot.to(device=dev, dtype=torch.float32)
             if H.shape[0] < in_pad:
                 H = F.pad(H, (0, in_pad - H.shape[0], 0, in_pad - H.shape[0]))
             diag = torch.diagonal(H)
@@ -235,22 +236,32 @@ def quantize_linear_gpnc_v2_ldlq(
             idx_d = torch.arange(in_pad, device=dev)
             H[idx_d, idx_d] += damp
 
-            # Robust Cholesky with adaptive damping retry if ill-conditioned
+            # Robust Cholesky with adaptive damping retry and immediate freeing (<= 2.9 GB peak on 18,944x18,944 7B!)
+            L_h = None
             for _retry in range(6):
                 try:
                     L_h = torch.linalg.cholesky(H)
-                    H_inv = torch.cholesky_inverse(L_h)
-                    H_inv_u = torch.linalg.cholesky(H_inv, upper=True)
                     break
                 except RuntimeError:
                     damp *= 4.0
                     H[idx_d, idx_d] += damp
+            del H
+            if dev.type == "cuda":
+                torch.cuda.empty_cache()
+            if L_h is not None:
+                H_inv = torch.cholesky_inverse(L_h)
+                del L_h
+                if dev.type == "cuda":
+                    torch.cuda.empty_cache()
+                H_inv_u = torch.linalg.cholesky(H_inv, upper=True)
+                del H_inv
             else:
                 H_inv_u = torch.eye(in_pad, device=dev, dtype=torch.float32)
+            if dev.type == "cuda":
+                torch.cuda.empty_cache()
 
             # GPTQ / LDLQ block quantization: 128-col superblocks -> 16-col blocks -> 4x4D inner LDLQ steps
-            W_work = W_rot.clone()
-            Q_out = torch.empty_like(W_rot)
+            W_work = W_rot
             shifts4 = torch.tensor([0, 6, 12, 18], device=dev, dtype=torch.int32)[None, :]
             ar_out = torch.arange(out_pad, device=dev)
 
@@ -316,7 +327,6 @@ def quantize_linear_gpnc_v2_ldlq(
                     codes_26b[:, j0 // 16] = packed_c
 
                     q_actual = best_q_norm * sc[:, None]  # (out_pad, 16)
-                    Q_out[:, j0:j1] = q_actual
 
                     # Exact 16-column Schur-complement error diffusion to ALL remaining columns j1..in_pad!
                     if j1 < in_pad:
@@ -325,6 +335,7 @@ def quantize_linear_gpnc_v2_ldlq(
                             U16.T, E16.T, upper=False
                         ).T  # (out_pad, 16)
                         W_work[:, j1:] -= err16_scaled @ H_inv_u[j0:j1, j1:]
+            del H_inv_u, W_work
         else:
             # Pure RTN 4D lattice quantization (no Hessian)
             sb = W_rot.view(out_pad, n_sb_cols, 128)

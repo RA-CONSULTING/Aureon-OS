@@ -67,7 +67,11 @@ def load_wikitext2_tokens(tokenizer: Any, n_calib: int = 128, calib_len: int = 5
 
 @torch.no_grad()
 def eval_wikitext2_ppl(model: nn.Module, test_ids: torch.Tensor, seqlen: int = 2048, device: str = "cuda") -> Dict[str, Any]:
-    """Exact non-overlapping seqlen-2048 WikiText-2 perplexity (standard GPTQ/QuIP# protocol)."""
+    """Exact non-overlapping seqlen-2048 WikiText-2 perplexity (standard GPTQ/QuIP# protocol).
+
+    Runs backbone once per 2048-token window and chunks lm_head + FP32 cross-entropy in 256-token
+    slices to eliminate the 623 MiB BF16 + 1.24 GiB FP32 logits spike on 152k-vocab 7B models.
+    """
     model.eval()
     n_samples = test_ids.numel() // seqlen
     total_nll = 0.0
@@ -75,18 +79,18 @@ def eval_wikitext2_ppl(model: nn.Module, test_ids: torch.Tensor, seqlen: int = 2
     t0 = time.perf_counter()
     for i in range(n_samples):
         batch = test_ids[:, i * seqlen : (i + 1) * seqlen].to(device)
-        out = model(batch, use_cache=False)
-        # Chunked FP32 cross-entropy over vocab=151,936 avoids 2.5 GiB logits spike / Windows WDDM spillover
-        logits = out.logits[:, :-1, :]
+        base_out = model.model(batch, use_cache=False)
+        hidden = base_out.last_hidden_state[:, :-1, :]  # (1, 2047, d_model) — only ~15 MiB!
         labels = batch[:, 1:]
-        for st in range(0, logits.shape[1], 256):
-            lg_c = logits[:, st : st + 256, :].float()
+        for st in range(0, hidden.shape[1], 256):
+            lg_c = model.lm_head(hidden[:, st : st + 256, :]).float()
             lb_c = labels[:, st : st + 256]
             loss_c = F.cross_entropy(lg_c.reshape(-1, lg_c.size(-1)), lb_c.reshape(-1), reduction="sum")
             total_nll += float(loss_c.item())
             total_tok += int(lb_c.numel())
-        del out, logits, labels, batch
-        if (i + 1) % 35 == 0 or i == 0 or i == n_samples - 1:
+            del lg_c, lb_c, loss_c
+        del base_out, hidden, labels, batch
+        if (i + 1) % 15 == 0 or i == 0 or i == n_samples - 1:
             print(f"  [eval] window {i + 1}/{n_samples} ({time.perf_counter() - t0:.1f}s)", flush=True)
     mean_nll = total_nll / float(max(total_tok, 1))
     ppl = math.exp(min(mean_nll, 20.0))
@@ -174,7 +178,7 @@ def _compute_rotated_hessian(x_samples: torch.Tensor, layer_id: int, device: str
 
 @torch.no_grad()
 def quantize_model_gpnc_v1_rtn(model: nn.Module, device: str = "cuda") -> float:
-    """Convert all backbone linear layers to original v1 naive 2D 1.750-bit GPNC (RTN)."""
+    """Stream-convert all backbone linear layers to original v1 naive 2D 1.750-bit GPNC (RTN)."""
     t0 = time.perf_counter()
     layer_seq = 0
     for block in model.model.layers:
@@ -189,11 +193,14 @@ def quantize_model_gpnc_v1_rtn(model: nn.Module, device: str = "cuda") -> float:
         ):
             lin = getattr(parent, attr)
             packed = gpnc_compress_tensor_torch(
-                lin.weight.detach(), layer_id=layer_seq, compute_device=device, storage_device=device
+                lin.weight.detach(), layer_id=layer_seq, compute_device=device, storage_device="cpu"
             )
-            bias = lin.bias.detach().to(device=device, dtype=torch.bfloat16) if lin.bias is not None else None
+            bias = lin.bias.detach().to(device="cpu", dtype=torch.bfloat16) if lin.bias is not None else None
             setattr(parent, attr, GPNCPrimeSpiralLinear(packed, bias=bias))
             layer_seq += 1
+        torch.cuda.empty_cache()
+    for block in model.model.layers:
+        block.to(device)
     return round(time.perf_counter() - t0, 2)
 
 
@@ -256,6 +263,38 @@ def quantize_model_gpnc_v2_ldlq(
                 hk.remove()
             return {k: torch.cat(v, dim=0) for k, v in bufs.items()}
 
+        def capture_online_hessian(target_mod: nn.Module, layer_id: int) -> torch.Tensor:
+            """Accumulate rotated Hessian H_rot online on GPU with zero giant CPU activation buffer."""
+            in_d = int(target_mod.in_features)
+            blk_in = choose_hadamard_blk(in_d, 128)
+            pad_in = (128 - (in_d % 128)) % 128
+            if (in_d + pad_in) % blk_in != 0:
+                lcm_in = math.lcm(128, blk_in)
+                pad_in = (lcm_in - (in_d % lcm_in)) % lcm_in
+            in_pad = in_d + pad_in
+            s_in = seeded_signs(in_pad, layer_id * 1009 + 17, dev, torch.float32)
+            H = torch.zeros((in_pad, in_pad), dtype=torch.float32, device=dev)
+            n_tok = [0]
+
+            def _hook(_mod, args, _out):
+                flat = args[0].detach().reshape(-1, in_d)
+                for st in range(0, flat.shape[0], 1024):
+                    ch = flat[st : st + 1024].to(device=dev, dtype=torch.float32)
+                    if pad_in:
+                        ch = F.pad(ch, (0, pad_in))
+                    cr = apply_block_hadamard_last(ch, s_in, blk_in)
+                    H.addmm_(cr.T, cr)
+                    n_tok[0] += int(ch.shape[0])
+
+            hk = target_mod.register_forward_hook(_hook)
+            for h_b in hiddens_cpu:
+                hb = h_b.to(dev)
+                pe = model.model.rotary_emb(hb, pos_ids.expand(hb.shape[0], -1))
+                _ = block(hb, position_embeddings=pe, use_cache=False)
+            hk.remove()
+            H.div_(float(max(n_tok[0], 1)))
+            return H
+
         if use_hessian:
             # Stage 1: q_proj, k_proj, v_proj (all share input_layernorm output)
             cap1 = capture_inputs_for_modules({"q_proj": block.self_attn.q_proj})
@@ -278,10 +317,10 @@ def quantize_model_gpnc_v2_ldlq(
                 del H_rot
                 layer_seq += 1
             del x_qkv, cap1
+            torch.cuda.empty_cache()
 
-            # Stage 2: o_proj (captured AFTER q/k/v quantized so o_proj compensates attention drift!)
-            cap2 = capture_inputs_for_modules({"o_proj": block.self_attn.o_proj})
-            H_o = _compute_rotated_hessian(cap2["o_proj"], layer_seq, device=device)
+            # Stage 2: o_proj (online Hessian AFTER q/k/v quantized so o_proj compensates attention drift!)
+            H_o = capture_online_hessian(block.self_attn.o_proj, layer_seq)
             lin_o = block.self_attn.o_proj
             packed_o = quantize_linear_gpnc_v2_ldlq(
                 lin_o.weight.detach(),
@@ -295,8 +334,9 @@ def quantize_model_gpnc_v2_ldlq(
                 compute_dtype=dtype,
             )
             block.self_attn.o_proj = GPNCv2QuadLinear(packed_o, bias=lin_o.bias, compute_dtype=dtype)
-            del H_o, cap2
+            del H_o
             layer_seq += 1
+            torch.cuda.empty_cache()
 
             # Stage 3: gate_proj, up_proj (share post_attention_layernorm output)
             cap3 = capture_inputs_for_modules({"gate_proj": block.mlp.gate_proj})
@@ -319,11 +359,13 @@ def quantize_model_gpnc_v2_ldlq(
                 del H_rot
                 layer_seq += 1
             del x_mlp, cap3
+            torch.cuda.empty_cache()
 
-            # Stage 4: down_proj (captured AFTER gate_proj & up_proj quantized so down_proj absorbs MLP drift!)
-            cap4 = capture_inputs_for_modules({"down_proj": block.mlp.down_proj})
-            H_d = _compute_rotated_hessian(cap4["down_proj"], layer_seq, device=device)
+            # Stage 4: down_proj (online Hessian AFTER gate/up quantized — zero 2.5 GB CPU spike on 7B!)
+            H_d = capture_online_hessian(block.mlp.down_proj, layer_seq)
             lin_d = block.mlp.down_proj
+            # Pass H_d in a single-element list so we can drop caller reference before Cholesky peak if needed,
+            # or free immediately right after quantize returns (H_d mutated in-place, zero clone!)
             packed_d = quantize_linear_gpnc_v2_ldlq(
                 lin_d.weight.detach(),
                 H_d,
@@ -335,11 +377,12 @@ def quantize_model_gpnc_v2_ldlq(
                 storage_device=device,
                 compute_dtype=dtype,
             )
+            del H_d
             block.mlp.down_proj = GPNCv2QuadLinear(packed_d, bias=lin_d.bias, compute_dtype=dtype)
-            del H_d, cap4
             layer_seq += 1
+            torch.cuda.empty_cache()
 
-            # Propagate quantized block outputs forward as calibration inputs to block l+1!
+            # Propagate quantized block outputs forward as calibration inputs to block l+1, then offload block to CPU!
             next_hiddens: List[torch.Tensor] = []
             for h_b in hiddens_cpu:
                 hb = h_b.to(dev)
@@ -348,6 +391,7 @@ def quantize_model_gpnc_v2_ldlq(
                 h_next = out[0] if isinstance(out, tuple) else out
                 next_hiddens.append(h_next.detach().cpu())
             hiddens_cpu = next_hiddens
+            block.cpu()
         else:
             for parent, attr in (
                 (block.self_attn, "q_proj"),
@@ -366,16 +410,20 @@ def quantize_model_gpnc_v2_ldlq(
                     codebook_4x64=cb,
                     double_hadamard=double_hadamard,
                     compute_device=device,
-                    storage_device=device,
+                    storage_device="cpu",
                     compute_dtype=dtype,
                 )
                 setattr(parent, attr, GPNCv2QuadLinear(packed, bias=lin.bias, compute_dtype=dtype))
                 layer_seq += 1
+            block.cpu()
 
         if (l_idx + 1) % 4 == 0 or l_idx == 0 or l_idx == num_layers - 1:
             print(f"  [gpnc_v2_ldlq] quantized layer {l_idx + 1}/{num_layers} ({time.perf_counter() - t0:.1f}s)", flush=True)
         torch.cuda.empty_cache()
 
+    # Move all compact 1.750-bit quantized blocks + embeddings/head onto GPU for evaluation
+    for block in model.model.layers:
+        block.to(dev)
     model.model.embed_tokens.to(dev)
     model.model.norm.to(dev)
     model.lm_head.to(dev)
