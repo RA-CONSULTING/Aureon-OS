@@ -454,6 +454,36 @@
       </table>
     </div>
 
+    <h2>🚀 Quickstart, Citation (BibTeX) &amp; Collaboration</h2>
+    <p class="section-sub">Run Aureon OS 100% locally with zero external LLM APIs, cite the HNC Harmonic LLM v2.1 preprint, or connect with R&amp;A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies).</p>
+    <div class="card-grid">
+      <article class="card">
+        <div class="card-head"><h3>Plug-and-Play Local Boot</h3><span class="pill pill-live">MIT License</span></div>
+        <pre style="margin:0;padding:0.75rem;background:#020617;border:1px solid #1e293b;border-radius:8px;overflow:auto;font-size:0.8rem;color:#e2e8f0;">git clone https://github.com/RA-CONSULTING/Aureon-OS.git
+cd Aureon-OS
+./install.sh --smoke          # Zero-order check
+./scripts/launch/aureon-plug-live.sh  # Full sovereign stack</pre>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>Cite This Work (BibTeX)</h3><button type="button" class="btn" id="copy-bib" style="padding:0.25rem 0.65rem;font-size:0.78rem;">Copy BibTeX</button></div>
+        <pre id="bibtex-block" style="margin:0;padding:0.75rem;background:#020617;border:1px solid #1e293b;border-radius:8px;overflow:auto;font-size:0.76rem;color:#e2e8f0;">@article{leckey2026hncv21,
+  author  = {Leckey, Gary Anthony},
+  title   = {The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression},
+  year    = {2026},
+  doi     = {10.5281/zenodo.25732746},
+  url     = {https://huggingface.co/AureonZorza}
+}</pre>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>Company &amp; Research Contact</h3><span class="pill pill-data">NI696693</span></div>
+        <p><strong>R&amp;A Consulting and Brokerage Services Ltd</strong> trading as <strong>Aureon Zorza Technologies</strong> · 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX · Silver-level Innovate NI Innovator · Research identity: <strong>Aureon Institute</strong>.</p>
+        <div class="card-links">
+          <a href="https://aureonzorzatechnologies.pl" target="_blank" rel="noopener">aureonzorzatechnologies.pl →</a>
+          <a href="https://github.com/RA-CONSULTING/Aureon-OS/discussions" target="_blank" rel="noopener">GitHub Discussions →</a>
+        </div>
+      </article>
+    </div>
+
     <footer>
       <div>
         <strong>Aureon Zorza Technologies</strong> · R&amp;A Consulting and Brokerage Services Ltd (NI696693, Belfast NI) · MIT License
@@ -541,6 +571,20 @@
 
     clusterSel.addEventListener("change", renderPapers);
     searchInp.addEventListener("input", renderPapers);
+
+    const copyBtn = document.getElementById("copy-bib");
+    const bibEl = document.getElementById("bibtex-block");
+    if (copyBtn && bibEl) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(bibEl.textContent);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy BibTeX"; }, 1800);
+        } catch {
+          copyBtn.textContent = "Select & Copy";
+        }
+      });
+    }
   </script>
 </body>
 </html>

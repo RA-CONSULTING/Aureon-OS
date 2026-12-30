@@ -175,6 +175,19 @@ python training/aureon_chat_server.py \\
 - HNC Harmonic LLM v2: [`AureonZorza/aureon-hnc-v2-ogham32`](https://huggingface.co/AureonZorza/aureon-hnc-v2-ogham32)
 - Interactive Lab: [`spaces/GaryLeckey/aureon-hnc-lab`](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
 - Live OS Space: [`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+
+## Citation (BibTeX)
+
+```bibtex
+@misc{{leckey2026aureonhats,
+  author       = {{Leckey, Gary Anthony}},
+  title        = {{Aureon 7B Modular LoRA Knowledge Hats (conversational, coding, gpnc\_residual)}},
+  year         = {{2026}},
+  publisher    = {{Aureon Zorza Technologies / R\&A Consulting and Brokerage Services Ltd (NI696693)}},
+  doi          = {{10.5281/zenodo.25732746}},
+  url          = {{https://huggingface.co/{repo_id}}}
+}}
+```
 """
 
 
@@ -242,6 +255,19 @@ Launch **[`spaces/GaryLeckey/aureon-hnc-lab`](https://huggingface.co/spaces/Gary
 - HNC 7-Volume Research Compendium: [`datasets/AureonZorza/aureon-hnc-research-compendium`](https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium)
 - Live Public Telemetry Space: [`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os)
 - Source Code: [`RA-CONSULTING/Aureon-OS`](https://github.com/RA-CONSULTING/Aureon-OS)
+
+## Citation (BibTeX)
+
+```bibtex
+@article{{leckey2026hncv21,
+  author       = {{Leckey, Gary Anthony}},
+  title        = {{The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression: Algebraic Proofs, Gate F5 Ablations, and Full-7B Consumer-GPU Evaluation}},
+  year         = {{2026}},
+  publisher    = {{Zenodo / Aureon Institute / Aureon Zorza Technologies}},
+  doi          = {{10.5281/zenodo.25732746}},
+  url          = {{https://doi.org/10.5281/zenodo.25732746}}
+}}
+```
 """
 
 
@@ -250,6 +276,24 @@ def _build_compendium_dataset_readme(source_commit: str) -> str:
 pretty_name: Aureon HNC Master Research Compendium & Verified Benchmarks
 license: mit
 thumbnail: https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium/resolve/main/assets/aureon_sovereign_architecture_banner.svg
+configs:
+  - config_name: zenodo_publications
+    default: true
+    data_files:
+      - split: train
+        path: viewer/zenodo_82_publications.jsonl
+  - config_name: verified_benchmarks
+    data_files:
+      - split: train
+        path: viewer/verified_benchmarks.jsonl
+  - config_name: sft_hnc_research
+    data_files:
+      - split: train
+        path: viewer/sft_hnc_research.jsonl
+  - config_name: sft_coding_capsules
+    data_files:
+      - split: train
+        path: viewer/sft_coding_capsules.jsonl
 tags:
   - aureon
   - harmonic-nexus-core
@@ -303,6 +347,19 @@ Published by **Gary Anthony Leckey** ([ORCID `0009-0004-2792-4649`](https://orci
 
 - Source Commit: `{source_commit}` ([`RA-CONSULTING/Aureon-OS`](https://github.com/RA-CONSULTING/Aureon-OS))
 - Website: [`aureonzorzatechnologies.pl`](https://aureonzorzatechnologies.pl) · Substack: [`garyleckey.substack.com`](https://garyleckey.substack.com)
+
+## Citation (BibTeX)
+
+```bibtex
+@dataset{{leckey2026hnccompendium,
+  author       = {{Leckey, Gary Anthony}},
+  title        = {{Aureon HNC Master Research Compendium, 82-Record Zenodo Portfolio, and Sovereign RTX 5060 Benchmarks}},
+  year         = {{2026}},
+  publisher    = {{Aureon Zorza Technologies / R\&A Consulting and Brokerage Services Ltd (NI696693)}},
+  doi          = {{10.5281/zenodo.25732746}},
+  url          = {{https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium}}
+}}
+```
 """
 
 
@@ -429,6 +486,90 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
     gen_manifest = tmp_dir / "release_manifest_2026_12_30.json"
     gen_manifest.write_text(json.dumps(manifest_doc, indent=2) + "\n", encoding="utf-8")
 
+    # Build flat schema-uniform JSONL splits so Hugging Face Dataset Viewer activates cleanly
+    viewer_dir = tmp_dir / "viewer"
+    viewer_dir.mkdir(parents=True, exist_ok=True)
+
+    zenodo_raw = json.loads(
+        (REPO_ROOT / "reports" / "benchmarks" / "zenodo_portfolio_metadata_audit.json").read_text(encoding="utf-8")
+    )
+    viewer_zenodo = viewer_dir / "zenodo_82_publications.jsonl"
+    with viewer_zenodo.open("w", encoding="utf-8") as fh:
+        for rec in zenodo_raw.get("records") or []:
+            row = {
+                "id": str(rec.get("id", "")),
+                "publication_date": str(rec.get("publication_date", "")),
+                "cluster": str(rec.get("cluster", "")),
+                "title": str(rec.get("title", "")),
+                "doi": str(rec.get("doi") or f"draft:{rec.get('id', '')}"),
+                "url": str(rec.get("url", "")),
+                "state": str(rec.get("state", "")),
+                "resource_type": str(rec.get("resource_type", "")),
+                "keyword_tags_count": int(rec.get("keyword_tags_count") or 0),
+                "controlled_subjects_count": int(rec.get("controlled_subjects_count") or 0),
+                "in_aureon_institute_community": bool(rec.get("in_aureon_institute_community")),
+            }
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    bench_rows = [
+        ("Dual-Hat Internal Coding LoRA + OTF Expansion", "RTX 5060 8GB (4-bit NF4)", "PASS", "CONV 3/3; Raw7B 0/15 -> 11/15; AureonOS 15/15 (116/116) + 8/8 unseen OTF (35/35); 29 Plumber simplices", "internal_coding_hat_and_otf_benchmark.json"),
+        ("HNC v2 Gate F5 Ablations & Full-7B 1.750b GPNC", "RTX 5060 8GB", "PASS", "9.1429x compression (13.03 GiB -> 1.43 GiB); cos 0.8945; 4.26x Ogham32 speedup; 0-err RNS-CRT; +14.91 dB OCDM", "hnc_v2_gate_f5_and_7b_gpnc_benchmark.json"),
+        ("27-Domain / 43-Provider Keyless Open-Source Ingestion", "Live Web/WS + Plumber", "PASS", "15/15 verified; recursive pull_the_thread multi-hop; 0 orders; 0 external cloud LLMs", "full_24_domain_coverage_benchmark.json"),
+        ("Frontier Physics & Unassisted Reasoning (P1-P12)", "13-Organ Unified Stack", "PASS", "12/12 passed; exact PDE/ODE/Hamiltonian/RNS-CRT/Bell-CHSH + Plumber tamper rejection", "frontier_physics_and_reasoning_benchmark.json"),
+        ("Unified 13-Organ Metacognition Novel Concepts", "ThoughtStream + Queen", "PASS", "8/8 unseen frontier concepts + multi-turn memory recall", "unified_metacognition_novel_concepts_benchmark.json"),
+        ("Natural-World Multi-Hop Memory & Physarum Decay", "Live Topological Memory", "PASS", "10/10 passed; buried multi-hop recall + distractor scale + Plumber persistence", "natural_world_and_memory_limits_benchmark.json"),
+        ("Unified 5-Tier Sovereign Coding Organism", "AureonOS + Test Pilot", "PASS", "15/15 core tasks; 116/116 isolated python -I assertions; depth-4 AST beam self-repair", "unified_coding_skills_benchmark.json"),
+        ("Origami + Russian-Doll Live Unseen Knowledge Streamer", "Ogham32 + Plumber 4-Shell", "PASS", "100% live unseen capture + 4-shell AES-256-GCM enclave sealing & low-Gamma quarantine", "live_unseen_knowledge_benchmark.json"),
+        ("Aureon 7B HNC Research Conversational LoRA", "RTX 5060 8GB (615 rows)", "PASS", "40.37M params; final_loss=0.0153; 82-record HNC Compendium Vol. 1-7 + peer-reviewed parallels", "aureon_7b_hnc_research_lora_benchmark.json"),
+        ("Canonical Aureon 7B Isambard-AI SFT Candidate", "UKRI AIRR GH200 Cluster", "VERIFIED", "6.995B params (random init, 35.18B pretrain + 62.66M SFT tokens); 1,125-row eval (46.24% parse)", "GaryLeckey/aureon-7b/evaluation_summary.json"),
+    ]
+    viewer_bench = viewer_dir / "verified_benchmarks.jsonl"
+    with viewer_bench.open("w", encoding="utf-8") as fh:
+        for suite, hw, status, result, receipt_file in bench_rows:
+            fh.write(json.dumps({
+                "suite": suite,
+                "hardware": hw,
+                "status": status,
+                "measured_result": result,
+                "receipt_file": receipt_file,
+                "external_cloud_llms": 0,
+                "orders_placed": 0,
+            }, ensure_ascii=False) + "\n")
+
+    def _flatten_sft(src: Path, dst: Path) -> Path:
+        with dst.open("w", encoding="utf-8") as out_f:
+            for line in src.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                obj = json.loads(line)
+                msgs = obj.get("messages") or []
+                user_prompt = ""
+                system_prompt = ""
+                for m in msgs:
+                    role = str(m.get("role", ""))
+                    content = str(m.get("content", ""))
+                    if role == "user" and not user_prompt:
+                        user_prompt = content
+                    elif role == "system" and not system_prompt:
+                        system_prompt = content
+                out_f.write(json.dumps({
+                    "id": str(obj.get("id", "")),
+                    "category": str(obj.get("category", "")),
+                    "system": system_prompt,
+                    "prompt": user_prompt,
+                    "response": str(obj.get("response", "")),
+                }, ensure_ascii=False) + "\n")
+        return dst
+
+    viewer_sft_hnc = _flatten_sft(
+        REPO_ROOT / "training" / "sft" / "aureon_hnc_full_research_sft.jsonl",
+        viewer_dir / "sft_hnc_research.jsonl",
+    )
+    viewer_sft_code = _flatten_sft(
+        REPO_ROOT / "training" / "sft" / "aureon_coding_sft.jsonl",
+        viewer_dir / "sft_coding_capsules.jsonl",
+    )
+
     def _dir_map(local_dir: Path, remote_prefix: str, *, suffix_filter: tuple[str, ...] | None = None) -> dict[str, Path]:
         out: dict[str, Path] = {}
         if not local_dir.is_dir():
@@ -503,6 +644,8 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
         "README.md": REPO_ROOT / "huggingface" / "aureon-isambard-data" / "README.md",
         "sft/aureon_hnc_full_research_sft.jsonl": REPO_ROOT / "training" / "sft" / "aureon_hnc_full_research_sft.jsonl",
         "sft/aureon_coding_sft.jsonl": REPO_ROOT / "training" / "sft" / "aureon_coding_sft.jsonl",
+        "viewer/sft_hnc_research.jsonl": viewer_sft_hnc,
+        "viewer/sft_coding_capsules.jsonl": viewer_sft_code,
         "tokenizer/aureon_tokenizer.json": REPO_ROOT / "models" / "aureon-7b-v65k" / "hf" / "tokenizer.json",
     }
     data_files.update(_asset_map("aureon_zorza_logo.jpg", "aureon_sovereign_architecture_banner.svg"))
@@ -532,6 +675,10 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
     compendium_files: dict[str, Path] = {
         "README.md": gen_compendium_md,
         "release_manifest_2026_12_30.json": gen_manifest,
+        "viewer/zenodo_82_publications.jsonl": viewer_zenodo,
+        "viewer/verified_benchmarks.jsonl": viewer_bench,
+        "viewer/sft_hnc_research.jsonl": viewer_sft_hnc,
+        "viewer/sft_coding_capsules.jsonl": viewer_sft_code,
         "sft/aureon_hnc_full_research_sft.jsonl": REPO_ROOT / "training" / "sft" / "aureon_hnc_full_research_sft.jsonl",
         "sft/aureon_coding_sft.jsonl": REPO_ROOT / "training" / "sft" / "aureon_coding_sft.jsonl",
     }

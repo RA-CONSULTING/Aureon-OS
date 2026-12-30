@@ -214,4 +214,18 @@ that share the same 4-bit NF4 base weights with zero-copy `ContextVar` switching
 - **HNC Harmonic LLM v2 (5-bit Ogham32 + 1.750-bit GPNC + 36-ch OCDM)**: [`GaryLeckey/aureon-hnc-v2-ogham32`](https://huggingface.co/GaryLeckey/aureon-hnc-v2-ogham32) (also mirrored under `hnc_v2_ogham32/`)
 - **Live Public Telemetry Space**: [`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os)
 - **Public MCP Code Mirror**: [`GaryLeckey/aureon-public`](https://huggingface.co/GaryLeckey/aureon-public)
-- **Isambard Datasets & Benchmarks**: [`GaryLeckey/aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data) · [`GaryLeckey/aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs) · [`GaryLeckey/aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive)
+- **Isambard Datasets & Benchmarks**: [`GaryLeckey/aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data) · [`GaryLeckey/aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs) · [`GaryLeckey/aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive) · [`AureonZorza/aureon-hnc-research-compendium`](https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium)
+
+## Citation (BibTeX)
+
+```bibtex
+@misc{leckey2026aureon7b,
+  author       = {Leckey, Gary Anthony},
+  title        = {Aureon 7B and the HNC Harmonic LLM (v2.1): From-Scratch 6.995B Sovereign Pretraining on Isambard-AI GH200, Multi-Hat QLoRA, 5-Bit Ogham32 Wavepackets, and 1.750-Bit GPNC},
+  year         = {2026},
+  publisher    = {Aureon Zorza Technologies / R\&A Consulting and Brokerage Services Ltd (NI696693)},
+  doi          = {10.5281/zenodo.25732746},
+  url          = {https://huggingface.co/GaryLeckey/aureon-7b},
+  note         = {ORCID: 0009-0004-2792-4649 · Code: https://github.com/RA-CONSULTING/Aureon-OS}
+}
+```

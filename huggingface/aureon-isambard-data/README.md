@@ -2,6 +2,16 @@
 pretty_name: Aureon Isambard Data
 license: other
 thumbnail: https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data/resolve/main/assets/aureon_sovereign_architecture_banner.svg
+configs:
+  - config_name: sft_hnc_research
+    default: true
+    data_files:
+      - split: train
+        path: viewer/sft_hnc_research.jsonl
+  - config_name: sft_coding_capsules
+    data_files:
+      - split: train
+        path: viewer/sft_coding_capsules.jsonl
 tags:
   - aureon
   - hnc

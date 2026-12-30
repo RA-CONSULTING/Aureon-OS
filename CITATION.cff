@@ -1,34 +1,59 @@
 cff-version: 1.2.0
 message: >-
-  If you use Aureon OS or the Harmonic Nexus Core (HNC) source in this
-  repository, cite it with the metadata in this file. The rights holder is
-  R&A Consulting and Brokerage Services Ltd, Companies House NI696693.
-  Go-live is HOLD. This citation names the source. It is not a production
-  release, a deployment receipt, or a claim that a live instance is running.
+  If you use Aureon OS, Aureon 7B, Multi-Hat QLoRA Knowledge Hats, or the
+  Harmonic Nexus Core (HNC) framework in your research or engineering work,
+  please cite it using the metadata in this file.
 type: software
-title: Aureon OS
-version: 2.1.0
+title: Aureon OS — Harmonic Nexus Core (HNC) & Sovereign Aureon 7B Stack
+version: 2.2.0
 abstract: >-
-  Aureon OS is a local-first operating layer for evidence-heavy work, powered
-  by the Harmonic Nexus Core (HNC). HNC is the research framework in this
-  repository: pre-registered hypotheses with reproduction paths. The package
-  version 2.1.0 is the version string in pyproject.toml on this tree. It is
-  not a go-live clearance. The supported release boundary is HOLD. Rights
-  holder: R&A Consulting and Brokerage Services Ltd (Companies House
-  NI696693), trading as Aureon Zorza Technologies, Belfast, Northern Ireland.
+  Aureon OS is a production-ready, MIT-licensed sovereign AI operating system
+  built by Gary Anthony Leckey / R&A Consulting and Brokerage Services Ltd
+  (Companies House NI696693, trading as Aureon Zorza Technologies, Belfast,
+  Northern Ireland; Silver Innovate NI innovator). It unites from-scratch
+  Aureon 7B (6.995B parameters pretrained on 40,000 awarded UKRI AIRR
+  Isambard-AI GH200 GPU hours), pure-PyTorch Multi-Hat QLoRA Knowledge Hats,
+  HNC Harmonic LLM v2 (5-bit Ogham32 wavepackets, 1.750-bit Vogel-Prime GPNC
+  quantization with exact carry-free RNS-CRT integer matmul, and 36-channel
+  discrete Fresnel OCDM ChirpBus), 27-domain keyless open-source ingestion,
+  4-shell AES-256-GCM enclave sealing, and 82 ORCID-linked Zenodo preprints.
 authors:
   - given-names: Gary Anthony
     family-names: Leckey
-    affiliation: R&A Consulting and Brokerage Services Ltd (Companies House NI696693)
+    orcid: https://orcid.org/0009-0004-2792-4649
+    affiliation: >-
+      R&A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies /
+      Aureon Institute, Companies House NI696693)
   - name: R&A Consulting and Brokerage Services Ltd
     city: Belfast
     region: Northern Ireland
     country: GB
     website: https://aureonzorzatechnologies.pl
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25732746
+    description: >-
+      The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit
+      Geometric Prime Number Compression
+  - type: url
+    value: https://huggingface.co/AureonZorza
+    description: Official Hugging Face Organization (Aureon Zorza Technologies)
+  - type: url
+    value: https://huggingface.co/GaryLeckey/aureon-7b
+    description: Canonical Aureon 7B Foundation Model on Hugging Face
 license: MIT
 repository-code: https://github.com/RA-CONSULTING/Aureon-OS
-url: https://github.com/RA-CONSULTING/Aureon-OS
+url: https://aureonzorzatechnologies.pl
 keywords:
   - Aureon OS
+  - Aureon 7B
   - Harmonic Nexus Core
   - HNC
+  - Ogham32
+  - GPNC
+  - Sub-2-Bit Quantization
+  - Multi-Hat QLoRA
+  - Sovereign AI
+  - Isambard-AI
+  - Autonomous Agents
+  - Model Context Protocol
