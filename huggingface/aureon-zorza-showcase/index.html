@@ -517,7 +517,7 @@
           <td style="white-space:nowrap;">${esc(r.publication_date)}</td>
           <td><code>${esc(r.cluster)}</code></td>
           <td>${esc(r.title)}</td>
-          <td style="white-space:nowrap;"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.doi)} ↗</a></td>
+          <td style="white-space:nowrap;"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.doi || ("Draft #" + r.id))} ↗</a></td>
         </tr>
       `).join("");
     }

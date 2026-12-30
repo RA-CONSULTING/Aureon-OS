@@ -4,12 +4,13 @@ Runs the real MIT-licensed Aureon-OS HNC Harmonic LLM v2 mathematical kernels li
   - 5-Bit Ogham32 Lossless Wavepacket Transducer (`aureon.decoders.ogham_wavepacket`)
   - 1.750-Bit GPNC Vogel-Prime Quantization, Carry-Free RNS-CRT & Gödel-Prime Mycelia (`aureon.core.gpnc_prime_compression`)
   - 36-Channel Discrete Fresnel OCDM ChirpBus (`aureon.core.chirp_bus_ocdm`)
-  - Canonical HNC Master Formula Lambda(t) Phase-Coherence Simulator
+  - Canonical HNC Master Formula Λ(t) Phase-Coherence Simulator
   - Searchable 82-Record Zenodo Portfolio & 10 Verified RTX 5060 Sovereign Benchmark Scorecards
 """
 
 from __future__ import annotations
 
+import html
 import json
 import math
 import sys
@@ -41,10 +42,7 @@ from aureon.core.gpnc_prime_compression import (
 )
 from aureon.decoders.ogham_wavepacket import OghamWavepacketCodec
 
-ASSETS_DIR = APP_DIR / "assets"
-if not ASSETS_DIR.is_dir():
-    ASSETS_DIR = REPO_CANDIDATE / "docs" / "images"
-
+CDN_ASSETS = "https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab/resolve/main/assets"
 DATA_DIR = APP_DIR / "data"
 if not DATA_DIR.is_dir():
     DATA_DIR = REPO_CANDIDATE / "reports" / "benchmarks"
@@ -71,76 +69,76 @@ ZENODO_CLUSTERS = ["All Clusters"] + sorted(
 )
 
 BENCHMARK_ROWS = [
-    [
+    (
         "Dual-Hat Internal Coding LoRA + OTF Expansion",
         "RTX 5060 8GB (4-bit NF4)",
         "CONV 3/3 · Raw7B 0/15 → 11/15 · AureonOS 15/15 (116/116) + 8/8 unseen OTF (35/35) · 29 Plumber simplices",
         "PASS",
         "internal_coding_hat_and_otf_benchmark.json",
-    ],
-    [
+    ),
+    (
         "HNC v2 Gate F5 Ablations & Full-7B 1.750b GPNC",
         "RTX 5060 8GB",
-        "9.1429× compression (13.03 GiB → 1.43 GiB) · cos 0.8945 · 4.26× Ogham32 wall speedup · 0-err RNS-CRT · +14.91 dB OCDM",
+        "9.1429× compression (13.03 GiB → 1.43 GiB) · cos 0.8945 · 4.26× Ogham32 speedup · 0-err RNS-CRT · +14.91 dB OCDM",
         "PASS",
         "hnc_v2_gate_f5_and_7b_gpnc_benchmark.json",
-    ],
-    [
+    ),
+    (
         "27-Domain / 43-Provider Keyless Open-Source Ingestion",
         "Live Web/WS + Plumber",
         "15/15 verified · recursive pull_the_thread multi-hop · 0 orders · 0 external cloud LLMs",
         "PASS",
         "full_24_domain_coverage_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Frontier Physics & Unassisted Reasoning (P1–P12)",
         "13-Organ Unified Stack",
         "12/12 passed · exact PDE/ODE/Hamiltonian/RNS-CRT/Bell-CHSH + Plumber tamper rejection",
         "PASS",
         "frontier_physics_and_reasoning_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Unified 13-Organ Metacognition Novel Concepts",
         "ThoughtStream + Queen",
         "8/8 unseen frontier concepts + multi-turn memory recall",
         "PASS",
         "unified_metacognition_novel_concepts_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Natural-World Multi-Hop Memory & Physarum Decay",
         "Live Topological Memory",
         "10/10 passed · buried multi-hop recall + distractor scale + Plumber persistence",
         "PASS",
         "natural_world_and_memory_limits_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Unified 5-Tier Sovereign Coding Organism",
         "AureonOS + Test Pilot",
         "15/15 core tasks · 116/116 isolated python -I assertions · depth-4 AST beam self-repair",
         "PASS",
         "unified_coding_skills_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Origami + Russian-Doll Live Unseen Knowledge Streamer",
         "Ogham32 + Plumber 4-Shell",
         "100% live unseen capture + 4-shell AES-256-GCM enclave sealing & low-Γ quarantine",
         "PASS",
         "live_unseen_knowledge_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Aureon 7B HNC Research Conversational LoRA",
         "RTX 5060 8GB (608 rows)",
-        "40.37M params · final_loss=0.0153 · 83-record HNC Compendium Vol. 1–7 + peer-reviewed parallels",
+        "40.37M params · final_loss=0.0153 · 82-record HNC Compendium Vol. 1–7 + peer-reviewed parallels",
         "PASS",
         "aureon_7b_hnc_research_lora_benchmark.json",
-    ],
-    [
+    ),
+    (
         "Canonical Aureon 7B Isambard-AI SFT Candidate",
         "UKRI AIRR GH200 Cluster",
         "6.995B params (random init, 35.18B pretrain + 62.66M SFT tokens) · 1,125-row eval (46.24% parse)",
         "VERIFIED",
         "GaryLeckey/aureon-7b (evaluation_summary.json)",
-    ],
+    ),
 ]
 
 OGHAM_PRESETS = {
@@ -164,9 +162,24 @@ OGHAM_PRESETS = {
 }
 
 
-def _img_path(filename: str) -> str | None:
-    p = ASSETS_DIR / filename
-    return str(p) if p.is_file() else None
+def _render_benchmarks_html() -> str:
+    rows_html = "".join(
+        f"<tr>"
+        f"<td><strong>{html.escape(suite)}</strong></td>"
+        f"<td>{html.escape(hw)}</td>"
+        f"<td>{html.escape(res)}</td>"
+        f"<td><span class='aureon-badge'>{html.escape(status)}</span></td>"
+        f"<td><code>{html.escape(receipt)}</code></td>"
+        f"</tr>"
+        for suite, hw, res, status, receipt in BENCHMARK_ROWS
+    )
+    return (
+        "<div class='aureon-table-wrap'>"
+        "<table class='aureon-table'>"
+        "<thead><tr><th>Benchmark Suite</th><th>Hardware / Stack</th><th>Verified Measured Result</th><th>Status</th><th>Receipt</th></tr></thead>"
+        f"<tbody>{rows_html}</tbody>"
+        "</table></div>"
+    )
 
 
 def run_ogham32_lab(text: str) -> tuple[str, str, str]:
@@ -228,7 +241,6 @@ def run_gpnc_lab(
     cos = float(torch.nn.functional.cosine_similarity(w.flatten(), w_hat.flatten(), dim=0))
     rel_l2 = float(torch.norm(w - w_hat) / max(1e-12, float(torch.norm(w))))
 
-    # Exact carry-free RNS-CRT integer matrix multiplication
     moduli = (
         (2, 3, 5, 7, 11, 13, 17, 19)
         if int(rns_primes_count) <= 8
@@ -241,10 +253,8 @@ def run_gpnc_lab(
     c_exact = a_int @ b_int
     rns_max_err = int(np.max(np.abs(c_rns - c_exact)))
 
-    # Baker prime-log spectral gap
     baker = verify_baker_spectral_gap(6)
 
-    # 64-bit Gödel-Prime Simplicial Mycelia
     def _parse_anchors(raw_s: str, default: list[int]) -> list[int]:
         vals: list[int] = []
         for tok in raw_s.replace(";", ",").split(","):
@@ -316,11 +326,9 @@ def run_ocdm_and_hnc_lab(
     seed = int(seed)
     res = OCDM_MODEM.self_test_snr(snr_db=float(snr_db), seed=seed)
 
-    # Sweep SNR curve for visual matched-filter gain proof
     snr_grid = np.linspace(-10.0, 20.0, 13)
     out_snrs = [OCDM_MODEM.self_test_snr(snr_db=float(s), seed=seed)["matched_filter_output_snr_db"] for s in snr_grid]
 
-    # Deterministic HNC Master Formula Lambda(t) + Coherence Gamma trajectory
     freqs = np.array([7.83, 7.83 * PHI, 7.83 * (PHI ** 2), 528.0 / 64.0, 14.3, 20.8], dtype=np.float64)
     weights = np.array([0.30, 0.22, 0.18, 0.14, 0.09, 0.07], dtype=np.float64)
     dt = 0.05
@@ -335,7 +343,6 @@ def run_ocdm_and_hnc_lab(
         delayed = lam[i - tau] if i >= tau else 0.0
         dlam = substrate - prev
         lam[i] = substrate + float(alpha) * math.tanh(1.5 * dlam) + float(beta) * delayed
-        # Kuramoto-style phase order parameter over harmonic modes modulated by stability
         r_order = abs(np.mean(np.exp(1j * (phases + 0.15 * lam[i]))))
         gamma[i] = float(np.clip(0.55 + 0.42 * r_order - 0.04 * abs(dlam), 0.0, 0.999))
 
@@ -344,15 +351,15 @@ def run_ocdm_and_hnc_lab(
     lighthouse_hits = int(np.sum(gamma >= 0.945))
     gain_db = float(res["matched_filter_output_snr_db"]) - float(snr_db)
 
-    summary_md = f"""### Live 36-Channel Fresnel OCDM ChirpBus & HNC $\\Lambda(t)$ Receipt
+    summary_md = f"""### Live 36-Channel Fresnel OCDM ChirpBus & HNC Λ(t) Receipt
 
 | Subsystem | Measured Live Output |
 | --- | --- |
 | **OCDM Frame & Prime Channels** | `N={res['frame_size']}` · `{res['n_channels']}` prime-slot Fresnel channels · **`{res['compression_vs_2949120b']:.1f}×`** checkpoint fold |
 | **Noiseless Reconstruction Error** | **`{res['noiseless_max_err']:.3e}`** (machine epsilon) |
 | **AWGN Input → Matched-Filter Output SNR** | `{float(snr_db):+.1f} dB` → **`{res['matched_filter_output_snr_db']:+.3f} dB`** (**`{gain_db:+.2f} dB` processing gain**) |
-| **HNC $\\Lambda(t)$ Trajectory (`{steps}` steps)** | Final $\\Lambda(t) = {lam[-1]:.4f}$ · Mean $\\Gamma = {mean_gamma:.4f}$ · Peak $\\Gamma = {peak_gamma:.4f}$ |
-| **Lighthouse Gate ($\\Gamma \\ge 0.945$)** | `{lighthouse_hits}` steps cleared |
+| **HNC Λ(t) Trajectory (`{steps}` steps)** | Final Λ(t) = `{lam[-1]:.4f}` · Mean Γ = `{mean_gamma:.4f}` · Peak Γ = `{peak_gamma:.4f}` |
+| **Lighthouse Gate (Γ ≥ 0.945)** | `{lighthouse_hits}` steps cleared |
 """
 
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.8), dpi=120)
@@ -384,9 +391,9 @@ def run_ocdm_and_hnc_lab(
     return summary_md, fig
 
 
-def filter_zenodo_records(cluster: str, query: str) -> tuple[str, list[list[str]]]:
+def filter_zenodo_records(cluster: str, query: str) -> tuple[str, str]:
     q = (query or "").strip().lower()
-    rows: list[list[str]] = []
+    matched: list[dict[str, Any]] = []
     for rec in ZENODO_RECORDS:
         c = str(rec.get("cluster", ""))
         if cluster != "All Clusters" and c != cluster:
@@ -395,15 +402,27 @@ def filter_zenodo_records(cluster: str, query: str) -> tuple[str, list[list[str]
         doi = str(rec.get("doi", ""))
         if q and q not in title.lower() and q not in doi.lower() and q not in c.lower():
             continue
-        rows.append([
-            str(rec.get("publication_date", "")),
-            c,
-            title,
-            doi,
-            str(rec.get("url", "")),
-        ])
-    status = f"Showing **{len(rows)}** of **{len(ZENODO_RECORDS)}** ORCID-linked Zenodo records (`aureon-institute` community)."
-    return status, rows
+        matched.append(rec)
+
+    status = f"Showing **{len(matched)}** of **{len(ZENODO_RECORDS)}** ORCID-linked Zenodo records (`aureon-institute` community)."
+    rows_html = "".join(
+        "<tr>"
+        f"<td style='white-space:nowrap;'>{html.escape(str(r.get('publication_date', '')))}</td>"
+        f"<td><code>{html.escape(str(r.get('cluster', '')))}</code></td>"
+        f"<td>{html.escape(str(r.get('title', '')))}</td>"
+        f"<td style='white-space:nowrap;'><a href='{html.escape(str(r.get('url', '')))}' target='_blank' rel='noopener'>"
+        f"{html.escape(str(r.get('doi') or ('Draft #' + str(r.get('id', '')))))} ↗</a></td>"
+        "</tr>"
+        for r in matched
+    )
+    table_html = (
+        "<div class='aureon-table-wrap'>"
+        "<table class='aureon-table'>"
+        "<thead><tr><th>Date</th><th>Domain Cluster</th><th>Publication Title</th><th>DOI / Link</th></tr></thead>"
+        f"<tbody>{rows_html}</tbody>"
+        "</table></div>"
+    )
+    return status, table_html
 
 
 CUSTOM_CSS = """
@@ -413,10 +432,77 @@ CUSTOM_CSS = """
   border-radius: 14px;
   padding: 20px 24px;
   margin-bottom: 14px;
-  color: #f8fafc;
+  color: #f8fafc !important;
 }
+.aureon-hero h1 { color: #ffffff !important; margin: 0; font-size: 1.8rem; }
+.aureon-hero p, .aureon-hero b { color: #e2e8f0 !important; }
 .aureon-hero a { color: #facc15 !important; font-weight: 600; text-decoration: none; }
 .aureon-hero a:hover { text-decoration: underline; }
+.aureon-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin: 10px 0 18px 0;
+}
+.aureon-shot {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+}
+.aureon-shot img {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  background: #020617;
+}
+.aureon-shot .cap {
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  color: #e2e8f0 !important;
+  font-weight: 600;
+}
+.aureon-table-wrap {
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #0f172a;
+}
+.aureon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  color: #f1f5f9 !important;
+}
+.aureon-table th {
+  position: sticky;
+  top: 0;
+  background: #1e293b;
+  color: #f8fafc !important;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #334155;
+}
+.aureon-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #1e293b;
+  color: #e2e8f0 !important;
+  vertical-align: top;
+}
+.aureon-table a { color: #93c5fd !important; font-weight: 600; }
+.aureon-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid #22c55e;
+  color: #86efac !important;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
 """
 
 
@@ -431,8 +517,8 @@ def build_demo() -> gr.Blocks:
             <div class="aureon-hero">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
                 <div>
-                  <h1 style="margin:0;font-size:1.85rem;color:#ffffff;">🌀 Aureon Zorza Technologies — HNC &amp; Sovereign AI Interactive Lab</h1>
-                  <p style="margin:6px 0 0 0;color:#cbd5e1;font-size:0.98rem;">
+                  <h1>🌀 Aureon Zorza Technologies — HNC &amp; Sovereign AI Interactive Lab</h1>
+                  <p style="margin:6px 0 0 0;font-size:0.96rem;">
                     <b>Gary Anthony Leckey</b> · R&amp;A Consulting and Brokerage Services Ltd (NI696693, Belfast NI · Silver Innovate NI) ·
                     <b>40,000 UKRI AIRR Isambard-AI GH200 GPU Hours</b> · <b>82 Curated Zenodo Preprints</b> · <b>Zero External Cloud LLMs</b>
                   </p>
@@ -454,13 +540,20 @@ def build_demo() -> gr.Blocks:
 
         with gr.Tabs():
             with gr.Tab("🏛️ Showcase & Architecture"):
-                with gr.Row():
-                    banner = _img_path("aureon_zorza_logo.jpg")
-                    arch = _img_path("aureon_sovereign_architecture_banner.svg")
-                    if banner:
-                        gr.Image(value=banner, label="Aureon Zorza Technologies", show_download_button=False, interactive=False, height=230)
-                    if arch:
-                        gr.Image(value=arch, label="Aureon OS Sovereign Architecture", show_download_button=False, interactive=False, height=230)
+                gr.HTML(
+                    f"""
+                    <div class="aureon-gallery">
+                      <div class="aureon-shot">
+                        <img src="{CDN_ASSETS}/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" />
+                        <div class="cap">Aureon Zorza Technologies — Belfast, NI (Silver Innovate NI)</div>
+                      </div>
+                      <div class="aureon-shot">
+                        <img src="{CDN_ASSETS}/aureon_sovereign_architecture_banner.svg" alt="Aureon OS Sovereign Architecture" style="object-fit:contain;padding:8px;" />
+                        <div class="cap">Aureon OS Sovereign Architecture (100% In-House Aureon 7B + HNC v2)</div>
+                      </div>
+                    </div>
+                    """
+                )
 
                 gr.Markdown(
                     """
@@ -472,26 +565,36 @@ def build_demo() -> gr.Blocks:
 | **Modular Multi-Hat QLoRA Suite** | [`AureonZorza/aureon-7b-knowledge-hats`](https://huggingface.co/AureonZorza/aureon-7b-knowledge-hats) · [`GaryLeckey/aureon-7b-knowledge-hats`](https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats) | `conversational_lora` (`608` HNC rows), `coding_lora` (`246` Python capsules, `0/15 → 11/15` raw 7B uplift), `gpnc_residual_lora` (`196/196` layers) — `0.00ms` ContextVar switching |
 | **HNC Harmonic LLM v2 Weights & Kernels** | [`AureonZorza/aureon-hnc-v2-ogham32`](https://huggingface.co/AureonZorza/aureon-hnc-v2-ogham32) · [`GaryLeckey/aureon-hnc-v2-ogham32`](https://huggingface.co/GaryLeckey/aureon-hnc-v2-ogham32) | 5-bit Ogham32 + 1.750-bit GPNC (`9.14×` compression) + 36-channel Fresnel OCDM (`+14.91 dB` SNR) |
 | **Full Aureon OS Live Telemetry Space** | [`spaces/GaryLeckey/aureon-os`](https://huggingface.co/spaces/GaryLeckey/aureon-os) | 24/7 Docker Space serving real-time Aureon OS Operator Console, HNC field, Auris, QGITA & read-only telemetry |
+| **Aureon Zorza Showcase Portal** | [`spaces/AureonZorza/aureon-zorza-showcase`](https://huggingface.co/spaces/AureonZorza/aureon-zorza-showcase) | Instant zero-sleep showcase portal with UI gallery & interactive 82-record Zenodo library |
 | **HNC 7-Volume Research Compendium** | [`datasets/AureonZorza/aureon-hnc-research-compendium`](https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium) | Complete 7-volume compendium synthesizing 82 Zenodo records, 12 peer-reviewed scientific lineages, and 10 live RTX 5060 benchmarks |
 | **Isambard-AI Open Supercomputer Archives** | [`aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data) · [`aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs) · [`aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive) | Full provenance-tracked Isambard-AI pretrain inputs, SFT runs, evaluations, SystemVerilog RTL receipts, and cluster archives |
 | **Open-Source Code & Publications** | [`RA-CONSULTING/Aureon-OS`](https://github.com/RA-CONSULTING/Aureon-OS) · [`Zenodo aureon-institute`](https://zenodo.org/communities/aureon-institute) · [`Substack`](https://garyleckey.substack.com) | MIT License · `4,559` unique GitHub cloners / `51,287` clones · ORCID [`0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649) |
 """
                 )
 
-                with gr.Row():
-                    for fname, label in (
-                        ("ui_ship_bridge_command_console.png", "Ship Bridge Command Console"),
-                        ("ui_sovereign_agent_harness_entity_loop.png", "Sovereign Agent Harness & Entity Loop"),
-                        ("ui_hnc_llm_v2_ogham_gpnc_chirp.png", "HNC v2 Ogham32 / GPNC / ChirpBus"),
-                    ):
-                        ip = _img_path(fname)
-                        if ip:
-                            gr.Image(value=ip, label=label, show_download_button=False, interactive=False, height=220)
+                gr.HTML(
+                    f"""
+                    <div class="aureon-gallery">
+                      <div class="aureon-shot">
+                        <img src="{CDN_ASSETS}/ui_ship_bridge_command_console.png" alt="Ship Bridge Command Console" />
+                        <div class="cap">Ship Bridge Command Console</div>
+                      </div>
+                      <div class="aureon-shot">
+                        <img src="{CDN_ASSETS}/ui_sovereign_agent_harness_entity_loop.png" alt="Sovereign Agent Harness and Entity Loop" />
+                        <div class="cap">Sovereign Agent Harness &amp; Entity Loop</div>
+                      </div>
+                      <div class="aureon-shot">
+                        <img src="{CDN_ASSETS}/ui_hnc_llm_v2_ogham_gpnc_chirp.png" alt="HNC Harmonic LLM v2 Ogham32 GPNC ChirpBus" />
+                        <div class="cap">HNC v2 Ogham32 / GPNC / ChirpBus</div>
+                      </div>
+                    </div>
+                    """
+                )
 
-            with gr.Tab("🔤 Live 5-Bit Ogham32 Codec"):
+            with gr.Tab("🔤 5-Bit Ogham32"):
                 gr.Markdown(
                     "Type or paste **any UTF-8 text, Python code, math formula, or Unicode string**. "
-                    "This tab runs the real `aureon/decoders/ogham_wavepacket.py` causal FST, optimal DP, and `uint64` SWAR packer live and verifies 100% lossless round-trip bijection."
+                    "Runs the real `aureon/decoders/ogham_wavepacket.py` causal FST, optimal DP, and `uint64` SWAR packer live and verifies 100% lossless round-trip bijection."
                 )
                 ogham_in = gr.Textbox(
                     label="Input UTF-8 Stream",
@@ -517,7 +620,7 @@ def build_demo() -> gr.Blocks:
                 run_ogham_btn.click(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar])
                 demo.load(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar])
 
-            with gr.Tab("💎 Live 1.750-Bit GPNC & RNS-CRT"):
+            with gr.Tab("💎 1.750-Bit GPNC & RNS"):
                 gr.Markdown(
                     "Runs the real `aureon/core/gpnc_prime_compression.py` Walsh-Hadamard + Vogel-Prime 1.750-bit quantizer, "
                     "exact carry-free RNS-CRT integer matrix multiplication, Baker prime-log gap check, and 64-bit Gödel-Prime Simplicial Mycelia live on CPU."
@@ -543,10 +646,10 @@ def build_demo() -> gr.Blocks:
                     outputs=[gpnc_md, gpnc_plot],
                 )
 
-            with gr.Tab("📡 Live 36-Ch OCDM & HNC Λ(t)"):
+            with gr.Tab("📡 OCDM & HNC Λ(t)"):
                 gr.Markdown(
                     "Runs the real `aureon/core/chirp_bus_ocdm.py` 36-channel prime-slot discrete Fresnel OCDM modem "
-                    "under configurable AWGN channel noise alongside the HNC Master Formula $\\Lambda(t)$ and coherence $\\Gamma(t)$."
+                    "under configurable AWGN channel noise alongside the HNC Master Formula Λ(t) and coherence Γ(t)."
                 )
                 with gr.Row():
                     snr_slider = gr.Slider(-10.0, 20.0, value=0.0, step=1.0, label="Channel AWGN Input SNR (dB)")
@@ -568,14 +671,9 @@ def build_demo() -> gr.Blocks:
                     outputs=[ocdm_md, ocdm_plot],
                 )
 
-            with gr.Tab("📚 82 Zenodo Preprints & RTX 5060 Benchmarks"):
+            with gr.Tab("📚 82 Papers & Benchmarks"):
                 gr.Markdown("### Verified Live Benchmarks (100% In-House, Zero External Cloud LLMs)")
-                gr.Dataframe(
-                    headers=["Benchmark Suite", "Hardware / Stack", "Verified Measured Result", "Status", "Receipt"],
-                    value=BENCHMARK_ROWS,
-                    interactive=False,
-                    wrap=True,
-                )
+                gr.HTML(_render_benchmarks_html())
 
                 gr.Markdown(
                     "### Searchable 82-Record Zenodo Research Programme "
@@ -585,20 +683,15 @@ def build_demo() -> gr.Blocks:
                 with gr.Row():
                     cluster_dd = gr.Dropdown(choices=ZENODO_CLUSTERS, value="All Clusters", label="Research Domain Cluster")
                     search_tb = gr.Textbox(placeholder="Search title, DOI, or topic (e.g. Ogham32, GPNC, QGITA, LSSP, photonics)...", label="Filter Papers")
-                zenodo_status = gr.Markdown()
-                zenodo_table = gr.Dataframe(
-                    headers=["Date", "Domain Cluster", "Title", "DOI", "Zenodo URL"],
-                    value=[],
-                    interactive=False,
-                    wrap=True,
-                )
+                init_status, init_table = filter_zenodo_records("All Clusters", "")
+                zenodo_status = gr.Markdown(value=init_status)
+                zenodo_table = gr.HTML(value=init_table)
                 cluster_dd.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table])
                 search_tb.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table])
-                demo.load(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table])
 
     return demo
 
 
 if __name__ == "__main__":
     app = build_demo()
-    app.launch(server_name="0.0.0.0", server_port=7860, allowed_paths=[str(ASSETS_DIR)])
+    app.launch()
