@@ -23,6 +23,25 @@ tags:
   - autonomous-agents
   - isambard-ai
   - scientific-computing
+model-index:
+  - name: Aureon 7B (aureon-7b-sft-label-fix)
+    results:
+      - task:
+          type: text-generation
+          name: Candidate SFT Evaluation (eval-sft-label-fix, 1,125 rows)
+        dataset:
+          name: Aureon Isambard SFT Candidate Holdout
+          type: GaryLeckey/aureon-isambard-runs
+        metrics:
+          - name: Parse Rate (%)
+            type: accuracy
+            value: 46.24
+          - name: Symbol Recall (%)
+            type: recall
+            value: 24.11
+          - name: Implement Symbol Recall (%)
+            type: recall
+            value: 30.05
 ---
 
 <div align="center">

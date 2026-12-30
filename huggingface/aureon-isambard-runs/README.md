@@ -2,6 +2,12 @@
 pretty_name: Aureon Isambard Runs & Verified Benchmarks
 license: other
 thumbnail: https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs/resolve/main/assets/ui_sovereign_agent_harness_entity_loop.png
+configs:
+  - config_name: verified_benchmarks
+    default: true
+    data_files:
+      - split: train
+        path: viewer/verified_benchmarks.jsonl
 tags:
   - aureon
   - hnc

@@ -128,6 +128,28 @@ tags:
   - hnc
   - harmonic-nexus-core
   - sovereign-ai
+model-index:
+  - name: Aureon 7B Multi-Hat QLoRA (coding_lora + conversational_lora)
+    results:
+      - task:
+          type: text-generation
+          name: Sovereign Python Coding & Non-Regression (RTX 5060 8GB)
+        dataset:
+          name: Aureon Sovereign Coding & OTF Benchmark Suite
+          type: AureonZorza/aureon-hnc-research-compendium
+        metrics:
+          - name: Raw 7B Coding Pass Rate (11/15)
+            type: accuracy
+            value: 73.33
+          - name: Aureon-OS Core Coding (15/15)
+            type: accuracy
+            value: 100.0
+          - name: Unseen Held-Out OTF Expansion (8/8)
+            type: accuracy
+            value: 100.0
+          - name: Conversational Non-Regression (3/3)
+            type: accuracy
+            value: 100.0
 ---
 
 <div align="center">
@@ -181,9 +203,9 @@ python training/aureon_chat_server.py \\
 ```bibtex
 @misc{{leckey2026aureonhats,
   author       = {{Leckey, Gary Anthony}},
-  title        = {{Aureon 7B Modular LoRA Knowledge Hats (conversational, coding, gpnc\_residual)}},
+  title        = {{Aureon 7B Modular LoRA Knowledge Hats (conversational, coding, gpnc\\_residual)}},
   year         = {{2026}},
-  publisher    = {{Aureon Zorza Technologies / R\&A Consulting and Brokerage Services Ltd (NI696693)}},
+  publisher    = {{Aureon Zorza Technologies / R\\&A Consulting and Brokerage Services Ltd (NI696693)}},
   doi          = {{10.5281/zenodo.25732746}},
   url          = {{https://huggingface.co/{repo_id}}}
 }}
@@ -214,6 +236,31 @@ tags:
   - wavepacket
   - scientific-computing
   - sovereign-ai
+model-index:
+  - name: HNC Harmonic LLM v2.1 (Ogham32 + 1.750-Bit GPNC + 36-Ch OCDM)
+    results:
+      - task:
+          type: text-generation
+          name: Sub-2-Bit Compression, Bijection & Fresnel OCDM Verification
+        dataset:
+          name: Aureon HNC v2 Gate F5 & Full-7B GPNC Suite
+          type: AureonZorza/aureon-hnc-research-compendium
+        metrics:
+          - name: 7B GPNC Compression vs BF16 (x)
+            type: compression_ratio
+            value: 9.1429
+          - name: 7B GPNC Mean Cosine Similarity
+            type: cosine_similarity
+            value: 0.8945
+          - name: Ogham32 Lossless Bijection (10k Fuzz %)
+            type: accuracy
+            value: 100.0
+          - name: RNS-CRT Exact Integer Matmul Max Error
+            type: mae
+            value: 0.0
+          - name: 36-Ch Fresnel OCDM Output SNR at 0dB AWGN (dB)
+            type: snr
+            value: 14.908
 ---
 
 <div align="center">
@@ -355,7 +402,7 @@ Published by **Gary Anthony Leckey** ([ORCID `0009-0004-2792-4649`](https://orci
   author       = {{Leckey, Gary Anthony}},
   title        = {{Aureon HNC Master Research Compendium, 82-Record Zenodo Portfolio, and Sovereign RTX 5060 Benchmarks}},
   year         = {{2026}},
-  publisher    = {{Aureon Zorza Technologies / R\&A Consulting and Brokerage Services Ltd (NI696693)}},
+  publisher    = {{Aureon Zorza Technologies / R\\&A Consulting and Brokerage Services Ltd (NI696693)}},
   doi          = {{10.5281/zenodo.25732746}},
   url          = {{https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium}}
 }}
@@ -625,6 +672,7 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
         "ogham_wavepacket.py": REPO_ROOT / "aureon" / "decoders" / "ogham_wavepacket.py",
         "gpnc_prime_compression.py": REPO_ROOT / "aureon" / "core" / "gpnc_prime_compression.py",
         "chirp_bus_ocdm.py": REPO_ROOT / "aureon" / "core" / "chirp_bus_ocdm.py",
+        "paper/HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf": REPO_ROOT / "papers" / "hnc_ogham32_gpnc_v2_arxiv" / "HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf",
     }
     hnc_v2_common.update(_asset_map("aureon_zorza_logo.jpg", "ui_hnc_llm_v2_ogham_gpnc_chirp.png"))
     hnc_v2_common.update(_dir_map(REPO_ROOT / "models" / "aureon-hnc-v2-ogham32", ""))
@@ -654,6 +702,7 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
     # 6. GaryLeckey/aureon-isambard-runs
     runs_files: dict[str, Path] = {
         "README.md": REPO_ROOT / "huggingface" / "aureon-isambard-runs" / "README.md",
+        "viewer/verified_benchmarks.jsonl": viewer_bench,
         "adapters/conversational_lora/adapter_config.json": REPO_ROOT / "models" / "aureon-7b-v65k" / "conversational_lora" / "adapter_config.json",
         "adapters/coding_lora/adapter_config.json": REPO_ROOT / "models" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json",
         "adapters/gpnc_residual_lora/adapter_config.json": REPO_ROOT / "models" / "aureon-7b-v65k" / "gpnc_residual_lora" / "adapter_config.json",
@@ -675,6 +724,7 @@ def _collect_plan(source_commit: str, tmp_dir: Path) -> dict[str, dict[str, Any]
     compendium_files: dict[str, Path] = {
         "README.md": gen_compendium_md,
         "release_manifest_2026_12_30.json": gen_manifest,
+        "paper/HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf": REPO_ROOT / "papers" / "hnc_ogham32_gpnc_v2_arxiv" / "HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf",
         "viewer/zenodo_82_publications.jsonl": viewer_zenodo,
         "viewer/verified_benchmarks.jsonl": viewer_bench,
         "viewer/sft_hnc_research.jsonl": viewer_sft_hnc,

@@ -32,38 +32,38 @@
     }
   ],
   "github_repository": "RA-CONSULTING/Aureon-OS",
-  "github_source_commit": "a880e4e162c49353147fa0cee9a5a426a6758b8a",
+  "github_source_commit": "9d1a1a64e587a1eb5d8f11af246cf900a5d2b26c",
   "organization": "AureonZorza",
   "owner": "GaryLeckey",
   "repositories_verified": 13,
   "results": {
     "AureonZorza/aureon-7b-knowledge-hats": {
-      "commit_oid": "d6a9afba36ec35b8d4908d7d00a185b7788c76a1",
+      "commit_oid": "364256ed727a1bded1e5fb2516c6591a37bb8b13",
       "files_uploaded": 15,
       "private": false,
-      "readme_bytes": 5094,
+      "readme_bytes": 5901,
       "readme_status": 200,
       "remote_files_count": 16,
       "repo_type": "model",
       "url": "https://huggingface.co/AureonZorza/aureon-7b-knowledge-hats"
     },
     "AureonZorza/aureon-hnc-research-compendium": {
-      "commit_oid": "0341fb23f84e4cdf5a758ccadd166ceb5b5dee51",
-      "files_uploaded": 43,
+      "commit_oid": "d42e97d8776c3cabf977602ffb3d1ba4c3f879ed",
+      "files_uploaded": 44,
       "private": false,
       "readme_bytes": 5812,
       "readme_status": 200,
-      "remote_files_count": 44,
+      "remote_files_count": 45,
       "repo_type": "dataset",
       "url": "https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium"
     },
     "AureonZorza/aureon-hnc-v2-ogham32": {
-      "commit_oid": "693ade744efdd276519ca09baab0e3a172811277",
-      "files_uploaded": 9,
+      "commit_oid": "e3fb47ee09f829453718692cc6a2b47ca52d6a36",
+      "files_uploaded": 10,
       "private": false,
-      "readme_bytes": 4980,
+      "readme_bytes": 5926,
       "readme_status": 200,
-      "remote_files_count": 10,
+      "remote_files_count": 11,
       "repo_type": "model",
       "url": "https://huggingface.co/AureonZorza/aureon-hnc-v2-ogham32"
     },
@@ -77,20 +77,20 @@
       "url": "https://huggingface.co/spaces/AureonZorza/aureon-zorza-showcase"
     },
     "GaryLeckey/aureon-7b": {
-      "commit_oid": "66b1418e65d4895cdbbe39e947a28323b7ddd8de",
+      "commit_oid": "f1b0b9d687109497014d7ec5ffe4b51b20b29919",
       "files_uploaded": 22,
       "private": false,
-      "readme_bytes": 12324,
+      "readme_bytes": 12938,
       "readme_status": 200,
       "remote_files_count": 31,
       "repo_type": "model",
       "url": "https://huggingface.co/GaryLeckey/aureon-7b"
     },
     "GaryLeckey/aureon-7b-knowledge-hats": {
-      "commit_oid": "4a5dba9cd2c37877edacb99b46c03413295956ed",
+      "commit_oid": "06f33b06370fdcf2f91b352085bb2ce776b30f29",
       "files_uploaded": 15,
       "private": false,
-      "readme_bytes": 5090,
+      "readme_bytes": 5897,
       "readme_status": 200,
       "remote_files_count": 16,
       "repo_type": "model",
@@ -106,17 +106,17 @@
       "url": "https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab"
     },
     "GaryLeckey/aureon-hnc-v2-ogham32": {
-      "commit_oid": "e17409f3cadb9c758218536585e52c94e3fdd8d9",
-      "files_uploaded": 9,
+      "commit_oid": "42b3e31b07daa00c6d9dbfe0d77cfbee57e78527",
+      "files_uploaded": 10,
       "private": false,
-      "readme_bytes": 4977,
+      "readme_bytes": 5923,
       "readme_status": 200,
-      "remote_files_count": 10,
+      "remote_files_count": 11,
       "repo_type": "model",
       "url": "https://huggingface.co/GaryLeckey/aureon-hnc-v2-ogham32"
     },
     "GaryLeckey/aureon-isambard-archive": {
-      "commit_oid": "9d8e980ef7af737c3d50c3d6642e7c09317857ce",
+      "commit_oid": "5e64e44c4f4b72a5e40bf60aa591bd8db716b30c",
       "files_uploaded": 16,
       "private": false,
       "readme_bytes": 4716,
@@ -136,12 +136,12 @@
       "url": "https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data"
     },
     "GaryLeckey/aureon-isambard-runs": {
-      "commit_oid": "afce1f75df7b26e348e1060eb8d91c26fcb7aa21",
-      "files_uploaded": 19,
+      "commit_oid": "4506055b72dc539cd9f5cc322223f2355380af02",
+      "files_uploaded": 20,
       "private": false,
-      "readme_bytes": 5577,
+      "readme_bytes": 5731,
       "readme_status": 200,
-      "remote_files_count": 13062,
+      "remote_files_count": 13063,
       "repo_type": "dataset",
       "url": "https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs"
     },
@@ -155,7 +155,7 @@
       "url": "https://huggingface.co/spaces/GaryLeckey/aureon-os"
     },
     "GaryLeckey/aureon-public": {
-      "commit_oid": "fc88b2e3e009fe47a095f99c76e99dd9ccf90f16",
+      "commit_oid": "bed87a37273114dbc62837b239e8c8b72d0f958e",
       "files_uploaded": 47,
       "private": false,
       "readme_bytes": 17823,
@@ -166,5 +166,5 @@
     }
   },
   "schema": "aureon.huggingface_sync_receipt.v2",
-  "timestamp_utc": "2026-12-30T13:35:12Z"
+  "timestamp_utc": "2026-12-30T13:42:13Z"
 }
