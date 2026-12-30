@@ -1671,10 +1671,19 @@ def _summarize_repo_file(path: str, content: str) -> dict[str, Any]:
 
 def synthesize_and_execute_skill(
     goal: str,
-    live_context: dict[str, Any],
-    tools_registry: Any,
+    live_context: dict[str, Any] | None = None,
+    tools_registry: Any = None,
 ) -> dict[str, Any]:
     """Autonomously author, AST-validate, persist, contract-register, broadcast & run a Python skill."""
+    if live_context is None:
+        live_context = {}
+    if tools_registry is None:
+        try:
+            from aureon.operator.tools import build_operator_tools
+
+            tools_registry = build_operator_tools(allow_writes=True, allow_shell=True, hnc_coherence_required=False)
+        except Exception:
+            tools_registry = None
     low = goal.lower()
     if "energy" in low and "coherence" in low:
         skill_name = "skill_energy_coherence_ratio"
@@ -1789,11 +1798,14 @@ def synthesize_and_execute_skill(
 
     validator = SkillValidator()
     static_ok, static_errors = validator.static_check(code)
-    cv_raw = tools_registry.execute("code_validate", {"code": code, "sandbox_safe": True})
-    try:
-        cv_doc = json.loads(cv_raw)
-    except Exception:
-        cv_doc = {"syntax_ok": False, "raw": cv_raw}
+    if tools_registry is not None:
+        cv_raw = tools_registry.execute("code_validate", {"code": code, "sandbox_safe": True})
+        try:
+            cv_doc = json.loads(cv_raw)
+        except Exception:
+            cv_doc = {"syntax_ok": False, "raw": cv_raw}
+    else:
+        cv_doc = {"syntax_ok": static_ok, "sandbox_safe": static_ok}
 
     if not static_ok:
         return {

@@ -33,25 +33,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-os.environ.setdefault("AUREON_QUIET_STARTUP", "1")
-logging.basicConfig(level=logging.ERROR)
-for _noisy_logger in (
-    "",
-    "QueenConsciousnessMeasurement",
-    "aureon",
-    "aureon.harmonic",
-    "aureon.data_feeds",
-    "aureon.queen",
-    "aureon.intelligence",
-    "aureon.core",
-    "aureon.code_architect",
-    "aureon.operator",
-):
-    logging.getLogger(_noisy_logger).setLevel(logging.ERROR)
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+
+
+def _silence_cli_startup_loggers() -> None:
+    os.environ.setdefault("AUREON_QUIET_STARTUP", "1")
+    logging.basicConfig(level=logging.ERROR)
+    for noisy_logger in (
+        "",
+        "QueenConsciousnessMeasurement",
+        "aureon",
+        "aureon.harmonic",
+        "aureon.data_feeds",
+        "aureon.queen",
+        "aureon.intelligence",
+        "aureon.core",
+        "aureon.code_architect",
+        "aureon.operator",
+    ):
+        logging.getLogger(noisy_logger).setLevel(logging.ERROR)
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
 
 from rich import box
 from rich.console import Console
@@ -62,7 +64,9 @@ from rich.table import Table
 from rich.text import Text
 
 from aureon.cli.context_loader import expand_prompt_attachments, load_safe_context_file, resolve_user_path
+from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
 from aureon.cli.session_store import FlagshipSessionStore
+from aureon.cli.skill_engine import get_flagship_skill_engine
 from aureon.intelligence.flagship_aureon_llm import (
     DEFAULT_MAX_NEW_TOKENS,
     FLAGSHIP_CONTEXT_WINDOW,
@@ -79,6 +83,8 @@ KNOWN_SUBCOMMANDS = frozenset(
         "doctor",
         "code",
         "agent",
+        "run",
+        "repo",
         "world",
         "physics",
         "organism",
@@ -251,17 +257,20 @@ def run_doctor(engine: FlagshipAureonLLM) -> Dict[str, Any]:
         conn_detail = str(exc)
     checks.append({"subsystem": "6. Connectome & Toolbelt", "ok": conn_ok, "status": "ARMED" if conn_ok else "LIMITED", "detail": conn_detail})
 
-    # 7. 5-Tier Unified Coding Organism & Skill Library
+    # 7. 5-Tier Unified Coding Organism & Composable Skill Engine
     code_ok = False
     code_detail = ""
     try:
         from aureon.intelligence.unified_coding_engine import coding_system_status
 
+        sk_eng = get_flagship_skill_engine()
+        sk_cat = sk_eng.list_skills()
+        op_count = sum(1 for s in sk_cat["skills"] if not s["vm_gui_bound"])
         cst = coding_system_status()
-        org_c = cst.get("organs") or {}
-        code_ok = True
+        code_ok = sk_cat["total_in_library"] >= 12 and not sk_cat["has_cycles"]
         code_detail = (
-            f"workforce_roles={cst.get('workforce_roles_count', 9)}, skills={org_c.get('skill_library_count', 0)}, "
+            f"workforce_roles={cst.get('workforce_roles_count', 9)}, skills={sk_cat['total_in_library']} "
+            f"(operational_L1_L4={op_count}, primitives={len(sk_cat['operational_primitives'])}), "
             f"code_simplices={cst.get('code_mycelia_simplices', 0)}, test_pilot=isolated_python_I"
         )
     except Exception as exc:
@@ -400,19 +409,174 @@ def _render_turn_output(
     console.print()
 
 
+def _render_skills_table(console: Console, data: Dict[str, Any]) -> None:
+    tbl = Table(
+        title=f"Aureon Validated Skill Library ({data.get('count', 0)}/{data.get('total_in_library', 0)} shown · DAG cycle_free={not data.get('has_cycles')})",
+        box=box.ROUNDED,
+        header_style="bold cyan",
+        expand=True,
+    )
+    tbl.add_column("Skill Name", style="bold green", no_wrap=True)
+    tbl.add_column("Level", style="cyan", no_wrap=True)
+    tbl.add_column("Category", style="yellow", no_wrap=True)
+    tbl.add_column("Deps", justify="right", no_wrap=True)
+    tbl.add_column("Execs", justify="right", no_wrap=True)
+    tbl.add_column("Description", style="white")
+    for sk in data.get("skills") or []:
+        dep_n = len(sk.get("dependencies") or [])
+        exec_s = f"{sk.get('executions', 0)}" if sk.get("executions", 0) == 0 else f"{sk['executions']} ({int(sk.get('success_rate', 0)*100)}%)"
+        lvl_s = sk.get("level", "")
+        if sk.get("vm_gui_bound"):
+            lvl_s = f"{lvl_s} [dim](VM)[/dim]"
+        tbl.add_row(
+            str(sk.get("name")),
+            lvl_s,
+            str(sk.get("category", "")),
+            str(dep_n) if dep_n else "—",
+            exec_s,
+            str(sk.get("description", ""))[:96],
+        )
+    console.print(tbl)
+    console.print(
+        f"[dim]Levels: {data.get('by_level', {})} · Sovereign Primitives: {', '.join(data.get('operational_primitives') or [])}[/dim]"
+    )
+
+
+def _render_skill_inspect(console: Console, info: Dict[str, Any]) -> None:
+    if not info.get("ok"):
+        console.print(f"[red]{info.get('error')}[/red]")
+        return
+    sk = info["skill"]
+    deps = info.get("resolved_dependency_order") or []
+    console.print(
+        Panel(
+            Syntax(str(sk.get("code") or "").rstrip(), "python", line_numbers=True, word_wrap=True),
+            title=f"[bold green]{sk.get('name')}[/bold green] · [cyan]{info.get('level_label')}[/cyan] · [yellow]{sk.get('category')}[/yellow]",
+            subtitle=(
+                f"static_safe={info.get('static_safe')} · sha256={info.get('code_sha256')} · "
+                f"execs={sk.get('execution_count', 0)} · DAG={' -> '.join(deps) if deps else 'leaf'}"
+            ),
+            border_style="green" if info.get("static_safe") else "red",
+        )
+    )
+    if sk.get("description"):
+        console.print(f"[cyan]Description:[/cyan] {sk['description']}")
+
+
+def _render_skill_test_table(console: Console, report: Dict[str, Any]) -> None:
+    tbl = Table(
+        title="Aureon Skill Library AST & Sandbox Execution Scorecard (`aureon skills test`)",
+        box=box.ROUNDED,
+        header_style="bold cyan",
+    )
+    tbl.add_column("Skill Name", style="bold white", no_wrap=True)
+    tbl.add_column("Level", style="cyan", no_wrap=True)
+    tbl.add_column("Verification Mode", style="yellow", no_wrap=True)
+    tbl.add_column("Verdict", no_wrap=True)
+    tbl.add_column("Duration", justify="right", no_wrap=True)
+    for r in report.get("results") or []:
+        badge = "[bold green]PASS[/bold green]" if r.get("ok") else f"[bold red]FAIL ({r.get('error')})[/bold red]"
+        dur = f"{r['duration_ms']}ms" if r.get("executed") else "AST"
+        tbl.add_row(str(r.get("name")), str(r.get("level")), str(r.get("mode")), badge, dur)
+    console.print(tbl)
+    console.print(
+        f"[bold {'green' if report.get('ok') else 'red'}]Scorecard:[/bold {'green' if report.get('ok') else 'red'}] "
+        f"static_safe={report.get('static_safe_passed')}/{report.get('total_checked')} · "
+        f"sandbox_executed={report.get('operational_passed')}/{report.get('operational_executed')} · "
+        f"cycles={report.get('has_cycles')} · {report.get('elapsed_ms')}ms"
+    )
+
+
+def _parse_optional_json_args(raw: str) -> Dict[str, Any]:
+    """Parse `--args` from strict JSON, Windows PowerShell quote-stripped `{k: v}`, or `k=v,k2=v2` shorthand."""
+    import ast as _ast
+    import re as _re
+
+    s = (raw or "").strip()
+    if not s:
+        return {}
+
+    # 1. Standard JSON object
+    try:
+        parsed = json.loads(s)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+
+    # 2. Python literal dict (`{'dim': 64}`)
+    try:
+        lit = _ast.literal_eval(s)
+        if isinstance(lit, dict):
+            return {str(k): v for k, v in lit.items()}
+    except Exception:
+        pass
+
+    # 3. Windows PowerShell 5.1 `.cmd` quote-stripped `{dim: 64, high: 200.0, flag: true}`
+    if s.startswith("{") and s.endswith("}"):
+        repaired = _re.sub(r"([{,]\s*)([A-Za-z_][A-Za-z0-9_-]*)(\s*:)", r'\1"\2"\3', s)
+        # Also quote bare identifier values that aren't true/false/null/numbers
+        def _quote_bare_val(m: Any) -> str:
+            prefix, tok, suffix = m.group(1), m.group(2), m.group(3)
+            if tok.lower() in ("true", "false", "null"):
+                return f"{prefix}{tok.lower()}{suffix}"
+            try:
+                float(tok)
+                return f"{prefix}{tok}{suffix}"
+            except ValueError:
+                return f'{prefix}"{tok}"{suffix}'
+
+        repaired = _re.sub(r"(:\s*)([A-Za-z_][A-Za-z0-9_./:-]*)(\s*[,}])", _quote_bare_val, repaired)
+        try:
+            parsed2 = json.loads(repaired)
+            if isinstance(parsed2, dict):
+                return parsed2
+        except Exception:
+            pass
+
+    # 4. Ergonomic `key=val,key2=val2` CLI shorthand
+    if "=" in s and not s.startswith("{"):
+        out_kv: Dict[str, Any] = {}
+        for part in s.split(","):
+            if "=" not in part:
+                continue
+            k, v_raw = part.split("=", 1)
+            k = k.strip()
+            v_s = v_raw.strip()
+            if not k:
+                continue
+            if v_s.lower() in ("true", "false"):
+                out_kv[k] = v_s.lower() == "true"
+            else:
+                try:
+                    out_kv[k] = int(v_s) if v_s.lstrip("-").isdigit() else float(v_s)
+                except ValueError:
+                    out_kv[k] = v_s.strip("\"'")
+        if out_kv:
+            return out_kv
+
+    raise ValueError(f"Expected JSON object or key=value pairs for --args, got: {s}")
+
+
 def _render_repl_help(console: Console) -> None:
     tbl = Table(title="Aureon Flagship 32K Operational Studio — Slash Commands", box=box.SIMPLE_HEAVY, header_style="bold cyan")
     tbl.add_column("Command", style="bold yellow", no_wrap=True)
     tbl.add_column("Operational Action", style="white")
     rows = [
-        ("Any plain English / @path", "Full 32K Flagship turn with automatic On-The-Fly World/Physics/Coding & `@file.py` context expansion"),
+        ("Any plain English / @path", "Full 32K Flagship turn with automatic On-The-Fly World/Physics/Coding/Skill & `@file.py` context expansion"),
         ('""" ... """', "Enter/paste a multi-line prompt, stack trace, log, or code block (close with `\"\"\"` on its own line)"),
-        ("/doctor", "Run the 10-organ operational readiness scorecard (weights, GPU, 32K context, HNC gears, tools, vault)"),
+        ("/doctor", "Run the 10-organ operational readiness scorecard (weights, GPU, 32K context, HNC gears, tools, skills, vault)"),
         ("/status | /gears | /markets", "Live organism HUD, 3-gear HNC/Auris/QGITA coherence readout, or 4-venue spot/margin snapshot"),
         ("/code <task>", "Invoke 5-Tier Unified Coding Organism + isolated `python -I` Test Pilot + AST beam self-repair"),
         ("/fix <file.py> [notes]", "Inspect & self-repair a local Python file with Test Pilot verification"),
+        ("/skills [kw] | /skill <name>", "List/search the L0-L4 Skill Library or inspect a skill's Python source & dependency DAG"),
+        ("/run <skill> [json_args]", "Execute any validated skill or L3/L4 workflow DAG directly (e.g. `/run skill_hnc_full_kernel_certification`)"),
+        ("/forge <goal>", "Dynamically forge, AST-validate, & sandbox-verify a new skill with Flagship Aureon-7B"),
+        ("/compose <wf> <s1> <s2> ...", "Compose & run a new L3 WORKFLOW skill chaining multiple existing skills via `call_skill`"),
+        ("/testskills [kw]", "AST-validate all skills and sandbox-execute every L1-L4 operational skill"),
+        ("/repo [status|diff|outline|tree|search]", "Stage-0 secret-guarded git status, diff, Python AST outline, directory tree, or regex search"),
+        ("/diff [review prompt]", "Inject live working-tree `git diff` into 32K context for instant Flagship-7B code review"),
         ("/tools | /tool <name> [json]", "List all 18 operator tools or execute one directly (e.g. `/tool repo_search {\"query\":\"Ogham32\"}`)"),
-        ("/forge <goal> | /skills [kw]", "Forge & sandbox-verify a new CodeArchitect skill, or search the validated Skill Library"),
         ("/world <query>", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 36-ch OCDM -> 64-bit Gödel-Prime Mycelia"),
         ("/physics <problem>", "Run first-principles SymPy/SciPy Relativity, Black-Hole, Schrödinger, Symplectic, or Carnot solver"),
         ("/memory [query] | /replay", "Query 64-bit Gödel-Prime Mycelia multi-hop memory or inspect crystallized On-The-Fly SFT replay"),
@@ -681,36 +845,78 @@ def run_operational_repl(
             continue
 
         if low.startswith("/skills"):
-            kw = line[7:].strip().lower()
-            from aureon.code_architect.skill_library import get_skill_library
+            kw = line[7:].strip()
+            sk_data = get_flagship_skill_engine().list_skills(filter_kw=kw)
+            _render_skills_table(console, sk_data)
+            continue
 
-            lib = get_skill_library()
-            items = list(lib.list_all() if hasattr(lib, "list_all") else getattr(lib, "skills", {}).values())
-            ktbl = Table(title="Aureon Validated Skill Library", box=box.ROUNDED)
-            ktbl.add_column("Skill Name", style="bold green")
-            ktbl.add_column("Level / Status", style="cyan")
-            ktbl.add_column("Description", style="white")
-            shown = 0
-            for sk in items:
-                s_name = str(getattr(sk, "name", "") or (sk.get("name") if isinstance(sk, dict) else sk))
-                s_desc = str(getattr(sk, "description", "") or (sk.get("description") if isinstance(sk, dict) else ""))
-                s_lvl = str(getattr(sk, "level", "") or (sk.get("level") if isinstance(sk, dict) else "validated"))
-                if kw and kw not in s_name.lower() and kw not in s_desc.lower():
-                    continue
-                ktbl.add_row(s_name, s_lvl, s_desc[:100])
-                shown += 1
-            console.print(ktbl)
-            console.print(f"[dim]{shown} skill(s) matched.[/dim]")
+        if low.startswith("/skill "):
+            s_name = line[7:].strip()
+            _render_skill_inspect(console, get_flagship_skill_engine().inspect_skill(s_name))
+            continue
+
+        if low.startswith("/run "):
+            rest = line[5:].strip()
+            parts = rest.split(None, 1)
+            s_name = parts[0]
+            raw_j = parts[1] if len(parts) > 1 else ""
+            try:
+                p_obj = _parse_optional_json_args(raw_j)
+                with console.status(f"[bold cyan]Executing skill `{s_name}`...[/bold cyan]"):
+                    out_sk = get_flagship_skill_engine().execute_skill(s_name, params=p_obj)
+                console.print_json(data=json.loads(json.dumps(out_sk, default=str)))
+            except Exception as exc:
+                console.print(f"[red]Skill run error:[/red] {exc}")
+            continue
+
+        if low.startswith("/testskills"):
+            kw = line[11:].strip()
+            with console.status("[bold cyan]Validating & sandbox-executing Skill Library...[/bold cyan]"):
+                rep_sk = get_flagship_skill_engine().test_all_skills(filter_kw=kw)
+            _render_skill_test_table(console, rep_sk)
+            continue
+
+        if low.startswith("/compose "):
+            toks_c = line[9:].strip().split()
+            if len(toks_c) < 3:
+                console.print("[red]Usage: /compose <workflow_name> <skill_1> <skill_2> [more_skills...][/red]")
+            else:
+                with console.status(f"[bold cyan]Composing & verifying L3 workflow `{toks_c[0]}`...[/bold cyan]"):
+                    comp_res = get_flagship_skill_engine().compose_workflow_skill(toks_c[0], toks_c[1:])
+                console.print_json(data=json.loads(json.dumps(comp_res, default=str)))
             continue
 
         if low.startswith("/forge "):
             goal = line[7:].strip()
-            from aureon.operator.sovereign_autonomous_cognition import synthesize_and_execute_skill
-
-            with console.status("[bold cyan]CodeArchitect forging & sandbox-verifying skill...[/bold cyan]"):
-                res_sk = synthesize_and_execute_skill(goal)
-            console.print_json(data=res_sk)
+            with console.status("[bold cyan]Flagship-7B + CodeArchitect forging & sandbox-verifying skill...[/bold cyan]"):
+                res_sk = get_flagship_skill_engine().forge_skill(goal, engine=engine)
+            if res_sk.get("code"):
+                console.print(
+                    Panel(
+                        Syntax(str(res_sk["code"]).rstrip(), "python", line_numbers=True, word_wrap=True),
+                        title=f"[bold green]Forged Skill: {res_sk.get('skill_name')}[/bold green] ({res_sk.get('level')})",
+                        subtitle=f"via={res_sk.get('synthesized_via')} · sha256={res_sk.get('code_sha256')} · {res_sk.get('elapsed_ms')}ms",
+                        border_style="green" if res_sk.get("ok") else "red",
+                    )
+                )
+            console.print_json(data=json.loads(json.dumps(res_sk.get("dry_run") or res_sk, default=str)))
             continue
+
+        if low.startswith("/repo"):
+            rest = line[5:].strip()
+            parts = rest.split(None, 1)
+            r_act = (parts[0] if parts else "status").lower()
+            r_arg = parts[1].strip() if len(parts) > 1 else ""
+            _handle_repo_command(console, engine, action=r_act, target=r_arg, as_json=False)
+            continue
+
+        if low.startswith("/diff"):
+            review_q = line[5:].strip() or "Review this working-tree git diff for correctness, edge cases, and security."
+            d_obj = repo_git_diff()
+            if not d_obj.get("diff", "").strip():
+                console.print("[yellow]Working tree diff is clean (no unstaged tracked edits).[/yellow]")
+                continue
+            line = f"{review_q}\n\n```diff\n{d_obj['diff']}\n```"
 
         if low.startswith("/code "):
             task_txt = line[6:].strip()
@@ -917,6 +1123,142 @@ def _handle_voice_action(
     return 0
 
 
+def _handle_repo_command(
+    console: Console,
+    engine: FlagshipAureonLLM,
+    *,
+    action: str,
+    target: str = "",
+    scope_path: str = "",
+    staged: bool = False,
+    depth: int = 2,
+    review: bool = False,
+    max_tokens: int = DEFAULT_MAX_NEW_TOKENS,
+    as_json: bool = False,
+) -> int:
+    act = (action or "status").strip().lower()
+    if act == "status":
+        data = repo_git_status()
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        else:
+            tbl = Table(title=f"Repository Working Tree (`{data.get('branch')}` · {data.get('head')})", box=box.ROUNDED)
+            tbl.add_column("Git", style="bold yellow", no_wrap=True)
+            tbl.add_column("Path", style="white")
+            for row in data.get("entries") or []:
+                tbl.add_row(str(row.get("status")), str(row.get("path")))
+            console.print(tbl)
+            console.print(f"[dim]{data.get('changed_count', 0)} secret-filtered working-tree path(s).[/dim]")
+        return 0 if data.get("ok") else 1
+
+    if act == "diff":
+        data = repo_git_diff(target, staged=staged)
+        if not data.get("ok"):
+            if as_json:
+                print(json.dumps(data, indent=2, ensure_ascii=False))
+            else:
+                console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        if review:
+            diff_txt = str(data.get("diff") or "").strip()
+            if not diff_txt:
+                msg = {"ok": True, "review": "Working-tree diff is empty; nothing to review."}
+                if as_json:
+                    print(json.dumps(msg, indent=2))
+                else:
+                    console.print("[yellow]Working-tree diff is empty; nothing to review.[/yellow]")
+                return 0
+            review_prompt = (
+                "Perform a rigorous engineering review of this unified git diff (correctness, regressions, "
+                f"security boundaries, and suggested tests):\n\n```diff\n{diff_txt}\n```"
+            )
+            res = engine.complete([{"role": "user", "content": review_prompt}], max_tokens=max_tokens, peer_id="cli_repo_review")
+            if as_json:
+                print(json.dumps({"ok": True, "diff_meta": {k: v for k, v in data.items() if k != "diff"}, "review": res}, indent=2, ensure_ascii=False))
+            else:
+                _render_turn_output(console, res, context_window=engine.context_window)
+            return 0
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        else:
+            diff_body = str(data.get("diff") or "").strip()
+            if not diff_body:
+                console.print("[green]No diff lines for target.[/green]")
+            else:
+                console.print(
+                    Panel(
+                        Syntax(diff_body, "diff", word_wrap=True),
+                        title=f"Git Unified Diff ({data.get('target')}) · {len(data.get('files_changed') or [])} file(s)",
+                        border_style="cyan",
+                    )
+                )
+        return 0
+
+    if act == "outline":
+        t_p = target or scope_path or "aureon/cli/flagship_cli.py"
+        data = repo_ast_outline(t_p)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(title=f"AST Module Outline — `{data.get('path')}` ({data.get('lines')} lines)", box=box.ROUNDED)
+        tbl.add_column("Kind", style="bold cyan", no_wrap=True)
+        tbl.add_column("Symbol", style="bold green")
+        tbl.add_column("Line", justify="right", style="yellow")
+        tbl.add_column("Details", style="white")
+        for cls in data.get("classes") or []:
+            m_names = ", ".join(m["name"] for m in (cls.get("methods") or [])[:12])
+            tbl.add_row("class", str(cls["name"]), str(cls["lineno"]), f"methods: {m_names or '—'}")
+        for fn in data.get("functions") or []:
+            tbl.add_row("def", str(fn["name"]), str(fn["lineno"]), f"({', '.join(fn.get('args') or [])})")
+        for hd in data.get("headings") or []:
+            tbl.add_row("heading", str(hd["heading"]), str(hd["lineno"]), "")
+        console.print(tbl)
+        if data.get("docstring"):
+            console.print(f"[dim]Docstring: {data['docstring']}[/dim]")
+        return 0
+
+    if act == "tree":
+        t_p = target or scope_path or "aureon/cli"
+        data = repo_tree(t_p, max_depth=max(1, min(int(depth), 4)))
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(title=f"Repository Tree — `{data.get('root')}` (depth={data.get('max_depth')})", box=box.SIMPLE)
+        tbl.add_column("Path", style="cyan")
+        tbl.add_column("Kind", style="yellow")
+        tbl.add_column("Size", justify="right")
+        for ent in data.get("entries") or []:
+            sz = f"{ent['bytes']:,} B" if "bytes" in ent else "—"
+            tbl.add_row(str(ent["path"]), str(ent["kind"]), sz)
+        console.print(tbl)
+        return 0
+
+    if act == "search":
+        data = repo_search(target, target_path=scope_path or "aureon")
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(title=f"Repository Search (`{data.get('pattern')}` in `{data.get('scope')}` · {data.get('count')} hits)", box=box.ROUNDED)
+        tbl.add_column("File:Line", style="bold cyan", no_wrap=True)
+        tbl.add_column("Snippet", style="white")
+        for h in data.get("hits") or []:
+            tbl.add_row(f"{h['path']}:{h['line']}", str(h["snippet"]))
+        console.print(tbl)
+        return 0
+
+    console.print(f"[red]Unknown repo action '{act}'. Expected: status, diff, outline, tree, search.[/red]")
+    return 2
+
+
 def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) -> ThreadingHTTPServer:
     """Build the OpenAI-compatible 32K Flagship HTTP + Real-Time SSE Server."""
 
@@ -967,6 +1309,9 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 return
             if p == "/v1/organism":
                 self._send(200, run_doctor(engine))
+                return
+            if p == "/v1/skills":
+                self._send(200, get_flagship_skill_engine().list_skills())
                 return
             if p == "/v1/models":
                 self._send(
@@ -1134,9 +1479,11 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_chat.add_argument("--long", action="store_true", help="Start with 600+ word long-form synthesis enabled")
 
     # 2. ask
-    p_ask = sub.add_parser("ask", parents=[common], help="One-shot 32K Flagship query with @file, -f, & stdin support")
+    p_ask = sub.add_parser("ask", parents=[common], help="One-shot 32K Flagship query with @file, -f, --diff, & stdin support")
     p_ask.add_argument("prompt", nargs="*", help="Natural-language prompt (supports @path/to/file.py mentions)")
     p_ask.add_argument("-f", "--file", action="append", default=[], help="Attach local file(s)/directories")
+    p_ask.add_argument("--diff", action="store_true", help="Attach live secret-filtered working-tree `git diff` into 32K context")
+    p_ask.add_argument("--staged", action="store_true", help="Use `git diff --cached` when `--diff` is passed")
     p_ask.add_argument("--stdin", action="store_true", help="Read piped standard input alongside prompt")
     p_ask.add_argument("--session", default="", help="Optional persistent session ID to append turn into")
     p_ask.add_argument("--long", action="store_true", help="Compose 600+ word multi-section whitepaper")
@@ -1162,6 +1509,20 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_agent.add_argument("--tool", default="", help="Directly invoke a specific operator tool by name")
     p_agent.add_argument("--args", default="", help="JSON object arguments for --tool")
     p_agent.add_argument("--forge", action="store_true", help="Forge & execute a new CodeArchitect skill for this goal")
+
+    # 5b. run (top-level shortcut to execute any validated L1-L4 skill or workflow DAG)
+    p_run = sub.add_parser("run", parents=[common], help="Execute a validated L1-L4 skill or multi-skill workflow DAG directly")
+    p_run.add_argument("skill_name", help="Skill or workflow name (e.g. skill_hnc_full_kernel_certification)")
+    p_run.add_argument("--args", default="", help="Optional JSON object parameters for the skill")
+
+    # 5c. repo (Stage-0 secret-guarded git status/diff, AST outline, directory tree, & code search)
+    p_repo = sub.add_parser("repo", parents=[common], help="Stage-0 secret-guarded git status, diff, AST outline, tree, & search")
+    p_repo.add_argument("action", nargs="?", default="status", choices=("status", "diff", "outline", "tree", "search"))
+    p_repo.add_argument("target", nargs="*", help="File path, directory, or search regex")
+    p_repo.add_argument("--scope", default="", help="Directory scope when action=search")
+    p_repo.add_argument("--staged", action="store_true", help="Inspect staged diff (`git diff --cached`)")
+    p_repo.add_argument("--depth", type=int, default=2, help="Max directory tree depth (1-4)")
+    p_repo.add_argument("--review", action="store_true", help="Send git diff to Flagship Aureon-7B 32K for automated code review")
 
     # 6. world
     p_world = sub.add_parser("world", parents=[common], help="Live 24-domain Layer 01 stream -> Ogham32 -> 64-bit Mycelia")
@@ -1189,10 +1550,25 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_mem.add_argument("--train", action="store_true", help="Trigger continual Rank-32 QLoRA pass after consolidate")
 
     # 10. skills
-    p_sk = sub.add_parser("skills", parents=[common], help="Browse or forge validated CodeArchitect skills")
-    p_sk.add_argument("action", nargs="?", default="list", choices=("list", "forge"))
-    p_sk.add_argument("goal", nargs="*", help="Skill goal when action=forge")
-    p_sk.add_argument("--filter", default="", help="Keyword filter when listing skills")
+    p_sk = sub.add_parser(
+        "skills",
+        parents=[common],
+        help="List, run, inspect, test, forge (via Flagship-7B), or compose L1-L4 operational skills",
+    )
+    p_sk.add_argument(
+        "action",
+        nargs="?",
+        default="list",
+        choices=("list", "run", "inspect", "test", "forge", "compose"),
+    )
+    p_sk.add_argument("target", nargs="*", help="Skill name, natural-language forge goal, or `<wf_name> <step1> <step2>...`")
+    p_sk.add_argument("--filter", default="", help="Keyword filter for list/test")
+    p_sk.add_argument("--level", default="", help="Filter by level (ATOMIC, COMPOUND, TASK, WORKFLOW, ROLE, or L0..L4)")
+    p_sk.add_argument("--operational", action="store_true", help="Show only non-VM operational L1-L4 skills")
+    p_sk.add_argument("--name", default="", help="Explicit skill identifier when action=forge")
+    p_sk.add_argument("--deps", default="", help="Comma-separated dependency skills when action=forge")
+    p_sk.add_argument("--desc", default="", help="Custom workflow description when action=compose")
+    p_sk.add_argument("--args", default="", help="Optional JSON object arguments for run/forge/compose")
 
     # 11. obsidian
     p_obs = sub.add_parser("obsidian", parents=[common], help="1,660+ note Obsidian Connectome Knowledge Vault CLI")
@@ -1230,6 +1606,8 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
     value_flags = {
         "--backend", "--ollama-model", "--gpnc-mode", "--gpnc-model-dir", "--gpnc-lora", "--gpnc-v2-checkpoint",
         "--max-tokens", "--num-ctx", "--host", "--port", "-f", "--file", "--session", "--export",
+        "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
+        "--repair", "--tests", "-o", "--output", "--tool", "--voice", "--dialect",
     }
     i = 0
     first_pos: Optional[str] = None
@@ -1271,6 +1649,7 @@ def _read_piped_stdin_if_any(*, explicit_stdin: bool = False, has_prompt: bool =
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    _silence_cli_startup_loggers()
     _configure_utf8_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     norm_argv = _normalize_argv(raw_argv)
@@ -1325,8 +1704,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         q_raw = " ".join(raw_parts).strip()
         piped = _read_piped_stdin_if_any(
             explicit_stdin=bool(getattr(args, "stdin", False) or used_dash_stdin),
-            has_prompt=bool(q_raw),
+            has_prompt=bool(q_raw or getattr(args, "diff", False)),
         )
+        if getattr(args, "diff", False):
+            diff_doc = repo_git_diff(staged=bool(getattr(args, "staged", False)))
+            diff_txt = str(diff_doc.get("diff") or "").strip()
+            if not q_raw:
+                q_raw = "Review this working-tree git diff for correctness, potential bugs, and test coverage."
+            if diff_txt:
+                piped = (f"{piped}\n\n" if piped else "") + f"```diff\n{diff_txt}\n```"
         if not q_raw and piped:
             q_raw = "Analyze and summarize the piped input."
         if not q_raw:
@@ -1412,7 +1798,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 console.print(ttbl)
             return 0
         if args.tool:
-            res_t = _execute_operator_tool_direct(engine, args.tool, args.args)
+            raw_out = _execute_operator_tool_direct(engine, args.tool, json.dumps(_parse_optional_json_args(args.args)) if args.args else "")
+            res_t = raw_out
             if args.json:
                 print(json.dumps(res_t, indent=2, ensure_ascii=False))
             else:
@@ -1423,13 +1810,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             console.print("[red]Provide a goal, `--list-tools`, or `--tool <name>`.[/red]")
             return 2
         if args.forge:
-            from aureon.operator.sovereign_autonomous_cognition import synthesize_and_execute_skill
-
-            sk_out = synthesize_and_execute_skill(goal_txt)
+            sk_out = get_flagship_skill_engine().forge_skill(goal_txt, engine=engine)
             if args.json:
-                print(json.dumps(sk_out, indent=2, ensure_ascii=False))
+                print(json.dumps(sk_out, indent=2, ensure_ascii=False, default=str))
             else:
-                console.print_json(data=sk_out)
+                if sk_out.get("code"):
+                    console.print(
+                        Panel(
+                            Syntax(str(sk_out["code"]).rstrip(), "python", line_numbers=True, word_wrap=True),
+                            title=f"[bold green]Forged Skill: {sk_out.get('skill_name')}[/bold green] ({sk_out.get('level')})",
+                            subtitle=f"via={sk_out.get('synthesized_via')} · sha256={sk_out.get('code_sha256')}",
+                            border_style="green" if sk_out.get("ok") else "red",
+                        )
+                    )
+                console.print_json(data=json.loads(json.dumps(sk_out.get("dry_run") or sk_out, default=str)))
             return 0 if sk_out.get("ok") else 1
         d = cog.reason(goal_txt, peer_id="cli_agent")
         if args.json:
@@ -1447,6 +1841,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     ptbl.add_row(str(st.get("step")), str(st.get("stage")), str(st.get("detail"))[:110], str(st.get("elapsed_ms")))
                 console.print(ptbl)
         return 0 if d.get("ok", True) else 1
+
+    if cmd == "run":
+        params_obj = _parse_optional_json_args(args.args)
+        data = get_flagship_skill_engine().execute_skill(args.skill_name, params=params_obj)
+        if args.json:
+            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(data, default=str)))
+        return 0 if data.get("ok") else 1
+
+    if cmd == "repo":
+        target_str = " ".join(args.target or []).strip()
+        return _handle_repo_command(
+            console,
+            engine,
+            action=args.action,
+            target=target_str,
+            scope_path=args.scope,
+            staged=bool(args.staged),
+            depth=int(args.depth),
+            review=bool(args.review),
+            max_tokens=args.max_tokens,
+            as_json=args.json,
+        )
 
     if cmd == "world":
         wq = " ".join(args.query).strip()
@@ -1533,30 +1951,102 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if cmd == "skills":
-        if args.action == "forge":
-            from aureon.operator.sovereign_autonomous_cognition import synthesize_and_execute_skill
+        sk_eng = get_flagship_skill_engine()
+        act = args.action
+        targets = list(args.target or [])
+        params_obj = _parse_optional_json_args(args.args)
 
-            goal_s = " ".join(args.goal or []).strip() or "Compute HNC coherence summary"
-            data = synthesize_and_execute_skill(goal_s)
-        else:
-            from aureon.code_architect.skill_library import get_skill_library
+        if act == "list":
+            data = sk_eng.list_skills(
+                filter_kw=args.filter or (" ".join(targets).strip()),
+                level=args.level or None,
+                operational_only=bool(args.operational),
+            )
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                _render_skills_table(console, data)
+            return 0
 
-            lib = get_skill_library()
-            items = list(lib.list_all() if hasattr(lib, "list_all") else getattr(lib, "skills", {}).values())
-            kw = (args.filter or "").strip().lower()
-            rows_s = []
-            for sk in items:
-                s_name = str(getattr(sk, "name", "") or (sk.get("name") if isinstance(sk, dict) else sk))
-                s_desc = str(getattr(sk, "description", "") or (sk.get("description") if isinstance(sk, dict) else ""))
-                if kw and kw not in s_name.lower() and kw not in s_desc.lower():
-                    continue
-                rows_s.append({"name": s_name, "description": s_desc})
-            data = {"count": len(rows_s), "skills": rows_s}
-        if args.json:
-            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
-        else:
-            console.print_json(data=json.loads(json.dumps(data, default=str)))
-        return 0
+        if act == "inspect":
+            if not targets:
+                console.print("[red]Provide a skill name: `aureon skills inspect <skill_name>`[/red]")
+                return 2
+            data = sk_eng.inspect_skill(targets[0])
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                _render_skill_inspect(console, data)
+            return 0 if data.get("ok") else 1
+
+        if act == "run":
+            if not targets:
+                console.print("[red]Provide a skill name: `aureon skills run <skill_name> [--args '{...}']`[/red]")
+                return 2
+            data = sk_eng.execute_skill(targets[0], params=params_obj)
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                console.print_json(data=json.loads(json.dumps(data, default=str)))
+            return 0 if data.get("ok") else 1
+
+        if act == "test":
+            data = sk_eng.test_all_skills(filter_kw=args.filter or (" ".join(targets).strip()))
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                _render_skill_test_table(console, data)
+            return 0 if data.get("ok") else 1
+
+        if act == "forge":
+            goal_s = " ".join(targets).strip() or "Compute HNC harmonic coherence summary"
+            dep_list = [d.strip() for d in (args.deps or "").split(",") if d.strip()]
+            data = sk_eng.forge_skill(
+                goal_s,
+                name=args.name,
+                dependencies=dep_list,
+                sample_params=params_obj,
+                engine=engine,
+            )
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                if data.get("code"):
+                    console.print(
+                        Panel(
+                            Syntax(str(data["code"]).rstrip(), "python", line_numbers=True, word_wrap=True),
+                            title=f"[bold green]Forged Skill: {data.get('skill_name')}[/bold green] ({data.get('level')})",
+                            subtitle=f"via={data.get('synthesized_via')} · sha256={data.get('code_sha256')} · {data.get('elapsed_ms')}ms",
+                            border_style="green" if data.get("ok") else "red",
+                        )
+                    )
+                console.print_json(data=json.loads(json.dumps(data.get("dry_run") or data, default=str)))
+            return 0 if data.get("ok") else 1
+
+        if act == "compose":
+            if len(targets) < 3:
+                console.print("[red]Usage: `aureon skills compose <workflow_name> <step_skill_1> <step_skill_2> [more_steps...]`[/red]")
+                return 2
+            data = sk_eng.compose_workflow_skill(
+                targets[0],
+                targets[1:],
+                description=args.desc,
+                params=params_obj,
+            )
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            else:
+                if data.get("code"):
+                    console.print(
+                        Panel(
+                            Syntax(str(data["code"]).rstrip(), "python", line_numbers=True, word_wrap=True),
+                            title=f"[bold green]Composed L3 Workflow: {data.get('workflow_name')}[/bold green]",
+                            subtitle=f"steps={' -> '.join(data.get('steps') or [])}",
+                            border_style="green" if data.get("ok") else "red",
+                        )
+                    )
+                console.print_json(data=json.loads(json.dumps(data.get("execution") or data, default=str)))
+            return 0 if data.get("ok") else 1
 
     if cmd == "obsidian":
         target_s = " ".join(args.target or []).strip()
@@ -1573,7 +2063,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return subprocess.call([sys.executable, str(REPO_ROOT / "scripts" / "benchmarks" / "benchmark_naked_flagship_weights.py")])
         if args.suite == "e2e":
             return subprocess.call([sys.executable, str(REPO_ROOT / "scripts" / "benchmarks" / "benchmark_flagship_aureon_llm_e2e.py")])
-        # Fast 4-check operational smoke (`aureon bench quick`)
+        # Fast 5-check operational smoke (`aureon bench quick`)
         t_b = time.perf_counter()
         doc_r = run_doctor(engine)
         r_id = engine.complete([{"role": "user", "content": "whats your name"}], max_tokens=256, peer_id="bench_quick")
@@ -1583,11 +2073,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
 
         r_cd = run_unified_coding_engine("Write a Python function binary_search(nums, target) returning index or -1.")
+        r_sk = get_flagship_skill_engine().execute_skill("skill_hnc_full_kernel_certification", params={"dim": 32})
         checks_q = [
             ("doctor_ready", bool(doc_r.get("ok"))),
             ("identity_aureon", "aureon" in str(r_id.get("reply", "")).lower()),
             ("physics_relativity_verified", bool(r_ph.get("verified"))),
             ("coding_test_pilot_verified", bool((r_cd.get("test_pilot") or {}).get("ok"))),
+            ("skill_workflow_dag_verified", bool(r_sk.get("ok") and (r_sk.get("return_value") or {}).get("ok"))),
         ]
         all_ok = all(ok for _, ok in checks_q)
         summary_q = {

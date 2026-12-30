@@ -1413,6 +1413,43 @@ class FlagshipAureonLLM:
                 "borrowed_model_fallback": False,
             }
 
+        # Mode A2: Explicit Validated Skill Execution ("run skill_hnc_full_kernel_certification", "execute skill ...")
+        if enable_on_the_fly and last_user and len(last_user) <= 600:
+            try:
+                from aureon.cli.skill_engine import get_flagship_skill_engine
+
+                sk_match = get_flagship_skill_engine().match_and_run_skill_for_query(last_user)
+            except Exception:
+                sk_match = None
+            if sk_match is not None and sk_match.get("ok"):
+                sk_name = sk_match["skill_name"]
+                dep_chain = sk_match.get("dependency_chain") or [sk_name]
+                ret_json = json.dumps(sk_match.get("return_value"), indent=2, ensure_ascii=False, default=str)
+                sk_reply = (
+                    f"Executed validated Aureon skill **`{sk_name}`** (`{sk_match.get('level')}`, "
+                    f"DAG chain: `{ ' -> '.join(dep_chain) }`) in `{sk_match.get('duration_ms', 0)} ms`:\n\n"
+                    f"```json\n{ret_json[:2600]}\n```"
+                )
+                return {
+                    "ok": True,
+                    "reply": sk_reply,
+                    "mode": "unified_flagship_skill_execution",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": [f"skill:{sk_name}"],
+                    "skill_receipt": sk_match,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["skill_library"],
+                        "tools_executed": [f"skill:{sk_name}"],
+                        "word_count": len(sk_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
         # Mode B: 32K Long-Context Pasted Document / Log / Codebase Comprehension
         if enable_on_the_fly and (len(last_user) > 900 or last_user.count("\n") >= 18):
             otf_doc = gather_on_the_fly_evidence(last_user, allow_network=False)

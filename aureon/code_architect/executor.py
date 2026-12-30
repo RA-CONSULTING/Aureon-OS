@@ -140,6 +140,9 @@ class SkillExecutor:
         try:
             compiled_code = compile(skill.code, f"<skill:{skill.name}>", "exec")
             exec(compiled_code, compile_globals, local_scope)
+            for k_fn, v_fn in local_scope.items():
+                if callable(v_fn) and k_fn not in compile_globals:
+                    compile_globals[k_fn] = v_fn
         except Exception as e:
             raise RuntimeError(f"skill {skill.name} compile failed: {e}")
 

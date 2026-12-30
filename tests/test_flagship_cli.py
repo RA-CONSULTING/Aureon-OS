@@ -131,3 +131,174 @@ def test_ask_does_not_block_on_non_tty_open_stdin() -> None:
     with patch("sys.stdin", UnclosedNonTtyPipe()):
         assert _read_piped_stdin_if_any(explicit_stdin=False, has_prompt=True) == ""
 
+
+def test_sovereign_operational_primitives_execute_and_block_secrets() -> None:
+    from aureon.code_architect.primitives import (
+        PRIMITIVE_NAMES,
+        SOVEREIGN_OPERATIONAL_PRIMITIVE_NAMES,
+        get_safe_globals,
+    )
+
+    g = get_safe_globals()
+    for pname in SOVEREIGN_OPERATIONAL_PRIMITIVE_NAMES:
+        assert pname in PRIMITIVE_NAMES
+        assert callable(g[pname])
+
+    og = g["ogham32_encode"]("Aureon Flagship 32K Ogham32 lossless probe")
+    assert og["ok"] is True
+    assert og["lossless_roundtrip"] is True
+    assert og["swar_roundtrip"] is True
+
+    gp = g["gpnc_probe"](dim=32, seed=7)
+    assert gp["ok"] is True
+    assert gp["bits_per_param"] == 1.75
+    assert gp["rns_p8_max_abs_error"] == 0
+    assert gp["baker_min_spectral_gap"] > 0.01
+
+    oc = g["ocdm_probe"](snr_db=0.0, seed=42)
+    assert oc["ok"] is True
+    assert oc["noiseless_max_err"] < 1e-12
+
+    ph = g["physics_solve"]("Compute Lorentz factor for a proton at v = 0.99c")
+    assert ph["ok"] is True
+    assert ph["verified"] is True
+
+    ro = g["repo_outline"]("aureon/cli/flagship_cli.py")
+    assert ro["ok"] is True
+    assert ro["function_count"] >= 4
+
+    blocked = g["repo_outline"](".env")
+    assert blocked["ok"] is False
+    assert blocked["blocked"] is True
+
+    snap = g["organism_snapshot"]()
+    assert "coherence_gamma" in snap
+    assert "connectome_nodes" in snap
+
+
+def test_flagship_skill_engine_l1_to_l4_dag_forging_and_workflow_composition(tmp_path: Path) -> None:
+    from aureon.cli.skill_engine import FlagshipSkillEngine
+    from aureon.code_architect.skill_library import SkillLibrary
+
+    lib = SkillLibrary(storage_dir=tmp_path / "skills")
+    sk_eng = FlagshipSkillEngine(library=lib, thought_bus=None)
+
+    listing = sk_eng.list_skills()
+    assert listing["total_in_library"] == 12
+    assert listing["has_cycles"] is False
+
+    # Execute L3 multi-skill DAG (`skill_hnc_full_kernel_certification`)
+    cert = sk_eng.execute_skill("skill_hnc_full_kernel_certification", params={"dim": 32})
+    assert cert["ok"] is True
+    assert cert["return_value"]["ok"] is True
+    assert cert["return_value"]["stages_passed"] == 3
+    assert len(cert["dependency_chain"]) == 4
+
+    # Execute L4 executive role (`skill_sovereign_chief_architect`)
+    role_out = sk_eng.execute_skill("skill_sovereign_chief_architect", params={"dim": 32})
+    assert role_out["ok"] is True
+    assert role_out["return_value"]["ok"] is True
+
+    # Forge a dynamic skill through an injected FlagshipAureonLLM (verifies import-stripping + AST gate + dry-run)
+    fake_llm = FlagshipAureonLLM(
+        backend="inprocess",
+        inprocess_generate_fn=lambda msgs, mx, tp: (
+            "```python\n"
+            "import math\n"
+            "def custom_fn(**kwargs):\n"
+            "    xs = [float(v) for v in kwargs.get('values', [3.0, 4.0])]\n"
+            "    norm = math.sqrt(sum(v * v for v in xs))\n"
+            "    og = ogham32_encode('harmonic_norm')\n"
+            "    return {'ok': bool(og.get('ok')), 'l2_norm': round(norm, 4)}\n"
+            "```"
+        ),
+        allow_network=False,
+        auto_crystallize=False,
+    )
+    forged = sk_eng.forge_skill(
+        "Compute Euclidean L2 vector norm and Ogham32 tag",
+        name="skill_vector_harmonic_norm",
+        sample_params={"values": [3.0, 4.0]},
+        engine=fake_llm,
+    )
+    assert forged["ok"] is True
+    assert forged["skill_name"] == "skill_vector_harmonic_norm"
+    assert forged["synthesized_via"].startswith("flagship_7b:")
+    assert forged["dry_run"]["return_value"]["l2_norm"] == 5.0
+
+    # Compose a brand-new L3 workflow chaining forged skill + latency profiler
+    composed = sk_eng.compose_workflow_skill(
+        "norm_and_latency_pipeline",
+        ["skill_vector_harmonic_norm", "skill_log_latency_profiler"],
+        params={"values": [6.0, 8.0], "samples_ms": [10.0, 12.0, 15.0]},
+    )
+    assert composed["ok"] is True
+    assert composed["workflow_name"] == "skill_wf_norm_and_latency_pipeline"
+    assert composed["execution"]["return_value"]["steps_passed"] == 2
+
+    # Batch verification across all skills in library
+    scorecard = sk_eng.test_all_skills()
+    assert scorecard["ok"] is True
+    assert scorecard["operational_passed"] == scorecard["operational_executed"]
+
+
+def test_cli_run_skills_and_repo_subcommands_json() -> None:
+    # 1. `aureon run skill_gpnc_rns_verifier --args '{"dim":32}' --json`
+    buf = io.StringIO()
+    with patch("sys.stdout", buf):
+        rc = main(["run", "skill_gpnc_rns_verifier", "--args", '{"dim": 32}', "--json"])
+    assert rc == 0
+    run_doc = json.loads(buf.getvalue())
+    assert run_doc["ok"] is True
+    assert run_doc["return_value"]["invariants"]["rns_zero_error"] is True
+
+    # 2. `aureon skills inspect skill_hnc_full_kernel_certification --json`
+    buf2 = io.StringIO()
+    with patch("sys.stdout", buf2):
+        rc2 = main(["skills", "inspect", "skill_hnc_full_kernel_certification", "--json"])
+    assert rc2 == 0
+    insp = json.loads(buf2.getvalue())
+    assert insp["ok"] is True
+    assert insp["static_safe"] is True
+    assert "skill_gpnc_rns_verifier" in insp["resolved_dependency_order"]
+
+    # 3. `aureon repo outline aureon/cli/skill_engine.py --json` + Stage-0 `.env` block
+    buf3 = io.StringIO()
+    with patch("sys.stdout", buf3):
+        rc3 = main(["repo", "outline", "aureon/cli/skill_engine.py", "--json"])
+    assert rc3 == 0
+    out_doc = json.loads(buf3.getvalue())
+    assert out_doc["ok"] is True
+    assert any(c["name"] == "FlagshipSkillEngine" for c in out_doc["classes"])
+
+    buf4 = io.StringIO()
+    with patch("sys.stdout", buf4):
+        rc4 = main(["repo", "outline", ".env", "--json"])
+    assert rc4 == 1
+    blk_doc = json.loads(buf4.getvalue())
+    assert blk_doc["ok"] is False
+    assert blk_doc["blocked"] is True
+
+
+def test_parse_optional_json_args_handles_powershell_stripped_quotes_and_kv() -> None:
+    from aureon.cli.flagship_cli import _parse_optional_json_args
+
+    assert _parse_optional_json_args("") == {}
+    assert _parse_optional_json_args('{"dim": 64}') == {"dim": 64}
+    # Windows PowerShell 5.1 -> cmd.exe strips inner double quotes (`{dim: 64, high: 200.0, active: true}`)
+    assert _parse_optional_json_args("{dim: 64, high: 200.0, active: true, mode: fast}") == {
+        "dim": 64,
+        "high": 200.0,
+        "active": True,
+        "mode": "fast",
+    }
+    # Ergonomic key=val shorthand
+    assert _parse_optional_json_args("high=200.5,low=100,dim=64,allow_network=false") == {
+        "high": 200.5,
+        "low": 100,
+        "dim": 64,
+        "allow_network": False,
+    }
+
+
+

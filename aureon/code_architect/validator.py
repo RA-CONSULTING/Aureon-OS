@@ -163,6 +163,7 @@ class _SafetyVisitor(ast.NodeVisitor):
 
     # ── Function def ────────────────────────────────────────────────────
     def visit_FunctionDef(self, node: ast.FunctionDef):
+        self.local_names.add(node.name)
         # Collect argument names
         for arg in node.args.args:
             self.local_names.add(arg.arg)
@@ -502,6 +503,26 @@ class SkillValidator:
             signature["foundation"] += 0.6
         if "list_skills" in code:
             signature["connection"] += 0.4
+
+        # ── Sovereign operational flagship primitives (HNC v2 / physics / world / repo) ──
+        if "ogham32_encode" in code or "ocdm_probe" in code:
+            signature["expression"] += 0.9
+            signature["connection"] += 0.6
+        if "gpnc_probe" in code:
+            signature["foundation"] += 0.9
+            signature["crown"] += 0.6
+        if "physics_solve" in code:
+            signature["intuition"] += 1.0
+            signature["foundation"] += 0.5
+        if "world_pull" in code or "mycelia_query" in code:
+            signature["connection"] += 1.0
+            signature["intuition"] += 0.7
+        if "repo_outline" in code:
+            signature["expression"] += 0.7
+            signature["foundation"] += 0.6
+        if "organism_snapshot" in code:
+            signature["love"] += 0.9
+            signature["crown"] += 0.7
 
         # ── Level-based boosts ───────────────────────────────────────────
         if proposal.level >= SkillLevel.ROLE:

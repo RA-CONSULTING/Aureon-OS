@@ -183,11 +183,27 @@ python scripts/aureon_autonomous_plug_and_play.py --status
 # Verify or stage in-house LLM weights standalone (no server boot)
 python scripts/bootstrap_aureon_llm.py --check-only
 
-# Launch the Full Operational Flagship 32K CLI Studio (Rich UI, @file 32K attachments, 20 slash commands, persistent sessions)
+# Launch the Full Operational Flagship 32K CLI Studio (Rich UI, @file 32K attachments, 26 slash commands, persistent sessions)
 .\aureon.cmd                  # Windows (or `aureon` inside activated .venv; `./aureon.sh` on Linux/macOS)
-python -m aureon.cli doctor   # 10-organ operational readiness preflight (weights, GPU, 32K context, HNC gears, tools, vault)
+python -m aureon.cli doctor   # 10-organ operational readiness preflight (weights, GPU, 32K context, HNC gears, tools, L1-L4 skills, vault)
 python -m aureon.cli code "Write a FenwickRangeTree class" -o fenwick.py
 python -m aureon.cli ask "Review @aureon/core/chirp_bus_ocdm.py and explain its 36-channel Fresnel SNR gain"
+python -m aureon.cli ask --diff "Review my working-tree git diff for correctness, edge cases, and security"
+
+# Execute, test, dynamically forge (via Flagship-7B), or compose L1-L4 operational skills & DAG workflows
+python -m aureon.cli skills list --operational
+python -m aureon.cli skills test
+python -m aureon.cli run skill_hnc_full_kernel_certification
+python -m aureon.cli run skill_sovereign_chief_architect --args '{"dim": 64}'
+python -m aureon.cli skills forge "Calculate Fibonacci retracement levels and golden ratio harmonic pocket"
+python -m aureon.cli skills compose custom_audit_wf skill_hnc_wavepacket_audit skill_repo_ast_inspector
+
+# Stage-0 secret-guarded repository status, unified diff + 32K AI code review, AST outline, tree, & search
+python -m aureon.cli repo status
+python -m aureon.cli repo outline aureon/cli/skill_engine.py
+python -m aureon.cli repo search "FlagshipSkillEngine" --scope aureon/cli
+python -m aureon.cli repo diff --review
+
 python -m aureon.cli world "active wildfires and atmospheric turbulence"
 python -m aureon.cli physics "Proton at v = 0.995c Lorentz factor, momentum, and de Broglie wavelength"
 python -m aureon.cli agent --list-tools

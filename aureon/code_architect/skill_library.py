@@ -30,7 +30,7 @@ logger = logging.getLogger("aureon.code_architect.library")
 class SkillLibrary:
     """Thread-safe persistent skill registry."""
 
-    DEFAULT_STORAGE_DIR = Path("state/skills")
+    DEFAULT_STORAGE_DIR = Path(__file__).resolve().parents[2] / "state" / "skills"
     LIBRARY_FILE = "skill_library.json"
 
     def __init__(self, storage_dir: Optional[Path] = None):

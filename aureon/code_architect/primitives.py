@@ -435,8 +435,265 @@ def _list_skills_factory(executor: Any) -> Callable:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Sovereign Operational Flagship Primitives (Read-Only, Stage-0 Secret Guarded)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _ogham32_encode_primitive(text: str = "") -> Dict[str, Any]:
+    """Lossless 5-bit Ogham32 causal FST + 12-symbol uint64 SWAR round-trip probe."""
+    try:
+        from aureon.decoders.ogham_wavepacket import OghamWavepacketCodec
+
+        codec = OghamWavepacketCodec()
+        raw = str(text or "Aureon Sovereign Flagship Ogham32 wavepacket probe").encode("utf-8")
+        packed, neural_tokens, stats = codec.encode_causal_fst(raw)
+        recovered = codec.decode_causal_fst(packed)
+        syms_5b = [int(t) & 0x1F for t in neural_tokens[:96]]
+        swar_words = codec.pack_swar_uint64(syms_5b)
+        swar_back = codec.unpack_swar_uint64(swar_words)
+        in_bits = max(len(raw) * 8, 1)
+        payload_bits = int(stats.get("payload_bits", len(packed) * 8))
+        return {
+            "ok": recovered == raw and swar_back == syms_5b,
+            "input_bytes": len(raw),
+            "packed_bytes": len(packed),
+            "payload_bits": payload_bits,
+            "compression_ratio": round(in_bits / max(payload_bits, 1), 4),
+            "neural_token_len": len(neural_tokens),
+            "swar_uint64_words": int(len(swar_words)),
+            "lossless_roundtrip": recovered == raw,
+            "swar_roundtrip": swar_back == syms_5b,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _gpnc_probe_primitive(dim: int = 64, seed: int = 42) -> Dict[str, Any]:
+    """1.750-bit Vogel-Prime GPNC compression, carry-free 8-prime RNS-CRT matmul, & Baker gap probe."""
+    try:
+        import numpy as np
+        import torch
+        from aureon.core.gpnc_prime_compression import (
+            P8,
+            gpnc_compress_tensor,
+            gpnc_decompress_tensor,
+            rns_matmul_int,
+            verify_baker_spectral_gap,
+        )
+
+        d = max(16, min(int(dim), 256))
+        gen = torch.Generator(device="cpu").manual_seed(int(seed) & 0xFFFFFFFF)
+        w = torch.randn((d, d), generator=gen, dtype=torch.float32)
+        packed = gpnc_compress_tensor(w, layer_id=0, mode="base_1p75b")
+        w_hat = gpnc_decompress_tensor(packed, dtype=torch.float32)
+        num = float(torch.sum(w * w_hat).item())
+        den = max(float(torch.norm(w).item() * torch.norm(w_hat).item()), 1e-12)
+        cos_sim = round(num / den, 6)
+
+        rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+        a_i = rng.integers(-25, 26, size=(8, 8), dtype=np.int64)
+        b_i = rng.integers(-25, 26, size=(8, 8), dtype=np.int64)
+        rns_out = rns_matmul_int(a_i, b_i, moduli=P8)
+        ref_out = a_i @ b_i
+        rns_max_err = int(np.max(np.abs(rns_out - ref_out)))
+        baker = verify_baker_spectral_gap(6)
+        return {
+            "ok": rns_max_err == 0 and float(baker["min_spectral_gap"]) > 0.01,
+            "dim": d,
+            "bits_per_param": float(packed["bits_per_param"]),
+            "compression_ratio_vs_bf16": float(packed["compression_ratio_vs_bf16"]),
+            "cosine_similarity": cos_sim,
+            "rns_p8_max_abs_error": rns_max_err,
+            "baker_min_spectral_gap": round(float(baker["min_spectral_gap"]), 6),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _ocdm_probe_primitive(snr_db: float = 0.0, seed: int = 42) -> Dict[str, Any]:
+    """36-channel prime-slot Discrete Fresnel OCDM noiseless orthogonality & AWGN SNR probe."""
+    try:
+        from aureon.core.chirp_bus_ocdm import OCDMFresnelModem
+
+        modem = OCDMFresnelModem(frame_size=1024, n_channels=36)
+        rep = modem.self_test_snr(snr_db=float(snr_db), seed=int(seed))
+        return {
+            "ok": float(rep["noiseless_max_err"]) < 1e-12,
+            **rep,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _physics_solve_primitive(prompt: str = "") -> Dict[str, Any]:
+    """First-principles SymPy/SciPy Relativity, Quantum, Black-Hole, Symplectic, & Carnot solver."""
+    try:
+        from aureon.intelligence.sovereign_physics_compute import dispatch_physics_compute
+
+        q = str(prompt or "Compute the Lorentz factor for a proton at v = 0.99c.")
+        res = dispatch_physics_compute(q)
+        if res is None:
+            return {"ok": False, "error": "no_matching_physics_domain", "query": q}
+        return {
+            "ok": bool(res.get("ok", True)),
+            "domain": res.get("domain", "physics"),
+            "verified": bool(res.get("verified", True)),
+            "conservation_violation": bool(res.get("conservation_violation", False)),
+            "violates_second_law": bool(res.get("violates_second_law", False)),
+            "metrics": res.get("metrics") or {},
+            "summary": str(res.get("summary") or "")[:600],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _world_pull_primitive(query: str = "", depth: int = 1, max_records: int = 3, allow_network: bool = True) -> Dict[str, Any]:
+    """Pull read-only Layer 01 open-world evidence (orders=0) and fold into 64-bit Gödel-Prime Mycelia."""
+    try:
+        from aureon.intelligence.flagship_aureon_llm import gather_on_the_fly_evidence
+
+        q = str(query or "HNC coherence harmonic oscillator")
+        d = max(1, min(int(depth), 2))
+        mr = max(1, min(int(max_records), 5))
+        otf = gather_on_the_fly_evidence(q, allow_network=bool(allow_network), pull_depth=d, max_records=mr)
+        recs = list(otf.get("live_world_records") or [])
+        return {
+            "ok": True,
+            "query": q,
+            "triggered": bool(otf.get("triggered")),
+            "domains_covered": list(otf.get("domains_covered") or []),
+            "sources_used": list(otf.get("sources_used") or []),
+            "records_count": len(recs),
+            "headlines": [str(r.get("title") or r.get("summary") or "")[:140] for r in recs[:mr]],
+            "orders": 0,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _mycelia_query_primitive(query: str = "", max_hops: int = 3) -> Dict[str, Any]:
+    """Query 64-bit Gödel-Prime Simplicial Mycelia multi-hop topological memory."""
+    try:
+        from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+        lwm = get_live_topological_world_memory()
+        q = str(query or "").strip()
+        if not q:
+            st = lwm.stats()
+            return {"ok": True, "mode": "stats", **st}
+        hops = max(1, min(int(max_hops), 4))
+        res = lwm.query_multihop_world_memory(q, max_hops=hops, reinforce_on_hit=True)
+        return {
+            "ok": True,
+            "query": q,
+            "hits_count": len(res.get("hits") or []),
+            "stats": lwm.stats(),
+            "top_hits": (res.get("hits") or [])[:4],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _repo_outline_primitive(rel_path: str = "aureon/cli/flagship_cli.py") -> Dict[str, Any]:
+    """Stage-0 secret-guarded AST & structure outline of a repository file (blocks .env/keys/outside paths)."""
+    try:
+        import ast as _ast
+        from aureon.cli.context_loader import REPO_ROOT, load_safe_context_file, resolve_user_path
+
+        target_str = str(rel_path or "aureon/cli/flagship_cli.py").strip()
+        resolved = resolve_user_path(target_str)
+        try:
+            resolved.relative_to(REPO_ROOT)
+        except ValueError:
+            return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {target_str}"}
+
+        loaded = load_safe_context_file(target_str, max_bytes=192_000)
+        if not loaded.get("ok"):
+            return {
+                "ok": False,
+                "blocked": bool(loaded.get("blocked")),
+                "error": str(loaded.get("error") or "load_failed"),
+                "path": target_str,
+            }
+
+        content = str(loaded.get("content") or "")
+        disp = str(loaded.get("display_path") or target_str)
+        classes: List[Dict[str, Any]] = []
+        functions: List[Dict[str, Any]] = []
+        docstring = ""
+        if disp.endswith(".py"):
+            tree = _ast.parse(content)
+            doc = _ast.get_docstring(tree) or ""
+            docstring = doc.strip().splitlines()[0][:200] if doc.strip() else ""
+            for node in tree.body:
+                if isinstance(node, _ast.ClassDef):
+                    methods = [
+                        n.name for n in node.body if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))
+                    ]
+                    classes.append({"name": node.name, "lineno": node.lineno, "methods": methods[:16]})
+                elif isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                    functions.append({"name": node.name, "lineno": node.lineno, "args": len(node.args.args)})
+        return {
+            "ok": True,
+            "path": disp,
+            "lines": int(loaded.get("lines") or 0),
+            "chars": int(loaded.get("chars") or 0),
+            "docstring": docstring,
+            "class_count": len(classes),
+            "function_count": len(functions),
+            "classes": classes[:20],
+            "functions": functions[:30],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _organism_snapshot_primitive() -> Dict[str, Any]:
+    """Read live 3-gear HNC field (Lambda, Gamma, Psi), Auris 9-node council, QGITA R, & Connectome status."""
+    try:
+        from aureon.core.aureon_connectome import get_connectome
+        from aureon.core.hnc_llm_gears import capture_organism
+
+        org = capture_organism()
+        gears = {g.get("name"): g for g in (org.get("gears") or []) if isinstance(g, dict)}
+        fg = gears.get("field") or {}
+        ag = gears.get("auris") or {}
+        qg = gears.get("qgita") or {}
+        cs = get_connectome().status()
+        return {
+            "ok": bool(org.get("all_turned", True)),
+            "all_turned": bool(org.get("all_turned")),
+            "step": fg.get("step", 0),
+            "lambda_t": round(float(fg.get("lambda_t") or 0.0), 4),
+            "coherence_gamma": round(float(fg.get("coherence_gamma") or 0.0), 4),
+            "psi": round(float(fg.get("psi") or 0.0), 4),
+            "auris_consensus": str(ag.get("consensus") or "NEUTRAL"),
+            "auris_agreeing": int(ag.get("agreeing") or 0),
+            "auris_total": int(ag.get("total") or 9),
+            "qgita_global_R": round(float(qg.get("global_R") or 0.0), 4),
+            "connectome_woven": int(cs.get("woven") or 0),
+            "connectome_nodes": int(cs.get("nodes") or 0),
+            "connectome_unfelt": int(cs.get("unfelt") or 0),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Assembly
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+SOVEREIGN_OPERATIONAL_PRIMITIVE_NAMES: List[str] = [
+    "ogham32_encode",
+    "gpnc_probe",
+    "ocdm_probe",
+    "physics_solve",
+    "world_pull",
+    "mycelia_query",
+    "repo_outline",
+    "organism_snapshot",
+]
 
 
 PRIMITIVE_NAMES: List[str] = [
@@ -455,6 +712,8 @@ PRIMITIVE_NAMES: List[str] = [
     "remember",
     "recall",
     "list_skills",
+    # Sovereign Operational Flagship Primitives (read-only, secret-guarded)
+    *SOVEREIGN_OPERATIONAL_PRIMITIVE_NAMES,
     # Math / std
     "math",
     "random",
@@ -510,6 +769,16 @@ def get_primitives(
     primitives["remember"] = _remember_factory(executor)
     primitives["recall"] = _recall_factory(executor)
     primitives["list_skills"] = _list_skills_factory(executor)
+
+    # Sovereign Operational Flagship Primitives (read-only, Stage-0 secret-guarded)
+    primitives["ogham32_encode"] = _ogham32_encode_primitive
+    primitives["gpnc_probe"] = _gpnc_probe_primitive
+    primitives["ocdm_probe"] = _ocdm_probe_primitive
+    primitives["physics_solve"] = _physics_solve_primitive
+    primitives["world_pull"] = _world_pull_primitive
+    primitives["mycelia_query"] = _mycelia_query_primitive
+    primitives["repo_outline"] = _repo_outline_primitive
+    primitives["organism_snapshot"] = _organism_snapshot_primitive
 
     # HNC wave swarm primitives: profile this device, find rigs, admit them by
     # calibration, train its own nodes, assemble the pool, run real-data checks.
