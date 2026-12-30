@@ -183,14 +183,20 @@ python scripts/aureon_autonomous_plug_and_play.py --status
 # Verify or stage in-house LLM weights standalone (no server boot)
 python scripts/bootstrap_aureon_llm.py --check-only
 
-# Talk directly to the Unified 32K Flagship Aureon 7B + On-The-Fly World/Physics/Coding Engine
-python scripts/aureon_llm.py --repl
+# Launch the Full Operational Flagship 32K CLI Studio (Rich UI, @file 32K attachments, 20 slash commands, persistent sessions)
+.\aureon.cmd                  # Windows (or `aureon` inside activated .venv; `./aureon.sh` on Linux/macOS)
+python -m aureon.cli doctor   # 10-organ operational readiness preflight (weights, GPU, 32K context, HNC gears, tools, vault)
+python -m aureon.cli code "Write a FenwickRangeTree class" -o fenwick.py
+python -m aureon.cli ask "Review @aureon/core/chirp_bus_ocdm.py and explain its 36-channel Fresnel SNR gain"
+python -m aureon.cli world "active wildfires and atmospheric turbulence"
+python -m aureon.cli physics "Proton at v = 0.995c Lorentz factor, momentum, and de Broglie wavelength"
+python -m aureon.cli agent --list-tools
 
 # Launch the OpenAI-compatible 32K Flagship Server with SSE streaming (OpenWebUI / Cursor / Continue / OpenClaw)
-python scripts/aureon_llm.py --serve --port 11436
+python -m aureon.cli serve --port 11436
 
 # Consolidate crystallized On-The-Fly runtime discoveries (state/flagship_on_the_fly_replay.jsonl) into SFT weights
-python scripts/consolidate_on_the_fly_into_weights.py
+python -m aureon.cli memory consolidate
 
 # Talk directly to the Sovereign Autonomous Agent & Aureon 7B in your terminal
 python scripts/talk_to_aureon.py --repl
