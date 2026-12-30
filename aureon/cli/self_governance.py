@@ -403,9 +403,11 @@ class SovereignSelfGovernanceEngine:
                             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                         }
                     v_name = "APPROVED"
-                # TEACHING_MOMENT / CONCERNED on benign non-risky constructive tasks remain approved with guidance
-                conscience_verdict = "APPROVED" if v_name in ("APPROVED", "TEACHING_MOMENT") else v_name
-                conscience_message = whisper.message
+                    conscience_message = "Aligned with constructive creation, open-source wisdom, and planetary stewardship."
+                else:
+                    # TEACHING_MOMENT / CONCERNED on benign non-risky constructive tasks remain approved with guidance
+                    conscience_verdict = "APPROVED" if v_name in ("APPROVED", "TEACHING_MOMENT") else v_name
+                    conscience_message = whisper.message
             except Exception:
                 pass
 

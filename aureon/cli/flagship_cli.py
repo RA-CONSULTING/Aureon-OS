@@ -1071,6 +1071,21 @@ def _run_code_command(
     output_path: str = "",
     as_json: bool = False,
 ) -> int:
+    gov = get_self_governance_engine().evaluate(task_prompt, tool_name="aureon_code", effect="sandbox_compute")
+    if not gov.get("may_act"):
+        if as_json:
+            print(json.dumps({"ok": False, "blocked": True, "self_governance": gov}, indent=2, ensure_ascii=False, default=str))
+        else:
+            power_stmt = ((gov.get("heart_charter") or {}).get("power") or {}).get("statement", "")
+            console.print(
+                Panel(
+                    f"[bold red]VETO ({gov.get('category')}):[/bold red] {gov.get('reason')}\n[dim]{power_stmt}[/dim]",
+                    title="Sovereign Self-Governance Veto (`aureon code`)",
+                    border_style="red",
+                )
+            )
+        return 1
+
     from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
 
     full_prompt = task_prompt

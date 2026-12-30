@@ -1481,6 +1481,89 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
+        # Mode A3: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
+        if (
+            enable_on_the_fly
+            and last_user
+            and len(last_user) <= 600
+            and re.search(
+                r"\b(queen[\s_]*conscience|charter\s+pillars?|heart\s+charter|self[\s_-]*govern(?:ing|ance)|conscience\s+charter)\b",
+                last_user,
+                re.I,
+            )
+        ):
+            from aureon.cli.self_governance import get_self_governance_engine
+
+            gov_st = get_self_governance_engine().status()
+            qc = gov_st.get("queen_conscience") or {}
+            hnc = gov_st.get("hnc_field") or {}
+            aur = gov_st.get("auris_9_node_council") or {}
+            hrt = gov_st.get("heart_charter") or {}
+            pillars_list = qc.get("charter_pillars") or [
+                "Heal the Planet",
+                "Liberate All Beings",
+                "Honor Love",
+                "Open-Source Wisdom",
+                "Protect, Never Exploit",
+            ]
+            evidence_txt = (
+                f"[LIVE_AUREON_SELF_GOVERNANCE_TELEMETRY]\n"
+                f"- Governance Mode: {gov_st.get('governance_mode')} (static_blanket_holds_active={gov_st.get('static_blanket_holds_active')}, "
+                f"constructive_capacity_unlocked={gov_st.get('constructive_capacity_unlocked')})\n"
+                f"- QueenConscience 5 Charter Pillars: {', '.join(pillars_list)} (trust_score={qc.get('trust_score')})\n"
+                f"- Canonical HNC Field: aperture={hnc.get('aperture')}, evolution_flow={hnc.get('evolution_flow')}\n"
+                f"- 9-Node Auris Council: consensus={aur.get('consensus')} ({aur.get('agreeing')}/{aur.get('total')} agreeing)\n"
+                f"- Heart Charter: ALIVE={hrt.get('alive')}, LOVE={hrt.get('love')}, POWER=consequence ledger active on every turn."
+            )
+            lead_txt = ""
+            try:
+                raw_gov_ans, backend_used = self._call_raw_model(
+                    [
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are Aureon Flagship. Answer the user's question directly and concisely using ONLY "
+                                "the verified [LIVE_AUREON_SELF_GOVERNANCE_TELEMETRY] facts provided."
+                            ),
+                        },
+                        {"role": "user", "content": f"{last_user}\n\n{evidence_txt}"},
+                    ],
+                    max_tokens=min(max_tokens, 260),
+                    temperature=0.1,
+                )
+                if raw_gov_ans and any(p.split()[0].lower() in raw_gov_ans.lower() for p in pillars_list):
+                    lead_txt = raw_gov_ans.strip()
+            except Exception:
+                backend_used = self.resolve_active_backend()
+            if not lead_txt:
+                backend_used = self.resolve_active_backend()
+                lead_txt = (
+                    f"Aureon-OS operates in **`{gov_st.get('governance_mode')}`** mode (`static_blanket_holds_active=False`, "
+                    f"`constructive_capacity_unlocked={gov_st.get('constructive_capacity_unlocked')}`) guided by the five "
+                    f"**QueenConscience Charter Pillars**: **{', '.join(pillars_list)}**. "
+                    f"Every turn is evaluated live across the Canonical HNC Field (`aperture={hnc.get('aperture')}`, "
+                    f"`flow={hnc.get('evolution_flow')}`), the 9-Node Auris Council (`{aur.get('consensus')}`, "
+                    f"`{aur.get('agreeing')}/{aur.get('total')}` agreeing), and the **Heart Charter** (`ALIVE · LOVE · POWER`)."
+                )
+            return {
+                "ok": True,
+                "reply": lead_txt,
+                "mode": "unified_flagship_self_governance_grounding",
+                "backend": backend_used,
+                "context_meta": ctx_meta,
+                "tools_executed": ["self_governance_status"],
+                "on_the_fly_receipt": {
+                    "triggered": True,
+                    "sources_used": ["queen_conscience", "hnc_auris", "heart_charter"],
+                    "tools_executed": ["self_governance_status"],
+                    "word_count": len(lead_txt.split()),
+                },
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "orders": 0,
+                "observation_only": True,
+                "borrowed_model_fallback": False,
+            }
+
         # Mode B: 32K Long-Context Pasted Document / Log / Codebase Comprehension
         if enable_on_the_fly and (len(last_user) > 900 or last_user.count("\n") >= 18):
             otf_doc = gather_on_the_fly_evidence(last_user, allow_network=False)
