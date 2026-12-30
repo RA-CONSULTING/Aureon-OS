@@ -1,16 +1,34 @@
 ---
 pretty_name: Aureon Isambard Data
 license: other
+thumbnail: https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data/resolve/main/assets/aureon_sovereign_architecture_banner.svg
 tags:
   - aureon
   - hnc
+  - harmonic-nexus-core
   - isambard
+  - isambard-ai
+  - gh200
   - training-data
+  - sft
+  - code-generation
+  - scientific-computing
 ---
+
+<div align="center">
+<img src="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data/resolve/main/assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" width="480" />
 
 # Aureon Isambard Data
 
-Direct, checksum-tracked preservation of the approved training inputs used by the Aureon Isambard work. This is one component of the consolidated Aureon release, not a blanket relicensing of upstream datasets.
+[![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
+[![Aureon 7B](https://img.shields.io/badge/%F0%9F%A4%97%20Model-GaryLeckey%2Faureon--7b-ffd21e.svg)](https://huggingface.co/GaryLeckey/aureon-7b)
+[![Live Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+[![Interactive Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20HNC%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
+[![Zenodo](https://img.shields.io/badge/Zenodo-aureon--institute-024dad.svg)](https://zenodo.org/communities/aureon-institute)
+</div>
+
+Direct, checksum-tracked preservation of the approved training inputs used by the Aureon Isambard work (40,000 awarded UKRI AIRR Isambard-AI GH200 GPU Hours · Gary Anthony Leckey / Aureon Zorza Technologies). This is one component of the consolidated Aureon release, not a blanket relicensing of upstream datasets.
 
 ## Source mapping
 

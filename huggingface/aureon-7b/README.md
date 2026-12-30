@@ -3,21 +3,51 @@ language: en
 license: mit
 library_name: transformers
 pipeline_tag: text-generation
+thumbnail: https://huggingface.co/GaryLeckey/aureon-7b/resolve/main/assets/ui_ship_bridge_command_console.png
+datasets:
+  - GaryLeckey/aureon-isambard-data
+  - AureonZorza/aureon-hnc-research-compendium
 tags:
   - aureon
   - causal-lm
   - qwen2
   - from-scratch
   - bf16
+  - 7b
+  - sovereign-ai
+  - harmonic-nexus-core
+  - hnc
+  - qlora
+  - multi-hat
+  - code-generation
+  - autonomous-agents
+  - isambard-ai
+  - scientific-computing
 ---
 
+<div align="center">
+<img src="https://huggingface.co/GaryLeckey/aureon-7b/resolve/main/assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" width="520" />
+
 # Aureon 7B
+
+**6.995B Sovereign Foundation Model Trained From Random Initialization on UKRI AIRR Isambard-AI GH200**
+
+[![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
+[![Live OS Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+[![Interactive HNC Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20Interactive%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![GitHub](https://img.shields.io/badge/GitHub-RA--CONSULTING%2FAureon--OS-181717.svg)](https://github.com/RA-CONSULTING/Aureon-OS)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
+[![Zenodo: 82 Records](https://img.shields.io/badge/Zenodo-82%20Preprints-024dad.svg)](https://zenodo.org/communities/aureon-institute)
+[![Website](https://img.shields.io/badge/Web-aureonzorzatechnologies.pl-0ea5e9.svg)](https://aureonzorzatechnologies.pl)
+
+<img src="https://huggingface.co/GaryLeckey/aureon-7b/resolve/main/assets/aureon_sovereign_architecture_banner.svg" alt="Aureon OS Sovereign Architecture" width="95%" />
+</div>
 
 Aureon 7B is a 6,995,383,808-parameter causal language model with a
 `Qwen2ForCausalLM`-compatible shape. It was initialized randomly and trained
 from scratch; it is **not** a fine-tune of Qwen or another pretrained model.
 Its tokenizer is Aureon's own byte-level BPE with a 65,536-token vocabulary.
-The Aureon code and model are owned by Gary Leckey / Aureon Institute and are
+The Aureon code and model are owned by Gary Leckey / Aureon Institute (R&A Consulting and Brokerage Services Ltd, NI696693 · trading as **Aureon Zorza Technologies**, Belfast, Northern Ireland · Silver Innovate NI · 40,000 UKRI AIRR Isambard-AI GH200 GPU Hours) and are
 released under the MIT License.
 
 ## Checkpoint lineage

@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Aureon Zorza Technologies — Sovereign AI, Aureon 7B &amp; HNC Research Portal</title>
+  <meta name="description" content="Official Hugging Face Showcase for Gary Anthony Leckey & Aureon Zorza Technologies: Aureon OS, from-scratch Aureon 7B (Isambard-AI GH200), Multi-Hat QLoRA, HNC Harmonic LLM v2 (Ogham32 + 1.750b GPNC + OCDM), and 82 ORCID-linked Zenodo preprints." />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162038;
+      --border: #253459;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #facc15;
+      --ok: #22c55e;
+      --radius: 14px;
+      accent-color: var(--accent-2);
+      scrollbar-color: #475569 #0f172a;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 18% 0%, #171f42 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      min-block-size: 100dvb;
+    }
+    img { display: block; max-inline-size: 100%; block-size: auto; }
+    a { color: #93c5fd; text-decoration: none; }
+    a:hover, a:focus-visible { text-decoration: underline; }
+    .container {
+      inline-size: min(1240px, 100% - 2rem);
+      margin-inline: auto;
+      padding-block: 1.75rem 3.5rem;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(30,27,75,0.92) 55%, rgba(49,46,129,0.85) 100%);
+      border: 1px solid #4338ca;
+      border-radius: 18px;
+      padding: 2rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+      gap: 1.75rem;
+      align-items: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; padding: 1.35rem; }
+    }
+    .eyebrow {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      margin-block-end: 0.65rem;
+    }
+    h1 {
+      margin: 0 0 0.7rem 0;
+      font-size: clamp(1.65rem, 3vw, 2.55rem);
+      line-height: 1.15;
+      color: #ffffff;
+    }
+    .lead {
+      margin: 0 0 1.2rem 0;
+      color: #cbd5e1;
+      font-size: 1.02rem;
+    }
+    .hero-logo {
+      border-radius: 12px;
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      inline-size: 100%;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      flex-wrap: balance;
+      gap: 0.6rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.6rem 1.05rem;
+      border-radius: 10px;
+      font-weight: 650;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent-2); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #ca8a04, #eab308);
+      border-color: #fde047;
+      color: #0f172a;
+    }
+    .stats-grid {
+      margin-block: 1.5rem 2.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.9rem;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .stat-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--accent-2);
+      line-height: 1.2;
+    }
+    .stat-lbl {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-block-start: 0.25rem;
+    }
+    h2 {
+      margin: 2.2rem 0 0.85rem 0;
+      font-size: 1.38rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #ffffff;
+    }
+    .section-sub { margin: 0 0 1rem 0; color: var(--muted); font-size: 0.94rem; }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+      grid-auto-rows: auto;
+      gap: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .card:hover { border-color: #4f46e5; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+    .pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.18rem 0.52rem;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .pill-live { background: rgba(34, 197, 94, 0.16); border-color: #22c55e; color: #86efac; }
+    .pill-model { background: rgba(99, 102, 241, 0.18); border-color: #818cf8; color: #c7d2fe; }
+    .pill-data { background: rgba(234, 179, 8, 0.16); border-color: #eab308; color: #fef08a; }
+    .card h3 { margin: 0; font-size: 1.04rem; color: #f8fafc; }
+    .card p { margin: 0; font-size: 0.88rem; color: var(--muted); flex: 1 1 auto; }
+    .card-links {
+      margin-block-start: 0.35rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+    figure.shot {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: clip;
+      cursor: pointer;
+    }
+    figure.shot img {
+      inline-size: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      background: #020617;
+    }
+    figure.shot figcaption {
+      padding: 0.7rem 0.9rem;
+      font-size: 0.83rem;
+      color: #cbd5e1;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-block-end: 0.85rem;
+      align-items: center;
+    }
+    .controls input, .controls select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      padding: 0.55rem 0.8rem;
+      font-size: 0.9rem;
+      min-inline-size: 210px;
+      flex: 1 1 220px;
+    }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(520px, 72dvh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      scrollbar-gutter: stable;
+    }
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.87rem;
+    }
+    caption {
+      text-align: start;
+      padding: 0.7rem 1rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: #0b1222;
+      border-block-end: 1px solid var(--border);
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #131d35;
+    }
+    th, td {
+      text-align: start;
+      padding: 0.65rem 0.85rem;
+      border-block-end: 1px solid #1e293b;
+      vertical-align: top;
+    }
+    thead th { color: #e2e8f0; font-weight: 700; white-space: nowrap; }
+    tbody tr:hover { background: rgba(99, 102, 241, 0.08); }
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr { margin-block-end: 0.9rem; border-block-end: 2px solid var(--border); padding: 0.4rem; }
+      td::before { font-weight: 700; color: var(--accent-2); margin-inline-end: 0.4rem; }
+      #zenodo-table td:nth-child(1)::before { content: "Date: "; }
+      #zenodo-table td:nth-child(2)::before { content: "Domain: "; }
+      #zenodo-table td:nth-child(3)::before { content: "Title: "; }
+      #zenodo-table td:nth-child(4)::before { content: "DOI: "; }
+    }
+    dialog#lightbox {
+      background: #0b1222;
+      color: var(--text);
+      border: 1px solid #4338ca;
+      border-radius: 16px;
+      max-inline-size: min(92vw, 1100px);
+      padding: 1rem;
+    }
+    dialog#lightbox::backdrop { background: rgba(2, 6, 23, 0.82); }
+    .lb-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-block-end: 0.7rem;
+      gap: 1rem;
+    }
+    footer {
+      margin-block-start: 3rem;
+      padding-block-start: 1.4rem;
+      border-block-start: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero" aria-label="Aureon Zorza Technologies Overview">
+      <div>
+        <div class="eyebrow">
+          <span>Aureon Zorza Technologies</span> ·
+          <span>R&amp;A Consulting &amp; Brokerage Services Ltd (NI696693)</span> ·
+          <span>Silver Innovate NI</span>
+        </div>
+        <h1>Aureon OS &amp; Harmonic Nexus Core (HNC)</h1>
+        <p class="lead">
+          Created by <strong>Gary Anthony Leckey</strong> (<a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener">ORCID 0009-0004-2792-4649</a>).
+          A 100% sovereign, MIT-licensed AI operating system and foundation-model research programme built from scratch on
+          <strong>40,000 awarded UKRI AIRR Isambard-AI GH200 GPU hours</strong> — uniting from-scratch <strong>Aureon 7B</strong>,
+          pure-PyTorch <strong>Multi-Hat QLoRA</strong>, <strong>HNC Harmonic LLM v2</strong> (5-bit Ogham32 + 1.750-bit GPNC + 36-ch OCDM),
+          and <strong>82 curated Zenodo preprints</strong> with zero external cloud LLM APIs.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-gold" href="https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab" target="_blank" rel="noopener">🧪 Launch Interactive HNC Lab</a>
+          <a class="btn btn-primary" href="https://huggingface.co/spaces/GaryLeckey/aureon-os" target="_blank" rel="noopener">🚀 Open Live Aureon OS Space</a>
+          <a class="btn" href="https://huggingface.co/GaryLeckey/aureon-7b" target="_blank" rel="noopener">🤗 Aureon 7B Model</a>
+          <a class="btn" href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener">💻 GitHub (51k+ Clones)</a>
+          <a class="btn" href="https://zenodo.org/communities/aureon-institute" target="_blank" rel="noopener">📚 Zenodo (82 Records)</a>
+          <a class="btn" href="https://aureonzorzatechnologies.pl" target="_blank" rel="noopener">🌐 Website</a>
+          <a class="btn" href="https://garyleckey.substack.com" target="_blank" rel="noopener">✍️ Substack</a>
+        </div>
+      </div>
+      <img class="hero-logo" src="assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies official emblem" fetchpriority="high" />
+    </section>
+
+    <section class="stats-grid" aria-label="Verified Programme Metrics">
+      <div class="stat"><div class="stat-val">6.995B</div><div class="stat-lbl">Aureon 7B trained from random init (35.18B pretrain + 62.66M SFT)</div></div>
+      <div class="stat"><div class="stat-val">40,000 hrs</div><div class="stat-lbl">Awarded UKRI AIRR Isambard-AI GH200 supercomputer hours</div></div>
+      <div class="stat"><div class="stat-val">9.14×</div><div class="stat-lbl">1.750-bit GPNC compression (13.03 GiB → 1.43 GiB, 0-err RNS)</div></div>
+      <div class="stat"><div class="stat-val">15/15 + 8/8</div><div class="stat-lbl">Dual-hat coding LoRA + unseen On-The-Fly expansion (RTX 5060)</div></div>
+      <div class="stat"><div class="stat-val">82 DOIs</div><div class="stat-lbl">ORCID-linked Zenodo preprints in aureon-institute community</div></div>
+      <div class="stat"><div class="stat-val">51,287</div><div class="stat-lbl">GitHub clone operations across 4,559 unique cloners (MIT)</div></div>
+    </section>
+
+    <h2>🚀 Live Spaces, Models &amp; Open-Science Datasets</h2>
+    <p class="section-sub">Every model, adapter, research compendium, supercomputer archive, and live demonstration across <code>AureonZorza</code> and <code>GaryLeckey</code>.</p>
+    <div class="card-grid">
+      <article class="card">
+        <div class="card-head"><h3>Aureon OS Live Telemetry Space</h3><span class="pill pill-live">Live Space</span></div>
+        <p>24/7 Docker deployment streaming live HNC coherence (Λ(t)/Γ), Auris 9-Node council, QGITA, Operator Console, and strictly read-only multi-substrate telemetry.</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/spaces/GaryLeckey/aureon-os" target="_blank" rel="noopener">Open Space →</a>
+          <a href="https://garyleckey-aureon-os.hf.space" target="_blank" rel="noopener">Direct App →</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>Interactive HNC &amp; GPNC Lab</h3><span class="pill pill-live">Interactive CPU</span></div>
+        <p>Execute the real MIT-licensed 5-bit Ogham32 wavepacket codec, 1.750-bit GPNC + exact RNS-CRT matmul, 36-channel Fresnel OCDM, and HNC Λ(t) live in your browser.</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab" target="_blank" rel="noopener">Launch Lab →</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>Aureon 7B Foundation Model</h3><span class="pill pill-model">7B From Scratch</span></div>
+        <p>6,995,383,808-parameter causal LM initialized randomly on Isambard-AI GH200 with Aureon's 65,536 byte-BPE tokenizer, SHA-256 verified weights, and bundled Multi-Hat LoRAs.</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/GaryLeckey/aureon-7b" target="_blank" rel="noopener">GaryLeckey/aureon-7b →</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>Modular LoRA Knowledge Hats</h3><span class="pill pill-model">Multi-Hat QLoRA</span></div>
+        <p>Pure-PyTorch <code>conversational_lora</code>, <code>coding_lora</code> (0/15 → 11/15 raw 7B uplift), and <code>gpnc_residual_lora</code> sharing one 4-bit NF4 base at 0.00ms ContextVar switching.</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/AureonZorza/aureon-7b-knowledge-hats" target="_blank" rel="noopener">AureonZorza →</a>
+          <a href="https://huggingface.co/GaryLeckey/aureon-7b-knowledge-hats" target="_blank" rel="noopener">GaryLeckey →</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>HNC Harmonic LLM v2 (Ogham32)</h3><span class="pill pill-model">Sub-2-Bit</span></div>
+        <p>5-bit Ogham32 wavepackets (4.26× Gate F5 speedup), 1.750-bit Vogel-Prime GPNC (9.14× compression), 0-error RNS-CRT, and 36-ch Fresnel OCDM (+14.91 dB SNR).</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/AureonZorza/aureon-hnc-v2-ogham32" target="_blank" rel="noopener">AureonZorza →</a>
+          <a href="https://doi.org/10.5281/zenodo.25732746" target="_blank" rel="noopener">Preprint DOI →</a>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-head"><h3>HNC 7-Vol Compendium &amp; Archives</h3><span class="pill pill-data">Open Datasets</span></div>
+        <p>Complete 7-volume HNC Master Compendium, 12 peer-reviewed scientific lineages, 82 Zenodo records, 10 verified RTX 5060 benchmarks, and Isambard-AI GH200 archives.</p>
+        <div class="card-links">
+          <a href="https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium" target="_blank" rel="noopener">Compendium →</a>
+          <a href="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data" target="_blank" rel="noopener">Isambard Data →</a>
+          <a href="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs" target="_blank" rel="noopener">Runs →</a>
+          <a href="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive" target="_blank" rel="noopener">Archive →</a>
+        </div>
+      </article>
+    </div>
+
+    <h2>🖼️ Live System Screenshots, Architecture &amp; Recognition</h2>
+    <p class="section-sub">Click any image to inspect full resolution.</p>
+    <div class="gallery-grid">
+      <figure class="shot" data-src="assets/aureon_sovereign_architecture_banner.svg" data-cap="Aureon OS Sovereign Architecture — Built-In Aureon 7B, Multi-Hat QLoRA, HNC v2, 46 Organs & Dual-Key Governance">
+        <img src="assets/aureon_sovereign_architecture_banner.svg" alt="Aureon OS Sovereign Architecture diagram" loading="lazy" />
+        <figcaption><strong>Sovereign Architecture</strong> — 100% in-house Aureon 7B + HNC v2 + 46 organs + zero cloud LLMs.</figcaption>
+      </figure>
+      <figure class="shot" data-src="assets/ui_ship_bridge_command_console.png" data-cap="Aureon OS Ship Bridge Command Console — Live HNC Field, Auris 9-Node Council & Multi-Venue Telemetry">
+        <img src="assets/ui_ship_bridge_command_console.png" alt="Ship Bridge Command Console UI" loading="lazy" />
+        <figcaption><strong>Ship Bridge Console</strong> — Real-time HNC, Auris, planetary &amp; multi-venue telemetry.</figcaption>
+      </figure>
+      <figure class="shot" data-src="assets/ui_sovereign_agent_harness_entity_loop.png" data-cap="Sovereign Agent Harness & Living Entity Loop — 27 Guarded Tools, Fleadh Swarm Council & 100% In-House Synthesis">
+        <img src="assets/ui_sovereign_agent_harness_entity_loop.png" alt="Sovereign Agent Harness UI" loading="lazy" />
+        <figcaption><strong>Sovereign Agent Harness</strong> — Natural-language decomposition, Fleadh Swarm &amp; 27 guarded tools.</figcaption>
+      </figure>
+      <figure class="shot" data-src="assets/ui_hnc_llm_v2_ogham_gpnc_chirp.png" data-cap="HNC Harmonic LLM v2 — 5-Bit Ogham32 Wavepacket, 1.750-Bit GPNC (9.14×) & 36-Channel Fresnel OCDM">
+        <img src="assets/ui_hnc_llm_v2_ogham_gpnc_chirp.png" alt="HNC Harmonic LLM v2 Ogham32 GPNC ChirpBus console" loading="lazy" />
+        <figcaption><strong>HNC Harmonic LLM v2</strong> — Ogham32, 1.750-bit GPNC prime compression &amp; ChirpBus OCDM.</figcaption>
+      </figure>
+      <figure class="shot" data-src="assets/ui_autonomous_code_and_market_feeds.png" data-cap="Dual-Layer Sovereign Coding Organism — Multi-Hat coding_lora + Isolated python -I Sandbox Validation">
+        <img src="assets/ui_autonomous_code_and_market_feeds.png" alt="Autonomous Code Synthesis and Live Feeds UI" loading="lazy" />
+        <figcaption><strong>Sovereign Coding Organism</strong> — Dual-hat coding LoRA + AST repair + isolated sandbox.</figcaption>
+      </figure>
+      <figure class="shot" data-src="assets/innovate_ni_silver_2025.png" data-cap="Innovate NI Silver Level Innovator Certificate — Department for the Economy, Northern Ireland (21 July 2025)">
+        <img src="assets/innovate_ni_silver_2025.png" alt="Innovate NI Silver Level Certificate of Recognition" loading="lazy" />
+        <figcaption><strong>Silver Innovate NI</strong> — Awarded 21 July 2025 by Northern Ireland's Department for the Economy.</figcaption>
+      </figure>
+    </div>
+
+    <h2>📚 Complete 82-Record Zenodo Research Programme</h2>
+    <p class="section-sub">Every preprint is ORCID-linked (<a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener">0009-0004-2792-4649</a>), EuroSciVoc/MeSH indexed, and linked to <a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener">RA-CONSULTING/Aureon-OS</a> inside <a href="https://zenodo.org/communities/aureon-institute" target="_blank" rel="noopener">zenodo.org/communities/aureon-institute</a>.</p>
+    <div class="controls">
+      <select id="cluster-filter" aria-label="Filter by research domain cluster">
+        <option value="ALL">All 12 Research Domains</option>
+      </select>
+      <input id="paper-search" type="search" placeholder="Search title, DOI, or topic (e.g. Ogham32, GPNC, QGITA, LSSP, photonics)..." aria-label="Search Zenodo publications" />
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="zenodo-caption" class="table-wrapper">
+      <table id="zenodo-table">
+        <caption id="zenodo-caption">Loading 82 curated Zenodo publications...</caption>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Domain Cluster</th>
+            <th>Publication Title</th>
+            <th>DOI / Link</th>
+          </tr>
+        </thead>
+        <tbody id="zenodo-tbody"></tbody>
+      </table>
+    </div>
+
+    <footer>
+      <div>
+        <strong>Aureon Zorza Technologies</strong> · R&amp;A Consulting and Brokerage Services Ltd (NI696693, Belfast NI) · MIT License
+      </div>
+      <div>
+        <a href="https://huggingface.co/AureonZorza" target="_blank" rel="noopener">HF Org</a> ·
+        <a href="https://huggingface.co/GaryLeckey" target="_blank" rel="noopener">GaryLeckey</a> ·
+        <a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener">ORCID</a> ·
+        <a href="https://www.researchgate.net/profile/Gary-Leckey" target="_blank" rel="noopener">ResearchGate</a> ·
+        <a href="https://garyleckey.substack.com" target="_blank" rel="noopener">Substack</a> ·
+        <a href="https://aureonzorzatechnologies.pl" target="_blank" rel="noopener">Website</a>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="lightbox" aria-label="Image preview">
+    <div class="lb-bar">
+      <strong id="lb-cap"></strong>
+      <button type="button" class="btn" id="lb-close">Close</button>
+    </div>
+    <img id="lb-img" alt="" style="max-block-size:78dvh;margin-inline:auto;border-radius:10px;" />
+  </dialog>
+
+  <script>
+    const dlg = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lb-img");
+    const lbCap = document.getElementById("lb-cap");
+    document.querySelectorAll("figure.shot").forEach((el) => {
+      el.addEventListener("click", () => {
+        lbImg.src = el.dataset.src;
+        lbImg.alt = el.dataset.cap;
+        lbCap.textContent = el.dataset.cap;
+        dlg.showModal();
+      });
+    });
+    document.getElementById("lb-close").addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+
+    let allRecords = [];
+    const clusterSel = document.getElementById("cluster-filter");
+    const searchInp = document.getElementById("paper-search");
+    const tbody = document.getElementById("zenodo-tbody");
+    const cap = document.getElementById("zenodo-caption");
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function renderPapers() {
+      const cl = clusterSel.value;
+      const q = (searchInp.value || "").trim().toLowerCase();
+      const filtered = allRecords.filter((r) => {
+        if (cl !== "ALL" && r.cluster !== cl) return false;
+        if (q && !(r.title + " " + r.doi + " " + r.cluster).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      cap.textContent = `Showing ${filtered.length} of ${allRecords.length} ORCID-linked Zenodo publications (aureon-institute)`;
+      tbody.innerHTML = filtered.map((r) => `
+        <tr>
+          <td style="white-space:nowrap;">${esc(r.publication_date)}</td>
+          <td><code>${esc(r.cluster)}</code></td>
+          <td>${esc(r.title)}</td>
+          <td style="white-space:nowrap;"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.doi)} ↗</a></td>
+        </tr>
+      `).join("");
+    }
+
+    fetch("data/zenodo_portfolio_metadata_audit.json")
+      .then((r) => r.json())
+      .then((data) => {
+        allRecords = data.records || [];
+        const clusters = [...new Set(allRecords.map((r) => r.cluster))].sort();
+        for (const c of clusters) {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c.replace(/_/g, " ");
+          clusterSel.appendChild(opt);
+        }
+        renderPapers();
+      })
+      .catch(() => {
+        cap.textContent = "Browse all 82 records directly at zenodo.org/communities/aureon-institute";
+      });
+
+    clusterSel.addEventListener("change", renderPapers);
+    searchInp.addEventListener("input", renderPapers);
+  </script>
+</body>
+</html>

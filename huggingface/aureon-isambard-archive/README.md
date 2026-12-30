@@ -1,16 +1,33 @@
 ---
-pretty_name: Aureon Isambard Archive
+pretty_name: Aureon Isambard Research Archive
 license: other
+thumbnail: https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive/resolve/main/assets/antarctic_4d_panels.png
 tags:
   - aureon
   - hnc
+  - harmonic-nexus-core
   - isambard
+  - isambard-ai
   - research-archive
+  - scientific-computing
+  - hardware-verification
+  - rtl
 ---
 
-# Aureon Isambard Archive
+<div align="center">
+<img src="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive/resolve/main/assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" width="480" />
 
-Preservation of approved content from `/projects/u6vs/hnc-organism/` that is not assigned to the canonical model, training-data, or run repositories. Files retain their source-relative layout beneath `hnc-organism/`.
+# Aureon Isambard Research Archive
+
+[![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
+[![Aureon 7B](https://img.shields.io/badge/%F0%9F%A4%97%20Model-GaryLeckey%2Faureon--7b-ffd21e.svg)](https://huggingface.co/GaryLeckey/aureon-7b)
+[![Live Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+[![Interactive Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20HNC%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
+[![Zenodo](https://img.shields.io/badge/Zenodo-aureon--institute-024dad.svg)](https://zenodo.org/communities/aureon-institute)
+</div>
+
+Preservation of approved content from `/projects/u6vs/hnc-organism/` that is not assigned to the canonical model, training-data, or run repositories, alongside the complete 7-Volume HNC Master Compendium and SystemVerilog hardware verification receipts. Files retain their source-relative layout beneath `hnc-organism/`.
 
 The archive includes HNC campaign evidence, raw streams, manifests, cluster-source snapshots, research records, and operational artifacts found in the source tree. Its purpose is traceability: the consolidated Aureon OS release and the Aureon 7B candidate can be connected back to the environment that produced them.
 

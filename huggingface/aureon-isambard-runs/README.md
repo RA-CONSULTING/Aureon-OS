@@ -1,16 +1,34 @@
 ---
-pretty_name: Aureon Isambard Runs
+pretty_name: Aureon Isambard Runs & Verified Benchmarks
 license: other
+thumbnail: https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs/resolve/main/assets/ui_sovereign_agent_harness_entity_loop.png
 tags:
   - aureon
   - hnc
+  - harmonic-nexus-core
   - isambard
+  - isambard-ai
+  - gh200
   - checkpoints
+  - benchmarks
+  - evaluation
+  - qlora
 ---
 
-# Aureon Isambard Runs
+<div align="center">
+<img src="https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs/resolve/main/assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" width="480" />
 
-Checksum-tracked preservation of approved artifacts from `/projects/u6vs/hnc-organism/runs/`, including checkpoints, alternate lineages, exports, logs, evaluations, and historical run directories. Paths remain under `runs/` in this repository.
+# Aureon Isambard Runs & Verified Benchmarks
+
+[![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
+[![Aureon 7B](https://img.shields.io/badge/%F0%9F%A4%97%20Model-GaryLeckey%2Faureon--7b-ffd21e.svg)](https://huggingface.co/GaryLeckey/aureon-7b)
+[![Live Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
+[![Interactive Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20HNC%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
+[![Zenodo](https://img.shields.io/badge/Zenodo-aureon--institute-024dad.svg)](https://zenodo.org/communities/aureon-institute)
+</div>
+
+Checksum-tracked preservation of approved artifacts from `/projects/u6vs/hnc-organism/runs/`, including checkpoints, alternate lineages, exports, logs, evaluations, and historical run directories, alongside the 10 verified December 2026 RTX 5060 sovereign benchmarks. Paths remain under `runs/` and `benchmarks/` in this repository.
 
 This is an evidence archive, not a collection of equally validated deployable models. The only canonical public model candidate is the label-fixed SFT export published separately at [GaryLeckey/aureon-7b](https://huggingface.co/GaryLeckey/aureon-7b).
 
