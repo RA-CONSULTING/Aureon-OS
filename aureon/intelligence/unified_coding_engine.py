@@ -85,12 +85,14 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
         "json",
         "math",
         "operator",
+        "random",
         "re",
         "statistics",
         "string",
         "threading",
         "time",
         "typing",
+        "uuid",
     }
 )
 
@@ -162,6 +164,9 @@ _UNIFIED_CODING_RE = re.compile(
     r"fenwick|binary\s+indexed\s+tree|consistent\s*hash(?:ing)?(?:\s*ring)?|huffman|"
     r"a\*\s*(?:grid|search|path)|astar|merkle\s*tree|bloom\s*filter|ring\s*buffer|"
     r"circularringbuffer|verifiedmerkleconsistentrouter)\b"
+    r"|\b(?:can\s+you\s+)?(?:build|make|create|code|write|develop|program)\b[^.?!]{0,65}"
+    r"\b(?:(?:me|be|us)\s+)?(?:a\s+|an\s+)?(?:simple\s+|mini\s+|2d\s+|terminal\s+|ascii\s+|arcade\s+|space\s+|python\s+|playable\s+)*"
+    r"(?:game|shooter(?:\s+game)?|shotter(?:\s+game)?|space\s+invaders?|arcade\s+game|snake(?:\s+game)?|tic[- ]?tac[- ]?toe|pong|rpg|calculator(?:\s+app)?|todo\s+app)\b"
     r"|\b(?:fix|repair|debug|patch)\b[^.?!]{0,90}\b(?:bug|bugs|broken|failing|python|function|class|binary_search|max_subarray|ring\s*buffer|circularringbuffer|code)\b"
     r"|\bfrom\s+(?:your\s+)?verified\s+code\s+memory\b"
     r")",
@@ -482,27 +487,31 @@ def _default_llm_code_query(
         "no_repeat_ngram_size": 0,
         "include_organism_prompt": False,
         "enable_research_rag": False,
+        "enable_on_the_fly": False,
         "stop": ["\nuser:", "\nsystem:"],
     }
     try:
         resp = requests.post(AUREON_7B_CHAT_URL, json=payload, timeout=(0.8, 60))
         body = resp.json()
         text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-        return {
-            "ok": resp.status_code == 200,
-            "model": body.get("model", AUREON_7B_MODEL_NAME),
-            "active_knowledge_hat": body.get("active_knowledge_hat", knowledge_hat),
-            "text": text.strip(),
-            "elapsed_ms": int((time.perf_counter() - started) * 1000),
-        }
+        if resp.status_code == 200 and text.strip():
+            return {
+                "ok": True,
+                "model": body.get("model", AUREON_7B_MODEL_NAME),
+                "active_knowledge_hat": body.get("active_knowledge_hat", knowledge_hat),
+                "text": text.strip(),
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+            }
     except Exception:
         pass
 
     # Seamless local Ollama Flagship GGUF failover (:11434, 16K–32K context, zero external cloud LLMs)
-    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    ollama_host = (os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").strip().rstrip("/") or "http://127.0.0.1:11434"
     if not ollama_host.startswith("http"):
         ollama_host = "http://" + ollama_host
-    ollama_model = os.environ.get("AUREON_OLLAMA_MODEL", "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M")
+    ollama_model = (
+        os.environ.get("AUREON_OLLAMA_MODEL") or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
+    ).strip() or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
     opts: Dict[str, Any] = {
         "num_ctx": int(os.environ.get("AUREON_OLLAMA_NUM_CTX", "16384")),
         "num_predict": max(int(max_tokens), 256),
@@ -1064,6 +1073,12 @@ def run_unified_coding_engine(
         reply_parts.append(f"```diff\n{unified_diff.rstrip()}\n```")
     if summary_text:
         reply_parts.append(summary_text)
+    if spec.problem_family.endswith("_game") and verified_code:
+        save_name = f"{spec.problem_family}.py"
+        reply_parts.append(
+            f"How to save & run: run `aureon code \"{raw_prompt}\" -o {save_name}` (or `/code` then `/write {save_name}`) "
+            f"and run `!python {save_name}` to watch the ASCII arcade demo or import `{primary_symbol}`."
+        )
     if mycelia_recall.get("hit"):
         recalled_titles = [str(h.get("title") or "") for h in (mycelia_recall.get("hits") or [])[:3]]
         reply_parts.append(

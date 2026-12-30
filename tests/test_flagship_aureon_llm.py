@@ -310,3 +310,105 @@ def test_flagship_wave4_gpnc_cuda_and_zenodo_doi_integration() -> None:
     assert st["verified_wave4_benchmark"]["b1_tok_s"] == 28.89
 
 
+def test_weather_lowercase_parsing_wikipedia_gate_creator_bio_and_game_builder() -> None:
+    from aureon.intelligence.unified_coding_engine import is_unified_coding_prompt, run_unified_coding_engine
+    from aureon.intelligence.universal_open_source_hub import UniversalOpenSourceHub
+    from aureon.operator.sovereign_autonomous_cognition import SovereignAutonomousCognition
+    from aureon_fusion.api_communion import _extract_weather_locations, _wikipedia_hit_is_relevant
+
+    # 1. Lowercase & typo weather queries extract Belfast and plan Open-Meteo weather_live
+    assert _extract_weather_locations("whats the weather link in belfast") == ["Belfast"]
+    assert _extract_weather_locations("whats the weather today in belfast") == ["Belfast"]
+    assert _extract_weather_locations("belfast weather") == ["Belfast"]
+    assert _extract_weather_locations("weather in new york today") == ["New York"]
+    hub = UniversalOpenSourceHub()
+    assert hub.plan_sources_for_query("whats the weather link in belfast")["domain"] == "weather_live"
+    assert hub.plan_sources_for_query("whats the weather today in belfast")["domain"] == "weather_live"
+
+    # 2. Wikipedia relevance gate rejects unrelated person/novel drift hits
+    assert (
+        _wikipedia_hit_is_relevant(
+            "who is gary leckey",
+            "2026 United States House of Representatives elections in Massachusetts",
+            "The 2026 United States House of Representatives elections in Massachusetts were held on November 3, 2026.",
+        )
+        is False
+    )
+    assert (
+        _wikipedia_hit_is_relevant(
+            "what is CRISPR-Cas9",
+            "CRISPR gene editing",
+            "CRISPR-Cas9 is a genetic engineering technique in molecular biology by which the genomes of living organisms may be modified.",
+        )
+        is True
+    )
+
+    # 3. "who is gary leckey" routes to sovereign_identity with creator biography (zero Wikipedia hijack)
+    cog = SovereignAutonomousCognition()
+    r_bio = cog.reason("who is gary leckey", peer_id="test_bio_peer")
+    assert r_bio["route"] == "sovereign_identity"
+    assert "Gary Anthony Leckey" in r_bio["reply"]
+    assert "0009-0004-2792-4649" in r_bio["reply"]
+    assert "Massachusetts" not in r_bio["reply"]
+
+    # 4. "can you build me a game" & "build me a simple shooter game" synthesize Test-Pilot-verified SpaceShooterGame
+    assert is_unified_coding_prompt("can you build me a game") is True
+    assert is_unified_coding_prompt("build be a simple shotter game") is True
+    g_res = run_unified_coding_engine("can you build me a game", skip_llm_draft=True, allow_otf_network=False)
+    assert g_res["ok"] is True
+    assert g_res["problem_family"] == "arcade_shooter_game"
+    assert g_res["security_audit"]["ok"] is True
+    assert g_res["test_pilot"]["ok"] is True
+    assert g_res["test_pilot"]["tests_passed"] >= 4
+    assert "class SpaceShooterGame" in g_res["verified_code"]
+
+
+def test_empty_ollama_env_normalization_and_grounded_weather_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import aureon.operator.sovereign_autonomous_cognition as sac
+    from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+    from aureon.intelligence.universal_open_source_hub import UniversalOpenSourceHub
+
+    # 1. Empty OLLAMA_HOST / AUREON_OLLAMA_MODEL in env (e.g. from .env) must never produce "http://"
+    monkeypatch.setenv("OLLAMA_HOST", "")
+    monkeypatch.setenv("AUREON_OLLAMA_MODEL", "")
+    monkeypatch.setenv("AUREON_OWN_LLM_BASE_URL", "")
+    eng = FlagshipAureonLLM(backend="ollama", allow_network=False)
+    assert eng.ollama_url == "http://127.0.0.1:11434"
+    assert eng.ollama_model == "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
+    assert eng.aureon_server_url == "http://127.0.0.1:11435/v1"
+
+    # 2. Grounded weather reply must still be emitted even if local 7B returns ok=False
+    fake_weather = {
+        "ok": True,
+        "domain": "weather_live",
+        "sources_used": ["open_meteo_live_forecast"],
+        "ingested_count": 1,
+        "ingested": [{"godel_id": 123456789, "conductance": 0.85, "fold": {"bits_per_byte": 5.0, "chirp_emitted": True}}],
+        "records": [
+            {
+                "source": "open_meteo_live_forecast",
+                "title": "Live Weather: Belfast, United Kingdom",
+                "snippet": "Live Open-Meteo weather for Belfast, United Kingdom (54.60N, -5.93E) at 2026-12-30T22:00:00Z: 2.9 C (feels like -2.1 C), Moderate drizzle, wind speed 21.2 km/h, relative humidity 90%.",
+                "pinned_url": "https://api.open-meteo.com/v1/forecast?latitude=54.60&longitude=-5.93",
+                "godel_id": 123456789,
+                "conductance": 0.85,
+            }
+        ],
+    }
+    monkeypatch.setattr(UniversalOpenSourceHub, "gather_for_intent", lambda self, *a, **kw: fake_weather)
+    monkeypatch.setattr(
+        sac,
+        "query_aureon_7b",
+        lambda *a, **kw: {"ok": False, "text": "", "elapsed_ms": 1, "model": "aureon-7b-v65k"},
+    )
+    cog = sac.SovereignAutonomousCognition()
+    out = cog.reason("whats the weather today in belfast", peer_id="test_weather_offline_7b")
+    assert out["ok"] is True
+    assert "2.9 C" in out["reply"]
+    assert "Belfast" in out["reply"]
+    assert "Ask me about live crypto prices" not in out["reply"]
+    assert "Right, straight off the live board in Belfast" not in out["reply"]
+
+
+
+

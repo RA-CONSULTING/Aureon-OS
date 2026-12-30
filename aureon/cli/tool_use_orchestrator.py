@@ -265,6 +265,13 @@ class AutonomousToolUseOrchestrator:
                 q = _extract_quoted_or_tail(cl, ("mycelia", "memory", "query"), "")
                 _add("mycelia_query", {"query": q}, f"Query 64-bit Godel-Prime Mycelia memory (`{q or 'stats'}`)")
                 continue
+            if any(k in low for k in ("weather", "forecast", "temperature", "raining", "snowing")) and "space weather" not in low:
+                _add(
+                    "world_pull_thread",
+                    {"query": cl, "depth": 1, "max_records": 2, "allow_network": allow_network},
+                    f"Fetch live Open-Meteo weather for `{cl[:60]}`",
+                )
+                continue
             if any(k in low for k in ("world", "wildfire", "earthquake", "news", "solar", "space weather")):
                 _add(
                     "world_pull_thread",
@@ -273,8 +280,25 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
-            # 13. Coding organism synthesis
-            if any(k in low for k in ("write a python", "implement ", "code a ", "build a function")):
+            # 13. Coding organism synthesis (functions, algorithms, games, apps, scripts)
+            _is_code_goal = False
+            try:
+                from aureon.intelligence.unified_coding_engine import is_unified_coding_prompt as _is_ucp
+
+                _is_code_goal = bool(_is_ucp(cl))
+            except Exception:
+                _is_code_goal = False
+            if (
+                _is_code_goal
+                or any(k in low for k in ("write a python", "implement ", "code a ", "build a function"))
+                or bool(
+                    re.search(
+                        r"\b(?:build|make|create|write|code|develop|program)\b[^.?!]{0,55}"
+                        r"\b(?:game|shooter|shotter|arcade|snake|tic[- ]?tac[- ]?toe|app|program|script|function|class|calculator|simulator)\b",
+                        low,
+                    )
+                )
+            ):
                 _add("coding_organism_solve", {"prompt": cl}, f"Synthesize & Test-Pilot verify Python code for `{cl[:60]}`")
                 continue
 
@@ -320,11 +344,11 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
-        # Fallback: If no existing tool strongly matches (score < 4.5), trigger Borg–Replicator on-the-fly assimilation!
+        # Fallback: If no existing tool strongly matches (score < 8.0), trigger Borg–Replicator on-the-fly assimilation!
         if not steps:
             candidates = self.toolbox.search_tools(goal, top_k=5, read_only_only=True)
             top_score = float(candidates[0].get("relevance_score", 0.0)) if candidates else 0.0
-            if top_score < 4.5:
+            if top_score < 8.0:
                 _add(
                     "borg_assimilate_skill",
                     {"goal": goal, "allow_network": allow_network},
@@ -590,6 +614,24 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
     if tool_name in ("hf_search_models", "hf_search_datasets", "hf_search_spaces"):
         top = [f"`{it.get('id')}`" for it in (result.get("items") or [])[:3]]
         return f"{result.get('count', 0)} HF {result.get('kind')} hit(s): {', '.join(top) or 'none'}"
+    if tool_name == "coding_organism_solve":
+        tp = result.get("test_pilot") or {}
+        sec = result.get("security_audit") or {}
+        code_src = str(result.get("verified_code") or "").strip()
+        head = (
+            f"`{result.get('primary_symbol') or result.get('problem_family')}` "
+            f"(Test Pilot: {tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)} passed · "
+            f"Security AST: {'PASS' if sec.get('ok') else 'HOLD'}) — {result.get('summary') or ''}"
+        ).strip()
+        if code_src:
+            return f"{head}\n```python\n{code_src}\n```"
+        return head
+    if tool_name == "world_pull_thread":
+        recs = result.get("records") or []
+        if recs:
+            bits = [f"**{r.get('title')}**: {str(r.get('snippet') or '')[:320]}" for r in recs[:3]]
+            return " | ".join(bits)
+        return str(result.get("domain") or "no records returned")
     if tool_name == "physics_solve":
         return str(result.get("summary") or "")[:220]
     if tool_name == "hnc_organism_snapshot":

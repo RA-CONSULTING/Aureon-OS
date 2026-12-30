@@ -302,4 +302,64 @@ def test_parse_optional_json_args_handles_powershell_stripped_quotes_and_kv() ->
     }
 
 
+def test_do_orchestrator_routes_shooter_game_and_weather_cleanly() -> None:
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+
+    orch = AutonomousToolUseOrchestrator()
+
+    # 1. `/do build be a simple shotter game` must route to coding_organism_solve, NEVER HNC coherence probe
+    res = orch.run(
+        "build be a simple shotter game",
+        allow_network=False,
+        synthesize_with_llm=False,
+    )
+    assert res["ok"] is True
+    assert res["steps_total"] == 1
+    step0 = res["steps_executed"][0]
+    assert step0["tool"] == "coding_organism_solve"
+    assert "SpaceShooterGame" in res["summary_markdown"]
+    assert "```python" in res["summary_markdown"]
+    assert "skill_probe_hnc_coherence_stability" not in res["summary_markdown"]
+
+    # 2. Dry-run weather goal routes cleanly to world_pull_thread
+    wx_plan = orch.plan_steps("check the weather today in belfast", allow_network=False)
+    assert wx_plan and wx_plan[0]["tool"] == "world_pull_thread"
+
+
+def test_windows_prompt_session_disables_buggy_bottom_toolbar_by_default(monkeypatch) -> None:
+    import aureon.cli.terminal_ui as tui
+
+    captured: dict = {}
+
+    class _FakePT:
+        def prompt(self, msg, **kwargs):
+            captured["msg"] = msg
+            captured["kwargs"] = kwargs
+            return "hello"
+
+    sess = tui.SovereignPromptSession.__new__(tui.SovereignPromptSession)
+    sess._pt_session = _FakePT()
+    sess._pt_html_cls = lambda s: s
+    sess._pt_style_cls = type("S", (), {"from_dict": staticmethod(lambda d: d)})
+    monkeypatch.setattr(tui.os, "name", "nt")
+    monkeypatch.delenv("AUREON_BOTTOM_TOOLBAR", raising=False)
+    monkeypatch.setattr(tui.SovereignPromptSession, "enhanced_active", property(lambda self: True))
+
+    out = sess.prompt(
+        session_id="default",
+        turn_count=3,
+        packed_tokens=512,
+        context_window=32768,
+        pinned_count=0,
+        stream_mode=True,
+        long_mode=False,
+        compact_mode=False,
+        theme=tui.get_ui_theme("zorza"),
+    )
+    assert out == "hello"
+    assert captured["kwargs"].get("bottom_toolbar") is None
+    assert "3t" in str(captured["msg"])
+
+
+
 

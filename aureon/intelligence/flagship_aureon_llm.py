@@ -796,16 +796,18 @@ class FlagshipAureonLLM:
         self.backend = backend
         self.aureon_server_url = (
             aureon_server_url
-            or os.environ.get("AUREON_OWN_LLM_BASE_URL", "http://127.0.0.1:11435/v1")
-        ).rstrip("/")
-        self.ollama_url = (
-            ollama_url or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
-        ).rstrip("/")
-        if not self.ollama_url.startswith("http"):
-            self.ollama_url = "http://" + self.ollama_url
+            or os.environ.get("AUREON_OWN_LLM_BASE_URL")
+            or "http://127.0.0.1:11435/v1"
+        ).strip().rstrip("/") or "http://127.0.0.1:11435/v1"
+        raw_ollama_url = (
+            ollama_url or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434"
+        ).strip().rstrip("/") or "http://127.0.0.1:11434"
+        if not raw_ollama_url.startswith("http"):
+            raw_ollama_url = "http://" + raw_ollama_url
+        self.ollama_url = raw_ollama_url
         self.ollama_model = (
             ollama_model or os.environ.get("AUREON_OLLAMA_MODEL") or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
-        )
+        ).strip() or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
         self.inprocess_generate_fn = inprocess_generate_fn
         self.tokenizer = tokenizer
         self.context_window = int(context_window)

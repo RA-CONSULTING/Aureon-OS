@@ -202,6 +202,16 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
     ):
         return "safe_ast_expression_compiler", 5
 
+    # Tier 3: Playable Interactive Game Engines (pure-stdlib, deterministic Test-Pilot verified)
+    if "snake" in hay and any(k in hay for k in ("game", "build", "make", "create", "write", "code", "arcade", "play")):
+        return "snake_grid_game", 3
+    if any(k in hay for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
+        return "tic_tac_toe_game", 3
+    if any(k in hay for k in ("shooter", "shotter", "space invader", "invaders", "galaga", "asteroids")) or (
+        "game" in hay and any(k in hay for k in ("build", "make", "create", "write", "code", "develop", "simple", "arcade", "mini", "2d"))
+    ):
+        return "arcade_shooter_game", 3
+
     # Tier 3: Graphs, topology, concurrency
     if "token" in hay and ("bucket" in hay or "rate limit" in hay or "limiter" in hay):
         return "token_bucket_rate_limiter", 3
@@ -1363,7 +1373,303 @@ class CachedRateLimitedStore:
     return code, target, "Composes O(1) LRU cache with lock-protected token-bucket rate limiter."
 
 
+def _kernel_arcade_shooter_game(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "SpaceShooterGame"
+    target = spec.class_names[0] if spec.class_names else default_name
+    code = '''from dataclasses import dataclass, field
+import random
+from typing import List, Tuple
+
+
+@dataclass
+class Projectile:
+    x: int
+    y: int
+
+
+@dataclass
+class Enemy:
+    x: int
+    y: int
+    hp: int = 1
+
+
+@dataclass
+class SpaceShooterGame:
+    """Self-contained ASCII 2D arcade space-shooter engine (zero external dependencies)."""
+
+    width: int = 15
+    height: int = 10
+    seed: int = 42
+    player_x: int = 7
+    lives: int = 3
+    score: int = 0
+    tick: int = 0
+    game_over: bool = False
+    bullets: List[Projectile] = field(default_factory=list)
+    enemies: List[Enemy] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self._rng = random.Random(self.seed)
+        self.player_x = max(0, min(self.width - 1, self.width // 2))
+        if not self.enemies:
+            self.spawn_enemy(x=self.player_x, y=0)
+
+    def spawn_enemy(self, x: int | None = None, y: int = 0) -> Enemy:
+        col = self._rng.randint(0, self.width - 1) if x is None else max(0, min(self.width - 1, int(x)))
+        enemy = Enemy(x=col, y=max(0, min(self.height - 2, int(y))))
+        self.enemies.append(enemy)
+        return enemy
+
+    def _resolve_hits(self) -> int:
+        hits = 0
+        surviving_bullets: List[Projectile] = []
+        for b in self.bullets:
+            hit_target = None
+            for e in self.enemies:
+                if e.x == b.x and e.y == b.y:
+                    hit_target = e
+                    break
+            if hit_target is not None:
+                hit_target.hp -= 1
+                if hit_target.hp <= 0:
+                    self.enemies.remove(hit_target)
+                    self.score += 10
+                hits += 1
+            else:
+                surviving_bullets.append(b)
+        self.bullets = surviving_bullets
+        return hits
+
+    def step(self, action: str = "stay") -> dict[str, int | bool]:
+        """Advance one frame: action in {'left', 'right', 'fire', 'stay'}."""
+        if self.game_over:
+            return {"tick": self.tick, "score": self.score, "lives": self.lives, "game_over": True}
+
+        self.tick += 1
+        act = (action or "stay").strip().lower()
+        if act in ("left", "a"):
+            self.player_x = max(0, self.player_x - 1)
+        elif act in ("right", "d"):
+            self.player_x = min(self.width - 1, self.player_x + 1)
+        elif act in ("fire", "shoot", "space"):
+            self.bullets.append(Projectile(x=self.player_x, y=self.height - 2))
+
+        # 1. Resolve immediate point-blank hits, advance bullets upward, and resolve mid-air collisions
+        self._resolve_hits()
+        self.bullets = [Projectile(b.x, b.y - 1) for b in self.bullets if b.y > 0]
+        self._resolve_hits()
+
+        # 2. Advance enemy wave every 2 ticks and check hull breaches
+        if self.tick % 2 == 0:
+            next_enemies: List[Enemy] = []
+            for e in self.enemies:
+                ny = e.y + 1
+                if ny >= self.height - 1:
+                    self.lives -= 1
+                    if self.lives <= 0:
+                        self.lives = 0
+                        self.game_over = True
+                else:
+                    next_enemies.append(Enemy(x=e.x, y=ny, hp=e.hp))
+            self.enemies = next_enemies
+            self._resolve_hits()
+
+        # 3. Spawn fresh invaders periodically
+        if not self.game_over and (self.tick % 3 == 0 or not self.enemies):
+            self.spawn_enemy()
+
+        return {
+            "tick": self.tick,
+            "score": self.score,
+            "lives": self.lives,
+            "enemies": len(self.enemies),
+            "bullets": len(self.bullets),
+            "game_over": self.game_over,
+        }
+
+    def render_ascii(self) -> str:
+        """Render the current arena and HUD as a crisp ASCII frame."""
+        grid = [["." for _ in range(self.width)] for _ in range(self.height)]
+        for e in self.enemies:
+            if 0 <= e.y < self.height and 0 <= e.x < self.width:
+                grid[e.y][e.x] = "V"
+        for b in self.bullets:
+            if 0 <= b.y < self.height and 0 <= b.x < self.width:
+                grid[b.y][b.x] = "|"
+        grid[self.height - 1][self.player_x] = "^"
+        border = "+" + ("-" * self.width) + "+"
+        hud = f"SCORE: {self.score:04d}  LIVES: {self.lives}  TICK: {self.tick}"
+        rows = [hud, border] + ["|" + "".join(r) + "|" for r in grid] + [border]
+        return "\\n".join(rows)
+
+    def simulate_demo(self, ticks: int = 20) -> Tuple[int, str]:
+        """Run an autonomous arcade demo tracking enemies and firing lasers."""
+        for _ in range(max(1, int(ticks))):
+            if self.game_over:
+                break
+            if self.enemies:
+                nearest = max(self.enemies, key=lambda e: e.y)
+                if nearest.x < self.player_x:
+                    act = "left"
+                elif nearest.x > self.player_x:
+                    act = "right"
+                else:
+                    act = "fire"
+            else:
+                act = "fire"
+            self.step(act)
+        return self.score, self.render_ascii()
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Playable pure-Python 2D ASCII Space Shooter engine (`SpaceShooterGame`) with movement, laser projectiles, wave spawning, collision scoring, HUD rendering, and auto-demo."
+
+
+def _kernel_snake_grid_game(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "SnakeGame"
+    target = spec.class_names[0] if spec.class_names else default_name
+    code = '''from collections import deque
+from dataclasses import dataclass
+import random
+from typing import Deque, Optional, Tuple
+
+
+_DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+_OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
+
+
+@dataclass
+class SnakeGame:
+    """Self-contained pure-Python ASCII Snake engine with deterministic PRNG and collision checks."""
+
+    width: int = 12
+    height: int = 8
+    seed: int = 42
+
+    def __post_init__(self) -> None:
+        self._rng = random.Random(self.seed)
+        cx, cy = self.width // 2, self.height // 2
+        self.snake: Deque[Tuple[int, int]] = deque([(cx, cy), (cx - 1, cy), (cx - 2, cy)])
+        self.direction: str = "right"
+        self.score: int = 0
+        self.game_over: bool = False
+        self.food: Optional[Tuple[int, int]] = self._spawn_food()
+
+    def _spawn_food(self) -> Optional[Tuple[int, int]]:
+        occupied = set(self.snake)
+        free = [(x, y) for y in range(self.height) for x in range(self.width) if (x, y) not in occupied]
+        return self._rng.choice(free) if free else None
+
+    def step(self, new_dir: Optional[str] = None) -> dict[str, int | bool]:
+        if self.game_over:
+            return {"score": self.score, "length": len(self.snake), "game_over": True}
+        if new_dir:
+            d = new_dir.strip().lower()
+            if d in _DIRS and d != _OPPOSITE[self.direction]:
+                self.direction = d
+        dx, dy = _DIRS[self.direction]
+        hx, hy = self.snake[0]
+        nxt = (hx + dx, hy + dy)
+        body_check = set(list(self.snake)[:-1])
+        if not (0 <= nxt[0] < self.width and 0 <= nxt[1] < self.height) or nxt in body_check:
+            self.game_over = True
+            return {"score": self.score, "length": len(self.snake), "game_over": True}
+        self.snake.appendleft(nxt)
+        if self.food is not None and nxt == self.food:
+            self.score += 10
+            self.food = self._spawn_food()
+            if self.food is None:
+                self.game_over = True
+        else:
+            self.snake.pop()
+        return {"score": self.score, "length": len(self.snake), "game_over": self.game_over}
+
+    def render_ascii(self) -> str:
+        grid = [["." for _ in range(self.width)] for _ in range(self.height)]
+        if self.food is not None:
+            grid[self.food[1]][self.food[0]] = "*"
+        for idx, (x, y) in enumerate(self.snake):
+            grid[y][x] = "@" if idx == 0 else "o"
+        border = "+" + ("-" * self.width) + "+"
+        return "\\n".join([f"SCORE: {self.score}  LEN: {len(self.snake)}", border] + ["|" + "".join(r) + "|" for r in grid] + [border])
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Playable pure-Python ASCII Snake engine (`SnakeGame`) with collision detection, food spawning, growth, and HUD rendering."
+
+
+def _kernel_tic_tac_toe_game(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "TicTacToeGame"
+    target = spec.class_names[0] if spec.class_names else default_name
+    code = '''from typing import List, Optional, Tuple
+
+
+_WIN_LINES = (
+    (0, 1, 2), (3, 4, 5), (6, 7, 8),
+    (0, 3, 6), (1, 4, 7), (2, 5, 8),
+    (0, 4, 8), (2, 4, 6),
+)
+
+
+class TicTacToeGame:
+    """Self-contained Tic-Tac-Toe engine with unbeatable minimax AI and ASCII board renderer."""
+
+    def __init__(self) -> None:
+        self.board: List[str] = [" "] * 9
+        self.current_player: str = "X"
+
+    def winner(self) -> Optional[str]:
+        for a, b, c in _WIN_LINES:
+            if self.board[a] != " " and self.board[a] == self.board[b] == self.board[c]:
+                return self.board[a]
+        return None
+
+    def is_draw(self) -> bool:
+        return self.winner() is None and " " not in self.board
+
+    def play(self, cell: int) -> bool:
+        if not (0 <= cell < 9) or self.board[cell] != " " or self.winner() is not None:
+            return False
+        self.board[cell] = self.current_player
+        self.current_player = "O" if self.current_player == "X" else "X"
+        return True
+
+    def best_ai_move(self) -> int:
+        ai = self.current_player
+        human = "O" if ai == "X" else "X"
+
+        def _minimax(board: List[str], turn: str) -> Tuple[int, int]:
+            for a, b, c in _WIN_LINES:
+                if board[a] != " " and board[a] == board[b] == board[c]:
+                    return (1 if board[a] == ai else -1), -1
+            empties = [i for i, v in enumerate(board) if v == " "]
+            if not empties:
+                return 0, -1
+            best_score = -2 if turn == ai else 2
+            best_cell = empties[0]
+            nxt = human if turn == ai else ai
+            for idx in empties:
+                board[idx] = turn
+                sc, _ = _minimax(board, nxt)
+                board[idx] = " "
+                if (turn == ai and sc > best_score) or (turn != ai and sc < best_score):
+                    best_score, best_cell = sc, idx
+            return best_score, best_cell
+
+        _, move = _minimax(list(self.board), ai)
+        return move
+
+    def render_ascii(self) -> str:
+        rows = [f" {self.board[r]} | {self.board[r+1]} | {self.board[r+2]} " for r in (0, 3, 6)]
+        return "\\n---+---+---\\n".join(rows)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Playable pure-Python Tic-Tac-Toe engine (`TicTacToeGame`) with optimal minimax AI and ASCII board rendering."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
+    "arcade_shooter_game": _kernel_arcade_shooter_game,
+    "snake_grid_game": _kernel_snake_grid_game,
+    "tic_tac_toe_game": _kernel_tic_tac_toe_game,
     "palindrome": _kernel_palindrome,
     "primes_and_factors": _kernel_primes_and_factors,
     "merge_intervals": _kernel_merge_intervals,
@@ -1561,6 +1867,36 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             "assert _st.query(3, _ld) == (False, None)",
             "_t[0] += 1.0",
             "assert _st.query(3, _ld) == (True, 30)",
+        ])
+    elif fam == "arcade_shooter_game":
+        cls = sym or "SpaceShooterGame"
+        blocks.extend([
+            f"_g = {cls}(width=11, height=8, seed=7)",
+            "_start_x = _g.player_x",
+            "_g.step('left'); assert _g.player_x == _start_x - 1",
+            "_g.step('right'); assert _g.player_x == _start_x",
+            "_g.enemies = []; _g.bullets = []; _g.spawn_enemy(x=_g.player_x, y=5)",
+            "_g.step('fire'); _g.step('stay')",
+            "assert _g.score >= 10",
+            "_frame = _g.render_ascii(); assert 'SCORE:' in _frame and '^' in _frame",
+            "_sc, _demo_frame = _g.simulate_demo(12); assert isinstance(_sc, int) and 'SCORE:' in _demo_frame",
+        ])
+    elif fam == "snake_grid_game":
+        cls = sym or "SnakeGame"
+        blocks.extend([
+            f"_g = {cls}(width=10, height=8, seed=3)",
+            "_hx, _hy = _g.snake[0]; _g.food = (_hx + 1, _hy)",
+            "_st = _g.step('right')",
+            "assert _st['score'] == 10 and _st['length'] == 4",
+            "assert '@' in _g.render_ascii() and 'SCORE:' in _g.render_ascii()",
+        ])
+    elif fam == "tic_tac_toe_game":
+        cls = sym or "TicTacToeGame"
+        blocks.extend([
+            f"_g = {cls}()",
+            "assert _g.play(0) is True and _g.play(0) is False",
+            "_m = _g.best_ai_move(); assert 0 <= _m < 9 and _g.play(_m) is True",
+            "assert '|' in _g.render_ascii()",
         ])
 
     return "\n".join(blocks)

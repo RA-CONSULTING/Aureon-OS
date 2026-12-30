@@ -263,6 +263,16 @@ _IDENTITY_RE = re.compile(
     r"who\s+is\s+your\s+(?:creator|author|founder|builder|maker))\b",
     re.I,
 )
+_CREATOR_BIO_RE = re.compile(
+    r"\b(gary(?:\s+anthony)?\s+leckey|gaxlec|0009-0004-2792-4649|"
+    r"aureon\s+zorza(?:\s+technologies)?|aureon\s+institute|r\s*&\s*a\s+consulting|ni696693)\b",
+    re.I,
+)
+_CHARTER_GOVERNANCE_RE = re.compile(
+    r"\b(charter\s+pillars?|queen\s*conscience|heart\s+charter|alive\s+love\s+power|"
+    r"five\s+(?:charter\s+)?pillars?\s+of\s+aureon|self[- ]governance\s+pillars?)\b",
+    re.I,
+)
 _USER_INTRO_RE = re.compile(
     r"\b(?:my\s+name\s+is|call\s+me|i\s+am|i'?m)\s+([A-Z][a-z]{1,22}(?:\s+[A-Z][a-z]{1,22}){0,2})\b",
     re.I,
@@ -2044,24 +2054,27 @@ def query_aureon_7b(
             body = resp.json()
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-            return {
-                "ok": resp.status_code == 200,
-                "model": body.get("model", AUREON_7B_MODEL),
-                "provider_mode": body.get("provider_mode", AUREON_OWN_PROVIDER),
-                "text": text.strip(),
-                "usage": body.get("usage") or {},
-                "hnc_gears": body.get("hnc_gears") or {},
-                "elapsed_ms": elapsed_ms,
-                "borrowed_model_fallback": False,
-            }
+            if resp.status_code == 200 and text.strip():
+                return {
+                    "ok": True,
+                    "model": body.get("model", AUREON_7B_MODEL),
+                    "provider_mode": body.get("provider_mode", AUREON_OWN_PROVIDER),
+                    "text": text.strip(),
+                    "usage": body.get("usage") or {},
+                    "hnc_gears": body.get("hnc_gears") or {},
+                    "elapsed_ms": elapsed_ms,
+                    "borrowed_model_fallback": False,
+                }
         except Exception:
             _SERVER_11435_STATE["up"] = False
 
     # Path 2: Local Ollama Flagship Aureon-7B GGUF (:11434, 16K–32K context, 100% sovereign in-house weights)
-    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    ollama_host = (os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").strip().rstrip("/") or "http://127.0.0.1:11434"
     if not ollama_host.startswith("http"):
         ollama_host = "http://" + ollama_host
-    ollama_model = os.environ.get("AUREON_OLLAMA_MODEL", "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M")
+    ollama_model = (
+        os.environ.get("AUREON_OLLAMA_MODEL") or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
+    ).strip() or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
     ollama_ctx = int(os.environ.get("AUREON_OLLAMA_NUM_CTX", "16384"))
     opts: dict[str, Any] = {
         "num_ctx": ollama_ctx,
@@ -2764,13 +2777,13 @@ class SovereignAutonomousCognition:
             req_dialect = (dialect or "").strip()
             if not req_dialect:
                 low_raw = raw.lower()
-                if any(w in low_raw for w in ("belfast", "ulster", "bout ye", "craic")):
+                if any(w in low_raw for w in ("bout ye", "what's the craic", "whats the craic", "ulster_belfast")):
                     req_dialect = "ulster_belfast"
-                elif any(w in low_raw for w in ("dublin", "story horse", "grand stretch")):
+                elif any(w in low_raw for w in ("story horse", "grand stretch", "dublin_irish")):
                     req_dialect = "dublin_irish"
-                elif any(w in low_raw for w in ("dinnae", "cannae", "scottish", "scots")):
+                elif any(w in low_raw for w in ("dinnae", "cannae", "scottish_ulster_scots")):
                     req_dialect = "scottish_ulster_scots"
-                elif any(w in low_raw for w in ("wagwan", "innit", "cockney")):
+                elif any(w in low_raw for w in ("wagwan", "innit", "cockney", "london_mle_cockney")):
                     req_dialect = "london_mle_cockney"
                 else:
                     req_dialect = "standard_plain"
@@ -2866,7 +2879,11 @@ class SovereignAutonomousCognition:
                 re.search(r"\b(wildfires?|bushfires?|forest\s+fires?|great\s+fire\s+of|fire\s+history|fire\s+regime|disaster\s+history)\b", low_norm)
             )
             is_weather_query = bool(
-                re.search(r"\b(weather\s+in|forecast\s+(?:in|for)|temperature\s+in|wind\s+speed\s+in|raining\s+in)\b", low_norm)
+                re.search(r"\b(weather|forecast|temperature|wind\s+speed|humidity|raining|snowing)\b", low_norm)
+                and not re.search(
+                    r"\b(space\s+weather|solar\s+wind|geomagnetic|noaa|swpc|kp\s+index|carnot|kelvin|schrodinger|relativity)\b",
+                    low_norm,
+                )
             )
             is_scholarly_books_macro = bool(
                 re.search(
@@ -2987,6 +3004,20 @@ class SovereignAutonomousCognition:
             )
             is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and (is_gpnc_cuda_specific or not is_hnc_research_citation_q) and not is_unified_coding_q
             is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q
+            is_creator_bio = bool(
+                _CREATOR_BIO_RE.search(norm)
+                and not is_unified_coding_q
+                and not is_repo_mutate
+                and not is_shell_run
+                and not is_hnc_research_citation_q
+                and not is_hnc_v2
+            )
+            is_charter_gov = bool(
+                _CHARTER_GOVERNANCE_RE.search(norm)
+                and not is_unified_coding_q
+                and not is_repo_mutate
+                and not is_shell_run
+            )
             is_obsidian_sync = bool(_OBSIDIAN_SYNC_RE.search(norm))
             is_obsidian = bool(_OBSIDIAN_RE.search(norm)) and not is_obsidian_sync
             is_initiative = bool(_INITIATIVE_RE.search(norm))
@@ -3122,7 +3153,38 @@ class SovereignAutonomousCognition:
                 ])
                 segments.append(nv["reply"])
                 _add_step("neural_voice_check", f"kokoro={nv['neural_audio']['kokoro_ready']} whisper={nv['neural_audio']['whisper_ready']}", ts)
-            elif is_user_name_query or is_pure_user_intro or is_identity:
+            elif is_charter_gov and not is_story_book and not is_desktop_action:
+                ts = time.perf_counter()
+                detected_intents.append("self_governance_charter")
+                route = "sovereign_self_governance"
+                tools_executed.extend(["self_governance_status", "queen_conscience", "heart_charter"])
+                sources_cited.append("aureon/cli/self_governance.py")
+                try:
+                    from aureon.cli.self_governance import get_self_governance_engine
+
+                    gov_st = get_self_governance_engine().status()
+                    qc = gov_st.get("queen_conscience") or {}
+                    aur = gov_st.get("auris_9_node_council") or {}
+                    hrt = gov_st.get("heart_charter") or {}
+                    pillars = list(qc.get("charter_pillars") or [])
+                    alive_d = hrt.get("alive") or {}
+                    love_d = hrt.get("love") or {}
+                    p_str = ", ".join(f"`{p}`" for p in pillars) if pillars else "non_harm, truth_grounding, reciprocity, consent, stewardship"
+                    segments.append(
+                        f"{prefix}Aureon-OS self-governance is anchored by the **5 QueenConscience Charter Pillars** ({p_str}) "
+                        f"and **The Heart Charter (`ALIVE · LOVE · POWER`)**: "
+                        f"ALIVE (`status={alive_d.get('status')}`, `symbolic_life_score={alive_d.get('symbolic_life_score')}`), "
+                        f"LOVE (`status={love_d.get('status')}`, `mood={love_d.get('mood')}`), and POWER (transparent consequence ledger "
+                        f"recording tools exercised vs. withheld), continuously evaluated by the **9-Node Auris Council** "
+                        f"(`{aur.get('consensus')}`, `{aur.get('agreeing')}/{aur.get('total')}` agreeing, trust `{qc.get('trust_score', 1.0):.2f}`)."
+                    )
+                except Exception:
+                    segments.append(
+                        f"{prefix}Aureon-OS self-governance operates on the 5 QueenConscience Charter Pillars and The Heart Charter "
+                        "(ALIVE · LOVE · POWER), backed by live HNC coherence and the 9-Node Auris Council."
+                    )
+                _add_step("self_governance_charter", f"route={route}", ts)
+            elif is_user_name_query or is_pure_user_intro or is_identity or is_creator_bio:
                 detected_intents.append("identity")
                 route = "sovereign_identity"
                 tools_executed.extend(["sense_organism", "list_skills"])
@@ -3137,8 +3199,19 @@ class SovereignAutonomousCognition:
                     else:
                         parts_id.append("You haven't told me your name in this session yet—tell me your name anytime and I'll remember it across our 32,768-token conversation.")
 
-                if is_identity or is_pure_user_intro:
-                    asks_creator = bool(re.search(r"\b(made|built|created|trained|designed|authored|creator|author|founder|builder|maker)\b", low_norm))
+                if is_creator_bio and not is_identity:
+                    sources_cited.extend(["README.md", "papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/.zenodo.json"])
+                    parts_id.append(
+                        "**Gary Anthony Leckey** (ORCID `0009-0004-2792-4649`) is the creator of **Aureon-OS**, Founder & Research Director "
+                        "of **R&A Consulting and Brokerage Services Ltd** (`NI696693`, trading as **Aureon Zorza Technologies**), and Principal "
+                        "Investigator of the **Aureon Institute** in Belfast, Northern Ireland, UK. "
+                        "He trained the from-scratch 6.995B-parameter **Aureon-7B** foundation model on **40,000 awarded UKRI AIRR Isambard-AI "
+                        "NVIDIA GH200 GPU hours**, and authored 80+ open-access Zenodo research preprints spanning the **Harmonic Nexus Core (HNC v2)**, "
+                        "5-bit **Ogham32** reversible wavepacket encoding, 36-channel Discrete Fresnel **OCDM** ChirpBus networking, and exact "
+                        "**1.750-bit GPNC v2-LDLQ** 4D-lattice quantization with zero-dependency fused CUDA kernels (Zenodo DOI `10.5281/zenodo.25798666`)."
+                    )
+                elif is_identity or is_pure_user_intro:
+                    asks_creator = bool(re.search(r"\b(made|built|created|trained|designed|authored|creator|author|founder|builder|maker)\b", low_norm)) or is_creator_bio
                     if asks_creator:
                         parts_id.append(
                             "I am **Aureon**, the flagship sovereign AI of **Aureon-OS**, created by **Gary Anthony Leckey** "
@@ -4844,6 +4917,12 @@ class SovereignAutonomousCognition:
                                     return True
                                 if re.search(r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally)", low_t):
                                     return True
+                                if is_weather_query:
+                                    if any(bad_w in low_t for bad_w in ("lambda(t)", "hnc step", "gamma=", "zenodo", "token context")):
+                                        return True
+                                    m_temp = re.search(r"(-?\d+(?:\.\d+)?)\s*C\b", lead_rec["snippet"])
+                                    if m_temp and m_temp.group(1) not in (txt or ""):
+                                        return True
                                 cand_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]{4,}", low_t)}
                                 return len(cand_toks & ev_tokens) < 2
 
@@ -4900,6 +4979,11 @@ class SovereignAutonomousCognition:
                                     cand_conv = f"{cand_conv}\n" + "\n".join(extra_notes) + f"\n{cite_block}"
                                 else:
                                     cand_conv = f"{cand_conv}\n{cite_block}"
+                        elif is_weather_query and not unseen_verified_records:
+                            cand_conv = (
+                                "Live Open-Meteo weather telemetry could not be reached for that location right now "
+                                "(network or geocoding unavailable). Refusing to guess weather conditions without a live Layer 01 reading."
+                            )
                         wants_code = bool(
                             re.search(r"\b(code|python|function|script|def|class|snippet|program|implement)\b", low_norm)
                         )
@@ -4942,7 +5026,15 @@ class SovereignAutonomousCognition:
                                 cand_conv = (
                                     "I'm running locally in plain English on your PC—just tell me what you'd like to check or work on."
                                 )
-                        if (neural.get("ok") and len(cand_conv) >= 4) or (looks_like_code and not wants_code and cand_conv):
+                        has_grounded_cand = (
+                            bool((is_unseen_knowledge_turn and unseen_verified_records) or is_weather_query)
+                            and len(cand_conv) >= 4
+                        )
+                        if (
+                            (neural.get("ok") and len(cand_conv) >= 4)
+                            or has_grounded_cand
+                            or (looks_like_code and not wants_code and cand_conv)
+                        ):
                             segments.append(f"{prefix}{cand_conv}" if prefix else cand_conv)
                         else:
                             nv = tool_compose_natural_voice_reply(

@@ -919,6 +919,50 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     return cands[:5]
 
 
+def _wikipedia_hit_is_relevant(query: str, title: str, extract: str) -> bool:
+    """Reject unrelated Wikipedia BM25 drift hits (e.g. unknown person matching random elections/novels)."""
+    import math as _math
+    import re as _re
+
+    q_clean = " ".join((query or "").split()).strip()
+    if not q_clean or not title or not extract:
+        return False
+
+    topic = _extract_search_topic(q_clean)
+    stop = {
+        "who", "what", "whats", "where", "when", "why", "how", "tell", "about", "explain",
+        "describe", "define", "summarize", "please", "can", "you", "could", "would", "build",
+        "make", "create", "write", "give", "show", "find", "list", "simple", "game", "code",
+        "five", "two", "three", "four", "sentences", "sentence", "pillars", "pillar", "the",
+        "and", "for", "with", "from", "into", "that", "this", "are", "was", "were", "does",
+    }
+    raw_toks = [t.lower() for t in _re.findall(r"[A-Za-z0-9]{3,}", topic) if t.lower() not in stop]
+    if not raw_toks:
+        raw_toks = [t.lower() for t in _re.findall(r"[A-Za-z0-9]{3,}", q_clean) if t.lower() not in stop]
+    if not raw_toks:
+        return True
+
+    title_low = title.lower()
+    lead_low = f"{title} {extract[:360]}".lower()
+
+    # Strict entity match for person / biography queries ("who is <Name>", "tell me about <Name>")
+    if _re.match(r"^\s*(?:who\s+(?:is|was|are)|tell\s+me\s+about)\b", q_clean, _re.I) and 1 <= len(raw_toks) <= 3:
+        lead_person = f"{title} {extract[:300]}".lower()
+        if len(raw_toks) <= 2:
+            return all(_re.search(rf"\b{_re.escape(tok)}\b", lead_person) for tok in raw_toks)
+        return bool(
+            _re.search(rf"\b{_re.escape(raw_toks[0])}\b", lead_person)
+            and _re.search(rf"\b{_re.escape(raw_toks[-1])}\b", lead_person)
+        )
+
+    long_toks = [t for t in raw_toks if len(t) >= 4] or raw_toks
+    if any(t in title_low for t in long_toks):
+        return True
+    matched_in_lead = sum(1 for t in raw_toks if t in lead_low)
+    needed = max(1, int(_math.ceil(0.5 * len(raw_toks))))
+    return matched_in_lead >= needed
+
+
 def _fetch_wikipedia_layer01(
     query: str,
     *,
@@ -952,7 +996,7 @@ def _fetch_wikipedia_layer01(
                 if isinstance(page, dict) and not page.get("missing") and page.get("extract"):
                     resolved_title = str(page.get("title") or direct_title)
                     extract = _select_relevant_sentences(str(page["extract"]), query, max_chars=1350)
-                    if extract:
+                    if extract and _wikipedia_hit_is_relevant(query, resolved_title, extract):
                         res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
                         return [
                             {
@@ -1036,7 +1080,7 @@ def _fetch_wikipedia_layer01(
                 extract = " ".join(str(summary_doc.get("extract") or "").split())
                 resolved_title = str(summary_doc.get("title") or title)
         retrieved_at = _utc_now_iso()
-        if not extract:
+        if not extract or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
             continue
         res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
         pinned_url = f"https://en.wikipedia.org/wiki/{res_encoded}"
@@ -1873,28 +1917,68 @@ _WMO_WEATHER_CODES: dict[int, str] = {
 
 
 def _extract_weather_locations(query: str) -> list[str]:
-    """Extract up to 2 city/location names from a weather query."""
+    """Extract up to 2 city/location names from a weather query (case-insensitive)."""
     import re
 
     clean = " ".join((query or "").split())
     ignore = {
-        "what", "where", "when", "how", "current", "live", "weather", "forecast", "temperature",
-        "wind", "speed", "raining", "rain", "right", "now", "today", "open", "meteo", "celsius",
-        "fahrenheit", "humidity", "tell", "give", "show", "check", "local", "global", "earth",
+        "what", "whats", "what's", "where", "when", "how", "hows", "how's", "is", "are", "was",
+        "the", "a", "an", "my", "our", "current", "currently", "live", "weather", "forecast",
+        "temperature", "temp", "wind", "speed", "raining", "rain", "snowing", "snow", "right",
+        "now", "today", "tomorrow", "tonight", "this", "week", "morning", "afternoon", "evening",
+        "open", "meteo", "celsius", "fahrenheit", "humidity", "tell", "give", "show", "check",
+        "local", "global", "earth", "like", "link", "looking", "outside", "there", "please",
+        "conditions", "degrees", "space", "solar", "geomagnetic", "for", "in", "at", "of", "to",
     }
+
+    def _clean_city(raw_phrase: str) -> str:
+        toks = [t.strip("?!.,;:") for t in raw_phrase.split() if t.strip("?!.,;:")]
+        while toks and toks[0].lower() in ignore:
+            toks.pop(0)
+        while toks and toks[-1].lower() in ignore:
+            toks.pop()
+        if not toks or len(toks) > 3:
+            return ""
+        if all(t.lower() in ignore for t in toks):
+            return ""
+        # Title-case lowercase user typing ("belfast" -> "Belfast", "new york" -> "New York")
+        return " ".join(t if (any(c.isupper() for c in t)) else t.capitalize() for t in toks)
+
     found: list[str] = []
-    # Match phrases after "in"/"for" first, handling "in Belfast and Tokyo" or "in New York"
-    for m in re.finditer(r"\b(?:in|for|at)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+and\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)?)", clean):
+
+    def _push(cand: str) -> None:
+        c = _clean_city(cand)
+        if c and c.lower() not in {x.lower() for x in found}:
+            found.append(c)
+
+    # 1. Case-insensitive prepositional phrases: "in belfast", "in Belfast and Tokyo", "for new york today"
+    for m in re.finditer(
+        r"\b(?:in|for|at|near|around)\s+([A-Za-z][A-Za-z'\-]*(?:\s+[A-Za-z][A-Za-z'\-]*){0,4})",
+        clean,
+        re.I,
+    ):
         chunk = m.group(1)
-        for part in re.split(r"\s+and\s+|,\s*", chunk):
-            p = part.strip()
-            if p and p.lower() not in ignore and p not in found:
-                found.append(p)
+        for part in re.split(r"\s+and\s+|,\s*", chunk, flags=re.I):
+            _push(part)
+
+    # 2. Leading "<city> weather / forecast / temperature" (e.g. "belfast weather", "new york forecast")
+    if not found:
+        for m in re.finditer(
+            r"\b([A-Za-z][A-Za-z'\-]*(?:\s+[A-Za-z][A-Za-z'\-]*)?)\s+(?:weather|forecast|temperature|temp)\b",
+            clean,
+            re.I,
+        ):
+            _push(m.group(1))
+
+    # 3. Capitalized proper nouns fallback
     if not found:
         for m in re.finditer(r"\b([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)\b", clean):
-            p = m.group(1).strip()
-            if p.lower() not in ignore and p not in found:
-                found.append(p)
+            _push(m.group(1))
+
+    # 4. Home-base default if the user asks "whats the weather today" with no city specified
+    if not found and re.search(r"\b(weather|forecast|temperature|raining|snowing)\b", clean, re.I):
+        found.append("Belfast")
+
     return found[:2]
 
 

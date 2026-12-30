@@ -1121,7 +1121,9 @@ class UniversalOpenSourceHub:
                 "live_streams": ["wikimedia_recentchange", "bluesky_jetstream"],
                 "multi_perspective": True,
             }
-        if re.search(r"\b(weather\s+in|forecast\s+(?:in|for)|temperature\s+in|wind\s+speed\s+in|raining\s+in)\b", low):
+        if re.search(r"\b(weather|forecast|temperature|wind\s+speed|humidity|raining|snowing)\b", low) and not re.search(
+            r"\b(space\s+weather|solar\s+wind|geomagnetic|noaa|swpc|kp\s+index)\b", low
+        ):
             return {
                 "domain": "weather_live",
                 "rest_sources": ["weather"],

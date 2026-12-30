@@ -30,6 +30,7 @@ except Exception:
 
 import builtins
 import os
+import shutil
 import sys
 import time
 from dataclasses import dataclass
@@ -1180,29 +1181,46 @@ class SovereignPromptSession:
                 "bottom-toolbar": f"bg:{theme.toolbar_bg} {theme.toolbar_fg}",
                 "prompt.sigil": "ansibrightcyan bold",
                 "prompt.session": "ansiwhite bold",
+                "prompt.meta": "ansibrightblack",
                 "prompt.mode": "ansiyellow bold",
                 "prompt.arrow": "ansibrightgreen bold",
             }
         )
 
-        def _toolbar() -> Any:
-            return HTML(
-                f" <b>◆ AUREON 32K</b> │ <b>SELF-GOVERNING</b> │ "
-                f"Session: <b>{session_id}</b> ({turn_count}t) │ "
-                f"Ctx: <b>{packed_tokens:,}/{context_window:,}</b> ({pct:.1f}%) │ "
-                f"Files: <b>{pinned_count}</b> │ "
-                f"Stream: <b>{'ON' if stream_mode else 'OFF'}</b> │ "
-                f"Theme: <b>{theme.name}</b> │ "
-                f"<i>Tab: Complete · /dashboard · /govern · /help</i> "
-            )
+        # Windows PowerShell 5.1 (conhost.exe) corrupts viewport scrolling & wraps when prompt_toolkit
+        # draws a bottom_toolbar at the bottom row; keep Tab completion + history active with clean inline HUD!
+        use_toolbar = (os.name != "nt") or (os.environ.get("AUREON_BOTTOM_TOOLBAR") == "1")
 
+        def _toolbar() -> Any:
+            cols = max(24, shutil.get_terminal_size((100, 24)).columns - 2)
+            raw_bar = (
+                f" ◆ AUREON 32K │ SELF-GOVERNING │ {session_id} ({turn_count}t) │ "
+                f"Ctx {packed_tokens:,}/{context_window:,} ({pct:.1f}%) │ "
+                f"Files {pinned_count} │ Stream {'ON' if stream_mode else 'OFF'} │ "
+                f"Tab: Complete · /help "
+            )
+            if len(raw_bar) > cols:
+                raw_bar = raw_bar[: max(20, cols - 1)] + "…"
+            return raw_bar
+
+        if use_toolbar:
+            prompt_msg = HTML(
+                f"<prompt.sigil>◆ aureon</prompt.sigil>"
+                f"(<prompt.session>{session_id}</prompt.session>)"
+                f"<prompt.mode>{mode_tag}</prompt.mode>"
+                f"<prompt.arrow> ❯ </prompt.arrow>"
+            )
+            return str(self._pt_session.prompt(prompt_msg, bottom_toolbar=_toolbar, style=style)).strip()
+
+        inline_hud = f" · {turn_count}t · {pct:.1f}% 32K" + (f" · {pinned_count}f" if pinned_count else "")
         prompt_msg = HTML(
             f"<prompt.sigil>◆ aureon</prompt.sigil>"
-            f"(<prompt.session>{session_id}</prompt.session>)"
+            f"(<prompt.session>{session_id}</prompt.session>"
+            f"<prompt.meta>{inline_hud}</prompt.meta>)"
             f"<prompt.mode>{mode_tag}</prompt.mode>"
             f"<prompt.arrow> ❯ </prompt.arrow>"
         )
-        return str(self._pt_session.prompt(prompt_msg, bottom_toolbar=_toolbar, style=style)).strip()
+        return str(self._pt_session.prompt(prompt_msg, bottom_toolbar=None, style=style, reserve_space_for_menu=0)).strip()
 
 
 __all__ = [
