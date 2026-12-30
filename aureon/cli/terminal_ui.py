@@ -203,6 +203,7 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         [
             ("/govern [status|prove|<goal>]", "/govern", "HNC + 9-Node Auris + QueenConscience self-governance & 8-scenario proof"),
             ("/heart", "/heart", "Inspect live Heart Charter (`ALIVE · LOVE · POWER`) & 5 Charter Pillars"),
+            ("/up | /down | /services", "/services", "Boot, stop, or inspect all 9 live Aureon-OS services, HNC live field & 4 armed venues"),
             ("/status | /gears", "/status", "Live organism telemetry JSON or 3-gear HNC / Auris / QGITA coherence readout"),
             ("/markets", "/markets", "Live 4-venue multi-exchange spot & margin snapshot"),
         ],
@@ -231,6 +232,8 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
             ("/compose <wf> <s1> <s2> ...", "/compose", "Compose & verify a new L3 WORKFLOW skill chaining multiple skills"),
             ("/testskills [kw]", "/testskills", "AST-validate & sandbox-execute the entire operational Skill Library"),
             ("/repo [status|diff|outline|tree|search]", "/repo", "Stage-0 secret-guarded git status, diff, Python AST outline, tree & regex search"),
+            ("/read <file> [s] [e] | /write | /edit", "/read", "Syntax-highlighted file viewer or self-governed in-terminal file creator & surgical editor"),
+            ("!<cmd> | /sh <cmd>", "/sh", "Run self-governed workspace shell commands (`!git status`, `!pytest`, `!python ...`)"),
             ("/diff [review prompt]", "/diff", "Inject working-tree `git diff` into 32K context for Flagship-7B code review"),
         ],
     ),
@@ -1007,6 +1010,11 @@ def get_slash_completion_specs() -> List[Tuple[str, str]]:
         ("/load", "Load a named 32K session from disk"),
         ("/replay", "Show On-The-Fly crystallized SFT replay stats"),
         ("/gears", "Show live 3-Gear HNC / Auris / QGITA coherence receipt"),
+        ("/up", "Boot & arm the full Aureon-OS live stack (LLM, HNC daemon, Harness, Master, 4 venues)"),
+        ("/live", "Alias for /up — boot & arm the full Aureon-OS live stack"),
+        ("/down", "Cleanly stop recorded background Aureon-OS daemons"),
+        ("/write", "Create or overwrite a Stage-0 guarded repo file interactively"),
+        ("/edit", "Surgically replace target -> replacement inside a repo file"),
         ("/exit", "Save active session and exit"),
     ]
     for tok, desc in extra:

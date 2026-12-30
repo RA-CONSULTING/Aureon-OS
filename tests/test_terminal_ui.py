@@ -198,3 +198,59 @@ def test_repl_interactive_theme_compact_dashboard_and_turn(tmp_path: Path, monke
     assert "Switched Studio theme -> `emerald`" in out_txt
     assert "Compact coding turn mode: ON" in out_txt
     assert "Coherent Studio reply verified." in out_txt
+
+
+def test_frontier_file_edit_shell_and_natural_language_orchestration(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from aureon.cli.unified_toolbox import UnifiedToolbox
+
+    tb = UnifiedToolbox()
+    assert tb.summary()["total_tools_and_skills"] >= 115
+
+    # 1. Read lines of README.md + Stage-0 .env block
+    r_ok = tb.execute("read_file_lines", {"path": "README.md", "start_line": 1, "end_line": 10})
+    assert r_ok["ok"] is True
+    assert r_ok["result"]["ok"] is True
+    assert "1 |" in r_ok["result"]["content"]
+
+    r_env = tb.execute("read_file_lines", {"path": ".env"})
+    assert r_env["ok"] is False
+
+    # 2. Constructive write + surgical edit_repo_file + cleanup
+    probe_rel = "state/_frontier_edit_probe.txt"
+    probe_abs = Path(probe_rel)
+    try:
+        w = tb.execute("write_repo_file", {"path": probe_rel, "content": "alpha = 1\nbeta = 2\n"})
+        assert w["ok"] is True
+        ed = tb.execute("edit_repo_file", {"path": probe_rel, "target": "beta = 2", "replacement": "beta = 42"})
+        assert ed["ok"] is True
+        assert ed["result"]["ok"] is True
+        assert "+beta = 42" in ed["result"]["diff"]
+        assert "beta = 42" in probe_abs.read_text(encoding="utf-8")
+    finally:
+        probe_abs.unlink(missing_ok=True)
+
+    # 3. Self-governed workspace command + destructive/secret block
+    sh_ok = tb.execute("run_workspace_command", {"command": 'python -c "print(6 * 7)"'})
+    assert sh_ok["ok"] is True
+    assert "42" in sh_ok["result"]["stdout"]
+
+    sh_env = tb.execute("run_workspace_command", {"command": "Get-Content .env"})
+    assert sh_env["ok"] is False
+
+    # 4. Plain-English Mode A4 frontier orchestration without `/do`
+    llm = FlagshipAureonLLM(allow_network=False, auto_crystallize=False)
+    nl_res = llm.complete(
+        [{"role": "user", "content": "Show lines 1 to 12 of aureon/cli/self_governance.py and run ruff on aureon/cli/self_governance.py"}]
+    )
+    assert nl_res["ok"] is True
+    assert nl_res["mode"] == "unified_flagship_frontier_orchestrator"
+    assert "read_file_lines" in nl_res["tools_executed"]
+    assert "ruff_check_file" in nl_res["tools_executed"]
+
+    # 5. CLI `services --json`
+    rc_sv = cli_main(["services", "--json"])
+    assert rc_sv == 0
+    sv_doc = json.loads(capsys.readouterr().out)
+    assert "endpoints" in sv_doc
+    assert "hnc_live_field" in sv_doc
+

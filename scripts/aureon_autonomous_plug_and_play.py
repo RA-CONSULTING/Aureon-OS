@@ -38,15 +38,50 @@ PIDS_FILE = STATE_DIR / "pids.json"
 LOGS_DIR = STATE_DIR / "logs"
 
 EXPECTED_PORTS: tuple[tuple[int, str], ...] = (
+    (11434, "Ollama GPU Engine (Merged Rank-32 Aureon-7B 32K GGUF)"),
     (11435, "Aureon 7B In-House LLM Server (/v1/chat/completions)"),
     (8792, "Sovereign Autonomous Agent Harness & Entity Loop"),
     (5173, "Unified React Console UI"),
     (8790, "Aureon Operator Gateway"),
     (8791, "Unified Multi-Exchange Status Server"),
-    (8787, "FocusDirector & Cognition Stack"),
-    (8077, "Public MCP Server"),
     (8799, "Organism Circulation ThoughtBus"),
+    (8888, "Orca Command Center"),
+    (13002, "Mind Thought-Action Hub"),
+    (13012, "Mind Neural Canvas"),
+    (13337, "Harmonic Wave Dashboard"),
 )
+
+
+def _ollama_aureon_online() -> bool:
+    if not _port_listening(11434):
+        return False
+    tags = _http_json("http://127.0.0.1:11434/api/tags", timeout=2.5)
+    if not isinstance(tags, dict):
+        return False
+    models = tags.get("models") or []
+    return any("aureon" in str(m.get("name") or "").lower() for m in models if isinstance(m, dict))
+
+
+def _hnc_field_snapshot() -> dict[str, Any]:
+    try:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from aureon.core.hnc_field import read_canonical_field
+
+        f = read_canonical_field()
+        return {
+            "available": bool(getattr(f, "available", False)),
+            "receipt_id": getattr(f, "receipt_id", ""),
+            "lambda_t": getattr(f, "lambda_t", None),
+            "coherence_gamma": getattr(f, "coherence_gamma", None),
+            "consciousness_psi": getattr(f, "consciousness_psi", None),
+            "symbolic_life_score": getattr(f, "symbolic_life_score", None),
+            "age_seconds": round(time.time() - float(f.source_timestamp), 2)
+            if getattr(f, "source_timestamp", None)
+            else None,
+        }
+    except Exception as exc:
+        return {"available": False, "error": str(exc)}
 
 
 def _port_listening(port: int, host: str = "127.0.0.1") -> bool:
@@ -100,6 +135,10 @@ def _has_complete_exchange_keys(env_map: dict[str, str]) -> list[str]:
 
 def _detect_cuda() -> dict[str, Any]:
     try:
+        import logging as _logging
+
+        _logging.getLogger("torch").setLevel(_logging.ERROR)
+        os.environ.setdefault("TORCH_CPP_LOG_LEVEL", "ERROR")
         import torch
 
         if torch.cuda.is_available():
@@ -157,6 +196,8 @@ def collect_status() -> dict[str, Any]:
         "external_llm": False,
         "inhouse_llm": inspect_llm_status(verify_sha256=False),
         "hardware": _detect_cuda(),
+        "ollama_aureon_gpu_online": _ollama_aureon_online(),
+        "hnc_live_field": _hnc_field_snapshot(),
         "dotenv_present": env_file.is_file(),
         "keyed_venues": armed_venues,
         "trading_posture": (
@@ -203,7 +244,7 @@ def stop_stack() -> int:
     return 0
 
 
-def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False) -> int:
+def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False, keepalive: bool = False) -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     env_file = REPO_ROOT / ".env"
     env_example = REPO_ROOT / ".env.example"
@@ -255,45 +296,77 @@ def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False) ->
 
     pids: dict[str, int] = {}
 
-    # 2. Start local Aureon 7B server (:11435) if not already listening
+    # 2. Start local Aureon 7B server (:11435) if not already listening.
+    # On single <= 10.5 GB VRAM GPUs where Ollama already holds the merged Rank-32 Aureon-7B GGUF in VRAM,
+    # serve :11435 via the zero-extra-VRAM Flagship 32K OpenAI bridge so every organ shares one warm GPU model without OOM.
     model_weights = REPO_ROOT / "runs" / "aureon-7b-v65k" / "hf" / "model.safetensors"
-    if not _port_listening(11435) and model_weights.is_file():
-        hw = _detect_cuda()
-        chat_cmd = [
-            sys.executable,
-            "-u",
-            str(REPO_ROOT / "training" / "aureon_chat_server.py"),
-            "--model",
-            "runs/aureon-7b-v65k/hf",
-            "--model-name",
-            "aureon-7b-v65k",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            "11435",
-            "--lora-adapter",
-            "runs/aureon-7b-v65k/conversational_lora",
-            "--expected-weight-sha256",
-            "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
-            "--expected-weight-size",
-            "13990806664",
-            "--model-revision",
-            "0757a7bdc36b190e9641a4cf421f89b9c66fab05",
-        ]
-        if (
-            (REPO_ROOT / "runs" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
-            or (REPO_ROOT / "models" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
-        ):
-            chat_cmd.extend(["--coding-lora", "runs/aureon-7b-v65k/coding_lora"])
-        if hw["cuda"]:
-            chat_cmd.append("--require-cuda")
-            if hw["bitsandbytes"]:
-                chat_cmd.extend(["--quantize", "4bit"])
-        llm_env = dict(child_env)
-        llm_env["HF_HUB_OFFLINE"] = "1"
-        llm_env["TRANSFORMERS_OFFLINE"] = "1"
-        pids["aureon_7b_server"] = _spawn_detached("aureon_7b_server", chat_cmd, llm_env)
-        print(f"[aureon] Started in-house Aureon 7B server (:11435) PID={pids['aureon_7b_server']}", flush=True)
+    hw = _detect_cuda()
+    if not _port_listening(11435):
+        if _ollama_aureon_online() and (not hw["cuda"] or hw["vram_gb"] <= 10.5):
+            bridge_cmd = [
+                sys.executable,
+                "-u",
+                "-m",
+                "aureon.cli",
+                "serve",
+                "--backend",
+                "ollama",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "11435",
+            ]
+            pids["aureon_7b_server"] = _spawn_detached("aureon_7b_server", bridge_cmd, child_env)
+            print(
+                f"[aureon] Started VRAM-shared Flagship Aureon-7B 32K server (:11435 -> Ollama GPU) PID={pids['aureon_7b_server']}",
+                flush=True,
+            )
+        elif model_weights.is_file():
+            chat_cmd = [
+                sys.executable,
+                "-u",
+                str(REPO_ROOT / "training" / "aureon_chat_server.py"),
+                "--model",
+                "runs/aureon-7b-v65k/hf",
+                "--model-name",
+                "aureon-7b-v65k",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "11435",
+                "--lora-adapter",
+                "runs/aureon-7b-v65k/conversational_lora",
+                "--expected-weight-sha256",
+                "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+                "--expected-weight-size",
+                "13990806664",
+                "--model-revision",
+                "0757a7bdc36b190e9641a4cf421f89b9c66fab05",
+            ]
+            if (
+                (REPO_ROOT / "runs" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
+                or (REPO_ROOT / "models" / "aureon-7b-v65k" / "coding_lora" / "adapter_config.json").is_file()
+            ):
+                chat_cmd.extend(["--coding-lora", "runs/aureon-7b-v65k/coding_lora"])
+            if hw["cuda"]:
+                chat_cmd.append("--require-cuda")
+                if hw["bitsandbytes"]:
+                    chat_cmd.extend(["--quantize", "4bit"])
+            llm_env = dict(child_env)
+            llm_env["HF_HUB_OFFLINE"] = "1"
+            llm_env["TRANSFORMERS_OFFLINE"] = "1"
+            pids["aureon_7b_server"] = _spawn_detached("aureon_7b_server", chat_cmd, llm_env)
+            print(f"[aureon] Started in-house Aureon 7B server (:11435) PID={pids['aureon_7b_server']}", flush=True)
+
+    # 2b. Start Canonical HNC Live Field Daemon (continuous 5s Lambda(t), Gamma, Psi & Symbolic Life Score)
+    hnc_snap = _hnc_field_snapshot()
+    if not hnc_snap.get("available") or (hnc_snap.get("age_seconds") or 9999) > 30.0:
+        pids["hnc_live_daemon"] = _spawn_detached(
+            "hnc_live_daemon",
+            [sys.executable, "-u", "-m", "aureon.core.hnc_live_daemon"],
+            child_env,
+        )
+        print(f"[aureon] Started Canonical HNC Live Field Daemon PID={pids['hnc_live_daemon']}", flush=True)
 
     # 3. Start Sovereign Autonomous Agent Harness & Entity Loop (:8792)
     if not _port_listening(8792):
@@ -340,7 +413,14 @@ def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False) ->
     print("  Unified Console UI : http://127.0.0.1:5173/", flush=True)
     print("  Agent Harness UI   : http://127.0.0.1:5173/console/agent-harness (API: http://127.0.0.1:8792/)", flush=True)
     print("  Aureon 7B LLM API  : http://127.0.0.1:11435/v1 (100% in-house, zero external LLMs)", flush=True)
-    print("  CLI Chat REPL      : python scripts/talk_to_aureon.py --repl", flush=True)
+    print("  CLI Studio REPL    : .\\aureon.cmd", flush=True)
+    if keepalive:
+        print("[aureon] Supervisor keepalive active (stop cleanly with `aureon down`).", flush=True)
+        try:
+            while PIDS_FILE.is_file():
+                time.sleep(5.0)
+        except KeyboardInterrupt:
+            pass
     return 0
 
 
@@ -351,6 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", action="store_true", help="Print live JSON readiness across LLM, organs, and endpoints.")
     parser.add_argument("--check", action="store_true", help="Alias for --status (non-mutating readiness check).")
     parser.add_argument("--stop", action="store_true", help="Stop recorded plug-live daemons and master stack.")
+    parser.add_argument("--keepalive", action="store_true", help="Hold supervisor open so daemon children persist in managed shells.")
     parser.add_argument(
         "--skip-7b-download",
         action="store_true",
@@ -368,7 +449,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.stop:
         return stop_stack()
-    return launch_stack(skip_7b_download=args.skip_7b_download, with_audio=args.with_audio)
+    return launch_stack(
+        skip_7b_download=args.skip_7b_download,
+        with_audio=args.with_audio,
+        keepalive=bool(args.keepalive),
+    )
 
 
 if __name__ == "__main__":

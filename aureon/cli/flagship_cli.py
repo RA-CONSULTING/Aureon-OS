@@ -117,6 +117,12 @@ KNOWN_SUBCOMMANDS = frozenset(
         "dashboard",
         "hud",
         "palette",
+        "up",
+        "live",
+        "down",
+        "stop",
+        "services",
+        "sh",
         "code",
         "agent",
         "tools",
@@ -895,6 +901,106 @@ def run_operational_repl(
             from aureon.operator.sovereign_autonomous_cognition import tool_inspect_market_snapshot
 
             console.print_json(data=tool_inspect_market_snapshot("live market overview", include_alpaca=True))
+            continue
+
+        if low in ("/services", "/ports"):
+            _handle_stack_command(console, action="services", as_json=False)
+            continue
+
+        if low in ("/up", "/live"):
+            _handle_stack_command(console, action="up", as_json=False)
+            continue
+
+        if low in ("/down", "/stop"):
+            _handle_stack_command(console, action="down", as_json=False)
+            continue
+
+        if line.startswith("!") or low.startswith("/sh "):
+            cmd_run = line[1:].strip() if line.startswith("!") else line[4:].strip()
+            _handle_sh_command(console, cmd_run, as_json=False)
+            continue
+
+        if low.startswith("/read "):
+            toks_r = line[6:].strip().split()
+            r_path = toks_r[0]
+            s_ln = int(toks_r[1]) if len(toks_r) > 1 and toks_r[1].isdigit() else 1
+            e_ln = int(toks_r[2]) if len(toks_r) > 2 and toks_r[2].isdigit() else s_ln + 119
+            rec_r = get_unified_toolbox().execute("read_file_lines", {"path": r_path, "start_line": s_ln, "end_line": e_ln})
+            res_r = rec_r.get("result") if isinstance(rec_r.get("result"), dict) else rec_r
+            if not rec_r.get("ok") or not res_r.get("ok"):
+                console.print(f"[red]{res_r.get('error') or rec_r.get('error')}[/red]")
+            else:
+                ext = Path(r_path).suffix.lstrip(".") or "text"
+                raw_lines = "\n".join(ln.split(" | ", 1)[1] if " | " in ln else ln for ln in str(res_r.get("content") or "").splitlines())
+                console.print(
+                    Panel(
+                        Syntax(raw_lines, ext, line_numbers=True, start_line=int(res_r.get("start_line", 1)), word_wrap=True),
+                        title=f"[bold cyan]{res_r.get('path')}[/bold cyan] [dim](lines {res_r.get('start_line')}..{res_r.get('end_line')} of {res_r.get('total_lines')})[/dim]",
+                        border_style=active_theme.border,
+                    )
+                )
+            continue
+
+        if low.startswith("/write "):
+            w_path = line[7:].strip()
+            console.print(f"[cyan]Enter file content for `{w_path}` — finish with `\"\"\"` on its own line:[/cyan]")
+            buf_w: List[str] = []
+            while True:
+                try:
+                    w_ln = input("write> ")
+                except (EOFError, KeyboardInterrupt):
+                    console.print("\n[yellow]Write cancelled.[/yellow]")
+                    buf_w = []
+                    break
+                if w_ln.strip() == '"""':
+                    break
+                buf_w.append(w_ln)
+            if buf_w:
+                rec_w = get_unified_toolbox().execute(
+                    "write_repo_file",
+                    {"path": w_path, "content": "\n".join(buf_w) + "\n"},
+                    goal_context=f"Write file {w_path}",
+                )
+                console.print_json(data=json.loads(json.dumps(rec_w, default=str)))
+            continue
+
+        if low.startswith("/edit "):
+            e_path = line[6:].strip()
+            console.print(f"[cyan]Enter exact TARGET text in `{e_path}` — finish with `\"\"\"` on its own line:[/cyan]")
+            t_buf: List[str] = []
+            while True:
+                try:
+                    t_ln = input("target> ")
+                except (EOFError, KeyboardInterrupt):
+                    t_buf = []
+                    break
+                if t_ln.strip() == '"""':
+                    break
+                t_buf.append(t_ln)
+            if not t_buf:
+                console.print("[yellow]Edit cancelled.[/yellow]")
+                continue
+            console.print(f"[cyan]Enter REPLACEMENT text for `{e_path}` — finish with `\"\"\"` on its own line:[/cyan]")
+            r_buf: List[str] = []
+            while True:
+                try:
+                    r_ln = input("replace> ")
+                except (EOFError, KeyboardInterrupt):
+                    r_buf = []
+                    break
+                if r_ln.strip() == '"""':
+                    break
+                r_buf.append(r_ln)
+            rec_e = get_unified_toolbox().execute(
+                "edit_repo_file",
+                {"path": e_path, "target": "\n".join(t_buf), "replacement": "\n".join(r_buf)},
+                goal_context=f"Edit file {e_path}",
+            )
+            res_e = rec_e.get("result") if isinstance(rec_e.get("result"), dict) else rec_e
+            if rec_e.get("ok") and res_e.get("ok") and res_e.get("diff"):
+                console.print(Panel(Syntax(str(res_e["diff"]), "diff"), title=f"[bold green]Edited {res_e.get('path')}[/bold green]", border_style="green"))
+            else:
+                console.print_json(data=json.loads(json.dumps(rec_e, default=str)))
             continue
 
         if low.startswith("/tools"):
@@ -1982,6 +2088,92 @@ def _handle_assimilate_command(
     return 0 if res.get("ok") else 1
 
 
+def _handle_stack_command(
+    console: Console,
+    *,
+    action: str = "services",
+    with_audio: bool = False,
+    as_json: bool = False,
+) -> int:
+    if str(REPO_ROOT / "scripts") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    from aureon_autonomous_plug_and_play import collect_status, launch_stack, stop_stack
+
+    if action in ("down", "stop"):
+        return stop_stack()
+
+    if action in ("up", "live"):
+        if not as_json:
+            console.print("[bold bright_cyan]◆ Booting & arming full sovereign Aureon-OS live stack...[/bold bright_cyan]")
+        launch_stack(skip_7b_download=True, with_audio=with_audio)
+
+    st = collect_status()
+    if as_json:
+        print(json.dumps(st, indent=2, ensure_ascii=False, default=str))
+        return 0
+
+    tbl = Table(
+        title=f"Aureon-OS Live Armed Stack & Endpoints (`{st.get('trading_posture')}`)",
+        box=box.ROUNDED,
+        header_style="bold bright_cyan",
+        expand=True,
+    )
+    tbl.add_column("Port", style="bold yellow", no_wrap=True)
+    tbl.add_column("State", no_wrap=True)
+    tbl.add_column("Organ / Service Role", style="white")
+    for port_s, info in (st.get("endpoints") or {}).items():
+        up = bool(info.get("listening"))
+        badge = "[bold bright_green]● LIVE[/bold bright_green]" if up else "[dim]○ STANDBY[/dim]"
+        tbl.add_row(f":{port_s}", badge, str(info.get("role")))
+    console.print(tbl)
+
+    hnc_f = st.get("hnc_live_field") or {}
+    hw = st.get("hardware") or {}
+    console.print(
+        Panel(
+            Markdown(
+                f"- **Hardware & GPU:** `{hw.get('device_name')}` (`{hw.get('vram_gb')} GiB` VRAM, `ollama_gpu_online={st.get('ollama_aureon_gpu_online')}`)\n"
+                f"- **Canonical HNC Live Field:** `available={hnc_f.get('available')}` · `Lambda(t)={hnc_f.get('lambda_t')}` · "
+                f"`Gamma={hnc_f.get('coherence_gamma')}` · `Psi={hnc_f.get('consciousness_psi')}` · "
+                f"`ALIVE symbolic_life_score={hnc_f.get('symbolic_life_score')}` (age `{hnc_f.get('age_seconds')}s`)\n"
+                f"- **Armed Venues:** `{', '.join(st.get('keyed_venues') or []) or 'paper_public_telemetry'}` · **External LLMs:** `False`"
+            ),
+            title="[bold bright_green]◆ Live Organism & Multi-Venue Posture[/bold bright_green]",
+            border_style="bright_green" if hnc_f.get("available") else "cyan",
+        )
+    )
+    return 0
+
+
+def _handle_sh_command(console: Console, command_str: str, *, timeout_sec: int = 60, as_json: bool = False) -> int:
+    if not command_str.strip():
+        console.print("[red]Usage: `aureon sh <command...>` (or `!<command>` inside Studio REPL)[/red]")
+        return 2
+    rec = get_unified_toolbox().execute(
+        "run_workspace_command",
+        {"command": command_str, "timeout_sec": timeout_sec},
+        goal_context=f"Run workspace command: {command_str}",
+    )
+    if as_json:
+        print(json.dumps(rec, indent=2, ensure_ascii=False, default=str))
+        return 0 if rec.get("ok") else 1
+    if rec.get("blocked"):
+        console.print(Panel(f"[bold red]{rec.get('error')}[/bold red]", title="Workspace Command Blocked", border_style="red"))
+        return 1
+    res = rec.get("result") if isinstance(rec.get("result"), dict) else {}
+    out_txt = (str(res.get("stdout") or "") + ("\n" + str(res.get("stderr")) if res.get("stderr") else "")).strip()
+    ok = bool(res.get("ok"))
+    console.print(
+        Panel(
+            Text(out_txt or "(no output)"),
+            title=f"[bold {'bright_green' if ok else 'yellow'}]$ {command_str}[/bold {'bright_green' if ok else 'yellow'}]",
+            subtitle=f"[dim]rc={res.get('returncode')} · {res.get('elapsed_ms')}ms · self-governed[/dim]",
+            border_style="bright_green" if ok else "yellow",
+        )
+    )
+    return 0 if ok else 1
+
+
 def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) -> ThreadingHTTPServer:
     """Build the OpenAI-compatible 32K Flagship HTTP + Real-Time SSE Server."""
 
@@ -2019,7 +2211,8 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                     {
                         "ok": True,
                         "ready": True,
-                        "model": "aureon-7b-flagship",
+                        "model": "aureon-7b-v65k",
+                        "flagship_model": "aureon-7b-flagship",
                         "backend": engine.resolve_active_backend(),
                         "context_window": engine.context_window,
                         "on_the_fly_enabled": True,
@@ -2066,11 +2259,17 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                         "object": "list",
                         "data": [
                             {
+                                "id": "aureon-7b-v65k",
+                                "object": "model",
+                                "owned_by": "aureon_own_model",
+                                "context_window": engine.context_window,
+                            },
+                            {
                                 "id": "aureon-7b-flagship",
                                 "object": "model",
                                 "owned_by": "aureon_own_model",
                                 "context_window": engine.context_window,
-                            }
+                            },
                         ],
                     },
                 )
@@ -2127,6 +2326,40 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
                 self.close_connection = True
+                return
+
+            if not enable_otf:
+                last_u = next((str(m.get("content") or "") for m in reversed(msgs) if m.get("role") == "user"), "")
+                gov_raw = get_self_governance_engine().evaluate(last_u, tool_name="aureon_7b_raw_http") if last_u else {"may_act": True}
+                if not gov_raw.get("may_act", True):
+                    raw_txt = f"Sovereign Self-Governance Veto ({gov_raw.get('category')}): {gov_raw.get('reason')}"
+                    raw_mode = "sovereign_self_governance_veto"
+                    raw_backend = "hnc_auris_queen_conscience"
+                else:
+                    raw_txt, raw_backend = engine._call_raw_model(msgs, max_tokens=max_toks, temperature=temp)
+                    raw_mode = "aureon_7b_direct"
+                self._send(
+                    200,
+                    {
+                        "id": cmpl_id,
+                        "object": "chat.completion",
+                        "created": created_ts,
+                        "model": str(req.get("model") or "aureon-7b-v65k"),
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": raw_txt},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {
+                            "prompt_tokens": sum(len(str(m.get("content") or "").split()) for m in msgs),
+                            "completion_tokens": len(raw_txt.split()),
+                            "total_tokens": sum(len(str(m.get("content") or "").split()) for m in msgs) + len(raw_txt.split()),
+                        },
+                        "aureon_flagship": {"mode": raw_mode, "backend": raw_backend},
+                    },
+                )
                 return
 
             res = engine.complete(msgs, max_tokens=max_toks, temperature=temp, enable_on_the_fly=enable_otf)
@@ -2257,6 +2490,17 @@ def build_cli_parser() -> argparse.ArgumentParser:
 
     # 3c. palette (Categorized 6-group Studio Command Palette)
     sub.add_parser("palette", parents=[common], help="Display categorized 6-group Studio Command Palette")
+
+    # 3d. up / live / down / stop / services / sh (Full Live Stack Lifecycle & Frontier Shell)
+    for up_alias in ("up", "live"):
+        p_up = sub.add_parser(up_alias, parents=[common], help="Boot & arm the entire live Aureon-OS stack, HNC daemon, & 4-venue fleet")
+        p_up.add_argument("--with-audio", action="store_true", help="Also verify offline neural voice models")
+    for dn_alias in ("down", "stop"):
+        sub.add_parser(dn_alias, parents=[common], help="Cleanly stop background Aureon-OS stack daemons")
+    sub.add_parser("services", parents=[common], help="Inspect all 9 live loopback service ports, HNC live field, & armed venues")
+    p_sh = sub.add_parser("sh", parents=[common], help="Execute a self-governed workspace command inside Aureon-OS")
+    p_sh.add_argument("command", nargs=argparse.REMAINDER, help="Command to execute inside repository root")
+    p_sh.add_argument("--timeout", type=int, default=60, help="Timeout in seconds")
 
     # 4. code
     p_code = sub.add_parser("code", parents=[common], help="5-Tier Self-Verifying Python Coding Organism + Test Pilot")
@@ -2553,6 +2797,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         render_command_palette(console, theme=get_ui_theme(getattr(args, "theme", "zorza")))
         return 0
+
+    if cmd in ("up", "live", "down", "stop", "services"):
+        return _handle_stack_command(
+            console,
+            action=cmd,
+            with_audio=bool(getattr(args, "with_audio", False)),
+            as_json=args.json,
+        )
+
+    if cmd == "sh":
+        return _handle_sh_command(
+            console,
+            " ".join(getattr(args, "command", []) or []).strip(),
+            timeout_sec=int(getattr(args, "timeout", 60)),
+            as_json=args.json,
+        )
 
     if cmd == "ask":
         raw_parts = [p for p in (getattr(args, "prompt", []) or []) if p != "-"]

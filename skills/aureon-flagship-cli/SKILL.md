@@ -17,6 +17,12 @@ composable L1–L4 skills inside **Aureon-OS** without external cloud LLMs.
 ## Core Operational Entrypoints
 
 ```bash
+# Boot, arm, or inspect the entire live Aureon-OS stack (LLM :11435, HNC live daemon, :8792 Harness, Master, 4 venues)
+python -m aureon.cli up
+python -m aureon.cli services
+python -m aureon.cli sh pytest tests/test_self_governance.py -q
+python -m aureon.cli down
+
 # Full-terminal Sovereign Cockpit TUI, Live Watch HUD, Categorized Command Palette & Themes
 python -m aureon.cli dashboard
 python -m aureon.cli dashboard --watch

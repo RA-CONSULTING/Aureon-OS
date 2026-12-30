@@ -183,6 +183,12 @@ python scripts/aureon_autonomous_plug_and_play.py --status
 # Verify or stage in-house LLM weights standalone (no server boot)
 python scripts/bootstrap_aureon_llm.py --check-only
 
+# Boot, arm, or inspect the entire live Aureon-OS stack & 4-venue fleet directly from the CLI
+.\aureon.cmd up               # Starts :11435 32K LLM, 5s HNC live daemon, :8792 Harness, :5173/:8790/:8791/:8787/:8077/:8799 & armed venues
+.\aureon.cmd services         # Live scorecard of all 9 loopback ports, HNC Lambda/Gamma/SLS, GPU VRAM, & armed exchanges
+.\aureon.cmd sh git status    # Self-governed workspace command execution (or `!<cmd>`, `/read`, `/write`, `/edit` inside REPL)
+.\aureon.cmd down             # Cleanly stop recorded background daemons
+
 # Launch the Full Operational Flagship 32K CLI Studio (Cockpit UI, Bottom HUD, Tab Autocomplete, 4 Themes, Live Streaming)
 .\aureon.cmd                  # Windows (or `aureon` inside activated .venv; `./aureon.sh` on Linux/macOS)
 .\aureon.cmd --theme emerald  # Themes: zorza (default), emerald, solar, mono

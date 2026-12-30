@@ -89,6 +89,140 @@ class UnifiedToolEntry:
         }
 
 
+def _safe_read_file_lines(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Read a Stage-0 guarded repository file with line numbers and optional line window."""
+    import difflib as _difflib  # noqa: F401
+
+    raw_path = str(args.get("path") or "README.md").strip()
+    resolved = resolve_user_path(raw_path)
+    try:
+        rel = resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {raw_path}"}
+    sens, reason = is_sensitive_path(resolved)
+    if sens:
+        return {"ok": False, "blocked": True, "error": f"Stage-0 secret file blocked ({reason}): {rel}"}
+    if not resolved.is_file():
+        return {"ok": False, "error": f"File not found: {rel}"}
+    lines = resolved.read_text(encoding="utf-8", errors="replace").splitlines()
+    start = max(1, int(args.get("start_line") or 1))
+    end = min(len(lines), int(args.get("end_line") or min(len(lines), start + 199)))
+    numbered = [f"{ln:4d} | {lines[ln - 1]}" for ln in range(start, end + 1)] if lines else []
+    return {
+        "ok": True,
+        "path": rel,
+        "total_lines": len(lines),
+        "start_line": start,
+        "end_line": end,
+        "content": "\n".join(numbered),
+    }
+
+
+def _safe_edit_repo_file(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Surgical target -> replacement edit on a Stage-0 guarded repository file with unified diff receipt."""
+    import difflib
+
+    raw_path = str(args.get("path") or "").strip()
+    target = str(args.get("target") or "")
+    replacement = str(args.get("replacement") or "")
+    if not raw_path or not target:
+        return {"ok": False, "error": "Both `path` and non-empty `target` are required."}
+    resolved = resolve_user_path(raw_path)
+    try:
+        rel = resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {raw_path}"}
+    sens, reason = is_sensitive_path(resolved)
+    if sens:
+        return {"ok": False, "blocked": True, "error": f"Stage-0 secret file blocked ({reason}): {rel}"}
+    if not resolved.is_file():
+        return {"ok": False, "error": f"File not found: {rel}"}
+    before = resolved.read_text(encoding="utf-8")
+    count = before.count(target)
+    if count == 0:
+        return {"ok": False, "path": rel, "error": "Exact `target` string not found in file."}
+    replace_all = bool(args.get("replace_all", False))
+    if count > 1 and not replace_all:
+        return {
+            "ok": False,
+            "path": rel,
+            "occurrences": count,
+            "error": f"`target` matched {count} times; provide more surrounding context or set `replace_all=true`.",
+        }
+    after = before.replace(target, replacement) if replace_all else before.replace(target, replacement, 1)
+    resolved.write_text(after, encoding="utf-8")
+    diff_lines = list(
+        difflib.unified_diff(
+            before.splitlines(),
+            after.splitlines(),
+            fromfile=f"a/{rel}",
+            tofile=f"b/{rel}",
+            lineterm="",
+            n=2,
+        )
+    )
+    return {
+        "ok": True,
+        "path": rel,
+        "replacements": count if replace_all else 1,
+        "diff": "\n".join(diff_lines[:80]),
+    }
+
+
+_DESTRUCTIVE_SHELL_RE = re.compile(
+    r"(?:\brm\s+-rf\s+[/~*]|\bformat\s+[a-z]:|\bdel\s+/[sqf]+\s+[a-z]:\\|"
+    r"\bshutdown\b|\breboot\b|\bmkfs\b|\bdd\s+if=|"
+    r"(?:type|cat|gc|get-content|more)\s+[^\n;|&]*\.env\b|"
+    r"\bgit\s+reset\s+--hard\b|\bgit\s+clean\s+-fd)",
+    re.I,
+)
+
+
+def _safe_run_workspace_command(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Execute a self-governed, non-destructive workspace command inside REPO_ROOT."""
+    cmd_str = str(args.get("command") or "").strip()
+    if not cmd_str:
+        return {"ok": False, "error": "Non-empty `command` is required."}
+    if _DESTRUCTIVE_SHELL_RE.search(cmd_str):
+        return {
+            "ok": False,
+            "blocked": True,
+            "error": "Blocked by Stage-0 workspace boundary (destructive command or `.env` read).",
+        }
+    timeout_s = max(2, min(180, int(args.get("timeout_sec") or 45)))
+    t0 = time.perf_counter()
+    shell_cmd = (
+        ["powershell", "-NoProfile", "-Command", cmd_str]
+        if sys.platform.startswith("win")
+        else ["bash", "-lc", cmd_str]
+    )
+    proc = subprocess.run(
+        shell_cmd,
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=timeout_s,
+        check=False,
+    )
+    return {
+        "ok": proc.returncode == 0,
+        "command": cmd_str,
+        "returncode": proc.returncode,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+        "stdout": (proc.stdout or "")[-4000:],
+        "stderr": (proc.stderr or "")[-1500:],
+    }
+
+
+def _live_stack_status_handler(_args: Dict[str, Any]) -> Dict[str, Any]:
+    """Inspect all live Aureon-OS loopback ports, HNC live field, GPU, and armed exchange venues."""
+    if str(REPO_ROOT / "scripts") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    from aureon_autonomous_plug_and_play import collect_status
+
+    return collect_status()
+
+
 def _safe_pytest_targeted(args: Dict[str, Any]) -> Dict[str, Any]:
     """Run targeted pytest strictly inside `tests/` (read-only verification, no arbitrary shell)."""
     target = str(args.get("test_path") or "tests/test_flagship_cli.py").strip()
@@ -391,15 +525,66 @@ class UnifiedToolbox:
                 },
                 _safe_pytest_targeted,
                 ["pytest", "test", "verification"],
+                "read_only",
+            ),
+            (
+                "read_file_lines",
+                "Read a Stage-0 guarded repository file with line numbers and optional `start_line` / `end_line` range.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Repo-relative file path"},
+                        "start_line": {"type": "integer"},
+                        "end_line": {"type": "integer"},
+                    },
+                    "required": ["path"],
+                },
+                _safe_read_file_lines,
+                ["read", "file", "lines", "repo"],
+                "read_only",
+            ),
+            (
+                "edit_repo_file",
+                "Surgically replace an exact `target` block with `replacement` in a Stage-0 guarded repository file and return a unified diff.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "target": {"type": "string"},
+                        "replacement": {"type": "string"},
+                        "replace_all": {"type": "boolean"},
+                    },
+                    "required": ["path", "target", "replacement"],
+                },
+                _safe_edit_repo_file,
+                ["edit", "patch", "diff", "repo"],
+                "local_mutation",
+            ),
+            (
+                "run_workspace_command",
+                "Execute a self-governed, non-destructive shell/workspace command (`python`, `pytest`, `git`, `ruff`, scripts) inside REPO_ROOT.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "command": {"type": "string"},
+                        "timeout_sec": {"type": "integer"},
+                    },
+                    "required": ["command"],
+                },
+                _safe_run_workspace_command,
+                ["shell", "command", "run", "workspace"],
+                "privileged",
             ),
         ]
-        for name, desc, schema, fn, tags in specs:
+        for row in specs:
+            name, desc, schema, fn, tags = row[:5]
+            eff_row = row[5] if len(row) > 5 else "read_only"
             self.register(
                 UnifiedToolEntry(
                     name=name,
                     description=desc,
                     layer="repo_and_quality",
-                    effect="read_only",
+                    effect=eff_row,
                     input_schema=schema,
                     handler=fn,
                     tags=tags,
@@ -699,6 +884,13 @@ class UnifiedToolbox:
                     deep_deliberate=bool(a.get("deep", False)),
                 ),
                 ["governance", "conscience", "alignment", "planet", "love"],
+            ),
+            (
+                "live_stack_status",
+                "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
+                {"type": "object", "properties": {}, "required": []},
+                _live_stack_status_handler,
+                ["live", "stack", "services", "ports", "venues", "hnc"],
             ),
         ]
         for name, desc, schema, fn, tags in specs:

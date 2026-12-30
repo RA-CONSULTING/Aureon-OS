@@ -142,9 +142,19 @@ class AutonomousToolUseOrchestrator:
                 _add("pytest_run_targeted", {"test_path": t_file}, f"Execute targeted pytest suite `{t_file}`")
                 continue
 
-            # 4. AST outline / inspect file
+            # 4. AST outline / read file lines / inspect file
             if any(k in low for k in ("outline", "ast", "symbols", "classes and functions")) and active_file:
                 _add("repo_ast_outline", {"path": active_file}, f"Extract AST class/function outline of `{active_file}`")
+                continue
+            if any(k in low for k in ("read ", "show lines", "view file", "open file", "cat ")) and active_file:
+                m_rng = re.search(r"\blines?\s+(\d+)\s*(?:to|-|\.\.)\s*(\d+)\b", low)
+                s_ln = int(m_rng.group(1)) if m_rng else 1
+                e_ln = int(m_rng.group(2)) if m_rng else 80
+                _add(
+                    "read_file_lines",
+                    {"path": active_file, "start_line": s_ln, "end_line": e_ln},
+                    f"Read lines {s_ln}..{e_ln} of `{active_file}`",
+                )
                 continue
 
             # 5. Git status / diff
@@ -214,7 +224,22 @@ class AutonomousToolUseOrchestrator:
                 _add("physics_solve", {"problem": cl}, f"Solve & verify physics problem: `{cl[:70]}`")
                 continue
 
-            # 11b. Self-Governance & Connectome module weaving
+            # 11b. Live armed stack / services / ports / venues & Self-Governance
+            if any(
+                k in low
+                for k in (
+                    "live stack",
+                    "stack status",
+                    "armed services",
+                    "armed venues",
+                    "armed exchanges",
+                    "listening ports",
+                    "services status",
+                    "services online",
+                )
+            ):
+                _add("live_stack_status", {}, "Inspect all live Aureon-OS loopback ports, HNC live field, and armed exchange venues")
+                continue
             if any(k in low for k in ("self-governance", "self governance", "conscience", "heart charter", "governance status")):
                 _add(
                     "self_governance_status",
@@ -472,9 +497,10 @@ class AutonomousToolUseOrchestrator:
                     max_tokens=220,
                     temperature=0.1,
                 )
-                clean_syn = str(raw_syn or "").strip()
+                clean_syn = str(raw_syn or "").split("```", 1)[0].strip()
+                clean_syn = " ".join(ln.strip() for ln in clean_syn.splitlines() if ln.strip() and not ln.strip().endswith(":"))
                 if len(clean_syn.split()) >= 8 and "you are aureon" not in clean_syn.lower():
-                    llm_synthesis = clean_syn
+                    llm_synthesis = clean_syn[:420]
             except Exception:
                 pass
 
@@ -534,6 +560,23 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
         )
     if tool_name == "touch_module":
         return f"module=`{result.get('module') or result.get('module_name', '')}` · status={result.get('status') or result.get('ok')}"
+    if tool_name == "read_file_lines":
+        return (
+            f"`{result.get('path')}` (lines {result.get('start_line')}..{result.get('end_line')} "
+            f"of {result.get('total_lines')}):\n```text\n{str(result.get('content') or '')[:900]}\n```"
+        )
+    if tool_name == "edit_repo_file":
+        return f"`{result.get('path')}` — replacements={result.get('replacements')}\n```diff\n{str(result.get('diff') or '')[:600]}\n```"
+    if tool_name == "run_workspace_command":
+        return f"`{result.get('command')}` -> rc={result.get('returncode')} ({result.get('elapsed_ms')}ms): `{str(result.get('stdout') or '').strip()[:260]}`"
+    if tool_name == "live_stack_status":
+        eps = result.get("endpoints") or {}
+        up_ports = [p for p, d in eps.items() if isinstance(d, dict) and d.get("listening")]
+        hnc_f = result.get("hnc_live_field") or {}
+        return (
+            f"posture=`{result.get('trading_posture')}`, listening_ports={up_ports}, "
+            f"HNC_live={hnc_f.get('available')} (Lambda={hnc_f.get('lambda_t')}, Gamma={hnc_f.get('coherence_gamma')}, SLS={hnc_f.get('symbolic_life_score')})"
+        )
     if tool_name == "ruff_check_file":
         return f"`{result.get('path')}` — clean={result.get('clean')}, issues={result.get('issue_count', 0)} ({result.get('linter')})"
     if tool_name == "repo_ast_outline":

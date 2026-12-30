@@ -1481,7 +1481,60 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
-        # Mode A3: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
+        # Mode A3: Automatic Frontier CLI Natural-Language Tool, Repo, Stack & Borg-Skill Orchestration
+        # Evaluated BEFORE conversational Q&A modes so file paths like `aureon/cli/self_governance.py` execute tools!
+        if (
+            enable_on_the_fly
+            and last_user
+            and len(last_user) <= 600
+            and "[Attached File:" not in last_user
+            and "### Autonomous Multi-Step Execution Report" not in last_user
+            and re.search(
+                r"(?:\bruff\b|\bpytest\b|\bgit\s+(?:status|diff)\b|\brepo\s+tree\b|\bdirectory\s+tree\b|"
+                r"\b(?:outline|ast|read|show\s+lines\s+\d+.*of)\s+(?:aureon|scripts|tests|skills|docs|mcp|training)/|"
+                r"\btouch\s+module\s+aureon\.|"
+                r"\b(?:live\s+stack|stack\s+status|armed\s+(?:services|venues|exchanges)|listening\s+ports)\b|"
+                r"\bsearch\s+(?:github|hugging\s*face|hf)\b|"
+                r"\b(?:assimilate|replicate\s+a\s+skill|clone\s+a\s+skill|levenshtein|kalman\s+filter|run-length\s+encod|dijkstra)\b)",
+                last_user,
+                re.I,
+            )
+        ):
+            from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+
+            orch_res = AutonomousToolUseOrchestrator().run(
+                last_user,
+                max_steps=6,
+                allow_network=self.allow_network,
+                synthesize_with_llm=True,
+                engine=self,
+            )
+            tools_ran = [str(s.get("tool")) for s in (orch_res.get("steps_executed") or [])]
+            layers_ran = sorted({str(s.get("layer")) for s in (orch_res.get("steps_executed") or []) if s.get("layer")})
+            md_reply = str(orch_res.get("summary_markdown") or "").strip()
+            return {
+                "ok": bool(orch_res.get("ok")),
+                "blocked": bool(orch_res.get("blocked")),
+                "reply": md_reply,
+                "mode": "unified_flagship_frontier_orchestrator",
+                "backend": self.resolve_active_backend(),
+                "context_meta": ctx_meta,
+                "tools_executed": tools_ran,
+                "orchestrator_receipt": orch_res,
+                "on_the_fly_receipt": {
+                    "triggered": True,
+                    "sources_used": layers_ran or ["unified_toolbox"],
+                    "tools_executed": tools_ran,
+                    "word_count": len(md_reply.split()),
+                },
+                "replay_receipt": orch_res.get("replay_receipt") or {"crystallized": False},
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "orders": 0,
+                "observation_only": True,
+                "borrowed_model_fallback": False,
+            }
+
+        # Mode A4: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
         if (
             enable_on_the_fly
             and last_user
