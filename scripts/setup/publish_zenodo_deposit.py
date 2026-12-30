@@ -95,7 +95,8 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    repo_root = Path(__file__).resolve().parents[1]
+    here = Path(__file__).resolve()
+    repo_root = next((p for p in here.parents if (p / "papers").is_dir()), here.parents[2])
     paper_dir = (repo_root / args.paper_dir).resolve()
     meta_path = paper_dir / ".zenodo.json"
     if not meta_path.is_file():
@@ -138,12 +139,15 @@ def main() -> int:
 
         dep_id = dep["id"]
         bucket_url = dep["links"]["bucket"]
-        files_to_upload = [
-            paper_dir / "HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf",
-            paper_dir / "arXiv_submission_HNC_Ogham32_GPNC_v2_1.tar.gz",
-            paper_dir / "main.tex",
-            repo_root / "reports" / "benchmarks" / "hnc_v2_gate_f5_and_7b_gpnc_benchmark.json",
-        ]
+        if isinstance(meta.get("upload_files"), list) and meta["upload_files"]:
+            files_to_upload = [(repo_root / rel).resolve() for rel in meta["upload_files"]]
+        else:
+            files_to_upload = [
+                paper_dir / "HNC_Harmonic_LLM_v2_1_Ogham32_GPNC_arXiv_Preprint.pdf",
+                paper_dir / "arXiv_submission_HNC_Ogham32_GPNC_v2_1.tar.gz",
+                paper_dir / "main.tex",
+                repo_root / "reports" / "benchmarks" / "hnc_v2_gate_f5_and_7b_gpnc_benchmark.json",
+            ]
         uploaded = []
         for fp in files_to_upload:
             if fp.is_file():

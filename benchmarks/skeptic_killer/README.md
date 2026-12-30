@@ -2,6 +2,8 @@
 
 **Reproducible single-GPU benchmarks on an 8 GB NVIDIA GeForce RTX 5060 (PyTorch + NumPy, zero cloud APIs, zero hardcoded coding templates).**
 
+> **Peer-Review arXiv Preprint & Permanent DOI:** [`10.5281/zenodo.25798666`](https://doi.org/10.5281/zenodo.25798666) · PDF & LaTeX Source: [`papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/`](../../papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/Aureon_GPNC_v2_LDLQ_ZeroTemplate_HumanEval_arXiv_Preprint.pdf) · Author ORCID: [`0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649)
+
 ![Benchmark Overview](skeptic_killer_benchmarks.png)
 
 Every number below is produced by a runnable script and archived JSON receipt in this folder. Zero fine-tuning, zero QAT, and zero mixed-precision layer exemptions were used in the quantization tables; current bottlenecks (unfused eager PyTorch unpack speed) are stated candidly under [Current Limitations & Next Milestones](#current-limitations--next-milestones).

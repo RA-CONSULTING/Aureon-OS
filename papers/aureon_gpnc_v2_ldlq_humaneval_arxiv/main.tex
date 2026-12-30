@@ -1,0 +1,387 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper, margin=2.15cm]{geometry}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage{placeins}
+\usepackage{hyperref}
+
+\emergencystretch=2em
+
+\definecolor{arxivblue}{RGB}{18, 65, 130}
+\definecolor{rulegray}{RGB}{115, 124, 134}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=arxivblue,
+    citecolor=arxivblue,
+    urlcolor=arxivblue,
+    pdftitle={Exact 1.750-Bit 4D-Lattice Quantization with Hessian-Cholesky LDLQ, Zero-Template Closed-Loop Code Verification, and Sub-Kilobyte Systems Primitives on 8 GB Consumer GPUs},
+    pdfauthor={Gary Anthony Leckey}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.43em}
+
+\begin{document}
+
+% arXiv Preprint Header Block
+\noindent\textcolor{rulegray}{\footnotesize\texttt{arXiv Preprint \hfill Version 1.0 (30 December 2026) \hfill Subject Classes: cs.LG, cs.SE, cs.CL, cs.DC}}
+\vspace{0.2em}
+\hrule height 1.1pt
+\vspace{0.9em}
+
+\begin{center}
+    {\LARGE\bfseries Exact 1.750-Bit 4D-Lattice Quantization with Hessian-Cholesky LDLQ, Zero-Template Closed-Loop Code Verification, and Sub-Kilobyte Systems Primitives on 8\,GB Consumer GPUs}
+
+    \vspace{0.85em}
+    {\large\bfseries Gary Anthony Leckey}\\[0.35em]
+    {\small Founder \& Research Director, R\&A Consulting and Brokerage Services Ltd (Companies House No.\ NI696693)\\
+    Aureon Zorza Technologies $\cdot$ Aureon Institute, Belfast, Northern Ireland, United Kingdom\\
+    ORCID: \href{https://orcid.org/0009-0004-2792-4649}{0009-0004-2792-4649} $\cdot$ Zenodo DOI: \href{https://doi.org/10.5281/zenodo.25798666}{10.5281/zenodo.25798666} $\cdot$ Prior v2.1: \href{https://doi.org/10.5281/zenodo.25732746}{10.5281/zenodo.25732746}\\
+    Code, Tests \& Receipts: \href{https://github.com/RA-CONSULTING/Aureon-OS}{\texttt{github.com/RA-CONSULTING/Aureon-OS}} (\texttt{benchmarks/skeptic\_killer/}, \texttt{HEAD 7071c023})}
+\end{center}
+
+\vspace{0.5em}
+\hrule height 0.6pt
+\vspace{0.7em}
+
+\begin{quote}
+\small
+\noindent\textbf{Abstract.} Deploying 7B-parameter language models and verified coding agents locally on commodity $8\text{ GB}$ consumer GPUs is bottlenecked by linear weight memory ($12.15\text{ GiB}$ in BF16), sub-2-bit post-training quantization (PTQ) collapse, brittle single-pass code generation, and inter-node synchronization bandwidth. We present an open, reproducible systems evaluation of four tightly integrated primitives implemented in \texttt{Aureon-OS} and benchmarked end-to-end on a single $8\text{ GB}$ NVIDIA GeForce RTX 5060 GPU ($7.93\text{ GiB}$ usable VRAM). First, we upgrade our exact $1.750\text{-bit/param}$ byte-packed format (\texttt{GPNC v2-LDLQ}, $9.1429\times$ linear compression vs.\ BF16, zero wasted bits via $13\text{-byte}$ quads and a $2\text{ KiB}$ FP16 L1-resident $4\times 64 \times 4$ 4D codebook) with double-sided block-Hadamard incoherence rotation and sequential layer-by-layer Hessian-Cholesky LDLQ error feedback (calibrated strictly on $65{,}536$ WikiText-2 \emph{train} tokens with zero fine-tuning and zero mixed-precision linear layer exemptions). On exact $146 \times 2{,}048$-token WikiText-2 \emph{test} windows, \texttt{GPNC v2-LDLQ} collapses 1.750-bit perplexity by $\mathbf{11{,}971\times}$ on \texttt{Qwen2.5-1.5B} ($279{,}275.60 \to \mathbf{23.33}$ in $0.267\text{ GiB}$ linear weights) and by $\mathbf{178\times}$ on \texttt{Qwen2.5-7B} ($1{,}899.24 \to \mathbf{10.67}$ in $\mathbf{1.330\text{ GiB}}$ linear weights / $3.995\text{ GiB}$ peak VRAM, vs.\ $7.10$ in $3.135\text{ GiB}$ for 4-bit NF4). Second, eliminating a subtle Python caller-reference retention leak on $18{,}944\times 18{,}944$ MLP projections accelerates 7B Hessian-Cholesky quantization $\mathbf{27\times}$ on an $8\text{ GB}$ GPU ($5.6\text{ hours} \to \mathbf{12.5\text{ minutes}}$). Third, under a strict zero-template, zero-hidden-test-leakage evaluation on all $164$ tasks of official \texttt{openai/openai\_humaneval}, wrapping local 7B inference inside the Aureon-OS isolated \texttt{python -I} sandbox with bounded pure-AST beam search and traceback-feedback retry improves \texttt{Qwen2.5-Coder-7B-Instruct} Pass@1 from $75.61\%$ ($124/164$) to $\mathbf{76.83\%}$ ($126/164$, $+1.22\text{ pts}$) in 4-bit NF4 and from $21.95\%$ ($36/164$) to $\mathbf{25.00\%}$ ($41/164$, $\mathbf{+3.05\text{ pts}}$ / $+13.9\%$ relative, $\mathbf{0}$ regressions; $+7.25\text{ pts}$ on the $69$-task public-doctest slice) in pure-PTQ $1.750\text{-bit}$ \texttt{GPNC v2-LDLQ} ($3.43 / 4.62\text{ GiB}$ VRAM, saving $1.62\text{ GiB}$ peak VRAM vs.\ NF4), while transparently documenting the $1/164$ ($0.61\%$) functional baseline and $+7.92\text{ pt}$ syntax-repair lift ($85.98\% \to 93.90\%$) of our early from-scratch \texttt{aureon-7b-v65k} checkpoint. Fourth, two standalone $<200$-line reproducers verify a lossless 5-bit reversible byte-patch codec ($0/10{,}000$ bijection errors, $6.774\times$ prose KV cut, $3.84\times$ faster than UTF-8 BLT, $100.0\%$ operator cue recall) and a 36-subcarrier Discrete Fresnel Ethernet sync modem ($1{,}024\text{-byte}$ frames, $288\times$ smaller than $2.95\text{ MB}$ BF16 broadcasts, $+14.46\text{--}14.71\text{ dB}$ AWGN gain, $59{,}046\text{ frames/s}$ bit-exact over TCP loopback). All limitations---including unfused eager PyTorch unpack throughput ($0.17\text{ tok/s}$ at $B=1$), the pure-PTQ sub-2-bit coding gap, and an exact root-cause diagnosis of the lone NF4 regression (\texttt{HumanEval/47} OpenAI docstring erratum)---are reported openly with raw JSON receipts.
+\end{quote}
+
+\vspace{0.3em}
+\hrule height 0.6pt
+\vspace{0.65em}
+
+\begin{table}[ht!]
+\centering
+\footnotesize
+\caption{Evaluation Hardware, Reproducibility Provenance, and Scientific Integrity Contract.}
+\label{tab:provenance}
+\begin{tabularx}{\textwidth}{L{3.6cm} Y}
+\toprule
+\textbf{Attribute} & \textbf{Verified Specification \& Artifact Provenance} \\
+\midrule
+Author \& Legal Entity & Gary Anthony Leckey; R\&A Consulting and Brokerage Services Ltd (NI696693), trading as Aureon Zorza Technologies / Aureon Institute, Belfast, UK (\texttt{ORCID: 0009-0004-2792-4649}). \\
+Repository \& Revision & \texttt{https://github.com/RA-CONSULTING/Aureon-OS}, directory \texttt{benchmarks/skeptic\_killer/}, commit \texttt{7071c02350d5fad70d84aa4e927bc25b2ac99cab} ($3/3$ \texttt{pytest} mathematical invariants passing). \\
+Consumer GPU Platform & Single NVIDIA GeForce RTX 5060 ($8\text{ GB}$ GDDR7 / $7.93\text{ GiB}$ usable CUDA VRAM), Windows 11 x86\_64, $31.58\text{ GB}$ host RAM, Python $3.12.10$, PyTorch $2.11.0\text{+cu128}$, \texttt{transformers 4.57.6}, \texttt{bitsandbytes 0.51.0}. \\
+Zero-Leakage Contract & WikiText-2 calibration strictly on \texttt{train} split ($65{,}536$ tokens); PPL on untouched \texttt{test} split ($146 \times 2{,}048$ windows). HumanEval ($164$ tasks) uses \emph{zero} pre-written solution templates and \emph{zero} hidden-test access during repair; hidden \texttt{check()} executes strictly once at grading. \\
+Raw Machine Receipts & \texttt{wave1\_5bit\_bytepatch\_receipt.json}, \texttt{wave1\_fresnel\_eth\_sync\_receipt.json}, \texttt{wave2\_wikitext2\_qwen\_qwen2p5-\{1p5b,7b\}\_receipt.json}, \texttt{wave3\_humaneval\_zero\_template\_receipt.json}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Introduction}
+\label{sec:intro}
+
+Running capable $7\text{B}$-class language models and self-verifying coding workflows entirely on commodity $8\text{ GB}$ consumer GPUs remains an unsolved systems trade-off across three coupled fronts:
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.18em]
+    \item \textbf{The Consumer VRAM Wall \& Sub-2-Bit PTQ Collapse:} A $7\text{B}$ Transformer requires ${\sim}12.15\text{ GiB}$ of linear weights in BF16 (exceeding an $8\text{ GB}$ GPU before KV cache or activations). Even $4\text{-bit}$ NF4~\cite{dettmers2023qlora} consumes $3.14\text{ GiB}$ of linear weights and $5.19\text{--}6.24\text{ GiB}$ of total VRAM on \texttt{Qwen2.5-7B}~\cite{yang2024qwen25}, leaving tight headroom for long contexts, OS compositors, or multi-model pipelines. Pushing below $2\text{ bits/param}$ via naive round-to-nearest (RTN) quantization destroys autoregressive coherence on deep $28$-layer models---as we documented transparently in our prior v2.1 study~\cite{leckey2026v21}---whereas modern Hessian-guided vector/lattice quantizers such as GPTQ~\cite{frantar2023gptq}, QuIP\#~\cite{tseng2024quip}, and AQLM~\cite{egiazarian2024aqlm} demonstrate that incoherence preprocessing plus error feedback preserves perplexity at $\le 2\text{ bits/param}$ when carefully engineered.
+    \item \textbf{Uncontaminated Measurement of OS-Level Coding Verification:} While agentic scaffolds such as SWE-agent~\cite{yang2024sweagent} and Aider demonstrate strong gains on frontier cloud models, local $7\text{B}$ coding evaluations are frequently confounded by hidden-test leakage, prompt-memorized fine-tuning sets, or rule-based template fallbacks. Separating genuine execution-guided repair from template synthesis requires an auditable, zero-template benchmark harness against a standard external suite such as \texttt{HumanEval}~\cite{chen2021humaneval}.
+    \item \textbf{Sequence-Length and Inter-Node Synchronization Overhead:} Byte-level dynamic patching architectures like the Byte Latent Transformer (BLT)~\cite{pagnoni2025blt} eliminate brittle BPE vocabularies~\cite{sennrich2016bpe} but inflate raw byte sequences and can miss deterministic post-operator patch boundaries; meanwhile, decentralized low-bandwidth training regimes such as DiLoCo~\cite{douillard2023diloco} face $1\text{ GbE}$ wire congestion when broadcasting uncompressed BF16 deltas.
+\end{enumerate}
+
+This paper closes those gaps with four self-contained, single-GPU-reproducible engineering contributions, archived with all raw JSON receipts in \nolinkurl{RA-CONSULTING/Aureon-OS/benchmarks/skeptic_killer/}:
+\begin{itemize}[leftmargin=1.8em, itemsep=0.18em]
+    \item \textbf{Exact $1.750\text{-Bit}$ \texttt{GPNC v2-LDLQ} Quantization (Section~\ref{sec:gpnc}):} We combine a zero-waste $13\text{-byte}$ quad-packed $4\times 64 \times 4$ 4D-lattice format ($1.750\text{ bits/param}$ exact, $9.1429\times$ vs.\ BF16, $2\text{ KiB}$ FP16 L1 codebook) with double-sided block-Hadamard incoherence rotation and sequential Hessian-Cholesky LDLQ error diffusion, plus an exact caller-reference VRAM release pattern that cuts $7\text{B}$ calibration time $27\times$ ($20{,}211\text{ s} \to 750.1\text{ s}$) on an $8\text{ GB}$ GPU.
+    \item \textbf{WikiText-2 Quantization Pareto at $1.5\text{B}$ and $7\text{B}$ Scale (Section~\ref{sec:exp_wave2}):} With zero fine-tuning and zero high-precision linear layer exemptions, \texttt{GPNC v2-LDLQ} lowers $1.750\text{-bit}$ WikiText-2 test perplexity $11{,}971\times$ on \texttt{Qwen2.5-1.5B} ($279{,}275.60 \to 23.33$) and $178\times$ on \texttt{Qwen2.5-7B} ($1{,}899.24 \to 10.67$ in $1.330\text{ GiB}$ linear weights / $3.995\text{ GiB}$ peak VRAM).
+    \item \textbf{Zero-Template, Zero-Leakage Official HumanEval Verification (Sections~\ref{sec:humaneval_proto} \& \ref{sec:exp_wave3}):} Across all $164$ tasks of \texttt{openai/openai\_humaneval}, wrapping local $7\text{B}$ models inside Aureon-OS's isolated \texttt{python -I} sandbox + bounded AST beam search + traceback retry yields consistent, template-free Pass@1 gains ($+1.22\text{ pts}$ on 4-bit NF4 \texttt{Qwen2.5-Coder-7B-Instruct} to $76.83\%$, and $+3.05\text{ pts}$ with $0$ regressions on $1.750\text{-bit}$ \texttt{GPNC v2-LDLQ} to $25.00\%$ in $4.62\text{ GiB}$ peak VRAM) and exposes the exact root cause of the lone regression (\texttt{HumanEval/47} docstring erratum~\cite{liu2023evalplus}).
+    \item \textbf{Standalone Sub-Kilobyte Byte-Patch and Fresnel Sync Primitives (Sections~\ref{sec:primitives} \& \ref{sec:exp_wave1}):} Two minimal zero-repo-import scripts verify a $195$-line lossless 5-bit byte-patch codec ($0/10{,}000$ errors, $6.774\times$ prose KV cut, $3.84\times$ speedup) and a 36-prime Discrete Fresnel Ethernet sync modem ($1{,}024\text{-byte}$ frames, $+14.46\text{--}14.71\text{ dB}$ AWGN gain, $59{,}046\text{ frames/s}$ TCP loopback).
+\end{itemize}
+
+\section{Exact 1.750-Bit 4D-Lattice Quantization with Hessian-Cholesky LDLQ}
+\label{sec:gpnc}
+
+\subsection{Zero-Waste 13-Byte Quad Packing and L1-Resident 4D Codebook}
+
+In our v2.1 baseline (\texttt{GPNC v1 RTN})~\cite{leckey2026v21}, rotated weights were quantized independently into 2D pairs via round-to-nearest projection. While physically compact ($1.750\text{ bits/param}$), uncompensated 2D RTN suffers two mathematical deficits: lower vector-quantization sphere-packing efficiency than 4D lattices and uncompensated cross-column activation correlation. \texttt{GPNC v2-LDLQ} preserves the \emph{identical} $1.750\text{-bit}$ physical wire format while replacing 2D RTN with a 4D quaternion-lattice codebook and sequential Hessian-Cholesky LDLQ feedback.
+
+\begin{proposition}[Exact $1.750\text{-Bit/Param}$ Physical Bit-Budget Accounting]
+\label{prop:bitbudget}
+Partition each padded row of a rotated weight matrix $\mathbf{W}_{\mathrm{rot}} \in \mathbb{R}^{d_{\mathrm{out}}^{\prime} \times d_{\mathrm{in}}^{\prime}}$ (with $128 \mid d_{\mathrm{in}}^{\prime}$) into superblocks of $128$ weights, each subdivided into $8$ sub-blocks of $16$ weights (four $4\text{-dimensional}$ vectors per sub-block). Assign:
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.12em]
+    \item One FP16 RMS scale $s_{r,b} = \sqrt{\frac{1}{128}\sum_{j=0}^{127} W_{\mathrm{rot}}[r, 128b + j]^2}$ per $128$-weight superblock ($16/128 = 0.125\text{ bits/param}$).
+    \item Per $16$-weight sub-block: one $2\text{-bit}$ radial mode index $m \in \{0,1,2,3\}$ selecting among four $64$-centroid 4D sub-codebooks $\mathcal{C}_m \subset \mathbb{R}^4$, plus four $6\text{-bit}$ centroid indices $k_0, k_1, k_2, k_3 \in \{0,\dots,63\}$ ($2 + 4 \times 6 = 26\text{ bits}$, or $26/16 = 1.625\text{ bits/param}$).
+\end{enumerate}
+Packing four consecutive $26\text{-bit}$ sub-block codes $(c_0, c_1, c_2, c_3)$ into an exact $104\text{-bit} = 13\text{-byte}$ \texttt{uint8} quad incurs zero padding waste per quad and yields an exact linear storage footprint of
+\begin{equation}
+    b_{\mathrm{eff}} = \frac{16}{128} + \frac{26}{16} = 0.125 + 1.625 = 1.750\text{ bits/param}, \qquad \frac{16.000}{1.750} = \frac{64}{7} \approx 9.1429\times \text{ vs.\ BF16.}
+\end{equation}
+The shared global codebook $\mathcal{C} \in \mathbb{R}^{4 \times 64 \times 4}$ occupies $1{,}024$ scalars ($2\text{ KiB}$ in FP16/BF16, $4\text{ KiB}$ in FP32), fitting wholly inside GPU L1/shared memory and adding $< 10^{-6}\text{ bits/param}$ at $7\text{B}$ scale.
+\end{proposition}
+
+\begin{proof}
+Because $\gcd(26, 8) = 2$, the smallest integer multiple of $26$ divisible by $8$ is $\mathrm{lcm}(26, 8) = 104 = 4 \times 26 = 13 \times 8$. Packing four $26\text{-bit}$ codes bit-contiguously into bytes $b_0, \dots, b_{12}$ stores $4 \times 16 = 64$ weights in $13\text{ bytes}$ ($104/64 = 1.625\text{ b/param}$). Adding $2\text{ bytes}$ per $128$ weights ($0.125\text{ b/param}$) gives $28\text{ bytes}$ per $128$ weights $= 224/128 = 1.750\text{ bits/param}$ exactly. Across all $196$ linear layers of \texttt{Qwen2.5-7B} ($6{,}525{,}288{,}448$ linear parameters), $6.525\text{B} \times 1.750 / 8 = 1.3296\text{ GiB}$ matches the empirically measured CUDA buffer size to four decimal places ($9.141\times$ including layer-end rounding).
+\end{proof}
+
+The $4\times 64 \times 4$ codebook $\mathcal{C}$ is generated deterministically once (seed $2026$) via $30$ iterations of mode-coupled 4D Lloyd-Max k-means on $32{,}768$ RMS-normalized $\mathcal{N}(0,1)^{128}$ Gaussian blocks initialized across four radial shells $\{0.62, 0.88, 1.14, 1.48\}$. At dequantization, each $26\text{-bit}$ word decodes into four $8\text{-bit}$ indices $(m \ll 6) \mid k_p \in \{0,\dots,255\}$ indexing a flat $(256, 4)$ BF16 table---cutting LUT gather operations $2\times$ relative to 2D codebooks.
+
+\subsection{Double-Sided Block-Hadamard Incoherence and Activation-Transpose Execution}
+
+To suppress both input-channel and output-channel heavy-tailed outliers (making rotated superblocks nearly isotropic Gaussian so the universal 4D Lloyd-Max codebook approaches rate-distortion optimality), we apply deterministic double-sided block-Hadamard transforms with block sizes $B_{\mathrm{in}}, B_{\mathrm{out}} \in \{16, 32, 64, 128\}$ (preferring $128$ whenever $128 \mid d$):
+\begin{equation}
+    \mathbf{W}_{\mathrm{rot}} = \mathbf{H}_{\mathrm{out}} \mathbf{D}_{\mathrm{out}} \mathbf{W}_{\mathrm{pad}} \mathbf{D}_{\mathrm{in}} \mathbf{H}_{\mathrm{in}},
+    \label{eq:double_hadamard}
+\end{equation}
+where $\mathbf{D}_{\mathrm{in}} = \mathrm{diag}(\mathbf{s}_{\mathrm{in}})$ and $\mathbf{D}_{\mathrm{out}} = \mathrm{diag}(\mathbf{s}_{\mathrm{out}})$ are deterministic Rademacher sign vectors ($\pm 1$ seeded per layer ID) and $\mathbf{H}_B = \mathbf{I}_{d/B} \otimes \frac{1}{\sqrt{B}}\mathcal{H}_B$ is symmetric orthogonal ($\mathbf{H}_B^\top = \mathbf{H}_B$, $\mathbf{H}_B^2 = \mathbf{I}$).
+
+\begin{theorem}[Double-Sided Block-Hadamard Activation-Transpose Identity]
+\label{thm:double_had}
+For any activation matrix $\mathbf{X} \in \mathbb{R}^{N \times d_{\mathrm{in}}}$ (padded with zeros to $d_{\mathrm{in}}^{\prime}$) and quantized rotated weight $\widehat{\mathbf{W}}_{\mathrm{rot}} \in \mathbb{R}^{d_{\mathrm{out}}^{\prime} \times d_{\mathrm{in}}^{\prime}}$ representing $\widehat{\mathbf{W}} = (\mathbf{D}_{\mathrm{out}} \mathbf{H}_{\mathrm{out}} \widehat{\mathbf{W}}_{\mathrm{rot}} \mathbf{H}_{\mathrm{in}} \mathbf{D}_{\mathrm{in}})_{:d_{\mathrm{out}}, :d_{\mathrm{in}}}$, exact matrix-vector inference satisfies
+\begin{equation}
+    \mathbf{X}\widehat{\mathbf{W}}^\top = \Bigl(\mathrm{FWHT}_{B_{\mathrm{out}}}\bigl(\underbrace{\mathrm{FWHT}_{B_{\mathrm{in}}}(\mathbf{X}_{\mathrm{pad}} \odot \mathbf{s}_{\mathrm{in}})}_{\mathbf{X}_{\mathrm{rot}}} \widehat{\mathbf{W}}_{\mathrm{rot}}^\top\bigr) \odot \mathbf{s}_{\mathrm{out}}\Bigr)_{:, :d_{\mathrm{out}}}.
+    \label{eq:act_transpose}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Since $\mathbf{H}_{\mathrm{in}}^\top = \mathbf{H}_{\mathrm{in}}$, $\mathbf{H}_{\mathrm{out}}^\top = \mathbf{H}_{\mathrm{out}}$, and $\mathbf{D}_{\mathrm{in}}^2 = \mathbf{I}$, $\mathbf{D}_{\mathrm{out}}^2 = \mathbf{I}$, transposing $\widehat{\mathbf{W}}_{\mathrm{pad}} = \mathbf{D}_{\mathrm{out}} \mathbf{H}_{\mathrm{out}} \widehat{\mathbf{W}}_{\mathrm{rot}} \mathbf{H}_{\mathrm{in}} \mathbf{D}_{\mathrm{in}}$ yields
+\[
+    \mathbf{X}_{\mathrm{pad}} \widehat{\mathbf{W}}_{\mathrm{pad}}^\top
+    = \mathbf{X}_{\mathrm{pad}} \mathbf{D}_{\mathrm{in}} \mathbf{H}_{\mathrm{in}} \widehat{\mathbf{W}}_{\mathrm{rot}}^\top \mathbf{H}_{\mathrm{out}} \mathbf{D}_{\mathrm{out}}
+    = \bigl(\mathbf{X}_{\mathrm{rot}} \widehat{\mathbf{W}}_{\mathrm{rot}}^\top\bigr) \mathbf{H}_{\mathrm{out}} \mathbf{D}_{\mathrm{out}}.
+\]
+Right-multiplying by $\mathbf{H}_{\mathrm{out}}$ applies normalized block-FWHT along the last dimension of the output tensor, followed by elementwise sign multiplication $\odot \mathbf{s}_{\mathrm{out}}$ and slicing to $d_{\mathrm{out}}$. This avoids rotating the $d_{\mathrm{out}}^{\prime} \times d_{\mathrm{in}}^{\prime}$ weight matrix at inference, reducing Hadamard work from $\mathcal{O}(d_{\mathrm{out}} d_{\mathrm{in}} \log B)$ to $\mathcal{O}(N(d_{\mathrm{in}}\log B_{\mathrm{in}} + d_{\mathrm{out}}\log B_{\mathrm{out}}))$. Exact numerical equivalence ($< 10^{-4}$ FP32 max error vs.\ explicit weight dequantization) is continuously verified in \texttt{test\_skeptic\_killer.py}.
+\end{proof}
+
+\subsection{Sequential Block Hessian-Cholesky LDLQ and Consumer-GPU Memory Release}
+
+Given calibration inputs $\mathbf{X} \in \mathbb{R}^{N \times d_{\mathrm{in}}}$ streamed sequentially through already-quantized preceding layers (so layer $\ell$ calibrates on actual quantized activations $\tilde{\mathbf{X}}^{(\ell)}$), we form the rotated empirical Hessian directly on GPU without storing raw activations for large projections:
+\begin{equation}
+    \mathbf{H}_{\mathrm{rot}} = \frac{1}{N} \mathbf{X}_{\mathrm{rot}}^\top \mathbf{X}_{\mathrm{rot}} + \lambda \mathbf{I}, \qquad \lambda = \max\bigl(0.01 \cdot \tfrac{1}{d_{\mathrm{in}}^{\prime}}\mathrm{tr}(\mathbf{H}_{\mathrm{rot}}),\, 10^{-6}\bigr),
+\end{equation}
+where dead columns ($H_{jj} \le 0$) are zeroed in $\mathbf{W}_{\mathrm{rot}}$ and pinned to $H_{jj}=1$. Computing the Cholesky factor $\mathbf{L}\mathbf{L}^\top = \mathbf{H}_{\mathrm{rot}}$ (with adaptive $4\times$ damping retry if needed), its inverse $\mathbf{H}_{\mathrm{rot}}^{-1} = \mathrm{chol\_inv}(\mathbf{L})$, and the upper-triangular Cholesky factor $\mathbf{U} = \mathrm{chol}_{\mathrm{upper}}(\mathbf{H}_{\mathrm{rot}}^{-1})$ satisfying $\mathbf{U}^\top \mathbf{U} = \mathbf{H}_{\mathrm{rot}}^{-1}$, we minimize the layerwise activation-weighted squared error $\|(\mathbf{W}_{\mathrm{rot}} - \widehat{\mathbf{W}}_{\mathrm{rot}})\mathbf{X}_{\mathrm{rot}}^\top\|_F^2$ via two-level block LDLQ~\cite{frantar2023gptq, tseng2024quip}:
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.14em]
+    \item \textbf{4-Mode Vectorized 4D Inner LDLQ (16-Column Sub-Block):} Within each 16-column sub-block $[j_0, j_1)$ inside an RMS-scaled 128-column superblock, we clone normalized rows across all $M=4$ codebook modes simultaneously ($\mathbf{W}_m \in \mathbb{R}^{4 \times d_{\mathrm{out}}^{\prime} \times 16}$). For each 4D slice $k \in \{0,1,2,3\}$ covering local columns $[s_4, e_4)$, we project onto nearest 4D centroids $\mathbf{Q}_{m,k} \in \mathcal{C}_m$, solve the $4\times 4$ triangular system $\mathbf{E}_{m,k} = (\mathbf{W}_{m,k} - \mathbf{Q}_{m,k})\mathbf{U}_{kk}^{-1}$, accumulate true Hessian-weighted distortion $\sum_k \|\mathbf{E}_{m,k}\|_F^2$, and diffuse $\mathbf{W}_{m, e_4:16} \leftarrow \mathbf{W}_{m, e_4:16} - \mathbf{E}_{m,k}\mathbf{U}_{k, e_4:16}$. Each row then picks its minimum-Hessian-error $2\text{-bit}$ mode $m^*$.
+    \item \textbf{16-Column Schur-Complement Update:} After quantizing $[j_0, j_1)$ to $\mathbf{Q}_{\mathrm{actual}}$, we solve $\mathbf{E}_{16} = (\mathbf{W}_{:, j_0:j_1} - \mathbf{Q}_{\mathrm{actual}})\mathbf{U}_{16}^{-1}$ and diffuse residual error across all remaining unquantized columns:
+    \begin{equation}
+        \mathbf{W}_{:, j_1:} \leftarrow \mathbf{W}_{:, j_1:} - \mathbf{E}_{16}\, \mathbf{U}_{j_0:j_1, j_1:}.
+    \end{equation}
+\end{enumerate}
+
+\textbf{8\,GB Consumer-GPU Engineering Finding ($27\times$ Quantization Speedup):} On \texttt{Qwen2.5-7B}, the MLP \texttt{down\_proj} Hessian $\mathbf{H}_{\mathrm{rot}} \in \mathbb{R}^{18944 \times 18944}$ occupies $1.44\text{ GB}$ in FP32. Calling \texttt{cholesky}, \texttt{cholesky\_inverse}, and upper \texttt{cholesky} requires at most two $1.44\text{ GB}$ matrices resident simultaneously (${\sim}2.88\text{ GB}$), well inside $7.93\text{ GiB}$ VRAM---yet our first 7B run took $20{,}211\text{ s}$ ($5.61\text{ hours}$) because Python kept the caller's argument reference alive during callee \texttt{del H}, holding three $1.44\text{ GB}$ tensors simultaneously and triggering Windows WDDM host-RAM paging. Passing $\mathbf{H}_{\mathrm{rot}}$ inside a single-element mutable holder \texttt{h\_hold = [H]} and immediately calling \texttt{h\_hold.pop()} inside the quantizer (paired with online GPU hook accumulation $\mathbf{H} \mathrel{+}= \mathbf{X}_{\mathrm{chunk}}^\top \mathbf{X}_{\mathrm{chunk}}$) eliminated WDDM spillover completely, cutting end-to-end 7B \texttt{GPNC v2-LDLQ} quantization on \texttt{Qwen2.5-Coder-7B-Instruct} ($196$ linear matrices, $65{,}536$ calibration tokens) to $\mathbf{750.1\text{ s}}$ ($\mathbf{12.5\text{ minutes}}$, $\mathbf{27\times}$ faster) and enabling $4.31\text{ s}$ disk reload from a compact $1.330\text{ GiB}$ serialized checkpoint.
+
+\section{Complementary Low-Footprint Systems Primitives}
+\label{sec:primitives}
+
+\subsection{Reversible 5-Bit Byte-Patch Codec and Toroidal Phase Preconditioning}
+To address KV-cache length inflation and subword boundary blindness without requiring external repo dependencies, we distilled the \emph{Ogham32} spatial-quinary front-end~\cite{leckey2026v21} into a $195$-line standalone PyTorch/NumPy module (\texttt{reproduce\_5bit\_bytepatch.py}). The codec maps UTF-8 bytes losslessly into a $288$-symbol stream ($32$ five-bit spatial-quinary states including high-frequency digraphs \texttt{th, ng, st, in, ea, io} + $256$ raw-byte escape states via a $(3,5)$-hysteresis mode switch with trailing sentinel bit). Upstream of a $4$-layer causal Transformer backbone, a causal bigram entropy patcher enforces deterministic boundary escapes immediately after inline computation operators $\{=, \$, \backslash\}$ and escape transitions, while an isometric Clifford-Torus $\mathbb{T}^2 \subset S^3$ / golden-angle phase table preconditions token embeddings via a learnable scalar gate.
+
+\subsection{36-Subcarrier Discrete Fresnel Ethernet Sync Transport}
+For bandwidth-constrained distributed inference and multi-node synchronization over commodity $1\text{ GbE}$ Ethernet (relevant to DiLoCo~\cite{douillard2023diloco} and local edge clusters), \texttt{reproduce\_fresnel\_eth\_sync.py} implements a unitary $3$-stage FFT Discrete Fresnel Transform (DFnT)~\cite{ouyang2016ocdm} placing $K=36$ complex symbols onto prime-indexed chirp subcarriers inside an $N=1{,}024$ frame, serialized into an exact $1{,}024\text{-byte}$ binary packet ($16\text{-byte}$ header + $36\times 14$ FP16 modal state). Because noise energy spreads uniformly over all $N$ chirp bins while coherent signal concentrates on $K$ prime subcarriers, matched-filter demodulation yields an analytical AWGN processing gain of $10\log_{10}(1024/36) = +14.539\text{ dB}$ and shrinks a $2.95\text{ MB}$ BF16 state broadcast $288.0\times$ (to $10 \times 1{,}024\text{ B} = 10.24\text{ KiB}$).
+
+\section{Zero-Template, Zero-Leakage Closed-Loop Code Verification Protocol}
+\label{sec:humaneval_proto}
+
+\textbf{Epistemic Hygiene Audit (Why Internal Benchmarks Were Excluded):} Prior internal \texttt{Aureon-OS} development benchmarks reported $15/15$ and $8/8$ coding pass rates. A forensic code audit conducted before writing this manuscript revealed two sources of contamination in those internal suites: (1) direct task overlap between \texttt{training/build\_coding\_sft.py} and internal prompts \texttt{C1--C11}, and (2) regex-dispatched parametric solution templates in \texttt{synthesize\_parametric\_solution} and \texttt{on\_the\_fly\_coding\_expander}. Under our Five-Gate Epistemic Discipline, we strictly \emph{exclude} those contaminated internal scores from all performance claims and instead construct \texttt{benchmark\_humaneval\_zero\_template.py} on all $164$ tasks of official \texttt{openai/openai\_humaneval}~\cite{chen2021humaneval} enforcing two hard invariants:
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.14em]
+    \item \textbf{Zero Solution Templates:} Neither the parametric synthesizer (\nolinkurl{synthesize_parametric_solution}) nor the expander (\nolinkurl{on_the_fly_coding_expander}) is imported or invoked; all code originates strictly from greedy neural decoding ($T=0$, repetition penalty $1.05$) or pure AST mutations.
+    \item \textbf{Zero Hidden-Test Leakage:} During generation and self-repair, Aureon-OS observes \emph{only} the public HumanEval prompt and any syntactically valid \texttt{>}\texttt{>}\texttt{>} doctest examples already printed inside that prompt ($69/164$ tasks have extractable public doctests; the remaining $95/164$ receive syntax/import verification only). Official hidden \texttt{test + check(entry\_point)} assertions execute strictly once at final grading.
+\end{enumerate}
+
+\textbf{Closed-Loop Architecture:} Every candidate runs inside an isolated \texttt{python -I} subprocess with a scrubbed environment (\texttt{PATH} and \texttt{PYTHONIOENCODING} only; $2.5\text{ s}$ timeout). Candidates failing syntax or public prompt doctests pass through two deterministic verification stages:
+\begin{itemize}[leftmargin=1.8em, itemsep=0.12em]
+    \item \textbf{Stage A (Pure AST Beam-Search Repair):} When syntax parses and public doctests exist, \texttt{ast\_beam\_search\_self\_repair} ($\text{depth}\le 2$, $\text{beam}\le 5$) searches minimal single-step AST edits across $10$ generic bug families (edit-distance-1 \texttt{NameError} fixes, \texttt{len(x)} off-by-one bounds, binary-search midpoint steps, comparison flips $<,\le,>,\ge,==,\neq$, accumulator $-\infty$ init, running-sum resets, empty-input guards, mutable default argument guards, circular-buffer modulo wraps, and binary/augmented arithmetic flips), accepting a mutant only if it passes \emph{all} public doctests.
+    \item \textbf{Stage B (Batched Traceback-Feedback Retry):} Remaining failing candidates enter up to $2$ batched LLM self-repair turns conditioned on the exact sandbox traceback/error line (with an additional depth-1 AST beam pass if syntax parses but doctests still fail).
+\end{itemize}
+
+\section{Empirical Results on a Single 8\,GB Consumer GPU}
+\label{sec:results}
+
+\subsection{Wave 2: WikiText-2 Quantization Pareto (\texttt{Qwen2.5-1.5B} and \texttt{Qwen2.5-7B})}
+\label{sec:exp_wave2}
+
+Table~\ref{tab:wikitext2} and Figure~\ref{fig:pareto}(a--b) report exact sliding-window WikiText-2 test perplexity across all $146$ non-overlapping $2{,}048$-token windows ($299{,}008$ test tokens) evaluated via $256$-token chunked FP32 cross-entropy in isolated per-method subprocesses on our $8\text{ GB}$ RTX 5060. Every single linear layer ($196/196$ on 7B) is quantized uniformly to $1.750\text{ bits/param}$ with zero mixed-precision linear exemptions and zero post-quantization fine-tuning.
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=\textwidth]{fig1_gpnc_pareto_wave12.pdf}
+    \caption{Verified Wave 1 and Wave 2 single-GPU benchmarks on an $8\text{ GB}$ NVIDIA GeForce RTX 5060. \textbf{(a, b)} WikiText-2 test perplexity ($146 \times 2{,}048$ windows, log scale) vs.\ linear weight memory on \texttt{Qwen2.5-7B} and \texttt{Qwen2.5-1.5B}: keeping the exact same $1.750\text{-bit}$ ($13\text{-byte}$ quad) physical storage, \texttt{GPNC v2-LDLQ} drops perplexity $178\times$ on 7B ($1{,}899.24 \to 10.67$ in $1.330\text{ GiB}$) and $11{,}971\times$ on 1.5B ($279{,}275.60 \to 23.33$ in $0.267\text{ GiB}$). \textbf{(c)} 4-arm ablation of the $195$-line 5-bit reversible byte-patch codec. \textbf{(d)} Empirical vs.\ analytical ($+14.54\text{ dB}$) AWGN SNR gain of the $1{,}024$-byte 36-prime Discrete Fresnel Ethernet sync modem.}
+    \label{fig:pareto}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Wave 2 Exact WikiText-2 Test Perplexity ($146 \times 2{,}048$ Windows) and Memory Footprint on $8\text{ GB}$ RTX 5060 ($7.93\text{ GiB}$ Usable). Calibration strictly on $65{,}536$ WikiText-2 \emph{train} tokens; $0$ fine-tuning; $0$ high-precision linear layer exemptions.}
+\label{tab:wikitext2}
+\begin{tabularx}{\textwidth}{Y R{1.15cm} R{1.75cm} R{1.35cm} R{2.15cm} R{1.85cm} R{1.45cm}}
+\toprule
+\textbf{Model / Method} & \textbf{Bits/P} & \textbf{Linear Wt.} & \textbf{vs.\ BF16} & \textbf{Load / Peak} & \textbf{Wiki-2 PPL} & \textbf{B=1 tok/s} \\
+\midrule
+\multicolumn{7}{l}{\emph{\texttt{Qwen/Qwen2.5-1.5B} (BF16 linear baseline $= 2.4404\text{ GiB}$)}} \\
+BF16 Reference & $16.00$ & $2.440\text{ GiB}$ & $1.00\times$ & $2.88 / 3.76\text{ G}$ & $9.2699$ & $32.49$ \\
+4-bit NF4 (\texttt{bnb}) & $4.00$ & $0.630\text{ GiB}$ & $3.88\times$ & $1.08 / 1.95\text{ G}$ & $9.9288$ & $20.89$ \\
+GPNC v1 RTN (2D naive) & $1.75$ & $0.267\text{ GiB}$ & $9.14\times$ & $0.71 / 1.59\text{ G}$ & $279{,}275.60$ & $1.52$ \\
+\textbf{GPNC v2-LDLQ (4D+Hess.)} & $\mathbf{1.75}$ & $\mathbf{0.267\text{ GiB}}$ & $\mathbf{9.14\times}$ & $\mathbf{0.73 / 1.60\text{ G}}$ & $\mathbf{23.3286}$ & $2.57$ \\
+\midrule
+\multicolumn{7}{l}{\emph{\texttt{Qwen/Qwen2.5-7B} (BF16 linear baseline $= 12.1543\text{ GiB}$ --- exceeds $8\text{ GB}$ RTX 5060)}} \\
+BF16 Reference & $16.00$ & $12.154\text{ GiB}$ & $1.00\times$ & $>7.93\text{ G}$ (OOM) & N/A & N/A \\
+4-bit NF4 (\texttt{bnb}) & $4.00$ & $3.135\text{ GiB}$ & $3.88\times$ & $5.19 / 5.55\text{ G}$ & $7.0964$ & $16.87$ \\
+GPNC v1 RTN (2D naive) & $1.75$ & $1.330\text{ GiB}$ & $9.14\times$ & $3.43 / 4.18\text{ G}$ & $1{,}899.24$ & $0.59$ \\
+\textbf{GPNC v2-LDLQ (4D+Hess.)} & $\mathbf{1.75}$ & $\mathbf{1.330\text{ GiB}}$ & $\mathbf{9.14\times}$ & $\mathbf{3.43 / 3.99\text{ G}}$ & $\mathbf{10.6703}$ & $0.17^\dagger$ \\
+\bottomrule
+\end{tabularx}
+\vspace{0.2em}
+\raggedright\scriptsize $^\dagger$ Unfused eager PyTorch unpack/dequantization loop ($B=1$); no custom CUDA/Triton kernel yet (Section~\ref{sec:limitations}).
+\end{table}
+
+On synthetic correlated-outlier stress matrices, \texttt{GPNC v2-LDLQ} reduces output MSE $17.0\times$ (relative MSE $0.2071 \to 0.0122$, output SNR $6.84\text{ dB} \to 19.14\text{ dB}$). At production scale on \texttt{Qwen2.5-7B}, \texttt{GPNC v2-LDLQ} slashes linear weights $9.141\times$ vs.\ BF16 and $2.358\times$ vs.\ 4-bit NF4 ($3.135 \to 1.330\text{ GiB}$), reducing peak evaluation VRAM by $1.55\text{ GiB}$ ($5.55 \to 3.995\text{ GiB}$, leaving nearly $4\text{ GiB}$ free on an $8\text{ GB}$ card) while lowering $1.750\text{-bit}$ WikiText-2 PPL $178\times$ from catastrophic collapse ($1{,}899.24$) to $\mathbf{10.6703}$ (within $+3.57$ PPL of 4-bit NF4 with zero fine-tuning).
+
+\subsection{Wave 1: Standalone 5-Bit Byte-Patch Ablation and Fresnel Ethernet Sync}
+\label{sec:exp_wave1}
+
+Tables~\ref{tab:bytepatch} and~\ref{tab:fresnel} summarize the two standalone Wave 1 primitives (visualized in Figure~\ref{fig:pareto}(c--d)). Across $10{,}000$ adversarial binary and mixed-UTF-8 test vectors, the 5-bit codec exhibits $0$ reconstruction errors ($100.000\%$ lossless). In the matched 4-arm GPU ablation (seed $202601$), the full articulated codec + toroidal phase prior (\textbf{T1}) achieves the lowest 3-domain mean held-out raw-UTF-8 BPB ($4.8446$), beating raw UTF-8 dynamic patching (\textbf{B0}, $4.9147$) while running $3.84\times$ faster ($3.02\text{ s}$ vs.\ $11.59\text{ s}$), beating the length-matched seed-42 permuted 5-bit null (\textbf{B1}, $5.5676$) by $-0.7230\text{ bpb}$, beating the Gaussian phase-ablated arm (\textbf{B2}, $4.8531$), cutting clean-prose KV length $6.774\times$ ($4.063\times$ mixed), and lifting inline $\{=, \$, \backslash\}$ operator cue recall from $94.0\%$ to $100.0\%$.
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Wave 1 Matched 4-Arm GPU Ablation of the $195$-Line Reversible 5-Bit Byte-Patch Codec (RTX 5060, $0/10{,}000$ Bijection Errors, $6.774\times$ Clean-Prose KV Cut).}
+\label{tab:bytepatch}
+\begin{tabularx}{\textwidth}{Y R{1.45cm} R{1.45cm} R{1.45cm} R{1.45cm} R{1.55cm} R{1.3cm} R{1.45cm}}
+\toprule
+\textbf{Ablation Arm} & \textbf{Mixed KV} & \textbf{Prose BPB} & \textbf{Math BPB} & \textbf{Code BPB} & \textbf{Mean BPB} & \textbf{Wall (s)} & \textbf{Cue Rec.} \\
+\midrule
+\textbf{B0} (Raw UTF-8 BLT) & $3.840\times$ & $4.6685$ & $5.1381$ & $4.9376$ & $4.9147$ & $11.59$ & $94.0\%$ \\
+\textbf{B1} (Permuted 5b Null) & $4.063\times$ & $5.3219$ & $5.9612$ & $5.4196$ & $5.5676$ & $5.52$ & --- \\
+\textbf{B2} (Gaussian 5b) & $4.063\times$ & $4.8909$ & $4.5167$ & $5.1518$ & $4.8531$ & $4.71$ & --- \\
+\textbf{T1} (Full 5b + Torus) & $\mathbf{4.063\times}$ & $4.8509$ & $\mathbf{4.4980}$ & $5.1849$ & $\mathbf{4.8446}$ & $\mathbf{3.02}$ & $\mathbf{100.0\%}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Wave 1 Standalone 36-Subcarrier Discrete Fresnel Sync Modem ($N=1{,}024$, Exact $1{,}024\text{-Byte}$ Frames, Theory Gain $= +14.54\text{ dB}$).}
+\label{tab:fresnel}
+\begin{tabularx}{\textwidth}{L{5.6cm} Y}
+\toprule
+\textbf{Measured Physical / Transport Metric} & \textbf{Verified Value (\texttt{wave1\_fresnel\_eth\_sync\_receipt.json})} \\
+\midrule
+Noiseless Round-Trip Max Error / CPU Latency & $5.55 \times 10^{-16}$ (FP64 machine precision) / $30.72\,\mu\text{s}$ per frame \\
+AWGN Processing Gain ($-10, -5, 0, +5, +10\text{ dB}$) & $+14.64, +14.71, +14.71, +14.46, +14.63\text{ dB}$ (theory $+14.54\text{ dB}$) \\
+Frame Size \& $1\text{ GbE}$ Wire Time vs.\ $2.95\text{ MB}$ BF16 & $1{,}024\text{ B}$ ($288.0\times$ smaller); $0.0819\text{ ms}$ vs.\ $23.593\text{ ms}$ per broadcast \\
+Live TCP Loopback Throughput ($2{,}000$ Frames) & $2{,}000/2{,}000$ bit-exact ($0$ errors), $\mathbf{59{,}045.8\text{ frames/s}}$ ($483.7\text{ Mbps}$ wire $= 139.31\text{ Gbps}$ uncompressed equiv.) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Wave 3: Zero-Template Official HumanEval (164 Tasks) Across Three Tracks}
+\label{sec:exp_wave3}
+
+Table~\ref{tab:humaneval} and Figure~\ref{fig:humaneval} report our complete zero-template, zero-hidden-test-leakage evaluation on all $164$ tasks of official \texttt{openai/openai\_humaneval}. Notice that \texttt{Qwen2.5-Coder-7B-Instruct}~\cite{hui2024qwencoder} was quantized to $1.750\text{-bit}$ \texttt{GPNC v2-LDLQ} in $750.1\text{ s}$ using \emph{only} prose WikiText-2 train calibration tokens (zero code calibration tokens and zero post-quantization fine-tuning).
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=\textwidth]{fig2_humaneval_zero_template.pdf}
+    \caption{Wave 3 Zero-Template Official \texttt{openai/openai\_humaneval} ($164$ tasks) on an $8\text{ GB}$ RTX 5060. \textbf{(a)} Naked single-pass vs.\ Aureon-OS closed-loop verified Pass@1 across all three tracks (zero templates, zero hidden-test access). \textbf{(b)} Loaded and peak evaluation VRAM vs.\ the $7.93\text{ GiB}$ RTX 5060 limit, plus syntax validity uplift across every track (including $+7.92\text{ pts}$ on \texttt{aureon-7b-v65k}).}
+    \label{fig:humaneval}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Wave 3 Official Zero-Template, Zero-Leakage \texttt{openai/openai\_humaneval} ($164$ Tasks) on $8\text{ GB}$ RTX 5060. Track 1a \texttt{1.750b GPNC} was calibrated strictly on prose WikiText-2 \emph{train} with zero fine-tuning.}
+\label{tab:humaneval}
+\begin{tabularx}{\textwidth}{Y R{1.35cm} R{2.0cm} R{1.9cm} R{1.95cm} R{1.5cm} R{2.1cm}}
+\toprule
+\textbf{Track / Model Config} & \textbf{Lin. Wt.} & \textbf{Load / Peak} & \textbf{Naked P@1} & \textbf{OS Loop P@1} & \textbf{Net (R--D)} & \textbf{Syntax OK} \\
+\midrule
+\texttt{Qwen2.5-Coder-7B} (4b NF4) & $3.135\text{ G}$ & $5.19 / 6.24\text{ G}$ & $75.61\%$ ($124$) & $\mathbf{76.83\%}$ ($126$) & $\mathbf{+1.22}$ ($3\text{--}1$) & $86.0 \to 87.2\%$ \\
+\texttt{Qwen2.5-Coder-7B} (1.75b) & $\mathbf{1.330\text{ G}}$ & $\mathbf{3.43 / 4.62\text{ G}}$ & $21.95\%$ ($36$) & $\mathbf{25.00\%}$ ($41$) & $\mathbf{+3.05}$ ($5\text{--}0$) & $82.9 \to 86.6\%$ \\
+\texttt{aureon-7b-v65k} + LoRA & $3.1\text{ G}^\ddagger$ & $4.11 / 6.23\text{ G}$ & $0.61\%$ ($1$) & $0.61\%$ ($1$) & $+0.00$ ($0\text{--}0$) & $86.0 \to \mathbf{93.9\%}$ \\
+\bottomrule
+\end{tabularx}
+\vspace{0.2em}
+\raggedright\scriptsize R--D: tasks rescued vs.\ regressed. $^\ddagger$ \texttt{aureon-7b-v65k} wraps all $196$ NF4 projections with a $40.37\text{M}$-param \texttt{coding\_lora} adapter ($211$ SFT rows).
+\end{table}
+
+\subsubsection*{Mechanism Attribution and Error Analysis (Why Closed-Loop Repair Helps More Under Extreme Compression)}
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.14em]
+    \item \textbf{Compounding Benefit on Compressed Models:} Under $1.750\text{-bit}$ \texttt{GPNC v2-LDLQ}, Aureon-OS rescued $\mathbf{5}$ previously failing tasks with $\mathbf{0}$ regressions ($+3.05\text{ pts}$ overall, $+13.9\%$ relative): three syntax/indentation truncations via Turn-1 traceback retry (\texttt{HumanEval/6 parse\_nested\_parens}, \texttt{HumanEval/8 sum\_product}, \texttt{HumanEval/63 fibfib}) and two semantic off-by-one/comparison bugs via pure AST beam search against public prompt doctests (\texttt{HumanEval/14 all\_prefixes}, \texttt{HumanEval/43 pairs\_sum\_to\_zero}). Restricted to the $69$-task subset where HumanEval actually supplies extractable public \texttt{>}\texttt{>}\texttt{>} doctests, closed-loop Pass@1 jumped from $19/69$ ($27.54\%$) to $\mathbf{24/69}$ ($\mathbf{34.78\%}$, $\mathbf{+7.25\text{ pts}}$ / $+26.3\%$ relative), whereas the $95$ no-doctest tasks stayed flat ($17/95 \to 17/95$) because no functional assertion exists without hidden-test leakage.
+    \item \textbf{NF4 Gains and Root-Cause Diagnosis of the Lone Regression (\texttt{HumanEval/47}):} On 4-bit NF4 \texttt{Qwen2.5-Coder-7B-Instruct}, Aureon-OS rescued $3$ tasks (\texttt{HumanEval/64 vowels\_count} and no-doctest \texttt{HumanEval/94 skjkasdkd} via traceback retry; \texttt{HumanEval/65 circular\_shift} via AST beam search) while experiencing exactly $1$ regression across all $492$ task evaluations: \texttt{HumanEval/47 (median)}. Forensic inspection reveals that OpenAI's official \texttt{HumanEval/47} docstring contains a well-known specification erratum~\cite{liu2023evalplus}: \texttt{>}\texttt{>}\texttt{> median([-10, 4, 6, 1000, 10, 20])} prints \texttt{15.0} in the prompt docstring, whereas the true sorted median of $[-10, 4, 6, 10, 20, 1000]$ is $(6+10)/2 = 8.0$. Because the naked solution computed the mathematically correct median ($8.0$), it failed the erroneous public doctest assertion ($8.0 \neq 15.0$), prompting AST beam search to mutate the correct code to satisfy the faulty docstring example. Rather than cherry-picking or patching the benchmark, we retain the exact unadjusted $126/164$ ($76.83\%$) score and flag specification consistency filtering as an explicit future safeguard.
+    \item \textbf{Transparent Sovereign Baseline (\texttt{aureon-7b-v65k}):} Our early from-scratch $6.995\text{B}$ checkpoint (trained on $35.18\text{B}$ general pretraining tokens and a $211$-row \texttt{coding\_lora} adapter) achieves $1/164$ ($0.61\%$) functional Pass@1 on zero-template HumanEval, confirming that $211$ rows of SFT cannot replace multi-hundred-billion-token code pretraining. Even there, the Aureon-OS closed loop lifted syntactic validity by $\mathbf{+7.92\text{ pts}}$ ($85.98\% \to 93.90\%$), showing clean decoupling between OS execution verification and base-model pretraining depth.
+\end{enumerate}
+
+\section{Limitations, Epistemic Discipline, and Open Roadmap}
+\label{sec:limitations}
+
+In strict compliance with our Five-Gate Epistemic Claim Discipline (Table~\ref{tab:epistemic}), we highlight four explicit boundaries of the current release and the concrete engineering path to close each:
+\begin{enumerate}[leftmargin=1.8em, itemsep=0.14em]
+    \item \textbf{Unfused Eager PyTorch Unpack Throughput ($0.17\text{ tok/s}$ at $B=1$ on 7B):} \texttt{GPNCv2QuadLinear} currently unpacks $13\text{-byte}$ quads and gathers $4\text{D}$ centroids into BF16 weights via eager PyTorch ops per forward call, causing memory-allocation overhead during single-token decode ($0.17\text{ tok/s}$ on 7B vs.\ $16.87\text{ tok/s}$ for NF4's fused CUDA kernel; batched evaluation amortizes unpacking across $B=8$ tasks). Because the $4\times 64\times 4$ FP16 codebook fits entirely in $2\text{ KiB}$ of warp/shared memory, writing a fused Triton/CUDA or \texttt{ggml} register-resident GEMV kernel (analogous to QuIP\# and \texttt{llama.cpp} \texttt{IQ1\_M}/\texttt{IQ2\_XXS}) is a direct systems engineering target expected to unlock memory-bandwidth-bound decode speeds exceeding 4-bit NF4 on $8\text{ GB}$ GDDR7 cards.
+    \item \textbf{Sub-2-Bit Pure-PTQ Coding Gap ($25.00\%$ vs.\ $76.83\%$ NF4):} Calibrating $1.750\text{-bit}$ \texttt{GPNC v2-LDLQ} solely on $65{,}536$ prose WikiText-2 tokens with \emph{zero} fine-tuning preserves strong language-modeling perplexity ($10.67$) but degrades strict algorithmic exactness on code generation. Calibrating Hessians on code corpora, adding a lightweight GPNC-residual LoRA recovery pass, or running end-to-end straight-through-estimator QAT (as in BitNet~\cite{ma2024bitnet} and QuIP\# fine-tuning) represents the natural next step.
+    \item \textbf{Base Pretraining Depth of \texttt{aureon-7b-v65k}:} Closing the gap between our sovereign from-scratch checkpoint ($0.61\%$ zero-template HumanEval) and trillion-token code backbones requires large-scale code-enriched token-free pretraining on our UKRI AIRR Isambard-AI GH200 allocation~\cite{mcintosh2024isambard} (\textbf{Gate 05}).
+    \item \textbf{Specification Noise in Automated Doctest Repair:} As demonstrated by \texttt{HumanEval/47}, blindly mutating code to satisfy unverified docstring examples can invert a correct implementation when the docstring itself contains an erratum; cross-checking public doctests via property tests or model self-consistency before enabling AST mutation resolves this failure mode.
+\end{enumerate}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Five-Gate Epistemic Verification Ledger (All Claims Mapped to Auditable Artifacts).}
+\label{tab:epistemic}
+\begin{tabularx}{\textwidth}{L{2.7cm} L{3.6cm} Y}
+\toprule
+\textbf{Epistemic Gate} & \textbf{Claim / Subsystem} & \textbf{Verification Status \& Evidence} \\
+\midrule
+\textbf{Gates 01--02} (Verified Code \& Math) & $13\text{-B}$ Quad Packing, Double-Hadamard Identity, 5b Codec, 36-Ch Fresnel DFnT & \textbf{VERIFIED.} Exact proofs (Prop.~\ref{prop:bitbudget}, Thm.~\ref{thm:double_had}); $3/3$ \texttt{pytest} invariants; $0/10{,}000$ bijection errors; $5.55\times 10^{-16}$ DFnT error; $59{,}046\text{ fps}$ bit-exact TCP loopback. \\
+\textbf{Gate 02} (Local Hardware Empirical) & Wave 2 WikiText-2 Pareto ($1.5\text{B}/7\text{B}$) \& Wave 3 Zero-Template HumanEval ($164$ Tasks) & \textbf{VERIFIED ON RTX 5060.} $11{,}971\times$ (1.5B) \& $178\times$ (7B) PPL drops ($10.67$ in $1.33\text{ GiB}$); $27\times$ quant speedup ($750.1\text{ s}$); $+1.22\text{ pts}$ NF4 \& $+3.05\text{ pts}$ ($0$ reg.) 1.75b HumanEval uplift. \\
+\textbf{Null / Refinement Ledger} & Unfused Decode Speed, Pure-PTQ Code Gap, \texttt{aureon-7b-v65k} Baseline, \texttt{HumanEval/47} & \textbf{OPENLY DOCUMENTED.} $0.17\text{ tok/s}$ eager 7B decode; $25.00\%$ pure-PTQ 1.75b code Pass@1; $0.61\%$ \texttt{aureon-7b-v65k} Pass@1 ($93.9\%$ syntax); \texttt{HumanEval/47} docstring erratum root cause. \\
+\textbf{Gate 04} (External Replication) & Independent Third-Party Verification & \textbf{OPEN.} Standalone scripts and receipts published in \texttt{benchmarks/skeptic\_killer/} for independent CUDA/GGML/vLLM replication. \\
+\textbf{Gate 05} (To Verify) & Fused 1.75b CUDA/GGML Kernel, GPNC-LoRA/QAT, Isambard-AI Code Pretraining & \textbf{SCHEDULED.} Next engineering milestones building directly on the verified Wave 1--3 baseline. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\vspace{0.25em}
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{0.08em}
+\setlength{\parskip}{0pt}
+    \bibitem{chen2021humaneval} Chen, M., Tworek, J., Jun, H., Yuan, Q., Pinto, H.\ P.\ d.\ O., Kaplan, J., Edwards, H., Burda, Y., Joseph, N., Brockman, G., et al.\ (2021). Evaluating Large Language Models Trained on Code. \texttt{arXiv:2107.03374}.
+    \bibitem{dettmers2023qlora} Dettmers, T., Pagnoni, A., Holtzman, A., \& Zettlemoyer, L.\ (2023). QLoRA: Efficient Finetuning of Quantized LLMs. \emph{Advances in Neural Information Processing Systems (NeurIPS 2023)}, \texttt{arXiv:2305.14314}.
+    \bibitem{douillard2023diloco} Douillard, A., Feng, Q., Rusu, A.\ A., Chhaparia, R., Donchev, Y., Kuncoro, A., Ranzato, M., Szlam, A., \& Shen, J.\ (2023). DiLoCo: Distributed Low-Communication Training of Language Models. \texttt{arXiv:2311.08105}.
+    \bibitem{egiazarian2024aqlm} Egiazarian, V., Panferov, A., Kuznedelev, D., Frantar, E., Babenko, A., \& Alistarh, D.\ (2024). Extreme Compression of Large Language Models via Additive Quantization (AQLM). \emph{Proceedings of ICML 2024}, PMLR 235, 12284--12303 (\texttt{arXiv:2401.06118}).
+    \bibitem{frantar2023gptq} Frantar, E., Ashkboos, S., Hoefler, T., \& Alistarh, D.\ (2023). GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers. \emph{Proceedings of ICLR 2023}, \texttt{arXiv:2210.17323}.
+    \bibitem{hui2024qwencoder} Hui, B., Yang, J., Cui, Z., Yang, J., Liu, D., Zhang, L., Liu, T., Zhang, J., Yu, B., Dang, K., et al.\ (2024). Qwen2.5-Coder Technical Report. \texttt{arXiv:2409.12186}.
+    \bibitem{jimenez2024swebench} Jimenez, C.\ E., Yang, J., Wettig, A., Yao, S., Pei, K., Press, O., \& Narasimhan, K.\ (2024). SWE-bench: Can Language Models Resolve Real-World GitHub Issues? \emph{Proceedings of ICLR 2024 (Oral)}, \texttt{arXiv:2310.06770}.
+    \bibitem{kwon2023vllm} Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Yu, C.\ H., Gonzalez, J.\ E., Zhang, H., \& Stoica, I.\ (2023). Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM). \emph{Proceedings of SOSP 2023}, 611--626 (\texttt{arXiv:2309.06180}).
+    \bibitem{leckey2026v2} Leckey, G.\ A.\ (2026a). The HNC Harmonic LLM (v2): Sovereign Complex-Quaternionic Language Modeling via Geometric Prime Number Compression and the Aureon OS Chirp Bus. Zenodo Preprint. DOI: \texttt{10.5281/zenodo.25199672}.
+    \bibitem{leckey2026v21} Leckey, G.\ A.\ (2026b). The HNC Harmonic LLM (v2.1) with Ogham32 Wavepackets and 1.75-Bit Geometric Prime Number Compression: Algebraic Proofs, Gate F5 Ablations, and Full-7B Consumer-GPU Evaluation. Zenodo Preprint. DOI: \texttt{10.5281/zenodo.25732746}.
+    \bibitem{liu2023evalplus} Liu, J., Xia, C.\ S., Wang, Y., \& Zhang, L.\ (2023). Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation (EvalPlus). \emph{Advances in Neural Information Processing Systems (NeurIPS 2023)}, \texttt{arXiv:2305.01210}.
+    \bibitem{ma2024bitnet} Ma, S., Wang, H., Ma, L., Wang, L., Wang, W., Huang, S., Dong, L., Wang, R., Xue, J., \& Wei, F.\ (2024). The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits (BitNet b1.58). \texttt{arXiv:2402.17764}.
+    \bibitem{mcintosh2024isambard} McIntosh-Smith, S., Alam, S.\ R., \& Woods, C.\ (2024). Isambard-AI: A Leadership Class Supercomputer Optimised Specifically for Artificial Intelligence. \texttt{arXiv:2410.11199}.
+    \bibitem{ouyang2016ocdm} Ouyang, X., \& Zhao, J.\ (2016). Orthogonal Chirp Division Multiplexing. \emph{IEEE Transactions on Communications}, 64(9), 3946--3957. DOI: \texttt{10.1109/TCOMM.2016.2594792}.
+    \bibitem{pagnoni2025blt} Pagnoni, A., Pasunuru, R., Rodriguez, P., Nguyen, J., Muller, B., Li, M., Zhou, C., Yu, L., Weston, J.\ E., Zettlemoyer, L., Ghosh, G., Lewis, M., Holtzman, A., \& Iyer, S.\ (2025). Byte Latent Transformer: Patches Scale Better Than Tokens. \emph{Proceedings of ACL 2025 (Outstanding Paper)}, 9238--9258 (\texttt{arXiv:2412.09871}).
+    \bibitem{sennrich2016bpe} Sennrich, R., Haddow, B., \& Birch, A.\ (2016). Neural Machine Translation of Rare Words with Subword Units. \emph{Proceedings of ACL 2016}, 1715--1725.
+    \bibitem{tseng2024quip} Tseng, A., Chee, J., Sun, Q., Kuleshov, V., \& De Sa, C.\ (2024). QuIP\#: Even Better LLM Quantization with Hadamard Incoherence and Lattice Codebooks. \emph{Proceedings of ICML 2024}, PMLR 235, 48630--48656 (\texttt{arXiv:2402.04396}).
+    \bibitem{wang2025openhands} Wang, X., Li, B., Song, Y., Xu, F.\ F., Tang, X., Zhuge, M., Pan, J., Song, Y., Li, B., Singh, J., Tran, H.\ H., Li, F., Ma, R., Zheng, M., Qian, B., Shao, Y., Muennighoff, N., Zhang, Y., Hui, B., Lin, J., Brennan, R., Peng, H., Ji, H., \& Neubig, G.\ (2025). OpenHands: An Open Platform for AI Software Developers as Generalist Agents. \emph{Proceedings of ICLR 2025}, \texttt{arXiv:2407.16741}.
+    \bibitem{yang2024qwen25} Yang, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., Li, C., Liu, D., Huang, F., Wei, H., et al.\ (2024). Qwen2.5 Technical Report. \texttt{arXiv:2412.15115}.
+    \bibitem{yang2024sweagent} Yang, J., Jimenez, C.\ E., Wettig, A., Lieret, K., Yao, S., Narasimhan, K., \& Press, O.\ (2024). SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering. \emph{Advances in Neural Information Processing Systems (NeurIPS 2024)}, \texttt{arXiv:2405.15793}.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,64 @@
+{
+  "title": "Exact 1.750-Bit 4D-Lattice Quantization with Hessian-Cholesky LDLQ, Zero-Template Closed-Loop Code Verification, and Sub-Kilobyte Systems Primitives on 8 GB Consumer GPUs",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-30",
+  "version": "1.0.0",
+  "language": "eng",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "creators": [
+    {
+      "name": "Leckey, Gary Anthony",
+      "affiliation": "R&A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies / Aureon Institute, Belfast, Northern Ireland, UK)",
+      "orcid": "0009-0004-2792-4649"
+    }
+  ],
+  "description": "<p>Peer-review-ready arXiv preprint presenting a reproducible single-consumer-GPU (8 GB NVIDIA GeForce RTX 5060) systems evaluation of four open primitives in <code>RA-CONSULTING/Aureon-OS</code> (<code>benchmarks/skeptic_killer/</code>): exact 1.750-bit quad-packed 4D-lattice quantization with Hessian-Cholesky LDLQ (<code>GPNC v2-LDLQ</code>), zero-template closed-loop code verification on official <code>openai/openai_humaneval</code>, a 195-line lossless 5-bit reversible byte-patch codec, and a 36-subcarrier Discrete Fresnel Ethernet sync modem.</p><p><strong>Verified Key Results:</strong> (1) Keeping the exact 1.750 bits/param (13-byte quad, 9.1429x linear compression vs. BF16, 2 KiB FP16 L1-resident 4x64x4 4D codebook) wire format, adding double-sided block-Hadamard incoherence rotation and sequential Hessian-Cholesky LDLQ (strictly WikiText-2 train calibration, 0 fine-tuning, 0 linear layer exemptions) collapses exact 146x2,048 WikiText-2 test perplexity <strong>11,971x</strong> on <code>Qwen2.5-1.5B</code> (279,275.60 -&gt; <strong>23.33</strong> in 0.267 GiB linear weights) and <strong>178x</strong> on <code>Qwen2.5-7B</code> (1,899.24 -&gt; <strong>10.67</strong> in <strong>1.330 GiB</strong> linear weights / 3.995 GiB peak VRAM, vs. 7.10 in 3.135 GiB for 4-bit NF4), while fixing a Python caller-reference retention leak speeds 7B quantization <strong>27x</strong> (5.6 h -&gt; <strong>12.5 min</strong>) on an 8 GB GPU; (2) Under a strict zero-template, zero-hidden-test-leakage evaluation on all 164 tasks of official <code>openai/openai_humaneval</code>, Aureon-OS's isolated <code>python -I</code> sandbox + pure-AST beam search + traceback retry lifts <code>Qwen2.5-Coder-7B-Instruct</code> Pass@1 from 75.61% (124/164) to <strong>76.83%</strong> (126/164, +1.22 pts) in 4-bit NF4 and from 21.95% (36/164) to <strong>25.00%</strong> (41/164, <strong>+3.05 pts</strong> / +13.9% relative, 0 regressions; +7.25 pts on the 69-task public-doctest slice) in pure-PTQ 1.750-bit <code>GPNC v2-LDLQ</code> (3.43/4.62 GiB VRAM, saving 1.62 GiB peak VRAM vs. NF4), while transparently documenting the 0.61% (1/164) functional baseline and +7.92 pt syntax-repair uplift (85.98% -&gt; 93.90%) of <code>aureon-7b-v65k</code> plus root-cause diagnosis of the lone NF4 regression (<code>HumanEval/47</code> docstring erratum); (3) Standalone Wave 1 reproducers verify 0/10,000 lossless bijection errors, 6.774x prose KV reduction, 3.84x speedup, and 100.0% operator cue recall for the 5-bit byte-patch codec, and 1,024-byte Discrete Fresnel sync frames (288x cut vs. 2.95 MB BF16, +14.46 to +14.71 dB AWGN gain, 59,046 frames/s bit-exact over TCP loopback). All limitations (unfused 0.17 tok/s eager 7B decode, pure-PTQ sub-2-bit coding gap) are disclosed openly alongside machine-verified JSON receipts.</p>",
+  "keywords": [
+    "Sub-2-Bit Quantization",
+    "Hessian-Cholesky LDLQ",
+    "4D Lattice Vector Quantization",
+    "Walsh-Hadamard Incoherence",
+    "Consumer GPU Inference",
+    "HumanEval",
+    "AST Beam-Search Program Repair",
+    "Closed-Loop Code Verification",
+    "Byte Latent Transformer",
+    "Discrete Fresnel Transform",
+    "Orthogonal Chirp Division Multiplexing",
+    "Aureon OS"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25732746",
+      "relation": "continues",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "10.5281/zenodo.25199671",
+      "relation": "references",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "https://github.com/RA-CONSULTING/Aureon-OS",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://huggingface.co/GaryLeckey/aureon-7b",
+      "relation": "references",
+      "resource_type": "model"
+    }
+  ],
+  "upload_files": [
+    "papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/Aureon_GPNC_v2_LDLQ_ZeroTemplate_HumanEval_arXiv_Preprint.pdf",
+    "papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/arXiv_submission_Aureon_GPNC_v2_LDLQ_HumanEval.tar.gz",
+    "papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/main.tex",
+    "benchmarks/skeptic_killer/wave1_5bit_bytepatch_receipt.json",
+    "benchmarks/skeptic_killer/wave1_fresnel_eth_sync_receipt.json",
+    "benchmarks/skeptic_killer/wave2_wikitext2_qwen_qwen2p5-1p5b_receipt.json",
+    "benchmarks/skeptic_killer/wave2_wikitext2_qwen_qwen2p5-7b_receipt.json",
+    "benchmarks/skeptic_killer/wave3_humaneval_zero_template_receipt.json"
+  ]
+}
