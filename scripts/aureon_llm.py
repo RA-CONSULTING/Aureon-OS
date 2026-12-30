@@ -41,6 +41,7 @@ from aureon.intelligence.flagship_aureon_llm import (
     DEFAULT_MAX_NEW_TOKENS,
     FLAGSHIP_CONTEXT_WINDOW,
     FlagshipAureonLLM,
+    get_flagship_replay_stats,
 )
 
 
@@ -50,7 +51,7 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
         f"Aureon Flagship LLM — Unified 7B + On-The-Fly World/Coding/Mycelia Engine "
         f"[backend={backend} | context={engine.context_window:,} tokens | max_new={max_tokens:,}]"
     )
-    print("Commands: /status, /reset, /quit\n")
+    print("Commands: /status, /replay, /reset, /quit\n")
     history: List[Dict[str, str]] = []
     while True:
         try:
@@ -67,6 +68,9 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
             engine.reset_session("flagship_repl")
             print("[session history cleared]\n")
             continue
+        if line.lower() == "/replay":
+            print(json.dumps(get_flagship_replay_stats(engine.replay_path), indent=2))
+            continue
         if line.lower() == "/status":
             print(
                 json.dumps(
@@ -76,6 +80,7 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
                         "ollama_num_ctx": engine.ollama_num_ctx,
                         "turns_in_memory": len(history),
                         "on_the_fly_enabled": True,
+                        "replay": get_flagship_replay_stats(engine.replay_path),
                     },
                     indent=2,
                 )
@@ -96,17 +101,32 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
         )
 
 
-def run_openai_server(engine: FlagshipAureonLLM, host: str, port: int) -> int:
+def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            return
+
+        def _send_cors_headers(self) -> None:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 
         def _send(self, code: int, payload: Dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
+            self._send_cors_headers()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self.send_response(204)
+            self._send_cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_GET(self) -> None:  # noqa: N802
             p = self.path.split("?", 1)[0].rstrip("/")
@@ -120,7 +140,9 @@ def run_openai_server(engine: FlagshipAureonLLM, host: str, port: int) -> int:
                         "backend": engine.resolve_active_backend(),
                         "context_window": engine.context_window,
                         "on_the_fly_enabled": True,
+                        "sse_streaming": True,
                         "external_llm_required": False,
+                        "replay": get_flagship_replay_stats(engine.replay_path),
                     },
                 )
                 return
@@ -152,13 +174,55 @@ def run_openai_server(engine: FlagshipAureonLLM, host: str, port: int) -> int:
             max_toks = int(req.get("max_tokens") or DEFAULT_MAX_NEW_TOKENS)
             temp = float(req.get("temperature") if req.get("temperature") is not None else 0.2)
             enable_otf = bool(req.get("enable_on_the_fly", True))
+            want_stream = bool(req.get("stream", False))
+            cmpl_id = f"chatcmpl-{uuid.uuid4().hex[:16]}"
+            created_ts = int(time.time())
+
+            if want_stream:
+                self.send_response(200)
+                self._send_cors_headers()
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                for ev in engine.stream_complete(
+                    msgs,
+                    max_tokens=max_toks,
+                    temperature=temp,
+                    enable_on_the_fly=enable_otf,
+                ):
+                    chunk_obj: Dict[str, Any] = {
+                        "id": cmpl_id,
+                        "object": "chat.completion.chunk",
+                        "created": created_ts,
+                        "model": "aureon-7b-flagship",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": ev.get("delta") or {},
+                                "finish_reason": ev.get("finish_reason"),
+                            }
+                        ],
+                    }
+                    if "usage" in ev:
+                        chunk_obj["usage"] = ev["usage"]
+                    if "aureon_flagship" in ev:
+                        chunk_obj["aureon_flagship"] = ev["aureon_flagship"]
+                    line = f"data: {json.dumps(chunk_obj, ensure_ascii=False)}\n\n".encode("utf-8")
+                    self.wfile.write(line)
+                    self.wfile.flush()
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+                self.close_connection = True
+                return
+
             res = engine.complete(msgs, max_tokens=max_toks, temperature=temp, enable_on_the_fly=enable_otf)
             self._send(
                 200,
                 {
-                    "id": f"chatcmpl-{uuid.uuid4().hex[:16]}",
+                    "id": cmpl_id,
                     "object": "chat.completion",
-                    "created": int(time.time()),
+                    "created": created_ts,
                     "model": "aureon-7b-flagship",
                     "choices": [
                         {
@@ -179,13 +243,22 @@ def run_openai_server(engine: FlagshipAureonLLM, host: str, port: int) -> int:
                         "context_meta": res.get("context_meta"),
                         "on_the_fly_receipt": res.get("on_the_fly_receipt"),
                         "coding_receipt": res.get("coding_receipt"),
+                        "replay_receipt": res.get("replay_receipt"),
                     },
                 },
             )
 
     ThreadingHTTPServer.allow_reuse_address = True
-    srv = ThreadingHTTPServer((host, port), Handler)
-    print(f"[aureon-flagship] listening on http://{host}:{port}/v1 (context={engine.context_window:,})", flush=True)
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+def run_openai_server(engine: FlagshipAureonLLM, host: str, port: int) -> int:
+    srv = build_flagship_http_server(engine, host, port)
+    print(
+        f"[aureon-flagship] listening on http://{host}:{srv.server_address[1]}/v1 "
+        f"(context={engine.context_window:,}, sse_streaming=True)",
+        flush=True,
+    )
     try:
         srv.serve_forever()
     finally:

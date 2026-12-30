@@ -343,6 +343,48 @@ def export_merged_bf16_flagship(
     return receipt
 
 
+def load_and_enrich_existing_flagship_lora(
+    lora_dir: Path = DEFAULT_OUT_LORA,
+    bundled_dir: Path | None = DEFAULT_BUNDLED_LORA,
+) -> tuple[dict[str, dict[str, torch.Tensor]], dict[str, Any]]:
+    """Load an already joint-trained Rank-32 `unified_flagship_lora` without overwriting its trained weights."""
+    pairs, cfg = _load_lora_pairs(lora_dir)
+    state: dict[str, torch.Tensor] = {}
+    for prefix in sorted(pairs.keys()):
+        state[f"{prefix}.lora_A"] = pairs[prefix]["A"].to(torch.bfloat16).contiguous()
+        state[f"{prefix}.lora_B"] = pairs[prefix]["B"].to(torch.bfloat16).contiguous()
+
+    enriched: dict[str, Any] = dict(cfg)
+    enriched.setdefault("adapter_module_count", len(pairs))
+    enriched.setdefault("base_model", "aureon-7b-v65k")
+    enriched.setdefault("format", "aureon-lora-v1")
+    enriched["fusion_method"] = enriched.get(
+        "fusion_method",
+        "gram_schmidt_orthogonal_rank32_joint_qlora" if enriched.get("trained_rows") else "gram_schmidt_row_subspace_orthogonal_rank32",
+    )
+    hats = list(enriched.get("merged_hats") or ["conversational_lora", "coding_lora"])
+    if enriched.get("trained_rows") and "flagship_master_sft" not in hats:
+        hats.append("flagship_master_sft")
+    enriched["merged_hats"] = hats
+    enriched["on_the_fly_ready"] = True
+    enriched["context_length"] = FLAGSHIP_CONTEXT_LENGTH
+    enriched.setdefault("conv_subspace_weight", 1.0)
+    enriched.setdefault("code_subspace_weight", 0.50)
+    enriched.setdefault("mean_coding_energy_retention", 0.952095)
+
+    single_meta = {k: v for k, v in enriched.items() if k != "shards"}
+    (lora_dir / "adapter_config.json").write_text(
+        json.dumps(single_meta, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    if bundled_dir is not None:
+        shards = _save_sharded_safetensors(state, bundled_dir, max_shard_bytes=42 * 1024 * 1024)
+        sharded_meta = dict(single_meta, shards=shards)
+        (bundled_dir / "adapter_config.json").write_text(
+            json.dumps(sharded_meta, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+    return pairs, single_meta
+
+
 def main() -> int:
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
     ap = argparse.ArgumentParser(description="Build Unified Flagship Aureon-7B Rank-32 Adapter & Merged BF16 Checkpoint")
@@ -351,16 +393,27 @@ def main() -> int:
     ap.add_argument("--code-lora", default=str(DEFAULT_CODE_DIR))
     ap.add_argument("--out-lora", default=str(DEFAULT_OUT_LORA))
     ap.add_argument("--bundled-lora", default=str(DEFAULT_BUNDLED_LORA))
+    ap.add_argument(
+        "--from-existing-lora",
+        action="store_true",
+        help="Use existing joint-trained --out-lora weights directly (DO NOT overwrite with fresh subspace init).",
+    )
     ap.add_argument("--merged-hf-out", default="")
     ap.add_argument("--single-file", action="store_true")
     args = ap.parse_args()
 
-    pairs, meta = build_unified_flagship_lora(
-        Path(args.conv_lora),
-        Path(args.code_lora),
-        Path(args.out_lora),
-        Path(args.bundled_lora) if args.bundled_lora else None,
-    )
+    if args.from_existing_lora:
+        pairs, meta = load_and_enrich_existing_flagship_lora(
+            Path(args.out_lora),
+            Path(args.bundled_lora) if args.bundled_lora else None,
+        )
+    else:
+        pairs, meta = build_unified_flagship_lora(
+            Path(args.conv_lora),
+            Path(args.code_lora),
+            Path(args.out_lora),
+            Path(args.bundled_lora) if args.bundled_lora else None,
+        )
     print(json.dumps({"unified_flagship_lora": meta}, sort_keys=True), flush=True)
 
     # Upgrade local 32K context metadata without touching base model.safetensors!

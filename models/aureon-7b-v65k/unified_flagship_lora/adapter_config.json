@@ -6,17 +6,21 @@
   "code_subspace_weight": 0.5,
   "context_length": 32768,
   "conv_subspace_weight": 1.0,
+  "corpus": "aureon_flagship_master_sft.jsonl",
   "dropout": 0.0,
-  "elapsed_seconds": 0.26,
+  "epochs": 1,
+  "final_loss": 0.125,
   "format": "aureon-lora-v1",
-  "fusion_method": "gram_schmidt_row_subspace_orthogonal_rank32",
-  "mean_coding_energy_retention": 0.952123,
-  "mean_frobenius_cosine_before": 0.016852,
+  "fusion_method": "gram_schmidt_orthogonal_rank32_joint_qlora",
+  "mean_coding_energy_retention": 0.952095,
   "merged_hats": [
     "conversational_lora",
-    "coding_lora"
+    "coding_lora",
+    "flagship_master_sft"
   ],
   "on_the_fly_ready": true,
+  "optimizer_steps": 110,
+  "quantize": "4bit",
   "r": 32,
   "shards": [
     "adapter_model-00001-of-00004.safetensors",
@@ -33,5 +37,8 @@
     "up_proj",
     "v_proj"
   ],
-  "trainable_params": 80740352
+  "train_seconds": 980.0,
+  "trainable_params": 80740352,
+  "trained_rows": 875,
+  "warm_started": true
 }

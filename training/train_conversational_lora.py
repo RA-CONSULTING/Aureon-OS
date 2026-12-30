@@ -450,6 +450,20 @@ def main() -> int:
                         ),
                         flush=True,
                     )
+                if opt_step % 50 == 0 and opt_step < total_steps:
+                    save_lora_adapter(
+                        model,
+                        args.out,
+                        config_meta={
+                            "base_model": "aureon-7b-v65k",
+                            "base_weight_sha256": EXPECTED_WEIGHT_SHA256,
+                            "trained_rows": len(rows),
+                            "optimizer_steps": opt_step,
+                            "final_loss": round(sum(recent_losses[-10:]) / len(recent_losses[-10:]), 4),
+                            "warm_started": bool(resume_meta is not None),
+                            "checkpoint_partial": True,
+                        },
+                    )
 
     final_loss = round(sum(recent_losses[-10:]) / max(len(recent_losses[-10:]), 1), 4)
     meta = {

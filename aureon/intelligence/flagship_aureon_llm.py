@@ -35,6 +35,7 @@ try:
 except Exception:
     pass
 
+import hashlib
 import json
 import logging
 import os
@@ -42,12 +43,14 @@ import re
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger("aureon.intelligence.flagship_aureon_llm")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+FLAGSHIP_REPLAY_PATH = REPO_ROOT / "state" / "flagship_on_the_fly_replay.jsonl"
 
 FLAGSHIP_CONTEXT_WINDOW = 32768
 OLLAMA_DEFAULT_NUM_CTX = 16384  # Fits 100% on 8 GB GPUs alongside 4.25 GB Q4_K_M; max 32768 native
@@ -59,6 +62,18 @@ FLAGSHIP_SYSTEM_PROMPT = (
     "Aureon 7B model, live telemetry tools, market feeds, and skills. Reply directly in clear, "
     "natural plain English. Stay concise, honest, and helpful. When [TOOL_EVIDENCE] is provided, "
     "use its exact facts and numbers without inventing missing data."
+)
+
+FLAGSHIP_CODE_SYSTEM_PROMPT = (
+    "You are Aureon-OS, a sovereign Python engineer running locally. Write clean, working Python "
+    "code inside a fenced python code block followed by a brief one-sentence explanation."
+)
+
+_REPLAY_SLOP_RE = re.compile(
+    r"(no\s+source\s+or\s+task\s+state|strberty|turned\s+into\s+a\s+dolphin|"
+    r"sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|"
+    r"CAPITAL_API_KEY\s*=\s*\S{8,})",
+    re.IGNORECASE,
 )
 
 _CASUAL_GREETING_RE = re.compile(
@@ -534,6 +549,160 @@ def ensure_rich_grounded_synthesis(
     return reply
 
 
+def crystallize_flagship_on_the_fly_turn(
+    user_query: str,
+    reply: str,
+    *,
+    route: str = "unified_flagship_on_the_fly",
+    on_the_fly_receipt: Optional[Dict[str, Any]] = None,
+    coding_receipt: Optional[Dict[str, Any]] = None,
+    physics_receipt: Optional[Dict[str, Any]] = None,
+    evidence_block: str = "",
+    replay_path: Path = FLAGSHIP_REPLAY_PATH,
+) -> Dict[str, Any]:
+    """Crystallize verified runtime discoveries into deduplicated SFT replay rows for continual weight absorption."""
+    clean_q = (user_query or "").strip()
+    clean_r = (reply or "").strip()
+    otf = on_the_fly_receipt or {}
+
+    if not clean_q or not clean_r:
+        return {"crystallized": False, "reason": "empty_turn"}
+    if len(clean_q) > 2800 or _CASUAL_GREETING_RE.match(clean_q):
+        return {"crystallized": False, "reason": "casual_or_oversized_prompt"}
+    if route in ("authority_guard_hold", "sovereign_desktop_action", "unified_flagship_32k_session_recall"):
+        return {"crystallized": False, "reason": f"excluded_route:{route}"}
+    if _REPLAY_SLOP_RE.search(clean_r) or _REPLAY_SLOP_RE.search(clean_q):
+        return {"crystallized": False, "reason": "anti_slop_or_secret_guard"}
+
+    is_verified_code = bool(
+        coding_receipt
+        and (
+            coding_receipt.get("verified")
+            or int(coding_receipt.get("tests_passed") or 0) > 0
+            or coding_receipt.get("ast_valid")
+        )
+        and "```python" in clean_r
+    )
+    is_verified_physics = bool(physics_receipt and physics_receipt.get("verified"))
+    is_grounded_world = bool(
+        otf.get("triggered")
+        and (otf.get("sources_used") or otf.get("domains_covered"))
+        and "user_32k_document" not in (otf.get("sources_used") or [])
+        and len(clean_r.split()) >= 25
+    )
+    is_long_form = "+long_form_" in route and len(clean_r.split()) >= 320
+
+    if not (is_verified_code or is_verified_physics or is_grounded_world or is_long_form):
+        return {"crystallized": False, "reason": "not_high_signal_discovery"}
+
+    category = (
+        "verified_coding_otf"
+        if is_verified_code
+        else (
+            "verified_physics_otf"
+            if is_verified_physics
+            else ("long_form_synthesis_otf" if is_long_form else "grounded_world_mycelia_otf")
+        )
+    )
+    norm_sig = re.sub(r"\s+", " ", clean_q.lower())[:400] + "||" + re.sub(r"\s+", " ", clean_r.lower())[:320]
+    digest = hashlib.sha256(norm_sig.encode("utf-8")).hexdigest()
+    row_id = f"flagship_otf_{digest[:16]}"
+
+    target_path = Path(replay_path)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    if target_path.is_file():
+        try:
+            with target_path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        existing = json.loads(line)
+                    except Exception:
+                        continue
+                    if existing.get("id") == row_id or existing.get("q_sha256") == hashlib.sha256(
+                        re.sub(r"\s+", " ", clean_q.lower()).encode("utf-8")
+                    ).hexdigest():
+                        return {"crystallized": False, "reason": "duplicate", "id": row_id}
+        except Exception:
+            pass
+
+    user_content = clean_q
+    if evidence_block and "[TOOL_EVIDENCE]" not in user_content and len(evidence_block) <= 1400:
+        user_content = f"{clean_q}\n\n{evidence_block.strip()}"
+
+    sys_prompt = FLAGSHIP_SYSTEM_PROMPT
+    row = {
+        "id": row_id,
+        "q_sha256": hashlib.sha256(re.sub(r"\s+", " ", clean_q.lower()).encode("utf-8")).hexdigest(),
+        "category": category,
+        "route": route,
+        "sources_used": list(otf.get("sources_used") or [])[:8],
+        "word_count": len(clean_r.split()),
+        "crystallized_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_content},
+        ],
+        "response": clean_r,
+    }
+    with target_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    return {
+        "crystallized": True,
+        "id": row_id,
+        "category": category,
+        "replay_path": str(target_path),
+    }
+
+
+def get_flagship_replay_stats(replay_path: Path = FLAGSHIP_REPLAY_PATH) -> Dict[str, Any]:
+    """Return live statistics on crystallized On-The-Fly SFT replay rows and 64-bit Gödel-Prime Mycelia."""
+    target = Path(replay_path)
+    counts: Dict[str, int] = {}
+    total = 0
+    if target.is_file():
+        with target.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                    total += 1
+                    cat = str(rec.get("category") or "other")
+                    counts[cat] = counts.get(cat, 0) + 1
+                except Exception:
+                    continue
+
+    coding_replay = REPO_ROOT / "state" / "coding_on_the_fly_replay.jsonl"
+    coding_rows = 0
+    if coding_replay.is_file():
+        try:
+            coding_rows = sum(1 for ln in coding_replay.read_text(encoding="utf-8").splitlines() if ln.strip())
+        except Exception:
+            pass
+
+    mycelia_stats: Dict[str, Any] = {}
+    try:
+        from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+        mycelia_stats = get_live_topological_world_memory().stats()
+    except Exception:
+        pass
+
+    return {
+        "flagship_replay_path": str(target),
+        "flagship_replay_rows": total,
+        "categories": counts,
+        "coding_replay_rows": coding_rows,
+        "total_crystallized_rows": total + coding_rows,
+        "mycelia": mycelia_stats,
+    }
+
+
 class FlagshipAureonLLM:
     """Unified Flagship Aureon-7B Client & On-The-Fly Orchestrator (32K Context, Zero External LLMs)."""
 
@@ -543,13 +712,15 @@ class FlagshipAureonLLM:
         backend: str = "auto",
         aureon_server_url: str = "",
         ollama_url: str = "",
-        ollama_model: str = "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M",
+        ollama_model: str = "",
         inprocess_generate_fn: Optional[Callable[[List[Dict[str, str]], int, float], str]] = None,
         tokenizer: Any = None,
         context_window: int = FLAGSHIP_CONTEXT_WINDOW,
         ollama_num_ctx: int = OLLAMA_DEFAULT_NUM_CTX,
         allow_network: bool = True,
         force_cpu_ollama: bool = False,
+        replay_path: Path = FLAGSHIP_REPLAY_PATH,
+        auto_crystallize: bool = True,
     ) -> None:
         self.backend = backend
         self.aureon_server_url = (
@@ -561,13 +732,17 @@ class FlagshipAureonLLM:
         ).rstrip("/")
         if not self.ollama_url.startswith("http"):
             self.ollama_url = "http://" + self.ollama_url
-        self.ollama_model = ollama_model
+        self.ollama_model = (
+            ollama_model or os.environ.get("AUREON_OLLAMA_MODEL") or "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M"
+        )
         self.inprocess_generate_fn = inprocess_generate_fn
         self.tokenizer = tokenizer
         self.context_window = int(context_window)
         self.ollama_num_ctx = int(ollama_num_ctx)
         self.allow_network = bool(allow_network)
         self.force_cpu_ollama = bool(force_cpu_ollama)
+        self.replay_path = Path(replay_path)
+        self.auto_crystallize = bool(auto_crystallize)
         self._cognition: Any = None
 
     def get_cognition(self) -> Any:
@@ -762,7 +937,16 @@ class FlagshipAureonLLM:
                 "- **Epistemic & Governance Guarantees**: Every external acquisition enforces Layer 01 pinned-URL and UTC "
                 "timestamp provenance (`orders=0` observation lock), every Python synthesis passes AST static safety and "
                 "isolated `python -I` Test Pilot unit assertions prior to delivery, and credential/destructive boundaries "
-                "remain fail-closed at Stage 0."
+                "remain fail-closed at Stage 0.\n"
+                "- **Sub-2-Bit GPNC & Continual Replay Crystallization**: Across canonical `aureon-7b-v65k` projections, "
+                "Walsh-Hadamard + 1.750-bit Vogel-Prime spiral quantization achieves a `9.1429x` footprint reduction "
+                "(`13.03 GiB` BF16 down to `1.43 GiB` linear buffers, `mean cosine = 0.8945`, Baker prime-log spectral gap "
+                "`>= 0.012903`, and `0` max absolute error across 8-prime and 12-prime carry-free RNS-CRT integer matrix "
+                "multiplication). High-signal runtime discoveries verified through first-principles physics invariants, "
+                "multi-domain Layer 01 folding, or `Test Pilot` unit suites are automatically SHA-256 deduplicated and "
+                "crystallized into `state/flagship_on_the_fly_replay.jsonl` for single-command continual Rank-32 QLoRA "
+                "weight consolidation (`scripts/consolidate_on_the_fly_into_weights.py`) while keeping the Isambard-AI "
+                "base checkpoint 100% SHA-256 immutable."
             )
 
         return combined_doc, {
@@ -895,19 +1079,35 @@ class FlagshipAureonLLM:
                     }
             raw_reply, backend_used = self._call_raw_model(model_msgs, max_tokens=max_tokens, temperature=temperature)
             final_reply = ensure_rich_grounded_synthesis(last_user, raw_reply, otf_receipt) if enable_on_the_fly else raw_reply
+            otf_summary = {
+                "triggered": bool(otf_receipt.get("triggered")),
+                "domains_covered": otf_receipt.get("domains_covered", []),
+                "sources_used": otf_receipt.get("sources_used", []),
+                "live_records_count": len(otf_receipt.get("live_world_records") or []),
+                "word_count": len(final_reply.split()),
+            }
+            mode_label = "unified_flagship_on_the_fly" if otf_receipt.get("triggered") else "unified_flagship_direct"
+            replay_rec = (
+                crystallize_flagship_on_the_fly_turn(
+                    last_user,
+                    final_reply,
+                    route=mode_label,
+                    on_the_fly_receipt=otf_summary,
+                    evidence_block=str(otf_receipt.get("combined_evidence_block") or ""),
+                    replay_path=self.replay_path,
+                )
+                if (self.auto_crystallize and enable_on_the_fly)
+                else {"crystallized": False, "reason": "disabled"}
+            )
             return {
                 "ok": True,
                 "reply": final_reply,
                 "raw_model_reply": raw_reply,
-                "mode": "unified_flagship_on_the_fly" if otf_receipt.get("triggered") else "unified_flagship_direct",
+                "mode": mode_label,
                 "backend": backend_used,
                 "context_meta": ctx_meta,
-                "on_the_fly_receipt": {
-                    "triggered": bool(otf_receipt.get("triggered")),
-                    "domains_covered": otf_receipt.get("domains_covered", []),
-                    "sources_used": otf_receipt.get("sources_used", []),
-                    "live_records_count": len(otf_receipt.get("live_world_records") or []),
-                },
+                "on_the_fly_receipt": otf_summary,
+                "replay_receipt": replay_rec,
                 "elapsed_ms": int((time.perf_counter() - started) * 1000),
                 "orders": 0,
                 "observation_only": True,
@@ -1069,6 +1269,26 @@ class FlagshipAureonLLM:
                     sources_list.append(s)
             route_name = f"{route_name}+long_form_{long_meta.get('word_count', 0)}w"
 
+        otf_out = {
+            "triggered": bool(tools_list or sources_list or long_meta.get("expanded")),
+            "sources_used": sources_list[:8],
+            "tools_executed": tools_list,
+            "word_count": len(reply_txt.split()),
+        }
+        replay_rec = (
+            crystallize_flagship_on_the_fly_turn(
+                effective_query,
+                reply_txt,
+                route=route_name,
+                on_the_fly_receipt=otf_out,
+                coding_receipt=cog_res.get("unified_coding"),
+                physics_receipt=cog_res.get("physics_compute"),
+                replay_path=self.replay_path,
+            )
+            if (self.auto_crystallize and enable_on_the_fly)
+            else {"crystallized": False, "reason": "disabled"}
+        )
+
         return {
             "ok": bool(cog_res.get("ok", True)),
             "reply": reply_txt,
@@ -1081,28 +1301,75 @@ class FlagshipAureonLLM:
             "metacognition_receipt": cog_res.get("metacognitive_reasoning"),
             "story_receipt": cog_res.get("story_authored"),
             "long_form_receipt": long_meta,
-            "on_the_fly_receipt": {
-                "triggered": bool(tools_list or sources_list or long_meta.get("expanded")),
-                "sources_used": sources_list[:8],
-                "tools_executed": tools_list,
-                "word_count": len(reply_txt.split()),
-            },
+            "on_the_fly_receipt": otf_out,
+            "replay_receipt": replay_rec,
             "elapsed_ms": int((time.perf_counter() - started) * 1000),
             "orders": 0,
             "observation_only": True,
             "borrowed_model_fallback": False,
         }
 
+    def stream_complete(
+        self,
+        messages: Sequence[Dict[str, Any]],
+        *,
+        max_tokens: int = DEFAULT_MAX_NEW_TOKENS,
+        temperature: float = 0.2,
+        enable_on_the_fly: bool = True,
+        peer_id: str = "flagship_repl",
+        tokens_per_chunk: int = 8,
+    ) -> Iterator[Dict[str, Any]]:
+        """Stream verified Flagship Aureon-7B output as OpenAI-compatible chat.completion.chunk events."""
+        res = self.complete(
+            messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            enable_on_the_fly=enable_on_the_fly,
+            peer_id=peer_id,
+        )
+        reply = str(res.get("reply") or "")
+        yield {"delta": {"role": "assistant", "content": ""}, "finish_reason": None}
+        # Split into whitespace-preserving token slices so code indentation and markdown tables stream intact
+        pieces = re.findall(r"\S+\s*|\s+", reply)
+        step = max(1, int(tokens_per_chunk))
+        for i in range(0, len(pieces), step):
+            chunk_txt = "".join(pieces[i : i + step])
+            if chunk_txt:
+                yield {"delta": {"content": chunk_txt}, "finish_reason": None}
+        prompt_toks = int((res.get("context_meta") or {}).get("packed_tokens", 0))
+        comp_toks = len(reply.split())
+        yield {
+            "delta": {},
+            "finish_reason": "stop",
+            "usage": {
+                "prompt_tokens": prompt_toks,
+                "completion_tokens": comp_toks,
+                "total_tokens": prompt_toks + comp_toks,
+            },
+            "aureon_flagship": {
+                "mode": res.get("mode"),
+                "backend": res.get("backend"),
+                "context_meta": res.get("context_meta"),
+                "on_the_fly_receipt": res.get("on_the_fly_receipt"),
+                "coding_receipt": res.get("coding_receipt"),
+                "replay_receipt": res.get("replay_receipt"),
+            },
+        }
+
 
 __all__ = [
     "DEFAULT_MAX_NEW_TOKENS",
+    "FLAGSHIP_CODE_SYSTEM_PROMPT",
     "FLAGSHIP_CONTEXT_WINDOW",
+    "FLAGSHIP_REPLAY_PATH",
     "FLAGSHIP_SYSTEM_PROMPT",
     "FlagshipAureonLLM",
     "MAX_NEW_TOKENS_CAP",
     "OLLAMA_DEFAULT_NUM_CTX",
+    "crystallize_flagship_on_the_fly_turn",
     "ensure_rich_grounded_synthesis",
     "estimate_token_count",
     "gather_on_the_fly_evidence",
+    "get_flagship_replay_stats",
     "pack_messages_to_context",
 ]

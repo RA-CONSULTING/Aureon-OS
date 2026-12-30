@@ -20,7 +20,9 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -28,7 +30,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM, get_flagship_replay_stats
+from scripts.aureon_llm import build_flagship_http_server
 
 
 def build_18k_char_haystack_document() -> str:
@@ -313,11 +316,97 @@ def main() -> int:
         if not ok:
             print(f"  FULL_FAIL_REPLY:\n{out['reply'][:700]}\n", flush=True)
 
+    # T22: Verify Continual On-The-Fly Replay Crystallization captured verified runtime discoveries
+    replay_stats = get_flagship_replay_stats(engine.replay_path)
+    t22_ok = int(replay_stats.get("flagship_replay_rows", 0)) >= 2
+    if t22_ok:
+        passed += 1
+    results.append(
+        {
+            "scenario": "T22_continual_on_the_fly_replay_crystallizer",
+            "passed": t22_ok,
+            "mode": "continual_replay_audit",
+            "backend": engine.resolve_active_backend(),
+            "words": int(replay_stats.get("flagship_replay_rows", 0)),
+            "packed_context_tokens": 0,
+            "elapsed_ms": 1,
+            "note": f"replay_rows={replay_stats.get('flagship_replay_rows')} categories={replay_stats.get('categories')}",
+            "reply_preview": json.dumps(replay_stats)[:360],
+        }
+    )
+    print(
+        f"[{'PASS' if t22_ok else 'FAIL'}] T22_continual_on_the_fly_replay_crystallizer | "
+        f"rows={replay_stats.get('flagship_replay_rows')} | cats={replay_stats.get('categories')}",
+        flush=True,
+    )
+
+    # T23: Verify Live OpenAI Server-Sent Events (SSE) Streaming against real Flagship Aureon-7B
+    t_sse = time.perf_counter()
+    srv = build_flagship_http_server(engine, "127.0.0.1", 0)
+    srv_port = srv.server_address[1]
+    srv_thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    srv_thread.start()
+    sse_chunks: List[str] = []
+    sse_done = False
+    try:
+        sse_req = urllib.request.Request(
+            f"http://127.0.0.1:{srv_port}/v1/chat/completions",
+            data=json.dumps(
+                {
+                    "model": "aureon-7b-flagship",
+                    "stream": True,
+                    "max_tokens": 256,
+                    "messages": [{"role": "user", "content": "What is 5-bit Ogham32 wavepacket folding?"}],
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(sse_req, timeout=120) as sse_resp:
+            for raw_ln in sse_resp:
+                ln = raw_ln.decode("utf-8").strip()
+                if not ln.startswith("data: "):
+                    continue
+                payload_s = ln[6:].strip()
+                if payload_s == "[DONE]":
+                    sse_done = True
+                    break
+                c_obj = json.loads(payload_s)
+                c_txt = ((c_obj.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
+                if c_txt:
+                    sse_chunks.append(c_txt)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    sse_text = "".join(sse_chunks).strip()
+    sse_ms = int((time.perf_counter() - t_sse) * 1000)
+    t23_ok = sse_done and len(sse_chunks) >= 2 and "ogham" in sse_text.lower()
+    if t23_ok:
+        passed += 1
+    results.append(
+        {
+            "scenario": "T23_live_openai_sse_streaming",
+            "passed": t23_ok,
+            "mode": "openai_sse_event_stream",
+            "backend": engine.resolve_active_backend(),
+            "words": len(sse_text.split()),
+            "packed_context_tokens": 0,
+            "elapsed_ms": sse_ms,
+            "note": f"chunks={len(sse_chunks)} done={sse_done}",
+            "reply_preview": sse_text[:360],
+        }
+    )
+    print(
+        f"[{'PASS' if t23_ok else 'FAIL'}] T23_live_openai_sse_streaming | "
+        f"chunks={len(sse_chunks)} | words={len(sse_text.split())} | {sse_ms}ms",
+        flush=True,
+    )
+
+    total_checks = len(results)
     summary = {
         "schema": "aureon.flagship_llm_21turn_e2e_benchmark.v1",
         "passed": passed,
-        "total": len(scenarios),
-        "pass_rate": round(passed / len(scenarios), 4),
+        "total": total_checks,
+        "pass_rate": round(passed / total_checks, 4),
         "max_packed_context_tokens": max(r["packed_context_tokens"] for r in results),
         "max_response_words": max(r["words"] for r in results),
         "borrowed_model_fallback": False,
@@ -327,8 +416,8 @@ def main() -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"\n=== SUMMARY: {passed}/{len(scenarios)} PASSED ({summary['total_elapsed_s']}s) ===", flush=True)
-    return 0 if passed == len(scenarios) else 1
+    print(f"\n=== SUMMARY: {passed}/{total_checks} PASSED ({summary['total_elapsed_s']}s) ===", flush=True)
+    return 0 if passed == total_checks else 1
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 numpy>=1.26,<3
+scipy>=1.11,<2
+sympy>=1.12,<2
 matplotlib>=3.8
 mcp>=1.6.0,<2
 torch==2.6.0
