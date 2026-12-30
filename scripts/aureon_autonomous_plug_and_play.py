@@ -63,22 +63,34 @@ def _ollama_aureon_online() -> bool:
 
 
 def _hnc_field_snapshot() -> dict[str, Any]:
+    """Read latest HNC live trace entry directly via pure stdlib JSON tail (zero heavy imports)."""
+    trace_path = REPO_ROOT / "state" / "hnc_live_trace.jsonl"
     try:
-        if str(REPO_ROOT) not in sys.path:
-            sys.path.insert(0, str(REPO_ROOT))
-        from aureon.core.hnc_field import read_canonical_field
-
-        f = read_canonical_field()
+        if not trace_path.is_file():
+            return {"available": False, "reason": "trace_missing"}
+        with trace_path.open("rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            if size == 0:
+                return {"available": False, "reason": "trace_empty"}
+            fh.seek(max(0, size - 16384), os.SEEK_SET)
+            lines = [ln for ln in fh.read().decode("utf-8", errors="replace").splitlines() if ln.strip()]
+        if not lines:
+            return {"available": False, "reason": "trace_empty"}
+        rec = json.loads(lines[-1])
+        recv_ts = float(rec.get("received_at") or rec.get("source_timestamp") or 0.0)
+        age = round(max(0.0, time.time() - recv_ts), 2) if recv_ts > 0 else None
+        fresh = age is not None and age <= 300.0
         return {
-            "available": bool(getattr(f, "available", False)),
-            "receipt_id": getattr(f, "receipt_id", ""),
-            "lambda_t": getattr(f, "lambda_t", None),
-            "coherence_gamma": getattr(f, "coherence_gamma", None),
-            "consciousness_psi": getattr(f, "consciousness_psi", None),
-            "symbolic_life_score": getattr(f, "symbolic_life_score", None),
-            "age_seconds": round(time.time() - float(f.source_timestamp), 2)
-            if getattr(f, "source_timestamp", None)
-            else None,
+            "available": fresh,
+            "step": rec.get("step"),
+            "receipt_id": rec.get("receipt_id", ""),
+            "lambda_t": rec.get("lambda_t"),
+            "coherence_gamma": rec.get("coherence_gamma"),
+            "consciousness_psi": rec.get("consciousness_psi"),
+            "consciousness_level": rec.get("consciousness_level"),
+            "symbolic_life_score": rec.get("symbolic_life_score"),
+            "age_seconds": age,
         }
     except Exception as exc:
         return {"available": False, "error": str(exc)}
@@ -134,24 +146,22 @@ def _has_complete_exchange_keys(env_map: dict[str, str]) -> list[str]:
 
 
 def _detect_cuda() -> dict[str, Any]:
+    """Fast stdlib `nvidia-smi` probe (<30ms, zero torch import overhead or warnings)."""
     try:
-        import logging as _logging
-
-        _logging.getLogger("torch").setLevel(_logging.ERROR)
-        os.environ.setdefault("TORCH_CPP_LOG_LEVEL", "ERROR")
-        import torch
-
-        if torch.cuda.is_available():
-            name = torch.cuda.get_device_name(0)
-            vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
-            has_bnb = False
-            try:
-                import bitsandbytes  # noqa: F401
-
-                has_bnb = True
-            except Exception:
-                has_bnb = False
-            return {"cuda": True, "device_name": name, "vram_gb": vram_gb, "bitsandbytes": has_bnb}
+        proc = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=2.5,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            parts = [p.strip() for p in proc.stdout.strip().splitlines()[0].split(",")]
+            if len(parts) >= 2:
+                vram_gb = round(float(parts[1]) / 1024.0, 2)
+                bnb_dir = REPO_ROOT / ".venv" / "Lib" / "site-packages" / "bitsandbytes"
+                has_bnb = bnb_dir.is_dir() or (REPO_ROOT / ".venv" / "lib").is_dir()
+                return {"cuda": True, "device_name": parts[0], "vram_gb": vram_gb, "bitsandbytes": has_bnb}
     except Exception:
         pass
     return {"cuda": False, "device_name": "cpu", "vram_gb": 0.0, "bitsandbytes": False}
@@ -421,34 +431,37 @@ def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False, ke
                 time.sleep(10.0)
                 if not PIDS_FILE.is_file():
                     break
-                changed = False
-                if not _port_listening(11435) and _ollama_aureon_online():
-                    pids["aureon_7b_server"] = _spawn_detached(
-                        "aureon_7b_server",
-                        [sys.executable, "-u", "-m", "aureon.cli", "serve", "--backend", "ollama", "--host", "127.0.0.1", "--port", "11435"],
-                        child_env,
-                    )
-                    print(f"[aureon-watchdog] Respawned :11435 Flagship server PID={pids['aureon_7b_server']}", flush=True)
-                    changed = True
-                if not _port_listening(8792):
-                    pids["sovereign_agent_harness"] = _spawn_detached(
-                        "sovereign_agent_harness",
-                        [sys.executable, "-u", str(REPO_ROOT / "scripts" / "talk_to_aureon.py"), "--serve", "--port", "8792"],
-                        child_env,
-                    )
-                    print(f"[aureon-watchdog] Respawned :8792 Sovereign Agent Harness PID={pids['sovereign_agent_harness']}", flush=True)
-                    changed = True
-                hnc_chk = _hnc_field_snapshot()
-                if not hnc_chk.get("available") or (hnc_chk.get("age_seconds") or 9999) > 180.0:
-                    pids["hnc_live_daemon"] = _spawn_detached(
-                        "hnc_live_daemon",
-                        [sys.executable, "-u", "-m", "aureon.core.hnc_live_daemon"],
-                        child_env,
-                    )
-                    print(f"[aureon-watchdog] Respawned Canonical HNC Live Daemon PID={pids['hnc_live_daemon']}", flush=True)
-                    changed = True
-                if changed:
-                    PIDS_FILE.write_text(json.dumps({"pids": pids, "ts": time.time()}, indent=2), encoding="utf-8")
+                try:
+                    changed = False
+                    if not _port_listening(11435) and _ollama_aureon_online():
+                        pids["aureon_7b_server"] = _spawn_detached(
+                            "aureon_7b_server",
+                            [sys.executable, "-u", "-m", "aureon.cli", "serve", "--backend", "ollama", "--host", "127.0.0.1", "--port", "11435"],
+                            child_env,
+                        )
+                        print(f"[aureon-watchdog] Respawned :11435 Flagship server PID={pids['aureon_7b_server']}", flush=True)
+                        changed = True
+                    if not _port_listening(8792):
+                        pids["sovereign_agent_harness"] = _spawn_detached(
+                            "sovereign_agent_harness",
+                            [sys.executable, "-u", str(REPO_ROOT / "scripts" / "talk_to_aureon.py"), "--serve", "--port", "8792"],
+                            child_env,
+                        )
+                        print(f"[aureon-watchdog] Respawned :8792 Sovereign Agent Harness PID={pids['sovereign_agent_harness']}", flush=True)
+                        changed = True
+                    hnc_chk = _hnc_field_snapshot()
+                    if not hnc_chk.get("available") or (hnc_chk.get("age_seconds") or 9999) > 180.0:
+                        pids["hnc_live_daemon"] = _spawn_detached(
+                            "hnc_live_daemon",
+                            [sys.executable, "-u", "-m", "aureon.core.hnc_live_daemon"],
+                            child_env,
+                        )
+                        print(f"[aureon-watchdog] Respawned Canonical HNC Live Daemon PID={pids['hnc_live_daemon']}", flush=True)
+                        changed = True
+                    if changed:
+                        PIDS_FILE.write_text(json.dumps({"pids": pids, "ts": time.time()}, indent=2), encoding="utf-8")
+                except Exception as exc:
+                    print(f"[aureon-watchdog] transient check warning: {exc}", flush=True)
         except KeyboardInterrupt:
             pass
     return 0
