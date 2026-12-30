@@ -2189,13 +2189,16 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 
         def _send(self, code: int, payload: Dict[str, Any]) -> None:
-            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self._send_cors_headers()
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+            raw = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+            try:
+                self.send_response(code)
+                self._send_cors_headers()
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                self.close_connection = True
 
         def do_OPTIONS(self) -> None:  # noqa: N802
             self.send_response(204)
@@ -2336,8 +2339,12 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                     raw_mode = "sovereign_self_governance_veto"
                     raw_backend = "hnc_auris_queen_conscience"
                 else:
-                    raw_txt, raw_backend = engine._call_raw_model(msgs, max_tokens=max_toks, temperature=temp)
-                    raw_mode = "aureon_7b_direct"
+                    try:
+                        raw_txt, raw_backend = engine._call_raw_model(msgs, max_tokens=max_toks, temperature=temp)
+                        raw_mode = "aureon_7b_direct"
+                    except Exception as exc:
+                        self._send(502, {"error": f"aureon_7b_backend_error: {exc}"})
+                        return
                 self._send(
                     200,
                     {
@@ -2362,7 +2369,11 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 )
                 return
 
-            res = engine.complete(msgs, max_tokens=max_toks, temperature=temp, enable_on_the_fly=enable_otf)
+            try:
+                res = engine.complete(msgs, max_tokens=max_toks, temperature=temp, enable_on_the_fly=enable_otf)
+            except Exception as exc:
+                self._send(502, {"error": f"flagship_complete_error: {exc}"})
+                return
             self._send(
                 200,
                 {

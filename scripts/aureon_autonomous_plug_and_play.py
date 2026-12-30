@@ -415,10 +415,40 @@ def launch_stack(*, skip_7b_download: bool = False, with_audio: bool = False, ke
     print("  Aureon 7B LLM API  : http://127.0.0.1:11435/v1 (100% in-house, zero external LLMs)", flush=True)
     print("  CLI Studio REPL    : .\\aureon.cmd", flush=True)
     if keepalive:
-        print("[aureon] Supervisor keepalive active (stop cleanly with `aureon down`).", flush=True)
+        print("[aureon] Self-healing supervisor watchdog active (stop cleanly with `aureon down`).", flush=True)
         try:
             while PIDS_FILE.is_file():
-                time.sleep(5.0)
+                time.sleep(10.0)
+                if not PIDS_FILE.is_file():
+                    break
+                changed = False
+                if not _port_listening(11435) and _ollama_aureon_online():
+                    pids["aureon_7b_server"] = _spawn_detached(
+                        "aureon_7b_server",
+                        [sys.executable, "-u", "-m", "aureon.cli", "serve", "--backend", "ollama", "--host", "127.0.0.1", "--port", "11435"],
+                        child_env,
+                    )
+                    print(f"[aureon-watchdog] Respawned :11435 Flagship server PID={pids['aureon_7b_server']}", flush=True)
+                    changed = True
+                if not _port_listening(8792):
+                    pids["sovereign_agent_harness"] = _spawn_detached(
+                        "sovereign_agent_harness",
+                        [sys.executable, "-u", str(REPO_ROOT / "scripts" / "talk_to_aureon.py"), "--serve", "--port", "8792"],
+                        child_env,
+                    )
+                    print(f"[aureon-watchdog] Respawned :8792 Sovereign Agent Harness PID={pids['sovereign_agent_harness']}", flush=True)
+                    changed = True
+                hnc_chk = _hnc_field_snapshot()
+                if not hnc_chk.get("available") or (hnc_chk.get("age_seconds") or 9999) > 180.0:
+                    pids["hnc_live_daemon"] = _spawn_detached(
+                        "hnc_live_daemon",
+                        [sys.executable, "-u", "-m", "aureon.core.hnc_live_daemon"],
+                        child_env,
+                    )
+                    print(f"[aureon-watchdog] Respawned Canonical HNC Live Daemon PID={pids['hnc_live_daemon']}", flush=True)
+                    changed = True
+                if changed:
+                    PIDS_FILE.write_text(json.dumps({"pids": pids, "ts": time.time()}, indent=2), encoding="utf-8")
         except KeyboardInterrupt:
             pass
     return 0
