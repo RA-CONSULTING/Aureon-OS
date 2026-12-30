@@ -7,6 +7,7 @@ locally in <50 ms with zero external vector database or cloud calls.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import threading
@@ -54,6 +55,8 @@ RESEARCH_TRIGGER_TERMS = frozenset(
         "cassidy", "olalde", "margaryan", "barnes", "urton", "khipu", "jahn",
         "popper", "ioannidis", "nosek", "camerers", "preregistration",
         "peer-reviewed", "parallels", "citations",
+        "ldlq", "humaneval", "nvrtc", "cuda", "fused", "25798666", "wikitext", "nf4",
+        "4d-lattice", "1.750-bit", "1.75-bit",
     }
 )
 
@@ -232,10 +235,37 @@ class HNCResearchRetriever:
                         summary=csum,
                     )
 
-        # Index 5BIT_OGHAM_HNC_LLM_INTEGRATION.md & HNC_UNIFIED_WHITE_PAPER.md sections
+        # Index latest published Zenodo arXiv preprint (DOI 10.5281/zenodo.25798666)
+        z_preprint_json = REPO_ROOT / "papers" / "aureon_gpnc_v2_ldlq_humaneval_arxiv" / ".zenodo.json"
+        if z_preprint_json.is_file() and "25798666" not in seen_rids:
+            try:
+                zmeta = json.loads(z_preprint_json.read_text(encoding="utf-8", errors="replace"))
+                desc_plain = re.sub(r"<[^>]+>", " ", str(zmeta.get("description") or ""))
+                desc_plain = (
+                    desc_plain.replace("&gt;", ">")
+                    .replace("&lt;", "<")
+                    .replace("&amp;", "&")
+                )
+                kw_str = ", ".join(str(k) for k in (zmeta.get("keywords") or []))
+                self._add_chunk(
+                    cid="zenodo:25798666",
+                    title=str(zmeta.get("title") or "Exact 1.750-Bit 4D-Lattice Quantization with Hessian-Cholesky LDLQ"),
+                    source="papers/aureon_gpnc_v2_ldlq_humaneval_arxiv/.zenodo.json",
+                    doi="10.5281/zenodo.25798666",
+                    record_id="25798666",
+                    pub_date=str(zmeta.get("publication_date") or "2026-12-30"),
+                    cluster="gpnc_v2_ldlq_humaneval_preprint",
+                    summary=f"{desc_plain} Keywords: {kw_str}",
+                )
+                seen_rids.add("25798666")
+            except Exception:
+                pass
+
+        # Index 5BIT_OGHAM_HNC_LLM_INTEGRATION.md, HNC_UNIFIED_WHITE_PAPER.md, and Wave 1-4 benchmarks/skeptic_killer/README.md
         for extra_rel in (
             "docs/whitepapers/5BIT_OGHAM_HNC_LLM_INTEGRATION.md",
             "docs/whitepapers/HNC_UNIFIED_WHITE_PAPER.md",
+            "benchmarks/skeptic_killer/README.md",
         ):
             ep = REPO_ROOT / extra_rel
             if ep.is_file():

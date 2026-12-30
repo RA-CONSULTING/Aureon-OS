@@ -238,6 +238,8 @@ def test_flagship_openai_sse_streaming_server(tmp_path: Path) -> None:
             health = json.loads(r.read().decode("utf-8"))
         assert health["ok"] is True
         assert health["sse_streaming"] is True
+        assert "gpnc_fused_cuda" in health
+        assert "gpnc_v2_4d_ldlq" in health["gpnc_fused_cuda"]["kernels_supported"]
 
         # 2. Streaming SSE POST /v1/chat/completions
         payload = json.dumps(
@@ -280,4 +282,31 @@ def test_flagship_openai_sse_streaming_server(tmp_path: Path) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_flagship_wave4_gpnc_cuda_and_zenodo_doi_integration() -> None:
+    from aureon.intelligence.flagship_aureon_llm import get_gpnc_fused_cuda_status
+    from aureon.intelligence.hnc_research_retriever import HNCResearchRetriever
+    from aureon.operator.sovereign_autonomous_cognition import tool_inspect_hnc_v2_and_gpnc
+
+    retr = HNCResearchRetriever()
+    hits = retr.search("10.5281/zenodo.25798666", top_k=2)
+    assert hits and hits[0]["exact_match"] is True
+    assert hits[0]["record_id"] == "25798666"
+    assert hits[0]["doi"] == "10.5281/zenodo.25798666"
+
+    v2 = tool_inspect_hnc_v2_and_gpnc()
+    assert v2["ok"] is True
+    assert v2["zenodo_doi"] == "10.5281/zenodo.25798666"
+    assert v2["fused_cuda_available"] is torch.cuda.is_available()
+    assert v2["wave2_ldlq"]["qwen2p5_7b"]["gpnc_v2_1p75b_ldlq"]["wikitext2_ppl"] < 11.0
+    assert v2["wave3_humaneval"]["tracks"]["1a_qwen_coder_7b_nf4"]["aureon_os_pass_at_1_pct"] == 76.83
+    assert v2["wave3_humaneval"]["tracks"]["1a_qwen_coder_7b_gpnc_v2_1p75b"]["aureon_os_pass_at_1_pct"] == 25.0
+    assert v2["wave4_fused_cuda"]["full_7b_end_to_end"]["gpnc_v2_fused_cuda_b1"]["tokens_per_sec_total"] > 25.0
+
+    st = get_gpnc_fused_cuda_status()
+    assert st["fused_cuda_available"] is torch.cuda.is_available()
+    assert "gpnc_v1_prime_spiral" in st["kernels_supported"]
+    assert st["verified_wave4_benchmark"]["b1_tok_s"] == 28.89
+
 

@@ -300,7 +300,8 @@ _HNC_EXPLAIN_RE = re.compile(
     re.I,
 )
 _HNC_V2_GPNC_RE = re.compile(
-    r"\b(ogham32|ogham|gpnc|prime\s+number\s+compression|prime\s+compression|vogel[- ]prime|"
+    r"\b(ogham32|ogham|gpnc|ldlq|prime\s+number\s+compression|prime\s+compression|vogel[- ]prime|"
+    r"4d[- ]lattice|fused\s+cuda|nvrtc|25798666|zero[- ]template\s+humaneval|"
     r"hnc\s+(?:harmonic\s+)?llm\s+(?:v2|version\s*2)|llm\s+(?:v2|version\s*2)|"
     r"chirp\s*bus|chirpbus|ocdm|fresnel|godel|gödel|polarquant|qjl|\brns\b)\b",
     re.I,
@@ -760,12 +761,31 @@ def _mirror_turn_to_obsidian(user_text: str, reply_text: str, route: str) -> Non
 
 
 def tool_inspect_hnc_v2_and_gpnc() -> dict[str, Any]:
-    """Verify HNC Harmonic LLM v2 (Ogham32 + GPNC + 36-ch Fresnel OCDM) & emit live SWAR chirp."""
+    """Verify HNC Harmonic LLM v2 (Ogham32 + GPNC v1/v2-LDLQ + Fused CUDA + 36-ch Fresnel OCDM)."""
     from aureon.core.chirp_bus_ocdm import OCDMFresnelModem, emit_ogham_swar_chirp
     from aureon.core.gpnc_prime_compression import P8, verify_baker_spectral_gap
     from aureon.decoders.ogham_wavepacket import OghamWavepacketCodec
 
+    fused_cuda_avail = False
+    try:
+        from aureon.core.gpnc_cuda_kernel import is_fused_cuda_available
+
+        fused_cuda_avail = bool(is_fused_cuda_available())
+    except Exception:
+        fused_cuda_avail = False
+
     receipt = _read_json(REPO_ROOT / "state" / "hnc_v2_gpnc_verification_receipt.json")
+    bench_dir = REPO_ROOT / "benchmarks" / "skeptic_killer"
+    w2_7b = _read_json(bench_dir / "wave2_wikitext2_qwen_qwen2p5-7b_receipt.json")
+    w2_1p5b = _read_json(bench_dir / "wave2_wikitext2_qwen_qwen2p5-1p5b_receipt.json")
+    w3_raw = _read_json(bench_dir / "wave3_humaneval_zero_template_receipt.json")
+    w4_cuda = _read_json(bench_dir / "wave4_fused_cuda_kernel_receipt.json")
+
+    w3_summary: dict[str, Any] = {}
+    for t_key, t_val in (w3_raw.get("tracks") or {}).items():
+        if isinstance(t_val, dict):
+            w3_summary[t_key] = {k: v for k, v in t_val.items() if k != "tasks"}
+
     codec = OghamWavepacketCodec("english_forfeda")
     sample = (
         b"The HNC Harmonic LLM v2 unifies Ogham32 wavepackets with Geometric Prime Number Compression "
@@ -787,6 +807,18 @@ def tool_inspect_hnc_v2_and_gpnc() -> dict[str, Any]:
         "rns_p8_moduli": list(P8),
         "ocdm": ocdm,
         "chirp_swar": chirp,
+        "fused_cuda_available": fused_cuda_avail,
+        "zenodo_doi": "10.5281/zenodo.25798666",
+        "wave2_ldlq": {
+            "qwen2p5_7b": (w2_7b.get("methods") or {}),
+            "qwen2p5_1p5b": (w2_1p5b.get("methods") or {}),
+        },
+        "wave3_humaneval": {
+            "dataset": w3_raw.get("dataset"),
+            "zero_templates_enforced": w3_raw.get("zero_templates_enforced"),
+            "tracks": w3_summary,
+        },
+        "wave4_fused_cuda": w4_cuda,
         "receipt": receipt,
     }
 
@@ -1841,6 +1873,40 @@ def synthesize_and_execute_skill(
     }
 
 
+_INPROCESS_7B_LOCK = threading.Lock()
+_INPROCESS_7B_FN: Any = None
+_INPROCESS_7B_META: dict[str, Any] = {}
+
+
+def register_inprocess_7b_generator(
+    fn: Any,
+    *,
+    model_label: str = "aureon-7b-gpnc-cuda",
+    meta: dict[str, Any] | None = None,
+) -> None:
+    """Register a live in-process Aureon-7B generator (e.g. fused 1.750-bit GPNC CUDA) as Path 0."""
+    global _INPROCESS_7B_FN, _INPROCESS_7B_META
+    with _INPROCESS_7B_LOCK:
+        _INPROCESS_7B_FN = fn
+        _INPROCESS_7B_META = {"active": True, "model_label": model_label, **dict(meta or {})}
+
+
+def clear_inprocess_7b_generator() -> None:
+    """Unregister any active in-process Aureon-7B generator."""
+    global _INPROCESS_7B_FN, _INPROCESS_7B_META
+    with _INPROCESS_7B_LOCK:
+        _INPROCESS_7B_FN = None
+        _INPROCESS_7B_META = {}
+
+
+def get_inprocess_7b_status() -> dict[str, Any]:
+    """Return status metadata for the registered in-process Aureon-7B backend, if any."""
+    with _INPROCESS_7B_LOCK:
+        if _INPROCESS_7B_FN is None:
+            return {"active": False}
+        return dict(_INPROCESS_7B_META)
+
+
 _SERVER_11435_STATE: dict[str, float | bool] = {"ts": 0.0, "up": False}
 
 
@@ -1908,6 +1974,45 @@ def query_aureon_7b(
         if history:
             messages.extend(history[-12:])
         messages.append({"role": "user", "content": user_msg})
+
+    # Path 0: Registered in-process local 7B generator (e.g. Flagship --backend gpnc_cuda fused 1.750-bit CUDA)
+    with _INPROCESS_7B_LOCK:
+        inproc_fn = _INPROCESS_7B_FN
+        inproc_meta = dict(_INPROCESS_7B_META)
+    if inproc_fn is not None:
+        try:
+            inproc_out = inproc_fn(messages, max_tokens, temperature)
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            if isinstance(inproc_out, dict):
+                txt = str(inproc_out.get("text") or "").strip()
+                usage = dict(inproc_out.get("usage") or {})
+                tok_s = inproc_out.get("tokens_per_sec")
+            else:
+                txt = str(inproc_out or "").strip()
+                usage = {}
+                tok_s = None
+            return {
+                "ok": bool(txt),
+                "model": str(inproc_meta.get("model_label") or AUREON_7B_MODEL),
+                "provider_mode": AUREON_OWN_PROVIDER,
+                "text": txt,
+                "usage": usage,
+                "tokens_per_sec": tok_s,
+                "gpnc_cuda": inproc_meta,
+                "hnc_gears": {},
+                "elapsed_ms": elapsed_ms,
+                "borrowed_model_fallback": False,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "model": str(inproc_meta.get("model_label") or AUREON_7B_MODEL),
+                "provider_mode": AUREON_OWN_PROVIDER,
+                "text": "",
+                "error": f"{type(exc).__name__}: {exc}",
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "borrowed_model_fallback": False,
+            }
 
     # Path 1: Local Aureon-7B OpenAI server (:11435) when running
     if _is_11435_reachable():
@@ -2129,15 +2234,43 @@ class SovereignAutonomousCognition:
         venues = ex.get("execution_venues") or {}
         ra = runtime_authority(REPO_ROOT)
 
+        inproc_st = get_inprocess_7b_status()
+        fused_cuda_ok = False
+        try:
+            from aureon.core.gpnc_cuda_kernel import is_fused_cuda_available
+
+            fused_cuda_ok = bool(is_fused_cuda_available())
+        except Exception:
+            fused_cuda_ok = False
+
+        if inproc_st.get("active"):
+            active_7b_ready = True
+            active_7b_device = str(inproc_st.get("device") or "cuda")
+            active_7b_quant = str(inproc_st.get("quantize") or "gpnc_1p75b_fused_cuda")
+            active_7b_backend = str(inproc_st.get("model_label") or "gpnc_cuda")
+        elif readyz_7b.get("ready"):
+            active_7b_ready = True
+            active_7b_device = str(readyz_7b.get("device") or "cuda")
+            active_7b_quant = readyz_7b.get("quantize")
+            active_7b_backend = f"aureon_server ({AUREON_7B_BASE})"
+        else:
+            ollama_tag = os.environ.get("AUREON_OLLAMA_MODEL", "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M")
+            active_7b_ready = True
+            active_7b_device = f"local Ollama ({ollama_tag})"
+            active_7b_quant = "Q4_K_M_GGUF"
+            active_7b_backend = f"ollama:{ollama_tag}"
+
         snap = {
             "captured_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "borrowed_model_fallback": False,
             "provider_mode": AUREON_OWN_PROVIDER,
             "model": AUREON_7B_MODEL,
-            "aureon_7b_ready": bool(readyz_7b.get("ready")),
-            "aureon_7b_device": readyz_7b.get("device"),
-            "aureon_7b_quantize": readyz_7b.get("quantize"),
-            "aureon_7b_lora": bool(readyz_7b.get("lora_adapter")),
+            "aureon_7b_ready": active_7b_ready,
+            "aureon_7b_device": active_7b_device,
+            "aureon_7b_backend": active_7b_backend,
+            "aureon_7b_quantize": active_7b_quant,
+            "aureon_7b_lora": bool(readyz_7b.get("lora_adapter") or inproc_st.get("lora_adapter")),
+            "gpnc_fused_cuda_available": fused_cuda_ok,
             "hnc_live": field_g.get("freshness_status") == "fresh"
             and bool(field_g.get("available")),
             "hnc": {
@@ -2834,7 +2967,13 @@ class SovereignAutonomousCognition:
             is_energy = bool(_ENERGY_RE.search(norm)) and not is_noaa_direct and not is_eonet_direct and not is_natural_world_science and not is_universal_hub_direct and not is_data_sources_catalog_q and not is_unified_coding_q
             is_affect = bool(_AFFECT_RE.search(norm)) and not is_unified_coding_q
             is_world = raw_is_world and not is_usgs_direct and not is_noaa_direct and not is_eonet_direct and not is_natural_world_science and not is_universal_hub_direct and not is_data_sources_catalog_q and not is_unified_coding_q
-            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and not is_hnc_research_citation_q and not is_unified_coding_q
+            is_gpnc_cuda_specific = bool(
+                re.search(
+                    r"\b(gpnc|ldlq|fused\s+cuda|nvrtc|25798666|humaneval|1\.750?[- ]?bit|4d[- ]lattice|ogham32|chirp\s*bus|ocdm)\b",
+                    low_norm,
+                )
+            )
+            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and (is_gpnc_cuda_specific or not is_hnc_research_citation_q) and not is_unified_coding_q
             is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q
             is_obsidian_sync = bool(_OBSIDIAN_SYNC_RE.search(norm))
             is_obsidian = bool(_OBSIDIAN_RE.search(norm)) and not is_obsidian_sync
@@ -3792,46 +3931,101 @@ class SovereignAutonomousCognition:
                     tool_outputs["repo_search"] = repo_res[:500]
                     _add_step("hnc_master_equation", f"step={hnc.get('step')} gamma={gam_s}", ts)
 
-                # ── 2g2. HNC Harmonic LLM v2 (Ogham32 + GPNC + ChirpBus 36-Ch OCDM) ──
+                # ── 2g2. HNC Harmonic LLM v2 (Ogham32 + GPNC v1/v2-LDLQ + Fused CUDA + ChirpBus OCDM) ──
                 if is_hnc_v2 and not is_story_book and not is_desktop_action:
                     ts = time.perf_counter()
                     detected_intents.append("hnc_v2_ogham_gpnc_chirp")
                     v2 = tool_inspect_hnc_v2_and_gpnc()
                     tool_outputs["hnc_v2_gpnc"] = v2
-                    tools_executed.extend(["ogham32_codec", "gpnc_prime_compression", "chirp_bus_ocdm"])
+                    tools_executed.extend(["ogham32_codec", "gpnc_prime_compression", "gpnc_fused_cuda", "chirp_bus_ocdm"])
                     sources_cited.extend([
                         "aureon/decoders/ogham_wavepacket.py",
                         "aureon/core/gpnc_prime_compression.py",
+                        "aureon/core/gpnc_v2_ldlq.py",
+                        "aureon/core/gpnc_cuda_kernel.py",
                         "aureon/core/chirp_bus_ocdm.py",
-                        "state/hnc_v2_gpnc_verification_receipt.json",
+                        "benchmarks/skeptic_killer/wave2_wikitext2_qwen_qwen2p5-7b_receipt.json",
+                        "benchmarks/skeptic_killer/wave3_humaneval_zero_template_receipt.json",
+                        "benchmarks/skeptic_killer/wave4_fused_cuda_kernel_receipt.json",
                     ])
                     rec = v2.get("receipt") or {}
                     p7 = rec.get("canonical_7b_gpnc_benchmark") or {}
-                    lv2 = rec.get("local_v2_prototype") or {}
                     alg = rec.get("algebraic_checks") or {}
                     ocdm = v2.get("ocdm") or {}
                     ch = v2.get("chirp_swar") or {}
+
+                    w2_7b_m = (v2.get("wave2_ldlq") or {}).get("qwen2p5_7b") or {}
+                    w2_ldlq = w2_7b_m.get("gpnc_v2_1p75b_ldlq") or {}
+                    w2_rtn = w2_7b_m.get("gpnc_v1_1p75b_rtn") or {}
+                    w2_nf4 = w2_7b_m.get("nf4_4bit_bnb") or {}
+
+                    w4_e2e = (v2.get("wave4_fused_cuda") or {}).get("full_7b_end_to_end") or {}
+                    w4_micro = (v2.get("wave4_fused_cuda") or {}).get("layer_microbenchmark") or {}
+                    w4_b1 = w4_e2e.get("gpnc_v2_fused_cuda_b1") or {}
+                    w4_b4 = w4_e2e.get("gpnc_v2_fused_cuda_b4") or {}
+                    w4_nf4_b1 = w4_e2e.get("nf4_4bit_bnb_b1") or {}
+                    w4_nf4_b4 = w4_e2e.get("nf4_4bit_bnb_b4") or {}
+                    w4_par = w4_e2e.get("wikitext2_146w_parity_check") or {}
+
+                    w3_tr = (v2.get("wave3_humaneval") or {}).get("tracks") or {}
+                    w3_nf4 = w3_tr.get("1a_qwen_coder_7b_nf4") or {}
+                    w3_gpnc = w3_tr.get("1a_qwen_coder_7b_gpnc_v2_1p75b") or {}
+                    w3_a7b = w3_tr.get("1b_aureon7b_nf4_coding_lora") or {}
+
+                    ldlq_part = ""
+                    if w2_ldlq:
+                        ldlq_part = (
+                            f" **GPNC v2-LDLQ (1.750 b/param exact, Zenodo DOI `{v2.get('zenodo_doi')}`):** "
+                            f"4D quaternion lattice + double-sided block-Hadamard + Hessian-Cholesky LDLQ collapses "
+                            f"`Qwen2.5-7B` 146×2,048 WikiText-2 PPL **178×** from {w2_rtn.get('wikitext2_ppl', 1899.24):.2f} "
+                            f"to **{w2_ldlq.get('wikitext2_ppl', 10.67):.2f}** in **{w2_ldlq.get('linear_weights_gib', 1.330):.3f} GiB** "
+                            f"linear weights ({w2_ldlq.get('linear_compression_vs_bf16_x', 9.141):.3f}× vs BF16, vs "
+                            f"{w2_nf4.get('wikitext2_ppl', 7.10):.2f} PPL in {w2_nf4.get('linear_weights_gib', 3.135):.3f} GiB for 4-bit NF4)."
+                        )
+
+                    cuda_part = ""
+                    if w4_b1:
+                        cuda_part = (
+                            f" **Wave 4 Zero-Dependency Fused CUDA Kernel** (live on this GPU: `{v2.get('fused_cuda_available')}`): "
+                            f"reaches **{w4_b1.get('tokens_per_sec_total', 28.89):.2f} tok/s** at B=1 ({w4_b1.get('peak_vram_gib', 3.557):.3f} GiB peak VRAM) "
+                            f"and **{w4_b4.get('tokens_per_sec_total', 89.64):.2f} total tok/s** at B=4 ({w4_b4.get('peak_vram_gib', 3.569):.3f} GiB peak), "
+                            f"beating 4-bit NF4 (`{w4_nf4_b1.get('tokens_per_sec_total', 22.03):.2f}` B=1 / `{w4_nf4_b4.get('tokens_per_sec_total', 62.36):.2f}` B=4 "
+                            f"at `{w4_nf4_b1.get('peak_vram_gib', 5.217):.3f}` GiB) by **+31% (B=1) / +44% (B=4)** while saving **1.66 GiB VRAM** "
+                            f"(196-layer linear time {w4_micro.get('est_196_layer_7b_m1_eager_ms', 626.1):.1f} ms -> **{w4_micro.get('est_196_layer_7b_m1_fused_ms', 10.9):.1f} ms**, "
+                            f"**{w4_micro.get('est_196_layer_7b_m1_speedup_x', 57.44):.1f}×**; 146-window WikiText-2 parity delta `{w4_par.get('delta_ppl', -0.003):+.4f}` PPL)."
+                        )
+
+                    he_part = ""
+                    if w3_nf4 and w3_gpnc:
+                        he_part = (
+                            f" **Wave 3 Zero-Template HumanEval (164 official tasks, 0 hidden-test leakage):** "
+                            f"Aureon-OS isolated `python -I` + AST beam-search + traceback retry lifts `Qwen2.5-Coder-7B-Instruct` "
+                            f"from {w3_nf4.get('naked_pass_at_1_pct')}% ({w3_nf4.get('naked_pass_at_1_count')}/164) to **{w3_nf4.get('aureon_os_pass_at_1_pct')}%** "
+                            f"({w3_nf4.get('aureon_os_pass_at_1_count')}/164, +{w3_nf4.get('aureon_os_net_uplift_pts')} pts) in NF4, and from "
+                            f"{w3_gpnc.get('naked_pass_at_1_pct')}% ({w3_gpnc.get('naked_pass_at_1_count')}/164) to **{w3_gpnc.get('aureon_os_pass_at_1_pct')}%** "
+                            f"({w3_gpnc.get('aureon_os_pass_at_1_count')}/164, **+{w3_gpnc.get('aureon_os_net_uplift_pts')} pts**, 0 regressions) in pure-PTQ 1.750-bit GPNC v2-LDLQ "
+                            f"(`aureon-7b-v65k` coding_lora baseline: {w3_a7b.get('naked_pass_at_1_pct')}% functional, syntax valid {w3_a7b.get('naked_syntax_valid_pct')}% -> {w3_a7b.get('aureon_os_syntax_valid_pct')}%)."
+                        )
+
                     segments.append(
-                        f"{prefix if not segments else ''}HNC Harmonic LLM (v2) + Ogham32 + GPNC + ChirpBus OCDM live verification: "
+                        f"{prefix if not segments else ''}HNC Harmonic LLM (v2) + Ogham32 + GPNC v2-LDLQ + Fused CUDA + ChirpBus OCDM live verification: "
                         f"Ogham32 causal FST compresses English prose to {v2['live_ogham32_bpb']} bpb "
                         f"({v2['live_ogham32_compression_vs_utf8']}x vs UTF-8, lossless roundtrip={v2['roundtrip_ok']}), "
                         f"packing {ch.get('syms_5bit')} 5-bit symbols into {ch.get('swar_words')} uint64 SWAR word(s) "
                         f"on singleton `aureon_chirp_bus` (emitted={ch.get('emitted')}). "
                         f"36-channel Fresnel OCDM verified at {ocdm.get('noiseless_max_err'):.2e} noiseless error, "
                         f"+{ocdm.get('matched_filter_output_snr_db')} dB SNR at 0 dB AWGN, and 1,024-byte checkpoint frames "
-                        f"({ocdm.get('compression_vs_2949120b')}x vs 2.95 MB BF16). "
-                        f"GPNC prime-spiral 1.750 b/param compression verified read-only on canonical `aureon-7b-v65k` tensors "
-                        f"({p7.get('measured_ratio_vs_bf16', 9.14)}x vs BF16, mean cosine={p7.get('mean_cosine_similarity')}, "
-                        f"projected 7B weights {p7.get('projected_full_7b_gpnc_1p75b_gib')} GiB vs {p7.get('projected_full_7b_bf16_gib')} GiB BF16), "
-                        f"with Baker prime-log gap={v2['baker_spectral_gap']}, 8/12-prime RNS matmul max error="
-                        f"{alg.get('rns_p8_matmul_max_err', 0)}/{alg.get('rns_p12_matmul_max_err', 0)}, "
-                        f"and Hybrid PolarQuant-QJL KV={alg.get('hybrid_polar_qjl_kv_bpe', 1.25)} b/el. "
-                        f"Local `HNCHarmonicLLMv2` prototype ({lv2.get('params')} params, 9 Auris KV heads) trained cleanly "
-                        f"(loss {lv2.get('train_loss_start')} -> {lv2.get('train_loss_end')}, cue recall="
-                        f"{lv2.get('inline_eq_dollar_cue_recall_pct')}%). "
-                        f"Epistemic status: Gates 01–04 math/code/7B-slice VERIFIED; Gate 05 full 70B–280B pretraining remains TO_VERIFY."
+                        f"({ocdm.get('compression_vs_2949120b')}x vs 2.95 MB BF16), Baker prime-log gap={v2['baker_spectral_gap']}, "
+                        f"8/12-prime RNS matmul max error={alg.get('rns_p8_matmul_max_err', 0)}/{alg.get('rns_p12_matmul_max_err', 0)}."
+                        f"{ldlq_part}{cuda_part}{he_part} "
+                        f"Canonical `aureon-7b-v65k` read-only GPNC v1 check: {p7.get('measured_ratio_vs_bf16', 9.14)}x vs BF16, "
+                        f"now also accelerated by `gpnc_v1_gemv_m1_4r` in `aureon/core/gpnc_cuda_kernel.py`."
                     )
-                    _add_step("hnc_v2_ogham_gpnc_chirp", f"bpb={v2['live_ogham32_bpb']} emitted={ch.get('emitted')}", ts)
+                    _add_step(
+                        "hnc_v2_ogham_gpnc_chirp",
+                        f"bpb={v2['live_ogham32_bpb']} fused_cuda={v2['fused_cuda_available']} doi=25798666",
+                        ts,
+                    )
 
                 # ── 2g3. Obsidian Connectome Knowledge Bank Sync / Search / Read ──
                 if is_obsidian_sync and not is_story_book and not is_desktop_action:
@@ -3930,7 +4124,8 @@ class SovereignAutonomousCognition:
                         f"Connectome {conn.get('woven')}/{conn.get('nodes')} woven ({conn.get('coverage_pct')}%, unfelt={conn.get('unfelt')}), "
                         f"Exchanges (0 TLS errors={ex.get('ssl_errors', 0) == 0}: Kraken margin live, Binance & Alpaca ready), "
                         f"Autonomy=`{state['autonomy']['mode']}` (`may_act={state['autonomy']['may_act']}`), "
-                        f"and local `aureon-7b-v65k` active on {state.get('aureon_7b_device')}."
+                        f"local `aureon-7b-v65k` active on {state.get('aureon_7b_device') or state.get('aureon_7b_backend') or 'local backend'}, "
+                        f"and fused 1.750-bit GPNC CUDA kernel ready=`{state.get('gpnc_fused_cuda_available')}`."
                     )
                     tool_outputs["sense_organism"] = sense_raw[:400]
                     _add_step("sense_organism", f"woven={conn.get('woven')}/{conn.get('nodes')}", ts)

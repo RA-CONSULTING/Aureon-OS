@@ -703,6 +703,73 @@ def get_flagship_replay_stats(replay_path: Path = FLAGSHIP_REPLAY_PATH) -> Dict[
     }
 
 
+def get_gpnc_fused_cuda_status(active_meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Probe live zero-dependency NVRTC fused 1.750-bit GPNC CUDA availability & verified Wave 4 telemetry."""
+    fused_ok = False
+    cuda_ok = False
+    gpu_name = None
+    vram_free_gib = None
+    vram_total_gib = None
+    try:
+        import torch
+
+        cuda_ok = bool(torch.cuda.is_available())
+        if cuda_ok:
+            gpu_name = torch.cuda.get_device_name(0)
+            free_b, total_b = torch.cuda.mem_get_info(0)
+            vram_free_gib = round(free_b / (1024**3), 3)
+            vram_total_gib = round(total_b / (1024**3), 3)
+    except Exception:
+        pass
+    try:
+        from aureon.core.gpnc_cuda_kernel import is_fused_cuda_available
+
+        fused_ok = bool(is_fused_cuda_available())
+    except Exception:
+        fused_ok = False
+
+    canon_st = REPO_ROOT / "runs" / "aureon-7b-v65k" / "hf" / "model.safetensors"
+    v2_ckpt = REPO_ROOT / "runs" / "qwen2p5-coder-7b-gpnc-v2-1p75b" / "model_gpnc_v2_1p75b.pt"
+    gpnc_lora = REPO_ROOT / "models" / "aureon-7b-v65k" / "gpnc_residual_lora"
+    flagship_lora = REPO_ROOT / "models" / "aureon-7b-v65k" / "unified_flagship_lora"
+
+    w4_summary: Dict[str, Any] = {}
+    w4_path = REPO_ROOT / "benchmarks" / "skeptic_killer" / "wave4_fused_cuda_kernel_receipt.json"
+    if w4_path.is_file():
+        try:
+            w4 = json.loads(w4_path.read_text(encoding="utf-8"))
+            e2e = w4.get("full_7b_end_to_end") or {}
+            b1 = e2e.get("gpnc_v2_fused_cuda_b1") or {}
+            b4 = e2e.get("gpnc_v2_fused_cuda_b4") or {}
+            w4_summary = {
+                "linear_weights_gib": e2e.get("gpnc_v2_1p75b_linear_weights_gib"),
+                "b1_tok_s": b1.get("tokens_per_sec_total"),
+                "b1_peak_vram_gib": b1.get("peak_vram_gib"),
+                "b4_tok_s": b4.get("tokens_per_sec_total"),
+                "b4_peak_vram_gib": b4.get("peak_vram_gib"),
+                "speedup_vs_nf4_b1_x": e2e.get("b1_speedup_fused_vs_nf4_x"),
+                "speedup_vs_eager_b1_x": e2e.get("b1_speedup_fused_vs_eager_x"),
+                "zenodo_doi": "10.5281/zenodo.25798666",
+            }
+        except Exception:
+            pass
+
+    return {
+        "cuda_available": cuda_ok,
+        "fused_cuda_available": fused_ok,
+        "gpu_name": gpu_name,
+        "vram_free_gib": vram_free_gib,
+        "vram_total_gib": vram_total_gib,
+        "kernels_supported": ["gpnc_v1_prime_spiral", "gpnc_v2_4d_ldlq"],
+        "canonical_7b_weights_present": canon_st.is_file(),
+        "gpnc_v2_7b_checkpoint_present": v2_ckpt.is_file(),
+        "gpnc_residual_lora_present": (gpnc_lora / "adapter_config.json").is_file(),
+        "unified_flagship_lora_present": (flagship_lora / "adapter_config.json").is_file(),
+        "verified_wave4_benchmark": w4_summary,
+        "active_inprocess_gpnc": dict(active_meta) if active_meta else None,
+    }
+
+
 class FlagshipAureonLLM:
     """Unified Flagship Aureon-7B Client & On-The-Fly Orchestrator (32K Context, Zero External LLMs)."""
 
@@ -721,6 +788,10 @@ class FlagshipAureonLLM:
         force_cpu_ollama: bool = False,
         replay_path: Path = FLAGSHIP_REPLAY_PATH,
         auto_crystallize: bool = True,
+        gpnc_mode: str = "gpnc_v1",
+        gpnc_model_dir: str = "",
+        gpnc_lora_dir: str = "",
+        gpnc_v2_checkpoint: str = "",
     ) -> None:
         self.backend = backend
         self.aureon_server_url = (
@@ -743,10 +814,193 @@ class FlagshipAureonLLM:
         self.force_cpu_ollama = bool(force_cpu_ollama)
         self.replay_path = Path(replay_path)
         self.auto_crystallize = bool(auto_crystallize)
+        self.gpnc_mode = str(gpnc_mode or "gpnc_v1").strip().lower()
+        self.gpnc_model_dir = str(gpnc_model_dir or "").strip()
+        self.gpnc_lora_dir = str(gpnc_lora_dir or "").strip()
+        self.gpnc_v2_checkpoint = str(gpnc_v2_checkpoint or "").strip()
+        self._gpnc_cuda_model: Any = None
+        self._gpnc_cuda_tok: Any = None
+        self._gpnc_cuda_meta: Dict[str, Any] = {}
+        self._gpnc_cuda_gen_fn: Optional[Callable[[List[Dict[str, str]], int, float], Dict[str, Any]]] = None
         self._cognition: Any = None
+
+    def _ensure_gpnc_cuda_backend(self) -> Callable[[List[Dict[str, str]], int, float], Dict[str, Any]]:
+        """Lazily load local 1.750-bit GPNC fused-CUDA 7B weights in-process and register Path 0 cognition."""
+        if self._gpnc_cuda_gen_fn is not None:
+            return self._gpnc_cuda_gen_fn
+
+        import sys as _sys
+        import threading as _threading
+        import torch
+        from transformers import AutoTokenizer
+
+        if not torch.cuda.is_available():
+            raise RuntimeError("--backend gpnc_cuda requires a local CUDA GPU.")
+
+        t_load = time.perf_counter()
+        mode = self.gpnc_mode
+        lora_meta: Optional[Dict[str, Any]] = None
+        use_chat_template = False
+
+        if mode == "gpnc_v2":
+            from aureon.core.gpnc_v2_ldlq import load_hf_causal_lm_gpnc_v2
+
+            default_ckpt = REPO_ROOT / "runs" / "qwen2p5-coder-7b-gpnc-v2-1p75b" / "model_gpnc_v2_1p75b.pt"
+            ckpt_path: Optional[Path] = Path(self.gpnc_v2_checkpoint) if self.gpnc_v2_checkpoint else None
+            model_dir = self.gpnc_model_dir
+            if ckpt_path is None and not model_dir and default_ckpt.is_file():
+                ckpt_path = default_ckpt
+                model_dir = "Qwen/Qwen2.5-Coder-7B-Instruct"
+            elif not model_dir:
+                model_dir = str(REPO_ROOT / "runs" / "aureon-7b-v65k" / "hf")
+
+            model, gpnc_stats = load_hf_causal_lm_gpnc_v2(
+                model_dir,
+                checkpoint_path=ckpt_path,
+                device="cuda",
+                dtype=torch.bfloat16,
+            )
+            is_local_m = Path(model_dir).is_dir()
+            tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=is_local_m)
+            use_chat_template = bool(getattr(tok, "chat_template", None)) and not is_local_m
+            model_label = f"gpnc_cuda:{gpnc_stats.get('mode', 'gpnc_v2_1p75b')} ({Path(model_dir).name})"
+        else:
+            from aureon.core.gpnc_prime_compression import load_hf_causal_lm_gpnc
+
+            model_dir = self.gpnc_model_dir or str(REPO_ROOT / "runs" / "aureon-7b-v65k" / "hf")
+            model, gpnc_stats = load_hf_causal_lm_gpnc(
+                model_dir,
+                device="cuda",
+                dtype=torch.bfloat16,
+            )
+            tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+            lora_cand = self.gpnc_lora_dir
+            if not lora_cand:
+                for cand in (
+                    REPO_ROOT / "models" / "aureon-7b-v65k" / "gpnc_residual_lora",
+                    REPO_ROOT / "models" / "aureon-7b-v65k" / "unified_flagship_lora",
+                ):
+                    if (cand / "adapter_config.json").is_file():
+                        lora_cand = str(cand)
+                        break
+            if lora_cand and Path(lora_cand).is_dir():
+                train_dir = str(REPO_ROOT / "training")
+                if train_dir not in _sys.path:
+                    _sys.path.insert(0, train_dir)
+                from aureon_lora import load_lora_adapter
+
+                lora_meta = load_lora_adapter(model, Path(lora_cand))
+            model_label = (
+                f"gpnc_cuda:aureon-7b-v65k+gpnc_1p75b"
+                + (f"+{Path(lora_cand).name}" if lora_meta else "")
+            )
+
+        eos_id = tok.eos_token_id
+        if eos_id is None and tok.eos_token:
+            eos_id = tok.convert_tokens_to_ids(tok.eos_token)
+        if eos_id is None:
+            eos_id = 1
+        pad_id = tok.pad_token_id if tok.pad_token_id is not None else eos_id
+
+        vram_loaded_gib = round(torch.cuda.memory_allocated(0) / (1024**3), 3)
+        load_sec = round(time.perf_counter() - t_load, 2)
+        gen_lock = _threading.Lock()
+
+        meta: Dict[str, Any] = {
+            "active": True,
+            "mode": mode,
+            "model_label": model_label,
+            "model_dir": model_dir,
+            "device": f"cuda:0 ({torch.cuda.get_device_name(0)})",
+            "quantize": gpnc_stats.get("mode", mode),
+            "fused_cuda_kernel": bool(gpnc_stats.get("fused_cuda_kernel")),
+            "gpnc_linear_gib": gpnc_stats.get("gpnc_linear_gib"),
+            "linear_compression_ratio_vs_bf16": gpnc_stats.get("linear_compression_ratio_vs_bf16"),
+            "vram_loaded_gib": vram_loaded_gib,
+            "load_seconds": load_sec,
+            "lora_adapter": Path(self.gpnc_lora_dir).name if (lora_meta and self.gpnc_lora_dir) else (
+                Path(str(lora_meta.get("adapter_dir", ""))).name if lora_meta else None
+            ),
+            "last_gen": None,
+        }
+
+        def _gpnc_generate(messages: List[Dict[str, str]], max_toks: int, temp: float) -> Dict[str, Any]:
+            if use_chat_template:
+                prompt_str = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            else:
+                lines_p = [f"{str(m.get('role') or 'user')}: {str(m.get('content') or '')}" for m in messages]
+                lines_p.append("assistant:")
+                prompt_str = "\n".join(lines_p)
+
+            enc = tok(prompt_str, return_tensors="pt")
+            max_in = max(512, self.context_window - min(int(max_toks), 1024) - 16)
+            in_ids = enc.input_ids[:, -max_in:].to("cuda")
+            att_mask = enc.attention_mask[:, -max_in:].to("cuda")
+            n_new = max(32, min(int(max_toks), 1024))
+
+            gen_kw: Dict[str, Any] = {
+                "attention_mask": att_mask,
+                "max_new_tokens": n_new,
+                "do_sample": temp > 0.0,
+                "pad_token_id": pad_id,
+                "eos_token_id": eos_id,
+                "use_cache": True,
+                "repetition_penalty": 1.05 if temp > 0.0 else 1.03,
+            }
+            if temp > 0.0:
+                gen_kw["temperature"] = float(temp)
+                gen_kw["top_p"] = 0.9
+
+            with gen_lock, torch.inference_mode():
+                torch.cuda.synchronize()
+                t0_g = time.perf_counter()
+                out_ids = model.generate(in_ids, **gen_kw)
+                torch.cuda.synchronize()
+                dt_g = max(time.perf_counter() - t0_g, 1e-6)
+
+            gen_tokens = out_ids[0, in_ids.shape[1] :].detach().cpu().tolist()
+            n_gen = len(gen_tokens)
+            tok_s = round(n_gen / dt_g, 2)
+            raw_txt = tok.decode(gen_tokens, skip_special_tokens=True)
+            for stop_m in ("\nuser:", "\nsystem:", "\nassistant:"):
+                s_idx = raw_txt.find(stop_m)
+                if s_idx != -1:
+                    raw_txt = raw_txt[:s_idx]
+            clean_txt = raw_txt.strip()
+            peak_gib = round(torch.cuda.max_memory_allocated(0) / (1024**3), 3)
+            meta["last_gen"] = {
+                "prompt_tokens": int(in_ids.shape[1]),
+                "completion_tokens": n_gen,
+                "elapsed_seconds": round(dt_g, 3),
+                "tokens_per_sec": tok_s,
+                "peak_vram_gib": peak_gib,
+            }
+            return {
+                "text": clean_txt,
+                "tokens_per_sec": tok_s,
+                "usage": {
+                    "prompt_tokens": int(in_ids.shape[1]),
+                    "completion_tokens": n_gen,
+                    "total_tokens": int(in_ids.shape[1]) + n_gen,
+                },
+            }
+
+        self._gpnc_cuda_model = model
+        self._gpnc_cuda_tok = tok
+        self._gpnc_cuda_meta = meta
+        self._gpnc_cuda_gen_fn = _gpnc_generate
+        if self.tokenizer is None:
+            self.tokenizer = tok
+
+        from aureon.operator.sovereign_autonomous_cognition import register_inprocess_7b_generator
+
+        register_inprocess_7b_generator(_gpnc_generate, model_label=model_label, meta=meta)
+        return _gpnc_generate
 
     def get_cognition(self) -> Any:
         """Lazily initialize the full 4,800-line SovereignAutonomousCognition coordinator."""
+        if self.backend == "gpnc_cuda" or (self.backend == "auto" and self.resolve_active_backend() == "gpnc_cuda"):
+            self._ensure_gpnc_cuda_backend()
         if self._cognition is None:
             if self.force_cpu_ollama:
                 os.environ["AUREON_OLLAMA_CPU_ONLY"] = "1"
@@ -938,14 +1192,15 @@ class FlagshipAureonLLM:
                 "timestamp provenance (`orders=0` observation lock), every Python synthesis passes AST static safety and "
                 "isolated `python -I` Test Pilot unit assertions prior to delivery, and credential/destructive boundaries "
                 "remain fail-closed at Stage 0.\n"
-                "- **Sub-2-Bit GPNC & Continual Replay Crystallization**: Across canonical `aureon-7b-v65k` projections, "
-                "Walsh-Hadamard + 1.750-bit Vogel-Prime spiral quantization achieves a `9.1429x` footprint reduction "
-                "(`13.03 GiB` BF16 down to `1.43 GiB` linear buffers, `mean cosine = 0.8945`, Baker prime-log spectral gap "
-                "`>= 0.012903`, and `0` max absolute error across 8-prime and 12-prime carry-free RNS-CRT integer matrix "
-                "multiplication). High-signal runtime discoveries verified through first-principles physics invariants, "
-                "multi-domain Layer 01 folding, or `Test Pilot` unit suites are automatically SHA-256 deduplicated and "
-                "crystallized into `state/flagship_on_the_fly_replay.jsonl` for single-command continual Rank-32 QLoRA "
-                "weight consolidation (`scripts/consolidate_on_the_fly_into_weights.py`) while keeping the Isambard-AI "
+                "- **Sub-2-Bit GPNC v2-LDLQ, Zero-Dependency Fused CUDA Kernel & Continual Replay (`10.5281/zenodo.25798666`)**: "
+                "Exact 1.750-bit quad-packed 4D-lattice quantization with double-sided block-Hadamard rotation and Hessian-Cholesky "
+                "LDLQ achieves a `9.1429x` linear footprint cut (`12.15 GiB` BF16 -> `1.330 GiB` linear buffers), collapsing `Qwen2.5-7B` "
+                "WikiText-2 perplexity `178x` (`1,899.24 -> 10.67`) and `Qwen2.5-1.5B` `11,971x` (`279,275.6 -> 23.33`), while Aureon's "
+                "header-free NVRTC fused CUDA GEMV kernel (`aureon/core/gpnc_cuda_kernel.py`) runs live 7B decode at `28.89 tok/s` (B=1, "
+                "`3.557 GiB` peak VRAM) and `89.64 tok/s` (B=4, `3.569 GiB` peak), beating 4-bit NF4 (`22.03` / `62.36 tok/s`, `5.22 GiB`) "
+                "by `+31%` / `+44%` with `1.66 GiB` less VRAM. Zero-template official HumanEval verification lifts `Qwen2.5-Coder-7B-Instruct` "
+                "to `76.83%` (NF4) and `25.00%` (`+3.05 pts`, `0` regressions in pure-PTQ `1.750b`). High-signal runtime discoveries are "
+                "SHA-256 deduplicated and crystallized into `state/flagship_on_the_fly_replay.jsonl` while keeping the Isambard-AI "
                 "base checkpoint 100% SHA-256 immutable."
             )
 
@@ -977,9 +1232,15 @@ class FlagshipAureonLLM:
                     return "ollama"
         except Exception:
             pass
+        # 3. Fallback to in-process fused 1.750-bit GPNC CUDA engine if canonical weights & CUDA exist
+        gpnc_st = get_gpnc_fused_cuda_status()
+        if gpnc_st.get("fused_cuda_available") and (
+            gpnc_st.get("canonical_7b_weights_present") or gpnc_st.get("gpnc_v2_7b_checkpoint_present")
+        ):
+            return "gpnc_cuda"
         raise RuntimeError(
-            "No local Flagship Aureon-7B backend reachable. Run `ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M` "
-            "or start `training/aureon_chat_server.py --port 11435`."
+            "No local Flagship Aureon-7B backend reachable. Run `ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M`, "
+            "pass `--backend gpnc_cuda`, or start `training/aureon_chat_server.py --port 11435`."
         )
 
     def _call_raw_model(
@@ -993,6 +1254,12 @@ class FlagshipAureonLLM:
         capped_max = max(64, min(int(max_tokens), MAX_NEW_TOKENS_CAP))
         if active == "inprocess" and self.inprocess_generate_fn is not None:
             return self.inprocess_generate_fn(messages, capped_max, temperature), "inprocess_flagship_7b"
+
+        if active == "gpnc_cuda":
+            gen_fn = self._ensure_gpnc_cuda_backend()
+            out = gen_fn(messages, capped_max, temperature)
+            txt = str(out.get("text") if isinstance(out, dict) else out).strip()
+            return txt, str(self._gpnc_cuda_meta.get("model_label") or "gpnc_cuda")
 
         if active == "aureon_server":
             payload = {
@@ -1371,5 +1638,6 @@ __all__ = [
     "estimate_token_count",
     "gather_on_the_fly_evidence",
     "get_flagship_replay_stats",
+    "get_gpnc_fused_cuda_status",
     "pack_messages_to_context",
 ]

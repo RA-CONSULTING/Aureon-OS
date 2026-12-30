@@ -103,7 +103,7 @@ def _configure_utf8_stdio() -> None:
 
 def _make_console(*, no_color: bool = False, quiet: bool = False) -> Console:
     _configure_utf8_stdio()
-    return Console(no_color=no_color, quiet=quiet, soft_wrap=True)
+    return Console(no_color=no_color, quiet=quiet, soft_wrap=False)
 
 
 def _probe_gpu_summary() -> Dict[str, Any]:

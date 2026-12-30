@@ -575,6 +575,7 @@ def serve(
     expected_weight_size: int = 0,
     model_revision: str = "",
     quantize: str = "none",
+    gpnc_v2_checkpoint: str = "",
     lora_adapter: str = "",
     coding_lora: str = "",
 ) -> int:
@@ -629,6 +630,19 @@ def serve(
             dtype=torch.bfloat16,
         )
         active_quantize = "gpnc_1p75b"
+    elif quantize == "gpnc_v2":
+        root = Path(__file__).resolve().parents[1]
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from aureon.core.gpnc_v2_ldlq import load_hf_causal_lm_gpnc_v2
+
+        model, gpnc_meta = load_hf_causal_lm_gpnc_v2(
+            model_dir,
+            checkpoint_path=gpnc_v2_checkpoint or None,
+            device=device,
+            dtype=torch.bfloat16,
+        )
+        active_quantize = str(gpnc_meta.get("mode") or "gpnc_v2_1p75b")
     else:
         loaded_model = None
         if device == "cuda" and quantize in {"4bit", "8bit", "auto"}:
@@ -1226,7 +1240,8 @@ def main() -> int:
     parser.add_argument("--expected-weight-sha256", default="")
     parser.add_argument("--expected-weight-size", type=int, default=0)
     parser.add_argument("--model-revision", default=os.environ.get("AUREON_MODEL_REVISION", ""))
-    parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "gpnc", "auto"), default="none")
+    parser.add_argument("--quantize", choices=("none", "4bit", "8bit", "gpnc", "gpnc_v2", "auto"), default="none")
+    parser.add_argument("--gpnc-v2-checkpoint", default=os.environ.get("AUREON_GPNC_V2_CHECKPOINT", ""))
     parser.add_argument("--lora-adapter", default=os.environ.get("AUREON_LORA_ADAPTER", ""))
     parser.add_argument("--coding-lora", default=os.environ.get("AUREON_CODING_LORA_ADAPTER", ""))
     parser.add_argument("--self-test", action="store_true")
@@ -1246,6 +1261,7 @@ def main() -> int:
         expected_weight_size=args.expected_weight_size,
         model_revision=args.model_revision,
         quantize=args.quantize,
+        gpnc_v2_checkpoint=args.gpnc_v2_checkpoint,
         lora_adapter=args.lora_adapter,
         coding_lora=args.coding_lora,
     )

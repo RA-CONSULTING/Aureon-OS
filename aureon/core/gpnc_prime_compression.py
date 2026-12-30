@@ -28,6 +28,17 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+try:
+    from aureon.core.gpnc_cuda_kernel import (
+        GPNCv1FusedM1Plan,
+        gpnc_v1_linear_fused,
+        is_fused_cuda_available,
+    )
+except ImportError:
+    GPNCv1FusedM1Plan = None  # type: ignore[assignment]
+    gpnc_v1_linear_fused = None  # type: ignore[assignment]
+    is_fused_cuda_available = lambda: False  # noqa: E731
+
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
 GOLDEN_ANGLE = 2.0 * math.pi / (PHI * PHI)
 
@@ -452,7 +463,12 @@ class GPNCPrimeSpiralLinear(nn.Module):
     packed 26-bit Vogel-Prime spiral codes + `float16` superblock RMS scales (`9.14x` smaller than BF16).
     """
 
-    def __init__(self, packed: Dict[str, Any], bias: torch.Tensor | None = None) -> None:
+    def __init__(
+        self,
+        packed: Dict[str, Any],
+        bias: torch.Tensor | None = None,
+        use_fused_cuda: bool = True,
+    ) -> None:
         super().__init__()
         self.out_features = int(packed["shape"][0])
         self.in_features = int(packed["shape"][1])
@@ -462,6 +478,9 @@ class GPNCPrimeSpiralLinear(nn.Module):
         self.pad_super = int(packed["pad_super"])
         self.bits_per_param = float(packed["bits_per_param"])
         self.compression_ratio_vs_bf16 = float(packed["compression_ratio_vs_bf16"])
+        self.use_fused_cuda = bool(use_fused_cuda)
+        self._fused_m1_plan = None
+        self._fused_m1_ptr_sig = None
 
         if "packed_26b_u8" in packed:
             p_u8 = packed["packed_26b_u8"]
@@ -490,7 +509,7 @@ class GPNCPrimeSpiralLinear(nn.Module):
         cb32 = (_VOGEL_GAIN_LEVELS[:, None, None] * _VOGEL_CB_8[None, :, :]).reshape(32, 2)
         self.register_buffer(
             "_cb32",
-            torch.from_numpy(cb32.astype(np.float32)).to(device=p_u8.device),
+            torch.from_numpy(cb32.astype(np.float32)).to(device=p_u8.device).contiguous(),
             persistent=False,
         )
         self.register_buffer(
@@ -499,16 +518,17 @@ class GPNCPrimeSpiralLinear(nn.Module):
             persistent=False,
         )
         in_pad = self.in_features + self.pad_in
-        self.register_buffer(
-            "_sign_in",
-            _seeded_sign_vector(in_pad, self.layer_id * 1009 + 17, p_u8.device, torch.float32),
-            persistent=False,
-        )
+        sign_f32 = _seeded_sign_vector(in_pad, self.layer_id * 1009 + 17, p_u8.device, torch.float32)
+        self.register_buffer("_sign_in", sign_f32, persistent=False)
+        self.register_buffer("_sign_in_bf16", sign_f32.to(torch.bfloat16).contiguous(), persistent=False)
 
         if bias is not None:
-            self.register_buffer("bias", bias.detach().clone().to(p_u8.device))
+            b_clone = bias.detach().clone().to(p_u8.device)
+            self.register_buffer("bias", b_clone)
+            self.register_buffer("_bias_bf16", b_clone.to(torch.bfloat16).contiguous(), persistent=False)
         else:
             self.bias = None
+            self._bias_bf16 = None
 
     @property
     def codes_26b(self) -> torch.Tensor:
@@ -581,7 +601,51 @@ class GPNCPrimeSpiralLinear(nn.Module):
             x = x[:, : self.in_features]
         return x.to(dtype=dtype)
 
+    def _get_m1_plan(self, dev: torch.device):
+        sig = (dev.index or 0, self.packed_26b.data_ptr(), self.scales_fp16.data_ptr())
+        if self._fused_m1_plan is None or self._fused_m1_ptr_sig != sig:
+            self._fused_m1_plan = GPNCv1FusedM1Plan(
+                dev,
+                self.packed_26b,
+                self.scales_fp16,
+                self._cb32,
+                self._sign_in_bf16,
+                self._bias_bf16,
+                out_features=self.out_features,
+                in_features=self.in_features,
+                pad_in=self.pad_in,
+                blk_in=self.blk_in,
+            )
+            self._fused_m1_ptr_sig = sig
+        return self._fused_m1_plan
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            self.use_fused_cuda
+            and gpnc_v1_linear_fused is not None
+            and x.is_cuda
+            and x.dtype == torch.bfloat16
+            and self.pad_super == 0
+            and (self.in_features + self.pad_in) % 128 == 0
+            and is_fused_cuda_available()
+        ):
+            plan = self._get_m1_plan(x.device) if (GPNCv1FusedM1Plan is not None and x.numel() == self.in_features) else None
+            return gpnc_v1_linear_fused(
+                x,
+                self.packed_26b,
+                self.scales_fp16,
+                self._cb32,
+                self._sign_in_bf16,
+                self._bias_bf16,
+                out_features=self.out_features,
+                in_features=self.in_features,
+                pad_in=self.pad_in,
+                blk_in=self.blk_in,
+                m1_plan=plan,
+            )
+        return self.forward_eager(x)
+
+    def forward_eager(self, x: torch.Tensor) -> torch.Tensor:
         orig_dtype = x.dtype
         compute_dtype = orig_dtype if orig_dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float32
         x_in = x.to(compute_dtype)
@@ -726,6 +790,7 @@ def load_hf_causal_lm_gpnc(
         "dense_other_gib": round(dense_bytes / (1024**3), 4),
         "total_model_footprint_gib": round(total_bytes / (1024**3), 4),
         "compress_lm_head": compress_lm_head,
+        "fused_cuda_kernel": target_dev.type == "cuda" and dtype == torch.bfloat16 and is_fused_cuda_available(),
         "device": str(target_dev),
     }
     return model, stats

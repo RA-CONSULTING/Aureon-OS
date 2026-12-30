@@ -329,3 +329,35 @@ def test_dynamic_wavepackets_causality_and_gate_f5_permuted_null() -> None:
     assert torch.allclose(out_a["logits"][0, :10], out_b["logits"][0, :10], atol=1e-5)
     assert out_a["wavepacket_stats"]["kv_sequence_reduction_ratio"] > 1.5
     assert out_a["kv_cache_stats"]["auris_kv_heads"] == 9
+
+
+def test_gpnc_v1_prime_spiral_fused_cuda_matches_eager() -> None:
+    if not torch.cuda.is_available():
+        return
+    from aureon.core.gpnc_cuda_kernel import gpnc_v1_dequant_bf16_fused, is_fused_cuda_available
+
+    assert is_fused_cuda_available()
+    torch.manual_seed(11)
+    for lid, (out_d, in_d, use_bias) in enumerate([(128, 128, True), (512, 3584, True), (512, 3584, False)]):
+        lin = torch.nn.Linear(in_d, out_d, bias=use_bias).to(device="cuda", dtype=torch.bfloat16)
+        glin = GPNCPrimeSpiralLinear.from_linear(lin, layer_id=lid, compute_device="cuda", storage_device="cuda")
+        w_e = glin.dequantize_rotated_weight(dtype=torch.bfloat16)
+        w_f = gpnc_v1_dequant_bf16_fused(
+            glin.packed_26b,
+            glin.scales_fp16,
+            glin._cb32,
+            glin.out_features,
+            glin.in_features + glin.pad_in,
+        )
+        assert float((w_e.float() - w_f.float()).abs().max().item()) < 2e-2
+        for M in (1, 3, 16):
+            x = torch.randn(M, in_d, device="cuda", dtype=torch.bfloat16)
+            y_fused = glin(x)
+            y_eager = glin.forward_eager(x)
+            cos = float(
+                torch.nn.functional.cosine_similarity(
+                    y_fused.float().reshape(-1), y_eager.float().reshape(-1), dim=0
+                ).item()
+            )
+            assert cos > 0.9995, f"GPNC v1 fused CUDA mismatch for {(out_d, in_d, use_bias)} M={M}: cos={cos:.6f}"
+
