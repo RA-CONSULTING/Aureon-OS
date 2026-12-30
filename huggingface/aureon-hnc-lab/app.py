@@ -657,10 +657,10 @@ def build_demo() -> gr.Blocks:
                 with gr.Row():
                     for pname, pval in OGHAM_PRESETS.items():
                         btn = gr.Button(f"Preset: {pname}", size="sm")
-                        btn.click(_make_preset_fn(pval), inputs=[], outputs=[ogham_in, ogham_md, ogham_syms, ogham_swar])
+                        btn.click(_make_preset_fn(pval), inputs=[], outputs=[ogham_in, ogham_md, ogham_syms, ogham_swar], api_name=False)
                     run_ogham_btn = gr.Button("Encode & Verify Bijection", variant="primary")
-                run_ogham_btn.click(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar])
-                demo.load(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar])
+                run_ogham_btn.click(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar], api_name="ogham32_codec")
+                demo.load(run_ogham32_lab, inputs=[ogham_in], outputs=[ogham_md, ogham_syms, ogham_swar], api_name=False)
 
             with gr.Tab("💎 1.750-Bit GPNC & RNS"):
                 gr.Markdown(
@@ -681,11 +681,13 @@ def build_demo() -> gr.Blocks:
                     run_gpnc_lab,
                     inputs=[gpnc_dim, gpnc_seed, rns_primes, simp_a, simp_b],
                     outputs=[gpnc_md, gpnc_plot],
+                    api_name="gpnc_rns_compress",
                 )
                 demo.load(
                     run_gpnc_lab,
                     inputs=[gpnc_dim, gpnc_seed, rns_primes, simp_a, simp_b],
                     outputs=[gpnc_md, gpnc_plot],
+                    api_name=False,
                 )
 
             with gr.Tab("📡 OCDM & HNC Λ(t)"):
@@ -706,11 +708,13 @@ def build_demo() -> gr.Blocks:
                     run_ocdm_and_hnc_lab,
                     inputs=[snr_slider, steps_slider, alpha_slider, beta_slider, ocdm_seed],
                     outputs=[ocdm_md, ocdm_plot],
+                    api_name="ocdm_hnc_simulate",
                 )
                 demo.load(
                     run_ocdm_and_hnc_lab,
                     inputs=[snr_slider, steps_slider, alpha_slider, beta_slider, ocdm_seed],
                     outputs=[ocdm_md, ocdm_plot],
+                    api_name=False,
                 )
 
             with gr.Tab("📚 82 Papers & Benchmarks"):
@@ -728,8 +732,8 @@ def build_demo() -> gr.Blocks:
                 init_status, init_table = filter_zenodo_records("All Clusters", "")
                 zenodo_status = gr.Markdown(value=init_status)
                 zenodo_table = gr.HTML(value=init_table)
-                cluster_dd.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table])
-                search_tb.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table])
+                cluster_dd.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table], api_name="search_zenodo_papers")
+                search_tb.change(filter_zenodo_records, inputs=[cluster_dd, search_tb], outputs=[zenodo_status, zenodo_table], api_name=False)
 
     return demo
 
