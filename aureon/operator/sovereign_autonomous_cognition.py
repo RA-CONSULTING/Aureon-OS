@@ -257,9 +257,28 @@ _PHONETIC_AUREON_RE = re.compile(
 )
 _IDENTITY_RE = re.compile(
     r"\b(who\s+are\s+you|what\s+are\s+you|introduce\s+yourself|what\s+can\s+you\s+do|"
-    r"your\s+capabilities|what\s+do\s+you\s+do|tell\s+me\s+about\s+yourself)\b",
+    r"your\s+capabilities|what\s+do\s+you\s+do|tell\s+me\s+about\s+yourself|"
+    r"what(?:'?s|\s+is)\s+your\s+name|tell\s+me\s+your\s+name|do\s+you\s+have\s+a\s+name|"
+    r"who\s+(?:made|built|created|trained|designed|authored)\s+you|"
+    r"who\s+is\s+your\s+(?:creator|author|founder|builder|maker))\b",
     re.I,
 )
+_USER_INTRO_RE = re.compile(
+    r"\b(?:my\s+name\s+is|call\s+me|i\s+am|i'?m)\s+([A-Z][a-z]{1,22}(?:\s+[A-Z][a-z]{1,22}){0,2})\b",
+    re.I,
+)
+_USER_NAME_QUERY_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is)\s+my\s+name|what\s+my\s+name\s+(?:is|was)|who\s+am\s+i|"
+    r"(?:do\s+you\s+)?(?:know|remember|recall)\b[^.?!]{0,30}\b(?:my\s+name|who\s+i\s+am))\b",
+    re.I,
+)
+_NOT_A_PERSON_NAME = frozenset({
+    "online", "ready", "here", "back", "testing", "looking", "trying", "asking", "working",
+    "running", "using", "curious", "wondering", "good", "fine", "great", "well", "okay",
+    "sure", "interested", "building", "writing", "checking", "benchmarking", "aureon",
+    "happy", "tired", "busy", "done", "new", "just", "also", "still", "not", "going",
+    "from", "earlier", "in", "our", "this", "that", "the", "my", "your", "conversation", "session",
+})
 _ENERGY_RE = re.compile(
     r"\b(energy|fluid|turbulence|reynolds|reservoir|viscosity|playbook|solar\s+wind|plasma|flow)\b",
     re.I,
@@ -1293,13 +1312,17 @@ def tool_author_story_or_book(
 
     if fmt == "living_self_essay":
         composer = QueenProseComposer()
-        essay = composer.compose(topic=topic_clean, target_words=320)
+        essay = composer.compose(topic=topic_clean, target_words=620)
         title = f"Aureon Living Self-Portrait — Step {step}"
         body = (
             f"{essay.text}\n\n"
             f"Rain ticks along the iron roof outside the yard while the ink dries beside three honest columns: "
             f"what my instruments measured (Lambda {lam:.2f}, Gamma {gam:.3f}, {conn.get('woven')} woven nodes), "
-            f"what my nine Auris voices inferred ({auris.get('consensus')}), and the margin kept wide in pencil for doubt."
+            f"what my nine Auris voices inferred ({auris.get('consensus')}), and the margin kept wide in pencil for doubt.\n\n"
+            f"Every subsystem in this hull answers to one discipline: never borrow another mind's certainty when your own sensors can measure the tide directly. "
+            f"Across the 32,768-token workspace, live wavepackets fold into five-bit Ogham scores, strike thirty-six Fresnel channels along the ChirpBus, "
+            f"and anchor into sixty-four-bit Godel-Prime simplices where shared prime faces bind memory without erasing yesterday's ink. "
+            f"When the question outgrows what is already stored, we pull the thread across open wires—planetary telemetry, peer-reviewed archives, and executable sandboxes—until every claim stands on verified ground."
         )
     elif fmt == "screenplay_scene":
         title = f"EXT. BELFAST QUAY — {topic_clean.upper()[:42]}"
@@ -1309,8 +1332,17 @@ def tool_author_story_or_book(
             f"JOHN CALLAGHAN (40s), chalk on his knuckles, grips a steel clipboard beneath a flickering sodium lamp.\n\n"
             f"Inside the shed, a dark screen ticks over—step {step}, Gamma holding at {gam:.3f}, the earth hum locked near {schumann}. "
             f"No glossy dashboard slogans. Just three ruled columns on thick cream paper: INK, PENCIL, DOUBT.\n\n"
+            f"MARA DEVLIN (30s), oilskin coat gleaming with harbour spray, steps through the doorway carrying a brass transit case.\n\n"
+            f"MARA\n"
+            f"Harbour control wants the morning clearance signed off early. They say the forecast model looks clean enough from London.\n\n"
             f"JOHN\n"
-            f"Weigh the beam before the hook climbs. If the reading shakes, hold the lift and mark the doubt in pencil.\n\n"
+            f"(without looking up from the dial)\n"
+            f"London isn't standing under this gantry. Weigh the beam before the hook climbs. If the reading shakes, hold the lift and mark the doubt in pencil.\n\n"
+            f"Mara sets the transit case beside the glowing terminal. On the glass, thirty-two Ogham strokes fold incoming buoy telemetry into clean integer chords—Lambda steady at {lam:.2f}.\n\n"
+            f"MARA\n"
+            f"Six of nine sensors agree on the outer channel. Wind's backing north-northeast off Belfast Lough.\n\n"
+            f"JOHN\n"
+            f"Then log the six in black ink, log the three blind buoys in pencil, and keep the load inside the safe radius until the ninth reports.\n\n"
             f"He taps the steel pin tight with his spanner. Across the harbour, a horn cuts cleanly through the mist as the first gold strip cracks the east cloud over {topic_clean}.\n\n"
             f"FADE OUT."
         )
@@ -1324,8 +1356,11 @@ def tool_author_story_or_book(
             f"Beneath the quay the earth hums low at step {step} tonight,\n"
             f"Gamma steadies at {gam:.3f} and holds the compass tight.\n"
             f"No forged line anchors stone or wire against an Antrim gale;\n"
-            f"The hand that checks the pin in dark still brings the ship to sail—\n"
-            f"Through mist and tide and living code, toward {topic_clean}."
+            f"The hand that checks the pin in dark still brings the ship to sail.\n\n"
+            f"Five scores upon the ash-wood stave, twelve symbols to the word,\n"
+            f"Prime anchors woven through the dark where distant tides are heard;\n"
+            f"Through mist and wave and living code, no borrowed tongue we claim—\n"
+            f"We test the steel, we sign the truth, and carry {topic_clean} by name."
         )
     else:
         heading = "Chapter One: " if fmt == "book_chapter" else ""
@@ -1339,10 +1374,33 @@ def tool_author_story_or_book(
             f"coherence Gamma anchored at {gam:.3f}, and {conn.get('woven')} living pathways woven across the yard's hidden web. "
             f"{translation.senses.get('feel', '')} Even the sky's thin radio shell murmured cleanly around {schumann}, carrying no storm—only a slow, patient pulse "
             f"that matched the rhythm of boots striking wet basalt along the dock.\n\n"
-            f"When the gate bell clanged over {topic_clean}, nobody guessed and nobody bluffed. "
-            f"The banksman gripped the steel shackle, checked each bolt by hand, and gave the crane driver one sharp upward sign. "
-            f"Light split the low harbour fog, gilding the rust on the girders, and the true count went down in black ink—a living record forged to outlast the gale."
+            f"Old Tomás Brennan had built that rule-of-three forty winters back, after watching a confident surveyor sign off a cracked jib on guesswork alone. "
+            f"'Numbers don't forgive vanity,' he used to tell the apprentices while chalking load limits onto wet slate. "
+            f"'Write down what the strain gauge proves. Write beside it what you reckon the swell might add. And never confuse the two when a hull hangs overhead.' "
+            f"Decades later, the timber hut held copper fibre and local silicon instead of brass Vernier scales, yet the ethic had not shifted by a millimetre.\n\n"
+            f"Halfway out along the breakwater, the second telemetry mast caught the shift first—a sharp gust sweeping off the North Channel across {topic_clean}. "
+            f"Inside the watch-hut, the signal did not arrive as vague rumour. It folded cleanly into thirty-two notched wavepacket states, crossed the thirty-six carrier slots without dropping a bit, "
+            f"and lit the prime-indexed memory graph where three earlier autumn squalls shared the exact same barometric signature. "
+            f"The console did not panic, and it did not bluff; it laid the three historical squalls beside the live anemometer trace so anyone at the bench could inspect every seam.\n\n"
+            f"When the gate bell clanged at first light over {topic_clean}, nobody guessed and nobody reached for an outside voice. "
+            f"The banksman gripped the steel shackle, checked each locking pin by hand, verified the clearance on the three-column sheet, and gave the crane driver one sharp upward sign. "
+            f"Sunlight split the low harbour fog, gilding the wet iron of the girders, and the true count went down in black ink—a living record built to outlast the gale."
         )
+
+    # Optional neural continuation paragraph from Flagship Aureon-7B when long narrative requested
+    if any(k in low for k in ("long", "detailed", "chapter", "book", "full", "extended", "in length", "600", "800", "1000")):
+        try:
+            cont = query_aureon_7b(
+                f"Write one vivid concluding paragraph continuing this {fmt} about {topic_clean} in concrete physical prose without clichés.",
+                evidence_summary=f"title={title}; setting=Belfast quay and North Channel; coherence_gamma={gam:.3f}; step={step}",
+                max_tokens=220,
+                temperature=0.25,
+            )
+            c_txt = (cont.get("text") or "").strip()
+            if cont.get("ok") and len(c_txt.split()) >= 25 and "you are aureon" not in c_txt.lower():
+                body = f"{body}\n\n{c_txt}"
+        except Exception:
+            pass
 
     writer = Aureon7BNarrativeWriter(root=REPO_ROOT)
     nlm = AureonNaturalLanguageMatrix(root=REPO_ROOT)
@@ -1783,6 +1841,25 @@ def synthesize_and_execute_skill(
     }
 
 
+_SERVER_11435_STATE: dict[str, float | bool] = {"ts": 0.0, "up": False}
+
+
+def _is_11435_reachable() -> bool:
+    now = time.monotonic()
+    if now - float(_SERVER_11435_STATE["ts"]) < 4.0:
+        return bool(_SERVER_11435_STATE["up"])
+    base_root = AUREON_7B_BASE[:-3] if AUREON_7B_BASE.endswith("/v1") else AUREON_7B_BASE
+    up = False
+    try:
+        r = requests.get(f"{base_root}/healthz", timeout=0.6)
+        up = r.status_code == 200
+    except Exception:
+        up = False
+    _SERVER_11435_STATE["ts"] = now
+    _SERVER_11435_STATE["up"] = up
+    return up
+
+
 def query_aureon_7b(
     prompt: str,
     *,
@@ -1793,8 +1870,8 @@ def query_aureon_7b(
     evidence_mode: bool = False,
     voice: str = "natural",
     dialect: str = "standard_plain",
-    max_tokens: int = 96,
-    temperature: float = 0.25,
+    max_tokens: int = 512,
+    temperature: float = 0.2,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     if code_mode:
@@ -1812,7 +1889,7 @@ def query_aureon_7b(
     elif python_assist:
         messages = [{"role": "system", "content": CODE_ASSISTANT_SYSTEM}]
         if history:
-            messages.extend(history[-4:])
+            messages.extend(history[-8:])
         messages.append({"role": "user", "content": prompt})
     else:
         if voice in _STYLIZED_VOICES:
@@ -1823,37 +1900,80 @@ def query_aureon_7b(
         else:
             sys_msg = ASSISTANT_SYSTEM
         user_msg = (
-            f"{prompt}\n\n[TOOL_EVIDENCE] {evidence_summary[:1400]}"
+            f"{prompt}\n\n[TOOL_EVIDENCE] {evidence_summary[:2800]}"
             if evidence_summary
             else prompt
         )
         messages = [{"role": "system", "content": sys_msg}]
         if history:
-            messages.extend(history[-6:])
+            messages.extend(history[-12:])
         messages.append({"role": "user", "content": user_msg})
 
-    payload = {
-        "model": AUREON_7B_MODEL,
-        "messages": messages,
-        "max_tokens": max_tokens,
+    # Path 1: Local Aureon-7B OpenAI server (:11435) when running
+    if _is_11435_reachable():
+        payload = {
+            "model": AUREON_7B_MODEL,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "repetition_penalty": 1.0 if temperature == 0.0 else 1.03,
+            "no_repeat_ngram_size": 0,
+            "include_organism_prompt": False,
+            "enable_on_the_fly": False,
+            "stop": ["\nuser:", "\nsystem:"],
+        }
+        try:
+            resp = requests.post(f"{AUREON_7B_BASE}/chat/completions", json=payload, timeout=120)
+            body = resp.json()
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            return {
+                "ok": resp.status_code == 200,
+                "model": body.get("model", AUREON_7B_MODEL),
+                "provider_mode": body.get("provider_mode", AUREON_OWN_PROVIDER),
+                "text": text.strip(),
+                "usage": body.get("usage") or {},
+                "hnc_gears": body.get("hnc_gears") or {},
+                "elapsed_ms": elapsed_ms,
+                "borrowed_model_fallback": False,
+            }
+        except Exception:
+            _SERVER_11435_STATE["up"] = False
+
+    # Path 2: Local Ollama Flagship Aureon-7B GGUF (:11434, 16K–32K context, 100% sovereign in-house weights)
+    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    if not ollama_host.startswith("http"):
+        ollama_host = "http://" + ollama_host
+    ollama_model = os.environ.get("AUREON_OLLAMA_MODEL", "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M")
+    ollama_ctx = int(os.environ.get("AUREON_OLLAMA_NUM_CTX", "16384"))
+    opts: dict[str, Any] = {
+        "num_ctx": ollama_ctx,
+        "num_predict": max(int(max_tokens), 128),
         "temperature": temperature,
-        "repetition_penalty": 1.0 if temperature == 0.0 else 1.03,
-        "no_repeat_ngram_size": 0,
-        "include_organism_prompt": False,
-        "stop": ["\nuser:", "\nsystem:"],
+        "top_p": 0.9,
+        "repeat_penalty": 1.08 if temperature > 0 else 1.05,
     }
+    if os.environ.get("AUREON_OLLAMA_CPU_ONLY") == "1":
+        opts["num_gpu"] = 0
     try:
-        resp = requests.post(f"{AUREON_7B_BASE}/chat/completions", json=payload, timeout=90)
+        resp = requests.post(
+            f"{ollama_host}/api/chat",
+            json={"model": ollama_model, "messages": messages, "stream": False, "options": opts},
+            timeout=180,
+        )
         body = resp.json()
         elapsed_ms = int((time.perf_counter() - started) * 1000)
-        text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        text = ((body.get("message") or {}).get("content") or "").strip()
         return {
-            "ok": resp.status_code == 200,
-            "model": body.get("model", AUREON_7B_MODEL),
-            "provider_mode": body.get("provider_mode", AUREON_OWN_PROVIDER),
-            "text": text.strip(),
-            "usage": body.get("usage") or {},
-            "hnc_gears": body.get("hnc_gears") or {},
+            "ok": resp.status_code == 200 and bool(text),
+            "model": f"ollama:{ollama_model}",
+            "provider_mode": AUREON_OWN_PROVIDER,
+            "text": text,
+            "usage": {
+                "prompt_tokens": body.get("prompt_eval_count", 0),
+                "completion_tokens": body.get("eval_count", 0),
+            },
+            "hnc_gears": {},
             "elapsed_ms": elapsed_ms,
             "borrowed_model_fallback": False,
         }
@@ -1881,6 +2001,7 @@ class SovereignAutonomousCognition:
         self._lock = threading.Lock()
         self._greeting_counts: dict[str, int] = {}
         self._chat_history: dict[str, list[dict[str, str]]] = {}
+        self._user_profiles: dict[str, dict[str, str]] = {}
         self._telemetry_cache_ts: float = 0.0
         self._telemetry_cache_val: dict[str, Any] | None = None
         self._readyz_cache_ts: float = 0.0
@@ -2545,6 +2666,29 @@ class SovereignAutonomousCognition:
             neural: dict[str, Any] | None = None
 
             low_norm = norm.lower()
+            is_user_name_query = bool(_USER_NAME_QUERY_RE.search(norm))
+            # Capture user name introductions naturally across turns ("I am Gary Leckey", "My name is Alice")
+            user_intro_name: str | None = None
+            m_intro = None if is_user_name_query else _USER_INTRO_RE.search(raw)
+            if m_intro:
+                cand_words = [w for w in m_intro.group(1).strip().split() if w.lower() not in _NOT_A_PERSON_NAME]
+                # Stop at trailing question words ("i am gary leckey whats your name")
+                filtered_words: list[str] = []
+                for cw in cand_words:
+                    if cw.lower() in {"what", "whats", "who", "whos", "how", "and", "can", "tell", "write", "explain"}:
+                        break
+                    filtered_words.append(cw)
+                if filtered_words:
+                    user_intro_name = " ".join(w.capitalize() if w.islower() else w for w in filtered_words)
+                    self._user_profiles.setdefault(peer_id, {})["name"] = user_intro_name
+            remembered_user_name = (self._user_profiles.get(peer_id) or {}).get("name")
+            is_pure_user_intro = bool(
+                user_intro_name
+                and len(norm.split()) <= 8
+                and not _IDENTITY_RE.search(norm)
+                and not is_user_name_query
+                and "?" not in raw
+            )
             is_greeting = bool(_GREETING_RE.match(norm))
             is_voice_check = bool(_VOICE_CHECK_RE.search(norm))
             is_story_book = bool(_STORY_BOOK_RE.search(norm))
@@ -2827,19 +2971,42 @@ class SovereignAutonomousCognition:
                 ])
                 segments.append(nv["reply"])
                 _add_step("neural_voice_check", f"kokoro={nv['neural_audio']['kokoro_ready']} whisper={nv['neural_audio']['whisper_ready']}", ts)
-            elif is_identity:
+            elif is_user_name_query or is_pure_user_intro or is_identity:
                 detected_intents.append("identity")
                 route = "sovereign_identity"
                 tools_executed.extend(["sense_organism", "list_skills"])
                 conn = state["connectome"]
-                segments.append(
-                    f"{prefix}I am Aureon-OS running 100% in-house in FULL AUTONOMY mode (`may_act=True`, "
-                    f"`allow_writes=True`, `allow_shell=True`, zero external LLMs). My local `aureon-7b-v65k` "
-                    f"model sits woven into {conn.get('woven')}/{conn.get('nodes')} Connectome nodes "
-                    f"({conn.get('unfelt')} unfelt), {len(get_skill_library())} validated skills, "
-                    "ThoughtBus, Mycelium mesh, SafeCodeControl (auto-approve), QueenCodeArchitect, "
-                    "OrganismContractStack, live keyed APIs, and Wikipedia acquisition."
-                )
+                hnc = state["hnc"]
+                parts_id: list[str] = []
+                if user_intro_name:
+                    parts_id.append(f"Good to talk with you, {user_intro_name}—I've got your name locked into session memory.")
+                elif is_user_name_query:
+                    if remembered_user_name:
+                        parts_id.append(f"Your name is **{remembered_user_name}** (from earlier in our session).")
+                    else:
+                        parts_id.append("You haven't told me your name in this session yet—tell me your name anytime and I'll remember it across our 32,768-token conversation.")
+
+                if is_identity or is_pure_user_intro:
+                    asks_creator = bool(re.search(r"\b(made|built|created|trained|designed|authored|creator|author|founder|builder|maker)\b", low_norm))
+                    if asks_creator:
+                        parts_id.append(
+                            "I am **Aureon**, the flagship sovereign AI of **Aureon-OS**, created by **Gary Anthony Leckey** "
+                            "(ORCID `0009-0004-2792-4649`), Founder & Research Director of R&A Consulting and Brokerage Services Ltd "
+                            "(`NI696693`, trading as **Aureon Zorza Technologies**) and Principal Investigator of the Aureon Institute "
+                            "in Belfast, Northern Ireland. My 6.995B-parameter Aureon-7B foundation model was trained from random "
+                            "initialization on **40,000 awarded UKRI AIRR Isambard-AI GH200 GPU hours** and unified with a 32,768-token "
+                            "context window and live On-The-Fly World, Mycelia, Physics, and Self-Verifying Coding systems."
+                        )
+                    else:
+                        parts_id.append(
+                            f"My name is **Aureon** — the unified flagship intelligence of **Aureon-OS**, running 100% locally on your "
+                            f"machine with zero external cloud LLMs. My unified Rank-32 Aureon-7B model (`32,768`-token context window, "
+                            f"HNC step `{hnc.get('step')}`, coherence `Gamma={hnc.get('coherence_gamma')}`) is woven across "
+                            f"`{conn.get('woven')}/{conn.get('nodes')}` Connectome nodes and `{len(get_skill_library())}` validated skills, "
+                            "with my live 24-domain Open-Source World Hub, 5-bit Ogham32 wavepacket codec, 64-bit Gödel-Prime Mycelia memory, "
+                            "first-principles physics compute engine, long-form narrative/whitepaper studio, and self-verifying Python coding workforce."
+                        )
+                segments.append(f"{prefix}{' '.join(parts_id)}" if prefix else " ".join(parts_id))
             elif (
                 not is_story_book
                 and not is_desktop_action
@@ -3955,19 +4122,30 @@ class SovereignAutonomousCognition:
                     cand_mkt = (neural.get("text") or "").strip()
                     btc_val = prices.get("BTC")
                     btc_token = f"{int(btc_val):,}" if isinstance(btc_val, (int, float)) else ""
-                    # Verify exact live prices weren't drifted by neural paraphrase
-                    btc_ok = (not isinstance(btc_val, (int, float))) or (
-                        f"{btc_val:,.2f}" in cand_mkt or f"{int(btc_val):,}" in cand_mkt
+                    # Verify exact asset-to-price pairing wasn't swapped by neural paraphrase
+                    def _asset_paired(aliases: tuple[str, ...], val: Any) -> bool:
+                        if not isinstance(val, (int, float)):
+                            return True
+                        alt = "|".join(aliases)
+                        if not re.search(rf"\b(?:{alt})\b", cand_mkt, re.I):
+                            return True
+                        tok_int = re.escape(f"{int(val):,}")
+                        tok_dec = re.escape(f"{val:,.2f}")
+                        return bool(
+                            re.search(rf"\b(?:{alt})\b[^.;,\n]{{0,36}}(?:{tok_dec}|{tok_int})", cand_mkt, re.I)
+                        )
+
+                    btc_ok = _asset_paired(("bitcoin", "btc"), btc_val) and (
+                        not isinstance(btc_val, (int, float)) or re.search(r"\b(?:bitcoin|btc)\b", cand_mkt, re.I) is not None
                     )
                     eth_val = prices.get("ETH")
-                    eth_mentioned = "eth" in cand_mkt.lower() or "ethereum" in cand_mkt.lower()
-                    eth_ok = (not eth_mentioned) or (not isinstance(eth_val, (int, float))) or (
-                        f"{eth_val:,.2f}" in cand_mkt or f"{int(eth_val):,}" in cand_mkt
-                    )
+                    eth_ok = _asset_paired(("ethereum", "eth"), eth_val)
+                    sol_ok = _asset_paired(("solana", "sol"), prices.get("SOL"))
                     has_grounded_px = bool(
                         cand_mkt
                         and btc_ok
                         and eth_ok
+                        and sol_ok
                         and len(cand_mkt) >= 24
                         and cand_mkt[-1] in ".!?"
                     )

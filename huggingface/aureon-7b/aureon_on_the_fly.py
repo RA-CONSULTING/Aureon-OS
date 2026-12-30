@@ -335,11 +335,49 @@ def run_turn(
             return reply + badge
         return reply
 
-    casual = len(query) < 80 and bool(
-        re.match(r"^\s*(hi|hello|hey|how are you|who are you|whats your name)\s*[!?.]*\s*$", query, re.I)
+    casual_greet = len(query) < 80 and bool(
+        re.match(r"^\s*(hi|hello|hey|good\s+(?:morning|afternoon|evening)|how\s+are\s+you)\s*[!?.]*\s*$", query, re.I)
     )
+    is_identity = bool(
+        re.search(
+            r"\b(who\s+are\s+you|what(?:'?s|\s+is)\s+your\s+name|tell\s+me\s+your\s+name|"
+            r"who\s+(?:made|built|created|trained)\s+you|introduce\s+yourself)\b",
+            query,
+            re.I,
+        )
+    )
+    is_my_name_q = bool(
+        re.search(r"\b(what(?:'?s|\s+is)\s+my\s+name|what\s+my\s+name\s+(?:is|was)|(?:remember|know)\b[^.?!]{0,25}\bmy\s+name)\b", query, re.I)
+    )
+    if is_my_name_q:
+        uname = getattr(mycelia, "user_name", "")
+        return (
+            f"Your name is **{uname}** (from earlier in our session)."
+            if uname
+            else "You haven't shared your name in this session yet—tell me anytime and I'll remember it."
+        )
+    m_intro = re.search(r"\b(?:my\s+name\s+is|call\s+me|i\s+am|i'?m)\s+([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})\b", query, re.I)
+    if m_intro:
+        cand = [
+            w for w in m_intro.group(1).split()
+            if w.lower() not in {"online", "ready", "testing", "looking", "what", "whats", "who", "how", "and", "from", "earlier", "in", "our"}
+        ]
+        if cand:
+            mycelia.user_name = " ".join(w.capitalize() if w.islower() else w for w in cand)
+    if is_identity:
+        uname = getattr(mycelia, "user_name", "")
+        greet_prefix = f"Good to talk with you, {uname}! " if (uname and m_intro) else ""
+        return (
+            f"{greet_prefix}My name is **Aureon** — the unified flagship sovereign AI of **Aureon-OS**, created by "
+            "**Gary Anthony Leckey** (ORCID `0009-0004-2792-4649`) at **Aureon Zorza Technologies** (R&A Consulting and "
+            "Brokerage Services Ltd, `NI696693`, Belfast, Northern Ireland) and trained from random initialization on "
+            "**40,000 UKRI AIRR Isambard-AI GH200 GPU hours**. I run 100% locally with a 32,768-token context window, "
+            "merged conversational + HNC research + coding weights, live Layer 01 world feeds, 5-bit Ogham32 wavepackets, "
+            "and 64-bit Gödel-Prime Mycelia memory."
+        )
+
     recs: List[Dict[str, Any]] = []
-    if not casual:
+    if not casual_greet:
         recs = mycelia.query(query, top_k=2)
         fresh = fetch_live_open_world_records(query, mycelia)
         seen = {r.get("pinned_url") for r in recs}

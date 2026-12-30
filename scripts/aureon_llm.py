@@ -20,12 +20,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import os
 import sys
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List
+
+os.environ.setdefault("AUREON_QUIET_STARTUP", "1")
+logging.basicConfig(level=logging.ERROR)
+logging.getLogger().setLevel(logging.ERROR)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -58,6 +64,7 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
             return 0
         if line.lower() == "/reset":
             history.clear()
+            engine.reset_session("flagship_repl")
             print("[session history cleared]\n")
             continue
         if line.lower() == "/status":
@@ -83,8 +90,9 @@ def run_repl(engine: FlagshipAureonLLM, *, max_tokens: int) -> int:
         ctx = out.get("context_meta") or {}
         print(f"\nAureon>\n{reply}\n")
         print(
-            f"  [{out['mode']} | backend={out['backend']} | ctx={ctx.get('packed_tokens', 0)}/{engine.context_window} toks | "
-            f"live_sources={otf.get('sources_used') or []} | {out['elapsed_ms']}ms]\n"
+            f"  [{out['mode']} | backend={out['backend']} | words={otf.get('word_count', len(reply.split()))} | "
+            f"ctx={ctx.get('packed_tokens', 0)}/{engine.context_window} toks | "
+            f"sources={otf.get('sources_used') or []} | {out['elapsed_ms']}ms]\n"
         )
 
 

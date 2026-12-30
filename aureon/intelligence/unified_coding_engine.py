@@ -485,7 +485,7 @@ def _default_llm_code_query(
         "stop": ["\nuser:", "\nsystem:"],
     }
     try:
-        resp = requests.post(AUREON_7B_CHAT_URL, json=payload, timeout=60)
+        resp = requests.post(AUREON_7B_CHAT_URL, json=payload, timeout=(0.8, 60))
         body = resp.json()
         text = ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
         return {
@@ -493,6 +493,37 @@ def _default_llm_code_query(
             "model": body.get("model", AUREON_7B_MODEL_NAME),
             "active_knowledge_hat": body.get("active_knowledge_hat", knowledge_hat),
             "text": text.strip(),
+            "elapsed_ms": int((time.perf_counter() - started) * 1000),
+        }
+    except Exception:
+        pass
+
+    # Seamless local Ollama Flagship GGUF failover (:11434, 16K–32K context, zero external cloud LLMs)
+    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    if not ollama_host.startswith("http"):
+        ollama_host = "http://" + ollama_host
+    ollama_model = os.environ.get("AUREON_OLLAMA_MODEL", "hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M")
+    opts: Dict[str, Any] = {
+        "num_ctx": int(os.environ.get("AUREON_OLLAMA_NUM_CTX", "16384")),
+        "num_predict": max(int(max_tokens), 256),
+        "temperature": 0.05,
+        "repeat_penalty": 1.05,
+    }
+    if os.environ.get("AUREON_OLLAMA_CPU_ONLY") == "1":
+        opts["num_gpu"] = 0
+    try:
+        resp = requests.post(
+            f"{ollama_host}/api/chat",
+            json={"model": ollama_model, "messages": payload["messages"], "stream": False, "options": opts},
+            timeout=180,
+        )
+        body = resp.json()
+        text = ((body.get("message") or {}).get("content") or "").strip()
+        return {
+            "ok": resp.status_code == 200 and bool(text),
+            "model": f"ollama:{ollama_model}",
+            "active_knowledge_hat": "unified_flagship",
+            "text": text,
             "elapsed_ms": int((time.perf_counter() - started) * 1000),
         }
     except Exception as exc:

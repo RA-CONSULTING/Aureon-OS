@@ -504,12 +504,22 @@ def run_unified_metacognitive_reasoning(
     unanchored = lwm.has_unanchored_domain_terms(clean_prompt)
     mh_cap = max(4, max_subqueries)
     multihop_result = lwm.query_multihop_world_memory(clean_prompt, max_hops=mh_cap, reinforce_on_hit=False)
-    use_memory_only = (is_mh_prompt and multihop_result.get("hop_count", 0) >= 2) or (
-        not unanchored and multihop_result.get("hop_count", 0) >= 1
+    non_code_hops = [
+        h
+        for h in (multihop_result.get("hops") or [])
+        if str(h.get("source") or "") != "aureon_verified_code_mycelia"
+        and not str(h.get("title") or "").startswith("Verified Code Simplex:")
+    ]
+    use_memory_only = not unanchored and (
+        (is_mh_prompt and len(non_code_hops) >= 2) or (not is_mh_prompt and len(non_code_hops) >= 1)
     )
     if use_memory_only:
         multihop_result = lwm.query_multihop_world_memory(clean_prompt, max_hops=mh_cap, reinforce_on_hit=True)
         for h in multihop_result.get("hops") or []:
+            if str(h.get("source") or "") == "aureon_verified_code_mycelia" or str(h.get("title") or "").startswith(
+                "Verified Code Simplex:"
+            ):
+                continue
             title = str(h.get("title") or "")
             if title and title not in seen_titles:
                 seen_titles.add(title)
@@ -633,9 +643,13 @@ def run_unified_metacognitive_reasoning(
             return {"grounded": False, "reason": "hallucinated_zenodo_doi", "overlap": 0, "causal_hits": 0}
         if re.search(r"(\b\w+\b)(?:\s+\1){4,}", low_t) or re.search(r"(.{2,6})\1{5,}", low_t):
             return {"grounded": False, "reason": "token_repetition_loop", "overlap": 0, "causal_hits": 0}
-        if re.search(r"^(?:you got it|standing by|you are online|ask me anything)", low_t):
+        if re.search(r"^(?:you got it|standing by|you are online|ask me anything|you are aureon)", low_t):
             return {"grounded": False, "reason": "smalltalk_filler_collapse", "overlap": 0, "causal_hits": 0}
+        prompt_toks = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", clean_prompt)}
         toks = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", low_t)}
+        novel_beyond_prompt = toks - prompt_toks
+        if len(novel_beyond_prompt) < 6 or len(low_t.split()) <= len(clean_prompt.split()) + 6:
+            return {"grounded": False, "reason": "user_prompt_echo", "overlap": 0, "causal_hits": 0}
         overlap = len(toks & ev_content_tokens)
         causal_hits = sum(1 for m in ev_causal_terms if m in low_t)
         # Require substantive overlap AND at least 1 real causal mechanism term when evidence contains them

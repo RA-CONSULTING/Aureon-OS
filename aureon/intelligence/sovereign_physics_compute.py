@@ -719,8 +719,12 @@ def dispatch_physics_compute(prompt: str) -> dict[str, Any] | None:
         and not re.search(r"\b(maxwell|demon|landauer)\b", low)
     ):
         res = solve_carnot_thermodynamics_trap(text)
-    elif re.search(r"\b(lorentz\s+factor|de\s+broglie|relativistic\s+momentum|special\s+relativity)\b", low) or (
-        re.search(r"\b(proton|electron)\b", low) and re.search(r"0\.\d+\s*c\b", low)
+    elif re.search(
+        r"\b(lorentz\s+factor|de\s+broglie|relativistic\s+(?:momentum|kinetic|energy|mass)|special\s+relativity)\b",
+        low,
+    ) or (
+        re.search(r"\b(proton|electron|muon|particle|spacecraft)\b", low)
+        and re.search(r"\d+(?:\.\d+)?\s*\*?\s*c\b", low)
     ):
         res = solve_special_relativity(text)
     elif re.search(r"\b(schwarzschild|hawking\s+temperature|bekenstein|isco|black[- ]hole\s+thermodynamics)\b", low):
