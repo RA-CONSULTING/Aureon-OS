@@ -104,12 +104,16 @@ def pack_26bit_quads(codes_i32: torch.Tensor) -> Tuple[torch.Tensor, int]:
 
 
 def unpack_26bit_quads(packed_u8: torch.Tensor, n_blocks: int) -> torch.Tensor:
-    """Unpack (n_quads, 13) uint8 bytes back into N x int32 26-bit codes."""
-    b = packed_u8.to(torch.int32)
-    c0 = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16) | ((b[:, 3] & 0x03) << 24)
-    c1 = ((b[:, 3] >> 2) & 0x3F) | (b[:, 4] << 6) | (b[:, 5] << 14) | ((b[:, 6] & 0x0F) << 22)
-    c2 = ((b[:, 6] >> 4) & 0x0F) | (b[:, 7] << 4) | (b[:, 8] << 12) | ((b[:, 9] & 0x3F) << 20)
-    c3 = ((b[:, 9] >> 6) & 0x03) | (b[:, 10] << 2) | (b[:, 11] << 10) | (b[:, 12] << 18)
+    """Unpack (n_quads, 13) uint8 bytes back into N x int32 26-bit codes with low temp VRAM."""
+    def _col(k: int) -> torch.Tensor:
+        return packed_u8[:, k].to(torch.int32)
+
+    b3, b6, b9 = _col(3), _col(6), _col(9)
+    c0 = _col(0) | (_col(1) << 8) | (_col(2) << 16) | ((b3 & 0x03) << 24)
+    c1 = ((b3 >> 2) & 0x3F) | (_col(4) << 6) | (_col(5) << 14) | ((b6 & 0x0F) << 22)
+    c2 = ((b6 >> 4) & 0x0F) | (_col(7) << 4) | (_col(8) << 12) | ((b9 & 0x3F) << 20)
+    c3 = ((b9 >> 6) & 0x03) | (_col(10) << 2) | (_col(11) << 10) | (_col(12) << 18)
+    del b3, b6, b9
     return torch.stack((c0, c1, c2, c3), dim=1).reshape(-1)[:n_blocks]
 
 
@@ -164,7 +168,7 @@ def build_4d_quaternion_codebook(device: str | torch.device = "cuda", seed: int 
 
 def quantize_linear_gpnc_v2_ldlq(
     weight: torch.Tensor,
-    hessian_rot: torch.Tensor | None,
+    hessian_rot: torch.Tensor | list[torch.Tensor] | None,
     *,
     layer_id: int,
     codebook_4x64: torch.Tensor,
@@ -223,8 +227,11 @@ def quantize_linear_gpnc_v2_ldlq(
         codes_26b = torch.empty((out_pad, in_pad // 16), dtype=torch.int32, device=dev)
 
         if hessian_rot is not None:
-            # Operate in-place when hessian_rot is already float32 on compute device to save 1.44 GB on 7B down_proj
-            H = hessian_rot if (hessian_rot.device == dev and hessian_rot.dtype == torch.float32) else hessian_rot.to(device=dev, dtype=torch.float32)
+            # Support single-element list holder so caller reference is truly released right after Cholesky!
+            h_raw = hessian_rot.pop() if isinstance(hessian_rot, list) else hessian_rot
+            hessian_rot = None
+            H = h_raw if (h_raw.device == dev and h_raw.dtype == torch.float32) else h_raw.to(device=dev, dtype=torch.float32)
+            del h_raw
             if H.shape[0] < in_pad:
                 H = F.pad(H, (0, in_pad - H.shape[0], 0, in_pad - H.shape[0]))
             diag = torch.diagonal(H)
@@ -236,7 +243,7 @@ def quantize_linear_gpnc_v2_ldlq(
             idx_d = torch.arange(in_pad, device=dev)
             H[idx_d, idx_d] += damp
 
-            # Robust Cholesky with adaptive damping retry and immediate freeing (<= 2.9 GB peak on 18,944x18,944 7B!)
+            # Robust Cholesky with adaptive damping retry and TRUE immediate VRAM release (<= 2.9 GB peak on 7B!)
             L_h = None
             for _retry in range(6):
                 try:
@@ -441,9 +448,11 @@ class GPNCv2QuadLinear(nn.Module):
 
     def dequantize_rotated_weight(self) -> torch.Tensor:
         codes = unpack_26bit_quads(self.packed_26b, self.n_blocks)
-        m_base = (((codes >> 24) & 0x3) << 6)[:, None]  # (N_blk, 1)
-        idx8 = ((codes[:, None] >> self._shifts4) & 0x3F) | m_base  # (N_blk, 4)
-        rec = self._cb256[idx8]  # (N_blk, 4, 4) -> 16 weights per block
+        m_base = (((codes >> 24) & 0x3) << 6)[:, None]
+        idx8 = ((codes[:, None] >> self._shifts4) & 0x3F) | m_base
+        del codes, m_base
+        rec = self._cb256[idx8]
+        del idx8
         out_pad = self.out_features + self.pad_out
         in_pad = self.in_features + self.pad_in
         rec_sb = rec.view(out_pad, in_pad // 128, 128) * self.scales_cd.unsqueeze(-1)

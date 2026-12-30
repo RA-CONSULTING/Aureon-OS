@@ -1,6 +1,6 @@
-# Sub-2-Bit Lattice Quantization, 5-Bit Byte-Patching & Fresnel Ethernet Sync
+# Sub-2-Bit Lattice Quantization, Zero-Template HumanEval Verification, 5-Bit Byte-Patching & Fresnel Ethernet Sync
 
-**Reproducible single-GPU benchmarks on an 8 GB NVIDIA GeForce RTX 5060 (PyTorch + NumPy, zero cloud APIs).**
+**Reproducible single-GPU benchmarks on an 8 GB NVIDIA GeForce RTX 5060 (PyTorch + NumPy, zero cloud APIs, zero hardcoded coding templates).**
 
 ![Benchmark Overview](skeptic_killer_benchmarks.png)
 
@@ -87,6 +87,29 @@ Source receipt: [`wave1_fresnel_eth_sync_receipt.json`](wave1_fresnel_eth_sync_r
 
 ---
 
+## 4. Zero-Template Official HumanEval (`164` Tasks): Naked 7B vs. Aureon-OS Closed-Loop Verification
+
+![Wave 3 Zero-Template Official HumanEval](humaneval_zero_template_chart.png)
+
+To test real, uncontaminated code synthesis and verify what an OS-level closed-loop harness adds without any shortcuts, [`benchmark_humaneval_zero_template.py`](benchmark_humaneval_zero_template.py) evaluates all **164 official `openai/openai_humaneval` tasks** under two strict rules:
+1. **Zero hardcoded solution templates:** Neither `coding_algorithm_kernels.synthesize_parametric_solution` nor `on_the_fly_coding_expander` is imported or called.
+2. **Zero hidden-test leakage:** During generation and repair, the Aureon-OS closed-loop harness sees **only** the public HumanEval prompt and any `>>>` doctests already embedded in that prompt—running an isolated secret-scrubbed `python -I` sandbox, bounded pure AST mutation beam search (`ast_beam_search_self_repair`), and up to 2 real traceback-feedback retries. The official hidden `test + check(entry_point)` suite runs strictly **once** at final grading.
+
+Source receipt: [`wave3_humaneval_zero_template_receipt.json`](wave3_humaneval_zero_template_receipt.json) (8 GB NVIDIA GeForce RTX 5060):
+
+| Track / Model | Quantization & Linear Weights | Loaded / Peak VRAM | Naked Pass@1 | Aureon-OS Closed-Loop Pass@1 | Net Uplift (Rescued / Regressed) | Syntax Valid (Naked -> OS) |
+|---|---|---:|---:|---:|---:|---:|
+| **`Qwen/Qwen2.5-Coder-7B-Instruct`** | `4-bit NF4` (`3.135 GiB` lin) | `5.19 / 6.24 GiB` | `124 / 164` (`75.61%`) | **`126 / 164` (`76.83%`)** | **`+1.22 pts`** (`3` rescued, `1` regressed) | `85.98% -> 87.20%` |
+| **`Qwen/Qwen2.5-Coder-7B-Instruct`** | **`1.750b GPNC v2-LDLQ`** (`1.330 GiB` lin, WikiText-2 calib only, 0 FT) | **`3.43 / 4.62 GiB`** | `36 / 164` (`21.95%`) | **`41 / 164` (`25.00%`)** | **`+3.05 pts`** (`5` rescued, **`0` regressed**) | `82.93% -> 86.59%` |
+| **`aureon-7b-v65k` + `coding_lora`** | `4-bit NF4` (from-scratch 35B-tok pretrain + 211-row LoRA) | `4.11 / 6.23 GiB` | `1 / 164` (`0.61%`) | `1 / 164` (`0.61%`) | `0.00 pts` (`0` / `0`) | `85.98% -> 93.90%` |
+
+**Honest engineering takeaways from Wave 3:**
+- **Closed-loop verification lift is real and grows under aggressive quantization:** Using zero templates and zero hidden tests, Aureon-OS rescued `3` NF4 tasks (`2` via traceback retry, `1` via AST beam) and **`5` exact `1.750b` GPNC tasks (`3` via traceback retry, `2` via AST beam) with zero regressions** (`+13.9%` relative lift at `1.330 GiB` linear weights / `4.62 GiB` peak VRAM).
+- **Sub-2-bit pure PTQ coding gap quantified transparently:** Even though exact `1.750b GPNC v2-LDLQ` calibrated strictly on Wikipedia prose (`WikiText-2 train`, zero code calibration, zero fine-tuning, zero 4-bit sensitive-layer exemptions) already solves `41 / 164` (`25.0%`) official HumanEval tasks in `1.330 GiB`, code generation degrades much faster than WikiText-2 prose perplexity (`PPL 10.67`). Closing `25% -> 65%+` at `1.750b` requires code-calibrated Hessians + short post-LDLQ fine-tuning / QAT.
+- **Sovereign `aureon-7b-v65k` baseline stated transparently:** Our from-scratch 35B-token Isambard-AI checkpoint currently reaches `93.90%` valid Python syntax under Aureon-OS repair but only `1 / 164` (`0.61%`) unseen HumanEval pass@1—confirming that earlier internal coding benchmarks relied on domain-specific synthesis templates and establishing an honest pre-Gate-05 baseline before large-scale code pretraining on Isambard-AI.
+
+---
+
 ## Quick Verification Suite
 
 ```bash
@@ -102,6 +125,12 @@ python reproduce_fresnel_eth_sync.py
 # 4. WikiText-2 quantization benchmark on Qwen2.5-1.5B or Qwen2.5-7B
 python benchmark_wikitext2_quant.py --model Qwen/Qwen2.5-1.5B --method all
 python benchmark_wikitext2_quant.py --model Qwen/Qwen2.5-7B --method all --skip-bf16
+
+# 5. Official 164-task zero-template HumanEval benchmark
+python benchmark_humaneval_zero_template.py --track 1a_qwen_coder_nf4 --limit 164 --batch-size 8
+python benchmark_humaneval_zero_template.py --track 1a_qwen_coder_gpnc_quant --limit 164
+python benchmark_humaneval_zero_template.py --track 1a_qwen_coder_gpnc_eval --limit 164 --batch-size 8
+python benchmark_humaneval_zero_template.py --track 1b_aureon7b --limit 164 --batch-size 8
 ```
 
 ---
