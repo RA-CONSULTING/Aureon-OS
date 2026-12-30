@@ -1,0 +1,250 @@
+{
+  "schema": "skeptic_killer.fused_cuda_kernel.v1",
+  "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "gpu_device": "NVIDIA GeForce RTX 5060",
+  "gpu_compute_cap": "sm_120",
+  "gpu_vram_gib": 7.93,
+  "measured_peak_copy_bw_gbs": 380.0,
+  "layer_microbenchmark": {
+    "layers": [
+      {
+        "name": "k_v_proj",
+        "shape": [
+          512,
+          3584
+        ],
+        "physical_mib": 0.383,
+        "batches": {
+          "1": {
+            "eager_us": 1481.79,
+            "fused_us": 37.35,
+            "speedup_x": 39.68,
+            "effective_weight_bw_gbs": 10.7
+          },
+          "4": {
+            "eager_us": 1546.26,
+            "fused_us": 44.03,
+            "speedup_x": 35.12,
+            "effective_weight_bw_gbs": 9.1
+          },
+          "8": {
+            "eager_us": 1549.77,
+            "fused_us": 101.69,
+            "speedup_x": 15.24,
+            "effective_weight_bw_gbs": 3.9
+          },
+          "256": {
+            "eager_us": 1488.32,
+            "fused_us": 95.74,
+            "speedup_x": 15.55,
+            "effective_weight_bw_gbs": 4.2
+          }
+        }
+      },
+      {
+        "name": "q_o_proj",
+        "shape": [
+          3584,
+          3584
+        ],
+        "physical_mib": 2.68,
+        "batches": {
+          "1": {
+            "eager_us": 1618.33,
+            "fused_us": 33.23,
+            "speedup_x": 48.7,
+            "effective_weight_bw_gbs": 84.6
+          },
+          "4": {
+            "eager_us": 1632.74,
+            "fused_us": 60.29,
+            "speedup_x": 27.08,
+            "effective_weight_bw_gbs": 46.6
+          },
+          "8": {
+            "eager_us": 1614.53,
+            "fused_us": 131.5,
+            "speedup_x": 12.28,
+            "effective_weight_bw_gbs": 21.4
+          },
+          "256": {
+            "eager_us": 1749.41,
+            "fused_us": 285.0,
+            "speedup_x": 6.14,
+            "effective_weight_bw_gbs": 9.9
+          }
+        }
+      },
+      {
+        "name": "gate_up_proj",
+        "shape": [
+          18944,
+          3584
+        ],
+        "physical_mib": 14.164,
+        "batches": {
+          "1": {
+            "eager_us": 5383.47,
+            "fused_us": 79.46,
+            "speedup_x": 67.75,
+            "effective_weight_bw_gbs": 186.9
+          },
+          "4": {
+            "eager_us": 5241.98,
+            "fused_us": 269.69,
+            "speedup_x": 19.44,
+            "effective_weight_bw_gbs": 55.1
+          },
+          "8": {
+            "eager_us": 5310.4,
+            "fused_us": 783.83,
+            "speedup_x": 6.77,
+            "effective_weight_bw_gbs": 18.9
+          },
+          "256": {
+            "eager_us": 6507.5,
+            "fused_us": 1395.71,
+            "speedup_x": 4.66,
+            "effective_weight_bw_gbs": 10.6
+          }
+        }
+      },
+      {
+        "name": "down_proj",
+        "shape": [
+          3584,
+          18944
+        ],
+        "physical_mib": 14.164,
+        "batches": {
+          "1": {
+            "eager_us": 5393.4,
+            "fused_us": 89.25,
+            "speedup_x": 60.43,
+            "effective_weight_bw_gbs": 166.4
+          },
+          "4": {
+            "eager_us": 5256.97,
+            "fused_us": 277.81,
+            "speedup_x": 18.92,
+            "effective_weight_bw_gbs": 53.5
+          },
+          "8": {
+            "eager_us": 5268.82,
+            "fused_us": 799.85,
+            "speedup_x": 6.59,
+            "effective_weight_bw_gbs": 18.6
+          },
+          "256": {
+            "eager_us": 6577.61,
+            "fused_us": 1461.85,
+            "speedup_x": 4.5,
+            "effective_weight_bw_gbs": 10.2
+          }
+        }
+      }
+    ],
+    "est_196_layer_7b_m1_eager_ms": 626.1,
+    "est_196_layer_7b_m1_fused_ms": 10.9,
+    "est_196_layer_7b_m1_speedup_x": 57.44
+  },
+  "full_7b_end_to_end": {
+    "gpnc_v2_1p75b_linear_weights_gib": 1.3296,
+    "bf16_linear_equiv_gib": 12.1543,
+    "linear_compression_vs_bf16_x": 9.141,
+    "gpnc_v2_1p75b_loaded_vram_gib": 3.426,
+    "gpnc_v2_1p75b_load_seconds": 2.54,
+    "gpnc_v2_fused_cuda_b1": {
+      "batch_size": 1,
+      "tokens_per_seq": 128,
+      "total_tokens": 128,
+      "elapsed_seconds": 4.4312,
+      "tokens_per_sec_per_seq": 28.89,
+      "tokens_per_sec_total": 28.89,
+      "ms_per_token": 34.62,
+      "peak_vram_gib": 3.557,
+      "sample_output_prefix": "1. Memory bandwidth is limited by the GPU's memory capacity, which is typically around 20GB for consumer-grade GPUs.\n2. Consumer-grade GPUs have limited memory bandwidth due to their smaller memory capacity compared to p"
+    },
+    "gpnc_v2_fused_cuda_direct_kv_b1": {
+      "tokens": 128,
+      "elapsed_seconds": 4.8642,
+      "tokens_per_sec": 26.31,
+      "ms_per_token": 38.0,
+      "peak_vram_gib": 3.4415
+    },
+    "gpnc_v2_fused_cuda_b4": {
+      "batch_size": 4,
+      "tokens_per_seq": 64,
+      "total_tokens": 256,
+      "elapsed_seconds": 2.8558,
+      "tokens_per_sec_per_seq": 22.41,
+      "tokens_per_sec_total": 89.64,
+      "ms_per_token": 44.62,
+      "peak_vram_gib": 3.5692,
+      "sample_output_prefix": "1. Memory bandwidth is limited by the GPU's memory capacity, which is typically around 20GB for consumer-grade GPUs.\n2. Consumer-grade GPUs have limited memory bandwidth due to their smaller memory capacity compared to p"
+    },
+    "gpnc_v2_eager_pytorch_b1": {
+      "batch_size": 1,
+      "tokens_per_seq": 16,
+      "total_tokens": 16,
+      "elapsed_seconds": 9.4446,
+      "tokens_per_sec_per_seq": 1.69,
+      "tokens_per_sec_total": 1.69,
+      "ms_per_token": 590.29,
+      "peak_vram_gib": 3.7463,
+      "sample_output_prefix": "1. Memory bandwidth is limited by the GPU's memory capacity, which is typically"
+    },
+    "nf4_4bit_linear_weights_gib": 3.135,
+    "nf4_4bit_loaded_vram_gib": 5.2001,
+    "nf4_4bit_load_seconds": 21.01,
+    "nf4_4bit_bnb_b1": {
+      "batch_size": 1,
+      "tokens_per_seq": 128,
+      "total_tokens": 128,
+      "elapsed_seconds": 5.8104,
+      "tokens_per_sec_per_seq": 22.03,
+      "tokens_per_sec_total": 22.03,
+      "ms_per_token": 45.39,
+      "peak_vram_gib": 5.2167,
+      "sample_output_prefix": "```python\n# Define the constants for GPU and token processing\nGPU_MEMORY = 8 * 1024**3  # 8 GB in bytes\nTOKEN_SIZE = 4  # Each token is represented by 4 bytes\n\ndef calculate_max_tokens(gpu_memory, token_size):\n    \"\"\"Cal"
+    },
+    "nf4_4bit_bnb_direct_kv_b1": {
+      "tokens": 128,
+      "elapsed_seconds": 5.5351,
+      "tokens_per_sec": 23.13,
+      "ms_per_token": 43.24,
+      "peak_vram_gib": 5.2158
+    },
+    "nf4_4bit_bnb_b4": {
+      "batch_size": 4,
+      "tokens_per_seq": 64,
+      "total_tokens": 256,
+      "elapsed_seconds": 4.1054,
+      "tokens_per_sec_per_seq": 15.59,
+      "tokens_per_sec_total": 62.36,
+      "ms_per_token": 64.15,
+      "peak_vram_gib": 5.2386,
+      "sample_output_prefix": "```python\n# Define the constants for GPU specifications and token processing\nGPU_MEMORY = 8 * 1024**3  # 8 GB in bytes\nTOKEN_SIZE = 4  # Each token is represented by 4 bytes\n\ndef calculate_max_tokens(gpu_memory, token_si"
+    },
+    "b1_speedup_fused_vs_eager_x": 17.09,
+    "b1_speedup_fused_vs_nf4_x": 1.31,
+    "b1_direct_kv_speedup_fused_vs_nf4_x": 1.14,
+    "b1_speedup_fused_vs_paper_0p17_x": 169.9,
+    "wikitext2_full_146w_fused": {
+      "ppl": 13.8558,
+      "mean_nll": 2.62871,
+      "windows_2048": 146,
+      "eval_seconds": 159.62,
+      "peak_vram_gib": 3.843
+    },
+    "wikitext2_146w_parity_check": {
+      "windows_2048": 146,
+      "fused_ppl": 13.8558,
+      "eager_ppl": 13.8588,
+      "delta_ppl": -0.003,
+      "fused_seconds": 159.94,
+      "eager_seconds": 404.96,
+      "eval_speedup_x": 2.53
+    }
+  }
+}

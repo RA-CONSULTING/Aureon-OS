@@ -25,6 +25,20 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+try:
+    from benchmarks.skeptic_killer.gpnc_cuda_kernel import (
+        GPNCFusedM1Plan,
+        gpnc_v2_linear_fused,
+        is_fused_cuda_available,
+    )
+except ImportError:
+    try:
+        from gpnc_cuda_kernel import GPNCFusedM1Plan, gpnc_v2_linear_fused, is_fused_cuda_available
+    except ImportError:
+        GPNCFusedM1Plan = None  # type: ignore[assignment]
+        gpnc_v2_linear_fused = None  # type: ignore[assignment]
+        is_fused_cuda_available = lambda: False  # noqa: E731
+
 
 def _next_pow2(n: int) -> int:
     return 1 if n <= 1 else 1 << (n - 1).bit_length()
@@ -403,6 +417,7 @@ class GPNCv2QuadLinear(nn.Module):
         packed: Dict[str, Any],
         bias: torch.Tensor | None = None,
         compute_dtype: torch.dtype = torch.bfloat16,
+        use_fused_cuda: bool = True,
     ) -> None:
         super().__init__()
         self.out_features = int(packed["shape"][0])
@@ -415,6 +430,9 @@ class GPNCv2QuadLinear(nn.Module):
         self.blk_out = int(packed["blk_out"])
         self.double_hadamard = bool(packed["double_hadamard"])
         self.compute_dtype = compute_dtype
+        self.use_fused_cuda = bool(use_fused_cuda)
+        self._fused_m1_plan = None
+        self._fused_m1_ptr_sig = None
 
         dev = packed["packed_26b_u8"].device
         self.register_buffer("packed_26b", packed["packed_26b_u8"].contiguous())
@@ -465,7 +483,57 @@ class GPNCv2QuadLinear(nn.Module):
         w = apply_inv_block_hadamard_last(w_rot, self._sign_in.float(), self.blk_in)
         return w[: self.out_features, : self.in_features].to(dtype=dtype)
 
+    def _get_m1_plan(self, dev: torch.device):
+        sig = (dev.index or 0, self.packed_26b.data_ptr(), self.scales_cd.data_ptr())
+        if self._fused_m1_plan is None or self._fused_m1_ptr_sig != sig:
+            self._fused_m1_plan = GPNCFusedM1Plan(
+                dev,
+                self.packed_26b,
+                self.scales_cd,
+                self._cb256,
+                self._sign_in,
+                self._sign_out,
+                self.bias,
+                out_features=self.out_features,
+                in_features=self.in_features,
+                pad_in=self.pad_in,
+                blk_in=self.blk_in,
+                pad_out=self.pad_out,
+                blk_out=self.blk_out,
+                double_hadamard=self.double_hadamard,
+            )
+            self._fused_m1_ptr_sig = sig
+        return self._fused_m1_plan
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            self.use_fused_cuda
+            and gpnc_v2_linear_fused is not None
+            and x.is_cuda
+            and self.compute_dtype == torch.bfloat16
+            and is_fused_cuda_available()
+        ):
+            plan = self._get_m1_plan(x.device) if (GPNCFusedM1Plan is not None and x.numel() == self.in_features) else None
+            return gpnc_v2_linear_fused(
+                x,
+                self.packed_26b,
+                self.scales_cd,
+                self._cb256,
+                self._sign_in,
+                self._sign_out,
+                self.bias,
+                out_features=self.out_features,
+                in_features=self.in_features,
+                pad_in=self.pad_in,
+                blk_in=self.blk_in,
+                pad_out=self.pad_out,
+                blk_out=self.blk_out,
+                double_hadamard=self.double_hadamard,
+                m1_plan=plan,
+            )
+        return self.forward_eager(x)
+
+    def forward_eager(self, x: torch.Tensor) -> torch.Tensor:
         orig_dtype = x.dtype
         x_in = x.to(self.compute_dtype)
         if self.pad_in:

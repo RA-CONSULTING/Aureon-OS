@@ -73,3 +73,34 @@ def test_gpnc_v2_quad_packing_and_double_hadamard_identity_cpu() -> None:
     y_fast = mod(X)
     y_ref = X @ mod.dequantize_weight(torch.float32).T
     assert float((y_fast - y_ref).abs().max().item()) < 1e-4
+
+
+def test_gpnc_v2_fused_cuda_kernel_matches_eager() -> None:
+    if not torch.cuda.is_available():
+        return
+    from benchmarks.skeptic_killer.gpnc_cuda_kernel import gpnc_v2_dequant_bf16_fused, is_fused_cuda_available
+
+    assert is_fused_cuda_available()
+    cb = build_4d_quaternion_codebook("cuda")
+    torch.manual_seed(7)
+    for lid, (out_d, in_d, dhad) in enumerate([(128, 128, True), (300, 400, True), (512, 3584, True), (512, 512, False)]):
+        W = torch.randn(out_d, in_d, device="cuda") * 0.04
+        b = torch.randn(out_d, device="cuda", dtype=torch.bfloat16) * 0.05
+        pk = quantize_linear_gpnc_v2_ldlq(
+            W, None, layer_id=lid, codebook_4x64=cb, double_hadamard=dhad,
+            compute_device="cuda", storage_device="cuda", compute_dtype=torch.bfloat16,
+        )
+        mod = GPNCv2QuadLinear(pk, bias=b, compute_dtype=torch.bfloat16)
+        w_e = mod.dequantize_rotated_weight()
+        w_f = gpnc_v2_dequant_bf16_fused(
+            mod.packed_26b, mod.scales_cd, mod._cb256,
+            mod.out_features + mod.pad_out, mod.in_features + mod.pad_in,
+        )
+        assert float((w_e.float() - w_f.float()).abs().max().item()) < 1e-3
+        for M in (1, 3, 16):
+            x = torch.randn(M, in_d, device="cuda", dtype=torch.bfloat16)
+            y_f = mod(x)
+            w_f32 = mod.dequantize_weight(torch.float32)
+            y_true = x.float() @ w_f32.T + b.float()
+            cos = float(torch.nn.functional.cosine_similarity(y_f.float().reshape(-1), y_true.reshape(-1), dim=0).item())
+            assert cos > 0.9995
