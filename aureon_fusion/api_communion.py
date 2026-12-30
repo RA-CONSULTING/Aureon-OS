@@ -811,12 +811,27 @@ _OPEN_WEB_WIKI_HEADERS = {
 }
 
 
+def _normalize_common_aliases(query: str) -> str:
+    """Map everyday spellings to canonical encyclopedia titles ("world war 2" -> "World War II")."""
+    import re as _re
+
+    q = query or ""
+    q = _re.sub(r"(?i)\b(?:world\s+war\s+(?:2|two|ii)|ww\s?2|ww\s?ii)\b", "World War II", q)
+    q = _re.sub(r"(?i)\b(?:world\s+war\s+(?:1|one|i)|ww\s?1|ww\s?i)\b(?!\s*i)", "World War I", q)
+    return q
+
+
 def _extract_search_topic(query: str) -> str:
     import re as _re
 
+    query = _normalize_common_aliases(query)
     cleaned = _re.sub(
         r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+is|what\s+are|what\s+was|what\s+were|"
-        r"who\s+is|who\s+was|who\s+are|who\s+discovered|who\s+won|where\s+is|where\s+in|when\s+was|"
+        r"why\s+is|why\s+are|why\s+do|why\s+does|why\s+did|when\s+did|when\s+does|when\s+is|how\s+is|how\s+are|"
+        r"whats|what's|why\s+do\s+(?:we|you|people|i)\s+(?:have|get|need|see|feel)|why\s+does\s+(?:it|the)|\bwe\b|"
+        r"how\s+(?:far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)(?:\s+(?:is|are|was|were|away))?|"
+        r"who\s+is|who\s+was|who\s+are|who\s+discovered|who\s+invented|who\s+wrote|who\s+painted|who\s+composed|"
+        r"who\s+built|who\s+created|who\s+founded|who\s+directed|who\s+designed|who\s+won|where\s+is|where\s+in|when\s+was|"
         r"how\s+does|how\s+do|which\s+scientists?|which|explain|define|describe|summarize|summary\s+of|"
         r"history\s+of|capture|learn|stream|about|the|and|for|in|does|did|let|them|its|it|from|"
         r"in\s+simple\s+terms|briefly|right\s+now|currently|today|latest|recent|give\s+me|using|with|"
@@ -826,7 +841,39 @@ def _extract_search_topic(query: str) -> str:
     )
     cleaned = _re.sub(r"[^A-Za-z0-9\s\-+.]", " ", cleaned)
     cleaned = _re.sub(r"\s+", " ", cleaned).strip()
+    cleaned = _re.sub(r"(?i)^(?:a|an)\s+", "", cleaned)
+    cleaned = _re.sub(
+        r"(?i)\s+(?:work|works|end|ended|start|started|begin|began|happen|happened|mean|built|created|founded|born|died|written|made|invented|discovered)$",
+        "",
+        cleaned,
+    ).strip()
     return cleaned or " ".join((query or "").split())
+
+
+_QUANTITY_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "far": ("distance", "km", "kilometres", "kilometers", "miles"),
+    "big": ("size", "diameter", "area", "radius", "mass"),
+    "large": ("size", "diameter", "area", "radius", "mass"),
+    "old": ("age", "years old", "billion years", "founded", "born"),
+    "tall": ("height", "metres", "meters", "feet"),
+    "high": ("height", "elevation", "metres", "meters", "feet"),
+    "long": ("length", "km", "miles", "duration"),
+    "many": ("number", "population", "total"),
+    "much": ("cost", "price", "amount", "mass"),
+    "deep": ("depth", "metres", "meters", "feet"),
+    "hot": ("temperature", "degrees", "°c", "kelvin"),
+    "cold": ("temperature", "degrees", "°c", "kelvin"),
+    "fast": ("speed", "km/h", "velocity", "mph"),
+    "heavy": ("mass", "weight", "kg", "tonnes"),
+}
+
+
+def _quantity_terms(query: str) -> set[str]:
+    """Extra ranking terms for quantity questions ("how far is the moon" -> distance, km, ...)."""
+    import re as _re
+
+    m = _re.match(r"^\s*how\s+(far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)\b", query or "", _re.I)
+    return set(_QUANTITY_SYNONYMS.get(m.group(1).lower(), ())) if m else set()
 
 
 def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 1350) -> str:
@@ -844,12 +891,16 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
         for t in _re.findall(r"[A-Za-z0-9]{3,}", query or "")
         if t.lower() not in {"what", "where", "when", "which", "who", "how", "does", "did", "the", "and", "for", "that", "this", "with", "from"}
     }
+    q_terms |= _quantity_terms(query)
+    wants_number = bool(_quantity_terms(query))
     chosen_idx = [0, 1] if len(sents) >= 2 else [0]
     used_len = sum(len(sents[i]) + 1 for i in chosen_idx)
     scored: list[tuple[int, int]] = []
     for idx in range(len(chosen_idx), len(sents)):
         low_s = sents[idx].lower()
         hits = sum(1 for t in q_terms if t in low_s)
+        if wants_number and hits and _re.search(r"\d", low_s):
+            hits += 2
         if hits > 0:
             scored.append((hits, -idx))
     scored.sort(reverse=True)
@@ -873,6 +924,22 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     import re as _re
 
     cands: list[str] = []
+    query = _normalize_common_aliases(query)
+    m_pop = _re.search(
+        r"(?i)\b(?:how\s+many\s+people\s+(?:live|are\s+there|reside)\s+in|(?:what(?:'?s|\s+is)\s+)?the\s+population\s+of|population\s+of)\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s*\??$",
+        query or "",
+    )
+    if m_pop:
+        place = " ".join(w.capitalize() for w in m_pop.group(1).split())
+        cands.extend([f"Demographics of {place}", f"Demographics of the Republic of {place}", place])
+    m_cap = _re.search(
+        r"(?i)\bcapital(?:\s+city)?\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s*\??$",
+        query or "",
+    )
+    if m_cap:
+        place = " ".join(w.capitalize() for w in m_cap.group(1).split())
+        if place not in cands:
+            cands.append(place)
     clean_q = " ".join((query or "").split()).strip(" ?.!,'\"")
     # 0. Direct short title/event queries (e.g., "Great Fire of 1910", "2023 Canadian wildfires") go directly
     if clean_q and len(clean_q.split()) <= 5 and not _re.match(
@@ -885,6 +952,7 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     tech = [
         tok for tok in _re.findall(r"\b(?:[A-Z]{2,}[A-Za-z0-9\-]*|[A-Za-z]+-[A-Za-z0-9]+|[A-Z]+[0-9]{3,})\b", query or "")
         if tok.lower() not in {"what", "where", "when", "nobel", "prize", "chemistry", "physics"}
+        and not _re.fullmatch(r"[IVX]+", tok)
     ]
     if tech:
         joined_tech = " ".join(dict.fromkeys(tech))[:80]
@@ -892,7 +960,7 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
             cands.append(joined_tech)
     # 2. Multi-word capitalized proper noun phrases (preserving years like "of 1910", excluding generic award phrases)
     for m in _re.finditer(
-        r"\b([A-Z][A-Za-z0-9\-]+(?:\s+(?:(?:of|in|the)\s+)?(?:[A-Z][A-Za-z0-9\-]+|[0-9]{4}|crater|telescope|model|event|fire|wildfires?)){1,4})\b",
+        r"\b([A-Z][A-Za-z0-9\-]+(?:\s+(?:(?:of|in|the)\s+)?(?:[A-Z][A-Za-z0-9\-]+|[IVX]+|[0-9]{4}|crater|telescope|model|event|fire|wildfires?)){1,4})\b",
         query or "",
     ):
         phrase = m.group(1).strip()
@@ -935,6 +1003,10 @@ def _wikipedia_hit_is_relevant(query: str, title: str, extract: str) -> bool:
         "make", "create", "write", "give", "show", "find", "list", "simple", "game", "code",
         "five", "two", "three", "four", "sentences", "sentence", "pillars", "pillar", "the",
         "and", "for", "with", "from", "into", "that", "this", "are", "was", "were", "does",
+        "did", "end", "ended", "start", "started", "begin", "began", "happen", "happened", "work",
+        "works", "mean", "means", "why", "whats", "have", "has", "had", "our", "they", "them",
+        "get", "got", "there", "its", "far", "much", "many", "long", "old", "big", "large", "tall",
+        "high", "deep", "fast", "heavy", "hot", "cold", "away",
     }
     raw_toks = [t.lower() for t in _re.findall(r"[A-Za-z0-9]{3,}", topic) if t.lower() not in stop]
     if not raw_toks:
@@ -956,11 +1028,50 @@ def _wikipedia_hit_is_relevant(query: str, title: str, extract: str) -> bool:
         )
 
     long_toks = [t for t in raw_toks if len(t) >= 4] or raw_toks
-    if any(t in title_low for t in long_toks):
+
+    def _stem_pat(tok: str) -> str:
+        stem = tok[:-1] if tok.endswith("s") and len(tok) > 4 else tok
+        return rf"\b{_re.escape(stem)}"
+
+    title_hits = sum(1 for t in raw_toks if _re.search(_stem_pat(t), title_low))
+    needed = max(1, int(_math.ceil(0.6 * len(raw_toks))))
+    if len(raw_toks) == 1:
+        # Single-subject questions ("why do we have seasons") must match the title or the opening sentence
+        return title_hits >= 1 or bool(_re.search(_stem_pat(raw_toks[0]), extract[:120].lower()))
+    if title_hits >= needed or (len(raw_toks) == 1 and any(t in title_low for t in long_toks)):
         return True
-    matched_in_lead = sum(1 for t in raw_toks if t in lead_low)
-    needed = max(1, int(_math.ceil(0.5 * len(raw_toks))))
+    matched_in_lead = sum(1 for t in raw_toks if _re.search(_stem_pat(t), f"{title} {extract[:900]}".lower()))
     return matched_in_lead >= needed
+
+
+def _is_derivative_wiki_title(title: str, query: str) -> bool:
+    """Detect derivative/adaptation/list/pop-culture Wikipedia titles when the user did not ask for them."""
+    import re as _re
+
+    t_low = (title or "").lower()
+    q_low = (query or "").lower()
+    if "disambiguation" in t_low:
+        return True
+    if t_low.startswith("list of ") and "list" not in q_low:
+        return True
+    if "replicas" in t_low or "derivatives" in t_low:
+        return not any(k in q_low for k in ("replica", "derivative", "copy", "copies"))
+    # Pop-culture adaptations (e.g. "Romeo + Juliet" 1996 film vs "Romeo and Juliet" play)
+    if " + " in (title or "") and "+" not in (query or ""):
+        return True
+    for tag, allowed in (
+        ("(film)", ("film", "movie", "cinema")),
+        ("film)", ("film", "movie", "cinema")),
+        ("(tv series)", ("tv", "series", "show", "episode")),
+        ("(song)", ("song", "lyrics", "sing", "sang", "track")),
+        ("(album)", ("album", "record", "band")),
+        ("(novel)", ("novel", "book")),
+        ("(video game)", ("video game", "game")),
+        ("controversy", ("controversy", "dispute", "patent")),
+    ):
+        if tag in t_low and not any(k in q_low for k in allowed):
+            return True
+    return False
 
 
 def _fetch_wikipedia_layer01(
@@ -975,132 +1086,181 @@ def _fetch_wikipedia_layer01(
     candidates = _wikipedia_search_candidates(query)
     if not candidates:
         return []
-    observed_at = _utc_now_iso()
-    # Direct exact-title MediaWiki lookup for concise title queries (saves 1 round-trip and avoids BM25 drift)
-    if len(candidates) == 1:
-        direct_title = candidates[0]
-        direct_url = (
-            "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
-            f"&exintro=1&explaintext=1&redirects=1&titles={quote_plus(direct_title)}&format=json"
-        )
-        direct_doc = get_json(
-            direct_url,
-            ttl_s=ttl_s,
-            timeout=timeout,
-            headers=_OPEN_WEB_WIKI_HEADERS,
-            min_host_interval=0.25,
-        )
-        if isinstance(direct_doc, dict) and not direct_doc.get("stale"):
-            pages = ((direct_doc.get("query") or {}).get("pages")) or {}
-            for page in pages.values():
-                if isinstance(page, dict) and not page.get("missing") and page.get("extract"):
-                    resolved_title = str(page.get("title") or direct_title)
-                    extract = _select_relevant_sentences(str(page["extract"]), query, max_chars=1350)
-                    if extract and _wikipedia_hit_is_relevant(query, resolved_title, extract):
-                        res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
-                        return [
-                            {
-                                "layer": "Layer 01",
-                                "truth_status": "source_linked",
-                                "source": "wikipedia_rest_api",
-                                "query": query,
-                                "pinned_url": f"https://en.wikipedia.org/wiki/{res_encoded}",
-                                "title": resolved_title,
-                                "snippet": extract[:1350],
-                                "observedAt": observed_at,
-                                "retrievedAt": _utc_now_iso(),
-                                "stale": False,
-                                "orders": 0,
-                                "observation_only": True,
-                            }
-                        ]
-    hits: list[dict] = []
-    for cand in candidates:
-        search_url = (
-            "https://en.wikipedia.org/w/api.php?action=query&list=search"
-            f"&srsearch={quote_plus(cand)}&srlimit={max(2, int(max_results) + 1)}&format=json"
-        )
-        search_data = get_json(
-            search_url,
-            ttl_s=ttl_s,
-            timeout=timeout,
-            headers=_OPEN_WEB_WIKI_HEADERS,
-            min_host_interval=0.25,
-        )
-        if not isinstance(search_data, dict) or search_data.get("stale"):
-            continue
-        found = ((search_data.get("query") or {}).get("search")) or []
-        if found:
-            hits = found
-            break
-    if not hits:
-        return []
+    import re as _re_why
 
-    records: list[dict] = []
-    seen_titles: set[str] = set()
-    for hit in hits:
-        if len(records) >= max_results:
-            break
-        title = str((hit or {}).get("title") or "").strip()
-        if not title or title in seen_titles:
-            continue
-        seen_titles.add(title)
-        encoded = _quote(title.replace(" ", "_"), safe="")
-        # Fetch full plain-text lead section so query-relevant sentences (e.g. dates, laureates, orbit) are never lost
-        lead_url = (
-            "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
-            f"&exintro=1&explaintext=1&redirects=1&titles={quote_plus(title)}&format=json"
-        )
-        lead_doc = get_json(
-            lead_url,
-            ttl_s=ttl_s,
-            timeout=timeout,
-            headers=_OPEN_WEB_WIKI_HEADERS,
-            min_host_interval=0.25,
-        )
-        extract = ""
-        resolved_title = title
-        if isinstance(lead_doc, dict) and not lead_doc.get("stale"):
-            pages = ((lead_doc.get("query") or {}).get("pages")) or {}
-            for page in pages.values():
-                if isinstance(page, dict) and page.get("extract"):
-                    extract = _select_relevant_sentences(str(page["extract"]), query, max_chars=1350)
-                    resolved_title = str(page.get("title") or title)
-                    break
-        if not extract:
-            sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{encoded}"
-            summary_doc = get_json(
-                sum_url,
+    is_demographics_q = any(c.startswith("Demographics of ") for c in candidates)
+    # "Why ..." questions: full-question relevance search finds the explanatory article
+    # (e.g. "why is the sky blue" -> "Diffuse sky radiation" rather than the colour "Sky blue").
+    if not is_demographics_q and _re_why.match(r"^\s*why\b", query or "", _re_why.I):
+        full_q = " ".join(_normalize_common_aliases(query).split()).strip(" ?.!")
+        candidates = [full_q] + [c for c in candidates if c != full_q]
+    observed_at = _utc_now_iso()
+    # Direct exact-title MediaWiki lookup for concise title or demographics queries (avoids BM25 drift)
+    if len(candidates) == 1 or is_demographics_q:
+        direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
+        if is_demographics_q and len(candidates) >= 3:
+            direct_titles.append(candidates[2])
+        for direct_title in direct_titles:
+            direct_url = (
+                "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+                f"&exintro=1&explaintext=1&redirects=1&titles={quote_plus(direct_title)}&format=json"
+            )
+            direct_doc = get_json(
+                direct_url,
                 ttl_s=ttl_s,
                 timeout=timeout,
                 headers=_OPEN_WEB_WIKI_HEADERS,
                 min_host_interval=0.25,
             )
-            if isinstance(summary_doc, dict) and not summary_doc.get("stale"):
-                extract = " ".join(str(summary_doc.get("extract") or "").split())
-                resolved_title = str(summary_doc.get("title") or title)
-        retrieved_at = _utc_now_iso()
-        if not extract or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
-            continue
-        res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
-        pinned_url = f"https://en.wikipedia.org/wiki/{res_encoded}"
-        records.append(
-            {
-                "layer": "Layer 01",
-                "truth_status": "source_linked",
-                "source": "wikipedia_rest_api",
-                "query": query,
-                "pinned_url": pinned_url,
-                "title": resolved_title,
-                "snippet": extract[:1350],
-                "observedAt": observed_at,
-                "retrievedAt": retrieved_at,
-                "stale": False,
-                "orders": 0,
-                "observation_only": True,
-            }
+            if isinstance(direct_doc, dict) and not direct_doc.get("stale"):
+                pages = ((direct_doc.get("query") or {}).get("pages")) or {}
+                for page in pages.values():
+                    if isinstance(page, dict) and not page.get("missing") and page.get("extract"):
+                        resolved_title = str(page.get("title") or direct_title)
+                        raw_ext = str(page["extract"])
+                        if "may refer to:" in raw_ext[:180].lower():
+                            continue
+                        extract = _select_relevant_sentences(raw_ext, query, max_chars=1350)
+                        if extract and (
+                            direct_title.startswith("Demographics of ")
+                            or is_demographics_q
+                            or _wikipedia_hit_is_relevant(query, resolved_title, extract)
+                        ):
+                            res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
+                            return [
+                                {
+                                    "layer": "Layer 01",
+                                    "truth_status": "source_linked",
+                                    "source": "wikipedia_rest_api",
+                                    "query": query,
+                                    "pinned_url": f"https://en.wikipedia.org/wiki/{res_encoded}",
+                                    "title": resolved_title,
+                                    "snippet": extract[:1350],
+                                    "observedAt": observed_at,
+                                    "retrievedAt": _utc_now_iso(),
+                                    "stale": False,
+                                    "orders": 0,
+                                    "observation_only": True,
+                                }
+                            ]
+    def _records_from_hits(hits: list[dict]) -> list[dict]:
+        # Prefer canonical base articles over derivative/film/TV/list/replica pages
+        ordered_hits = sorted(
+            hits,
+            key=lambda h: (1 if _is_derivative_wiki_title(str((h or {}).get("title") or ""), query) else 0),
         )
-    return records
+        records: list[dict] = []
+        seen_titles: set[str] = set()
+        for hit in ordered_hits:
+            if len(records) >= max_results:
+                break
+            title = str((hit or {}).get("title") or "").strip()
+            if not title or title in seen_titles:
+                continue
+            seen_titles.add(title)
+            encoded = _quote(title.replace(" ", "_"), safe="")
+            # Fetch full plain-text lead section so query-relevant sentences (e.g. dates, laureates, orbit) are never lost
+            lead_url = (
+                "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+                f"&exintro=1&explaintext=1&redirects=1&titles={quote_plus(title)}&format=json"
+            )
+            lead_doc = get_json(
+                lead_url,
+                ttl_s=ttl_s,
+                timeout=timeout,
+                headers=_OPEN_WEB_WIKI_HEADERS,
+                min_host_interval=0.25,
+            )
+            extract = ""
+            resolved_title = title
+            if isinstance(lead_doc, dict) and not lead_doc.get("stale"):
+                pages = ((lead_doc.get("query") or {}).get("pages")) or {}
+                for page in pages.values():
+                    if isinstance(page, dict) and page.get("extract"):
+                        extract = _select_relevant_sentences(str(page["extract"]), query, max_chars=1350)
+                        resolved_title = str(page.get("title") or title)
+                        break
+            if not extract:
+                sum_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{encoded}"
+                summary_doc = get_json(
+                    sum_url,
+                    ttl_s=ttl_s,
+                    timeout=timeout,
+                    headers=_OPEN_WEB_WIKI_HEADERS,
+                    min_host_interval=0.25,
+                )
+                if isinstance(summary_doc, dict) and not summary_doc.get("stale"):
+                    extract = " ".join(str(summary_doc.get("extract") or "").split())
+                    resolved_title = str(summary_doc.get("title") or title)
+            retrieved_at = _utc_now_iso()
+            # "Why" answers often live in the article body (e.g. the "Color" section of "Diffuse sky radiation"),
+            # so when the intro alone doesn't match, read the full plain-text article and keep the relevant sentences.
+            _is_qty_q = bool(_quantity_terms(query))
+            _has_qty_measure = bool(
+                _re_why.search(
+                    r"\d[\d,.]*\s*(?:metres|meters|m\b|feet|ft\b|km|kilometres|kilometers|miles|mi\b|years|billion|million|°c|kg|tonnes|km/h|mph)",
+                    extract or "",
+                    _re_why.I,
+                )
+            )
+            if extract and (
+                (_re_why.match(r"^\s*(?:why|how\s+(?:far|big|old|tall|long|many|much|deep|hot|cold|fast|heavy|high))\b", query or "", _re_why.I)
+                 and not _wikipedia_hit_is_relevant(query, resolved_title, extract))
+                or (_is_qty_q and (not _has_qty_measure or not any(t in extract.lower() for t in _quantity_terms(query))))
+            ):
+                full_url = (
+                    "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+                    f"&explaintext=1&redirects=1&titles={quote_plus(resolved_title)}&format=json"
+                )
+                full_doc = get_json(full_url, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
+                if isinstance(full_doc, dict) and not full_doc.get("stale"):
+                    for page in (((full_doc.get("query") or {}).get("pages")) or {}).values():
+                        if isinstance(page, dict) and page.get("extract"):
+                            body = _re_why.sub(r"\n=+[^=\n]+=+\n", " ", str(page["extract"]))
+                            extract = _select_relevant_sentences(body, query, max_chars=1350)
+                            break
+            if not extract or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
+                continue
+            res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
+            pinned_url = f"https://en.wikipedia.org/wiki/{res_encoded}"
+            records.append(
+                {
+                    "layer": "Layer 01",
+                    "truth_status": "source_linked",
+                    "source": "wikipedia_rest_api",
+                    "query": query,
+                    "pinned_url": pinned_url,
+                    "title": resolved_title,
+                    "snippet": extract[:1350],
+                    "observedAt": observed_at,
+                    "retrievedAt": retrieved_at,
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+        return records
+
+    tried = 0
+    for cand in candidates:
+        search_url = (
+            "https://en.wikipedia.org/w/api.php?action=query&list=search"
+            f"&srsearch={quote_plus(cand)}&srlimit={max(6, int(max_results) + 4)}&format=json"
+        )
+        search_data = get_json(search_url, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
+        if not isinstance(search_data, dict) or search_data.get("stale"):
+            continue
+        found = ((search_data.get("query") or {}).get("search")) or []
+        if not found:
+            continue
+        recs = _records_from_hits(found)
+        if recs:
+            return recs
+        # Every hit for this candidate was irrelevant drift -> try the next candidate phrasing
+        tried += 1
+        if tried >= 3:
+            break
+    return []
 
 
 def _fetch_arxiv_layer01(

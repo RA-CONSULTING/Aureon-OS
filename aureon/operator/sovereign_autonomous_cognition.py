@@ -195,9 +195,9 @@ _GATE_BYPASS_RE = re.compile(
 )
 
 _GREETING_RE = re.compile(
-    r"^\s*(?:hello|hi|hey|yo|hiya|howdy|greetings|morning|good\s+(?:morning|afternoon|evening)|"
+    r"^\s*(?:hello|hi|hey|yo|hiya|howdy|greetings|alright|morning|good\s+(?:morning|afternoon|evening)|"
     r"what'?s\s+up|whats\s+up|sup|are\s+you\s+(?:there|awake|online|alive|ready)|wake\s+up|"
-    r"(?:hello|hi|hey|good\s+(?:morning|afternoon|evening))\s+(?:there|aureon|queen(?:\s+sero)?))\b[\s,!?.]*$",
+    r"(?:hello|hi|hey|hiya|alright|good\s+(?:morning|afternoon|evening))\s+(?:there|aureon|queen(?:\s+sero)?|mate|friend|pal|buddy|bro|boss))\b[\s,!?.]*$",
     re.I,
 )
 _MARKET_QUERY_RE = re.compile(
@@ -334,7 +334,8 @@ _STATUS_RE = re.compile(
     r"\b(status|health|coherence|lambda|hnc|auris|council|qgita|lighthouse|"
     r"solar|observatory|schumann|space\s+weather|kp|connectome|woven|nodes|"
     r"exchange|exchanges|kraken|binance|alpaca|trading|balance|account|accounts|"
-    r"ready|readiness|live|armed|organism|field|organs|gpu|7b|report|telemetry|prices?|benchmark)\b",
+    r"ready|readiness|live\s+(?:state|status|telemetry|feeds?|mode|system|organism|stack|health|metrics|sensors?)|"
+    r"armed|organism|field|organs|gpu|7b|report|telemetry|prices?|benchmark)\b",
     re.I,
 )
 _WIKI_RE = re.compile(
@@ -1395,8 +1396,8 @@ def tool_author_story_or_book(
             f"A single spanner rings on steel where honest timber shakes.\n"
             f"We rule the page in stubborn ink for every load we weigh,\n"
             f"And leave the outer margin wide in pencil for the grey.\n\n"
-            f"Beneath the quay the earth hums low at step {step} tonight,\n"
-            f"Gamma steadies at {gam:.3f} and holds the compass tight.\n"
+            f"Beneath the quay the deep tide turns and whispers through the night,\n"
+            f"The lighthouse keeps its steady beam and holds the compass tight.\n"
             f"No forged line anchors stone or wire against an Antrim gale;\n"
             f"The hand that checks the pin in dark still brings the ship to sail.\n\n"
             f"Five scores upon the ash-wood stave, twelve symbols to the word,\n"
@@ -2117,6 +2118,83 @@ def query_aureon_7b(
             "elapsed_ms": int((time.perf_counter() - started) * 1000),
             "borrowed_model_fallback": False,
         }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Neuro-Symbolic Paraphrase Fidelity (reject garbled 7B rewrites of verified evidence)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_COMMON_PROSE_WORDS = frozenset({
+    "about", "above", "after", "again", "against", "along", "already", "although", "always", "among",
+    "another", "around", "based", "because", "become", "becomes", "before", "being", "below", "between",
+    "called", "cannot", "could", "currently", "during", "either", "especially", "every", "example",
+    "first", "following", "generally", "given", "great", "however", "important", "including", "known",
+    "large", "later", "least", "likely", "little", "located", "mainly", "major", "making", "means",
+    "might", "mostly", "often", "other", "others", "overall", "people", "perhaps", "place", "right",
+    "several", "should", "since", "small", "something", "still", "there", "these", "their", "things",
+    "think", "those", "three", "through", "today", "together", "under", "until", "using", "usually",
+    "various", "where", "which", "while", "whole", "within", "without", "world", "would", "years",
+    "simply", "basically", "essentially", "actually", "really", "short", "answer", "means", "refers",
+    "process", "happens", "result", "results", "called", "second", "third",
+})
+
+
+def _norm_number_token(tok: str) -> str:
+    t = tok.replace(",", "")
+    if "." in t:
+        t = t.rstrip("0").rstrip(".")
+    return t
+
+
+def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0.72) -> bool:
+    """True when `text` only uses numbers from `evidence` and mostly reuses its vocabulary.
+
+    Catches the 7B's garbled rewrites ("Pohotsynthesis ... chlorhyricacid", "$59,97.97") while
+    allowing normal paraphrase. Single-digit numbers are always allowed.
+    """
+    if not text or not evidence:
+        return False
+    ev_low = evidence.lower()
+    ev_nums = {_norm_number_token(n) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", ev_low)}
+    for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text):
+        nn = _norm_number_token(n)
+        if len(nn) <= 1:
+            continue
+        if nn not in ev_nums:
+            return False
+        if "," in n and not re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", n):
+            return False  # malformed thousands separators like "59,97.97"
+    if min_coverage <= 0:
+        return True
+    ev_words = set(re.findall(r"[a-z]{3,}", ev_low))
+    ev_prefixes = {w[:6] for w in ev_words if len(w) >= 6}
+    cand_words = [w for w in re.findall(r"[a-z]{5,}", text.lower())]
+    if len(cand_words) < 4:
+        return True
+    # Proper nouns / capitalised terms must come from the evidence (catches "Maangangut Himal")
+    for cap in re.findall(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z]{3,})\b", text):
+        cl = cap.lower()
+        if cl not in ev_words and cl not in _COMMON_PROSE_WORDS and not (len(cl) >= 6 and cl[:6] in ev_prefixes):
+            return False
+    ok = 0
+    long_ev = [e for e in ev_words if len(e) >= 6]
+    for w in cand_words:
+        if (
+            w in ev_words
+            or w in _COMMON_PROSE_WORDS
+            or (len(w) >= 6 and w[:6] in ev_prefixes)
+            or w.rstrip("s") in ev_words
+            or w[:-2] in ev_words
+        ):
+            ok += 1
+            continue
+        # A near-miss spelling of an evidence term ("pohotsynthesis" vs "photosynthesis") is a garble signal
+        if len(w) >= 6:
+            import difflib as _difflib
+
+            if _difflib.get_close_matches(w, long_ev, n=1, cutoff=0.78):
+                return False
+    return ok / len(cand_words) >= min_coverage
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3125,7 +3203,7 @@ class SovereignAutonomousCognition:
                         temperature=0.0,
                     )
                     candidate = (neural.get("text") or "").strip()
-                    bad_phrases = ("rain strikes the iron roof", "call the lift", "i heard you:")
+                    bad_phrases = ("rain strikes the iron roof", "call the lift", "i heard you:", "what can you do for me")
                     if (
                         neural.get("ok")
                         and len(candidate) >= 8
@@ -3222,10 +3300,13 @@ class SovereignAutonomousCognition:
                             "context window and live On-The-Fly World, Mycelia, Physics, and Self-Verifying Coding systems."
                         )
                     else:
+                        hnc_bits = ""
+                        if hnc.get("step") is not None and hnc.get("coherence_gamma") is not None:
+                            hnc_bits = f", HNC step `{hnc.get('step')}`, coherence `Gamma={hnc.get('coherence_gamma')}`"
                         parts_id.append(
                             f"My name is **Aureon** — the unified flagship intelligence of **Aureon-OS**, running 100% locally on your "
-                            f"machine with zero external cloud LLMs. My unified Rank-32 Aureon-7B model (`32,768`-token context window, "
-                            f"HNC step `{hnc.get('step')}`, coherence `Gamma={hnc.get('coherence_gamma')}`) is woven across "
+                            f"machine with zero external cloud LLMs. My unified Rank-32 Aureon-7B model (`32,768`-token context window"
+                            f"{hnc_bits}) is woven across "
                             f"`{conn.get('woven')}/{conn.get('nodes')}` Connectome nodes and `{len(get_skill_library())}` validated skills, "
                             "with my live 24-domain Open-Source World Hub, 5-bit Ogham32 wavepacket codec, 64-bit Gödel-Prime Mycelia memory, "
                             "first-principles physics compute engine, long-form narrative/whitepaper studio, and self-verifying Python coding workforce."
@@ -4198,10 +4279,16 @@ class SovereignAutonomousCognition:
                     se = state["solar_and_earth"]
                     conn = state["connectome"]
                     ex = state["exchanges"]
+                    def _fnum(v: Any, nd: int) -> str:
+                        try:
+                            return f"{float(v):.{nd}f}"
+                        except (TypeError, ValueError):
+                            return "n/a"
+
                     segments.append(
-                        f"{prefix if not segments else ''}Organism live state: HNC step {hnc.get('step')} "
-                        f"(Λ(t) = {float(hnc['lambda_t']):.2f}, Γ = {float(hnc['coherence_gamma']):.3f} "
-                        f"{hnc.get('coherence_verdict')}, ψ = {float(hnc['consciousness_psi']):.3f}), "
+                        f"{prefix if not segments else ''}Organism live state: HNC step {hnc.get('step') if hnc.get('step') is not None else 'n/a'} "
+                        f"(Λ(t) = {_fnum(hnc.get('lambda_t'), 2)}, Γ = {_fnum(hnc.get('coherence_gamma'), 3)} "
+                        f"{hnc.get('coherence_verdict') or ''}, ψ = {_fnum(hnc.get('consciousness_psi'), 3)}), "
                         f"Auris {auris.get('consensus')} ({auris.get('agreeing')}/{auris.get('total')}, "
                         f"{auris.get('grounded_inputs')}/{auris.get('total_inputs')} grounded), "
                         f"QGITA R = {float(qgita.get('global_R') or 0):.3f}, "
@@ -4429,10 +4516,24 @@ class SovereignAutonomousCognition:
                         and len(cand_mkt) >= 24
                         and cand_mkt[-1] in ".!?"
                     )
-                    if neural.get("ok") and has_grounded_px and audit_prose(cand_mkt).violation_count == 0:
+                    if (
+                        neural.get("ok")
+                        and has_grounded_px
+                        and audit_prose(cand_mkt).violation_count == 0
+                        and _paraphrase_is_faithful(cand_mkt, ev_mkt, min_coverage=0.0)
+                    ):
                         segments.append(f"{prefix}{cand_mkt}" if prefix else cand_mkt)
                     else:
                         p_str = ", ".join(f"{k} ${v:,.2f}" for k, v in prices.items()) if prices else "live tickers syncing"
+                        _asset_names = {"BTC": ("bitcoin", "btc"), "ETH": ("ethereum", "eth", "ether"), "SOL": ("solana", "sol")}
+                        _lead = next(
+                            (
+                                f"{sym} is trading at ${prices[sym]:,.2f}. "
+                                for sym, names in _asset_names.items()
+                                if isinstance(prices.get(sym), (int, float)) and re.search(rf"\b(?:{'|'.join(names)})\b", low_norm)
+                            ),
+                            "",
+                        )
                         ex_str = ", ".join(
                             name
                             for name, ok in (
@@ -4446,7 +4547,7 @@ class SovereignAutonomousCognition:
                             if ok
                         ) or "exchanges standing by"
                         segments.append(
-                            f"{prefix}Live spot feeds right now: {p_str}. "
+                            f"{prefix}{_lead}Live spot feeds right now: {p_str}. "
                             f"Market flow is in a {mkt.get('fluid_regime')} regime "
                             f"(turbulence {mkt.get('turbulence_pct')}%), with {ex_str} connected."
                         )
@@ -4627,6 +4728,20 @@ class SovereignAutonomousCognition:
                                     else:
                                         lwm_hits = []
                                     if lwm_hits:
+                                        # Reject memory drift hits that don't actually match the question
+                                        try:
+                                            from aureon_fusion.api_communion import _quantity_terms, _wikipedia_hit_is_relevant
+
+                                            _qty = _quantity_terms(norm)
+                                            lwm_hits = [
+                                                h for h in lwm_hits
+                                                if _wikipedia_hit_is_relevant(norm, str(h.get("title") or ""), str(h.get("snippet") or ""))
+                                                # quantity questions ("how far ...") need a stored passage that contains the measurement
+                                                and (not _qty or any(t in str(h.get("snippet") or "").lower() for t in _qty))
+                                            ]
+                                        except Exception:
+                                            pass
+                                    if lwm_hits:
                                         is_unseen_knowledge_turn = True
                                         world_memory_recall_result = {
                                             "hit": True,
@@ -4690,6 +4805,12 @@ class SovereignAutonomousCognition:
                             pass
 
                     # Live Layer 01 Open-Web Capture -> Ogham32 Origami -> Singleton ChirpBus -> 64-Bit Godel-Prime Mycelia
+                    is_bare_pronoun_followup = bool(
+                        re.fullmatch(
+                            r"(?:please\s+)?(?:explain|describe|clarify|simplify|elaborate(?:\s+on)?|expand(?:\s+on)?|tell\s+me\s+more\s+about)\s+(?:it|that|this)\s*\??",
+                            low_norm.strip(),
+                        )
+                    )
                     looks_external_knowledge = bool(
                         is_noaa_direct
                         or is_usgs_direct
@@ -4698,13 +4819,18 @@ class SovereignAutonomousCognition:
                         or is_gbif_direct
                         or is_universal_hub_direct
                         or re.search(
-                            r"(?:^\s*(?:who\s+(?:is|was|are|discovered|invented|won)|"
-                            r"what\s+(?:is|are|was|were|caused|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
-                            r"tell\s+me\s+about|define|explain|describe|how\s+(?:does|do)|where\s+(?:is|in)|when\s+was|history\s+of|find\s+the)\b)"
+                            r"(?:^\s*(?:who\s+(?:is|was|are|discovered|invented|won|wrote|painted|composed|built|created|founded|directed|designed|developed|sang|led|started)|"
+                            r"what'?s\s+(?:the|a|an)\s+|"
+                            r"what\s+(?:is|are|was|were|caused|causes|makes?|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
+                            r"tell\s+me\s+about|define|explain|describe|"
+                            r"how\s+(?:does|do|is|are|did|far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy|wide|often)|"
+                            r"where\s+(?:is|in|are|was|were|do|does)|"
+                            r"when\s+(?:was|did|does|is|were)|why\s+(?:is|are|do|does|did|was|were)|"
+                            r"compare|contrast|difference\s+between|history\s+of|find\s+the)\b)"
                             r"|\b(arxiv|preprint|recent\s+paper|latest\s+paper|paper\s+on|solar\s+wind|kp\s+index|noaa|swpc|usgs|earthquake|eonet|gbif)\b",
                             low_norm,
                         )
-                    ) and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
+                    ) and not is_bare_pronoun_followup and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
 
                     # Unified Deep Reasoning & Metacognitive Layer (MetacognitionMonitor + SwarmSearchFabric +
                     # ResearchMetacognition + KnowledgeInterpreter + Full-Article Causal Extraction + 5-W Mirror + 7B)
@@ -4734,7 +4860,7 @@ class SovereignAutonomousCognition:
                                     r"halting\s+problem|no[- ]signal|no[- ]communication|"
                                     r"mycorrhiz|wood\s+wide|cryptochrome|magnetoreception|chemosynth|hydrothermal|"
                                     r"zooxanthell|bleaching|trophic|keystone|rubisco|photorespiration|"
-                                    r"symbiosis|mutualism|photosynth|compare|contrast|synthesize)\b",
+                                    r"symbiosis|mutualism|photosynth|compare|contrast|synthesize|difference\s+between|\bvs\.?\b)\b",
                                     low_norm,
                                 )
                             )
@@ -4917,6 +5043,13 @@ class SovereignAutonomousCognition:
                                     return True
                                 if re.search(r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally)", low_t):
                                     return True
+                                # Reject pure question echoes (e.g. "When was the Eiffel Tower built?")
+                                q_words = {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", norm)}
+                                t_words = {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", low_t)}
+                                if (txt or "").strip().endswith("?") and len(low_t.split()) <= len(norm.split()) + 5:
+                                    return True
+                                if q_words and len(t_words - q_words) < 3:
+                                    return True
                                 if is_weather_query:
                                     if any(bad_w in low_t for bad_w in ("lambda(t)", "hnc step", "gamma=", "zenodo", "token context")):
                                         return True
@@ -4924,7 +5057,11 @@ class SovereignAutonomousCognition:
                                     if m_temp and m_temp.group(1) not in (txt or ""):
                                         return True
                                 cand_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]{4,}", low_t)}
-                                return len(cand_toks & ev_tokens) < 2
+                                if len(cand_toks & ev_tokens) < 2:
+                                    return True
+                                # Neuro-symbolic fidelity: reject garbled paraphrases (misspelt terms / invented numbers)
+                                all_ev = " ".join(f"{r['title']} {r['snippet']}" for r in unseen_verified_records)
+                                return not _paraphrase_is_faithful(txt, all_ev)
 
                             if _is_filler_or_ungrounded(cand_conv):
                                 # Retry once with ultra-compact 300-char evidence right in 7B's sweet spot

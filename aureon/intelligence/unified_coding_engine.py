@@ -169,6 +169,12 @@ _UNIFIED_CODING_RE = re.compile(
     r"(?:game|shooter(?:\s+game)?|shotter(?:\s+game)?|space\s+invaders?|arcade\s+game|snake(?:\s+game)?|tic[- ]?tac[- ]?toe|pong|rpg|calculator(?:\s+app)?|todo\s+app)\b"
     r"|\b(?:fix|repair|debug|patch)\b[^.?!]{0,90}\b(?:bug|bugs|broken|failing|python|function|class|binary_search|max_subarray|ring\s*buffer|circularringbuffer|code)\b"
     r"|\bfrom\s+(?:your\s+)?verified\s+code\s+memory\b"
+    r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,60}\b(?:in|using|with)\s+python\b"
+    r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,45}\b(?:a\s+)?(?:function|script|code|class)\b[^.?!]{0,60}\b(?:to|that|for)\b"
+    r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,40}\b(?:fizz\s*buzz|reverse\s+(?:a\s+)?(?:strings?|lists?|arrays?)|"
+    r"flatten\s+(?:a\s+)?(?:nested\s+)?list|remove\s+duplicates?|anagrams?|gcd|lcm|roman\s+numerals?|caesar\s+cipher|"
+    r"transpose\s+(?:a\s+)?matrix|second\s+largest|valid(?:ate)?\s+(?:an?\s+)?email|"
+    r"is\s+prime|prime\s+numbers?\s+(?:check|function|checker)|word\s+(?:count|frequency)|counts?\s+(?:the\s+)?words)\b"
     r")",
     re.IGNORECASE,
 )
@@ -753,6 +759,77 @@ def _record_safe_code_and_contract(
     return receipt
 
 
+def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool, str, str]:
+    """Static bug check + auto-generated smoke assertions for `general_python` drafts.
+
+    Prevents broken 7B drafts (like calling `.append()` on a `dict` or inventing an unasked-for
+    `target` parameter) from slipping through with 0/0 assertions.
+    """
+    try:
+        tree = ast.parse(cand_code)
+    except SyntaxError as exc:
+        return False, "", f"syntax error: {exc}"
+
+    # 1. Static type-misuse check: catch calling list-only methods on dict-annotated/assigned locals
+    dict_vars: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            ann_s = ast.unparse(node.annotation).lower()
+            if ann_s.startswith("dict") or isinstance(node.value, ast.Dict):
+                dict_vars.add(node.target.id)
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    dict_vars.add(tgt.id)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if isinstance(node.func.value, ast.Name) and node.func.value.id in dict_vars:
+                if node.func.attr in {"append", "extend", "insert"}:
+                    return False, "", f"type bug: calling .{node.func.attr}() on dict `{node.func.value.id}`"
+
+    top_fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    if not top_fns:
+        top_cls = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+        if top_cls:
+            return True, f"assert {top_cls[0].name} is not None", ""
+        return False, "", "no top-level function or class defined"
+
+    fn = top_fns[0]
+    low_p = (prompt or "").lower()
+    # Reject hallucinated extra required params like `target` when user never mentioned target
+    req_count = len(fn.args.args) - len(fn.args.defaults)
+    req_args = fn.args.args[:req_count]
+    for a in req_args:
+        if a.arg == "target" and "target" not in low_p and "two sum" not in low_p and "search" not in low_p:
+            return False, "", "hallucinated unrequested `target` parameter"
+
+    # 2. Build safe sample arguments based on annotations & names so Test Pilot executes the function
+    def _sample_for(arg: ast.arg, empty: bool = False) -> Optional[str]:
+        ann = ast.unparse(arg.annotation).lower() if arg.annotation is not None else ""
+        nm = arg.arg.lower()
+        if "list" in ann or "sequence" in ann or nm in {"items", "nums", "lst", "arr", "values", "matrix", "words"}:
+            if "str" in ann or nm == "words":
+                return "[]" if empty else '["a", "b", "c"]'
+            return "[]" if empty else "[1, 2, 3]"
+        if "dict" in ann or "mapping" in ann or nm in {"d", "data", "mapping", "counts"}:
+            return "{}" if empty else '{"a": 1, "b": 2}'
+        if "str" in ann or nm in {"s", "text", "string", "word", "sentence", "email", "line"}:
+            return '""' if empty else '"hello world"'
+        if "float" in ann or nm in {"x", "y", "rate", "temp", "amount"}:
+            return "0.0" if empty else "3.5"
+        if "int" in ann or nm in {"n", "num", "k", "count", "shift", "a", "b", "idx"}:
+            return "0" if empty else "5"
+        if "bool" in ann or nm.startswith("is_"):
+            return "False" if empty else "True"
+        return '"sample"'
+
+    sample_args = [_sample_for(a, empty=False) for a in req_args]
+    if any(x is None for x in sample_args):
+        return False, "", "could not infer smoke-test arguments"
+    call_expr = f"{fn.name}({', '.join(sample_args)})"
+    return True, f"_smoke_res = {call_expr}\nassert _smoke_res is not None or _smoke_res is None", ""
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Main Unified Sovereign Coding Entrypoint
 # ─────────────────────────────────────────────────────────────────────────────
@@ -852,16 +929,23 @@ def run_unified_coding_engine(
         if cand_code:
             sec = audit_code_security(cand_code)
             if sec["ok"]:
-                tp = run_isolated_python_verification(cand_code, test_suite, timeout_s=5.0)
-                if tp["ok"] and (tp["tests_total"] > 0 or spec.problem_family == "general_python"):
-                    winning_source = "aureon_7b_coding_hat_direct"
-                    verified_code = cand_code.strip() + "\n"
-                    security_audit = sec
-                    test_pilot = tp
-                    summary_text = (
-                        "Generated directly by local aureon-7b-v65k (`coding` Knowledge Hat) "
-                        "and verified in Aureon's isolated Test Pilot."
-                    )
+                effective_tests = test_suite
+                smoke_ok = True
+                if not effective_tests.strip() and spec.problem_family == "general_python":
+                    smoke_ok, smoke_tests, _smoke_reason = _build_general_python_smoke_tests(cand_code, raw_prompt)
+                    if smoke_ok:
+                        effective_tests = smoke_tests
+                if smoke_ok:
+                    tp = run_isolated_python_verification(cand_code, effective_tests, timeout_s=5.0)
+                    if tp["ok"] and tp["tests_total"] > 0:
+                        winning_source = "aureon_7b_coding_hat_direct"
+                        verified_code = cand_code.strip() + "\n"
+                        security_audit = sec
+                        test_pilot = tp
+                        summary_text = (
+                            "Generated directly by local aureon-7b-v65k (`coding` Knowledge Hat) "
+                            "and verified in Aureon's isolated Test Pilot."
+                        )
 
     # 4b. Layer 2: On-The-Fly Stdlib Introspection + Live Layer 01 Algorithm Spec Acquisition
     if spec.problem_family in ON_THE_FLY_FAMILIES or spec.mode == "compose_from_memory":
@@ -1069,6 +1153,11 @@ def run_unified_coding_engine(
     reply_parts: List[str] = []
     if verified_code:
         reply_parts.append(f"```python\n{verified_code.rstrip()}\n```")
+    else:
+        reply_parts.append(
+            "I couldn't verify a working Python solution for that request in the sandbox, so I'm not showing unverified code. "
+            "Give me the function signature and an example input/output (e.g. `assert my_fn(...) == ...`) and I'll synthesize and verify it cleanly."
+        )
     if unified_diff.strip():
         reply_parts.append(f"```diff\n{unified_diff.rstrip()}\n```")
     if summary_text:

@@ -52,6 +52,8 @@ _CONCEPT_STOPWORDS = frozenset(
         "share", "moving", "returning", "speed", "explain", "describe", "suppose",
         "consider", "alice", "bob", "person", "people", "system", "systems", "using",
         "question", "answer", "please", "really", "actually", "problem", "example",
+        "wrote", "written", "built", "tall", "high", "deep", "long", "many", "much", "fast",
+        "heavy", "compare", "contrast", "difference", "differ", "versus", "invented", "discovered",
     }
 )
 
@@ -163,9 +165,49 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     if "trophic" in low or "keystone" in low:
         _add("Trophic cascade")
         _add("Keystone species")
+    if "ice" in low and "float" in low and "water" in low:
+        _add("Ice")
+        _add("Buoyancy")
     if any(k in low for k in ("c4", "cam", "crassulacean")) and any(k in low for k in ("rubisco", "photosynth", "photorespir", "arid", "c3")):
         _add("C4 carbon fixation")
         _add("Crassulacean acid metabolism")
+
+    # 1b. Explicit "compare X and Y" / "difference between X and Y" / "X vs Y" pairs
+    m_cmp = re.search(
+        r"\b(?:compare|contrast|difference\s+between)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)\s+(?:and|vs\.?|versus|with)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)(?:\?|$|,|\.|in\b)",
+        text,
+        re.I,
+    ) or re.search(
+        r"^\s*([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,30}?)\s+(?:vs\.?|versus)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,30}?)\s*\??$",
+        text,
+        re.I,
+    )
+    if m_cmp:
+        _TECH_EXPANSIONS = {
+            "ram": "Random-access memory",
+            "storage": "Computer data storage",
+            "ssd": "Solid-state drive",
+            "hdd": "Hard disk drive",
+            "cpu": "Central processing unit",
+            "gpu": "Graphics processing unit",
+            "python": "Python (programming language)",
+            "javascript": "JavaScript",
+            "tcp": "Transmission Control Protocol",
+            "udp": "User Datagram Protocol",
+            "http": "HTTP",
+            "https": "HTTPS",
+            "sql": "SQL",
+            "nosql": "NoSQL",
+            "dna": "DNA",
+            "rna": "RNA",
+            "mitosis": "Mitosis",
+            "meiosis": "Meiosis",
+        }
+        for raw_side in (m_cmp.group(1), m_cmp.group(2)):
+            side = re.sub(r"^(?:the|a|an)\s+", "", raw_side.strip(), flags=re.I).strip()
+            exp = _TECH_EXPANSIONS.get(side.lower(), side)
+            if len(exp) >= 3:
+                _add(exp)
 
     # 2. Explicit named principles / theorems / paradoxes / effects / inequalities in the prompt
     named_re = re.compile(
@@ -268,19 +310,87 @@ def _fetch_full_article_layer01(
     ttl_s: float = 600.0,
 ) -> Optional[dict[str, Any]]:
     """Fetch a Wikipedia article's full plain-text body via api_communion and rank causal passages."""
-    from aureon_fusion.api_communion import _OPEN_WEB_WIKI_HEADERS, get_json
+    from aureon_fusion.api_communion import (
+        _OPEN_WEB_WIKI_HEADERS,
+        _is_derivative_wiki_title,
+        _wikipedia_hit_is_relevant,
+        get_json,
+    )
 
     observed_at = _utc_now_iso()
+
+    def _try_fetch_title(title: str, *, trust_exact: bool = False) -> Optional[dict[str, Any]]:
+        body_url = (
+            "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+            f"&explaintext=1&redirects=1&titles={quote_plus(title)}&format=json"
+        )
+        body_doc = get_json(
+            body_url,
+            ttl_s=ttl_s,
+            timeout=12.0,
+            headers=_OPEN_WEB_WIKI_HEADERS,
+            min_host_interval=0.25,
+        )
+        retrieved_at = _utc_now_iso()
+        if not isinstance(body_doc, dict) or body_doc.get("stale"):
+            return None
+        pages = ((body_doc.get("query") or {}).get("pages")) or {}
+        full_text = ""
+        resolved_title = title
+        for page in pages.values():
+            if isinstance(page, dict) and not page.get("missing") and page.get("extract"):
+                full_text = str(page["extract"])
+                resolved_title = str(page.get("title") or title)
+                break
+        if not full_text:
+            return None
+        # Reject disambiguation pages ("Storage may refer to: ...")
+        if "disambiguation" in resolved_title.lower() or "may refer to:" in full_text[:240].lower():
+            return None
+        if not trust_exact:
+            if not _wikipedia_hit_is_relevant(subquery, resolved_title, full_text[:900]) and not _wikipedia_hit_is_relevant(
+                question, resolved_title, full_text[:900]
+            ):
+                return None
+
+        causal_extract = _rank_causal_passages(full_text, question, max_chars=920)
+        if not causal_extract:
+            return None
+
+        encoded = quote(resolved_title.replace(" ", "_"), safe="")
+        pinned_url = f"https://en.wikipedia.org/wiki/{encoded}"
+        return {
+            "layer": "Layer 01",
+            "truth_status": "source_linked",
+            "source": "deep_reasoning_wikipedia_full",
+            "query": subquery,
+            "pinned_url": pinned_url,
+            "title": resolved_title,
+            "snippet": causal_extract,
+            "observedAt": observed_at,
+            "retrievedAt": retrieved_at,
+            "stale": False,
+            "orders": 0,
+            "observation_only": True,
+        }
+
+    # 1. Try direct exact-title lookup first (avoids BM25 drift like "Ice" -> "ICE" or "Storage" disambiguation)
+    if len(subquery.split()) <= 5:
+        direct_rec = _try_fetch_title(subquery, trust_exact=True)
+        if direct_rec is not None:
+            return direct_rec
+
+    # 2. Fallback to MediaWiki search, preferring canonical non-derivative titles with minimal unasked extra words
     search_url = (
         "https://en.wikipedia.org/w/api.php?action=query&list=search"
-        f"&srsearch={quote_plus(subquery)}&srlimit=3&format=json"
+        f"&srsearch={quote_plus(subquery)}&srlimit=6&format=json"
     )
     search_doc = get_json(
         search_url,
         ttl_s=ttl_s,
         timeout=10.0,
         headers=_OPEN_WEB_WIKI_HEADERS,
-        min_host_interval=0.45,
+        min_host_interval=0.25,
     )
     if not isinstance(search_doc, dict) or search_doc.get("stale"):
         return None
@@ -288,56 +398,25 @@ def _fetch_full_article_layer01(
     if not hits:
         return None
 
-    title = str((hits[0] or {}).get("title") or "").strip()
-    if not title:
-        return None
+    q_words = {w.lower() for w in re.findall(r"[a-z]{3,}", f"{subquery} {question}")}
 
-    # Fetch full plain-text article (omit `exchars`, which MediaWiki caps at 1,200!) so Resolution/Proof sections are ranked
-    body_url = (
-        "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
-        f"&explaintext=1&redirects=1&titles={quote_plus(title)}&format=json"
-    )
-    body_doc = get_json(
-        body_url,
-        ttl_s=ttl_s,
-        timeout=12.0,
-        headers=_OPEN_WEB_WIKI_HEADERS,
-        min_host_interval=0.45,
-    )
-    retrieved_at = _utc_now_iso()
-    if not isinstance(body_doc, dict) or body_doc.get("stale"):
-        return None
-    pages = ((body_doc.get("query") or {}).get("pages")) or {}
-    full_text = ""
-    resolved_title = title
-    for page in pages.values():
-        if isinstance(page, dict) and page.get("extract"):
-            full_text = str(page["extract"])
-            resolved_title = str(page.get("title") or title)
-            break
-    if not full_text:
-        return None
+    def _hit_rank(h: dict[str, Any]) -> tuple[int, int, int]:
+        t = str((h or {}).get("title") or "").strip()
+        deriv = 1 if _is_derivative_wiki_title(t, question) else 0
+        exact = 0 if t.lower() == subquery.lower() else 1
+        t_words = {w.lower() for w in re.findall(r"[a-z]{3,}", t)}
+        extra = len(t_words - q_words)
+        return (deriv, exact, extra)
 
-    causal_extract = _rank_causal_passages(full_text, question, max_chars=920)
-    if not causal_extract:
-        return None
-
-    encoded = quote(resolved_title.replace(" ", "_"), safe="")
-    pinned_url = f"https://en.wikipedia.org/wiki/{encoded}"
-    return {
-        "layer": "Layer 01",
-        "truth_status": "source_linked",
-        "source": "deep_reasoning_wikipedia_full",
-        "query": subquery,
-        "pinned_url": pinned_url,
-        "title": resolved_title,
-        "snippet": causal_extract,
-        "observedAt": observed_at,
-        "retrievedAt": retrieved_at,
-        "stale": False,
-        "orders": 0,
-        "observation_only": True,
-    }
+    ordered_hits = sorted(hits, key=_hit_rank)
+    for hit in ordered_hits[:4]:
+        title = str((hit or {}).get("title") or "").strip()
+        if not title:
+            continue
+        rec = _try_fetch_title(title, trust_exact=False)
+        if rec is not None:
+            return rec
+    return None
 
 
 def _metacognitive_self_assess() -> dict[str, Any]:
@@ -652,6 +731,13 @@ def run_unified_metacognitive_reasoning(
             return {"grounded": False, "reason": "user_prompt_echo", "overlap": 0, "causal_hits": 0}
         overlap = len(toks & ev_content_tokens)
         causal_hits = sum(1 for m in ev_causal_terms if m in low_t)
+        try:
+            from aureon.operator.sovereign_autonomous_cognition import _paraphrase_is_faithful
+
+            if not _paraphrase_is_faithful(txt, all_ev_text):
+                return {"grounded": False, "reason": "unfaithful_paraphrase_or_garble", "overlap": overlap, "causal_hits": causal_hits}
+        except Exception:
+            pass
         # Require substantive overlap AND at least 1 real causal mechanism term when evidence contains them
         grounded = overlap >= 4 and (causal_hits >= 1 or not ev_causal_terms)
         return {

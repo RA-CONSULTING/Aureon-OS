@@ -75,6 +75,15 @@ def extract_python_code(text: str) -> str:
             start_idx = idx
             break
     if start_idx is None:
+        # Also support inline single-line `def foo(...): return ...` preceded by natural text
+        m_inline = re.search(r"\b(def\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?:\s*[^\n`]+)", raw)
+        if m_inline:
+            cand = m_inline.group(1).strip()
+            try:
+                tree = ast.parse(cand)
+                return ast.unparse(tree)
+            except SyntaxError:
+                pass
         return ""
     buf: List[str] = []
     for ln in lines[start_idx:]:
@@ -244,6 +253,36 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
     # Tier 1: Core foundations
     if "palindrome" in hay:
         return "palindrome", 1
+    if re.search(r"\breverse[sd]?\b|\breversing\b|\breverse_list\b", hay) and re.search(r"\b(lists?|arrays?|sequences?|elements?)\b", hay):
+        return "reverse_list", 1
+    if re.search(r"\breverse[sd]?\b|\breversing\b|\breverse_string\b", hay) and re.search(r"\b(strings?|text|words?|str)\b", hay):
+        return "reverse_string", 1
+    if "fizzbuzz" in hay or "fizz buzz" in hay:
+        return "fizzbuzz", 1
+    if ("is_prime" in hay or re.search(r"\b(?:is|if|whether)\s+(?:a\s+)?(?:number\s+|n\s+|it\s+)?(?:is\s+)?prime\b|\bprime\s+(?:number\s+)?(?:check|test)", hay)) and "primes" not in hay:
+        return "is_prime", 1
+    if "word_frequency" in hay or re.search(r"\b(?:counts?|counting|frequency\s+of|frequencies\s+of)\b[^.]{0,30}\bwords?\b|\bword\s+(?:count|frequenc)", hay):
+        return "word_frequency", 1
+    if re.search(r"\bflatten(?:ing|ed)?\b", hay) and re.search(r"\b(lists?|arrays?|nested)\b", hay):
+        return "flatten_list", 1
+    if re.search(r"\b(remove\s+duplicates?|deduplicat\w*|unique\s+elements?)\b", hay):
+        return "deduplicate_list", 1
+    if "anagram" in hay:
+        return "is_anagram", 1
+    if re.search(r"\b(gcd|lcm|greatest\s+common\s+divisor|least\s+common\s+multiple)\b", hay):
+        return "gcd_lcm", 1
+    if re.search(r"\b(roman\s+numerals?|int_to_roman|roman_to_int)\b", hay):
+        return "roman_numerals", 1
+    if "caesar" in hay and ("cipher" in hay or "shift" in hay or "encrypt" in hay):
+        return "caesar_cipher", 1
+    if "transpose" in hay and ("matrix" in hay or "grid" in hay or "2d" in hay):
+        return "matrix_transpose", 1
+    if "second largest" in hay or "second_largest" in hay or "second biggest" in hay:
+        return "second_largest", 1
+    if re.search(r"\b(mean|median|average)\b", hay) and re.search(r"\b(list|numbers?|values?|array|stats|statistics)\b", hay):
+        return "mean_median_mode", 1
+    if "email" in hay and re.search(r"\b(valid|validate|validator|check)\b", hay):
+        return "is_valid_email", 1
     if "eratosthenes" in hay or "primes_up_to" in hay or "prime_factors" in hay or "prime factorization" in hay:
         return "primes_and_factors", 1
     if "merge_intervals" in hay or ("merge" in hay and "interval" in hay):
@@ -1666,7 +1705,331 @@ class TicTacToeGame:
     return code, target, "Playable pure-Python Tic-Tac-Toe engine (`TicTacToeGame`) with optimal minimax AI and ASCII board rendering."
 
 
+def _kernel_reverse_string(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "reverse_string"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def reverse_string(s: str) -> str:
+    """Return `s` with its characters in reverse order (e.g. "hello" -> "olleh")."""
+    return s[::-1]
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) slice-based string reversal (`s[::-1]`)."
+
+
+def _kernel_fizzbuzz(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "fizzbuzz"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import List
+
+
+def fizzbuzz(n: int) -> List[str]:
+    """Return FizzBuzz strings for 1..n (multiples of 3 -> Fizz, 5 -> Buzz, both -> FizzBuzz)."""
+    out: List[str] = []
+    for i in range(1, n + 1):
+        word = ("Fizz" if i % 3 == 0 else "") + ("Buzz" if i % 5 == 0 else "")
+        out.append(word or str(i))
+    return out
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Classic O(n) FizzBuzz returning a list of strings."
+
+
+def _kernel_is_prime(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_prime"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def is_prime(n: int) -> bool:
+    """Return True if `n` is a prime number (6k +/- 1 trial division up to sqrt(n))."""
+    if n < 2:
+        return False
+    if n < 4:
+        return True
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    i = 5
+    while i * i <= n:
+        if n % i == 0 or n % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(sqrt n) 6k +/- 1 trial-division primality test."
+
+
+def _kernel_word_frequency(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "word_frequency"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import re
+from collections import Counter
+from typing import Dict
+
+
+def word_frequency(text: str) -> Dict[str, int]:
+    """Count how often each word appears in `text` (case-insensitive, punctuation ignored)."""
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    return dict(Counter(words))
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) case-insensitive word counter using `collections.Counter`."
+
+
+def _kernel_reverse_list(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "reverse_list"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def reverse_list(items: List[Any]) -> List[Any]:
+    """Return a new list with the elements of `items` in reverse order without mutating the input."""
+    return list(reversed(items))
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) non-mutating list reversal returning a new list."
+
+
+def _kernel_flatten_list(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "flatten_list"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def flatten_list(nested: List[Any]) -> List[Any]:
+    """Recursively flatten arbitrarily nested lists into a single flat list."""
+    out: List[Any] = []
+    for item in nested:
+        if isinstance(item, list):
+            out.extend(flatten_list(item))
+        else:
+            out.append(item)
+    return out
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) recursive nested-list flattener preserving element order."
+
+
+def _kernel_deduplicate_list(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "remove_duplicates"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def remove_duplicates(items: List[Any]) -> List[Any]:
+    """Remove duplicate items from `items` while preserving original first-seen order."""
+    seen = set()
+    out: List[Any] = []
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            out.append(item)
+    return out
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) order-preserving duplicate removal."
+
+
+def _kernel_is_anagram(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_anagram"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from collections import Counter
+
+
+def is_anagram(a: str, b: str) -> bool:
+    """Return True if `a` and `b` are anagrams (case-insensitive, ignoring spaces and punctuation)."""
+    clean_a = [ch.lower() for ch in a if ch.isalnum()]
+    clean_b = [ch.lower() for ch in b if ch.isalnum()]
+    return Counter(clean_a) == Counter(clean_b)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) frequency-count anagram check ignoring case, spaces, and punctuation."
+
+
+def _kernel_gcd_lcm(spec: CodingSpec) -> Tuple[str, str, str]:
+    low = spec.raw_prompt.lower()
+    wants_lcm = "lcm" in low or "least common multiple" in low
+    if wants_lcm and "gcd" not in low and "greatest common divisor" not in low:
+        default_name = "lcm"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''import math
+
+
+def lcm(a: int, b: int) -> int:
+    """Return the least common multiple of integers `a` and `b`."""
+    if a == 0 or b == 0:
+        return 0
+    return abs(a * b) // math.gcd(a, b)
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "O(log min(a, b)) least common multiple via Euclidean GCD."
+    default_name = "gcd"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def gcd(a: int, b: int) -> int:
+    """Return the greatest common divisor of `a` and `b` via Euclid's algorithm."""
+    a, b = abs(a), abs(b)
+    while b:
+        a, b = b, a % b
+    return a
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(log min(a, b)) Euclidean greatest common divisor."
+
+
+def _kernel_roman_numerals(spec: CodingSpec) -> Tuple[str, str, str]:
+    low = spec.raw_prompt.lower()
+    if "to_int" in low or "to int" in low or "parse roman" in low or "roman to" in low:
+        default_name = "roman_to_int"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''def roman_to_int(s: str) -> int:
+    """Convert a Roman numeral string (e.g. 'MCMXCIV') to an integer."""
+    vals = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    total = 0
+    prev = 0
+    for ch in reversed(s.strip().upper()):
+        v = vals[ch]
+        total += -v if v < prev else v
+        prev = v
+    return total
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "O(n) right-to-left Roman numeral parser."
+    default_name = "int_to_roman"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def int_to_roman(n: int) -> str:
+    """Convert an integer (1..3999) into its standard Roman numeral string."""
+    if not 1 <= n <= 3999:
+        raise ValueError("n must be between 1 and 3999")
+    table = [
+        (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+        (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+        (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+    ]
+    out = []
+    for val, sym in table:
+        count, n = divmod(n, val)
+        if count:
+            out.append(sym * count)
+    return "".join(out)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(1) greedy integer-to-Roman-numeral converter."
+
+
+def _kernel_caesar_cipher(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "caesar_cipher"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def caesar_cipher(text: str, shift: int = 3) -> str:
+    """Shift ASCII letters in `text` by `shift` positions while leaving other characters unchanged."""
+    out = []
+    s = shift % 26
+    for ch in text:
+        if "a" <= ch <= "z":
+            out.append(chr((ord(ch) - ord("a") + s) % 26 + ord("a")))
+        elif "A" <= ch <= "Z":
+            out.append(chr((ord(ch) - ord("A") + s) % 26 + ord("A")))
+        else:
+            out.append(ch)
+    return "".join(out)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) case-preserving Caesar cipher supporting positive and negative shifts."
+
+
+def _kernel_matrix_transpose(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "transpose_matrix"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def transpose_matrix(matrix: List[List[Any]]) -> List[List[Any]]:
+    """Return the transpose of a 2D matrix (swapping rows and columns)."""
+    if not matrix:
+        return []
+    return [list(col) for col in zip(*matrix)]
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(r*c) matrix transposition using `zip(*matrix)`."
+
+
+def _kernel_second_largest(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "second_largest"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import List, Optional
+
+
+def second_largest(nums: List[float]) -> Optional[float]:
+    """Return the second-largest distinct number in `nums`, or None if fewer than 2 distinct values exist."""
+    first = second = None
+    for x in nums:
+        if first is None or x > first:
+            if first is not None and x != first:
+                second = first
+            first = x
+        elif x != first and (second is None or x > second):
+            second = x
+    return second
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) time, O(1) space single-pass distinct second-largest finder."
+
+
+def _kernel_mean_median_mode(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "summarize_numbers"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Dict, List
+
+
+def summarize_numbers(nums: List[float]) -> Dict[str, float]:
+    """Return the mean, median, min, and max of a non-empty list of numbers."""
+    if not nums:
+        raise ValueError("nums must be non-empty")
+    ordered = sorted(nums)
+    n = len(ordered)
+    mid = n // 2
+    median = ordered[mid] if n % 2 == 1 else (ordered[mid - 1] + ordered[mid]) / 2.0
+    return {
+        "mean": sum(ordered) / n,
+        "median": float(median),
+        "min": float(ordered[0]),
+        "max": float(ordered[-1]),
+    }
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n log n) summary statistics (mean, median, min, max)."
+
+
+def _kernel_is_valid_email(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_valid_email"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = r'''import re
+
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
+
+
+def is_valid_email(email: str) -> bool:
+    """Return True if `email` matches a standard user@domain.tld address format."""
+    if not isinstance(email, str) or ".." in email:
+        return False
+    return bool(_EMAIL_RE.match(email.strip()))
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Regex-based email syntax validator rejecting consecutive dots and missing TLDs."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
+    "reverse_list": _kernel_reverse_list,
+    "reverse_string": _kernel_reverse_string,
+    "fizzbuzz": _kernel_fizzbuzz,
+    "is_prime": _kernel_is_prime,
+    "word_frequency": _kernel_word_frequency,
+    "flatten_list": _kernel_flatten_list,
+    "deduplicate_list": _kernel_deduplicate_list,
+    "is_anagram": _kernel_is_anagram,
+    "gcd_lcm": _kernel_gcd_lcm,
+    "roman_numerals": _kernel_roman_numerals,
+    "caesar_cipher": _kernel_caesar_cipher,
+    "matrix_transpose": _kernel_matrix_transpose,
+    "second_largest": _kernel_second_largest,
+    "mean_median_mode": _kernel_mean_median_mode,
+    "is_valid_email": _kernel_is_valid_email,
     "arcade_shooter_game": _kernel_arcade_shooter_game,
     "snake_grid_game": _kernel_snake_grid_game,
     "tic_tac_toe_game": _kernel_tic_tac_toe_game,
@@ -1728,7 +2091,109 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
     )
     fam = spec.problem_family
 
-    if fam == "palindrome":
+    if fam == "reverse_list":
+        fn = sym or "reverse_list"
+        blocks.extend([
+            f"_orig = [1, 2, 3, 4]; assert {fn}(_orig) == [4, 3, 2, 1] and _orig == [1, 2, 3, 4]",
+            f"assert {fn}([]) == []",
+            f'assert {fn}(["a"]) == ["a"]',
+        ])
+    elif fam == "flatten_list":
+        fn = sym or "flatten_list"
+        blocks.extend([
+            f"assert {fn}([1, [2, [3, 4], 5], []]) == [1, 2, 3, 4, 5]",
+            f"assert {fn}([]) == []",
+        ])
+    elif fam == "deduplicate_list":
+        fn = sym or "remove_duplicates"
+        blocks.extend([
+            f"assert {fn}([3, 1, 2, 1, 3, 4]) == [3, 1, 2, 4]",
+            f"assert {fn}([]) == []",
+        ])
+    elif fam == "is_anagram":
+        fn = sym or "is_anagram"
+        blocks.extend([
+            f'assert {fn}("Listen", "Silent") is True',
+            f'assert {fn}("Astronomer", "Moon starer") is True',
+            f'assert {fn}("hello", "world") is False',
+        ])
+    elif fam == "gcd_lcm":
+        low_p = spec.raw_prompt.lower()
+        if "lcm" in low_p and "gcd" not in low_p:
+            fn = sym or "lcm"
+            blocks.extend([f"assert {fn}(12, 18) == 36", f"assert {fn}(0, 5) == 0"])
+        else:
+            fn = sym or "gcd"
+            blocks.extend([f"assert {fn}(48, 18) == 6", f"assert {fn}(17, 13) == 1"])
+    elif fam == "roman_numerals":
+        low_p = spec.raw_prompt.lower()
+        if "to_int" in low_p or "to int" in low_p or "roman to" in low_p:
+            fn = sym or "roman_to_int"
+            blocks.extend([f'assert {fn}("MCMXCIV") == 1994', f'assert {fn}("XLII") == 42'])
+        else:
+            fn = sym or "int_to_roman"
+            blocks.extend([f'assert {fn}(1994) == "MCMXCIV"', f'assert {fn}(42) == "XLII"'])
+    elif fam == "caesar_cipher":
+        fn = sym or "caesar_cipher"
+        blocks.extend([
+            f'assert {fn}("Hello, World!", 3) == "Khoor, Zruog!"',
+            f'assert {fn}({fn}("Secret 123", 7), -7) == "Secret 123"',
+        ])
+    elif fam == "matrix_transpose":
+        fn = sym or "transpose_matrix"
+        blocks.extend([
+            f"assert {fn}([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]",
+            f"assert {fn}([]) == []",
+        ])
+    elif fam == "second_largest":
+        fn = sym or "second_largest"
+        blocks.extend([
+            f"assert {fn}([10, 5, 20, 20, 8]) == 10",
+            f"assert {fn}([5, 5]) is None",
+            f"assert {fn}([]) is None",
+        ])
+    elif fam == "mean_median_mode":
+        fn = sym or "summarize_numbers"
+        blocks.extend([
+            f"_s = {fn}([1, 2, 3, 4]); assert _s['mean'] == 2.5 and _s['median'] == 2.5",
+            f"_s2 = {fn}([10, 2, 8]); assert _s2['median'] == 8.0",
+        ])
+    elif fam == "is_valid_email":
+        fn = sym or "is_valid_email"
+        blocks.extend([
+            f'assert {fn}("alice@example.com") is True',
+            f'assert {fn}("not-an-email") is False',
+            f'assert {fn}("bad..dot@example.com") is False',
+        ])
+    elif fam == "reverse_string":
+        fn = sym or "reverse_string"
+        blocks.extend([
+            f'assert {fn}("hello") == "olleh"',
+            f'assert {fn}("") == ""',
+            f'assert {fn}("a") == "a"',
+            f'assert {fn}("Aureon OS!") == "!SO noeruA"',
+        ])
+    elif fam == "fizzbuzz":
+        fn = sym or "fizzbuzz"
+        blocks.extend([
+            f'assert {fn}(5) == ["1", "2", "Fizz", "4", "Buzz"]',
+            f'assert {fn}(15)[-1] == "FizzBuzz"',
+            f'assert {fn}(0) == []',
+        ])
+    elif fam == "is_prime":
+        fn = sym or "is_prime"
+        blocks.extend([
+            f"assert [n for n in range(30) if {fn}(n)] == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]",
+            f"assert {fn}(7919) is True and {fn}(7917) is False",
+            f"assert {fn}(-7) is False and {fn}(1) is False",
+        ])
+    elif fam == "word_frequency":
+        fn = sym or "word_frequency"
+        blocks.extend([
+            f'assert {fn}("The cat and the hat.") == {{"the": 2, "cat": 1, "and": 1, "hat": 1}}',
+            f'assert {fn}("") == {{}}',
+        ])
+    elif fam == "palindrome":
         fn = sym or "is_palindrome"
         blocks.extend([
             f'assert {fn}("") is True',

@@ -1416,6 +1416,35 @@ class FlagshipAureonLLM:
 
         # Mode A: Multi-Turn 32K Session Transcript Recall ("what did I ask earlier?", "summarize our chat")
         prior_turns = [m for m in packed_msgs[:last_user_idx] if m["role"] in ("user", "assistant")] if last_user_idx > 0 else []
+
+        # Mode A0: Human Essentials — exact, verifiable everyday answers (personal memory, date/time,
+        # arithmetic, unit conversion, jokes, topic recall, code follow-ups) before any neural guessing.
+        if last_user and enable_on_the_fly:
+            try:
+                from aureon.intelligence.human_essentials import try_human_essentials
+
+                he = try_human_essentials(last_user, prior_turns)
+            except Exception:
+                he = None
+            if he and he.get("reply"):
+                return {
+                    "ok": True,
+                    "reply": str(he["reply"]),
+                    "mode": f"human_essentials_{he.get('handler')}",
+                    "backend": "deterministic_local",
+                    "context_meta": ctx_meta,
+                    "tools_executed": [f"human_essentials:{he.get('handler')}"],
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["32k_session_memory" if he.get("handler") in ("profile_memory", "topic_recall") else "human_essentials"],
+                        "word_count": len(str(he["reply"]).split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
         if last_user and _SESSION_RECALL_RE.search(last_user):
             if not prior_turns:
                 recap = "This is the first message in our current session—nothing earlier has been asked yet."

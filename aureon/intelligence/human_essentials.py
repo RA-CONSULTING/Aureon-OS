@@ -1,0 +1,1113 @@
+"""Human Essentials — deterministic, verifiable answers for everyday terminal conversation.
+
+Handles the turns people expect any assistant to get exactly right, *before* the
+neural/world-knowledge stack runs, so the 7B model never has to guess them:
+
+* Personal memory from the live session transcript ("my name is Gary and I live in Belfast",
+  "what's my name", "where do I live").
+* Clock & calendar ("what's today's date", "what time is it").
+* Exact arithmetic via a safe AST evaluator ("what is 17 times 23", "15% of 200").
+* Unit conversion ("convert 100 fahrenheit to celsius", "5 miles in km").
+* Jokes with complete punchlines.
+* Topic-filtered session recall ("what did I ask you about the weather earlier").
+* Code follow-ups on the last code block ("now make it handle None input", "explain that code").
+* Thanks / goodbye.
+
+Every handler returns ``None`` when it is not confident, so the rest of Aureon still runs.
+"""
+from __future__ import annotations
+
+import ast
+import datetime as _dt
+import math
+import operator
+import re
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+Turn = Dict[str, str]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Session profile memory (derived from the transcript itself — survives restarts of cognition)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_NAME_STMT_RE = re.compile(
+    r"\b(?:my\s+name\s+is|my\s+name'?s|call\s+me|i\s+am\s+called|i'?m\s+called)\s+([A-Za-z][A-Za-z'\-]{1,22}(?:\s+[A-Z][A-Za-z'\-]{1,22})?)",
+    re.I,
+)
+# "im sarah, ..." / "I'm Gary and ..." / "hi i am tom." — only when the word is followed by a clause break
+_IM_NAME_RE = re.compile(
+    r"(?:^|[\s,.!])(?:i'?m|im|i\s+am)\s+([A-Za-z][a-z'\-]{1,20})(?=\s*(?:,|\.|!|;|$|\band\b|\bfrom\b|\bi\b))",
+    re.I,
+)
+_NOT_NAME_WORDS = {
+    "tired", "fine", "good", "ok", "okay", "great", "back", "here", "hungry", "bored", "ready", "done", "sorry",
+    "sure", "happy", "sad", "busy", "lost", "confused", "new", "home", "out", "in", "cold", "hot", "sick", "well",
+    "alright", "grand", "stuck", "curious", "interested", "excited", "annoyed", "angry", "late", "early", "free",
+    "working", "testing", "trying", "looking", "going", "just", "not", "still", "also", "so", "very", "really",
+}
+_LOC_STMT_RE = re.compile(
+    r"\b(?:i\s+live\s+in|i'?m\s+living\s+in|i\s+am\s+living\s+in|i'?m\s+from|i\s+am\s+from|i\s+come\s+from|i'?m\s+based\s+in|i\s+am\s+based\s+in)\s+"
+    r"([A-Za-z][A-Za-z'\-]+(?:[\s,]+[A-Za-z][A-Za-z'\-]+){0,3})",
+    re.I,
+)
+_JOB_STMT_RE = re.compile(
+    r"\b(?:i\s+work\s+as|i'?m\s+a|im\s+a|i\s+am\s+a|i\s+work\s+(?:at|for))\s+(?:an?\s+)?([A-Za-z][A-Za-z'\-]+(?:\s+[A-Za-z][A-Za-z'\-]+){0,3})",
+    re.I,
+)
+_WORK_LOC_RE = re.compile(r"\b(?:work|working|based|live|living)\b[^.,;!?]{0,40}?\bin\s+([A-Za-z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})", re.I)
+_STOP_TAIL = {
+    "and", "but", "so", "because", "who", "what", "whats", "where", "how", "can", "could", "please",
+    "now", "today", "tonight", "right", "thanks", "mate", "too", "also", "then", "with", "if",
+}
+_NOT_NAMES = {"here", "back", "fine", "good", "ok", "okay", "great", "not", "just", "testing", "trying", "looking", "from", "in", "a", "an", "the"}
+
+
+def _trim_phrase(raw: str) -> str:
+    out: List[str] = []
+    for w in re.split(r"[\s,]+", raw.strip()):
+        if not w or w.lower() in _STOP_TAIL:
+            break
+        out.append(w)
+    return " ".join(out).strip(" .,!?")
+
+
+def _titlecase(phrase: str) -> str:
+    return " ".join(w if any(c.isupper() for c in w[1:]) or w.isupper() else w.capitalize() for w in phrase.split())
+
+
+def extract_profile_from_text(text: str) -> Dict[str, str]:
+    prof: Dict[str, str] = {}
+    m = _NAME_STMT_RE.search(text or "")
+    if m:
+        name = _trim_phrase(m.group(1))
+        if name and name.split()[0].lower() not in _NOT_NAMES:
+            prof["name"] = _titlecase(name)
+    if "name" not in prof:
+        m = _IM_NAME_RE.search(text or "")
+        if m and m.group(1).lower() not in _NOT_NAME_WORDS and m.group(1).lower() not in _NOT_NAMES:
+            prof["name"] = m.group(1).capitalize()
+    m = _LOC_STMT_RE.search(text or "")
+    if m:
+        loc = _trim_phrase(m.group(1))
+        if loc:
+            prof["location"] = _titlecase(loc)
+    m = _JOB_STMT_RE.search(text or "")
+    if m:
+        job = re.split(r"\s+(?:in|at|for|and|but|based)\s+", _trim_phrase(m.group(1)), maxsplit=1)[0].strip()
+        is_employer = bool(re.search(r"\bi\s+work\s+(?:at|for)\b", m.group(0), re.I))
+        # "i'm a bit tired" style phrases are not jobs
+        if job and job.split()[0].lower() not in {"bit", "little", "big", "huge", "fan", "beginner", "lot", "very", "really"}:
+            if is_employer:
+                prof["employer"] = _titlecase(job)
+            else:
+                prof["occupation"] = job.lower()
+    if "location" not in prof:
+        m = _WORK_LOC_RE.search(text or "")
+        if m:
+            loc = _trim_phrase(m.group(1))
+            if loc and loc.lower() not in {"the", "a", "an", "my", "it", "this", "that"}:
+                prof["location"] = _titlecase(loc)
+    return prof
+
+
+def profile_from_history(turns: Sequence[Turn]) -> Dict[str, str]:
+    prof: Dict[str, str] = {}
+    for t in turns:
+        if t.get("role") == "user":
+            prof.update(extract_profile_from_text(str(t.get("content") or "")))
+    return prof
+
+
+_IS_QUESTION_RE = re.compile(r"\?\s*$|^\s*(?:who|what|whats|what's|where|when|why|how|do|does|did|can|could|is|are|will|would)\b", re.I)
+_ASK_NAME_RE = re.compile(r"\b(?:what(?:'?s|\s+is)\s+my\s+name|do\s+you\s+(?:know|remember)\s+my\s+name|who\s+am\s+i)\b", re.I)
+_ASK_LOC_RE = re.compile(r"\b(?:where\s+do\s+i\s+live|where\s+am\s+i\s+from|where\s+(?:do|did)\s+i\s+(?:say|tell\s+you)\s+i\s+live|do\s+you\s+(?:know|remember)\s+where\s+i\s+(?:live|am\s+from))\b", re.I)
+_ASK_JOB_RE = re.compile(r"\b(?:what\s+do\s+i\s+do(?:\s+for\s+(?:a\s+living|work))?|what(?:'?s|\s+is)\s+my\s+job)\b", re.I)
+
+
+def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    prof = profile_from_history(prior)
+    new = extract_profile_from_text(last_user)
+    is_question = bool(_IS_QUESTION_RE.search(last_user))
+
+    if new and not is_question:
+        merged = {**prof, **new}
+        bits: List[str] = []
+        if "name" in new:
+            bits.append(f"Nice to meet you, {new['name']}!")
+        if "occupation" in new and "location" in new:
+            bits.append(f"I'll remember that you work as {('an ' if new['occupation'][:1] in 'aeiou' else 'a ')}{new['occupation']} in {new['location']}.")
+        elif "location" in new:
+            bits.append(f"I'll remember that you live in {new['location']}.")
+        elif "occupation" in new:
+            bits.append(f"Good to know you work as {('an ' if new['occupation'][:1] in 'aeiou' else 'a ')}{new['occupation']}.")
+        if "employer" in new:
+            bits.append(f"I'll remember that you work at {new['employer']}" + (f" in {new['location']}." if "location" in new and "occupation" not in new else "."))
+        if "location" in new and "name" not in new and merged.get("name"):
+            bits.insert(0, f"Got it, {merged['name']}.")
+        bits.append("What would you like to do?")
+        return " ".join(bits)
+
+    asks_name = bool(_ASK_NAME_RE.search(last_user))
+    asks_loc = bool(_ASK_LOC_RE.search(last_user))
+    asks_job = bool(_ASK_JOB_RE.search(last_user))
+    if not (asks_name or asks_loc or asks_job):
+        return None
+    parts: List[str] = []
+    if asks_name:
+        parts.append(f"Your name is **{prof['name']}**." if prof.get("name") else "You haven't told me your name yet in this session — what should I call you?")
+    if asks_loc:
+        parts.append(
+            f"You told me you live in **{prof['location']}**." if prof.get("location") else "You haven't told me where you live yet in this session."
+        )
+    if asks_job:
+        if prof.get("occupation"):
+            parts.append(
+                f"You told me you work as {('an ' if prof['occupation'][:1] in 'aeiou' else 'a ')}**{prof['occupation']}**"
+                + (f" at **{prof['employer']}**." if prof.get("employer") else ".")
+            )
+        elif prof.get("employer"):
+            parts.append(f"You told me you work at **{prof['employer']}**.")
+        else:
+            parts.append("You haven't told me what you do yet.")
+    return " ".join(parts)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Clock & calendar
+# ─────────────────────────────────────────────────────────────────────────────
+
+_DATE_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is)\s+(?:the\s+)?(?:date|today'?s\s+date|the\s+date\s+today|today)|what\s+date\s+is\s+it|what\s+day\s+is\s+(?:it|today)|"
+    r"which\s+day\s+is\s+(?:it|today)|today'?s\s+date|what\s+(?:year|month)\s+is\s+it)\b",
+    re.I,
+)
+_TIME_RE = re.compile(r"\b(?:what(?:'?s|\s+is)\s+the\s+time|what\s+time\s+is\s+it|current\s+time|time\s+(?:is\s+it\s+)?now)\b", re.I)
+_TIME_ELSEWHERE_RE = re.compile(r"\btime\s+(?:is\s+it\s+)?in\s+[A-Za-z]", re.I)
+
+
+def handle_datetime(last_user: str, now: Optional[_dt.datetime] = None) -> Optional[str]:
+    wants_date = bool(_DATE_RE.search(last_user))
+    wants_time = bool(_TIME_RE.search(last_user)) and not _TIME_ELSEWHERE_RE.search(last_user)
+    if not (wants_date or wants_time):
+        return None
+    now = now or _dt.datetime.now().astimezone()
+    tz = now.tzname() or "local time"
+    date_str = f"{now.strftime('%A')} {now.day} {now.strftime('%B %Y')}"
+    time_str = now.strftime("%H:%M")
+    if wants_date and wants_time:
+        return f"It's **{time_str}** ({tz}) on **{date_str}**, going by this computer's clock."
+    if wants_time:
+        return f"It's **{time_str}** ({tz}) right now, going by this computer's clock."
+    return f"Today is **{date_str}**, going by this computer's clock."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Exact arithmetic (safe AST — never eval)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_WORD_OPS: List[Tuple[str, str]] = [
+    (r"\bmultiplied\s+by\b", "*"),
+    (r"\btimes\b", "*"),
+    (r"\bdivided\s+by\b", "/"),
+    (r"\bover\b", "/"),
+    (r"\bplus\b", "+"),
+    (r"\badd(?:ed)?\s+to\b", "+"),
+    (r"\bminus\b", "-"),
+    (r"\btake\s+away\b", "-"),
+    (r"\bto\s+the\s+power\s+of\b", "**"),
+    (r"\bsquared\b", "**2"),
+    (r"\bcubed\b", "**3"),
+    (r"\bmod(?:ulo)?\b", "%"),
+    (r"(?<=\d)\s*x\s*(?=\d)", "*"),
+    (r"×", "*"),
+    (r"÷", "/"),
+    (r"\^", "**"),
+]
+_MATH_PREFIX_RE = re.compile(
+    r"^\s*(?:hey\s+|ok\s+|so\s+)?(?:what(?:'?s|\s+is|\s+are)|whats|calculate|compute|work\s+out|solve|evaluate|how\s+much\s+is|can\s+you\s+(?:calculate|work\s+out|tell\s+me))?\s*",
+    re.I,
+)
+_BIN_OPS: Dict[type, Callable[[Any, Any], Any]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+_FUNCS: Dict[str, Callable[[float], float]] = {"sqrt": math.sqrt, "abs": abs, "round": round}
+
+
+def _safe_eval(node: ast.AST) -> float:
+    if isinstance(node, ast.Expression):
+        return _safe_eval(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        v = _safe_eval(node.operand)
+        return v if isinstance(node.op, ast.UAdd) else -v
+    if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+        left, right = _safe_eval(node.left), _safe_eval(node.right)
+        if isinstance(node.op, ast.Pow) and (abs(right) > 1000 or abs(left) > 1e6):
+            raise ValueError("exponent too large")
+        return _BIN_OPS[type(node.op)](left, right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS and len(node.args) == 1:
+        return _FUNCS[node.func.id](_safe_eval(node.args[0]))
+    raise ValueError("unsupported expression")
+
+
+def _fmt_num(v: float) -> str:
+    if isinstance(v, int) or (isinstance(v, float) and v.is_integer() and abs(v) < 1e15):
+        return f"{int(v):,}"
+    return f"{v:,.6f}".rstrip("0").rstrip(".")
+
+
+def handle_arithmetic(last_user: str) -> Optional[str]:
+    text = last_user.strip().rstrip("?.! ")
+    low = text.lower()
+    # percentages: "15% of 200", "15 percent of 200"
+    m = re.fullmatch(r"(?:what(?:'?s|\s+is)\s+|calculate\s+|whats\s+)?(-?\d+(?:\.\d+)?)\s*(?:%|percent|per\s+cent)\s+of\s+(-?\d+(?:\.\d+)?)", low)
+    if m:
+        a, b = float(m.group(1)), float(m.group(2))
+        return f"{_fmt_num(a)}% of {_fmt_num(b)} is **{_fmt_num(a * b / 100.0)}**."
+    m = re.fullmatch(r"(?:what(?:'?s|\s+is)\s+(?:the\s+)?|calculate\s+(?:the\s+)?|whats\s+(?:the\s+)?)?square\s+root\s+of\s+(\d+(?:\.\d+)?)", low)
+    if m:
+        a = float(m.group(1))
+        return f"The square root of {_fmt_num(a)} is **{_fmt_num(math.sqrt(a))}**."
+
+    expr = _MATH_PREFIX_RE.sub("", low, count=1)
+    for pat, rep in _WORD_OPS:
+        expr = re.sub(pat, rep, expr)
+    expr = expr.replace(",", "").strip()
+    if not re.fullmatch(r"[\d\s.+\-*/%()]+", expr or ""):
+        return None
+    if not re.search(r"\d\s*(?:\*\*|[+\-*/%])\s*[\d(]", expr):
+        return None
+    try:
+        val = _safe_eval(ast.parse(expr, mode="eval"))
+    except ZeroDivisionError:
+        return "That divides by zero, so there's no finite answer."
+    except Exception:
+        return None
+    pretty = re.sub(r"\s+", " ", expr.replace("**", "^")).strip()
+    return f"{pretty} = **{_fmt_num(val)}**"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Unit conversion
+# ─────────────────────────────────────────────────────────────────────────────
+
+_UNIT_ALIASES: Dict[str, Tuple[str, str]] = {}
+_LINEAR: Dict[str, Tuple[str, float]] = {}
+
+
+def _reg(kind: str, canon: str, factor: float, *aliases: str) -> None:
+    _LINEAR[canon] = (kind, factor)
+    for a in (canon, *aliases):
+        _UNIT_ALIASES[a] = (kind, canon)
+
+
+# length (metres)
+_reg("length", "km", 1000.0, "kilometre", "kilometres", "kilometer", "kilometers", "kms")
+_reg("length", "m", 1.0, "metre", "metres", "meter", "meters")
+_reg("length", "cm", 0.01, "centimetre", "centimetres", "centimeter", "centimeters")
+_reg("length", "mm", 0.001, "millimetre", "millimetres", "millimeter", "millimeters")
+_reg("length", "miles", 1609.344, "mile", "mi")
+_reg("length", "ft", 0.3048, "foot", "feet")
+_reg("length", "inches", 0.0254, "inch", "in")
+_reg("length", "yards", 0.9144, "yard", "yd", "yds")
+# mass (kg)
+_reg("mass", "kg", 1.0, "kilogram", "kilograms", "kilo", "kilos", "kgs")
+_reg("mass", "g", 0.001, "gram", "grams")
+_reg("mass", "lb", 0.45359237, "lbs", "pound", "pounds")
+_reg("mass", "oz", 0.028349523125, "ounce", "ounces")
+_reg("mass", "stone", 6.35029318, "stones", "st")
+# volume (litres)
+_reg("volume", "litres", 1.0, "litre", "liter", "liters", "l")
+_reg("volume", "ml", 0.001, "millilitre", "millilitres", "milliliter", "milliliters")
+_reg("volume", "UK gallons", 4.54609, "gallon", "gallons", "uk gallon", "uk gallons")
+_reg("volume", "US gallons", 3.785411784, "us gallon", "us gallons")
+_reg("volume", "UK pints", 0.56826125, "pint", "pints")
+# speed (m/s)
+_reg("speed", "km/h", 1 / 3.6, "kph", "kmh", "km per hour", "kilometres per hour", "kilometers per hour")
+_reg("speed", "mph", 0.44704, "miles per hour")
+_reg("speed", "m/s", 1.0, "metres per second", "meters per second")
+
+_TEMP_ALIASES = {
+    "c": "C", "celsius": "C", "centigrade": "C", "degrees c": "C", "degrees celsius": "C",
+    "f": "F", "fahrenheit": "F", "farenheit": "F", "faranheit": "F", "degrees f": "F", "degrees fahrenheit": "F",
+    "k": "K", "kelvin": "K",
+}
+
+
+def _to_celsius(v: float, u: str) -> float:
+    return v if u == "C" else (v - 32) * 5 / 9 if u == "F" else v - 273.15
+
+
+def _from_celsius(v: float, u: str) -> float:
+    return v if u == "C" else v * 9 / 5 + 32 if u == "F" else v + 273.15
+
+
+_CONVERT_RE = re.compile(
+    r"(?:convert\s+|what\s+is\s+|what'?s\s+|how\s+much\s+is\s+|how\s+many\s+[a-z/ ]+\s+(?:is|are|in)\s+)?"
+    r"(-?\d+(?:\.\d+)?)\s*(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s+(?:to|in|into|as)\s+(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s*$",
+    re.I,
+)
+_HOW_MANY_RE = re.compile(
+    r"how\s+many\s+([a-z/ ]{1,22}?)\s+(?:are\s+)?(?:in|is)\s+(-?\d+(?:\.\d+)?)\s*([a-z/ ]{1,22}?)\s*$",
+    re.I,
+)
+
+
+def _norm_unit(u: str) -> str:
+    return re.sub(r"\s+", " ", u.replace("°", "").strip().lower())
+
+
+def handle_unit_conversion(last_user: str) -> Optional[str]:
+    text = last_user.strip().rstrip("?.! ")
+    m = _CONVERT_RE.search(text)
+    if m:
+        val, u_from, u_to = float(m.group(1)), _norm_unit(m.group(2)), _norm_unit(m.group(3))
+    else:
+        m2 = _HOW_MANY_RE.search(text)
+        if not m2:
+            return None
+        u_to, val, u_from = _norm_unit(m2.group(1)), float(m2.group(2)), _norm_unit(m2.group(3))
+
+    if u_from in _TEMP_ALIASES and u_to in _TEMP_ALIASES:
+        a, b = _TEMP_ALIASES[u_from], _TEMP_ALIASES[u_to]
+        out = _from_celsius(_to_celsius(val, a), b)
+        sym = {"C": "°C", "F": "°F", "K": "K"}
+        return f"{_fmt_num(round(val, 4))}{sym[a]} is **{_fmt_num(round(out, 2))}{sym[b]}**."
+    fa, fb = _UNIT_ALIASES.get(u_from), _UNIT_ALIASES.get(u_to)
+    if not fa or not fb or fa[0] != fb[0]:
+        return None
+    base = val * _LINEAR[fa[1]][1]
+    out = base / _LINEAR[fb[1]][1]
+    return f"{_fmt_num(round(val, 4))} {fa[1]} is **{_fmt_num(round(out, 4))} {fb[1]}**."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Jokes, thanks & goodbye
+# ─────────────────────────────────────────────────────────────────────────────
+
+_JOKES = [
+    "Why do programmers prefer dark mode? Because light attracts bugs.",
+    "I told my computer I needed a break, and it said: \"No problem — I'll go to sleep.\"",
+    "Why did the developer go broke? Because he used up all his cache.",
+    "There are 10 kinds of people in the world: those who understand binary and those who don't.",
+    "Why was the maths book sad? It had too many problems.",
+    "I'd tell you a UDP joke, but you might not get it.",
+    "Why don't scientists trust atoms? Because they make up everything.",
+]
+_JOKE_RE = re.compile(r"\b(?:tell\s+me\s+(?:a|another)\s+(?:short\s+|quick\s+|funny\s+|good\s+)?joke|(?:got|know)\s+any\s+jokes|make\s+me\s+laugh|another\s+joke|say\s+something\s+funny)\b", re.I)
+_THANKS_RE = re.compile(r"^\s*(?:ok(?:ay)?[,!\s]+|cheers[,!\s]+|great[,!\s]+|brilliant[,!\s]+|perfect[,!\s]+)?(?:thanks|thank\s+you|thank\s+u|thx|ta|cheers)\b", re.I)
+_BYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+night|goodnight|see\s+you|see\s+ya|talk\s+(?:to\s+you\s+)?(?:later|soon)|that'?s\s+all(?:\s+for\s+now)?|thats\s+all(?:\s+for\s+now)?|i'?m\s+off)\b", re.I)
+
+
+def handle_joke(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    if not _JOKE_RE.search(last_user):
+        return None
+    told = sum(1 for t in prior if t.get("role") == "assistant" and any(j in str(t.get("content") or "") for j in _JOKES))
+    return _JOKES[told % len(_JOKES)]
+
+
+def handle_thanks_bye(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    text = last_user.strip()
+    if len(text.split()) > 12:
+        return None
+    thanks, bye = bool(_THANKS_RE.search(text)), bool(_BYE_RE.search(text))
+    if not (thanks or bye):
+        return None
+    name = profile_from_history(prior).get("name")
+    who = f", {name}" if name else ""
+    if bye:
+        return f"You're welcome{who} — talk soon! I'll be here whenever you need me." if thanks else f"See you later{who}! I'll be here whenever you need me."
+    return f"You're welcome{who}! Anything else you'd like to do?"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Topic-filtered session recall
+# ─────────────────────────────────────────────────────────────────────────────
+
+_TOPIC_RECALL_RE = re.compile(
+    r"\bwhat\s+(?:did|have)\s+(?:i|we)\s+(?:ask(?:ed)?|say|said|talk(?:ed)?|discuss(?:ed)?)\s+(?:you\s+)?(?:about|regarding|on)\s+(?:the\s+)?(.+?)(?:\s+earlier|\s+before|\s+so\s+far|\s+today)?\s*\??$",
+    re.I,
+)
+_TOPIC_SYNONYMS = {
+    "weather": ["weather", "forecast", "temperature", "rain", "raining", "snow", "wind", "sunny", "cold", "hot"],
+    "code": ["code", "python", "function", "script", "program", "class", "def "],
+    "coding": ["code", "python", "function", "script", "program", "class", "def "],
+    "bitcoin": ["bitcoin", "btc", "crypto", "price"],
+    "crypto": ["bitcoin", "btc", "eth", "crypto", "price"],
+    "maths": ["times", "plus", "minus", "divided", "convert", "percent", "math", "calculate"],
+    "math": ["times", "plus", "minus", "divided", "convert", "percent", "math", "calculate"],
+}
+
+
+def handle_topic_recall(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    m = _TOPIC_RECALL_RE.search(last_user.strip())
+    if not m:
+        return None
+    topic = m.group(1).strip(" ?.!").lower()
+    if topic in {"so far", "earlier", "today", "before", "it", "everything", "all"}:
+        return None  # whole-session recap handled by the 32K session recall mode
+    keys = _TOPIC_SYNONYMS.get(topic) or [w for w in re.findall(r"[a-z0-9]{3,}", topic) if w not in {"the", "that", "this", "about"}]
+    if not keys:
+        return None
+    hits: List[Tuple[str, str]] = []
+    for idx, t in enumerate(prior):
+        if t.get("role") != "user":
+            continue
+        q = str(t.get("content") or "")
+        if any(re.search(rf"\b{re.escape(k.strip())}\b", q.lower()) for k in keys):
+            ans = ""
+            if idx + 1 < len(prior) and prior[idx + 1].get("role") == "assistant":
+                ans = re.sub(r"\s+", " ", str(prior[idx + 1].get("content") or "")).strip()
+                ans = re.sub(r"\[Layer 01[^\]]*\]", "", ans).strip()
+            hits.append((q, ans))
+    if not hits:
+        return f"I've checked our conversation — you haven't asked me anything about {topic} yet in this session."
+    lines = [f"Here's what you asked about {topic} earlier:"]
+    for q, a in hits[-3:]:
+        lines.append(f"- You asked: \"{q.strip()}\"" + (f" — I told you: {a[:260]}" if a else ""))
+    return "\n".join(lines)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Code follow-ups on the most recent code block in the session
+# ─────────────────────────────────────────────────────────────────────────────
+
+_CODE_BLOCK_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S | re.I)
+_REF_RE = re.compile(r"\b(it|that|this|the\s+(?:code|function|script|class|program)|your\s+code|that\s+(?:code|function|script)|this\s+(?:code|function|script))\b", re.I)
+_EXPLAIN_RE = re.compile(
+    r"\b(explain|walk\s+me\s+through|what\s+does\s+(?:it|that|this|the\s+code|the\s+function|that\s+code|this\s+code|that\s+function|this\s+function|that\s+script|the\s+script)\s+do|"
+    r"how\s+does\s+(?:it|that|this)\s+(?:code\s+|function\s+)?work|break\s+(?:it|that|this)\s+down)\b",
+    re.I,
+)
+_MODIFY_RE = re.compile(
+    r"^\s*(?:ok(?:ay)?[,\s]+|now[,\s]+|also[,\s]+|and[,\s]+|can\s+you\s+|could\s+you\s+|please\s+)*"
+    r"(make|change|update|modify|add|handle|rename|refactor|let|have|fix|improve|tweak)\b",
+    re.I,
+)
+
+
+def last_code_block(prior: Sequence[Turn], *, max_assistant_turns: int = 3) -> Optional[str]:
+    seen_assistant = 0
+    for t in reversed(prior):
+        if t.get("role") != "assistant":
+            continue
+        seen_assistant += 1
+        blocks = _CODE_BLOCK_RE.findall(str(t.get("content") or ""))
+        if blocks:
+            return blocks[0].strip() + "\n"
+        if seen_assistant >= max_assistant_turns:
+            break
+    return None
+
+
+def explain_python_code(code: str) -> str:
+    """Plain-English, AST-grounded explanation of a Python snippet (no guessing)."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as exc:
+        return f"I couldn't parse that code (syntax error on line {exc.lineno}), so I can't explain it reliably."
+    lines: List[str] = []
+    imports = sorted({a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+                     | {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module})
+    if imports:
+        lines.append(f"It uses these standard modules: {', '.join(f'`{i}`' for i in imports)}.")
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lines.append(_explain_function(node))
+        elif isinstance(node, ast.ClassDef):
+            methods = [n.name for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            doc = ast.get_docstring(node)
+            desc = f"**`{node.name}`** is a class" + (f" — {doc.splitlines()[0]}" if doc else "") + "."
+            if methods:
+                desc += f" Its methods are {', '.join(f'`{m}`' for m in methods)}."
+            lines.append(desc)
+    if not lines:
+        return "That snippet doesn't define any functions or classes — it's top-level statements only."
+    return "\n".join(f"- {ln}" for ln in lines)
+
+
+def _explain_function(fn: ast.AST) -> str:
+    assert isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+    args = [a.arg for a in fn.args.args]
+    doc = ast.get_docstring(fn)
+    parts = [f"**`{fn.name}({', '.join(args)})`**" + (f" — {doc.splitlines()[0]}" if doc else "")]
+    behaviours: List[str] = []
+    for n in ast.walk(fn):
+        if isinstance(n, ast.If) and isinstance(n.test, ast.Compare) and any(
+            isinstance(c, ast.Constant) and c.value is None for c in n.test.comparators
+        ):
+            behaviours.append("checks for `None` first so it doesn't crash on missing input")
+            break
+    if any(isinstance(n, (ast.For, ast.While)) for n in ast.walk(fn)):
+        behaviours.append("loops over its input step by step")
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Slice) and isinstance(n.slice.step, ast.UnaryOp):
+            behaviours.append("uses Python's slice `[::-1]` to walk the sequence backwards, which reverses it")
+            break
+    if any(isinstance(n, ast.Raise) for n in ast.walk(fn)):
+        behaviours.append("raises an error for invalid input")
+    rets = [n for n in ast.walk(fn) if isinstance(n, ast.Return) and n.value is not None]
+    if fn.returns is not None:
+        behaviours.append(f"returns a `{ast.unparse(fn.returns)}`")
+    elif rets:
+        behaviours.append(f"returns `{ast.unparse(rets[-1].value)[:60]}`")
+    if behaviours:
+        parts.append("It " + ", ".join(behaviours[:-1]) + (" and " if len(behaviours) > 1 else "") + behaviours[-1] + ".")
+    return " ".join(parts)
+
+
+def _add_none_guard(code: str) -> Tuple[str, List[str]]:
+    tree = ast.parse(code)
+    changed: List[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.args.args:
+            first = node.args.args[0].arg
+            if first in {"self", "cls"}:
+                if len(node.args.args) < 2:
+                    continue
+                first = node.args.args[1].arg
+            already = any(
+                isinstance(n, ast.If) and isinstance(n.test, ast.Compare) and isinstance(n.test.left, ast.Name)
+                and n.test.left.id == first and any(isinstance(c, ast.Constant) and c.value is None for c in n.test.comparators)
+                for n in node.body
+            )
+            if already:
+                continue
+            arg_node = node.args.args[[a.arg for a in node.args.args].index(first)]
+            if arg_node.annotation is not None and "Optional" not in ast.unparse(arg_node.annotation) and "None" not in ast.unparse(arg_node.annotation):
+                arg_node.annotation = ast.parse(f"Optional[{ast.unparse(arg_node.annotation)}]", mode="eval").body
+            if node.returns is not None and "Optional" not in ast.unparse(node.returns) and "None" not in ast.unparse(node.returns):
+                node.returns = ast.parse(f"Optional[{ast.unparse(node.returns)}]", mode="eval").body
+            guard = ast.parse(f"if {first} is None:\n    return None").body[0]
+            insert_at = 1 if (node.body and isinstance(node.body[0], ast.Expr) and isinstance(getattr(node.body[0], "value", None), ast.Constant) and isinstance(node.body[0].value.value, str)) else 0
+            node.body.insert(insert_at, guard)
+            changed.append(node.name)
+    new_code = ast.unparse(ast.fix_missing_locations(tree)) + "\n"
+    if changed and "Optional[" in new_code and not re.search(r"from\s+typing\s+import[^\n]*\bOptional\b", new_code):
+        new_code = "from typing import Optional\n\n" + new_code
+    return new_code, changed
+
+
+def _add_type_check(code: str) -> Tuple[str, List[str]]:
+    tree = ast.parse(code)
+    changed: List[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.args.args:
+            arg = node.args.args[0]
+            if arg.arg in {"self", "cls"} or arg.annotation is None:
+                continue
+            ann = ast.unparse(arg.annotation).replace("Optional[", "").rstrip("]")
+            if ann not in {"str", "int", "float", "list", "dict"}:
+                continue
+            guard = ast.parse(
+                f"if {arg.arg} is not None and not isinstance({arg.arg}, {ann}):\n"
+                f"    raise TypeError(f'{node.name}() expected {ann}, got {{type({arg.arg}).__name__}}')"
+            ).body[0]
+            idx = 1 if (node.body and isinstance(node.body[0], ast.Expr) and isinstance(getattr(node.body[0], "value", None), ast.Constant)) else 0
+            node.body.insert(idx, guard)
+            changed.append(node.name)
+    return ast.unparse(ast.fix_missing_locations(tree)) + "\n", changed
+
+
+def _verify_code(code: str, tests: str) -> Dict[str, Any]:
+    try:
+        from aureon.intelligence.unified_coding_engine import audit_code_security, run_isolated_python_verification
+    except Exception:
+        return {"ok": True, "skipped": True}
+    sec = audit_code_security(code)
+    if not sec.get("ok"):
+        return {"ok": False, "security": sec}
+    tp = run_isolated_python_verification(code, tests, timeout_s=5.0)
+    return {"ok": bool(tp.get("ok")), "test_pilot": tp, "security": sec}
+
+
+def _empty_return_expr(node: ast.AST) -> Tuple[str, str]:
+    """Choose a sensible empty return expression & test expectation from a function's return annotation."""
+    assert isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ret_ann = ast.unparse(node.returns).lower() if node.returns is not None else ""
+    if "dict" in ret_ann:
+        return "{}", "{}"
+    if "list" in ret_ann:
+        return "[]", "[]"
+    if "tuple" in ret_ann:
+        return "()", "()"
+    if "set" in ret_ann:
+        return "set()", "set()"
+    if "str" in ret_ann:
+        return '""', '""'
+    if "bool" in ret_ann:
+        return "False", "False"
+    if "int" in ret_ann or "float" in ret_ann:
+        return "0", "0"
+    return "None", "None"
+
+
+def _add_empty_guard(code: str) -> Tuple[str, List[Tuple[str, str, str]]]:
+    tree = ast.parse(code)
+    changed: List[Tuple[str, str, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.args.args:
+            arg_idx = 1 if node.args.args[0].arg in {"self", "cls"} else 0
+            if arg_idx >= len(node.args.args):
+                continue
+            arg = node.args.args[arg_idx]
+            first = arg.arg
+            ret_code, ret_expect = _empty_return_expr(node)
+            ann = ast.unparse(arg.annotation).lower() if arg.annotation is not None else ""
+            sample_empty = "[]" if ("list" in ann or first in {"items", "nums", "lst", "arr", "values"}) else '""'
+            if "dict" in ann:
+                sample_empty = "{}"
+            guard = ast.parse(f"if not {first}:\n    return {ret_code}").body[0]
+            insert_at = (
+                1
+                if (
+                    node.body
+                    and isinstance(node.body[0], ast.Expr)
+                    and isinstance(getattr(node.body[0], "value", None), ast.Constant)
+                    and isinstance(node.body[0].value.value, str)
+                )
+                else 0
+            )
+            node.body.insert(insert_at, guard)
+            changed.append((node.name, sample_empty, ret_expect))
+    return ast.unparse(ast.fix_missing_locations(tree)) + "\n", changed
+
+
+def _add_negative_guard(code: str) -> Tuple[str, List[str]]:
+    tree = ast.parse(code)
+    changed: List[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.args.args:
+            arg = node.args.args[1] if node.args.args[0].arg in {"self", "cls"} and len(node.args.args) > 1 else node.args.args[0]
+            ret_ann = ast.unparse(node.returns).lower() if node.returns is not None else ""
+            action = "return False" if "bool" in ret_ann else f"raise ValueError('{arg.arg} must be non-negative')"
+            guard = ast.parse(f"if {arg.arg} < 0:\n    {action}").body[0]
+            idx = 1 if (node.body and isinstance(node.body[0], ast.Expr) and isinstance(getattr(node.body[0], "value", None), ast.Constant)) else 0
+            node.body.insert(idx, guard)
+            changed.append(node.name)
+    return ast.unparse(ast.fix_missing_locations(tree)) + "\n", changed
+
+
+def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
+    code = last_code_block(prior)
+    if not code:
+        return None
+    text = last_user.strip()
+    low = text.lower()
+    if _EXPLAIN_RE.search(text) and (_REF_RE.search(text) or "code" in low):
+        return {"reply": "Here's what that code does, in plain English:\n" + explain_python_code(code), "action": "explain"}
+    if not _MODIFY_RE.search(text):
+        return None
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    fn_names = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    applied: List[str] = []
+    new_code = code
+    tests: List[str] = []
+    if re.search(r"\b(none|null|nothing|missing)\b", low):
+        new_code, changed = _add_none_guard(new_code)
+        if changed:
+            applied.append(f"added a `None` guard to {', '.join(f'`{c}`' for c in changed)} (returns `None` instead of crashing)")
+            tests.extend(f"assert {c}(None) is None" for c in changed if c in fn_names)
+    if re.search(r"\bempty(?:\s+(?:input|string|list|dict|text|sentence|value))?\b", low):
+        new_code, emp_changed = _add_empty_guard(new_code)
+        if emp_changed:
+            names_e = ", ".join(f"`{c[0]}`" for c in emp_changed)
+            applied.append(f"added an empty-input guard to {names_e}")
+            tests.extend(f"assert {fn}({sample}) == {exp}" for fn, sample, exp in emp_changed if fn in fn_names)
+    if re.search(r"\bnegative(?:\s+(?:number|numbers|input|inputs|values?))?\b", low):
+        new_code, neg_changed = _add_negative_guard(new_code)
+        if neg_changed:
+            applied.append(f"added a negative-number check to {', '.join(f'`{c}`' for c in neg_changed)}")
+    if re.search(r"\b(type\s*check\w*|type[- ]safe\w*|wrong\s+types?|validat\w*|non[- ]?strings?|non[- ]?integers?|invalid\s+inputs?)\b", low):
+        new_code, changed = _add_type_check(new_code)
+        if changed:
+            applied.append(f"added input type validation to {', '.join(f'`{c}`' for c in changed)} (raises `TypeError` on the wrong type)")
+            tests.extend(
+                f"try:\n    {c}(object())\n    raise AssertionError('no TypeError')\nexcept TypeError:\n    pass" for c in changed if c in fn_names
+            )
+    m_ren = re.search(r"\brename\s+(?:it|the\s+function|that)\s+(?:to\s+)?`?([A-Za-z_][A-Za-z0-9_]*)`?", text, re.I)
+    if m_ren and fn_names:
+        new_name = m_ren.group(1)
+        new_code = re.sub(rf"\b{re.escape(fn_names[0])}\b", new_name, new_code)
+        applied.append(f"renamed `{fn_names[0]}` to `{new_name}`")
+        tests = [t.replace(fn_names[0], new_name) for t in tests]
+    if not applied:
+        return None
+
+    ver = _verify_code(new_code, "\n".join(tests))
+    if not ver.get("ok"):
+        return {
+            "reply": "I tried to apply that change but the updated code failed verification, so I've kept the original. "
+            "Could you describe the change in a bit more detail?",
+            "action": "modify_failed",
+        }
+    tp = ver.get("test_pilot") or {}
+    if tp and tp.get("tests_total"):
+        check = f" Verified in the sandbox ({tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)} checks passed)."
+    elif tp:
+        check = " It compiles cleanly and passed the security check."
+    else:
+        check = ""
+    return {
+        "reply": f"Done — I {'; '.join(applied)}.{check}\n\n```python\n{new_code.rstrip()}\n```",
+        "action": "modify",
+        "code": new_code,
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Weather forecast (tomorrow / this week) — live Open-Meteo daily forecast
+# ─────────────────────────────────────────────────────────────────────────────
+
+_FORECAST_RE = re.compile(
+    r"\b(?:forecast|tomorrow|tonight|this\s+week(?:end)?|the\s+weekend|next\s+(?:few|\d+|two|three)\s+days|"
+    r"will\s+it\s+(?:rain|snow|be\s+(?:sunny|cold|warm|hot|windy|dry|wet))|is\s+it\s+going\s+to\s+(?:rain|snow))\b",
+    re.I,
+)
+_WEATHERISH_RE = re.compile(r"\b(?:weather|rain|raining|snow|snowing|sunny|forecast|temperature|cold|warm|windy|umbrella|frost|storm)\b", re.I)
+
+
+def handle_weather_forecast(last_user: str) -> Optional[str]:
+    if not (_FORECAST_RE.search(last_user) and _WEATHERISH_RE.search(last_user)):
+        return None
+    if re.search(r"\b(space\s+weather|solar|geomagnetic|kp\s+index)\b", last_user, re.I):
+        return None
+    try:
+        from urllib.parse import quote_plus
+
+        from aureon_fusion.api_communion import _WMO_WEATHER_CODES, _extract_weather_locations, get_json
+    except Exception:
+        return None
+    clean = re.sub(r"(?i)\b(tomorrow|tonight|today|this\s+week(?:end)?|the\s+weekend|forecast)\b", " ", last_user)
+    city = (_extract_weather_locations(clean) or ["Belfast"])[0]
+    gdoc = get_json(
+        f"https://geocoding-api.open-meteo.com/v1/search?name={quote_plus(city)}&count=1&language=en&format=json",
+        ttl_s=3600.0,
+        timeout=8.0,
+    )
+    res = (gdoc or {}).get("results") if isinstance(gdoc, dict) else None
+    if not res:
+        return f"I couldn't find a location called \"{city}\" to get a forecast for, so I won't guess."
+    loc = res[0]
+    lat, lon = loc.get("latitude"), loc.get("longitude")
+    place = ", ".join(x for x in (str(loc.get("name") or city), str(loc.get("country") or "")) if x)
+    fdoc = get_json(
+        f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
+        "&timezone=auto&forecast_days=7&wind_speed_unit=kmh",
+        ttl_s=900.0,
+        timeout=8.0,
+    )
+    daily = (fdoc or {}).get("daily") if isinstance(fdoc, dict) and not fdoc.get("stale") else None
+    if not daily or not daily.get("time"):
+        return "The live Open-Meteo forecast service couldn't be reached right now, so I won't guess the weather."
+
+    def _day(i: int) -> str:
+        d = _dt.date.fromisoformat(daily["time"][i])
+        cond = _WMO_WEATHER_CODES.get(int(daily["weather_code"][i] or 0), "mixed conditions")
+        pop = daily.get("precipitation_probability_max", [None] * 7)[i]
+        rain = daily.get("precipitation_sum", [None] * 7)[i]
+        wind = daily.get("wind_speed_10m_max", [None] * 7)[i]
+        bits = [f"**{d.strftime('%A %d %B')}**: {cond}, {daily['temperature_2m_min'][i]}–{daily['temperature_2m_max'][i]} °C"]
+        if pop is not None:
+            bits.append(f"{pop}% chance of rain")
+        if rain is not None:
+            bits.append(f"{rain} mm expected")
+        if wind is not None:
+            bits.append(f"wind up to {wind} km/h")
+        return ", ".join(bits)
+
+    low = last_user.lower()
+    n = len(daily["time"])
+    if re.search(r"\b(week|weekend|next\s+(?:few|\d+|two|three)\s+days|forecast)\b", low) and "tomorrow" not in low:
+        idxs = list(range(min(n, 5)))
+        head = f"Live Open-Meteo forecast for {place}:"
+    elif "tonight" in low or "today" in low:
+        idxs = [0]
+        head = f"Live Open-Meteo forecast for {place} today:"
+    else:
+        idxs = [1] if n > 1 else [0]
+        head = f"Live Open-Meteo forecast for {place} tomorrow:"
+    lines = [head] + [f"- {_day(i)}" for i in idxs]
+    if re.search(r"\b(rain|umbrella|wet)\b", low) and idxs:
+        pop = (daily.get("precipitation_probability_max") or [None] * n)[idxs[0]]
+        if pop is not None:
+            verdict = "Yes, rain looks likely" if pop >= 60 else ("Possibly — there's a fair chance of showers" if pop >= 30 else "Probably not — rain looks unlikely")
+            lines.insert(1, f"{verdict} ({pop}% chance).")
+    return "\n".join(lines)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Book recommendations (well-known, widely-read titles — no invented books)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_BOOKS: Dict[str, List[str]] = {
+    "general": [
+        "*To Kill a Mockingbird* by Harper Lee — a classic about justice and growing up in the American South.",
+        "*Sapiens* by Yuval Noah Harari — a sweeping, readable history of humankind.",
+        "*The Hobbit* by J.R.R. Tolkien — a warm, funny adventure that kicked off Middle-earth.",
+        "*Project Hail Mary* by Andy Weir — a fast, clever science-fiction survival story.",
+    ],
+    "science fiction": [
+        "*Dune* by Frank Herbert", "*The Left Hand of Darkness* by Ursula K. Le Guin", "*Project Hail Mary* by Andy Weir", "*Foundation* by Isaac Asimov",
+    ],
+    "fantasy": ["*The Hobbit* by J.R.R. Tolkien", "*A Wizard of Earthsea* by Ursula K. Le Guin", "*The Name of the Wind* by Patrick Rothfuss", "*Mistborn* by Brandon Sanderson"],
+    "crime": ["*The Big Sleep* by Raymond Chandler", "*The Girl with the Dragon Tattoo* by Stieg Larsson", "*And Then There Were None* by Agatha Christie", "*Gone Girl* by Gillian Flynn"],
+    "history": ["*Sapiens* by Yuval Noah Harari", "*SPQR* by Mary Beard", "*The Guns of August* by Barbara Tuchman", "*Guns, Germs, and Steel* by Jared Diamond"],
+    "science": ["*A Brief History of Time* by Stephen Hawking", "*The Selfish Gene* by Richard Dawkins", "*Cosmos* by Carl Sagan", "*The Gene* by Siddhartha Mukherjee"],
+    "programming": ["*The Pragmatic Programmer* by Andrew Hunt and David Thomas", "*Clean Code* by Robert C. Martin", "*Fluent Python* by Luciano Ramalho", "*Structure and Interpretation of Computer Programs* by Abelson and Sussman"],
+    "irish": ["*Ulysses* by James Joyce", "*Milkman* by Anna Burns", "*Normal People* by Sally Rooney", "*Angela's Ashes* by Frank McCourt"],
+}
+_BOOK_RE = re.compile(r"\b(?:recommend|suggest|good|great|best)\b[^.?!]{0,40}\b(?:books?|novels?|reads?)\b|\bwhat\s+should\s+i\s+read\b|\bbook\s+recommendations?\b", re.I)
+
+
+def handle_book_recommendation(last_user: str) -> Optional[str]:
+    if not _BOOK_RE.search(last_user):
+        return None
+    low = last_user.lower()
+    genre = "general"
+    for g, keys in (
+        ("science fiction", ("sci-fi", "scifi", "science fiction", "space")),
+        ("fantasy", ("fantasy", "dragons", "magic")),
+        ("crime", ("crime", "mystery", "thriller", "detective")),
+        ("history", ("history", "historical")),
+        ("science", ("science", "physics", "biology")),
+        ("programming", ("programming", "coding", "python", "software")),
+        ("irish", ("irish", "ireland", "belfast", "dublin")),
+    ):
+        if any(k in low for k in keys):
+            genre = g
+            break
+    picks = _BOOKS[genre]
+    head = "Here are a few widely loved books you might enjoy:" if genre == "general" else f"Here are some highly regarded {genre} books:"
+    tail = "" if genre != "general" else "\n\nTell me a genre you like (sci-fi, crime, history, fantasy, programming...) and I'll tailor the list."
+    return head + "\n" + "\n".join(f"- {p}" for p in picks) + tail
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Conversational follow-ups ("what about in Paris?", "explain that simpler")
+# ─────────────────────────────────────────────────────────────────────────────
+
+_FOLLOWUP_CITY_RE = re.compile(
+    r"^\s*(?:and\s+)?(?:what|how)\s+about\s+(?:in\s+)?([A-Za-z][A-Za-z '\-]{1,30}?)\s*\??$"
+    r"|^\s*and\s+in\s+([A-Za-z][A-Za-z '\-]{1,30}?)\s*\??$",
+    re.I,
+)
+_EXPLAIN_PREV_RE = re.compile(
+    r"^\s*(?:can\s+you\s+|please\s+)?(?:explain|simplify|clarify|break\s+down|summarize)\s+(?:it|that|this)(?:\s+(?:simply|simpler|in\s+(?:plain\s+english|simple\s+terms)))?\s*\??$"
+    r"|^\s*what\s+does\s+(?:that|this|it)\s+mean\s*\??$",
+    re.I,
+)
+
+
+def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    if not prior:
+        return None
+    text = last_user.strip()
+    prev_user = next((str(t.get("content") or "") for t in reversed(prior) if t.get("role") == "user"), "")
+    prev_asst = next((str(t.get("content") or "") for t in reversed(prior) if t.get("role") == "assistant"), "")
+
+    # 1. Weather/forecast follow-up ("what about in Paris?" right after a weather query)
+    m_city = _FOLLOWUP_CITY_RE.match(text)
+    if m_city and re.search(r"\b(weather|forecast|rain|temperature|open-meteo)\b", f"{prev_user} {prev_asst}", re.I):
+        city = (m_city.group(1) or m_city.group(2) or "").strip(" ?.!,'\"")
+        if city and city.lower() not in {"it", "that", "this", "tomorrow", "today", "bitcoin", "ethereum", "solana"}:
+            if re.search(r"\b(forecast|tomorrow|weekend|week)\b", prev_user, re.I):
+                return handle_weather_forecast(f"weather forecast tomorrow in {city}")
+            try:
+                from aureon_fusion.api_communion import _fetch_open_meteo_layer01
+
+                recs = _fetch_open_meteo_layer01(f"weather in {city}", max_results=1)
+                if recs:
+                    return f"{recs[0]['title']}: {recs[0]['snippet']}"
+            except Exception:
+                pass
+
+    # 2. Explain/simplify the immediately preceding non-code answer (never look up Wikipedia "Explanation")
+    if _EXPLAIN_PREV_RE.match(text) and prev_asst:
+        cleaned = re.sub(r"\[Layer 01[^\]]*\]", "", prev_asst)
+        cleaned = re.sub(r"\[Verified by Aureon[^\]]*\]", "", cleaned).strip()
+        if not cleaned:
+            return "There wasn't anything concrete in my last message to explain — tell me what topic or code you'd like me to break down."
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", cleaned)) if len(s.strip()) >= 12]
+        if sents:
+            bullets = "\n".join(f"- {s}" for s in sents[:3])
+            return f"In plain terms, based on what we just covered ({prev_user.strip()[:80]}):\n{bullets}"
+        return f"In short: {cleaned[:320]}"
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Deterministic Deductive Logic & Everyday Reasoning Word Problems
+# ─────────────────────────────────────────────────────────────────────────────
+
+_SYLLOGISM_RE = re.compile(
+    r"\bif\s+all\s+([a-z][a-z\s\-]{1,25}?)\s+are\s+([a-z][a-z\s\-]{1,25}?)\s+"
+    r"and\s+all\s+([a-z][a-z\s\-]{1,25}?)\s+are\s+([a-z][a-z\s\-]{1,25}?)[,;\s]+"
+    r"(?:are\s+all|is\s+every|does\s+that\s+mean\s+all)\s+([a-z][a-z\s\-]{1,25}?)\s+(?:also\s+)?(?:are\s+)?([a-z][a-z\s\-]{1,25}?)\s*\??$",
+    re.I,
+)
+_EQUAL_WEIGHT_RE = re.compile(
+    r"\bwhich\s+(?:is|weighs)\s+(?:heavier|more|lighter)[,:\s]+(?:a|an|1|one|\d+(?:\.\d+)?)\s*"
+    r"(kg|kilogram|kilograms|kilo|kilos|pound|pounds|lb|lbs|ton|tons|tonne|tonnes|gram|grams|g|ounce|ounces|oz)\s+of\s+([a-z\s]+?)\s+or\s+"
+    r"(?:a|an|1|one|\d+(?:\.\d+)?)\s*(kg|kilogram|kilograms|kilo|kilos|pound|pounds|lb|lbs|ton|tons|tonne|tonnes|gram|grams|g|ounce|ounces|oz)\s+of\s+([a-z\s]+?)\s*\??$",
+    re.I,
+)
+_BAT_BALL_RE = re.compile(
+    r"(?:a|an)\s+([a-z]+)\s+and\s+(?:a|an)\s+([a-z]+)\s+cost\s+[£$€]?(\d+(?:\.\d+)?)\s*(?:in\s+total|total|together)?[,;.\s]+"
+    r"(?:and\s+)?the\s+([a-z]+)\s+costs?\s+[£$€]?(\d+(?:\.\d+)?)\s+more\s+than\s+the\s+([a-z]+)[,;.\s]+"
+    r"how\s+much\s+does\s+the\s+([a-z]+)\s+cost",
+    re.I,
+)
+_SPEED_DIST_RE = re.compile(
+    r"\btravels?\s+(?:at\s+)?(\d+(?:\.\d+)?)\s*(mph|km/h|kph|kmh|m/s)\s+for\s+(\d+(?:\.\d+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b"
+    r".{0,40}\b(?:how\s+far|distance)\b",
+    re.I,
+)
+_DISCOUNT_RE = re.compile(
+    r"(?:what(?:'?s|\s+is)\s+)?(\d+(?:\.\d+)?)\s*(?:%|percent)\s+off\s+[£$€]?(\d+(?:\.\d+)?)",
+    re.I,
+)
+_SPLIT_BILL_RE = re.compile(
+    r"\bsplit\s+[£$€]?(\d+(?:\.\d+)?)\s+(?:equally\s+)?(?:between|among|by)\s+(\d+)\s*(?:people|friends|ways)?",
+    re.I,
+)
+
+
+def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
+    text = last_user.strip()
+    low = text.lower()
+
+    # 1. Categorical syllogism (All A are B, All B are C -> Are all A C? / Are all C A?)
+    m_syl = _SYLLOGISM_RE.search(text)
+    if m_syl:
+        a, b1, b2, c, q1, q2 = [s.strip().lower() for s in m_syl.groups()]
+        if b1 == b2:
+            if q1 == a and q2 == c:
+                return (
+                    f"**Yes** — by deductive transitivity, every member of **{a}** is in **{b1}**, "
+                    f"and every member of **{b1}** is in **{c}**, so all **{a}** must be **{c}**."
+                )
+            if q1 == c and q2 == a:
+                return (
+                    f"**Not necessarily** — knowing that all **{a}** are **{b1}** and all **{b1}** are **{c}** "
+                    f"means **{a}** is a subset of **{c}**, not the other way around; there can be **{c}** that are not **{a}**."
+                )
+
+    # 2. Equal-weight comparison ("which is heavier, a kilogram of feathers or a kilogram of steel?")
+    m_wt = _EQUAL_WEIGHT_RE.search(text)
+    if m_wt:
+        u1, mat1, u2, mat2 = m_wt.group(1).lower(), m_wt.group(2).strip(), m_wt.group(3).lower(), m_wt.group(4).strip()
+        f1, f2 = _UNIT_ALIASES.get(u1), _UNIT_ALIASES.get(u2)
+        if f1 and f2 and f1[1] == f2[1]:
+            return (
+                f"**Neither — they weigh the exact same** (both have a mass of 1 {f1[1]}). "
+                f"The {mat1} and {mat2} differ in **density** (volume), not weight."
+            )
+
+    # 3. Linear sum + difference word problem (e.g. bat & ball £1.10 / £1.00)
+    m_bb = _BAT_BALL_RE.search(text)
+    if m_bb:
+        item1, item2, total_s, bigger, diff_s, smaller, asked = m_bb.groups()
+        cur_m = re.search(r"([£$€])", text)
+        cur = cur_m.group(1) if cur_m else ""
+        total, diff = float(total_s), float(diff_s)
+        small_val = (total - diff) / 2.0
+        big_val = small_val + diff
+        if asked.lower() == smaller.lower():
+            return (
+                f"The **{smaller}** costs **{cur}{small_val:.2f}** (not {cur}{total - diff:.2f}). "
+                f"Check: {smaller} ({cur}{small_val:.2f}) + {bigger} ({cur}{big_val:.2f}, which is {cur}{diff:.2f} more) = {cur}{small_val + big_val:.2f}."
+            )
+        if asked.lower() == bigger.lower():
+            return (
+                f"The **{bigger}** costs **{cur}{big_val:.2f}** and the **{smaller}** costs **{cur}{small_val:.2f}** "
+                f"(sum = {cur}{small_val + big_val:.2f}, difference = {cur}{big_val - small_val:.2f})."
+            )
+
+    # 4. Speed × Time = Distance word problem
+    m_sd = _SPEED_DIST_RE.search(text)
+    if m_sd:
+        speed, s_unit, dur, t_unit = float(m_sd.group(1)), m_sd.group(2).lower(), float(m_sd.group(3)), m_sd.group(4).lower()
+        if s_unit == "m/s":
+            secs = dur * 3600.0 if t_unit.startswith("h") else (dur * 60.0 if t_unit.startswith("m") else dur)
+            dist = speed * secs
+            return f"At {_fmt_num(speed)} m/s for {_fmt_num(dur)} {t_unit}, it travels **{_fmt_num(dist)} metres** ({_fmt_num(dist / 1000.0)} km)."
+        hrs = dur if t_unit.startswith("h") else (dur / 60.0 if t_unit.startswith("m") else dur / 3600.0)
+        dist = speed * hrs
+        d_unit = "miles" if s_unit == "mph" else "km"
+        return f"At {_fmt_num(speed)} {s_unit} for {_fmt_num(dur)} {t_unit}, it travels **{_fmt_num(dist)} {d_unit}** (`distance = speed × time`)."
+
+    # 5. Percentage discount & bill split
+    m_disc = _DISCOUNT_RE.search(text)
+    if m_disc:
+        pct, base = float(m_disc.group(1)), float(m_disc.group(2))
+        cur_m = re.search(r"([£$€])", text)
+        cur = cur_m.group(1) if cur_m else ""
+        saved = base * pct / 100.0
+        final = base - saved
+        return f"{_fmt_num(pct)}% off {cur}{_fmt_num(base)} saves **{cur}{saved:,.2f}**, leaving **{cur}{final:,.2f}**."
+
+    m_spl = _SPLIT_BILL_RE.search(text)
+    if m_spl:
+        total, n = float(m_spl.group(1)), int(m_spl.group(2))
+        if n > 0:
+            cur_m = re.search(r"([£$€])", text)
+            cur = cur_m.group(1) if cur_m else ""
+            return f"{cur}{total:,.2f} split equally between {n} is **{cur}{total / n:,.2f}** each."
+
+    # 6. Everyday practical how-to (tea)
+    if re.search(r"\bhow\s+(?:do\s+i|to)\s+make\s+a\s+(?:good\s+|proper\s+)?cup\s+of\s+tea\b", low):
+        return (
+            "Here's how to make a proper cup of black tea:\n"
+            "1. Fill the kettle with fresh cold water and bring it to a full rolling boil (100 °C).\n"
+            "2. Put a tea bag (or 1 tsp loose leaf) in a mug and pour the boiling water straight over it.\n"
+            "3. Let it brew for **3–4 minutes** (don't squeeze the bag hard or it turns bitter).\n"
+            "4. Remove the tea bag, then add milk and sugar to taste."
+        )
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Router
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
+    """Return {"reply", "handler", ...} for confidently-handled everyday turns, else None."""
+    text = (last_user or "").strip()
+    if not text or len(text) > 400 or "```" in text:
+        return None
+    prior = [t for t in prior if t.get("role") in ("user", "assistant")]
+
+    code_res = handle_code_followup(text, prior)
+    if code_res:
+        return {**code_res, "handler": f"code_followup_{code_res.get('action')}"}
+    for handler_name, fn in (
+        ("conversational_followup", lambda: handle_conversational_followup(text, prior)),
+        ("topic_recall", lambda: handle_topic_recall(text, prior)),
+        ("profile_memory", lambda: handle_profile(text, prior)),
+        ("datetime", lambda: handle_datetime(text)),
+        ("weather_forecast", lambda: handle_weather_forecast(text)),
+        ("reasoning_logic", lambda: handle_reasoning_and_logic(text)),
+        ("unit_conversion", lambda: handle_unit_conversion(text)),
+        ("arithmetic", lambda: handle_arithmetic(text)),
+        ("joke", lambda: handle_joke(text, prior)),
+        ("book_recommendation", lambda: handle_book_recommendation(text)),
+        ("thanks_bye", lambda: handle_thanks_bye(text, prior)),
+    ):
+        reply = fn()
+        if reply:
+            return {"reply": reply, "handler": handler_name}
+    return None
