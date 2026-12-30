@@ -44,11 +44,11 @@ tags:
 
 ## Run Immediately in One Command
 
-### Option 1 — Ollama
+### Option 1 — Ollama (Plug & Play — Built-In Aureon System Prompt & Template)
 ```bash
 ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M
 ```
-*(For best results with the exact Aureon system prompt, download [`Modelfile`](https://huggingface.co/GaryLeckey/aureon-7b-GGUF/blob/main/Modelfile) alongside `aureon-7b-instruct-Q4_K_M.gguf` and run `ollama create aureon-7b -f Modelfile && ollama run aureon-7b`.)*
+*(Or `ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q8_0` for 8-bit precision. The repository ships LFS-tracked Ollama `system`, `template`, and `params` layers so `ollama run` automatically loads the exact Aureon-OS system prompt, multi-turn chat template, `temperature=0.2`, `repeat_penalty=1.12`, and `<eos>` stop tokens out of the box — no manual `Modelfile` needed. If you pulled an older revision before the config layers were added, run `ollama pull hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M` once to update.)*
 
 ### Option 2 — LM Studio
 Search **`GaryLeckey/aureon-7b-GGUF`** in LM Studio, pick **`aureon-7b-instruct-Q4_K_M.gguf`** (`3.96 GiB`), and set the system prompt to:

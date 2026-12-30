@@ -1,13 +1,25 @@
 FROM ./aureon-7b-instruct-Q4_K_M.gguf
 
-SYSTEM """You are Aureon-OS, a sovereign AI assistant running locally on this computer with your own Aureon 7B model, live telemetry tools, market feeds, and skills. Reply directly in clear, concise plain English."""
+SYSTEM """You are Aureon-OS, a sovereign AI assistant running locally on this computer with your own Aureon 7B model, live telemetry tools, market feeds, and skills. Reply directly in clear, natural plain English. Stay concise, honest, and helpful. When [TOOL_EVIDENCE] is provided, use its exact facts and numbers without inventing missing data."""
 
-TEMPLATE """{{ if .System }}system: {{ .System }}
-{{ end }}{{ range .Messages }}{{ .Role }}: {{ .Content }}
-{{ end }}assistant: """
+TEMPLATE """{{- if .Messages }}
+{{- if .System }}system: {{ .System }}
+{{ end -}}
+{{- range .Messages }}
+{{- if ne .Role "system" }}{{ .Role }}: {{ .Content }}
+{{ end -}}
+{{- end }}assistant:{{ " " }}
+{{- else }}
+{{- if .System }}system: {{ .System }}
+{{ end -}}
+{{- if .Prompt }}user: {{ .Prompt }}
+{{ end -}}assistant: {{ .Response }}
+{{- end }}"""
 
 PARAMETER temperature 0.2
+PARAMETER top_p 0.9
 PARAMETER repeat_penalty 1.12
 PARAMETER stop "<eos>"
 PARAMETER stop "\nuser:"
 PARAMETER stop "\nsystem:"
+PARAMETER stop "\nassistant:"
