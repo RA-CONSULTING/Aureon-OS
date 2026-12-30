@@ -1,4 +1,6 @@
 {
   "bos_token_id": 1,
-  "eos_token_id": 1
+  "eos_token_id": 1,
+  "pad_token_id": 1,
+  "max_new_tokens": 4096
 }

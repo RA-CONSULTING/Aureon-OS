@@ -37,6 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 BUNDLED_7B_DIR = REPO_ROOT / "models" / "aureon-7b-v65k"
 BUNDLED_7B_HF = BUNDLED_7B_DIR / "hf"
+BUNDLED_7B_UNIFIED_LORA = BUNDLED_7B_DIR / "unified_flagship_lora"
 BUNDLED_7B_LORA = BUNDLED_7B_DIR / "conversational_lora"
 BUNDLED_7B_CODING_LORA = BUNDLED_7B_DIR / "coding_lora"
 BUNDLED_7B_GPNC_LORA = BUNDLED_7B_DIR / "gpnc_residual_lora"
@@ -44,6 +45,7 @@ BUNDLED_HNC_V2 = REPO_ROOT / "models" / "aureon-hnc-v2-ogham32"
 
 TARGET_7B_DIR = REPO_ROOT / "runs" / "aureon-7b-v65k"
 TARGET_7B_HF = TARGET_7B_DIR / "hf"
+TARGET_7B_UNIFIED_LORA = TARGET_7B_DIR / "unified_flagship_lora"
 TARGET_7B_LORA = TARGET_7B_DIR / "conversational_lora"
 TARGET_7B_CODING_LORA = TARGET_7B_DIR / "coding_lora"
 TARGET_7B_GPNC_LORA = TARGET_7B_DIR / "gpnc_residual_lora"
@@ -99,6 +101,7 @@ def stage_bundled_assets() -> dict[str, Any]:
     """Copy bundled in-repo configs, tokenizer, LoRA Knowledge Hat shards, and HNC v2 into runs/."""
     staged: dict[str, Any] = {
         "hf_files": [],
+        "unified_flagship_lora_files": [],
         "lora_files": [],
         "coding_lora_files": [],
         "gpnc_residual_lora_files": [],
@@ -114,6 +117,7 @@ def stage_bundled_assets() -> dict[str, Any]:
                 shutil.copy2(item, dest)
             staged["hf_files"].append(item.name)
 
+    staged["unified_flagship_lora_files"] = _stage_lora_bundle(BUNDLED_7B_UNIFIED_LORA, TARGET_7B_UNIFIED_LORA)
     staged["lora_files"] = _stage_lora_bundle(BUNDLED_7B_LORA, TARGET_7B_LORA)
     staged["coding_lora_files"] = _stage_lora_bundle(BUNDLED_7B_CODING_LORA, TARGET_7B_CODING_LORA)
     staged["gpnc_residual_lora_files"] = _stage_lora_bundle(BUNDLED_7B_GPNC_LORA, TARGET_7B_GPNC_LORA)
@@ -180,6 +184,7 @@ def inspect_llm_status(*, verify_sha256: bool = False) -> dict[str, Any]:
             "sha256": actual_sha,
             "tokenizer_bundled": (BUNDLED_7B_HF / "tokenizer.json").is_file(),
         },
+        "unified_flagship_lora": _inspect_lora_bundle(TARGET_7B_UNIFIED_LORA, BUNDLED_7B_UNIFIED_LORA),
         "conversational_lora": _inspect_lora_bundle(TARGET_7B_LORA, BUNDLED_7B_LORA),
         "coding_lora": _inspect_lora_bundle(TARGET_7B_CODING_LORA, BUNDLED_7B_CODING_LORA),
         "gpnc_residual_lora": _inspect_lora_bundle(TARGET_7B_GPNC_LORA, BUNDLED_7B_GPNC_LORA),

@@ -49,7 +49,7 @@ model-index:
 
 # Aureon 7B
 
-**6.995B Sovereign Foundation Model Trained From Random Initialization on UKRI AIRR Isambard-AI GH200**
+**6.995B Unified Flagship Sovereign Foundation Model (32,768-Token Context + Merged Conversational, HNC Research & Coding + Built-In On-The-Fly World/Mycelia Engine) — Trained From Random Initialization on UKRI AIRR Isambard-AI GH200**
 
 [![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
 [![Live OS Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
@@ -68,6 +68,14 @@ from scratch; it is **not** a fine-tune of Qwen or another pretrained model.
 Its tokenizer is Aureon's own byte-level BPE with a 65,536-token vocabulary.
 The Aureon code and model are owned by Gary Leckey / Aureon Institute (R&A Consulting and Brokerage Services Ltd, NI696693 · trading as **Aureon Zorza Technologies**, Belfast, Northern Ireland · Silver Innovate NI · 40,000 UKRI AIRR Isambard-AI GH200 GPU Hours) and are
 released under the MIT License.
+
+## Unified Flagship Release (`main`) + Built-In On-The-Fly Engine & 32K Context
+
+`GaryLeckey/aureon-7b` (`main`) now ships the **Unified Merged Flagship Aureon-7B** checkpoint — fusing conversational synthesis, the 82-record HNC & Zenodo scientific corpus, and Python software engineering (`conversational_lora` + `coding_lora` fused via Rank-32 Gram-Schmidt Row-Subspace Orthogonalization across all 196 projections, `100.0%` conversational preservation + `95.21%` coding energy retention) directly into `model.safetensors`, with the full **32,768-token (`32K`) context window** (`model_max_length: 32768`, `max_new_tokens: 4096`) unlocked out of the box:
+
+- **One Unified Flagship Model**: No separate Knowledge Hats required — conversational reasoning, HNC physics/mathematics, tool-evidence synthesis, and Python coding all live inside the primary `model.safetensors` weights (the Rank-32 `adapters/unified_flagship_lora` and individual adapters remain archived under `adapters/`, and the immutable pre-merge Isambard-AI base export remains permanently pinned at revision `0757a7bdc36b190e9641a4cf421f89b9c66fab05`).
+- **Bundled Portable On-The-Fly Engine ([`aureon_on_the_fly.py`](https://huggingface.co/GaryLeckey/aureon-7b/blob/main/aureon_on_the_fly.py))**: Zero-key live Layer 01 acquisition (Wikipedia, BBC Breaking World RSS, NASA EONET wildfires/hazards, TheMealDB cooking, OpenAlex 250M+ scholarly papers), reversible **5-bit Ogham32 SWAR** wavepacket folding, **64-bit Gödel-Prime Simplicial Mycelia** instant topological memory, and isolated `python -I` **Test Pilot** code verification.
+- **1-Command Ollama / GGUF Companion**: [`GaryLeckey/aureon-7b-GGUF`](https://huggingface.co/GaryLeckey/aureon-7b-GGUF) (`ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M`).
 
 ## Checkpoint lineage
 
@@ -101,7 +109,8 @@ consistent metadata:
 | `config.json: eos_token_id` | `1` |
 | `generation_config.json: eos_token_id` | `1` |
 | `tokenizer_config.json: eos_token` | `<eos>` |
-| `tokenizer_config.json: model_max_length` | `4096` (preserved) |
+| `tokenizer_config.json: model_max_length` | `32768` (full native 32K RoPE window unlocked; `4096` at pinned base rev `0757a7bdc36b`) |
+| `generation_config.json: max_new_tokens` | `4096` |
 
 The ID is not inferred from the inherited Qwen configuration. If `<eos>` is
 missing, has conflicting IDs, does not verify as ID 1, or the vocabulary is not

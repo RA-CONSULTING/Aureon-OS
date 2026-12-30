@@ -1,9 +1,10 @@
 {
   "tokenizer_class": "PreTrainedTokenizerFast",
-  "model_max_length": 4096,
+  "model_max_length": 32768,
   "eos_token": "<eos>",
   "bos_token": "<eos>",
   "pad_token": "<eos>",
   "unk_token": null,
-  "clean_up_tokenization_spaces": false
+  "clean_up_tokenization_spaces": false,
+  "chat_template": "{% for message in messages %}{{ message['role'] }}: {{ message['content'] }}\n{% endfor %}{% if add_generation_prompt %}assistant: {% endif %}"
 }

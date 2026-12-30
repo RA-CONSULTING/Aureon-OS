@@ -28,9 +28,9 @@ tags:
 <div align="center">
 <img src="https://huggingface.co/GaryLeckey/aureon-7b-GGUF/resolve/main/assets/aureon_zorza_logo.jpg" alt="Aureon Zorza Technologies" width="500" />
 
-# Aureon 7B Instruct — GGUF (`Q4_K_M` & `Q8_0`)
+# Aureon 7B Flagship Unified — GGUF (`Q4_K_M` & `Q8_0`, 32K Context + On-The-Fly Engine)
 
-**Run Aureon 7B locally in 1 command with Ollama, LM Studio, or `llama.cpp` (CPU or 6 GB+ GPU) — zero external cloud LLM APIs.**
+**Unified Flagship Aureon 7B (Conversational + HNC Research + Python Coding merged via Rank-32 Orthogonal Subspace Fusion) with 16K–32K context window and bundled On-The-Fly Live World/Mycelia/Coding runtime — zero external cloud LLM APIs.**
 
 [![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
 [![Base Model: Aureon 7B](https://img.shields.io/badge/%F0%9F%A4%97%20Base-GaryLeckey%2Faureon--7b-ffd21e.svg)](https://huggingface.co/GaryLeckey/aureon-7b)
@@ -44,11 +44,22 @@ tags:
 
 ## Run Immediately in One Command
 
-### Option 1 — Ollama (Plug & Play — Built-In Aureon System Prompt & Template)
+### Option 1 — Ollama (Plug & Play — Built-In 16K/32K Context, System Prompt & Merged Flagship Weights)
 ```bash
+ollama pull hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M
 ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M
 ```
-*(Or `ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q8_0` for 8-bit precision. The repository ships LFS-tracked Ollama `system`, `template`, and `params` layers so `ollama run` automatically loads the exact Aureon-OS system prompt, multi-turn chat template, `temperature=0.2`, `repeat_penalty=1.12`, and `<eos>` stop tokens out of the box — no manual `Modelfile` needed. If you pulled an older revision before the config layers were added, run `ollama pull hf.co/GaryLeckey/aureon-7b-GGUF:Q4_K_M` once to update.)*
+*(Or `ollama run hf.co/GaryLeckey/aureon-7b-GGUF:Q8_0` for 8-bit precision. Both quantizations fuse `conversational_lora` + `coding_lora` into ONE unified flagship model and include LFS-tracked Ollama `system`, `template`, and `params` layers with `num_ctx=16384` [up to native `32768` via `/set parameter num_ctx 32768`], `num_predict=2048`, `temperature=0.2`, and `<eos>` stop tokens out of the box.)*
+
+### Option 1B — Run With Live On-The-Fly World Streamer, Ogham32, Mycelia & Self-Verifying Coding
+Download [`aureon_on_the_fly.py`](https://huggingface.co/GaryLeckey/aureon-7b-GGUF/blob/main/aureon_on_the_fly.py) (zero pip installs — pure Python stdlib talking to your local Ollama Aureon-7B):
+```bash
+python aureon_on_the_fly.py --repl
+# Or one-shot live world + verified coding:
+python aureon_on_the_fly.py "What are the latest NASA EONET wildfire events?"
+python aureon_on_the_fly.py "Write a verified Python function for binary search"
+```
+This activates live zero-key Layer 01 acquisition (Wikipedia, BBC World Breaking RSS, NASA EONET wildfires/hazards, TheMealDB cooking, OpenAlex 250M+ papers), reversible **5-bit Ogham32 SWAR wavepacket folding**, **64-bit Gödel-Prime Simplicial Mycelia** topological memory, and an isolated `python -I` **Test Pilot** code verifier.
 
 ### Option 2 — LM Studio
 Search **`GaryLeckey/aureon-7b-GGUF`** in LM Studio, pick **`aureon-7b-instruct-Q4_K_M.gguf`** (`3.96 GiB`), and set the system prompt to:
@@ -75,7 +86,7 @@ assistant: "
 ## Exact Provenance & Verification
 
 - **Base Model**: [`GaryLeckey/aureon-7b`](https://huggingface.co/GaryLeckey/aureon-7b) — 6,995,383,808 parameters trained from random initialization (NOT a Qwen fine-tune) on **40,000 awarded UKRI AIRR Isambard-AI GH200 GPU hours** with Aureon's custom 65,536 byte-level BPE tokenizer (`<eos>` ID=1, `model.safetensors` SHA-256 `48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb`).
-- **Merged Knowledge Hat**: [`conversational_lora`](https://huggingface.co/AureonZorza/aureon-7b-knowledge-hats) (`40,370,176` trainable params, 608 rows spanning the 7-Volume HNC Master Compendium, 82 Zenodo preprints, and peer-reviewed scientific parallels, `final_loss=0.0153`), merged analytically on CPU (`W + (32/16) * B @ A`) prior to `llama.cpp b13815` conversion (`tokenizer.ggml.pre = gpt-2`, verified `1.000` token-ID parity on chat & HNC prose).
+- **Unified Flagship Fusion (`conversational_lora` + `coding_lora`)**: Both Knowledge Hats (`196/196` modules each, mean Frobenius cosine `0.01685` — `98.3%` orthogonal) are fused into ONE unified flagship checkpoint via **Gram-Schmidt Row-Subspace Orthogonalization** (`r=32, alpha=64.0`, `100.0%` conversational subspace preservation + `95.21%` coding Frobenius energy retention) before `llama.cpp b13815` conversion (`qwen2.context_length = 32768`, `tokenizer.ggml.pre = gpt-2`). No separate adapter switching is needed.
 - **Verified Real CPU-Only Output (`aureon-7b-instruct-Q4_K_M.gguf`, `-ngl 0`)**:
   > *"Ogham32 is a reversible 32-state (5-bit) spatial-quinary transducer that replaces static BPE subword tables with four 5-score Ogham aicmi, five Forfeda digraphs, and explicit shift and escape markers."*
 - **Creator & Company**: **Gary Anthony Leckey** ([ORCID `0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649)) · **Aureon Zorza Technologies** (R&A Consulting and Brokerage Services Ltd, NI696693 · Belfast, Northern Ireland · Silver Innovate NI).

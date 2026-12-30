@@ -1,0 +1,37 @@
+{
+  "adapter_module_count": 196,
+  "alpha": 64.0,
+  "base_model": "aureon-7b-v65k",
+  "base_weight_sha256": "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb",
+  "code_subspace_weight": 0.5,
+  "context_length": 32768,
+  "conv_subspace_weight": 1.0,
+  "dropout": 0.0,
+  "elapsed_seconds": 0.26,
+  "format": "aureon-lora-v1",
+  "fusion_method": "gram_schmidt_row_subspace_orthogonal_rank32",
+  "mean_coding_energy_retention": 0.952123,
+  "mean_frobenius_cosine_before": 0.016852,
+  "merged_hats": [
+    "conversational_lora",
+    "coding_lora"
+  ],
+  "on_the_fly_ready": true,
+  "r": 32,
+  "shards": [
+    "adapter_model-00001-of-00004.safetensors",
+    "adapter_model-00002-of-00004.safetensors",
+    "adapter_model-00003-of-00004.safetensors",
+    "adapter_model-00004-of-00004.safetensors"
+  ],
+  "target_modules": [
+    "down_proj",
+    "gate_proj",
+    "k_proj",
+    "o_proj",
+    "q_proj",
+    "up_proj",
+    "v_proj"
+  ],
+  "trainable_params": 80740352
+}

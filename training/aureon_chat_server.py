@@ -22,9 +22,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-MAX_POSITIONS = 8192
-MAX_REQUEST_BYTES = 4 * 1024 * 1024
-MAX_NEW_TOKENS = 1024
+MAX_POSITIONS = 32768
+MAX_REQUEST_BYTES = 8 * 1024 * 1024
+MAX_NEW_TOKENS = 4096
 EXPECTED_WEIGHT_SHA256 = "48487f800623474ab99371d71b369694cae64f8ebc4ef038019c7e60da3d45bb"
 EXPECTED_WEIGHT_SIZE = 13_990_806_664
 EXPECTED_PARAMETERS = 6_995_383_808
@@ -672,6 +672,14 @@ def serve(
             ).eval()
         model = loaded_model
     lora_meta = None
+    if not lora_adapter and not strict_startup and os.environ.get("AUREON_DISABLE_DEFAULT_FLAGSHIP_LORA") != "1":
+        for cand in (
+            Path(__file__).resolve().parents[1] / "runs" / "aureon-7b-v65k" / "unified_flagship_lora",
+            Path(__file__).resolve().parents[1] / "models" / "aureon-7b-v65k" / "unified_flagship_lora",
+        ):
+            if (cand / "adapter_config.json").is_file() and (Path(model_dir) / "model.safetensors").is_file():
+                lora_adapter = str(cand)
+                break
     if lora_adapter:
         adapter_path = Path(lora_adapter)
         if not adapter_path.is_dir():
@@ -679,14 +687,16 @@ def serve(
             if alt.is_dir():
                 adapter_path = alt
         if not adapter_path.is_dir():
-            bundled = (
-                Path(__file__).resolve().parents[1]
-                / "models"
-                / "aureon-7b-v65k"
-                / "conversational_lora"
-            )
-            if bundled.is_dir() and Path(lora_adapter).name == "conversational_lora":
-                adapter_path = bundled
+            for hat_sub in ("unified_flagship_lora", "conversational_lora"):
+                bundled = (
+                    Path(__file__).resolve().parents[1]
+                    / "models"
+                    / "aureon-7b-v65k"
+                    / hat_sub
+                )
+                if bundled.is_dir() and Path(lora_adapter).name == hat_sub:
+                    adapter_path = bundled
+                    break
         if not adapter_path.is_dir():
             raise SystemExit(f"LoRA adapter directory not found: {lora_adapter}")
         this_dir = str(Path(__file__).resolve().parent)
@@ -855,7 +865,7 @@ def serve(
                 raw_max_tokens = request.get("max_tokens")
                 if raw_max_tokens is None:
                     raw_max_tokens = request.get("max_completion_tokens")
-                requested = int(raw_max_tokens if raw_max_tokens is not None else 512)
+                requested = int(raw_max_tokens if raw_max_tokens is not None else 2048)
                 if requested < 1:
                     raise ValueError("max_tokens must be positive")
                 temperature = float(request.get("temperature") or 0.0)
@@ -931,31 +941,116 @@ def serve(
                     has_coding_lora=coding_lora_meta is not None,
                     is_contract=is_contract,
                 )
+                otf_turn_receipt = None
                 if (
                     lora_meta is not None
-                    and active_hat != "coding"
                     and not openclaw_mode
                     and not is_contract
+                    and not type(model).__name__.startswith("Fake")
                     and effective_messages
                     and str(effective_messages[-1].get("role") or "").lower() == "user"
                     and isinstance(effective_messages[-1].get("content"), str)
-                    and "[TOOL_EVIDENCE]" not in effective_messages[-1]["content"]
-                    and bool(request.get("enable_research_rag", True))
+                    and bool(request.get("enable_on_the_fly", True))
                 ):
-                    try:
-                        from aureon.intelligence.hnc_research_retriever import get_hnc_research_retriever
-
-                        ev_block = get_hnc_research_retriever().format_tool_evidence(
-                            effective_messages[-1]["content"],
-                            top_k=2,
-                            min_score=10.5,
-                        )
-                        if ev_block:
-                            effective_messages[-1]["content"] = (
-                                f"{effective_messages[-1]['content']}\n\n{ev_block}"
+                    last_u_txt = effective_messages[-1]["content"]
+                    # 1. Self-verifying On-The-Fly Coding Engine (when caller didn't opt out)
+                    if bool(request.get("enable_verified_coding", True)):
+                        try:
+                            from aureon.intelligence.unified_coding_engine import (
+                                is_unified_coding_prompt,
+                                run_unified_coding_engine,
                             )
-                    except Exception:
-                        pass
+
+                            if is_unified_coding_prompt(last_u_txt):
+                                def _inproc_code_draft(
+                                    c_prompt: str,
+                                    *,
+                                    max_tokens: int = 512,
+                                    c_sys: str = "",
+                                    **_kw: object,
+                                ) -> dict:
+                                    t_c0 = time.perf_counter()
+                                    c_msgs = [
+                                        {"role": "system", "content": c_sys or "You are Aureon-OS, a sovereign Python engineer running locally. Write clean, working Python code inside a fenced python code block followed by a brief one-sentence explanation."},
+                                        {"role": "user", "content": c_prompt},
+                                    ]
+                                    c_fmt = format_prompt(c_msgs, organism=None)
+                                    c_enc = tok(c_fmt, return_tensors="pt")
+                                    c_ids = c_enc.input_ids[:, -(MAX_POSITIONS - 1024):].to(input_device)
+                                    c_att = c_enc.attention_mask[:, -(MAX_POSITIONS - 1024):].to(input_device)
+                                    n_new = min(max(int(max_tokens), 512), 1536)
+                                    with lock, torch.inference_mode():
+                                        if coding_lora_meta is not None:
+                                            from aureon_lora import use_lora_hat
+                                            with use_lora_hat("coding"):
+                                                c_out = model.generate(c_ids, attention_mask=c_att, max_new_tokens=n_new, do_sample=False, pad_token_id=eos_id, eos_token_id=eos_id)
+                                        else:
+                                            c_out = model.generate(c_ids, attention_mask=c_att, max_new_tokens=n_new, do_sample=False, pad_token_id=eos_id, eos_token_id=eos_id)
+                                    c_gen = c_out[0, c_ids.shape[1]:].detach().cpu().tolist()
+                                    c_txt, _ = _trim_stop_sequences(tok.decode(c_gen, skip_special_tokens=True), stop_seqs)
+                                    clean_c = c_txt.strip()
+                                    return {
+                                        "ok": bool(clean_c),
+                                        "text": clean_c,
+                                        "reply": clean_c,
+                                        "active_knowledge_hat": "unified_flagship",
+                                        "elapsed_ms": int((time.perf_counter() - t_c0) * 1000),
+                                    }
+
+                                code_res = run_unified_coding_engine(
+                                    last_u_txt,
+                                    llm_query_fn=_inproc_code_draft,
+                                    allow_otf_network=bool(request.get("allow_otf_network", True)),
+                                )
+                                if code_res.get("ok") and code_res.get("reply"):
+                                    c_reply = str(code_res["reply"])
+                                    c_body = completion_body(
+                                        c_reply,
+                                        max(1, len(last_u_txt) // 4),
+                                        max(1, len(c_reply) // 4),
+                                        model_name,
+                                        finish_reason="stop",
+                                    )
+                                    with_gears = _with_gears(c_body, c_reply, organism=organism)
+                                    with_gears["active_knowledge_hat"] = "unified_flagship_coding"
+                                    with_gears["on_the_fly_receipt"] = {
+                                        "triggered": True,
+                                        "pipeline": "unified_coding_engine",
+                                        "problem_family": code_res.get("problem_family"),
+                                        "test_pilot": code_res.get("test_pilot"),
+                                        "mycelia_fold": code_res.get("mycelia_fold"),
+                                    }
+                                    if stream_requested:
+                                        sse = build_openai_sse_bytes(with_gears, include_usage=include_stream_usage)
+                                        self.send_response(200)
+                                        self.send_header("Content-Type", "text/event-stream")
+                                        self.send_header("Content-Length", str(len(sse)))
+                                        self.send_header("Cache-Control", "no-store")
+                                        self.send_header("X-Content-Type-Options", "nosniff")
+                                        self.send_header("X-Aureon-Provider", OWN_PROVIDER)
+                                        self.end_headers()
+                                        self.wfile.write(sse)
+                                        return
+                                    self._send(200, with_gears)
+                                    return
+                        except Exception:
+                            pass
+
+                    # 2. Live Multi-Domain World Hub + Ogham32/Mycelia + HNC Corpus On-The-Fly Streamer
+                    if "[TOOL_EVIDENCE]" not in last_u_txt and bool(request.get("enable_research_rag", True)):
+                        try:
+                            from aureon.intelligence.flagship_aureon_llm import gather_on_the_fly_evidence
+
+                            otf_turn_receipt = gather_on_the_fly_evidence(
+                                last_u_txt,
+                                allow_network=bool(request.get("allow_otf_network", True)),
+                            )
+                            if otf_turn_receipt.get("combined_evidence_block"):
+                                effective_messages[-1]["content"] = (
+                                    f"{last_u_txt}\n\n{otf_turn_receipt['combined_evidence_block']}"
+                                )
+                        except Exception:
+                            pass
                 already_has_organism = any(
                     "[AUREON_ORGANISM_STATE]" in str(m.get("content") or "")
                     for m in effective_messages
@@ -1031,6 +1126,14 @@ def serve(
                     text, trimmed_stop = _trim_stop_sequences(text, stop_seqs)
                     if openclaw_mode:
                         text = synthesize_grounded_tool_reply(messages, text)
+                    elif otf_turn_receipt is not None and otf_turn_receipt.get("triggered"):
+                        try:
+                            from aureon.intelligence.flagship_aureon_llm import ensure_rich_grounded_synthesis
+
+                            orig_user_q = str((messages[-1] if messages else {}).get("content") or "")
+                            text = ensure_rich_grounded_synthesis(orig_user_q, text, otf_turn_receipt)
+                        except Exception:
+                            pass
                     completed = len(generated)
                     hit_eos = eos_id in generated
                     inline_tc = parse_inline_7b_tool_call(text, raw_tools) if raw_tools else None
@@ -1047,7 +1150,19 @@ def serve(
                     )
                     with_gears = _with_gears(body, text, organism=organism)
                     if lora_meta is not None or coding_lora_meta is not None:
-                        with_gears["active_knowledge_hat"] = active_hat
+                        with_gears["active_knowledge_hat"] = (
+                            "unified_flagship"
+                            if (lora_meta and lora_meta.get("merged_hats") and coding_lora_meta is None)
+                            else active_hat
+                        )
+                    if otf_turn_receipt is not None:
+                        with_gears["on_the_fly_receipt"] = {
+                            "triggered": bool(otf_turn_receipt.get("triggered")),
+                            "domains_covered": otf_turn_receipt.get("domains_covered", []),
+                            "sources_used": otf_turn_receipt.get("sources_used", []),
+                            "live_records_count": len(otf_turn_receipt.get("live_world_records") or []),
+                            "elapsed_ms": otf_turn_receipt.get("elapsed_ms", 0),
+                        }
                 if stream_requested:
                     sse = build_openai_sse_bytes(with_gears, include_usage=include_stream_usage)
                     self.send_response(200)

@@ -16,9 +16,11 @@ TEMPLATE """{{- if .Messages }}
 {{ end -}}assistant: {{ .Response }}
 {{- end }}"""
 
+PARAMETER num_ctx 16384
+PARAMETER num_predict 2048
 PARAMETER temperature 0.2
 PARAMETER top_p 0.9
-PARAMETER repeat_penalty 1.12
+PARAMETER repeat_penalty 1.10
 PARAMETER stop "<eos>"
 PARAMETER stop "\nuser:"
 PARAMETER stop "\nsystem:"
