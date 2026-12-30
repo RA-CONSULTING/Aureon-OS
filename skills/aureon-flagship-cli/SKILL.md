@@ -17,6 +17,12 @@ composable L1–L4 skills inside **Aureon-OS** without external cloud LLMs.
 ## Core Operational Entrypoints
 
 ```bash
+# Full-terminal Sovereign Cockpit TUI, Live Watch HUD, Categorized Command Palette & Themes
+python -m aureon.cli dashboard
+python -m aureon.cli dashboard --watch
+python -m aureon.cli palette
+python -m aureon.cli chat --theme emerald   # Themes: zorza, emerald, solar, mono
+
 # 10-organ operational readiness preflight (weights, GPU, 32K ctx, HNC gears, tools, skills, vault)
 python -m aureon.cli doctor
 

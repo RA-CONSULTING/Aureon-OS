@@ -183,8 +183,12 @@ python scripts/aureon_autonomous_plug_and_play.py --status
 # Verify or stage in-house LLM weights standalone (no server boot)
 python scripts/bootstrap_aureon_llm.py --check-only
 
-# Launch the Full Operational Flagship 32K CLI Studio (Rich UI, @file 32K attachments, 26 slash commands, persistent sessions)
+# Launch the Full Operational Flagship 32K CLI Studio (Cockpit UI, Bottom HUD, Tab Autocomplete, 4 Themes, Live Streaming)
 .\aureon.cmd                  # Windows (or `aureon` inside activated .venv; `./aureon.sh` on Linux/macOS)
+.\aureon.cmd --theme emerald  # Themes: zorza (default), emerald, solar, mono
+python -m aureon.cli dashboard          # Full-terminal Sovereign Cockpit TUI (GPU, 9-Node Auris, HNC, 7-Layer Tools, Heart Charter)
+python -m aureon.cli dashboard --watch  # Live auto-refreshing Cockpit HUD
+python -m aureon.cli palette            # Categorized 6-group Studio Command Palette (34+ slash commands)
 python -m aureon.cli doctor   # 10-organ operational readiness preflight (weights, GPU, 32K context, HNC gears, tools, L1-L4 skills, vault)
 python -m aureon.cli code "Write a FenwickRangeTree class" -o fenwick.py
 python -m aureon.cli ask "Review @aureon/core/chirp_bus_ocdm.py and explain its 36-channel Fresnel SNR gain"

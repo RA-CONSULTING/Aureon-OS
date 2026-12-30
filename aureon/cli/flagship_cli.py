@@ -82,6 +82,22 @@ from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status
 from aureon.cli.self_governance import get_self_governance_engine
 from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
+from aureon.cli.terminal_ui import (
+    COMMAND_GROUPS,
+    SovereignPromptSession,
+    THEMES,
+    collect_dashboard_telemetry,
+    get_ui_theme,
+    list_ui_themes,
+    render_borg_traversal_tree,
+    render_command_palette,
+    render_do_execution_tree,
+    render_enhanced_turn_card,
+    render_skill_dag_tree,
+    render_studio_cockpit_banner,
+    run_live_dashboard,
+    stream_turn_with_live_panel,
+)
 from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
 from aureon.cli.unified_toolbox import get_unified_toolbox
 from aureon.intelligence.flagship_aureon_llm import (
@@ -98,6 +114,9 @@ KNOWN_SUBCOMMANDS = frozenset(
         "chat",
         "ask",
         "doctor",
+        "dashboard",
+        "hud",
+        "palette",
         "code",
         "agent",
         "tools",
@@ -391,50 +410,17 @@ def _render_turn_output(
     *,
     attachments: Sequence[Dict[str, Any]] = (),
     context_window: int = FLAGSHIP_CONTEXT_WINDOW,
+    theme_name: str = "zorza",
+    compact: bool = False,
 ) -> None:
-    reply = str(res.get("reply") or "").strip()
-    otf = res.get("on_the_fly_receipt") or {}
-    ctx = res.get("context_meta") or {}
-    rep = res.get("replay_receipt") or {}
-    words = otf.get("word_count", len(reply.split()))
-    packed = ctx.get("packed_tokens", 0)
-    sources = otf.get("sources_used") or []
-    tools = res.get("tools_executed") or otf.get("tools_executed") or []
-
-    if attachments:
-        att_str = ", ".join(
-            f"{a['path']} ({a.get('lines', 0)}L)" if a.get("ok") else f"{a['path']} [ERR]"
-            for a in attachments
-        )
-        console.print(f"[dim cyan]Attached into 32K context:[/dim cyan] [dim]{att_str}[/dim]")
-
-    console.print()
-    console.print(
-        Panel(
-            Markdown(reply or "*(empty response)*"),
-            title="[bold cyan]Aureon Flagship[/bold cyan]",
-            subtitle=(
-                f"[dim]{res.get('mode', 'flagship')} · {res.get('backend', 'local')} · "
-                f"{words}w · ctx {packed:,}/{context_window:,} · {res.get('elapsed_ms', 0)}ms[/dim]"
-            ),
-            border_style="cyan",
-            padding=(0, 1),
-        )
+    render_enhanced_turn_card(
+        console,
+        res,
+        attachments=attachments,
+        context_window=context_window,
+        theme=get_ui_theme(theme_name),
+        compact=compact,
     )
-    pills: List[str] = []
-    if tools:
-        pills.append(f"[yellow]tools={','.join(str(t) for t in tools[:5])}[/yellow]")
-    if sources:
-        pills.append(f"[green]sources={','.join(str(s) for s in sources[:5])}[/green]")
-    if res.get("coding_receipt"):
-        tp = (res["coding_receipt"] or {}).get("test_pilot") or {}
-        if tp:
-            pills.append(f"[bold green]test_pilot={tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)}[/bold green]")
-    if rep.get("crystallized"):
-        pills.append(f"[magenta]crystallized={rep.get('category')}[/magenta]")
-    if pills:
-        console.print("  " + " · ".join(pills))
-    console.print()
 
 
 def _render_skills_table(console: Console, data: Dict[str, Any]) -> None:
@@ -476,6 +462,7 @@ def _render_skill_inspect(console: Console, info: Dict[str, Any]) -> None:
         return
     sk = info["skill"]
     deps = info.get("resolved_dependency_order") or []
+    render_skill_dag_tree(console, info)
     console.print(
         Panel(
             Syntax(str(sk.get("code") or "").rstrip(), "python", line_numbers=True, word_wrap=True),
@@ -586,44 +573,8 @@ def _parse_optional_json_args(raw: str) -> Dict[str, Any]:
     raise ValueError(f"Expected JSON object or key=value pairs for --args, got: {s}")
 
 
-def _render_repl_help(console: Console) -> None:
-    tbl = Table(title="Aureon Flagship 32K Operational Studio — Slash Commands", box=box.SIMPLE_HEAVY, header_style="bold cyan")
-    tbl.add_column("Command", style="bold yellow", no_wrap=True)
-    tbl.add_column("Operational Action", style="white")
-    rows = [
-        ("Any plain English / @path", "Full 32K Flagship turn with automatic On-The-Fly World/Physics/Coding/Skill & `@file.py` context expansion"),
-        ('""" ... """', "Enter/paste a multi-line prompt, stack trace, log, or code block (close with `\"\"\"` on its own line)"),
-        ("/doctor", "Run the 10-organ operational readiness scorecard (weights, GPU, 32K context, HNC gears, tools, skills, vault)"),
-        ("/status | /gears | /markets", "Live organism HUD, 3-gear HNC/Auris/QGITA coherence readout, or 4-venue spot/margin snapshot"),
-        ("/code <task>", "Invoke 5-Tier Unified Coding Organism + isolated `python -I` Test Pilot + AST beam self-repair"),
-        ("/fix <file.py> [notes]", "Inspect & self-repair a local Python file with Test Pilot verification"),
-        ("/skills [kw] | /skill <name>", "List/search the L0-L4 Skill Library or inspect a skill's Python source & dependency DAG"),
-        ("/run <skill> [json_args]", "Execute any validated skill or L3/L4 workflow DAG directly (e.g. `/run skill_hnc_full_kernel_certification`)"),
-        ("/forge <goal>", "Dynamically forge, AST-validate, & sandbox-verify a new skill with Flagship Aureon-7B"),
-        ("/compose <wf> <s1> <s2> ...", "Compose & run a new L3 WORKFLOW skill chaining multiple existing skills via `call_skill`"),
-        ("/testskills [kw]", "AST-validate all skills and sandbox-execute every L1-L4 operational skill"),
-        ("/repo [status|diff|outline|tree|search]", "Stage-0 secret-guarded git status, diff, Python AST outline, directory tree, or regex search"),
-        ("/diff [review prompt]", "Inject live working-tree `git diff` into 32K context for instant Flagship-7B code review"),
-        ("/tools [search <q>] | /tool <name> [args]", "Search/list all 7 unified Aureon-OS tool layers or execute any tool/skill directly"),
-        ("/do <multi-step goal>", "Autonomous multi-step tool-use & skill-use orchestrator (Self-Governing by default)"),
-        ("/assimilate <task> | /borg [ledger|prove]", "Borg-Replicator on-the-fly skill assimilation (gap detect -> acquire -> clone -> verify -> use)"),
-        ("/govern [status|prove|<goal>] | /heart", "Intrinsic HNC + 9-Node Auris + QueenConscience + Heart Charter self-governance & 8-check proof"),
-        ("/hub [catalog|github <q>|hf <kind> <q>|skills|adopt|export]", "Live GitHub & Hugging Face discovery, `SKILL.md` open-standard registry, & OSS skill adoption"),
-        ("/world <query>", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 36-ch OCDM -> 64-bit Gödel-Prime Mycelia"),
-        ("/physics <problem>", "Run first-principles SymPy/SciPy Relativity, Black-Hole, Schrödinger, Symplectic, or Carnot solver"),
-        ("/memory [query] | /replay", "Query 64-bit Gödel-Prime Mycelia multi-hop memory or inspect crystallized On-The-Fly SFT replay"),
-        ("/consolidate", "Merge crystallized On-The-Fly replay rows into `aureon_flagship_master_sft.jsonl`"),
-        ("/obsidian [status|search <q>|sync]", "Inspect, search, or sync the 1,660+ note Obsidian Connectome Knowledge Vault"),
-        ("/voice [status|speak <txt>|listen]", "Offline Kokoro-82M / Piper VITS neural speech synthesis & Faster-Whisper mic capture"),
-        ("/file <path> | /files | /clearfiles", "Pin local file(s)/directories into active 32K context across turns"),
-        ("/long [on|off]", "Toggle comprehensive 600+ word multi-section whitepaper synthesis mode"),
-        ("/sessions | /save [id] | /load <id>", "List, save, or switch persistent named 32K CLI sessions (`state/cli_sessions/`)"),
-        ("/export <path.md>", "Export the active multi-turn session & provenance receipts to Markdown"),
-        ("/reset | /quit", "Clear current session context or exit"),
-    ]
-    for cmd_s, desc_s in rows:
-        tbl.add_row(cmd_s, desc_s)
-    console.print(tbl)
+def _render_repl_help(console: Console, *, theme_name: str = "zorza") -> None:
+    render_command_palette(console, theme=get_ui_theme(theme_name))
 
 
 def _execute_operator_tool_direct(engine: FlagshipAureonLLM, tool_name: str, raw_args: str) -> Dict[str, Any]:
@@ -649,6 +600,9 @@ def run_operational_repl(
     initial_files: Sequence[str] = (),
     max_tokens: int = DEFAULT_MAX_NEW_TOKENS,
     long_mode: bool = False,
+    theme_name: str = "zorza",
+    stream_mode: bool = True,
+    compact_mode: bool = False,
 ) -> int:
     store = FlagshipSessionStore()
     loaded = store.load(session_id)
@@ -659,42 +613,91 @@ def run_operational_repl(
         if f_init and f_init not in pinned_files:
             pinned_files.append(f_init)
 
-    try:
-        active_backend = engine.resolve_active_backend()
-    except Exception as exc:
-        active_backend = f"offline ({exc})"
+    active_theme = get_ui_theme(theme_name)
+    last_packed_tokens = int((turn_receipts[-1].get("packed_tokens") if turn_receipts else 0) or 0)
 
-    gpu = _probe_gpu_summary()
-    gpu_tag = f"{gpu['name']} ({gpu['vram_used_mib']}/{gpu['vram_total_mib']} MiB)" if gpu["available"] else "CPU"
-    gpnc_st = get_gpnc_fused_cuda_status(engine._gpnc_cuda_meta or None)
-    gpnc_hdr = "GPNC 1.750b CUDA: READY" if gpnc_st.get("fused_cuda_available") else "GPNC 1.750b: CPU"
-    rep = get_flagship_replay_stats(engine.replay_path)
-    simplices = (rep.get("mycelia") or {}).get("active_simplices", 0)
+    def _draw_welcome_banner() -> None:
+        try:
+            act_b = engine.resolve_active_backend()
+        except Exception as exc:
+            act_b = f"offline ({exc})"
+        gpu_d = _probe_gpu_summary()
+        gpnc_d = get_gpnc_fused_cuda_status(engine._gpnc_cuda_meta or None)
+        rep_d = get_flagship_replay_stats(engine.replay_path)
+        simp_n = int((rep_d.get("mycelia") or {}).get("active_simplices", 0))
+        gov_d = get_self_governance_engine().status()
+        tb_n, sk_n, w_n, tot_n, obs_n = 112, 46, 1437, 1622, 2141
+        try:
+            tb_sum = get_unified_toolbox(refresh_skills=False).summary()
+            tb_n = int(tb_sum.get("total_tools_and_skills") or tb_n)
+            sk_n = int(get_flagship_skill_engine().list_skills().get("total_in_library") or sk_n)
+        except Exception:
+            pass
+        try:
+            from aureon.core.aureon_connectome import get_connectome
 
-    header_txt = Text()
-    header_txt.append("AUREON FLAGSHIP 32K OPERATIONAL CLI", style="bold cyan")
-    header_txt.append(" · 100% Sovereign In-House AI (Zero External Cloud LLMs)\n", style="white")
-    header_txt.append(
-        f"Backend: {active_backend} · HW: {gpu_tag} · {gpnc_hdr} · Context: {engine.context_window:,} toks · "
-        f"Session: {session_id} ({len(history)//2} turns) · Mycelia: {simplices} simplices · Replay: {rep.get('total_crystallized_rows', 0)} rows\n",
-        style="dim",
-    )
-    header_txt.append(
-        "Type any task, reference local files with @path/to/file.py, paste multi-line blocks with \"\"\", or run /help, /doctor, /code, /world, /physics, /tools, /quit.",
-        style="yellow",
-    )
-    console.print(Panel(header_txt, border_style="cyan", padding=(0, 1)))
+            cs = get_connectome().status()
+            w_n = int(cs.get("woven") or w_n)
+            tot_n = int(cs.get("nodes") or tot_n)
+        except Exception:
+            pass
+        try:
+            from aureon.operator.sovereign_autonomous_cognition import tool_obsidian_status
+
+            ost = tool_obsidian_status()
+            obs_n = int(ost.get("note_count") or ost.get("total_notes") or obs_n)
+        except Exception:
+            pass
+
+        render_studio_cockpit_banner(
+            console,
+            active_backend=act_b,
+            gpu=gpu_d,
+            gpnc_status=gpnc_d,
+            context_window=engine.context_window,
+            packed_tokens=last_packed_tokens,
+            session_id=session_id,
+            turn_count=len(history) // 2,
+            pinned_files=pinned_files,
+            simplices=simp_n,
+            replay_rows=int(rep_d.get("total_crystallized_rows") or 0),
+            gov_status=gov_d,
+            toolbox_total=tb_n,
+            skills_total=sk_n,
+            connectome_woven=w_n,
+            connectome_nodes=tot_n,
+            obsidian_notes=obs_n,
+            theme=active_theme,
+            stream_mode=stream_mode,
+            long_mode=long_mode,
+        )
+
+    _draw_welcome_banner()
 
     if pinned_files:
-        console.print(f"[cyan]Pinned 32K context files:[/cyan] {', '.join(pinned_files)}")
+        console.print(f"  [cyan]Pinned 32K context files:[/cyan] {', '.join(pinned_files)}")
+
+    prompt_ui = SovereignPromptSession(
+        skill_names_fn=lambda: [s["name"] for s in (get_flagship_skill_engine().list_skills().get("skills") or [])],
+        tool_names_fn=lambda: [t["name"] for t in get_unified_toolbox(refresh_skills=False).list_tools(include_vm=False)],
+    )
 
     peer_id = f"cli_{session_id}"
     while True:
         try:
-            prompt_prefix = f"aureon({session_id}){'[LONG]' if long_mode else ''}> "
-            line = input(prompt_prefix).strip()
+            line = prompt_ui.prompt(
+                session_id=session_id,
+                turn_count=len(history) // 2,
+                packed_tokens=last_packed_tokens,
+                context_window=engine.context_window,
+                pinned_count=len(pinned_files),
+                stream_mode=stream_mode,
+                long_mode=long_mode,
+                compact_mode=compact_mode,
+                theme=active_theme,
+            )
         except (EOFError, KeyboardInterrupt):
-            console.print("\n[dim]Session saved. Exiting Aureon Flagship CLI.[/dim]")
+            console.print("\n[dim]Session saved. Exiting Aureon Flagship 32K Studio.[/dim]")
             store.save(session_id, history, pinned_files=pinned_files, turn_receipts=turn_receipts)
             return 0
 
@@ -729,8 +732,48 @@ def run_operational_repl(
             console.print(f"[dim]Saved session '{session_id}' ({len(history)//2} turns).[/dim]")
             return 0
 
-        if low in ("/help", "/?"):
-            _render_repl_help(console)
+        if low in ("/help", "/?", "/palette"):
+            _render_repl_help(console, theme_name=active_theme.name)
+            continue
+
+        if low.startswith("/dashboard") or low.startswith("/hud"):
+            watch_flag = "--watch" in low or " watch" in low
+            run_live_dashboard(console, engine, watch=watch_flag, theme=active_theme)
+            continue
+
+        if low in ("/clear", "/banner"):
+            console.clear()
+            _draw_welcome_banner()
+            continue
+
+        if low.startswith("/theme"):
+            arg_th = line[6:].strip().lower()
+            if not arg_th:
+                ttbl = Table(title="Aureon Studio Harmonic Themes (`/theme <name>`)", box=box.ROUNDED, header_style=active_theme.primary)
+                ttbl.add_column("Theme", style="bold yellow")
+                ttbl.add_column("Active", justify="center")
+                ttbl.add_column("Palette Description")
+                for row_t in list_ui_themes():
+                    is_cur = row_t["name"] == active_theme.name
+                    ttbl.add_row(row_t["name"], "[bold bright_green]●[/bold bright_green]" if is_cur else "", row_t["label"])
+                console.print(ttbl)
+            elif arg_th in THEMES:
+                active_theme = get_ui_theme(arg_th)
+                console.print(f"[{active_theme.primary}]◆ Switched Studio theme -> `{active_theme.name}` ({active_theme.label})[/{active_theme.primary}]")
+            else:
+                console.print(f"[red]Unknown theme `{arg_th}`. Available: {', '.join(THEMES.keys())}[/red]")
+            continue
+
+        if low.startswith("/stream"):
+            arg_st = line[7:].strip().lower()
+            stream_mode = True if arg_st == "on" else (False if arg_st == "off" else not stream_mode)
+            console.print(f"[{active_theme.primary}]Live Rich.Live Markdown token streaming:[/{active_theme.primary}] {'ON' if stream_mode else 'OFF'}")
+            continue
+
+        if low.startswith("/compact"):
+            arg_cp = line[8:].strip().lower()
+            compact_mode = True if arg_cp == "on" else (False if arg_cp == "off" else not compact_mode)
+            console.print(f"[{active_theme.primary}]Compact coding turn mode:[/{active_theme.primary}] {'ON' if compact_mode else 'OFF'}")
             continue
 
         if low == "/doctor":
@@ -740,6 +783,7 @@ def run_operational_repl(
         if low == "/reset":
             history.clear()
             turn_receipts.clear()
+            last_packed_tokens = 0
             engine.reset_session(peer_id)
             store.save(session_id, history, pinned_files=pinned_files, turn_receipts=turn_receipts)
             console.print("[green]Cleared active 32K session history.[/green]")
@@ -1039,26 +1083,47 @@ def run_operational_repl(
             pinned_files=pinned_files,
         )
         history.append({"role": "user", "content": expanded_prompt})
-        with console.status("[bold cyan]Aureon Flagship 7B + On-The-Fly World/Physics/Coding reasoning...[/bold cyan]"):
-            res = engine.complete(history, max_tokens=max_tokens, peer_id=peer_id)
+        if stream_mode:
+            res = stream_turn_with_live_panel(
+                console,
+                engine,
+                history,
+                max_tokens=max_tokens,
+                peer_id=peer_id,
+                attachments=attachments,
+                context_window=engine.context_window,
+                theme=active_theme,
+                compact=compact_mode,
+            )
+        else:
+            with console.status(f"[{active_theme.primary}]◆ Aureon Flagship 7B + On-The-Fly World/Physics/Coding reasoning...[/{active_theme.primary}]"):
+                res = engine.complete(history, max_tokens=max_tokens, peer_id=peer_id)
+            _render_turn_output(
+                console,
+                res,
+                attachments=attachments,
+                context_window=engine.context_window,
+                theme_name=active_theme.name,
+                compact=compact_mode,
+            )
 
         # Keep stored session history compact if a huge file was attached inline
         history[-1] = {"role": "user", "content": line if len(expanded_prompt) > 4000 else expanded_prompt}
         history.append({"role": "assistant", "content": res["reply"]})
         otf = res.get("on_the_fly_receipt") or {}
+        last_packed_tokens = int((res.get("context_meta") or {}).get("packed_tokens") or last_packed_tokens)
         turn_receipts.append(
             {
                 "mode": res.get("mode"),
                 "backend": res.get("backend"),
                 "words": otf.get("word_count", len(res["reply"].split())),
-                "packed_tokens": (res.get("context_meta") or {}).get("packed_tokens", 0),
+                "packed_tokens": last_packed_tokens,
                 "sources_used": otf.get("sources_used", []),
                 "tools_executed": res.get("tools_executed", []),
                 "elapsed_ms": res.get("elapsed_ms", 0),
             }
         )
         store.save(session_id, history, pinned_files=pinned_files, turn_receipts=turn_receipts)
-        _render_turn_output(console, res, attachments=attachments, context_window=engine.context_window)
 
 
 def _run_code_command(
@@ -1649,6 +1714,7 @@ def _handle_do_command(
     for st in res.get("steps_executed") or []:
         verdict = "[bold green]PASS[/bold green]" if st["ok"] else f"[bold red]FAIL ({st.get('error')})[/bold red]"
         ptbl.add_row(str(st["step"]), str(st["tool"]), str(st["layer"]), verdict, str(st["duration_ms"]), str(st["rationale"])[:72])
+    render_do_execution_tree(console, res)
     console.print(ptbl)
     console.print(Panel(Markdown(str(res.get("summary_markdown") or "")), title="[bold cyan]Aureon Autonomous Result[/bold cyan]", border_style="cyan"))
     return 0 if res.get("ok") else 1
@@ -1887,8 +1953,9 @@ def _handle_assimilate_command(
             engine=engine,
         )
 
+    render_borg_traversal_tree(console, res)
     if res.get("blocked"):
-        console.print(Panel(f"[bold red]REFUSED ({res.get('action')}):[/bold red] {res.get('reason')}\nTraversal: `{' -> '.join(res.get('traversal') or [])}`", title="Borg–Replicator Governance Wall", border_style="red"))
+        console.print(Panel(f"[bold red]REFUSED ({res.get('action')}):[/bold red] {res.get('reason')}", title="Borg–Replicator Governance Wall", border_style="red"))
         return 1
 
     if res.get("code"):
@@ -1988,6 +2055,9 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 return
             if p == "/v1/governance":
                 self._send(200, get_self_governance_engine().status())
+                return
+            if p == "/v1/dashboard":
+                self._send(200, collect_dashboard_telemetry(engine))
                 return
             if p == "/v1/models":
                 self._send(
@@ -2120,6 +2190,8 @@ def _build_common_parent() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS)
     p.add_argument("--num-ctx", type=int, default=16384)
     p.add_argument("--cpu-only", action="store_true", help="Force Ollama CPU-only inference (num_gpu=0)")
+    p.add_argument("--theme", choices=("zorza", "emerald", "solar", "mono"), default="zorza", help="Terminal UI color theme")
+    p.add_argument("--compact", action="store_true", help="Use compact borderless turn output instead of full panels")
     p.add_argument("--no-color", action="store_true", help="Disable ANSI color codes")
     p.add_argument("--json", action="store_true", help="Emit machine-readable JSON receipt")
     return p
@@ -2153,6 +2225,7 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_chat.add_argument("--session", default="default", help="Named persistent session ID")
     p_chat.add_argument("-f", "--file", action="append", default=[], help="Pin local file(s) into 32K session context")
     p_chat.add_argument("--long", action="store_true", help="Start with 600+ word long-form synthesis enabled")
+    p_chat.add_argument("--no-stream", action="store_true", help="Disable live Rich.Live token streaming in REPL")
 
     # 2. ask
     p_ask = sub.add_parser("ask", parents=[common], help="One-shot 32K Flagship query with @file, -f, --diff, & stdin support")
@@ -2163,12 +2236,27 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_ask.add_argument("--stdin", action="store_true", help="Read piped standard input alongside prompt")
     p_ask.add_argument("--session", default="", help="Optional persistent session ID to append turn into")
     p_ask.add_argument("--long", action="store_true", help="Compose 600+ word multi-section whitepaper")
-    p_ask.add_argument("--stream", action="store_true", help="Stream tokens progressively to stdout")
+    p_ask.add_argument("--stream", action="store_true", help="Stream raw tokens progressively to stdout")
+    p_ask.add_argument("--live", action="store_true", help="Stream inside a live Rich.Live Markdown Turn Card")
     p_ask.add_argument("--raw", action="store_true", help="Emit raw text without Rich panel chrome")
     p_ask.add_argument("--export", default="", help="Export response to Markdown file")
 
     # 3. doctor
     sub.add_parser("doctor", parents=[common], help="10-organ Flagship operational readiness & hardware preflight")
+
+    # 3b. dashboard / hud (Full-terminal Sovereign Cockpit TUI with --watch live refresh)
+    for dash_alias in ("dashboard", "hud"):
+        p_dash = sub.add_parser(
+            dash_alias,
+            parents=[common],
+            help="Full-terminal Sovereign Cockpit TUI (GPU, 9-Node Auris, HNC, 7-Layer Tools, Borg, Heart Charter)",
+        )
+        p_dash.add_argument("--watch", action="store_true", help="Continuously refresh live cockpit telemetry")
+        p_dash.add_argument("--interval", type=float, default=2.0, help="Refresh interval in seconds when --watch is active")
+        p_dash.add_argument("--frames", type=int, default=0, help="Optional max refresh frames for scripted runs (0 = continuous)")
+
+    # 3c. palette (Categorized 6-group Studio Command Palette)
+    sub.add_parser("palette", parents=[common], help="Display categorized 6-group Studio Command Palette")
 
     # 4. code
     p_code = sub.add_parser("code", parents=[common], help="5-Tier Self-Verifying Python Coding Organism + Test Pilot")
@@ -2346,6 +2434,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--tool", "--voice", "--dialect",
+        "--theme", "--interval", "--frames",
     }
     i = 0
     first_pos: Optional[str] = None
@@ -2419,6 +2508,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             initial_files=getattr(args, "file", []) or [],
             max_tokens=args.max_tokens,
             long_mode=bool(getattr(args, "long", False)),
+            theme_name=str(getattr(args, "theme", "zorza") or "zorza"),
+            stream_mode=not bool(getattr(args, "no_stream", False)),
+            compact_mode=bool(getattr(args, "compact", False)),
         )
 
     # If piped stdin was supplied with no subcommand, treat as `ask`
@@ -2435,6 +2527,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         else:
             _render_doctor_table(console, rep)
         return 0 if rep["ok"] else 1
+
+    if cmd in ("dashboard", "hud"):
+        if args.json:
+            snap = collect_dashboard_telemetry(engine)
+            print(json.dumps(snap, indent=2, ensure_ascii=False, default=str))
+            return 0
+        run_live_dashboard(
+            console,
+            engine,
+            watch=bool(getattr(args, "watch", False)),
+            interval_s=float(getattr(args, "interval", 2.0)),
+            max_frames=int(getattr(args, "frames", 0)),
+            theme=get_ui_theme(getattr(args, "theme", "zorza")),
+        )
+        return 0
+
+    if cmd == "palette":
+        if args.json:
+            groups_out = [
+                {"group": g_t, "commands": [{"syntax": s, "token": tk, "description": d} for s, tk, d in rows]}
+                for g_t, _c, rows in COMMAND_GROUPS
+            ]
+            print(json.dumps({"themes": list_ui_themes(), "groups": groups_out}, indent=2, ensure_ascii=False))
+            return 0
+        render_command_palette(console, theme=get_ui_theme(getattr(args, "theme", "zorza")))
+        return 0
 
     if cmd == "ask":
         raw_parts = [p for p in (getattr(args, "prompt", []) or []) if p != "-"]
@@ -2488,6 +2606,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 store.export_markdown(args.export, session_id=sid or "oneshot", history=[{"role": "user", "content": q_raw}, {"role": "assistant", "content": full_txt}])
             return 0
 
+        if getattr(args, "live", False) and not args.json:
+            live_out = stream_turn_with_live_panel(
+                console,
+                engine,
+                hist,
+                max_tokens=args.max_tokens,
+                peer_id=peer,
+                attachments=attachments,
+                context_window=engine.context_window,
+                theme=get_ui_theme(getattr(args, "theme", "zorza")),
+                compact=bool(getattr(args, "compact", False)),
+            )
+            if sid:
+                hist[-1] = {"role": "user", "content": q_raw}
+                hist.append({"role": "assistant", "content": live_out["reply"]})
+                store.save(sid, hist)
+            return 0 if live_out.get("ok", True) else 1
+
         out = engine.complete(hist, max_tokens=args.max_tokens, peer_id=peer)
         if sid:
             hist[-1] = {"role": "user", "content": q_raw}
@@ -2506,7 +2642,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             # Keep non-TTY / raw stdout clean so scripts capturing `python scripts/aureon_llm.py "..."` get pure text
             print(out["reply"])
         else:
-            _render_turn_output(console, out, attachments=attachments, context_window=engine.context_window)
+            _render_turn_output(
+                console,
+                out,
+                attachments=attachments,
+                context_window=engine.context_window,
+                theme_name=str(getattr(args, "theme", "zorza") or "zorza"),
+                compact=bool(getattr(args, "compact", False)),
+            )
         return 0 if out.get("ok", True) else 1
 
     if cmd == "code":
