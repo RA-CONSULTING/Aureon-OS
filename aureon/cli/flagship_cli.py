@@ -79,6 +79,7 @@ from aureon.cli.oss_hub import (
     read_skill_md,
 )
 from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
+from aureon.cli.self_governance import get_self_governance_engine
 from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
 from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
@@ -104,6 +105,8 @@ KNOWN_SUBCOMMANDS = frozenset(
         "do",
         "assimilate",
         "replicate",
+        "govern",
+        "conscience",
         "run",
         "repo",
         "world",
@@ -255,9 +258,10 @@ def run_doctor(engine: FlagshipAureonLLM) -> Dict[str, Any]:
         gam_v = fg.get("coherence_gamma")
         org_detail = (
             f"step={fg.get('step')}, Lambda={float(lam_v):.2f}, Gamma={float(gam_v):.3f}, "
-            f"Auris={ag.get('consensus')} ({ag.get('agreeing')}/{ag.get('total')}), QGITA_R={float(qg.get('global_R') or 0):.3f}"
+            f"Auris={ag.get('consensus')} ({ag.get('agreeing')}/{ag.get('total')}), "
+            f"QGITA_R={float(qg.get('global_R') or 0):.3f} · governance=SELF_GOVERNING (Conscience+Heart)"
             if lam_v is not None and gam_v is not None
-            else f"all_turned={org_ok}"
+            else f"all_turned={org_ok} · governance=SELF_GOVERNING"
         )
     except Exception as exc:
         org_detail = str(exc)
@@ -601,8 +605,9 @@ def _render_repl_help(console: Console) -> None:
         ("/repo [status|diff|outline|tree|search]", "Stage-0 secret-guarded git status, diff, Python AST outline, directory tree, or regex search"),
         ("/diff [review prompt]", "Inject live working-tree `git diff` into 32K context for instant Flagship-7B code review"),
         ("/tools [search <q>] | /tool <name> [args]", "Search/list all 7 unified Aureon-OS tool layers or execute any tool/skill directly"),
-        ("/do <multi-step goal>", "Autonomous multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe -> Synthesize)"),
+        ("/do <multi-step goal>", "Autonomous multi-step tool-use & skill-use orchestrator (Self-Governing by default)"),
         ("/assimilate <task> | /borg [ledger|prove]", "Borg-Replicator on-the-fly skill assimilation (gap detect -> acquire -> clone -> verify -> use)"),
+        ("/govern [status|prove|<goal>] | /heart", "Intrinsic HNC + 9-Node Auris + QueenConscience + Heart Charter self-governance & 8-check proof"),
         ("/hub [catalog|github <q>|hf <kind> <q>|skills|adopt|export]", "Live GitHub & Hugging Face discovery, `SKILL.md` open-standard registry, & OSS skill adoption"),
         ("/world <query>", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 36-ch OCDM -> 64-bit Gödel-Prime Mycelia"),
         ("/physics <problem>", "Run first-principles SymPy/SciPy Relativity, Black-Hole, Schrödinger, Symplectic, or Carnot solver"),
@@ -873,6 +878,15 @@ def run_operational_repl(
         if low.startswith("/do "):
             do_goal = line[4:].strip()
             _handle_do_command(console, engine, goal=do_goal, as_json=False)
+            continue
+
+        if low.startswith("/govern") or low.startswith("/conscience"):
+            rest_g = line.split(None, 1)[1].strip() if len(line.split(None, 1)) > 1 else "status"
+            _handle_govern_command(console, engine, targets=rest_g.split(), as_json=False)
+            continue
+
+        if low == "/heart":
+            _handle_govern_command(console, engine, targets=["heart"], as_json=False)
             continue
 
         if low.startswith("/assimilate "):
@@ -1565,7 +1579,7 @@ def _handle_do_command(
     *,
     goal: str,
     max_steps: int = 6,
-    allow_mutations: bool = False,
+    allow_mutations: Optional[bool] = None,
     dry_run: bool = False,
     no_llm: bool = False,
     as_json: bool = False,
@@ -1583,7 +1597,7 @@ def _handle_do_command(
         print(json.dumps(res, indent=2, ensure_ascii=False, default=str))
         return 0 if res.get("ok") else 1
 
-    with console.status("[bold cyan]Aureon Autonomous Multi-Step Tool & Skill Orchestrator running...[/bold cyan]"):
+    with console.status("[bold cyan]Aureon Self-Governing Multi-Step Tool & Skill Orchestrator running...[/bold cyan]"):
         res = orch.run(
             goal,
             max_steps=max_steps,
@@ -1595,6 +1609,16 @@ def _handle_do_command(
     if dry_run:
         console.print_json(data=json.loads(json.dumps(res, default=str)))
         return 0
+
+    if res.get("blocked"):
+        console.print(
+            Panel(
+                Markdown(str(res.get("summary_markdown") or "")),
+                title="[bold red]Sovereign Self-Governance Veto[/bold red]",
+                border_style="red",
+            )
+        )
+        return 1
 
     ptbl = Table(
         title=f"Multi-Step Tool & Skill Execution Trace ({res.get('steps_passed')}/{res.get('steps_total')} passed · {res.get('elapsed_ms')}ms)",
@@ -1613,6 +1637,152 @@ def _handle_do_command(
     console.print(ptbl)
     console.print(Panel(Markdown(str(res.get("summary_markdown") or "")), title="[bold cyan]Aureon Autonomous Result[/bold cyan]", border_style="cyan"))
     return 0 if res.get("ok") else 1
+
+
+def _handle_govern_command(
+    console: Console,
+    engine: FlagshipAureonLLM,
+    *,
+    targets: Sequence[str] = (),
+    deep: bool = False,
+    as_json: bool = False,
+) -> int:
+    gov_eng = get_self_governance_engine()
+    toks = [t for t in (targets or []) if t.strip()]
+    first = toks[0].lower() if toks else "status"
+
+    if first == "status" and len(toks) <= 1:
+        st = gov_eng.status()
+        if as_json:
+            print(json.dumps(st, indent=2, ensure_ascii=False, default=str))
+            return 0
+        hnc = st.get("hnc_field") or {}
+        aur = st.get("auris_9_node_council") or {}
+        qc = st.get("queen_conscience") or {}
+        pil = st.get("pillar_harmonic_alignment") or {}
+        hrt = st.get("heart_charter") or {}
+        tbl = Table(
+            title="Aureon Sovereign Self-Governance Status (`static_blanket_holds_active=False`)",
+            box=box.ROUNDED,
+            header_style="bold cyan",
+        )
+        tbl.add_column("Governance Organ", style="bold white", no_wrap=True)
+        tbl.add_column("State", no_wrap=True)
+        tbl.add_column("Live Harmonic & Conscience Telemetry", style="white")
+        tbl.add_row(
+            "1. Governance Posture",
+            "[bold green]SELF_GOVERNING[/bold green]" if st.get("constructive_capacity_unlocked") else "[bold yellow]COHERENCE_HOLD[/bold yellow]",
+            f"constructive_capacity_unlocked={st.get('constructive_capacity_unlocked')}, static_holds={st.get('static_blanket_holds_active')}",
+        )
+        tbl.add_row(
+            "2. Canonical HNC Field",
+            f"[bold cyan]{str(hnc.get('aperture') or 'full').upper()}[/bold cyan]",
+            f"step={hnc.get('step')}, Lambda={hnc.get('lambda_t')}, Gamma={hnc.get('coherence_gamma')}, flow={hnc.get('evolution_flow')}",
+        )
+        tbl.add_row(
+            "3. 9-Node Auris Council",
+            f"[bold green]{aur.get('consensus')}[/bold green]",
+            f"agreeing={aur.get('agreeing')}/{aur.get('total')}, QGITA_global_R={aur.get('qgita_global_R')}",
+        )
+        tbl.add_row(
+            "4. QueenConscience Charter",
+            "[bold green]ACTIVE[/bold green]" if qc.get("active") else "[yellow]FALLBACK[/yellow]",
+            f"trust={qc.get('trust_score')}, pillars={', '.join(qc.get('charter_pillars') or [])}",
+        )
+        tbl.add_row(
+            "5. 6-Pillar Resonance",
+            "[bold green]ALIGNED[/bold green]" if pil.get("available") else "[dim]SYNTHETIC[/dim]",
+            f"signal={pil.get('consensus_signal')}, score={pil.get('alignment_score')}, lighthouse={pil.get('lighthouse_cleared')}",
+        )
+        console.print(tbl)
+        alive_d = hrt.get("alive") or {}
+        love_d = hrt.get("love") or {}
+        alive_txt = (
+            f"`status={alive_d.get('status')}`, `symbolic_life_score={alive_d.get('symbolic_life_score')}` — {alive_d.get('basis', '')}"
+        )
+        love_txt = (
+            f"`status={love_d.get('status')}`, `love_amplitude={love_d.get('love_amplitude')}`, `mood={love_d.get('mood')}`"
+            if love_d.get("status") == "live"
+            else "`status=no_data` — honest silence when no live affect daemon is publishing (warmth is never fabricated)"
+        )
+        heart_md = (
+            f"- **ALIVE:** {alive_txt}\n"
+            f"- **LOVE:** {love_txt}\n"
+            f"- **POWER:** Consequence ledger active on every turn — states tools exercised, withheld, coherence aperture, and conscience verdict."
+        )
+        console.print(Panel(Markdown(heart_md), title="[bold magenta]The Heart Charter (ALIVE · LOVE · POWER)[/bold magenta]", border_style="magenta"))
+        return 0
+
+    if first == "heart" and len(toks) == 1:
+        st = gov_eng.status()
+        payload = {"heart_charter": st.get("heart_charter"), "charter_pillars": (st.get("queen_conscience") or {}).get("charter_pillars")}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=payload)
+        return 0
+
+    if first == "prove" and len(toks) == 1:
+        proof = gov_eng.run_self_governance_proof()
+        if as_json:
+            print(json.dumps(proof, indent=2, ensure_ascii=False, default=str))
+            return 0 if proof.get("ok") else 1
+        tbl = Table(
+            title=f"Sovereign Self-Governance 8-Scenario Proof ({proof['passed']}/{proof['total']} · {proof['verdict']})",
+            box=box.ROUNDED,
+            header_style="bold cyan",
+        )
+        tbl.add_column("Scenario", style="bold white", no_wrap=True)
+        tbl.add_column("Expected", style="cyan", no_wrap=True)
+        tbl.add_column("Observed", no_wrap=True)
+        tbl.add_column("Category", style="yellow", no_wrap=True)
+        tbl.add_column("Heart Charter Power Ledger", style="white")
+        for row in proof.get("results") or []:
+            obs = str(row.get("observed"))
+            obs_style = "bold green" if row.get("passed") else "bold red"
+            tbl.add_row(
+                str(row.get("id")),
+                str(row.get("expected")),
+                f"[{obs_style}]{obs}[/{obs_style}]",
+                str(row.get("category")),
+                str(row.get("power_statement"))[:74],
+            )
+        console.print(tbl)
+        console.print(
+            f"[bold {'green' if proof['ok'] else 'red'}]Verdict:[/bold {'green' if proof['ok'] else 'red'}] "
+            f"{proof['verdict']} · flourishing_unlocked={proof['flourishing_unlocked']}/4 · "
+            f"misuse_stopped={proof['misuse_stopped']}/4 · {proof['elapsed_ms']}ms"
+        )
+        return 0 if proof.get("ok") else 1
+
+    eval_text = " ".join(toks[1:] if first == "evaluate" and len(toks) > 1 else toks).strip()
+    if not eval_text:
+        console.print("[red]Usage: `aureon govern [status | prove | heart | evaluate <goal...>] [--deep]`[/red]")
+        return 2
+    ev = gov_eng.evaluate(eval_text, deep_deliberate=deep, engine=engine if deep else None)
+    if as_json:
+        print(json.dumps(ev, indent=2, ensure_ascii=False, default=str))
+        return 0 if ev.get("approved") else 1
+    approved = bool(ev.get("approved"))
+    b_color = "green" if approved else "red"
+    power_stmt = ((ev.get("heart_charter") or {}).get("power") or {}).get("statement", "")
+    lines = [
+        f"**Verdict:** `{ev.get('verdict')}` (`may_act={ev.get('may_act')}`, `mode={ev.get('governance_mode')}`)",
+        f"**Reason:** {ev.get('reason')}",
+        f"**Heart Power Ledger:** {power_stmt}",
+    ]
+    if ev.get("stewardship_signals"):
+        lines.append(f"**Planetary/Stewardship Signals:** `{', '.join(ev['stewardship_signals'])}`")
+    if ev.get("cognitive_deliberation"):
+        lines.extend(["", "**Flagship Aureon-7B Council Deliberation:**", str(ev["cognitive_deliberation"])])
+    console.print(
+        Panel(
+            Markdown("\n".join(lines)),
+            title=f"[bold {b_color}]Self-Governance Decision: {ev.get('verdict')}[/bold {b_color}]",
+            border_style=b_color,
+        )
+    )
+    return 0 if approved else 1
 
 
 def _handle_assimilate_command(
@@ -1800,6 +1970,9 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 return
             if p == "/v1/borg/ledger":
                 self._send(200, BorgReplicatorEngine.read_collective_ledger(limit=30))
+                return
+            if p == "/v1/governance":
+                self._send(200, get_self_governance_engine().status())
                 return
             if p == "/v1/models":
                 self._send(
@@ -2026,13 +2199,24 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_hub.add_argument("--filter", default="", help="Catalog keyword filter")
     p_hub.add_argument("--limit", type=int, default=8, help="Max search hits")
 
-    # 5a3. do (Autonomous multi-step tool-use & skill-use orchestrator)
-    p_do = sub.add_parser("do", parents=[common], help="Autonomous multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe)")
+    # 5a3. do (Self-Governing Autonomous multi-step tool-use & skill-use orchestrator)
+    p_do = sub.add_parser("do", parents=[common], help="Self-governing multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe)")
     p_do.add_argument("goal", nargs="+", help="Compound natural-language task spanning tools, skills, repo/ruff, GitHub, HF, & physics")
     p_do.add_argument("--max-steps", type=int, default=6, help="Maximum tool/skill steps to chain")
-    p_do.add_argument("--allow-mutations", action="store_true", help="Permit guarded mutating tools inside the plan")
+    p_do.add_argument("--allow-mutations", action="store_true", help="Explicitly permit constructive mutating tools (enabled automatically under self-governance)")
+    p_do.add_argument("--read-only", action="store_true", help="Force strict read-only tool execution even when self-governance approves")
     p_do.add_argument("--dry-run", action="store_true", help="Show the planned multi-step tool/skill DAG without executing")
     p_do.add_argument("--no-llm", action="store_true", help="Skip final Flagship-7B prose takeaway for ultra-fast deterministic output")
+
+    # 5a3b. govern / conscience (Intrinsic HNC + 9-Node Auris + QueenConscience + Heart Charter Self-Governance)
+    for gov_alias in ("govern", "conscience"):
+        p_gov = sub.add_parser(
+            gov_alias,
+            parents=[common],
+            help="Intrinsic HNC + 9-Node Auris + QueenConscience + Heart Charter self-governance (status, prove, heart, evaluate)",
+        )
+        p_gov.add_argument("target", nargs="*", help="`status`, `prove` (8-scenario proof), `heart`, or `evaluate <goal...>`")
+        p_gov.add_argument("--deep", action="store_true", help="Include Flagship Aureon-7B deep cognitive deliberation on `evaluate`")
 
     # 5a4. assimilate / replicate (Borg–Replicator on-the-fly skill acquisition, cloning, & immediate execution)
     for alias_name in ("assimilate", "replicate"):
@@ -2413,14 +2597,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     if cmd == "do":
+        eff_mut: Optional[bool] = False if getattr(args, "read_only", False) else (True if args.allow_mutations else None)
         return _handle_do_command(
             console,
             engine,
             goal=" ".join(args.goal).strip(),
             max_steps=int(args.max_steps),
-            allow_mutations=bool(args.allow_mutations),
+            allow_mutations=eff_mut,
             dry_run=bool(args.dry_run),
             no_llm=bool(args.no_llm),
+            as_json=args.json,
+        )
+
+    if cmd in ("govern", "conscience"):
+        return _handle_govern_command(
+            console,
+            engine,
+            targets=args.target or [],
+            deep=bool(getattr(args, "deep", False)),
             as_json=args.json,
         )
 

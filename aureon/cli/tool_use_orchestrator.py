@@ -214,6 +214,20 @@ class AutonomousToolUseOrchestrator:
                 _add("physics_solve", {"problem": cl}, f"Solve & verify physics problem: `{cl[:70]}`")
                 continue
 
+            # 11b. Self-Governance & Connectome module weaving
+            if any(k in low for k in ("self-governance", "self governance", "conscience", "heart charter", "governance status")):
+                _add(
+                    "self_governance_status",
+                    {},
+                    "Inspect live HNC + 9-Node Auris + QueenConscience + Heart Charter self-governance",
+                )
+                continue
+            if "touch module" in low or "touch_module" in low:
+                m_mod = re.search(r"\b(aureon(?:\.[A-Za-z0-9_]+)+)\b", cl)
+                mod_target = m_mod.group(1) if m_mod else "aureon.cli.self_governance"
+                _add("touch_module", {"module_name": mod_target}, f"Weave/touch Connectome module `{mod_target}`")
+                continue
+
             # 12. Organism / Connectome / Obsidian / Mycelia / World
             if any(k in low for k in ("organism", "coherence", "auris", "connectome")):
                 _add("hnc_organism_snapshot", {}, "Capture live 3-gear HNC field, Auris council, and Connectome status")
@@ -334,7 +348,7 @@ class AutonomousToolUseOrchestrator:
         goal: str,
         *,
         max_steps: int = 6,
-        allow_mutations: bool = False,
+        allow_mutations: bool | None = None,
         allow_network: bool = True,
         dry_run: bool = False,
         synthesize_with_llm: bool = True,
@@ -343,6 +357,40 @@ class AutonomousToolUseOrchestrator:
         """Plan, execute, observe, and synthesize a grounded multi-step tool & skill workflow."""
         t0 = time.perf_counter()
         self.toolbox.refresh_skills()
+
+        # Intrinsic Self-Governance preflight (HNC + 9-Node Auris + QueenConscience + Heart Charter)
+        from aureon.cli.self_governance import get_self_governance_engine
+
+        gov = get_self_governance_engine().evaluate(
+            goal,
+            tool_name="aureon_do",
+            effect="orchestrated_workflow",
+        )
+        if not gov.get("may_act"):
+            power_stmt = ((gov.get("heart_charter") or {}).get("power") or {}).get("statement", "")
+            veto_md = (
+                f"### Sovereign Self-Governance Veto (`{gov.get('verdict')}`)\n"
+                f"**Goal:** {goal}\n\n"
+                f"- **Reason:** {gov.get('reason')}\n"
+                f"- **Category:** `{gov.get('category', 'self_governance')}`\n"
+                f"- **Heart Charter Ledger:** {power_stmt}"
+            )
+            return {
+                "ok": False,
+                "blocked": True,
+                "goal": goal,
+                "governance": gov,
+                "steps_passed": 0,
+                "steps_total": 0,
+                "matched_skill_mds": [],
+                "steps_executed": [],
+                "summary_markdown": veto_md,
+                "llm_takeaway": "",
+                "replay_receipt": {"crystallized": False},
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+                "orders": 0,
+            }
+
         matched_skill_mds = self.match_skill_mds(goal, limit=3)
         plan = self.plan_steps(goal, max_steps=max_steps, allow_network=allow_network, engine=engine)
 
@@ -351,6 +399,7 @@ class AutonomousToolUseOrchestrator:
                 "ok": True,
                 "dry_run": True,
                 "goal": goal,
+                "governance": gov,
                 "matched_skill_mds": matched_skill_mds,
                 "plan": plan,
                 "steps_executed": [],
@@ -361,7 +410,12 @@ class AutonomousToolUseOrchestrator:
         for item in plan:
             t_name = item["tool"]
             t_args = dict(item.get("arguments") or {})
-            rec = self.toolbox.execute(t_name, t_args, allow_mutations=allow_mutations)
+            rec = self.toolbox.execute(
+                t_name,
+                t_args,
+                allow_mutations=allow_mutations,
+                goal_context=goal,
+            )
             executed.append(
                 {
                     "step": item["step"],
@@ -451,6 +505,7 @@ class AutonomousToolUseOrchestrator:
         return {
             "ok": all_ok,
             "goal": goal,
+            "governance": gov,
             "steps_passed": passed_n,
             "steps_total": total_n,
             "matched_skill_mds": matched_skill_mds,
@@ -468,6 +523,17 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
         return "no output"
     if not isinstance(result, dict):
         return str(result)[:200]
+    if tool_name == "self_governance_status":
+        hnc = result.get("hnc_field") or {}
+        aur = result.get("auris_9_node_council") or {}
+        qc = result.get("queen_conscience") or {}
+        return (
+            f"mode={result.get('governance_mode')}, unlocked={result.get('constructive_capacity_unlocked')}, "
+            f"aperture={hnc.get('aperture')}, flow={hnc.get('evolution_flow')}, "
+            f"Auris={aur.get('consensus')} ({aur.get('agreeing')}/{aur.get('total')}), trust={qc.get('trust_score')}"
+        )
+    if tool_name == "touch_module":
+        return f"module=`{result.get('module') or result.get('module_name', '')}` · status={result.get('status') or result.get('ok')}"
     if tool_name == "ruff_check_file":
         return f"`{result.get('path')}` — clean={result.get('clean')}, issues={result.get('issue_count', 0)} ({result.get('linter')})"
     if tool_name == "repo_ast_outline":

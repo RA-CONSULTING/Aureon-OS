@@ -769,6 +769,42 @@ class BorgReplicatorEngine:
                 "elapsed_ms": int((time.perf_counter() - t0) * 1000),
             }
 
+        # Stage 0b — Intrinsic Self-Governance (QueenConscience + 9-Node Auris + Planetary Charter)
+        traversal.append("self_governance")
+        from aureon.cli.self_governance import get_self_governance_engine
+
+        gov_eval = get_self_governance_engine().evaluate(
+            goal,
+            tool_name="borg_assimilate_skill",
+            effect="sandbox_compute",
+            gamma_override=gamma_override,
+        )
+        if not gov_eval.get("may_act", True):
+            traversal.extend(["actualize", "assimilate"])
+            refused_adapter = _AssimilationTurnAdapter(
+                prompt=goal,
+                trace_id=trace_id,
+                actualization={"answer": "vetoed_by_conscience"},
+                bake={"complete": False, "reasons": [str(gov_eval.get("reason") or "conscience_veto")]},
+                blocked=True,
+                conscience_verdict="VETO",
+                grounded=False,
+                _status="blocked",
+            )
+            assim_rec = operator_assimilate(refused_adapter)
+            return {
+                "ok": False,
+                "blocked": True,
+                "action": "refused_self_governance",
+                "reason": gov_eval.get("reason"),
+                "category": gov_eval.get("category"),
+                "self_governance": gov_eval,
+                "trace_id": trace_id,
+                "traversal": traversal,
+                "assimilation_gate": assim_rec,
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+
         # Stage 1 — Live HNC Coherence Gate
         traversal.append("gate_aperture")
         gate = self.evaluate_coherence_gate(

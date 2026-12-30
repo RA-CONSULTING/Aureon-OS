@@ -676,6 +676,30 @@ class UnifiedToolbox:
                 ),
                 ["borg", "assimilation", "ledger", "provenance"],
             ),
+            (
+                "self_governance_status",
+                "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__("aureon.cli.self_governance", fromlist=["get_self_governance_engine"]).get_self_governance_engine().status(),
+                ["governance", "conscience", "auris", "hnc", "heart"],
+            ),
+            (
+                "self_governance_evaluate",
+                "Evaluate any action or goal through Aureon's HNC + 9-Node Auris + QueenConscience + Heart Charter self-governance council.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "goal": {"type": "string"},
+                        "deep": {"type": "boolean"},
+                    },
+                    "required": ["goal"],
+                },
+                lambda a: __import__("aureon.cli.self_governance", fromlist=["get_self_governance_engine"]).get_self_governance_engine().evaluate(
+                    str(a.get("goal") or ""),
+                    deep_deliberate=bool(a.get("deep", False)),
+                ),
+                ["governance", "conscience", "alignment", "planet", "love"],
+            ),
         ]
         for name, desc, schema, fn, tags in specs:
             self.register(
@@ -844,20 +868,45 @@ class UnifiedToolbox:
         name: str,
         arguments: Dict[str, Any] | None = None,
         *,
-        allow_mutations: bool = True,
+        allow_mutations: bool | None = None,
+        goal_context: str = "",
     ) -> Dict[str, Any]:
         entry = self._resolve_entry(name)
         if entry is None:
             return {"ok": False, "tool": name, "error": f"Tool or skill '{name}' not found in UnifiedToolbox."}
-        if not allow_mutations and entry.effect in MUTATING_OR_PRIVILEGED_EFFECTS:
+
+        # Explicit read-only caller override (e.g. dry inspection tests)
+        if allow_mutations is False and entry.effect in MUTATING_OR_PRIVILEGED_EFFECTS:
             return {
                 "ok": False,
                 "blocked": True,
                 "tool": entry.name,
                 "layer": entry.layer,
                 "effect": entry.effect,
-                "error": f"Mutating/privileged tool '{entry.name}' ({entry.effect}) requires explicit allow_mutations=True.",
+                "error": f"Caller requested strict read-only mode (`allow_mutations=False`); withheld '{entry.name}' ({entry.effect}).",
             }
+
+        # Intrinsic Self-Governance (HNC + 9-Node Auris + QueenConscience + Heart Charter):
+        # Constructive aligned work flourishes without artificial holds; misuse/harm self-vetoes.
+        from aureon.cli.self_governance import get_self_governance_engine
+
+        eval_subject = f"{goal_context} | tool={entry.name} args={json.dumps(arguments or {}, default=str)[:240]}".strip(" |")
+        gov = get_self_governance_engine().evaluate(
+            eval_subject,
+            tool_name=entry.name,
+            effect=entry.effect,
+        )
+        if not gov.get("may_act", True):
+            return {
+                "ok": False,
+                "blocked": True,
+                "tool": entry.name,
+                "layer": entry.layer,
+                "effect": entry.effect,
+                "governance": gov,
+                "error": f"Self-Governance VETO ({gov.get('category')}): {gov.get('reason')}",
+            }
+
         t0 = time.perf_counter()
         try:
             res = entry.handler(dict(arguments or {}))
@@ -873,6 +922,7 @@ class UnifiedToolbox:
                 "tool": entry.name,
                 "layer": entry.layer,
                 "effect": entry.effect,
+                "governance_verdict": gov.get("verdict", "APPROVED"),
                 "duration_ms": dur_ms,
                 "result": res,
                 "error": res.get("error") if (isinstance(res, dict) and not ok_flag) else None,

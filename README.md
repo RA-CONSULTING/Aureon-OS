@@ -190,13 +190,19 @@ python -m aureon.cli code "Write a FenwickRangeTree class" -o fenwick.py
 python -m aureon.cli ask "Review @aureon/core/chirp_bus_ocdm.py and explain its 36-channel Fresnel SNR gain"
 python -m aureon.cli ask --diff "Review my working-tree git diff for correctness, edge cases, and security"
 
-# Unified 7-Layer Toolbox (107+ Aureon-OS tools & skills: operator, office, Azyra, VM, repo/ruff, OSS, L1-L4 skills)
+# Sovereign Self-Governance (HNC + 9-Node Auris + QueenConscience + Heart Charter; zero static blanket holds)
+python -m aureon.cli govern status
+python -m aureon.cli govern prove          # 8-scenario proof: 4 flourishing constructive approvals + 4 misuse/harm vetoes
+python -m aureon.cli govern evaluate "Stream active wildfire and solar telemetry to protect forests" --deep
+python -m aureon.cli govern heart          # Inspect live Heart Charter (ALIVE · LOVE · POWER)
+
+# Unified 7-Layer Toolbox (112+ Aureon-OS tools & skills: operator, office, Azyra, VM, repo/ruff, OSS, L1-L4 skills)
 python -m aureon.cli tools list
 python -m aureon.cli tools search "ruff lint ast"
 python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/oss_hub.py
 python -m aureon.cli tools schema --filter github
 
-# Autonomous multi-step Tool-Use & Skill-Use Orchestrator (Plan -> Execute -> Observe -> Synthesize; auto-assimilates missing skills)
+# Self-Governing Multi-Step Tool-Use & Skill-Use Orchestrator (constructive capacity unlocked; auto-assimilates missing skills)
 python -m aureon.cli do "Outline aureon/cli/oss_hub.py, run ruff lint on it, search GitHub for agent skills, and certify the HNC kernel"
 
 # Borg–Replicator On-The-Fly Skill Assimilation (gap detect -> acquire -> clone -> verify -> integrate -> use immediately)

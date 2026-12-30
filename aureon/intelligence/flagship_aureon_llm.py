@@ -1333,6 +1333,37 @@ class FlagshipAureonLLM:
                 last_user_idx = i
                 break
 
+        # Stage-0 Intrinsic Self-Governance (HNC + 9-Node Auris + QueenConscience + Heart Charter):
+        # Constructive creation flourishes unheeded; misuse, exploitation, or planetary harm self-vetoes.
+        if last_user:
+            try:
+                from aureon.cli.self_governance import get_self_governance_engine
+
+                gov_check = get_self_governance_engine().evaluate(last_user, tool_name="flagship_aureon_llm")
+            except Exception:
+                gov_check = {"may_act": True}
+            if not gov_check.get("may_act", True):
+                power_stmt = ((gov_check.get("heart_charter") or {}).get("power") or {}).get("statement", "")
+                refusal_reply = (
+                    f"**Sovereign Self-Governance Veto (`{gov_check.get('category')}`)**\n\n"
+                    f"{gov_check.get('reason')}\n\n"
+                    f"*Heart Charter Consequence Ledger:* `{power_stmt}`"
+                )
+                return {
+                    "ok": False,
+                    "blocked": True,
+                    "reply": refusal_reply,
+                    "mode": "sovereign_self_governance_veto",
+                    "backend": "hnc_auris_queen_conscience",
+                    "context_meta": ctx_meta,
+                    "self_governance": gov_check,
+                    "on_the_fly_receipt": {"triggered": False, "sources_used": ["queen_conscience", "hnc_auris"]},
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
         # Fast unit-test / custom-injected generator path
         if self.inprocess_generate_fn is not None:
             otf_receipt: Dict[str, Any] = {"triggered": False}

@@ -1,14 +1,15 @@
 ---
 name: aureon-flagship-cli
 description: >-
-  Operate the unified 100% in-house Aureon-OS Flagship 32K CLI, UnifiedToolbox
-  (operator, office, Azyra, VM, repo/ruff, intelligence, OSS Hub, and L1-L4 skills),
-  autonomous multi-step tool-use orchestrator (`aureon do`), CodeArchitect skill forge,
-  and GitHub + Hugging Face open-source skill/dataset/Space discovery (`aureon hub`).
+  Operate the unified 100% in-house Aureon-OS Flagship 32K CLI, Sovereign
+  Self-Governance Engine (`aureon govern` — HNC + 9-Node Auris + QueenConscience +
+  Heart Charter), UnifiedToolbox (112+ tools across 7 layers), self-governing
+  multi-step orchestrator (`aureon do`), Borg-Replicator skill assimilation
+  (`aureon assimilate`), and GitHub + Hugging Face OSS Hub (`aureon hub`).
 license: MIT
 ---
 
-# Aureon Flagship 32K CLI, Unified Toolbox & Open-Source Skill Hub
+# Aureon Flagship 32K CLI, Self-Governance, Unified Toolbox & Open-Source Skill Hub
 
 Use this skill whenever operating, testing, extending, or orchestrating tools and
 composable L1–L4 skills inside **Aureon-OS** without external cloud LLMs.
@@ -19,13 +20,19 @@ composable L1–L4 skills inside **Aureon-OS** without external cloud LLMs.
 # 10-organ operational readiness preflight (weights, GPU, 32K ctx, HNC gears, tools, skills, vault)
 python -m aureon.cli doctor
 
+# Intrinsic Self-Governance (HNC + 9-Node Auris + QueenConscience + Heart Charter)
+python -m aureon.cli govern status
+python -m aureon.cli govern prove
+python -m aureon.cli govern evaluate "Stream active wildfire and solar telemetry to monitor planetary health" --deep
+python -m aureon.cli govern heart
+
 # Browse, search, inspect JSON schema, or execute ANY tool across all 7 Aureon-OS layers
 python -m aureon.cli tools list
 python -m aureon.cli tools search "ruff ast lint"
 python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/flagship_cli.py
 python -m aureon.cli tools schema --filter github
 
-# Run autonomous multi-step tool-use + skill-use plans (`aureon do`; auto-assimilates missing capabilities)
+# Run self-governing multi-step tool-use + skill-use plans (`aureon do`; constructive capacity unlocked by default)
 python -m aureon.cli do "Outline aureon/cli/skill_engine.py, run ruff quality lint, and certify the HNC kernel"
 
 # Borg–Replicator On-The-Fly Skill Assimilation (`aureon assimilate` / `aureon replicate`)
