@@ -23,6 +23,9 @@ datasets:
   - GaryLeckey/aureon-isambard-archive
 tags:
   - aureon
+  - mcp-server-track
+  - mcp-server
+  - mcp
   - harmonic-nexus-core
   - hnc
   - ogham32

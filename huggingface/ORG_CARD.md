@@ -9,7 +9,8 @@
 
 [![Showcase Portal](https://img.shields.io/badge/%F0%9F%8C%90%20Showcase%20Portal-AureonZorza%2Faureon--zorza--showcase-ff9d00.svg)](https://huggingface.co/spaces/AureonZorza/aureon-zorza-showcase)
 [![Live OS Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20OS%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
-[![Interactive HNC Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20Interactive%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Interactive HNC Lab + MCP](https://img.shields.io/badge/%F0%9F%A7%AA%20Interactive%20Lab%20%2B%20MCP-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RA-CONSULTING/Aureon-OS/blob/main/notebooks/aureon_hnc_v2_quickstart.ipynb)
 [![GitHub](https://img.shields.io/badge/GitHub-RA--CONSULTING%2FAureon--OS-181717.svg)](https://github.com/RA-CONSULTING/Aureon-OS)
 [![Zenodo: 82 Records](https://img.shields.io/badge/Zenodo-aureon--institute%20(82)-024dad.svg)](https://zenodo.org/communities/aureon-institute)
 [![Website](https://img.shields.io/badge/Web-aureonzorzatechnologies.pl-0ea5e9.svg)](https://aureonzorzatechnologies.pl)

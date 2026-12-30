@@ -269,7 +269,8 @@ model-index:
 # Aureon HNC Harmonic LLM v2 (`Ogham32` + `GPNC` + `ChirpBus OCDM`)
 
 [![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
-[![Try Live in Browser](https://img.shields.io/badge/%F0%9F%A7%AA%20Try%20Live%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Try Live in Browser + MCP](https://img.shields.io/badge/%F0%9F%A7%AA%20Try%20Live%20Lab%20%2B%20MCP-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RA-CONSULTING/Aureon-OS/blob/main/notebooks/aureon_hnc_v2_quickstart.ipynb)
 [![Preprint DOI](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.25732746-024dad.svg)](https://doi.org/10.5281/zenodo.25732746)
 [![GitHub](https://img.shields.io/badge/GitHub-RA--CONSULTING%2FAureon--OS-181717.svg)](https://github.com/RA-CONSULTING/Aureon-OS)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
@@ -363,7 +364,8 @@ tags:
 **Complete 7-Volume Harmonic Nexus Core (HNC) Research Corpus · 82 ORCID-Linked Zenodo Records · 10 Verified RTX 5060 Sovereign Benchmarks · Deterministic Replay Runs**
 
 [![Organization: AureonZorza](https://img.shields.io/badge/%F0%9F%A4%97%20Org-AureonZorza-ff9d00.svg)](https://huggingface.co/AureonZorza)
-[![Interactive Lab](https://img.shields.io/badge/%F0%9F%A7%AA%20Interactive%20Lab-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Interactive Lab + MCP](https://img.shields.io/badge/%F0%9F%A7%AA%20Interactive%20Lab%20%2B%20MCP-GaryLeckey%2Faureon--hnc--lab-6366f1.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-hnc-lab)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RA-CONSULTING/Aureon-OS/blob/main/notebooks/aureon_hnc_v2_quickstart.ipynb)
 [![Live OS Space](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Space-GaryLeckey%2Faureon--os-00b894.svg)](https://huggingface.co/spaces/GaryLeckey/aureon-os)
 [![Zenodo: 82 Records](https://img.shields.io/badge/Zenodo-aureon--institute%20(82)-024dad.svg)](https://zenodo.org/communities/aureon-institute)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0004--2792--4649-A6CE39.svg)](https://orcid.org/0009-0004-2792-4649)
@@ -373,6 +375,19 @@ tags:
 </div>
 
 Published by **Gary Anthony Leckey** ([ORCID `0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649)) / **Aureon Zorza Technologies** (R&A Consulting and Brokerage Services Ltd, Companies House **NI696693**, Belfast, Northern Ireland · **Silver Innovate NI** · **40,000 UKRI AIRR Isambard-AI GH200 GPU Hours**).
+
+## Quick Usage with Hugging Face `datasets`
+
+```python
+from datasets import load_dataset
+
+# Load all 82 ORCID-linked Zenodo preprints
+papers = load_dataset("AureonZorza/aureon-hnc-research-compendium", "zenodo_publications", split="train")
+
+# Load verified RTX 5060 benchmarks or sovereign SFT corpora
+benchmarks = load_dataset("AureonZorza/aureon-hnc-research-compendium", "verified_benchmarks", split="train")
+coding_sft = load_dataset("AureonZorza/aureon-hnc-research-compendium", "sft_coding_capsules", split="train")
+```
 
 ## What Is Included
 

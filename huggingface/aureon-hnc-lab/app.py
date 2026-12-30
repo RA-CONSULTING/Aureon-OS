@@ -183,6 +183,14 @@ def _render_benchmarks_html() -> str:
 
 
 def run_ogham32_lab(text: str) -> tuple[str, str, str]:
+    """Encode any UTF-8 string with the reversible 5-bit Ogham32 wavepacket transducer and verify exact lossless bijection.
+
+    Args:
+        text: Any UTF-8 prose, Python code, math expression, or multilingual string.
+
+    Returns:
+        A tuple of (markdown receipt table, 5-bit symbol preview, uint64 SWAR packed hex registers).
+    """
     raw = (text or "").encode("utf-8")
     if not raw:
         return "Enter any UTF-8 text above to encode with 5-bit Ogham32.", "", ""
@@ -231,6 +239,18 @@ def run_gpnc_lab(
     simplex_a: str,
     simplex_b: str,
 ) -> tuple[str, Any]:
+    """Compress a random weight matrix with 1.750-bit Vogel-Prime GPNC, verify exact 0-error RNS-CRT matmul, Baker gap, and 64-bit Godel-Prime Simplicial Mycelia.
+
+    Args:
+        dim: Square matrix dimension (64 to 256).
+        seed: Deterministic random seed.
+        rns_primes_count: Number of RNS prime moduli (8 or 12).
+        simplex_a: Comma-separated anchor indices (0..63) for Simplex A.
+        simplex_b: Comma-separated anchor indices (0..63) for Simplex B.
+
+    Returns:
+        A tuple of (markdown verification receipt, matplotlib reconstruction figure).
+    """
     dim = int(dim)
     seed = int(seed)
     t0 = time.perf_counter()
@@ -322,6 +342,18 @@ def run_ocdm_and_hnc_lab(
     beta: float,
     seed: int,
 ) -> tuple[str, Any]:
+    """Simulate the 36-channel prime-slot discrete Fresnel OCDM modem under AWGN noise and compute the HNC Master Formula Lambda(t) trajectory.
+
+    Args:
+        snr_db: Channel input AWGN SNR in dB (-10 to +20).
+        steps: Number of HNC simulation steps (60 to 300).
+        alpha: Nonlinear tanh coupling strength.
+        beta: Delayed echo feedback coefficient.
+        seed: Deterministic noise seed.
+
+    Returns:
+        A tuple of (markdown SNR/HNC receipt, matplotlib dual-panel figure).
+    """
     steps = int(steps)
     seed = int(seed)
     res = OCDM_MODEM.self_test_snr(snr_db=float(snr_db), seed=seed)
@@ -392,6 +424,15 @@ def run_ocdm_and_hnc_lab(
 
 
 def filter_zenodo_records(cluster: str, query: str) -> tuple[str, str]:
+    """Search and filter the 82 ORCID-linked Aureon Institute Zenodo preprints by research cluster and keyword.
+
+    Args:
+        cluster: Domain cluster name or 'All Clusters'.
+        query: Keyword, title substring, or DOI filter.
+
+    Returns:
+        A tuple of (markdown match count status, scrollable HTML table with clickable DOI links).
+    """
     q = (query or "").strip().lower()
     matched: list[dict[str, Any]] = []
     for rec in ZENODO_RECORDS:
@@ -569,6 +610,7 @@ def build_demo() -> gr.Blocks:
 | **HNC 7-Volume Research Compendium** | [`datasets/AureonZorza/aureon-hnc-research-compendium`](https://huggingface.co/datasets/AureonZorza/aureon-hnc-research-compendium) | Complete 7-volume compendium synthesizing 82 Zenodo records, 12 peer-reviewed scientific lineages, and 10 live RTX 5060 benchmarks |
 | **Isambard-AI Open Supercomputer Archives** | [`aureon-isambard-data`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-data) · [`aureon-isambard-runs`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-runs) · [`aureon-isambard-archive`](https://huggingface.co/datasets/GaryLeckey/aureon-isambard-archive) | Full provenance-tracked Isambard-AI pretrain inputs, SFT runs, evaluations, SystemVerilog RTL receipts, and cluster archives |
 | **Open-Source Code & Publications** | [`RA-CONSULTING/Aureon-OS`](https://github.com/RA-CONSULTING/Aureon-OS) · [`Zenodo aureon-institute`](https://zenodo.org/communities/aureon-institute) · [`Substack`](https://garyleckey.substack.com) | MIT License · `4,559` unique GitHub cloners / `51,287` clones · ORCID [`0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649) |
+| **Live Public MCP Server & Colab** | SSE: `https://garyleckey-aureon-hnc-lab.hf.space/gradio_api/mcp/sse` · [Open in Google Colab](https://colab.research.google.com/github/RA-CONSULTING/Aureon-OS/blob/main/notebooks/aureon_hnc_v2_quickstart.ipynb) | Connect any MCP-compatible AI agent (Claude, Cursor, OpenClaw) directly to Ogham32, GPNC, RNS-CRT, OCDM & 82 Zenodo papers, or run in free Google Colab |
 """
                 )
 
@@ -694,4 +736,4 @@ def build_demo() -> gr.Blocks:
 
 if __name__ == "__main__":
     app = build_demo()
-    app.launch()
+    app.launch(mcp_server=True)
