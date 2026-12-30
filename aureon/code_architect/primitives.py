@@ -679,6 +679,108 @@ def _organism_snapshot_primitive() -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)}
 
 
+def _github_search_primitive(
+    query: str = "agent skills python",
+    language: str = "",
+    limit: int = 5,
+    allow_network: bool = False,
+) -> Dict[str, Any]:
+    """Read-only GitHub open-source repository scout (offline returns curated MIT/Apache-2.0 catalog)."""
+    try:
+        from aureon.cli.oss_hub import OSS_ECOSYSTEM_CATALOG, github_search_repos
+
+        if allow_network:
+            res = github_search_repos(query, language=language, limit=max(1, min(int(limit), 10)))
+            if res.get("ok"):
+                return res
+        q_low = str(query or "").lower()
+        hits = [
+            it for it in OSS_ECOSYSTEM_CATALOG
+            if it["platform"] == "github"
+            and (not q_low or any(tok in json.dumps(it).lower() for tok in q_low.split()))
+        ]
+        if not hits:
+            hits = [it for it in OSS_ECOSYSTEM_CATALOG if it["platform"] == "github"]
+        return {
+            "ok": True,
+            "source": "oss_curated_catalog",
+            "query": query,
+            "count": len(hits[: int(limit)]),
+            "repos": hits[: int(limit)],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _hf_search_primitive(
+    query: str = "function calling",
+    kind: str = "datasets",
+    limit: int = 5,
+    allow_network: bool = False,
+) -> Dict[str, Any]:
+    """Read-only Hugging Face Hub models/datasets/Spaces scout (offline returns curated catalog)."""
+    try:
+        from aureon.cli.oss_hub import (
+            OSS_ECOSYSTEM_CATALOG,
+            hf_search_datasets,
+            hf_search_models,
+            hf_search_spaces,
+        )
+
+        k = str(kind or "datasets").strip().lower()
+        lim = max(1, min(int(limit), 10))
+        if allow_network:
+            if k.startswith("model"):
+                res = hf_search_models(query, limit=lim)
+            elif k.startswith("space"):
+                res = hf_search_spaces(query, limit=lim)
+            else:
+                res = hf_search_datasets(query, limit=lim)
+            if res.get("ok"):
+                return res
+        q_low = str(query or "").lower()
+        hits = [
+            it for it in OSS_ECOSYSTEM_CATALOG
+            if it["platform"].startswith("huggingface")
+            and (not q_low or any(tok in json.dumps(it).lower() for tok in q_low.split()))
+        ]
+        if not hits:
+            hits = [it for it in OSS_ECOSYSTEM_CATALOG if it["platform"].startswith("huggingface")]
+        return {
+            "ok": True,
+            "source": "oss_curated_catalog",
+            "kind": k,
+            "query": query,
+            "count": len(hits[:lim]),
+            "items": hits[:lim],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _ruff_lint_primitive(rel_path: str = "aureon/cli/flagship_cli.py") -> Dict[str, Any]:
+    """Run local Stage-0 secret-guarded `ruff` Python static quality audit on a repo file."""
+    try:
+        from aureon.cli.oss_hub import ruff_lint_path
+
+        return ruff_lint_path(rel_path)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def _skill_md_read_primitive(name: str = "") -> Dict[str, Any]:
+    """Discover or read open-standard `agentskills.io` `SKILL.md` workflow packages in the repo."""
+    try:
+        from aureon.cli.oss_hub import discover_local_skill_mds, read_skill_md
+
+        if not str(name or "").strip():
+            items = discover_local_skill_mds()
+            return {"ok": True, "count": len(items), "skills": items}
+        return read_skill_md(str(name))
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Assembly
 # ─────────────────────────────────────────────────────────────────────────────
@@ -693,6 +795,10 @@ SOVEREIGN_OPERATIONAL_PRIMITIVE_NAMES: List[str] = [
     "mycelia_query",
     "repo_outline",
     "organism_snapshot",
+    "github_search",
+    "hf_search",
+    "ruff_lint",
+    "skill_md_read",
 ]
 
 
@@ -779,6 +885,10 @@ def get_primitives(
     primitives["mycelia_query"] = _mycelia_query_primitive
     primitives["repo_outline"] = _repo_outline_primitive
     primitives["organism_snapshot"] = _organism_snapshot_primitive
+    primitives["github_search"] = _github_search_primitive
+    primitives["hf_search"] = _hf_search_primitive
+    primitives["ruff_lint"] = _ruff_lint_primitive
+    primitives["skill_md_read"] = _skill_md_read_primitive
 
     # HNC wave swarm primitives: profile this device, find rigs, admit them by
     # calibration, train its own nodes, assemble the pool, run real-data checks.

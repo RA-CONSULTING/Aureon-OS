@@ -1,0 +1,870 @@
+#!/usr/bin/env python3
+"""Unified Sovereign Toolbox — Single Schema-Driven Registry Across All 7 Aureon-OS Layers.
+
+Unifies every tool and operational skill developed across Aureon-OS into one
+searchable, OpenAI/MCP JSON-schema-exportable, Stage-0 secret-guarded registry:
+
+  1. `operator`             — 18 GuardedToolRegistry tools (`aureon/operator/tools.py`)
+  2. `office`               — 3 Office Logistics tools (`aureon/integrations/office/tools.py`)
+  3. `azyra`                — 9 Azyra Gated Desktop tools (`aureon/integrations/azyra/tools.py`)
+  4. `vm_control`           — 29 VM Computer-Use tools (`aureon/autonomous/vm_control/tools.py`)
+  5. `repo_and_quality`     — 7 Repo Git/AST/Search + MIT `ruff` + targeted `pytest` tools
+  6. `intelligence_and_oss` — 16 HNC/Physics/World/Mycelia/Coding/Obsidian + GitHub/HF/SKILL.md tools
+  7. `skills`               — Every validated L1-L4 operational skill from `FlagshipSkillEngine`
+"""
+
+from __future__ import annotations
+
+try:
+    from aureon.core.aureon_baton_link import link_system as _baton_link
+
+    _baton_link(__name__)
+except Exception:
+    pass
+
+import json
+import re
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Sequence
+
+from aureon.cli.context_loader import REPO_ROOT, is_sensitive_path, resolve_user_path
+from aureon.cli.oss_hub import (
+    OSS_ECOSYSTEM_CATALOG,
+    discover_local_skill_mds,
+    github_fetch_raw_file,
+    github_inspect_repo,
+    github_search_repos,
+    hf_inspect_repo,
+    hf_search_datasets,
+    hf_search_models,
+    hf_search_spaces,
+    read_skill_md,
+    ruff_lint_path,
+)
+from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
+from aureon.cli.skill_engine import get_flagship_skill_engine
+
+MUTATING_OR_PRIVILEGED_EFFECTS = frozenset({"local_mutation", "external_mutation", "economic_mutation", "privileged", "vm_action", "desktop_gated"})
+
+
+@dataclass
+class UnifiedToolEntry:
+    """Normalized descriptor for any tool or executable skill across Aureon-OS."""
+
+    name: str
+    description: str
+    layer: str
+    effect: str
+    input_schema: Dict[str, Any]
+    handler: Callable[[Dict[str, Any]], Any]
+    tags: List[str] = field(default_factory=list)
+    origin: str = ""
+
+    def to_metadata(self) -> Dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "layer": self.layer,
+            "effect": self.effect,
+            "tags": list(self.tags),
+            "origin": self.origin,
+            "required_args": list((self.input_schema or {}).get("required") or []),
+            "input_schema": self.input_schema,
+        }
+
+    def to_openai_tool(self) -> Dict[str, Any]:
+        # OpenAI function names require ^[a-zA-Z0-9_-]{1,64}$
+        safe_fn_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", self.name)[:64]
+        return {
+            "type": "function",
+            "function": {
+                "name": safe_fn_name,
+                "description": self.description[:512],
+                "parameters": self.input_schema
+                or {"type": "object", "properties": {}, "additionalProperties": True},
+            },
+        }
+
+
+def _safe_pytest_targeted(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Run targeted pytest strictly inside `tests/` (read-only verification, no arbitrary shell)."""
+    target = str(args.get("test_path") or "tests/test_flagship_cli.py").strip()
+    resolved = resolve_user_path(target)
+    try:
+        rel = resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {target}"}
+    if not rel.startswith("tests/") or not rel.endswith(".py") or is_sensitive_path(resolved)[0]:
+        return {"ok": False, "blocked": True, "error": f"Only `tests/*.py` targets are permitted: {rel}"}
+    if not resolved.is_file():
+        return {"ok": False, "error": f"Test file not found: {rel}"}
+    cmd = [sys.executable, "-m", "pytest", rel, "-q"]
+    k_expr = str(args.get("k") or "").strip()
+    if k_expr:
+        cmd.extend(["-k", k_expr])
+    t0 = time.perf_counter()
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60, check=False)
+    return {
+        "ok": proc.returncode == 0,
+        "test_path": rel,
+        "returncode": proc.returncode,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+        "stdout": (proc.stdout or "")[-2000:],
+        "stderr": (proc.stderr or "")[-800:],
+    }
+
+
+class UnifiedToolbox:
+    """Single unified catalog & dispatcher spanning all 7 Aureon-OS tool and skill layers."""
+
+    def __init__(self, *, include_vm: bool = True, include_legacy_integrations: bool = True) -> None:
+        self._entries: Dict[str, UnifiedToolEntry] = {}
+        self._openai_alias_map: Dict[str, str] = {}
+        self._load_operator_layer()
+        if include_legacy_integrations:
+            self._load_office_layer()
+            self._load_azyra_layer()
+        if include_vm:
+            self._load_vm_layer()
+        self._load_repo_and_quality_layer()
+        self._load_intelligence_and_oss_layer()
+        self.refresh_skills()
+
+    def register(self, entry: UnifiedToolEntry) -> None:
+        self._entries[entry.name] = entry
+        safe_fn_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", entry.name)[:64]
+        self._openai_alias_map[safe_fn_name] = entry.name
+
+    # ─────────────────────────────────────────────────────────────────────
+    # Layer Loaders
+    # ─────────────────────────────────────────────────────────────────────
+
+    def _load_operator_layer(self) -> None:
+        try:
+            from aureon.operator.tools import build_operator_tools
+
+            reg = build_operator_tools(allow_writes=True, allow_shell=True, hnc_coherence_required=False)
+            for name in reg.names():
+                td = reg.get(name)
+                if td is None:
+                    continue
+                eff = str(getattr(td.effect, "value", td.effect) or "read_only")
+
+                def _make_op_handler(r_ref: Any, t_name: str) -> Callable[[Dict[str, Any]], Any]:
+                    def _run(args: Dict[str, Any]) -> Any:
+                        raw = r_ref.execute(t_name, dict(args or {}), governance_required=False)
+                        try:
+                            return json.loads(raw)
+                        except Exception:
+                            return raw
+
+                    return _run
+
+                self.register(
+                    UnifiedToolEntry(
+                        name=name,
+                        description=td.description,
+                        layer="operator",
+                        effect=eff,
+                        input_schema=dict(td.input_schema or {}),
+                        handler=_make_op_handler(reg, name),
+                        tags=["operator", eff],
+                        origin="aureon.operator.tools",
+                    )
+                )
+        except Exception:
+            pass
+
+    def _load_office_layer(self) -> None:
+        try:
+            from aureon.inhouse_ai.tool_registry import ToolRegistry
+            from aureon.integrations.office.tools import register_office_logistics_tools
+
+            sub = ToolRegistry(include_builtins=False, hnc_coherence_required=False)
+            names = register_office_logistics_tools(sub)
+            for name in names:
+                td = sub.get(name)
+                if td is None:
+                    continue
+
+                def _make_h(r_ref: Any, t_name: str) -> Callable[[Dict[str, Any]], Any]:
+                    def _run(args: Dict[str, Any]) -> Any:
+                        raw = r_ref.execute(t_name, dict(args or {}))
+                        try:
+                            return json.loads(raw)
+                        except Exception:
+                            return raw
+
+                    return _run
+
+                self.register(
+                    UnifiedToolEntry(
+                        name=name,
+                        description=td.description,
+                        layer="office",
+                        effect="read_only",
+                        input_schema=dict(td.input_schema or {}),
+                        handler=_make_h(sub, name),
+                        tags=["office", "logistics", "admin"],
+                        origin="aureon.integrations.office.tools",
+                    )
+                )
+        except Exception:
+            pass
+
+    def _load_azyra_layer(self) -> None:
+        try:
+            from aureon.inhouse_ai.tool_registry import ToolRegistry
+            from aureon.integrations.azyra.tools import register_azyra_operator_tools
+
+            sub = ToolRegistry(include_builtins=False, hnc_coherence_required=False)
+            names = register_azyra_operator_tools(sub)
+            for name in names:
+                td = sub.get(name)
+                if td is None:
+                    continue
+                is_ro = name in ("azyra_operator_status", "azyra_operator_capabilities", "azyra_operator_diagnostics")
+
+                def _make_h(r_ref: Any, t_name: str) -> Callable[[Dict[str, Any]], Any]:
+                    def _run(args: Dict[str, Any]) -> Any:
+                        raw = r_ref.execute(t_name, dict(args or {}))
+                        try:
+                            return json.loads(raw)
+                        except Exception:
+                            return raw
+
+                    return _run
+
+                self.register(
+                    UnifiedToolEntry(
+                        name=name,
+                        description=td.description,
+                        layer="azyra",
+                        effect="read_only" if is_ro else "desktop_gated",
+                        input_schema=dict(td.input_schema or {}),
+                        handler=_make_h(sub, name),
+                        tags=["azyra", "desktop", "gated"],
+                        origin="aureon.integrations.azyra.tools",
+                    )
+                )
+        except Exception:
+            pass
+
+    def _load_vm_layer(self) -> None:
+        try:
+            from aureon.autonomous.vm_control.tools import register_vm_tools
+            from aureon.inhouse_ai.tool_registry import ToolRegistry
+
+            sub = ToolRegistry(include_builtins=False, hnc_coherence_required=False)
+            register_vm_tools(sub)
+            for name in sub.names():
+                td = sub.get(name)
+                if td is None:
+                    continue
+                is_ro = name in (
+                    "vm_list_sessions",
+                    "vm_session_status",
+                    "vm_get_cursor_position",
+                    "vm_get_screen_size",
+                    "vm_list_windows",
+                    "vm_get_active_window",
+                )
+
+                def _make_h(r_ref: Any, t_name: str) -> Callable[[Dict[str, Any]], Any]:
+                    def _run(args: Dict[str, Any]) -> Any:
+                        raw = r_ref.execute(t_name, dict(args or {}))
+                        try:
+                            return json.loads(raw)
+                        except Exception:
+                            return raw
+
+                    return _run
+
+                self.register(
+                    UnifiedToolEntry(
+                        name=name,
+                        description=td.description,
+                        layer="vm_control",
+                        effect="read_only" if is_ro else "vm_action",
+                        input_schema=dict(td.input_schema or {}),
+                        handler=_make_h(sub, name),
+                        tags=["vm", "computer_use"],
+                        origin="aureon.autonomous.vm_control.tools",
+                    )
+                )
+        except Exception:
+            pass
+
+    def _load_repo_and_quality_layer(self) -> None:
+        specs = [
+            (
+                "repo_git_status",
+                "Inspect secret-filtered working-tree git branch, HEAD commit, and modified files.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: repo_git_status(),
+                ["git", "repo", "status"],
+            ),
+            (
+                "repo_git_diff",
+                "Inspect secret-filtered unified git diff (staged or unstaged) for code review.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "target": {"type": "string", "description": "Optional repo-relative path"},
+                        "staged": {"type": "boolean", "description": "Use git diff --cached"},
+                    },
+                    "required": [],
+                },
+                lambda a: repo_git_diff(str(a.get("target") or ""), staged=bool(a.get("staged", False))),
+                ["git", "diff", "review"],
+            ),
+            (
+                "repo_ast_outline",
+                "Parse a repository Python/Markdown file into Stage-0 guarded classes, methods, functions, and docstrings.",
+                {
+                    "type": "object",
+                    "properties": {"path": {"type": "string", "description": "Repo-relative file path"}},
+                    "required": ["path"],
+                },
+                lambda a: repo_ast_outline(str(a.get("path") or "aureon/cli/flagship_cli.py")),
+                ["ast", "python", "outline", "repo"],
+            ),
+            (
+                "repo_tree",
+                "List a secret-filtered directory tree inside the Aureon repository.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Directory path (default aureon/cli)"},
+                        "max_depth": {"type": "integer", "description": "Tree depth 1-4"},
+                    },
+                    "required": [],
+                },
+                lambda a: repo_tree(str(a.get("path") or "aureon/cli"), max_depth=int(a.get("max_depth", 2))),
+                ["tree", "directory", "repo"],
+            ),
+            (
+                "repo_regex_search",
+                "Stage-0 secret-guarded regex search across repository source files.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "pattern": {"type": "string", "description": "Regex or text pattern"},
+                        "scope": {"type": "string", "description": "Repo subdirectory (default aureon)"},
+                    },
+                    "required": ["pattern"],
+                },
+                lambda a: repo_search(str(a.get("pattern") or ""), target_path=str(a.get("scope") or "aureon")),
+                ["search", "grep", "regex", "repo"],
+            ),
+            (
+                "ruff_check_file",
+                "Run MIT open-source `ruff` static Python linter on a Stage-0 guarded repository file or folder.",
+                {
+                    "type": "object",
+                    "properties": {"path": {"type": "string", "description": "Repo-relative Python file or folder"}},
+                    "required": ["path"],
+                },
+                lambda a: ruff_lint_path(str(a.get("path") or "aureon/cli/flagship_cli.py")),
+                ["ruff", "lint", "quality", "python"],
+            ),
+            (
+                "pytest_run_targeted",
+                "Run targeted pytest verification on a specific `tests/*.py` suite (read-only verification).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "test_path": {"type": "string", "description": "Path inside tests/, e.g. tests/test_flagship_cli.py"},
+                        "k": {"type": "string", "description": "Optional pytest -k filter expression"},
+                    },
+                    "required": ["test_path"],
+                },
+                _safe_pytest_targeted,
+                ["pytest", "test", "verification"],
+            ),
+        ]
+        for name, desc, schema, fn, tags in specs:
+            self.register(
+                UnifiedToolEntry(
+                    name=name,
+                    description=desc,
+                    layer="repo_and_quality",
+                    effect="read_only",
+                    input_schema=schema,
+                    handler=fn,
+                    tags=tags,
+                    origin="aureon.cli.repo_ops",
+                )
+            )
+
+    def _load_intelligence_and_oss_layer(self) -> None:
+        def _physics_h(args: Dict[str, Any]) -> Any:
+            from aureon.intelligence.sovereign_physics_compute import dispatch_physics_compute
+
+            q = str(args.get("problem") or args.get("query") or "")
+            return dispatch_physics_compute(q) or {"ok": False, "error": "No matching physics domain."}
+
+        def _world_h(args: Dict[str, Any]) -> Any:
+            from aureon.intelligence.flagship_aureon_llm import gather_on_the_fly_evidence
+
+            return gather_on_the_fly_evidence(
+                str(args.get("query") or ""),
+                allow_network=bool(args.get("allow_network", True)),
+                pull_depth=int(args.get("depth", 1)),
+                max_records=int(args.get("max_records", 4)),
+            )
+
+        def _mycelia_h(args: Dict[str, Any]) -> Any:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm = get_live_topological_world_memory()
+            q = str(args.get("query") or "").strip()
+            return lwm.query_multihop_world_memory(q, max_hops=int(args.get("max_hops", 3))) if q else lwm.stats()
+
+        def _organism_h(args: Dict[str, Any]) -> Any:
+            from aureon.code_architect.primitives import _organism_snapshot_primitive
+
+            return _organism_snapshot_primitive()
+
+        def _coding_h(args: Dict[str, Any]) -> Any:
+            from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+            return run_unified_coding_engine(
+                str(args.get("prompt") or ""),
+                explicit_tests=str(args.get("tests") or ""),
+            )
+
+        def _obsidian_h(args: Dict[str, Any]) -> Any:
+            from aureon.operator.sovereign_autonomous_cognition import (
+                tool_obsidian_search,
+                tool_obsidian_status,
+            )
+
+            q = str(args.get("query") or "").strip()
+            return tool_obsidian_search(q, limit=int(args.get("limit", 8))) if q else tool_obsidian_status()
+
+        specs = [
+            (
+                "physics_solve",
+                "Solve and verify physics, relativity, quantum, black-hole, or Carnot thermodynamics via SymPy/SciPy.",
+                {"type": "object", "properties": {"problem": {"type": "string"}}, "required": ["problem"]},
+                _physics_h,
+                ["physics", "sympy", "scipy", "science"],
+            ),
+            (
+                "world_pull_thread",
+                "Pull live 24-domain Layer 01 open-world evidence and fold into 64-bit Godel-Prime Mycelia (orders=0).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "depth": {"type": "integer"},
+                        "max_records": {"type": "integer"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": ["query"],
+                },
+                _world_h,
+                ["world", "news", "on_the_fly", "mycelia"],
+            ),
+            (
+                "mycelia_query",
+                "Query 64-bit Godel-Prime Simplicial Mycelia topological multi-hop memory or read memory stats.",
+                {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}, "max_hops": {"type": "integer"}},
+                    "required": [],
+                },
+                _mycelia_h,
+                ["memory", "mycelia", "godel_prime"],
+            ),
+            (
+                "hnc_organism_snapshot",
+                "Capture live 3-gear HNC field (Lambda, Gamma, Psi), Auris 9-node council, QGITA R, & Connectome status.",
+                {"type": "object", "properties": {}, "required": []},
+                _organism_h,
+                ["hnc", "organism", "coherence", "connectome"],
+            ),
+            (
+                "coding_organism_solve",
+                "Synthesize & isolate-verify Python code via the 5-Tier Unified Coding Organism + `python -I` Test Pilot.",
+                {
+                    "type": "object",
+                    "properties": {"prompt": {"type": "string"}, "tests": {"type": "string"}},
+                    "required": ["prompt"],
+                },
+                _coding_h,
+                ["coding", "python", "test_pilot"],
+            ),
+            (
+                "obsidian_search",
+                "Search the 2,100+ note Obsidian Connectome Knowledge Vault (or read vault status when query is blank).",
+                {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+                    "required": [],
+                },
+                _obsidian_h,
+                ["obsidian", "vault", "knowledge"],
+            ),
+            (
+                "github_search_repos",
+                "Search public GitHub repositories for MIT/Apache-2.0 open-source tools, MCP servers, and agent skills.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "language": {"type": "string"},
+                        "license": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": ["query"],
+                },
+                lambda a: github_search_repos(
+                    str(a.get("query") or ""),
+                    language=str(a.get("language") or ""),
+                    license_filter=str(a.get("license") or ""),
+                    limit=int(a.get("limit", 6)),
+                ),
+                ["github", "oss", "discovery"],
+            ),
+            (
+                "github_inspect_repo",
+                "Inspect a public GitHub repo's license, stars, root layout, SKILL.md presence, and README excerpt.",
+                {"type": "object", "properties": {"repo": {"type": "string", "description": "owner/repo"}}, "required": ["repo"]},
+                lambda a: github_inspect_repo(str(a.get("repo") or "")),
+                ["github", "oss", "inspect"],
+            ),
+            (
+                "github_fetch_raw_file",
+                "Read-only fetch of a specific raw file (e.g. SKILL.md or README.md) from a public GitHub repo.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "repo": {"type": "string"},
+                        "path": {"type": "string"},
+                        "ref": {"type": "string"},
+                    },
+                    "required": ["repo", "path"],
+                },
+                lambda a: github_fetch_raw_file(
+                    str(a.get("repo") or ""),
+                    str(a.get("path") or "README.md"),
+                    ref=str(a.get("ref") or "main"),
+                ),
+                ["github", "raw", "skill_md"],
+            ),
+            (
+                "hf_search_models",
+                "Search Hugging Face Hub models (GGUF, coding, embeddings, speech, LoRA) with download & license metadata.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "task": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": ["query"],
+                },
+                lambda a: hf_search_models(str(a.get("query") or ""), task=str(a.get("task") or ""), limit=int(a.get("limit", 6))),
+                ["huggingface", "models", "oss"],
+            ),
+            (
+                "hf_search_datasets",
+                "Search Hugging Face Hub datasets (tool calling, coding, physics, SFT) via HfApi.",
+                {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+                    "required": ["query"],
+                },
+                lambda a: hf_search_datasets(str(a.get("query") or ""), limit=int(a.get("limit", 6))),
+                ["huggingface", "datasets", "oss"],
+            ),
+            (
+                "hf_search_spaces",
+                "Search live Hugging Face Spaces (Gradio / MCP servers / interactive demos) via HfApi.",
+                {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
+                    "required": ["query"],
+                },
+                lambda a: hf_search_spaces(str(a.get("query") or ""), limit=int(a.get("limit", 6))),
+                ["huggingface", "spaces", "mcp", "oss"],
+            ),
+            (
+                "hf_inspect_repo",
+                "Inspect a Hugging Face model, dataset, or Space (tags, license, file list, README card excerpt).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "repo_id": {"type": "string"},
+                        "repo_type": {"type": "string", "enum": ["model", "dataset", "space"]},
+                    },
+                    "required": ["repo_id"],
+                },
+                lambda a: hf_inspect_repo(str(a.get("repo_id") or ""), repo_type=str(a.get("repo_type") or "model")),
+                ["huggingface", "inspect", "oss"],
+            ),
+            (
+                "skill_md_list",
+                "Discover all installed Linux Foundation / agentskills.io `SKILL.md` workflow packages in this repo.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: {"ok": True, "skills": discover_local_skill_mds()},
+                ["skill_md", "agentskills", "standard"],
+            ),
+            (
+                "skill_md_read",
+                "Load the full progressive-disclosure instructions of an installed `SKILL.md` package by name.",
+                {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+                lambda a: read_skill_md(str(a.get("name") or "")),
+                ["skill_md", "agentskills", "instructions"],
+            ),
+            (
+                "oss_ecosystem_catalog",
+                "List vetted permissive-license (MIT / Apache-2.0) GitHub & Hugging Face resources curated for Aureon-OS.",
+                {"type": "object", "properties": {"filter": {"type": "string"}}, "required": []},
+                lambda a: {
+                    "ok": True,
+                    "items": [
+                        it
+                        for it in OSS_ECOSYSTEM_CATALOG
+                        if not str(a.get("filter") or "").strip()
+                        or str(a.get("filter") or "").lower() in json.dumps(it).lower()
+                    ],
+                },
+                ["oss", "catalog", "github", "huggingface"],
+            ),
+        ]
+        for name, desc, schema, fn, tags in specs:
+            self.register(
+                UnifiedToolEntry(
+                    name=name,
+                    description=desc,
+                    layer="intelligence_and_oss",
+                    effect="read_only",
+                    input_schema=schema,
+                    handler=fn,
+                    tags=tags,
+                    origin="aureon.cli.oss_hub",
+                )
+            )
+
+    def refresh_skills(self) -> int:
+        """Synchronize all non-VM operational L1-L4 skills from `FlagshipSkillEngine` as callable tools."""
+        # Remove stale skill entries before re-syncing
+        for k in [name for name, e in self._entries.items() if e.layer == "skills"]:
+            self._entries.pop(k, None)
+
+        sk_eng = get_flagship_skill_engine()
+        cat = sk_eng.list_skills(operational_only=True)
+        count = 0
+        for sk in cat.get("skills") or []:
+            s_name = str(sk["name"])
+            tool_name = f"skill:{s_name}"
+
+            def _make_skill_h(target_sk: str) -> Callable[[Dict[str, Any]], Any]:
+                def _run(args: Dict[str, Any]) -> Any:
+                    return get_flagship_skill_engine().execute_skill(target_sk, params=dict(args or {}))
+
+                return _run
+
+            self.register(
+                UnifiedToolEntry(
+                    name=tool_name,
+                    description=f"[{sk['level']} · {sk['category']}] {sk['description']}",
+                    layer="skills",
+                    effect="sandbox_compute",
+                    input_schema={"type": "object", "properties": {}, "additionalProperties": True},
+                    handler=_make_skill_h(s_name),
+                    tags=["skill", sk["level"].lower(), sk["category"]],
+                    origin="aureon.cli.skill_engine",
+                )
+            )
+            count += 1
+        return count
+
+    # ─────────────────────────────────────────────────────────────────────
+    # Querying, Schema Export, & Unified Execution
+    # ─────────────────────────────────────────────────────────────────────
+
+    def summary(self) -> Dict[str, Any]:
+        by_layer: Dict[str, int] = {}
+        by_effect: Dict[str, int] = {}
+        for e in self._entries.values():
+            by_layer[e.layer] = by_layer.get(e.layer, 0) + 1
+            by_effect[e.effect] = by_effect.get(e.effect, 0) + 1
+        skill_mds = discover_local_skill_mds()
+        return {
+            "ok": True,
+            "total_tools_and_skills": len(self._entries),
+            "by_layer": by_layer,
+            "by_effect": by_effect,
+            "skill_md_packages": len(skill_mds),
+            "skill_md_names": [s["name"] for s in skill_mds],
+        }
+
+    def list_entries(
+        self,
+        *,
+        layer: str = "",
+        filter_kw: str = "",
+        include_vm: bool = False,
+    ) -> List[Dict[str, Any]]:
+        l_norm = (layer or "").strip().lower()
+        kw = (filter_kw or "").strip().lower()
+        out: List[Dict[str, Any]] = []
+        for e in sorted(self._entries.values(), key=lambda x: (x.layer, x.name)):
+            if not include_vm and l_norm != "vm_control" and e.layer == "vm_control":
+                continue
+            if l_norm and e.layer != l_norm:
+                continue
+            if kw:
+                hay = f"{e.name} {e.description} {e.layer} {' '.join(e.tags)}".lower()
+                if kw not in hay:
+                    continue
+            out.append(e.to_metadata())
+        return out
+
+    def search_tools(
+        self,
+        query: str,
+        *,
+        top_k: int = 8,
+        include_vm: bool = False,
+        read_only_only: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Rank tools and executable skills by token relevance for dynamic tool-use selection."""
+        tokens = [t for t in re.findall(r"[a-z0-9_]+", str(query or "").lower()) if len(t) >= 2]
+        if not tokens:
+            return self.list_entries(include_vm=include_vm)[:top_k]
+
+        scored: List[tuple[float, UnifiedToolEntry]] = []
+        for e in self._entries.values():
+            if not include_vm and e.layer == "vm_control":
+                continue
+            if read_only_only and e.effect in MUTATING_OR_PRIVILEGED_EFFECTS:
+                continue
+            name_low = e.name.lower()
+            desc_low = e.description.lower()
+            tags_low = " ".join(e.tags).lower()
+            score = 0.0
+            for tok in tokens:
+                if tok == name_low or f"skill:{tok}" == name_low:
+                    score += 10.0
+                elif tok in name_low:
+                    score += 4.5
+                if tok in tags_low:
+                    score += 2.5
+                if tok in desc_low:
+                    score += 1.5
+            if score > 0.0:
+                scored.append((score, e))
+
+        scored.sort(key=lambda pair: (-pair[0], pair[1].layer, pair[1].name))
+        return [{**e.to_metadata(), "relevance_score": round(sc, 2)} for sc, e in scored[: max(1, int(top_k))]]
+
+    def inspect(self, name: str) -> Dict[str, Any]:
+        entry = self._resolve_entry(name)
+        if entry is None:
+            return {"ok": False, "error": f"Tool or skill '{name}' not found in UnifiedToolbox."}
+        return {"ok": True, **entry.to_metadata(), "openai_schema": entry.to_openai_tool()}
+
+    def to_openai_tools(
+        self,
+        *,
+        names: Sequence[str] | None = None,
+        filter_kw: str = "",
+        include_vm: bool = False,
+        limit: int = 40,
+    ) -> List[Dict[str, Any]]:
+        if names:
+            entries = [e for n in names if (e := self._resolve_entry(n)) is not None]
+        else:
+            meta_rows = self.list_entries(filter_kw=filter_kw, include_vm=include_vm)[:limit]
+            entries = [self._entries[r["name"]] for r in meta_rows if r["name"] in self._entries]
+        return [e.to_openai_tool() for e in entries]
+
+    def _resolve_entry(self, name: str) -> UnifiedToolEntry | None:
+        key = str(name or "").strip()
+        if key in self._entries:
+            return self._entries[key]
+        if f"skill:{key}" in self._entries:
+            return self._entries[f"skill:{key}"]
+        if key in self._openai_alias_map:
+            return self._entries.get(self._openai_alias_map[key])
+        if key.startswith("skill_") and f"skill:{key}" not in self._entries:
+            self.refresh_skills()
+            return self._entries.get(f"skill:{key}")
+        return None
+
+    def execute(
+        self,
+        name: str,
+        arguments: Dict[str, Any] | None = None,
+        *,
+        allow_mutations: bool = True,
+    ) -> Dict[str, Any]:
+        entry = self._resolve_entry(name)
+        if entry is None:
+            return {"ok": False, "tool": name, "error": f"Tool or skill '{name}' not found in UnifiedToolbox."}
+        if not allow_mutations and entry.effect in MUTATING_OR_PRIVILEGED_EFFECTS:
+            return {
+                "ok": False,
+                "blocked": True,
+                "tool": entry.name,
+                "layer": entry.layer,
+                "effect": entry.effect,
+                "error": f"Mutating/privileged tool '{entry.name}' ({entry.effect}) requires explicit allow_mutations=True.",
+            }
+        t0 = time.perf_counter()
+        try:
+            res = entry.handler(dict(arguments or {}))
+            dur_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            ok_flag = True
+            if isinstance(res, dict):
+                if res.get("blocked") is True:
+                    ok_flag = False
+                elif "ok" in res:
+                    ok_flag = bool(res["ok"])
+            return {
+                "ok": ok_flag,
+                "tool": entry.name,
+                "layer": entry.layer,
+                "effect": entry.effect,
+                "duration_ms": dur_ms,
+                "result": res,
+                "error": res.get("error") if (isinstance(res, dict) and not ok_flag) else None,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "tool": entry.name,
+                "layer": entry.layer,
+                "effect": entry.effect,
+                "duration_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                "result": None,
+                "error": str(exc),
+            }
+
+
+_TOOLBOX_SINGLETON: UnifiedToolbox | None = None
+
+
+def get_unified_toolbox(*, refresh_skills: bool = False) -> UnifiedToolbox:
+    global _TOOLBOX_SINGLETON
+    if _TOOLBOX_SINGLETON is None:
+        _TOOLBOX_SINGLETON = UnifiedToolbox()
+    elif refresh_skills:
+        _TOOLBOX_SINGLETON.refresh_skills()
+    return _TOOLBOX_SINGLETON
+
+
+__all__ = [
+    "MUTATING_OR_PRIVILEGED_EFFECTS",
+    "UnifiedToolEntry",
+    "UnifiedToolbox",
+    "get_unified_toolbox",
+]

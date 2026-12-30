@@ -1,0 +1,51 @@
+---
+name: aureon-flagship-cli
+description: >-
+  Operate the unified 100% in-house Aureon-OS Flagship 32K CLI, UnifiedToolbox
+  (operator, office, Azyra, VM, repo/ruff, intelligence, OSS Hub, and L1-L4 skills),
+  autonomous multi-step tool-use orchestrator (`aureon do`), CodeArchitect skill forge,
+  and GitHub + Hugging Face open-source skill/dataset/Space discovery (`aureon hub`).
+license: MIT
+---
+
+# Aureon Flagship 32K CLI, Unified Toolbox & Open-Source Skill Hub
+
+Use this skill whenever operating, testing, extending, or orchestrating tools and
+composable L1–L4 skills inside **Aureon-OS** without external cloud LLMs.
+
+## Core Operational Entrypoints
+
+```bash
+# 10-organ operational readiness preflight (weights, GPU, 32K ctx, HNC gears, tools, skills, vault)
+python -m aureon.cli doctor
+
+# Browse, search, inspect JSON schema, or execute ANY tool across all 7 Aureon-OS layers
+python -m aureon.cli tools list
+python -m aureon.cli tools search "ruff ast lint"
+python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/flagship_cli.py
+python -m aureon.cli tools schema --filter github
+
+# Run autonomous multi-step tool-use + skill-use plans (`aureon do`)
+python -m aureon.cli do "Outline aureon/cli/skill_engine.py, run ruff quality lint, and certify the HNC kernel"
+
+# Execute, test, dynamically forge, or compose L1-L4 skills & workflows
+python -m aureon.cli skills list --operational
+python -m aureon.cli skills test
+python -m aureon.cli run skill_sovereign_chief_architect --args dim=64
+python -m aureon.cli skills forge "Write a Python function..."
+python -m aureon.cli skills compose my_wf skill_hnc_wavepacket_audit skill_python_ruff_quality_gate
+
+# Discover, inspect, and safely adopt open-source GitHub & Hugging Face tools/datasets/Spaces/SKILL.md
+python -m aureon.cli hub catalog
+python -m aureon.cli hub github "mcp server python" --license mit
+python -m aureon.cli hub hf datasets "function calling"
+python -m aureon.cli hub hf spaces "gradio mcp"
+python -m aureon.cli hub skills
+python -m aureon.cli hub export-skill skill_hnc_full_kernel_certification
+```
+
+## Safety & Provenance Boundaries
+
+- **Stage-0 Secret Guard**: `.env`, private keys, SSH dirs, and credential files are blocked across all file, diff, lint, search, and AST tools.
+- **Zero Untrusted Remote Exec**: Adopting remote GitHub repos or `SKILL.md` files verifies permissive SPDX licenses and synthesizes a fresh `SkillValidator` + `SAFE_BUILTINS` sandboxed skill rather than executing remote code directly.
+- **Layer 01 Provenance**: All external GitHub, Hugging Face, and open-world records carry pinned URLs, license metadata, and UTC timestamps (`orders=0`).

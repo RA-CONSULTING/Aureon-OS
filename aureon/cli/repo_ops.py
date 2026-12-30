@@ -19,7 +19,7 @@ import ast
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from aureon.cli.context_loader import REPO_ROOT, is_sensitive_path, load_safe_context_file, resolve_user_path
 

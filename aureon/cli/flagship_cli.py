@@ -64,9 +64,24 @@ from rich.table import Table
 from rich.text import Text
 
 from aureon.cli.context_loader import expand_prompt_attachments, load_safe_context_file, resolve_user_path
+from aureon.cli.oss_hub import (
+    OSS_ECOSYSTEM_CATALOG,
+    adopt_oss_skill,
+    discover_local_skill_mds,
+    export_library_skill_to_skill_md,
+    github_inspect_repo,
+    github_search_repos,
+    hf_inspect_repo,
+    hf_search_datasets,
+    hf_search_models,
+    hf_search_spaces,
+    read_skill_md,
+)
 from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
 from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
+from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+from aureon.cli.unified_toolbox import get_unified_toolbox
 from aureon.intelligence.flagship_aureon_llm import (
     DEFAULT_MAX_NEW_TOKENS,
     FLAGSHIP_CONTEXT_WINDOW,
@@ -83,6 +98,9 @@ KNOWN_SUBCOMMANDS = frozenset(
         "doctor",
         "code",
         "agent",
+        "tools",
+        "hub",
+        "do",
         "run",
         "repo",
         "world",
@@ -242,17 +260,20 @@ def run_doctor(engine: FlagshipAureonLLM) -> Dict[str, Any]:
         org_detail = str(exc)
     checks.append({"subsystem": "5. 3-Gear HNC/Auris/QGITA", "ok": org_ok, "status": "ENGAGED" if org_ok else "PARTIAL", "detail": org_detail})
 
-    # 6. Connectome & Operator Toolbelt
+    # 6. Connectome & Unified 7-Layer Toolbelt
     conn_ok = False
     conn_detail = ""
     try:
         from aureon.core.aureon_connectome import get_connectome
-        from aureon.operator.tools import build_operator_tools
 
         cs = get_connectome().status()
-        tb = build_operator_tools(allow_writes=True, allow_shell=True, hnc_coherence_required=False)
-        conn_ok = len(tb.names()) >= 16
-        conn_detail = f"woven={cs.get('woven')}/{cs.get('nodes')} (unfelt={cs.get('unfelt')}), operator_tools={len(tb.names())}"
+        tb_sum = get_unified_toolbox(refresh_skills=True).summary()
+        conn_ok = tb_sum["total_tools_and_skills"] >= 40
+        conn_detail = (
+            f"woven={cs.get('woven')}/{cs.get('nodes')} (unfelt={cs.get('unfelt')}), "
+            f"unified_tools={tb_sum['total_tools_and_skills']} across {len(tb_sum['by_layer'])} layers, "
+            f"SKILL.md={tb_sum['skill_md_packages']}"
+        )
     except Exception as exc:
         conn_detail = str(exc)
     checks.append({"subsystem": "6. Connectome & Toolbelt", "ok": conn_ok, "status": "ARMED" if conn_ok else "LIMITED", "detail": conn_detail})
@@ -576,7 +597,9 @@ def _render_repl_help(console: Console) -> None:
         ("/testskills [kw]", "AST-validate all skills and sandbox-execute every L1-L4 operational skill"),
         ("/repo [status|diff|outline|tree|search]", "Stage-0 secret-guarded git status, diff, Python AST outline, directory tree, or regex search"),
         ("/diff [review prompt]", "Inject live working-tree `git diff` into 32K context for instant Flagship-7B code review"),
-        ("/tools | /tool <name> [json]", "List all 18 operator tools or execute one directly (e.g. `/tool repo_search {\"query\":\"Ogham32\"}`)"),
+        ("/tools [search <q>] | /tool <name> [args]", "Search/list all 7 unified Aureon-OS tool layers or execute any tool/skill directly"),
+        ("/do <multi-step goal>", "Autonomous multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe -> Synthesize)"),
+        ("/hub [catalog|github <q>|hf <kind> <q>|skills|adopt|export]", "Live GitHub & Hugging Face discovery, `SKILL.md` open-standard registry, & OSS skill adoption"),
         ("/world <query>", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 36-ch OCDM -> 64-bit Gödel-Prime Mycelia"),
         ("/physics <problem>", "Run first-principles SymPy/SciPy Relativity, Black-Hole, Schrödinger, Symplectic, or Carnot solver"),
         ("/memory [query] | /replay", "Query 64-bit Gödel-Prime Mycelia multi-hop memory or inspect crystallized On-The-Fly SFT replay"),
@@ -821,27 +844,38 @@ def run_operational_repl(
             console.print_json(data=tool_inspect_market_snapshot("live market overview", include_alpaca=True))
             continue
 
-        if low == "/tools":
-            cog = engine.get_cognition()
-            ttbl = Table(title="Unlocked Aureon Operator Toolbelt (18 Guarded Tools)", box=box.ROUNDED)
-            ttbl.add_column("Tool Name", style="bold yellow", no_wrap=True)
-            ttbl.add_column("Required Args", style="cyan")
-            ttbl.add_column("Description", style="white")
-            for spec in cog.tools.list_tools():
-                req = ", ".join((spec.get("input_schema") or {}).get("required") or []) or "—"
-                ttbl.add_row(str(spec.get("name")), req, str(spec.get("description") or "")[:110])
-            console.print(ttbl)
+        if low.startswith("/tools"):
+            rest = line[6:].strip()
+            parts = rest.split(None, 1)
+            if parts and parts[0].lower() == "search" and len(parts) > 1:
+                _handle_tools_command(console, action="search", target=parts[1], as_json=False)
+            elif parts and parts[0].lower() == "layer" and len(parts) > 1:
+                _handle_tools_command(console, action="list", layer=parts[1], as_json=False)
+            else:
+                _handle_tools_command(console, action="list", filter_kw=rest, as_json=False)
             continue
 
         if low.startswith("/tool "):
             rest = line[6:].strip()
             parts = rest.split(None, 1)
             t_name = parts[0]
-            t_json = parts[1] if len(parts) > 1 else ""
+            t_args = parts[1] if len(parts) > 1 else ""
             try:
-                console.print_json(data=_execute_operator_tool_direct(engine, t_name, t_json))
+                _handle_tools_command(console, action="run", target=t_name, raw_args=t_args, as_json=False)
             except Exception as exc:
                 console.print(f"[red]Tool error:[/red] {exc}")
+            continue
+
+        if low.startswith("/do "):
+            do_goal = line[4:].strip()
+            _handle_do_command(console, engine, goal=do_goal, as_json=False)
+            continue
+
+        if low.startswith("/hub"):
+            rest = line[4:].strip()
+            toks_h = rest.split()
+            h_act = toks_h[0].lower() if toks_h else "catalog"
+            _handle_hub_command(console, engine, action=h_act, targets=toks_h[1:], as_json=False)
             continue
 
         if low.startswith("/skills"):
@@ -1259,6 +1293,314 @@ def _handle_repo_command(
     return 2
 
 
+def _handle_tools_command(
+    console: Console,
+    *,
+    action: str = "list",
+    target: str = "",
+    layer: str = "",
+    filter_kw: str = "",
+    raw_args: str = "",
+    include_vm: bool = False,
+    top_k: int = 10,
+    as_json: bool = False,
+) -> int:
+    tb = get_unified_toolbox(refresh_skills=True)
+    act = (action or "list").strip().lower()
+
+    if act == "list":
+        rows = tb.list_entries(layer=layer, filter_kw=filter_kw or target, include_vm=include_vm)
+        summary = tb.summary()
+        payload = {"ok": True, "summary": summary, "shown": len(rows), "tools": rows}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+            return 0
+        tbl = Table(
+            title=f"Aureon Unified Toolbox ({len(rows)}/{summary['total_tools_and_skills']} tools across {len(summary['by_layer'])} layers)",
+            box=box.ROUNDED,
+            header_style="bold cyan",
+            expand=True,
+        )
+        tbl.add_column("Tool / Skill Name", style="bold yellow", no_wrap=True)
+        tbl.add_column("Layer", style="cyan", no_wrap=True)
+        tbl.add_column("Effect", style="magenta", no_wrap=True)
+        tbl.add_column("Description", style="white")
+        for r in rows:
+            tbl.add_row(str(r["name"]), str(r["layer"]), str(r["effect"]), str(r["description"])[:96])
+        console.print(tbl)
+        console.print(
+            f"[dim]Layers: {summary['by_layer']} · Installed SKILL.md ({summary['skill_md_packages']}): {', '.join(summary['skill_md_names'])}[/dim]"
+        )
+        return 0
+
+    if act == "search":
+        q = target or filter_kw
+        hits = tb.search_tools(q, top_k=top_k, include_vm=include_vm)
+        payload = {"ok": True, "query": q, "count": len(hits), "hits": hits}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+            return 0
+        tbl = Table(title=f"Unified Toolbox Search (`{q}` · {len(hits)} match(es))", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("Score", justify="right", style="bold green", no_wrap=True)
+        tbl.add_column("Tool / Skill", style="bold yellow", no_wrap=True)
+        tbl.add_column("Layer", style="cyan", no_wrap=True)
+        tbl.add_column("Description", style="white")
+        for h in hits:
+            tbl.add_row(str(h.get("relevance_score", "")), str(h["name"]), str(h["layer"]), str(h["description"])[:100])
+        console.print(tbl)
+        return 0
+
+    if act == "inspect":
+        info = tb.inspect(target)
+        if as_json:
+            print(json.dumps(info, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(info, default=str)))
+        return 0 if info.get("ok") else 1
+
+    if act == "schema":
+        schemas = tb.to_openai_tools(filter_kw=filter_kw or target, include_vm=include_vm, limit=60)
+        payload = {"ok": True, "count": len(schemas), "tools": schemas}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+        else:
+            console.print_json(data=payload)
+        return 0
+
+    if act == "run":
+        if not target:
+            console.print("[red]Provide a tool name: `aureon tools run <tool_name> [--args '{...}']`[/red]")
+            return 2
+        args_obj = _parse_optional_json_args(raw_args)
+        out = tb.execute(target, args_obj, allow_mutations=True)
+        if as_json:
+            print(json.dumps(out, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(out, default=str)))
+        return 0 if out.get("ok") else 1
+
+    console.print(f"[red]Unknown tools action '{act}'. Expected: list, search, inspect, run, schema.[/red]")
+    return 2
+
+
+def _handle_hub_command(
+    console: Console,
+    engine: FlagshipAureonLLM,
+    *,
+    action: str = "catalog",
+    targets: Sequence[str] = (),
+    language: str = "",
+    license_filter: str = "",
+    task: str = "",
+    repo_type: str = "model",
+    file_path: str = "SKILL.md",
+    skill_name: str = "",
+    filter_kw: str = "",
+    limit: int = 8,
+    as_json: bool = False,
+) -> int:
+    act = (action or "catalog").strip().lower()
+    args_list = list(targets or [])
+
+    if act == "catalog":
+        kw = (filter_kw or " ".join(args_list)).strip().lower()
+        items = [it for it in OSS_ECOSYSTEM_CATALOG if not kw or kw in json.dumps(it).lower()]
+        payload = {"ok": True, "count": len(items), "items": items}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+            return 0
+        tbl = Table(title="Aureon Curated MIT / Apache-2.0 Open-Source Ecosystem Catalog", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("ID", style="bold green", no_wrap=True)
+        tbl.add_column("Platform", style="cyan", no_wrap=True)
+        tbl.add_column("License", style="yellow", no_wrap=True)
+        tbl.add_column("Why Useful for Aureon-OS", style="white")
+        for it in items:
+            tbl.add_row(str(it["id"]), str(it["platform"]), str(it["license"]), str(it["why_useful"]))
+        console.print(tbl)
+        return 0
+
+    if act == "github":
+        q = " ".join(args_list).strip() or "agent skills mcp python"
+        data = github_search_repos(q, language=language, license_filter=license_filter, limit=limit)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(title=f"GitHub Open-Source Discovery (`{data['query']}` · {data['count']} shown)", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("Repository", style="bold green", no_wrap=True)
+        tbl.add_column("Stars", justify="right", style="yellow", no_wrap=True)
+        tbl.add_column("License", style="cyan", no_wrap=True)
+        tbl.add_column("Lang", style="magenta", no_wrap=True)
+        tbl.add_column("Description", style="white")
+        for r in data.get("repos") or []:
+            tbl.add_row(str(r["full_name"]), f"{r['stars']:,}", str(r["license"]), str(r["language"]), str(r["description"])[:92])
+        console.print(tbl)
+        return 0
+
+    if act == "hf":
+        sub_kind = args_list[0].lower() if args_list and args_list[0].lower() in ("models", "datasets", "spaces") else "models"
+        q_tokens = args_list[1:] if (args_list and args_list[0].lower() in ("models", "datasets", "spaces")) else args_list
+        q = " ".join(q_tokens).strip() or ("function calling" if sub_kind == "datasets" else ("gradio mcp" if sub_kind == "spaces" else "gguf 7b"))
+        if sub_kind == "datasets":
+            data = hf_search_datasets(q, limit=limit)
+        elif sub_kind == "spaces":
+            data = hf_search_spaces(q, limit=limit)
+        else:
+            data = hf_search_models(q, task=task, limit=limit)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(title=f"Hugging Face Hub `{sub_kind}` (`{q}` · {data['count']} shown)", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("Repo ID", style="bold green", no_wrap=True)
+        tbl.add_column("Downloads / SDK", justify="right", style="yellow", no_wrap=True)
+        tbl.add_column("Likes", justify="right", style="cyan", no_wrap=True)
+        tbl.add_column("License / Tags", style="white")
+        for it in data.get("items") or []:
+            col2 = f"{it['downloads']:,}" if "downloads" in it else str(it.get("sdk") or "")
+            col4 = str(it.get("license") or (", ".join(it.get("tags") or [])[:50]))
+            tbl.add_row(str(it["id"]), col2, str(it.get("likes", 0)), col4)
+        console.print(tbl)
+        return 0
+
+    if act == "inspect":
+        if not args_list:
+            console.print("[red]Provide `owner/repo` (GitHub) or `hf:<repo_id>` (Hugging Face).[/red]")
+            return 2
+        spec = args_list[0]
+        if spec.lower().startswith("hf:"):
+            data = hf_inspect_repo(spec[3:].strip(), repo_type=repo_type)
+        else:
+            data = github_inspect_repo(spec)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        else:
+            console.print_json(data=data)
+        return 0 if data.get("ok") else 1
+
+    if act == "skills":
+        if args_list:
+            data = read_skill_md(" ".join(args_list))
+            if as_json:
+                print(json.dumps(data, indent=2, ensure_ascii=False))
+                return 0 if data.get("ok") else 1
+            if not data.get("ok"):
+                console.print(f"[red]{data.get('error')}[/red]")
+                return 1
+            console.print(
+                Panel(
+                    Markdown(str(data.get("body") or "")),
+                    title=f"[bold green]SKILL.md: {data['name']}[/bold green] (`{data['path']}`)",
+                    border_style="cyan",
+                )
+            )
+            return 0
+        mds = discover_local_skill_mds()
+        payload = {"ok": True, "standard": "agentskills.io/SKILL.md", "count": len(mds), "skills": mds}
+        if as_json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+            return 0
+        tbl = Table(title=f"Installed Open-Standard `SKILL.md` Packages ({len(mds)})", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("Name", style="bold green", no_wrap=True)
+        tbl.add_column("Path", style="cyan", no_wrap=True)
+        tbl.add_column("Scripts", style="yellow", no_wrap=True)
+        tbl.add_column("Description", style="white")
+        for s in mds:
+            tbl.add_row(str(s["name"]), str(s["path"]), "yes" if s["has_scripts"] else "—", str(s["description"])[:100])
+        console.print(tbl)
+        return 0
+
+    if act == "adopt":
+        if not args_list:
+            console.print("[red]Usage: `aureon hub adopt <local_SKILL.md | owner/repo | hf:repo_id> [--file SKILL.md] [--name skill_x]`[/red]")
+            return 2
+        data = adopt_oss_skill(
+            args_list[0],
+            file_path=file_path,
+            skill_name=skill_name,
+            engine=engine,
+        )
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(data, default=str)))
+        return 0 if data.get("ok") else 1
+
+    if act in ("export-skill", "export"):
+        if not args_list:
+            console.print("[red]Usage: `aureon hub export-skill <skill_name>`[/red]")
+            return 2
+        data = export_library_skill_to_skill_md(args_list[0])
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        else:
+            console.print_json(data=data)
+        return 0 if data.get("ok") else 1
+
+    console.print(f"[red]Unknown hub action '{act}'. Expected: catalog, github, hf, inspect, skills, adopt, export-skill.[/red]")
+    return 2
+
+
+def _handle_do_command(
+    console: Console,
+    engine: FlagshipAureonLLM,
+    *,
+    goal: str,
+    max_steps: int = 6,
+    allow_mutations: bool = False,
+    dry_run: bool = False,
+    no_llm: bool = False,
+    as_json: bool = False,
+) -> int:
+    orch = AutonomousToolUseOrchestrator()
+    if as_json:
+        res = orch.run(
+            goal,
+            max_steps=max_steps,
+            allow_mutations=allow_mutations,
+            dry_run=dry_run,
+            synthesize_with_llm=not no_llm,
+            engine=None if no_llm else engine,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=str))
+        return 0 if res.get("ok") else 1
+
+    with console.status("[bold cyan]Aureon Autonomous Multi-Step Tool & Skill Orchestrator running...[/bold cyan]"):
+        res = orch.run(
+            goal,
+            max_steps=max_steps,
+            allow_mutations=allow_mutations,
+            dry_run=dry_run,
+            synthesize_with_llm=not no_llm,
+            engine=None if no_llm else engine,
+        )
+    if dry_run:
+        console.print_json(data=json.loads(json.dumps(res, default=str)))
+        return 0
+
+    ptbl = Table(
+        title=f"Multi-Step Tool & Skill Execution Trace ({res.get('steps_passed')}/{res.get('steps_total')} passed · {res.get('elapsed_ms')}ms)",
+        box=box.ROUNDED,
+        header_style="bold cyan",
+    )
+    ptbl.add_column("#", justify="right", style="cyan", no_wrap=True)
+    ptbl.add_column("Tool / Skill", style="bold yellow", no_wrap=True)
+    ptbl.add_column("Layer", style="magenta", no_wrap=True)
+    ptbl.add_column("Verdict", no_wrap=True)
+    ptbl.add_column("ms", justify="right", no_wrap=True)
+    ptbl.add_column("Rationale", style="white")
+    for st in res.get("steps_executed") or []:
+        verdict = "[bold green]PASS[/bold green]" if st["ok"] else f"[bold red]FAIL ({st.get('error')})[/bold red]"
+        ptbl.add_row(str(st["step"]), str(st["tool"]), str(st["layer"]), verdict, str(st["duration_ms"]), str(st["rationale"])[:72])
+    console.print(ptbl)
+    console.print(Panel(Markdown(str(res.get("summary_markdown") or "")), title="[bold cyan]Aureon Autonomous Result[/bold cyan]", border_style="cyan"))
+    return 0 if res.get("ok") else 1
+
+
 def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) -> ThreadingHTTPServer:
     """Build the OpenAI-compatible 32K Flagship HTTP + Real-Time SSE Server."""
 
@@ -1312,6 +1654,20 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                 return
             if p == "/v1/skills":
                 self._send(200, get_flagship_skill_engine().list_skills())
+                return
+            if p == "/v1/tools":
+                tb = get_unified_toolbox(refresh_skills=True)
+                self._send(200, {"summary": tb.summary(), "tools": tb.to_openai_tools(limit=80)})
+                return
+            if p == "/v1/hub/skills":
+                self._send(
+                    200,
+                    {
+                        "standard": "agentskills.io/SKILL.md",
+                        "installed_skill_mds": discover_local_skill_mds(),
+                        "oss_ecosystem_catalog": OSS_ECOSYSTEM_CATALOG,
+                    },
+                )
                 return
             if p == "/v1/models":
                 self._send(
@@ -1510,6 +1866,42 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_agent.add_argument("--args", default="", help="JSON object arguments for --tool")
     p_agent.add_argument("--forge", action="store_true", help="Forge & execute a new CodeArchitect skill for this goal")
 
+    # 5a. tools (Unified 7-layer Aureon-OS toolbox: operator, office, azyra, vm, repo/ruff, OSS, skills)
+    p_tools = sub.add_parser("tools", parents=[common], help="List, search, inspect, export schema, or run ANY unified Aureon-OS tool/skill")
+    p_tools.add_argument("action", nargs="?", default="list", choices=("list", "search", "inspect", "run", "schema"))
+    p_tools.add_argument("target", nargs="*", help="Tool/skill name or search query")
+    p_tools.add_argument("--layer", default="", help="Filter by layer (operator, office, azyra, vm_control, repo_and_quality, intelligence_and_oss, skills)")
+    p_tools.add_argument("--filter", default="", help="Substring filter")
+    p_tools.add_argument("--args", default="", help="JSON object or key=val arguments when action=run")
+    p_tools.add_argument("--include-vm", action="store_true", help="Include the 29 VM computer-use tools in listing/search")
+    p_tools.add_argument("--top-k", type=int, default=10, help="Max search results")
+
+    # 5a2. hub (Live GitHub + Hugging Face OSS ecosystem discovery & open-standard SKILL.md registry)
+    p_hub = sub.add_parser("hub", parents=[common], help="Live GitHub & Hugging Face discovery, SKILL.md registry, & safe OSS skill adoption")
+    p_hub.add_argument(
+        "action",
+        nargs="?",
+        default="catalog",
+        choices=("catalog", "github", "hf", "inspect", "skills", "adopt", "export-skill"),
+    )
+    p_hub.add_argument("target", nargs="*", help="Search query, `<models|datasets|spaces> <query>`, `owner/repo`, `hf:repo`, or skill name")
+    p_hub.add_argument("--language", default="", help="GitHub language filter (e.g. python)")
+    p_hub.add_argument("--license", default="", help="GitHub SPDX license filter (e.g. mit, apache-2.0)")
+    p_hub.add_argument("--task", default="", help="Hugging Face pipeline_tag filter")
+    p_hub.add_argument("--repo-type", default="model", choices=("model", "dataset", "space"), help="HF repo type for inspect")
+    p_hub.add_argument("--file", default="SKILL.md", help="Remote file path inside GitHub repo when action=adopt")
+    p_hub.add_argument("--name", default="", help="Custom Aureon skill name when action=adopt")
+    p_hub.add_argument("--filter", default="", help="Catalog keyword filter")
+    p_hub.add_argument("--limit", type=int, default=8, help="Max search hits")
+
+    # 5a3. do (Autonomous multi-step tool-use & skill-use orchestrator)
+    p_do = sub.add_parser("do", parents=[common], help="Autonomous multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe)")
+    p_do.add_argument("goal", nargs="+", help="Compound natural-language task spanning tools, skills, repo/ruff, GitHub, HF, & physics")
+    p_do.add_argument("--max-steps", type=int, default=6, help="Maximum tool/skill steps to chain")
+    p_do.add_argument("--allow-mutations", action="store_true", help="Permit guarded mutating tools inside the plan")
+    p_do.add_argument("--dry-run", action="store_true", help="Show the planned multi-step tool/skill DAG without executing")
+    p_do.add_argument("--no-llm", action="store_true", help="Skip final Flagship-7B prose takeaway for ultra-fast deterministic output")
+
     # 5b. run (top-level shortcut to execute any validated L1-L4 skill or workflow DAG)
     p_run = sub.add_parser("run", parents=[common], help="Execute a validated L1-L4 skill or multi-skill workflow DAG directly")
     p_run.add_argument("skill_name", help="Skill or workflow name (e.g. skill_hnc_full_kernel_certification)")
@@ -1607,6 +1999,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--backend", "--ollama-model", "--gpnc-mode", "--gpnc-model-dir", "--gpnc-lora", "--gpnc-v2-checkpoint",
         "--max-tokens", "--num-ctx", "--host", "--port", "-f", "--file", "--session", "--export",
         "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
+        "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--tool", "--voice", "--dialect",
     }
     i = 0
@@ -1841,6 +2234,49 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     ptbl.add_row(str(st.get("step")), str(st.get("stage")), str(st.get("detail"))[:110], str(st.get("elapsed_ms")))
                 console.print(ptbl)
         return 0 if d.get("ok", True) else 1
+
+    if cmd == "tools":
+        target_str = " ".join(args.target or []).strip()
+        return _handle_tools_command(
+            console,
+            action=args.action,
+            target=target_str,
+            layer=args.layer,
+            filter_kw=args.filter,
+            raw_args=args.args,
+            include_vm=bool(args.include_vm),
+            top_k=int(args.top_k),
+            as_json=args.json,
+        )
+
+    if cmd == "hub":
+        return _handle_hub_command(
+            console,
+            engine,
+            action=args.action,
+            targets=args.target or [],
+            language=args.language,
+            license_filter=args.license,
+            task=args.task,
+            repo_type=args.repo_type,
+            file_path=args.file,
+            skill_name=args.name,
+            filter_kw=args.filter,
+            limit=int(args.limit),
+            as_json=args.json,
+        )
+
+    if cmd == "do":
+        return _handle_do_command(
+            console,
+            engine,
+            goal=" ".join(args.goal).strip(),
+            max_steps=int(args.max_steps),
+            allow_mutations=bool(args.allow_mutations),
+            dry_run=bool(args.dry_run),
+            no_llm=bool(args.no_llm),
+            as_json=args.json,
+        )
 
     if cmd == "run":
         params_obj = _parse_optional_json_args(args.args)

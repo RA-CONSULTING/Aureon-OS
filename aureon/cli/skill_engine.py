@@ -397,6 +397,114 @@ CORE_OPERATIONAL_SKILLS: List[Dict[str, Any]] = [
             "    }\n"
         ),
     },
+    {
+        "name": "skill_oss_github_scout",
+        "description": "L2 open-source GitHub scout discovering permissive MIT/Apache-2.0 tools, MCP servers, and agent skills.",
+        "level": SkillLevel.TASK,
+        "category": "oss_ecosystem",
+        "dependencies": [],
+        "tags": ["flagship_operational", "oss", "github"],
+        "code": (
+            "def skill_oss_github_scout(**kwargs):\n"
+            "    query = str(kwargs.get('query', 'agent skills mcp'))\n"
+            "    lang = str(kwargs.get('language', 'python'))\n"
+            "    limit = int(kwargs.get('limit', 5))\n"
+            "    allow_net = bool(kwargs.get('allow_network', False))\n"
+            "    res = github_search(query=query, language=lang, limit=limit, allow_network=allow_net)\n"
+            "    repos = res.get('repos') or []\n"
+            "    return {\n"
+            "        'ok': bool(res.get('ok')),\n"
+            "        'query': query,\n"
+            "        'source': res.get('source', 'unknown'),\n"
+            "        'count': len(repos),\n"
+            "        'repos': repos,\n"
+            "    }\n"
+        ),
+    },
+    {
+        "name": "skill_oss_huggingface_scout",
+        "description": "L2 Hugging Face Hub scout discovering open models, tool-calling datasets, and Gradio MCP Spaces.",
+        "level": SkillLevel.TASK,
+        "category": "oss_ecosystem",
+        "dependencies": [],
+        "tags": ["flagship_operational", "oss", "huggingface"],
+        "code": (
+            "def skill_oss_huggingface_scout(**kwargs):\n"
+            "    query = str(kwargs.get('query', 'function calling'))\n"
+            "    kind = str(kwargs.get('kind', 'datasets'))\n"
+            "    limit = int(kwargs.get('limit', 5))\n"
+            "    allow_net = bool(kwargs.get('allow_network', False))\n"
+            "    res = hf_search(query=query, kind=kind, limit=limit, allow_network=allow_net)\n"
+            "    items = res.get('items') or []\n"
+            "    return {\n"
+            "        'ok': bool(res.get('ok')),\n"
+            "        'query': query,\n"
+            "        'kind': kind,\n"
+            "        'source': res.get('source', 'unknown'),\n"
+            "        'count': len(items),\n"
+            "        'items': items,\n"
+            "    }\n"
+        ),
+    },
+    {
+        "name": "skill_python_ruff_quality_gate",
+        "description": "L2 static Python code quality gate combining Stage-0 guarded AST outline inspection with MIT `ruff` linting.",
+        "level": SkillLevel.TASK,
+        "category": "code_intelligence",
+        "dependencies": [],
+        "tags": ["flagship_operational", "code_quality", "ruff"],
+        "code": (
+            "def skill_python_ruff_quality_gate(**kwargs):\n"
+            "    target = str(kwargs.get('path', 'aureon/cli/oss_hub.py'))\n"
+            "    ast_rep = repo_outline(target)\n"
+            "    lint_rep = ruff_lint(target)\n"
+            "    return {\n"
+            "        'ok': bool(ast_rep.get('ok')) and bool(lint_rep.get('ok')),\n"
+            "        'path': target,\n"
+            "        'lines': ast_rep.get('lines', 0),\n"
+            "        'symbols': int(ast_rep.get('class_count', 0)) + int(ast_rep.get('function_count', 0)),\n"
+            "        'ruff_clean': bool(lint_rep.get('clean')),\n"
+            "        'ruff_issue_count': int(lint_rep.get('issue_count', 0)),\n"
+            "        'ruff_findings': lint_rep.get('findings', [])[:10],\n"
+            "    }\n"
+        ),
+    },
+    {
+        "name": "skill_oss_ecosystem_research_workflow",
+        "description": "L3 multi-skill OSS research workflow chaining GitHub scout, Hugging Face scout, SKILL.md index, and Ogham32 folding.",
+        "level": SkillLevel.WORKFLOW,
+        "category": "oss_workflows",
+        "dependencies": [
+            "skill_oss_github_scout",
+            "skill_oss_huggingface_scout",
+            "skill_hnc_wavepacket_audit",
+        ],
+        "tags": ["flagship_operational", "workflow", "oss", "github", "huggingface"],
+        "code": (
+            "def skill_oss_ecosystem_research_workflow(**kwargs):\n"
+            "    query = str(kwargs.get('query', 'agent skills tool calling'))\n"
+            "    allow_net = bool(kwargs.get('allow_network', False))\n"
+            "    gh = call_skill('skill_oss_github_scout', query=query, allow_network=allow_net, limit=4)\n"
+            "    hf = call_skill('skill_oss_huggingface_scout', query=query, kind=kwargs.get('kind', 'datasets'), allow_network=allow_net, limit=4)\n"
+            "    mds = skill_md_read('')\n"
+            "    wv = call_skill('skill_hnc_wavepacket_audit', text=query)\n"
+            "    gh_v = gh.get('return_value') or {}\n"
+            "    hf_v = hf.get('return_value') or {}\n"
+            "    all_ok = bool(gh_v.get('ok')) and bool(hf_v.get('ok')) and bool(mds.get('ok')) and bool(wv.get('ok'))\n"
+            "    remember('skill_oss_ecosystem_research_workflow', 'last_query', query[:100])\n"
+            "    return {\n"
+            "        'ok': all_ok,\n"
+            "        'query': query,\n"
+            "        'github_hits': gh_v.get('count', 0),\n"
+            "        'hf_hits': hf_v.get('count', 0),\n"
+            "        'installed_skill_mds': mds.get('count', 0),\n"
+            "        'github': gh_v,\n"
+            "        'huggingface': hf_v,\n"
+            "        'skill_md_catalog': mds.get('skills', []),\n"
+            "        'wavepacket': wv.get('return_value') or {},\n"
+            "    }\n"
+        ),
+    },
 ]
 
 

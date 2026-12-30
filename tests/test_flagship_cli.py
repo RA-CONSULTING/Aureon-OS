@@ -177,14 +177,15 @@ def test_sovereign_operational_primitives_execute_and_block_secrets() -> None:
 
 
 def test_flagship_skill_engine_l1_to_l4_dag_forging_and_workflow_composition(tmp_path: Path) -> None:
-    from aureon.cli.skill_engine import FlagshipSkillEngine
+    from aureon.cli.skill_engine import CORE_OPERATIONAL_SKILLS, FlagshipSkillEngine
     from aureon.code_architect.skill_library import SkillLibrary
 
     lib = SkillLibrary(storage_dir=tmp_path / "skills")
     sk_eng = FlagshipSkillEngine(library=lib, thought_bus=None)
 
     listing = sk_eng.list_skills()
-    assert listing["total_in_library"] == 12
+    assert listing["total_in_library"] == len(CORE_OPERATIONAL_SKILLS)
+    assert listing["total_in_library"] >= 16
     assert listing["has_cycles"] is False
 
     # Execute L3 multi-skill DAG (`skill_hnc_full_kernel_certification`)

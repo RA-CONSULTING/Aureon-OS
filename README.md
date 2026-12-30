@@ -190,13 +190,30 @@ python -m aureon.cli code "Write a FenwickRangeTree class" -o fenwick.py
 python -m aureon.cli ask "Review @aureon/core/chirp_bus_ocdm.py and explain its 36-channel Fresnel SNR gain"
 python -m aureon.cli ask --diff "Review my working-tree git diff for correctness, edge cases, and security"
 
-# Execute, test, dynamically forge (via Flagship-7B), or compose L1-L4 operational skills & DAG workflows
+# Unified 7-Layer Toolbox (107+ Aureon-OS tools & skills: operator, office, Azyra, VM, repo/ruff, OSS, L1-L4 skills)
+python -m aureon.cli tools list
+python -m aureon.cli tools search "ruff lint ast"
+python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/oss_hub.py
+python -m aureon.cli tools schema --filter github
+
+# Autonomous multi-step Tool-Use & Skill-Use Orchestrator (Plan -> Execute -> Observe -> Synthesize)
+python -m aureon.cli do "Outline aureon/cli/oss_hub.py, run ruff lint on it, search GitHub for agent skills, and certify the HNC kernel"
+
+# Live GitHub + Hugging Face Open-Source Ecosystem Hub & Open-Standard `agentskills.io` SKILL.md Registry
+python -m aureon.cli hub catalog
+python -m aureon.cli hub github "mcp server python" --license mit
+python -m aureon.cli hub hf datasets "function calling"
+python -m aureon.cli hub hf spaces "gradio mcp"
+python -m aureon.cli hub skills
+python -m aureon.cli hub export-skill skill_hnc_full_kernel_certification
+
+# Execute, test, dynamically forge (via Flagship-7B + Unified Coding Organism), or compose L1-L4 skills & DAG workflows
 python -m aureon.cli skills list --operational
 python -m aureon.cli skills test
 python -m aureon.cli run skill_hnc_full_kernel_certification
-python -m aureon.cli run skill_sovereign_chief_architect --args '{"dim": 64}'
+python -m aureon.cli run skill_sovereign_chief_architect --args dim=64
 python -m aureon.cli skills forge "Calculate Fibonacci retracement levels and golden ratio harmonic pocket"
-python -m aureon.cli skills compose custom_audit_wf skill_hnc_wavepacket_audit skill_repo_ast_inspector
+python -m aureon.cli skills compose custom_audit_wf skill_hnc_wavepacket_audit skill_python_ruff_quality_gate
 
 # Stage-0 secret-guarded repository status, unified diff + 32K AI code review, AST outline, tree, & search
 python -m aureon.cli repo status

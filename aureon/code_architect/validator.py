@@ -523,6 +523,12 @@ class SkillValidator:
         if "organism_snapshot" in code:
             signature["love"] += 0.9
             signature["crown"] += 0.7
+        if "github_search" in code or "hf_search" in code:
+            signature["connection"] += 1.0
+            signature["expression"] += 0.6
+        if "ruff_lint" in code or "skill_md_read" in code:
+            signature["foundation"] += 0.8
+            signature["intuition"] += 0.6
 
         # ── Level-based boosts ───────────────────────────────────────────
         if proposal.level >= SkillLevel.ROLE:
