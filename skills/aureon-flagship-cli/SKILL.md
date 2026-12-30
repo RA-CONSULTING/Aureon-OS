@@ -25,8 +25,13 @@ python -m aureon.cli tools search "ruff ast lint"
 python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/flagship_cli.py
 python -m aureon.cli tools schema --filter github
 
-# Run autonomous multi-step tool-use + skill-use plans (`aureon do`)
+# Run autonomous multi-step tool-use + skill-use plans (`aureon do`; auto-assimilates missing capabilities)
 python -m aureon.cli do "Outline aureon/cli/skill_engine.py, run ruff quality lint, and certify the HNC kernel"
+
+# Borg–Replicator On-The-Fly Skill Assimilation (`aureon assimilate` / `aureon replicate`)
+python -m aureon.cli assimilate "Compute Levenshtein edit distance between 'kitten' and 'sitting'"
+python -m aureon.cli assimilate prove
+python -m aureon.cli assimilate ledger
 
 # Execute, test, dynamically forge, or compose L1-L4 skills & workflows
 python -m aureon.cli skills list --operational

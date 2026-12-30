@@ -120,9 +120,16 @@ def _safe_pytest_targeted(args: Dict[str, Any]) -> Dict[str, Any]:
 class UnifiedToolbox:
     """Single unified catalog & dispatcher spanning all 7 Aureon-OS tool and skill layers."""
 
-    def __init__(self, *, include_vm: bool = True, include_legacy_integrations: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        include_vm: bool = True,
+        include_legacy_integrations: bool = True,
+        skill_engine: Any = None,
+    ) -> None:
         self._entries: Dict[str, UnifiedToolEntry] = {}
         self._openai_alias_map: Dict[str, str] = {}
+        self._skill_engine = skill_engine
         self._load_operator_layer()
         if include_legacy_integrations:
             self._load_office_layer()
@@ -637,6 +644,38 @@ class UnifiedToolbox:
                 },
                 ["oss", "catalog", "github", "huggingface"],
             ),
+            (
+                "borg_assimilate_skill",
+                "On-the-fly Borg-Replicator assimilation: detect missing capability gap, acquire from GitHub/HF/Web/stdlib under HNC coherence gate, clone & AST-verify a new Aureon skill, assimilate into the collective, and immediately execute it.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "goal": {"type": "string", "description": "Missing capability and task to solve"},
+                        "name": {"type": "string", "description": "Optional explicit skill name"},
+                        "params": {"type": "object", "description": "Optional input parameters"},
+                        "allow_network": {"type": "boolean"},
+                        "force": {"type": "boolean"},
+                    },
+                    "required": ["goal"],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["get_borg_replicator"]).get_borg_replicator().assimilate_and_execute(
+                    str(a.get("goal") or ""),
+                    task_params=a.get("params") if isinstance(a.get("params"), dict) else None,
+                    skill_name=str(a.get("name") or ""),
+                    force_assimilate=bool(a.get("force", False)),
+                    allow_network=bool(a.get("allow_network", True)),
+                ),
+                ["borg", "replicator", "assimilate", "on_the_fly", "self_learn"],
+            ),
+            (
+                "borg_collective_ledger",
+                "Read the auditable Controlled Assimilation ledger (`state/assimilated_knowledge.jsonl`).",
+                {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []},
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.read_collective_ledger(
+                    limit=int(a.get("limit", 20))
+                ),
+                ["borg", "assimilation", "ledger", "provenance"],
+            ),
         ]
         for name, desc, schema, fn, tags in specs:
             self.register(
@@ -658,16 +697,16 @@ class UnifiedToolbox:
         for k in [name for name, e in self._entries.items() if e.layer == "skills"]:
             self._entries.pop(k, None)
 
-        sk_eng = get_flagship_skill_engine()
+        sk_eng = self._skill_engine if self._skill_engine is not None else get_flagship_skill_engine()
         cat = sk_eng.list_skills(operational_only=True)
         count = 0
         for sk in cat.get("skills") or []:
             s_name = str(sk["name"])
             tool_name = f"skill:{s_name}"
 
-            def _make_skill_h(target_sk: str) -> Callable[[Dict[str, Any]], Any]:
+            def _make_skill_h(target_sk: str, eng_ref: Any = sk_eng) -> Callable[[Dict[str, Any]], Any]:
                 def _run(args: Dict[str, Any]) -> Any:
-                    return get_flagship_skill_engine().execute_skill(target_sk, params=dict(args or {}))
+                    return eng_ref.execute_skill(target_sk, params=dict(args or {}))
 
                 return _run
 

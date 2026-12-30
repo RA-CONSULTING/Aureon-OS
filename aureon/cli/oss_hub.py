@@ -594,11 +594,12 @@ def export_library_skill_to_skill_md(
     skill_name: str,
     *,
     skills_root: Path | None = None,
+    skill_engine: Any = None,
 ) -> Dict[str, Any]:
     """Export any validated Aureon `SkillLibrary` skill into a portable `agentskills.io` `SKILL.md` package."""
     from aureon.cli.skill_engine import get_flagship_skill_engine
 
-    sk_eng = get_flagship_skill_engine()
+    sk_eng = skill_engine if skill_engine is not None else get_flagship_skill_engine()
     info = sk_eng.inspect_skill(skill_name)
     if not info.get("ok"):
         return info

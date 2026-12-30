@@ -239,7 +239,40 @@ class AutonomousToolUseOrchestrator:
                 _add("coding_organism_solve", {"prompt": cl}, f"Synthesize & Test-Pilot verify Python code for `{cl[:60]}`")
                 continue
 
-            # 14. OSS ecosystem research workflow
+            # 14. Explicit Borg–Replicator on-the-fly skill assimilation or unseen algorithmic capability
+            if any(
+                k in low
+                for k in (
+                    "assimilate",
+                    "replicate a skill",
+                    "clone a skill",
+                    "learn a new skill",
+                    "levenshtein",
+                    "edit distance",
+                    "kalman",
+                    "run-length",
+                    "rle encode",
+                    "dijkstra",
+                    "shortest path",
+                    "semver",
+                    "semantic version",
+                    "bollinger",
+                    "rsi",
+                    "cosine similarity",
+                    "json diff",
+                    "topological sort",
+                    "pearson",
+                    "linear regression",
+                )
+            ):
+                _add(
+                    "borg_assimilate_skill",
+                    {"goal": cl, "allow_network": allow_network},
+                    f"Borg–Replicator on-the-fly skill assimilation & execution for `{cl[:65]}`",
+                )
+                continue
+
+            # 15. OSS ecosystem research workflow
             if any(k in low for k in ("open source", "oss", "ecosystem", "community tools")):
                 _add(
                     "skill:skill_oss_ecosystem_research_workflow",
@@ -248,10 +281,17 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
-        # Fallback: Ask Flagship-7B to pick a tool JSON call or select top read-only match from UnifiedToolbox
+        # Fallback: If no existing tool strongly matches (score < 4.5), trigger Borg–Replicator on-the-fly assimilation!
         if not steps:
             candidates = self.toolbox.search_tools(goal, top_k=5, read_only_only=True)
-            if engine is not None and candidates:
+            top_score = float(candidates[0].get("relevance_score", 0.0)) if candidates else 0.0
+            if top_score < 4.5:
+                _add(
+                    "borg_assimilate_skill",
+                    {"goal": goal, "allow_network": allow_network},
+                    f"Capability gap detected (max_tool_score={top_score:.1f}) — triggering Borg–Replicator assimilation",
+                )
+            elif engine is not None and candidates:
                 try:
                     tool_menu = "\n".join(f"- {c['name']}: {c['description'][:120]}" for c in candidates)
                     raw_plan, _ = engine._call_raw_model(
@@ -448,6 +488,12 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
             f"step={result.get('step')}, Lambda={result.get('lambda_t')}, Gamma={result.get('coherence_gamma')}, "
             f"Auris={result.get('auris_consensus')}, Connectome={result.get('connectome_woven')}/{result.get('connectome_nodes')}"
         )
+    if tool_name == "borg_assimilate_skill":
+        act = result.get("action", "unknown")
+        sk_n = result.get("skill_name", "")
+        rv = (result.get("execution") or {}).get("return_value")
+        srcs = (result.get("acquisition") or {}).get("sources_consulted", [])
+        return f"action={act} · skill=`{sk_n}` · sources={srcs} · answer={json.dumps(rv, default=str)[:200]}"
     if tool_name.startswith("skill:"):
         rv = result.get("return_value")
         return f"chain={' -> '.join(result.get('dependency_chain') or [])} · output={json.dumps(rv, default=str)[:200]}"

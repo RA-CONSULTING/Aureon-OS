@@ -196,8 +196,13 @@ python -m aureon.cli tools search "ruff lint ast"
 python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/oss_hub.py
 python -m aureon.cli tools schema --filter github
 
-# Autonomous multi-step Tool-Use & Skill-Use Orchestrator (Plan -> Execute -> Observe -> Synthesize)
+# Autonomous multi-step Tool-Use & Skill-Use Orchestrator (Plan -> Execute -> Observe -> Synthesize; auto-assimilates missing skills)
 python -m aureon.cli do "Outline aureon/cli/oss_hub.py, run ruff lint on it, search GitHub for agent skills, and certify the HNC kernel"
+
+# Borg–Replicator On-The-Fly Skill Assimilation (gap detect -> acquire -> clone -> verify -> integrate -> use immediately)
+python -m aureon.cli assimilate "Compute Levenshtein edit distance between 'aureon' and 'orion'"
+python -m aureon.cli assimilate prove      # 7-check live hypothesis proof (unseen skills, instant reuse, wall & coherence gates)
+python -m aureon.cli assimilate ledger     # Inspect auditable Controlled Assimilation ledger (state/assimilated_knowledge.jsonl)
 
 # Live GitHub + Hugging Face Open-Source Ecosystem Hub & Open-Standard `agentskills.io` SKILL.md Registry
 python -m aureon.cli hub catalog

@@ -63,6 +63,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from aureon.cli.borg_replicator import BorgReplicatorEngine, get_borg_replicator
 from aureon.cli.context_loader import expand_prompt_attachments, load_safe_context_file, resolve_user_path
 from aureon.cli.oss_hub import (
     OSS_ECOSYSTEM_CATALOG,
@@ -101,6 +102,8 @@ KNOWN_SUBCOMMANDS = frozenset(
         "tools",
         "hub",
         "do",
+        "assimilate",
+        "replicate",
         "run",
         "repo",
         "world",
@@ -599,6 +602,7 @@ def _render_repl_help(console: Console) -> None:
         ("/diff [review prompt]", "Inject live working-tree `git diff` into 32K context for instant Flagship-7B code review"),
         ("/tools [search <q>] | /tool <name> [args]", "Search/list all 7 unified Aureon-OS tool layers or execute any tool/skill directly"),
         ("/do <multi-step goal>", "Autonomous multi-step tool-use & skill-use orchestrator (Plan -> Execute -> Observe -> Synthesize)"),
+        ("/assimilate <task> | /borg [ledger|prove]", "Borg-Replicator on-the-fly skill assimilation (gap detect -> acquire -> clone -> verify -> use)"),
         ("/hub [catalog|github <q>|hf <kind> <q>|skills|adopt|export]", "Live GitHub & Hugging Face discovery, `SKILL.md` open-standard registry, & OSS skill adoption"),
         ("/world <query>", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 36-ch OCDM -> 64-bit Gödel-Prime Mycelia"),
         ("/physics <problem>", "Run first-principles SymPy/SciPy Relativity, Black-Hole, Schrödinger, Symplectic, or Carnot solver"),
@@ -869,6 +873,16 @@ def run_operational_repl(
         if low.startswith("/do "):
             do_goal = line[4:].strip()
             _handle_do_command(console, engine, goal=do_goal, as_json=False)
+            continue
+
+        if low.startswith("/assimilate "):
+            goal_a = line[12:].strip()
+            _handle_assimilate_command(console, engine, targets=[goal_a], as_json=False)
+            continue
+
+        if low.startswith("/borg"):
+            sub_b = line[5:].strip().split()
+            _handle_assimilate_command(console, engine, targets=sub_b or ["ledger"], as_json=False)
             continue
 
         if low.startswith("/hub"):
@@ -1601,6 +1615,121 @@ def _handle_do_command(
     return 0 if res.get("ok") else 1
 
 
+def _handle_assimilate_command(
+    console: Console,
+    engine: FlagshipAureonLLM,
+    *,
+    targets: Sequence[str] = (),
+    raw_args: str = "",
+    skill_name: str = "",
+    force: bool = False,
+    allow_network: bool = True,
+    limit: int = 20,
+    as_json: bool = False,
+) -> int:
+    toks = [t for t in (targets or []) if t.strip()]
+    first = toks[0].lower() if toks else "ledger"
+    borg = get_borg_replicator()
+
+    if first == "ledger" and len(toks) == 1:
+        data = BorgReplicatorEngine.read_collective_ledger(limit=limit)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0
+        tbl = Table(title=f"Borg Controlled Assimilation Ledger ({data['count']} total · `{data['ledger_path']}`)", box=box.ROUNDED, header_style="bold cyan")
+        tbl.add_column("Trace ID", style="bold yellow", no_wrap=True)
+        tbl.add_column("Knowledge Reach", style="green")
+        tbl.add_column("Tools Consulted", style="cyan")
+        tbl.add_column("Grounded", no_wrap=True)
+        for rec in data.get("records") or []:
+            tbl.add_row(
+                str(rec.get("trace_id", "")),
+                ", ".join(str(x) for x in (rec.get("knowledge_reach") or [])[:4]),
+                ", ".join(str(x) for x in (rec.get("tools_consulted") or [])[:4]),
+                str(rec.get("grounded")),
+            )
+        console.print(tbl)
+        return 0
+
+    if first == "prove" and len(toks) == 1:
+        if as_json:
+            proof = borg.run_hypothesis_proof_benchmark(allow_network=allow_network)
+            print(json.dumps(proof, indent=2, ensure_ascii=False, default=str))
+            return 0 if proof.get("ok") else 1
+        with console.status("[bold cyan]Running 7-check Borg–Replicator On-The-Fly Hypothesis Proof Benchmark...[/bold cyan]"):
+            proof = borg.run_hypothesis_proof_benchmark(allow_network=allow_network)
+        tbl = Table(
+            title=f"Borg–Replicator Hypothesis Proof Benchmark ({proof['passed']}/{proof['total']} · {proof['hypothesis_verdict']})",
+            box=box.ROUNDED,
+            header_style="bold cyan",
+        )
+        tbl.add_column("Proof Check", style="bold white", no_wrap=True)
+        tbl.add_column("Verdict", no_wrap=True)
+        tbl.add_column("Measured Telemetry", style="cyan")
+        for ch in proof.get("checks") or []:
+            badge = "[bold green]PASS[/bold green]" if ch["ok"] else "[bold red]FAIL[/bold red]"
+            detail = json.dumps({k: v for k, v in ch.items() if k not in ("id", "ok")}, default=str)
+            tbl.add_row(str(ch["id"]), badge, detail[:120])
+        console.print(tbl)
+        console.print(f"[bold {'green' if proof['ok'] else 'red'}]Verdict:[/bold {'green' if proof['ok'] else 'red'}] {proof['hypothesis_verdict']} ({proof['elapsed_ms']}ms)")
+        return 0 if proof.get("ok") else 1
+
+    goal = " ".join(toks).strip()
+    if not goal:
+        console.print("[red]Provide a missing capability/task, `ledger`, or `prove`.[/red]")
+        return 2
+    p_obj = _parse_optional_json_args(raw_args)
+
+    if as_json:
+        res = borg.assimilate_and_execute(
+            goal,
+            task_params=p_obj,
+            skill_name=skill_name,
+            force_assimilate=force,
+            allow_network=allow_network,
+            engine=engine,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=str))
+        return 0 if res.get("ok") else 1
+
+    with console.status("[bold cyan]Borg–Replicator running: wall -> coherence_gate -> gap_detect -> acquire -> replicate -> verify -> assimilate -> run...[/bold cyan]"):
+        res = borg.assimilate_and_execute(
+            goal,
+            task_params=p_obj,
+            skill_name=skill_name,
+            force_assimilate=force,
+            allow_network=allow_network,
+            engine=engine,
+        )
+
+    if res.get("blocked"):
+        console.print(Panel(f"[bold red]REFUSED ({res.get('action')}):[/bold red] {res.get('reason')}\nTraversal: `{' -> '.join(res.get('traversal') or [])}`", title="Borg–Replicator Governance Wall", border_style="red"))
+        return 1
+
+    if res.get("code"):
+        console.print(
+            Panel(
+                Syntax(str(res["code"]).rstrip(), "python", line_numbers=True, word_wrap=True),
+                title=f"[bold green]Assimilated Skill: {res.get('skill_name')}[/bold green] ({res.get('action')})",
+                subtitle=f"via={res.get('synthesized_via')} · sha256={res.get('code_sha256')} · aperture={(res.get('coherence_gate') or {}).get('aperture')} · {res.get('elapsed_ms')}ms",
+                border_style="green" if res.get("ok") else "yellow",
+            )
+        )
+    summary_view = {
+        "ok": res.get("ok"),
+        "action": res.get("action"),
+        "skill_name": res.get("skill_name"),
+        "gap_detected": res.get("gap_detected"),
+        "assimilated_new_skill": res.get("assimilated_new_skill"),
+        "traversal": res.get("traversal"),
+        "sources_consulted": (res.get("acquisition") or {}).get("sources_consulted", []),
+        "assimilation_gate": res.get("assimilation_gate"),
+        "execution_result": (res.get("execution") or {}).get("return_value"),
+    }
+    console.print_json(data=json.loads(json.dumps(summary_view, default=str)))
+    return 0 if res.get("ok") else 1
+
+
 def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) -> ThreadingHTTPServer:
     """Build the OpenAI-compatible 32K Flagship HTTP + Real-Time SSE Server."""
 
@@ -1668,6 +1797,9 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                         "oss_ecosystem_catalog": OSS_ECOSYSTEM_CATALOG,
                     },
                 )
+                return
+            if p == "/v1/borg/ledger":
+                self._send(200, BorgReplicatorEngine.read_collective_ledger(limit=30))
                 return
             if p == "/v1/models":
                 self._send(
@@ -1901,6 +2033,20 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_do.add_argument("--allow-mutations", action="store_true", help="Permit guarded mutating tools inside the plan")
     p_do.add_argument("--dry-run", action="store_true", help="Show the planned multi-step tool/skill DAG without executing")
     p_do.add_argument("--no-llm", action="store_true", help="Skip final Flagship-7B prose takeaway for ultra-fast deterministic output")
+
+    # 5a4. assimilate / replicate (Borg–Replicator on-the-fly skill acquisition, cloning, & immediate execution)
+    for alias_name in ("assimilate", "replicate"):
+        p_as = sub.add_parser(
+            alias_name,
+            parents=[common],
+            help="Borg-Replicator on-the-fly skill assimilation: detect gap -> acquire -> clone -> verify -> integrate -> execute",
+        )
+        p_as.add_argument("target", nargs="*", help="Missing capability/task, `ledger`, or `prove` (7-check hypothesis proof)")
+        p_as.add_argument("--args", default="", help="Optional JSON object or key=val input parameters for immediate execution")
+        p_as.add_argument("--name", default="", help="Optional explicit skill identifier")
+        p_as.add_argument("--force", action="store_true", help="Force fresh Borg assimilation even if a similar skill exists")
+        p_as.add_argument("--no-network", action="store_true", help="Restrict acquisition to local stdlib/Mycelia/curated catalog")
+        p_as.add_argument("--limit", type=int, default=20, help="Max ledger rows when target=ledger")
 
     # 5b. run (top-level shortcut to execute any validated L1-L4 skill or workflow DAG)
     p_run = sub.add_parser("run", parents=[common], help="Execute a validated L1-L4 skill or multi-skill workflow DAG directly")
@@ -2275,6 +2421,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             allow_mutations=bool(args.allow_mutations),
             dry_run=bool(args.dry_run),
             no_llm=bool(args.no_llm),
+            as_json=args.json,
+        )
+
+    if cmd in ("assimilate", "replicate"):
+        return _handle_assimilate_command(
+            console,
+            engine,
+            targets=args.target or [],
+            raw_args=args.args,
+            skill_name=args.name,
+            force=bool(args.force),
+            allow_network=not bool(args.no_network),
+            limit=int(args.limit),
             as_json=args.json,
         )
 
