@@ -531,7 +531,7 @@ def uc7():
     chain = TemporalHashChain()
 
     def _zpe_gov(gamma: float, grounded: bool):
-        from aureon.queen.temporal_ground import PHI_INV, ZPEGroundState
+        from aureon.queen.temporal_ground import PHI_INV
         return ZPEGroundState(
             lambda_zp=LAMBDA_ZP, lambda_t=gamma,
             zpe_distance=abs(gamma - GAMMA_TARGET),

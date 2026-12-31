@@ -5609,7 +5609,6 @@ Object.entries(systems).forEach(([name, online]) => {
         print("=" * 70)
         
         # Start systems initialization in background thread
-        import threading
         init_thread = threading.Thread(target=self.initialize_systems, daemon=True)
         init_thread.start()
         

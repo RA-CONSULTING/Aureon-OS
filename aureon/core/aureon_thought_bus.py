@@ -319,35 +319,32 @@ class RedisThoughtBus:
 # SINGLETON ACCESS (AUTO-DETECTS ENVIRONMENT)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-_thought_bus_instance: Optional[Any] = None
+_legacy_thought_bus_instance: Optional[Any] = None
 _bus_lock = threading.Lock()
 
-def get_thought_bus() -> Any:
+def get_legacy_redis_thought_bus() -> Any:
     """
-    Get the singleton ThoughtBus instance.
-    
+    Get the legacy Redis/File ThoughtBus instance (retained for backwards compatibility).
+
     Automatically chooses the appropriate implementation:
     - RedisThoughtBus if AUREON_REDIS_URL is set (production)
     - FileThoughtBus for local development
-    
-    This ensures 100% connectivity in production while maintaining
-    ease of development locally.
     """
-    global _thought_bus_instance
-    
+    global _legacy_thought_bus_instance
+
     with _bus_lock:
-        if _thought_bus_instance is None:
+        if _legacy_thought_bus_instance is None:
             redis_url = os.getenv("AUREON_REDIS_URL")
-            
+
             if redis_url:
                 print("🧠 Using RedisThoughtBus (production mode)")
-                _thought_bus_instance = RedisThoughtBus(redis_url)
-                _thought_bus_instance.start()
+                _legacy_thought_bus_instance = RedisThoughtBus(redis_url)
+                _legacy_thought_bus_instance.start()
             else:
                 print("🧠 Using FileThoughtBus (development mode)")
-                _thought_bus_instance = FileThoughtBus()
-    
-    return _thought_bus_instance
+                _legacy_thought_bus_instance = FileThoughtBus()
+
+    return _legacy_thought_bus_instance
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

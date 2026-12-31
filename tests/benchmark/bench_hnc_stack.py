@@ -516,7 +516,6 @@ suite("B10 · Self-enhancement engine — sandbox stress")
 from aureon.queen.self_enhancement_engine import SelfEnhancementEngine
 
 # Stress the sandbox directly with a battery of generated code patterns
-from aureon.queen.self_enhancement_engine import SelfEnhancementEngine
 
 eng = SelfEnhancementEngine()
 

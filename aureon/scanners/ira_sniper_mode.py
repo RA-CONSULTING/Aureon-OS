@@ -98,21 +98,6 @@ SNIPER_CONFIG = {
     'SHOW_QUOTES': True,             # Show wisdom quotes on wins
 }
 
-def get_sniper_config() -> Dict[str, Any]:
-    """Get the current sniper configuration."""
-    return SNIPER_CONFIG.copy()
-
-# Placeholder for lazy-loaded Celtic Sniper (defined later in file)
-IRA_SNIPER_MODE = None
-
-def get_celtic_sniper(dry_run: bool = False):
-    """Get or create the global Celtic Sniper instance (lazy loading)."""
-    global IRA_SNIPER_MODE
-    if IRA_SNIPER_MODE is None:
-        # IraCelticSniper is defined later in this file
-        IRA_SNIPER_MODE = IraCelticSniper(dry_run=dry_run)
-    return IRA_SNIPER_MODE
-
 # =============================================================================
 # 🇮🇪🎯 IRAKillScanner - Alias for Orca Kill Cycle compatibility
 # =============================================================================

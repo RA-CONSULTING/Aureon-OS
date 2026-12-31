@@ -2415,7 +2415,7 @@ class AutonomyExecutor:
                     recent = hist[-100:]  # last 100 validations
                     positive = sum(1 for v in recent 
                                   if isinstance(v, dict) 
-                                  and v.get('direction_correct') == True 
+                                  and v.get('direction_correct') is True 
                                   and float(v.get('actual_edge', 0)) > 0)
                     negative = sum(1 for v in recent 
                                   if isinstance(v, dict) 

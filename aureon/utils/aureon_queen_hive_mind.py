@@ -4756,7 +4756,7 @@ class QueenHiveMind:
         
         return consensus
     
-    def get_cosmic_state(self) -> Dict[str, Any]:
+    def _legacy_sync_get_cosmic_state(self) -> Dict[str, Any]:
         """
         Get the current cosmic state from all planetary/harmonic systems.
         The Queen uses this for enhanced decision-making.
@@ -9286,7 +9286,7 @@ I will NOT sell at a loss when the market is down. 👑
     # THE QUEEN SPEAKS - Communication interface
     # ═══════════════════════════════════════════════════════════════════════════════
     
-    def speak(self) -> str:
+    def _legacy_speak_summary(self) -> str:
         """The Queen speaks her current state and wisdom"""
         state_descriptions = {
             QueenState.SLEEPING: "I am deep in dreams, processing the wisdom of ages...",
@@ -10586,7 +10586,6 @@ into my trading harmonics. Let's use this to WIN! 🐝💰
         }
         
         data = thoughts_db.get(category, thoughts_db["existence"])
-        import random
         
         return {
             "main_thought": random.choice(data["thoughts"]),

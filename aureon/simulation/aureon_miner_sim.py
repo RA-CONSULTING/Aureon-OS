@@ -367,16 +367,6 @@ def calculate_daily_profit(hashrate_th: float) -> float:
     """Calculate daily profit in USD"""
     btc_earned = calculate_btc_per_day(hashrate_th)
     revenue = btc_earned * BTC_PRICE_USD
-    power_cost = (POWER_WATTS / 1000) * 24 * ELECTRICITY_COST_KWH
-    return revenue - power_cost
-
-
-
-
-def calculate_daily_profit(hashrate_th: float) -> float:
-    """Calculate daily profit in USD"""
-    btc_earned = calculate_btc_per_day(hashrate_th)
-    revenue = btc_earned * BTC_PRICE_USD
     
     # Power cost (24 hours)
     power_cost = (POWER_WATTS / 1000) * 24 * ELECTRICITY_COST_KWH

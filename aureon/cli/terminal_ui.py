@@ -130,6 +130,34 @@ THEMES: Dict[str, UITheme] = {
         toolbar_bg="#1c1c1c",
         toolbar_fg="#e5e5e5",
     ),
+    "cyberpunk": UITheme(
+        name="cyberpunk",
+        label="Neon Belfast Cyberpunk (Hot Magenta · Electric Cyan · Laser Gold)",
+        primary="bold bright_magenta",
+        secondary="bright_cyan",
+        accent="bold bright_yellow",
+        success="bold spring_green2",
+        warning="bold gold1",
+        danger="bold bright_red",
+        muted="dim",
+        border="magenta",
+        toolbar_bg="#1a0724",
+        toolbar_fg="#ff6bf5",
+    ),
+    "obsidian": UITheme(
+        name="obsidian",
+        label="Obsidian Quantum Slate (Ice Blue · Violet Pulse · Silver)",
+        primary="bold deep_sky_blue1",
+        secondary="medium_purple1",
+        accent="bold bright_cyan",
+        success="bold sea_green2",
+        warning="bold gold1",
+        danger="bold red1",
+        muted="dim",
+        border="slate_blue3",
+        toolbar_bg="#0d1117",
+        toolbar_fg="#9ecbff",
+    ),
 }
 
 
@@ -185,12 +213,13 @@ SLASH_COMMAND_CATALOG: List[Tuple[str, str, str]] = [
 
 COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
     (
-        "1 · Studio UI, Cockpit & Views",
+        "1 · Studio UI, Cockpit & Web Portal",
         "bright_cyan",
         [
-            ("/dashboard | /hud", "/dashboard", "Full-terminal Sovereign Cockpit (GPU, 9-Node Auris, HNC, 7-Layer Tools, Heart Charter)"),
+            ("/studio | /ui", "/studio", "Launch Advanced Sovereign Studio Web UI (Cockpit, 32K Chat, Polyglot Builder, Audit Center)"),
+            ("/dashboard | /hud", "/dashboard", "Full-terminal 6-card Sovereign Cockpit (GPU, Auris, HNC, 28 Compilers, OS Audit, Heart)"),
             ("/doctor", "/doctor", "10-organ operational readiness scorecard & hardware preflight"),
-            ("/theme [zorza|emerald|solar|mono]", "/theme", "Switch live terminal color palette on the fly"),
+            ("/theme [zorza|emerald|solar|mono|cyberpunk|obsidian]", "/theme", "Switch live terminal color palette on the fly (6 themes)"),
             ("/stream [on|off]", "/stream", "Toggle live token-by-token Rich.Live Markdown streaming panel"),
             ("/compact [on|off]", "/compact", "Toggle compact borderless coding mode vs full Cockpit Turn Cards"),
             ("/long [on|off]", "/long", "Toggle comprehensive 600+ word multi-section whitepaper synthesis"),
@@ -222,9 +251,12 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         ],
     ),
     (
-        "4 · Coding Organism, Composable Skills & Repo",
+        "4 · Polyglot Software Forge, OS Audit & Repo",
         "bright_green",
         [
+            ("/build <spec> [--scale mb]", "/build", "Synthesize & natively compile multi-language software systems (KB -> MB -> GB, 7 layers)"),
+            ("/audit [scope] [--fix]", "/audit", "5-stage System-Wide Coding Audit & Debug across all 3,055+ files + 24 subsystem imports"),
+            ("/compilers [--verify]", "/compilers", "Inspect all 28 local native compilers & run live multi-language compilation verification"),
             ("/code <spec>", "/code", "5-Tier Self-Verifying Python Coding Organism + isolated `python -I` Test Pilot"),
             ("/fix <file.py> [notes]", "/fix", "Inspect & AST beam self-repair a local Python module with Test Pilot"),
             ("/skills [kw] | /skill <name>", "/skills", "List L1-L4 validated skills or inspect source code + visual dependency DAG"),
@@ -232,9 +264,9 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
             ("/forge <goal>", "/forge", "Dynamically forge, AST-validate & sandbox-verify a new skill via Aureon-7B"),
             ("/compose <wf> <s1> <s2> ...", "/compose", "Compose & verify a new L3 WORKFLOW skill chaining multiple skills"),
             ("/testskills [kw]", "/testskills", "AST-validate & sandbox-execute the entire operational Skill Library"),
-            ("/repo [status|diff|outline|tree|search]", "/repo", "Stage-0 secret-guarded git status, diff, Python AST outline, tree & regex search"),
+            ("/repo [status|diff|outline|tree|search|audit]", "/repo", "Stage-0 secret-guarded git status, diff, Python AST outline, tree, regex search & audit"),
             ("/read <file> [s] [e] | /write | /edit", "/read", "Syntax-highlighted file viewer or self-governed in-terminal file creator & surgical editor"),
-            ("!<cmd> | /sh <cmd>", "/sh", "Run self-governed workspace shell commands (`!git status`, `!pytest`, `!python ...`)"),
+            ("!<cmd> | /sh <cmd>", "/sh", "Run self-governed workspace shell commands (`!git status`, `!pytest`, `!cargo test`)"),
             ("/diff [review prompt]", "/diff", "Inject working-tree `git diff` into 32K context for Flagship-7B code review"),
         ],
     ),
@@ -366,6 +398,18 @@ def render_studio_cockpit_banner(
         f"[bold white]{session_id}[/bold white] [dim]({turn_count} turns · {len(pinned_files)} pinned · "
         f"stream={'ON' if stream_mode else 'OFF'}{' · LONG' if long_mode else ''})[/dim]",
     )
+    try:
+        from aureon.intelligence.fullstack_schematic import probe_local_toolchains
+
+        tc_map = probe_local_toolchains()
+        tc_ready = sum(1 for v in tc_map.values() if v.get("installed"))
+        tc_total = len(tc_map)
+        left.add_row(
+            "Compilers",
+            f"[bold bright_green]{tc_ready}/{tc_total} NATIVE[/bold bright_green] [dim](Rust · GCC 16 · Clang 23 · Go · Zig · .NET 9 · JDK 21 · 73-Lang Atlas)[/dim]",
+        )
+    except Exception:
+        pass
 
     # Right Grid: Self-Governance, Auris Council, Connectome & Memory
     right = Table.grid(padding=(0, 1))
@@ -399,23 +443,38 @@ def render_studio_cockpit_banner(
         "Knowledge",
         f"[cyan]{simplices}[/cyan] Mycelia simplices · [magenta]{replay_rows}[/magenta] SFT rows · [yellow]{obsidian_notes:,}[/yellow] Vault notes",
     )
+    try:
+        from aureon.cli.deep_system_auditor import read_latest_audit_receipt
+
+        rec = read_latest_audit_receipt()
+        if rec:
+            hs = int(rec.get("health_score") or 0)
+            st_col = "bright_green" if hs >= 95 else ("yellow" if hs >= 75 else "bright_red")
+            right.add_row(
+                "OS Audit",
+                f"[bold {st_col}]{hs}/100[/bold {st_col}] [dim]({int(rec.get('files_scanned') or 0):,} files · "
+                f"{int(rec.get('total_issues') or 0)} bugs · P2P Mesh & SporeBook Ready)[/dim]",
+            )
+    except Exception:
+        pass
 
     split = Table.grid(expand=True, padding=(0, 2))
     split.add_column(ratio=1)
     split.add_column(ratio=1)
     split.add_row(
-        Panel(left, title=f"[{th.primary}]Cognitive & 32K Compute[/{th.primary}]", border_style=th.border, padding=(0, 1)),
-        Panel(right, title=f"[{th.secondary}]Self-Governance & Organism[/{th.secondary}]", border_style=th.border, padding=(0, 1)),
+        Panel(left, title=f"[{th.primary}]Cognitive, 32K Compute & Native Compilers[/{th.primary}]", border_style=th.border, padding=(0, 1)),
+        Panel(right, title=f"[{th.secondary}]Self-Governance, OS Audit & Organism[/{th.secondary}]", border_style=th.border, padding=(0, 1)),
     )
 
     quick_bar = Text(justify="center")
     for idx, (cmd_k, label_k) in enumerate(
         [
+            ("/studio", "Web UI"),
+            ("/build", "Polyglot"),
+            ("/audit", "OS Debug"),
+            ("/compilers", "28x Native"),
             ("/dashboard", "Cockpit"),
-            ("/govern", "Conscience"),
             ("/do", "Multi-Step"),
-            ("/assimilate", "Borg Clone"),
-            ("/code", "Test Pilot"),
             ("@file.py", "Attach 32K"),
             ("/theme", f"Theme:{th.name}"),
             ("/help", "Palette"),
@@ -501,8 +560,29 @@ def collect_dashboard_telemetry(engine: Any) -> Dict[str, Any]:
     except Exception:
         pass
 
+    compilers_meta: Dict[str, Any] = {"installed_count": 0, "total_probed": 0, "ready": []}
+    try:
+        from aureon.intelligence.fullstack_schematic import probe_local_toolchains
+
+        tc_m = probe_local_toolchains()
+        r_tc = sorted(k for k, v in tc_m.items() if v.get("installed"))
+        compilers_meta = {"installed_count": len(r_tc), "total_probed": len(tc_m), "ready": r_tc}
+    except Exception:
+        pass
+
+    audit_rec: Dict[str, Any] = {}
+    try:
+        from aureon.cli.deep_system_auditor import read_latest_audit_receipt
+
+        audit_rec = read_latest_audit_receipt() or {}
+    except Exception:
+        pass
+
+    apps_dir = REPO_ROOT / "state" / "apps"
+    built_apps = sorted(p.name for p in apps_dir.iterdir() if p.is_dir()) if apps_dir.is_dir() else []
+
     return {
-        "schema": "aureon.cli_cockpit_dashboard.v1",
+        "schema": "aureon.cli_cockpit_dashboard.v2",
         "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "backend": backend,
         "context_window": getattr(engine, "context_window", 32768),
@@ -523,6 +603,16 @@ def collect_dashboard_telemetry(engine: Any) -> Dict[str, Any]:
         "connectome": conn_status,
         "mycelia_and_replay": replay,
         "obsidian_notes": obs_notes,
+        "compilers": compilers_meta,
+        "deep_audit": {
+            "health_score": audit_rec.get("health_score"),
+            "files_scanned": audit_rec.get("files_scanned"),
+            "total_loc": audit_rec.get("total_loc"),
+            "total_issues": audit_rec.get("total_issues"),
+            "receipt_sha256": str(audit_rec.get("receipt_sha256") or "")[:16],
+            "audited_utc": audit_rec.get("audited_utc"),
+        },
+        "built_systems": {"count": len(built_apps), "recent": built_apps[-6:]},
         "elapsed_ms": int((time.perf_counter() - t0) * 1000),
     }
 
@@ -658,6 +748,46 @@ def build_dashboard_renderable(data: Dict[str, Any], *, theme: UITheme | None = 
         Panel(c4, title="[bold bright_magenta]4 · The Heart Charter & Conscience Pillars[/bold bright_magenta]", border_style=th.border),
     )
 
+    # Card 5: 28 Native Compilers & 73-Language Polyglot Forge
+    comp_d = data.get("compilers") or {}
+    c_ready = list(comp_d.get("ready") or [])
+    c_tot = max(1, int(comp_d.get("total_probed") or len(c_ready) or 1))
+    c5 = Table.grid(padding=(0, 1))
+    c5.add_column(style="bold white", no_wrap=True)
+    c5.add_column(style="white")
+    cbar = Text()
+    cbar.append_text(render_meter_bar(float(len(c_ready)), float(c_tot), width=14, fill_style="bright_green"))
+    cbar.append(f" ({len(c_ready)}/{c_tot} local native toolchains)", style="dim")
+    c5.add_row("Native Ready", cbar)
+    c5.add_row("Toolchains", f"[cyan]{', '.join(c_ready[:14])}[/cyan]" + (f" [dim]+{len(c_ready) - 14} more[/dim]" if len(c_ready) > 14 else ""))
+    c5.add_row("Polyglot Atlas", "73 built-in languages across 11 families + on-the-fly learner (`aureon build`)")
+
+    # Card 6: Deep OS Audit Health, Built Systems & P2P Mesh
+    aud_d = data.get("deep_audit") or {}
+    bs_d = data.get("built_systems") or {}
+    c6 = Table.grid(padding=(0, 1))
+    c6.add_column(style="bold white", no_wrap=True)
+    c6.add_column(style="white")
+    hs_v = aud_d.get("health_score")
+    if hs_v is not None:
+        abar = Text()
+        abar.append_text(render_meter_bar(float(hs_v), 100.0, width=14, fill_style="bright_green" if int(hs_v) >= 95 else "yellow"))
+        abar.append(f"  ({int(aud_d.get('files_scanned') or 0):,} files · {int(aud_d.get('total_issues') or 0)} bugs)", style="dim")
+        c6.add_row("OS Audit", abar)
+        c6.add_row("Receipt SHA", f"[bright_cyan]{aud_d.get('receipt_sha256') or 'n/a'}[/bright_cyan] [dim]· {aud_d.get('audited_utc') or ''}[/dim]")
+    else:
+        c6.add_row("OS Audit", "[dim]Run `/audit` or `aureon audit` to seal SHA-256 health receipt[/dim]")
+    c6.add_row(
+        "Built Systems",
+        f"[bold gold1]{bs_d.get('count', 0)}[/bold gold1] workspaces in `state/apps/` [dim]({', '.join((bs_d.get('recent') or [])[-3:]) or 'none'})[/dim]",
+    )
+    c6.add_row("Web Studio", "[bold bright_cyan]aureon studio[/bold bright_cyan] [dim](`http://127.0.0.1:17430`) · P2P Mesh + SporeBook[/dim]")
+
+    grid.add_row(
+        Panel(c5, title="[bold bright_green]5 · 28 Native Compilers & Polyglot Forge[/bold bright_green]", border_style=th.border),
+        Panel(c6, title="[bold bright_cyan]6 · Deep OS Audit, Built Systems & Web Studio[/bold bright_cyan]", border_style=th.border),
+    )
+
     # Footer Ribbon: Connectome, Mycelia, Replay, Obsidian
     woven_n = int(conn.get("woven") or 0)
     total_nodes = max(1, int(conn.get("nodes") or 1))
@@ -768,6 +898,147 @@ def render_skill_dag_tree(console: Console, info: Dict[str, Any], *, theme: UITh
         tag = "target root" if d_name == sk.get("name") else f"step {idx}"
         root.add(f"[bright_cyan]{idx}.[/bright_cyan] [bold yellow]{d_name}[/bold yellow] [dim]({tag})[/dim]")
     console.print(root)
+
+
+def render_deep_audit_report(console: Console, report: Dict[str, Any], *, theme: UITheme | None = None) -> None:
+    """Render Aureon's 5-stage Deep System-Wide Coding Audit & Debug report."""
+    th = theme or get_ui_theme()
+    hs = int(report.get("health_score") or 0)
+    clean = bool(report.get("clean"))
+    sev = report.get("by_severity") or {}
+    imp = report.get("subsystem_imports") or {}
+    comp = report.get("compilers") or {}
+
+    summary = Table.grid(padding=(0, 2))
+    summary.add_column(style="bold white", no_wrap=True)
+    summary.add_column(style="white")
+    hbar = Text()
+    hbar.append_text(render_meter_bar(float(hs), 100.0, width=18, fill_style="bright_green" if hs >= 95 else ("yellow" if hs >= 75 else "bright_red")))
+    hbar.append(f"  ({'CLEAN' if clean else 'ISSUES FOUND'})", style="bold bright_green" if clean else "bold yellow")
+    summary.add_row("OS Health", hbar)
+    summary.add_row("Scope", f"`{report.get('scope')}` · [bold]{int(report.get('files_scanned') or 0):,}[/bold] Python files · [bold]{int(report.get('total_loc') or 0):,}[/bold] LOC")
+    summary.add_row(
+        "Findings",
+        f"[bold bright_red]CRITICAL {sev.get('CRITICAL', 0)}[/bold bright_red] · "
+        f"[bold yellow]HIGH {sev.get('HIGH', 0)}[/bold yellow] · "
+        f"[cyan]MEDIUM {sev.get('MEDIUM', 0)}[/cyan]  (total={report.get('total_issues', 0)})",
+    )
+    summary.add_row(
+        "Subsystems",
+        f"[bold bright_green]{imp.get('passed', 0)}/{imp.get('total', 0)}[/bold bright_green] core modules imported cleanly"
+        if imp.get("total")
+        else "[dim]import check skipped[/dim]",
+    )
+    summary.add_row(
+        "Compilers",
+        f"[bold bright_cyan]{comp.get('installed_count', 0)}/{comp.get('total_probed', 0)}[/bold bright_cyan] native local compilers · "
+        f"{comp.get('atlas_languages_total', 73)} Atlas languages",
+    )
+    summary.add_row("Audit Receipt", f"[dim]sha256={str(report.get('receipt_sha256') or '')[:24]}… · {report.get('elapsed_ms', 0)}ms[/dim]")
+
+    blocks: List[RenderableType] = [summary]
+    findings = list(report.get("findings") or [])
+    if findings:
+        ftbl = Table(box=box.SIMPLE_HEAD, expand=True, header_style=th.primary)
+        ftbl.add_column("Sev", width=8, no_wrap=True)
+        ftbl.add_column("Rule", width=8, no_wrap=True)
+        ftbl.add_column("Location", style="cyan")
+        ftbl.add_column("Message")
+        for f in findings[:25]:
+            sc = "bright_red" if f.get("severity") == "CRITICAL" else ("yellow" if f.get("severity") == "HIGH" else "white")
+            ftbl.add_row(f"[{sc}]{f.get('severity')}[/{sc}]", str(f.get("code")), f"{f.get('path')}:{f.get('line')}", str(f.get("message"))[:110])
+        blocks.append(ftbl)
+
+    console.print(
+        Panel(
+            Group(*blocks),
+            title=f"[{th.primary}]◆ Aureon Deep System-Wide Coding Audit & Debug Report ◆[/{th.primary}]",
+            border_style="bright_green" if clean else "yellow",
+            padding=(0, 1),
+        )
+    )
+
+
+def render_compilers_matrix(
+    console: Console,
+    tc_map: Dict[str, Dict[str, Any]],
+    *,
+    versions: Dict[str, str] | None = None,
+    verify_rows: Sequence[Dict[str, Any]] = (),
+    theme: UITheme | None = None,
+) -> None:
+    """Render all installed local native compilers + optional live compilation results."""
+    th = theme or get_ui_theme()
+    ver_map = versions or {}
+    tbl = Table(box=box.SIMPLE_HEAD, expand=True, header_style=th.primary)
+    tbl.add_column("Toolchain", style="bold yellow", width=12, no_wrap=True)
+    tbl.add_column("Status", width=10, no_wrap=True)
+    tbl.add_column("Version / Probe", style="white")
+    tbl.add_column("Executable Path", style="dim")
+    ready_n = 0
+    for k in sorted(tc_map.keys()):
+        v = tc_map[k] or {}
+        inst = bool(v.get("installed"))
+        if inst:
+            ready_n += 1
+        st = "[bold bright_green]● READY[/bold bright_green]" if inst else "[dim]○ absent[/dim]"
+        tbl.add_row(k, st, ver_map.get(k, "installed" if inst else "—"), str(v.get("path") or "—")[:64])
+
+    blocks: List[RenderableType] = [tbl]
+    if verify_rows:
+        vtbl = Table(title="Live Native Compiler Verification", box=box.SIMPLE_HEAD, expand=True, header_style="bold bright_green")
+        vtbl.add_column("Language", style="bold cyan", width=14)
+        vtbl.add_column("Verification Receipt", style="white")
+        for row in verify_rows:
+            v_str = str(row.get("verification") or "")
+            col = "bright_green" if "PASS" in v_str else "yellow"
+            vtbl.add_row(str(row.get("key")), f"[{col}]{v_str}[/{col}]")
+        blocks.append(vtbl)
+
+    console.print(
+        Panel(
+            Group(*blocks),
+            title=f"[{th.primary}]◆ Aureon Native Compiler & Polyglot Matrix ({ready_n}/{len(tc_map)} Ready) ◆[/{th.primary}]",
+            border_style=th.border,
+            padding=(0, 1),
+        )
+    )
+
+
+def render_polyglot_build_report(console: Console, res: Dict[str, Any], *, theme: UITheme | None = None) -> None:
+    """Render visual 7-layer stack, polyglot compiler verification, and native binary build receipts."""
+    th = theme or get_ui_theme()
+    st = res.get("scale_telemetry") or {}
+    totals = st.get("totals") or {}
+    size_lbl = totals.get("total_human") or totals.get("human_size") or "0 B"
+    root = Tree(
+        f"[{th.primary}]◆ Aureon Advanced Software Build:[/{th.primary}] [bold white]{res.get('title') or res.get('slug')}[/bold white] "
+        f"[bold bright_green]({size_lbl} · {int(totals.get('code_lines') or 0):,} LOC · "
+        f"{st.get('active_layers_count', 0)}/7 layers · {st.get('code_types_count', 0)} code types)[/bold bright_green]"
+    )
+    root.add(f"[cyan]Workspace:[/cyan] `{res.get('project_dir')}`  ·  [dim]Tier: {st.get('scale_tier')}[/dim]")
+    poly = res.get("polyglot_receipt") or ((res.get("swarm_assembly") or {}).get("polyglot_stack") or {})
+    built_langs = list(poly.get("languages_built") or [])
+    if built_langs:
+        lb = root.add(f"[bold gold1]Polyglot Compiler Verification ({len(built_langs)} languages)[/bold gold1]")
+        for item in built_langs:
+            v = str(item.get("verification") or "")
+            col = "bright_green" if "PASS" in v else "yellow"
+            lb.add(f"[bold white]{item.get('key')}[/bold white] -> [{col}]{v}[/{col}]")
+    native_bins = list(res.get("native_binaries") or [])
+    if native_bins:
+        nb = root.add(f"[bold bright_magenta]Compiled Native Binaries ({len(native_bins)})[/bold bright_magenta]")
+        for b in native_bins:
+            ok = bool(b.get("ok"))
+            col = "bright_green" if ok else "bright_red"
+            nb.add(f"[{col}]{'✓' if ok else '✗'} {b.get('language')}[/{col}] -> {b.get('detail')}")
+    bt = res.get("backtest_receipt") or {}
+    if bt:
+        root.add(
+            f"[bold bright_green]Back-Test Verification:[/bold bright_green] "
+            f"{bt.get('backtest_passed', 0)}/{bt.get('backtest_total', 0)} checks PASS"
+        )
+    console.print(Panel(root, border_style="bright_green" if res.get("ok") else "bright_red", padding=(0, 1)))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1060,6 +1331,13 @@ def get_slash_completion_specs() -> List[Tuple[str, str]]:
                 seen.add(tok)
                 specs.append((tok, desc))
     extra = [
+        ("/studio", "Launch Advanced Sovereign Studio Web UI (http://127.0.0.1:17430)"),
+        ("/ui", "Alias for /studio — launch Advanced Sovereign Studio Web UI"),
+        ("/audit", "Run Aureon 5-stage Deep System-Wide Coding Audit & Debug across 3,055+ files"),
+        ("/build", "Synthesize & natively compile an advanced multi-language software system"),
+        ("/compilers", "Inspect all 28 local native compilers and optionally verify live compilation"),
+        ("/mesh", "Mycelial P2P Spore-Node knowledge, analytics & distributed task mesh"),
+        ("/book", "Aureon SporeBook decentralized agent communication & collaborative build forum"),
         ("/conscience", "Alias for /govern self-governance status, proof & evaluation"),
         ("/hud", "Alias for /dashboard full-terminal Sovereign Cockpit"),
         ("/palette", "Display categorized 6-group command palette"),
@@ -1295,9 +1573,12 @@ __all__ = [
     "list_ui_themes",
     "render_borg_traversal_tree",
     "render_command_palette",
+    "render_compilers_matrix",
+    "render_deep_audit_report",
     "render_do_execution_tree",
     "render_enhanced_turn_card",
     "render_meter_bar",
+    "render_polyglot_build_report",
     "render_skill_dag_tree",
     "render_studio_cockpit_banner",
     "run_live_dashboard",

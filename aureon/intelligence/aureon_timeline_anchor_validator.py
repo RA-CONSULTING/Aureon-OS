@@ -120,7 +120,6 @@ class ValidationRecord:
         return asdict(self)
 
 
-from aureon.core.metrics import skipped_anchor_counter
 
 @dataclass
 class TimelineAnchor:

@@ -255,11 +255,6 @@ class QuantumBlackBox:
         
         print(f"   💰 TOTAL REAL BALANCE: ${total_usd:.2f}")
         return total_usd
-        
-    async def initialize(self):
-        """Initialize the black box consciousness systems."""
-        # Already initialized in __init__, but make async for compatibility
-        pass
     
     def calculate_geometric_angle(self, prediction: ProbabilityPrediction) -> float:
         """

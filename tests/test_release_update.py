@@ -1726,7 +1726,9 @@ def test_service_identity_is_checked_from_systemd_not_just_unit_name():
     systemd.workspace = PurePosixPath("/srv/aureon/runtime/workspace")
     systemd.unit_root = PurePosixPath("/etc/systemd/system")
     systemd.allowed = {UNIT}
-    def row(user=release.service_identity(UNIT), launcher="cloud_organ.py"):
+    def row(user=None, launcher="cloud_organ.py"):
+        if user is None:
+            user = release.service_identity(UNIT)
         return ("LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=123\nUnitFileState=enabled\nUser=" + user +
                 "\nFragmentPath=/etc/systemd/system/aureon-organ@.service\nExecStart=/srv/aureon/venv/bin/python "
                 "/srv/aureon/runtime/workspace/deployment/google-cloud/" + launcher + " hnc_core\n")

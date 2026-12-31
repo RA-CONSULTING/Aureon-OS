@@ -4575,7 +4575,7 @@ class MultiExchangeOrchestrator:
                 'asset_class': 'cfd'  # forex, indices, commodities
             },
             'alpaca': {
-                'enabled': CONFIG.get('ALPACA_ANALYTICS_ONLY', True) == False,  # Trading disabled by default
+                'enabled': not CONFIG.get('ALPACA_ANALYTICS_ONLY', True),  # Trading disabled by default
                 'quote_currencies': ['USD'],
                 'fee_rate': 0.0025,
                 'max_positions': 10,  # 🔥 BEAST MODE: 10 stock positions!

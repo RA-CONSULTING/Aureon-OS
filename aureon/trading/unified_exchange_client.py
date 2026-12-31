@@ -1736,7 +1736,7 @@ class UnifiedExchangeClient:
                 pass
             return 0.0
 
-    def get_24h_tickers(self) -> List[Dict[str, Any]]:
+    def _legacy_get_24h_tickers(self) -> List[Dict[str, Any]]:
         """Proxy to client, ensuring symbols are returned in canonical form when possible."""
         if hasattr(self.client, 'get_24h_tickers'):
             tks = self.client.get_24h_tickers()
@@ -1752,7 +1752,7 @@ class UnifiedExchangeClient:
             return out
         return []
 
-    def get_ticker(self, symbol: str) -> Dict[str, float]:
+    def _legacy_get_ticker(self, symbol: str) -> Dict[str, float]:
         """Get ticker with normalization applied for this exchange."""
         norm = self.normalize(symbol)
         if hasattr(self.client, 'get_ticker'):

@@ -960,12 +960,46 @@ class MeaningResolver:
             except Exception as e:
                 logger.debug("math via tool registry failed: %s", e)
 
-        # Default fast path: pure-Python eval with no builtins.
+        # Default fast path: pure-Python AST arithmetic evaluator (zero eval()).
         try:
-            val = eval(expr, {"__builtins__": {}}, {})
+            val = self._safe_eval_arithmetic(expr)
             return MathResult(expression=expr, result=str(val), ok=True)
         except Exception as e:
             return MathResult(expression=expr, result="", ok=False, error=str(e))
+
+    @staticmethod
+    def _safe_eval_arithmetic(expr: str) -> int | float:
+        import ast as _ast
+        import operator as _op
+
+        _bin_ops = {
+            _ast.Add: _op.add,
+            _ast.Sub: _op.sub,
+            _ast.Mult: _op.mul,
+            _ast.Div: _op.truediv,
+            _ast.FloorDiv: _op.floordiv,
+            _ast.Mod: _op.mod,
+            _ast.Pow: _op.pow,
+        }
+        _unary_ops = {_ast.UAdd: _op.pos, _ast.USub: _op.neg}
+
+        def _visit(node: _ast.AST) -> int | float:
+            if isinstance(node, _ast.Expression):
+                return _visit(node.body)
+            if isinstance(node, _ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+                return node.value
+            if isinstance(node, _ast.UnaryOp) and type(node.op) in _unary_ops:
+                return _unary_ops[type(node.op)](_visit(node.operand))
+            if isinstance(node, _ast.BinOp) and type(node.op) in _bin_ops:
+                left = _visit(node.left)
+                right = _visit(node.right)
+                if isinstance(node.op, _ast.Pow) and abs(right) > 1000:
+                    raise ValueError("exponent too large")
+                return _bin_ops[type(node.op)](left, right)
+            raise ValueError(f"unsupported expression node: {type(node).__name__}")
+
+        tree = _ast.parse(expr, mode="eval")
+        return _visit(tree)
 
     @staticmethod
     def _parse_execute_shell_result(expr: str, raw: Any) -> MathResult:

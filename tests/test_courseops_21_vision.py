@@ -23,8 +23,10 @@ def _png_frame(
     rectangles: list[tuple[tuple[int, int, int, int], tuple[int, int, int]]],
     *,
     size: tuple[int, int] = (500, 360),
-    window_rect: WindowRect = WindowRect(left=30, top=25, width=420, height=310),
+    window_rect: WindowRect | None = None,
 ) -> CapturedScreen:
+    if window_rect is None:
+        window_rect = WindowRect(left=30, top=25, width=420, height=310)
     image = Image.new("RGB", size, "white")
     draw = ImageDraw.Draw(image)
     for bounds, color in rectangles:

@@ -469,7 +469,6 @@ class QuackCommandos:
             return max(0, base_available)
         
         # Check for borrowable slots from idle commandos
-        import time
         now = time.time()
         borrowable = 0
         
@@ -499,7 +498,6 @@ class QuackCommandos:
     
     def record_entry(self, symbol: str, commando: str):
         """Record that a commando owns a position"""
-        import time
         self.position_owners[symbol] = commando
         self.last_activity[commando] = time.time()
         logger.info(f"🦆 {commando.upper()} claimed {symbol} | Active slots: {self.get_active_slots(commando)}/{self.slot_config.get(commando, 0)}")
@@ -528,7 +526,6 @@ class QuackCommandos:
           - reason: Why this target
           - score: Priority score
         """
-        import time
         recommendations = []
         
         # 🦁 LION: Pride coherence-based entries
@@ -619,7 +616,6 @@ class QuackCommandos:
     
     def get_status(self) -> str:
         """Get commando status report with ecosystem slots"""
-        import time
         now = time.time()
         
         def slot_status(commando):

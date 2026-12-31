@@ -1013,7 +1013,6 @@ def update_subsystems():
     SUBSYSTEM_STATE = {}
 
     # Group snapshots by symbol
-    from collections import defaultdict
     by_symbol = defaultdict(list)
     for snap in MARKET_SNAPSHOTS[-500:]:  # last 500 snapshots
         by_symbol[snap['symbol']].append(snap['data'])

@@ -571,14 +571,9 @@ try:
 except ImportError:
     EnhancedProbabilityNexus = None
 
-try:
-    from aureon.simulation.aureon_internal_multiverse import InternalMultiverse
-    # INTERNAL_MULTIVERSE_AVAILABLE = True
-    # safe_print("🌌 Internal Multiverse LOADED!")
-    safe_print("🌌 Internal Multiverse DISBALED FOR SPEED!")
-    InternalMultiverse = None
-except ImportError:
-    InternalMultiverse = None
+# Internal Multiverse intentionally disabled for speed
+safe_print("🌌 Internal Multiverse DISBALED FOR SPEED!")
+InternalMultiverse = None
 
 try:
     from aureon.utils.aureon_miner_brain import MinerBrain
@@ -2109,7 +2104,6 @@ class GroundingReality:
 # 🧠 PATH MEMORY (LIGHTWEIGHT REINFORCEMENT WITH PERSISTENCE)
 # ════════════════════════════════════════════════════════════════════════════
 
-import json
 
 PATH_MEMORY_FILE = "labyrinth_path_memory.json"
 

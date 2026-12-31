@@ -106,7 +106,7 @@ class TestPositionClose:
         assert 'SOLUSDC' in self.integration.position_outcomes
         outcomes = self.integration.position_outcomes['SOLUSDC']
         assert len(outcomes) == 1
-        assert outcomes[0]['win'] == True
+        assert outcomes[0]['win'] is True
         assert outcomes[0]['exit_reason'] == 'TP_HIT'
         assert outcomes[0]['realized_pnl'] == 95.0
     

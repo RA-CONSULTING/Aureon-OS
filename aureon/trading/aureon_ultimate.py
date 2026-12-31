@@ -1911,7 +1911,7 @@ class AureonUltimate:
     # 🌉 Bridge Integration Methods
     # ─────────────────────────────────────────────────────────
     
-    def sync_bridge(self):
+    def _legacy_sync_bridge(self):
         """Sync state with Aureon Bridge for Ultimate ↔ Unified communication"""
         if not BRIDGE_AVAILABLE or not self.bridge:
             return
@@ -1978,7 +1978,7 @@ class AureonUltimate:
         except Exception as e:
             logger.warning(f"⚠️ Bridge sync error: {e}")
     
-    def publish_opportunities_to_bridge(self, opportunities: List[Dict]):
+    def _legacy_publish_opportunities_to_bridge(self, opportunities: List[Dict]):
         """Publish top opportunities to bridge for Unified system"""
         if not BRIDGE_AVAILABLE or not self.bridge:
             return
@@ -2007,7 +2007,7 @@ class AureonUltimate:
         except Exception as e:
             logger.warning(f"⚠️ Failed to publish opportunities to bridge: {e}")
     
-    def consume_unified_opportunities(self) -> List[Dict]:
+    def _legacy_consume_unified_opportunities(self) -> List[Dict]:
         """Get opportunities from Unified system via bridge"""
         if not BRIDGE_AVAILABLE or not self.bridge:
             return []
@@ -2049,7 +2049,7 @@ class AureonUltimate:
             logger.warning(f"⚠️ Failed to consume Unified opportunities: {e}")
             return []
     
-    def check_bridge_commands(self):
+    def _legacy_check_bridge_commands(self):
         """Process control commands from bridge"""
         if not BRIDGE_AVAILABLE or not self.bridge:
             return

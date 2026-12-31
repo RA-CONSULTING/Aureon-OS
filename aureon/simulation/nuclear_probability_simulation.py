@@ -469,7 +469,6 @@ def run_multiple_simulations(num_simulations: int = 100):
         
         # Suppress output for batch runs
         import io
-        import sys
         old_stdout = sys.stdout
         sys.stdout = io.StringIO()
         

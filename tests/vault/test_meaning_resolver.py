@@ -85,7 +85,7 @@ class StubToolRegistry:
                 start = cmd.find("print(") + len("print(")
                 end = cmd.rfind(")")
                 expr = cmd[start:end].strip().strip('"').strip("'")
-                val = eval(expr, {"__builtins__": {}}, {})
+                val = MeaningResolver._safe_eval_arithmetic(expr)
                 return json.dumps({"stdout": f"{val}\n", "stderr": "", "returncode": 0})
             except Exception as e:
                 return json.dumps({"stdout": "", "stderr": str(e), "returncode": 1})

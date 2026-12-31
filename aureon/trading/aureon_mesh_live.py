@@ -307,8 +307,7 @@ def create_auris_nodes():
         # FACTOR 11: TIME-CYCLE SYNC (Schumann) - NEW v2.0
         # ═══════════════════════════════════════════════════════════════
         f10_timecycle = 0.5
-        import datetime
-        hour = datetime.datetime.now().hour
+        hour = datetime.now().hour
         peak_hours = [8, 9, 10, 13, 14, 15, 16, 1, 2, 3]
         if hour in peak_hours:
             f10_timecycle = 0.6

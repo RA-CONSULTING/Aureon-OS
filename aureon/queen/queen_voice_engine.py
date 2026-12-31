@@ -47,7 +47,6 @@ if _VOICE_DEBUG:
 
 # MUST set this BEFORE importing pygame to prevent hanging on Windows
 import os
-import sys
 
 # Check if pygame should be disabled entirely
 PYGAME_FORCE_DISABLED = False

@@ -604,7 +604,6 @@ class GlobalState:
     
     def _queen_status_update(self):
         """Queen gives a natural status update on what she's seeing"""
-        import random
         
         status_updates = [
             f"Alright, status check - I'm tracking {self.total_bots} bots total, {self.whales} of them whales. Total volume ${self.total_volume:,.0f}. My neural connections are at {self.neural_connections}.",
@@ -626,7 +625,6 @@ class GlobalState:
         don't display synthetic Queen-voice metrics. Wire real source
         readers to remove the gate.
         """
-        import random
         from aureon.observer.live_data_policy import simulation_fallback_allowed
 
         if not simulation_fallback_allowed():
@@ -675,7 +673,6 @@ class GlobalState:
     
     def _generate_queen_intelligence(self, system_name):
         """Generate intelligent Queen commentary based on system"""
-        import random
         
         intelligence = {
             'Miner Brain': [
@@ -727,7 +724,6 @@ class GlobalState:
     
     def _queen_narrate_bot_whale(self, event, firm):
         """Queen speaks naturally about whale bot detections"""
-        import random
         
         vol = event['volume']
         symbol = event['symbol']
@@ -747,7 +743,6 @@ class GlobalState:
     
     def _queen_narrate_bot_shark(self, event, firm):
         """Queen casually mentions shark bots"""
-        import random
         
         vol = event['volume']
         symbol = event['symbol']
@@ -764,7 +759,6 @@ class GlobalState:
     
     def _queen_narrate_bot_regular(self, event, firm):
         """Queen occasionally comments on regular bot activity"""
-        import random
         
         symbol = event['symbol']
         
@@ -778,7 +772,6 @@ class GlobalState:
     
     def _comment_on_ai_system(self, system_name, message):
         """Queen comments when AI/deep learning systems speak"""
-        import random
         
         comments = {
             'Miner Brain': [
@@ -1583,7 +1576,6 @@ def test_bot_detection():
         'truth_status': 'no_data',
         'reason': 'GENERATED_BOT_EVENTS_RETIRED'
     }), 410
-    import random
     
     firms = ['Citadel Securities', 'Two Sigma', 'Jane Street', 'Jump Trading', 'Virtu Financial', 
              'Renaissance Technologies', 'DE Shaw', 'Wintermute', 'Cumberland DRW']

@@ -126,7 +126,7 @@ def test_losing_trade():
     should_sell = net_profit > 0
     record_result(
         "System correctly BLOCKS sale of losing position",
-        should_sell == False,
+        not should_sell,
         f"Should sell: {should_sell}"
     )
     
@@ -242,7 +242,7 @@ def test_profit_gate():
     )
     record_result(
         "5% gain is profitable",
-        result1["is_profitable"] == True,
+        bool(result1["is_profitable"]),
         f"Net profit: ${result1['net_profit']:.4f} ({result1['net_profit_pct']:.2f}%)"
     )
     
@@ -268,7 +268,7 @@ def test_profit_gate():
     )
     record_result(
         "2% loss is NOT profitable",
-        result3["is_profitable"] == False,
+        not result3["is_profitable"],
         f"Net profit: ${result3['net_profit']:.4f} ({result3['net_profit_pct']:.2f}%)"
     )
     
@@ -281,7 +281,7 @@ def test_profit_gate():
     )
     record_result(
         "ZEC real trade scenario",
-        result4["is_profitable"] == True,
+        bool(result4["is_profitable"]),
         f"Net profit: ${result4['net_profit']:.4f} ({result4['net_profit_pct']:.2f}%)"
     )
     

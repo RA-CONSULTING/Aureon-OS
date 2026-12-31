@@ -202,7 +202,7 @@ def is_pair_allowed_uk(pair: str, allowed_data: Dict[str, Any] = None) -> bool:
     if not allowed_data:
         return True  # No restriction data, assume allowed
     
-    if allowed_data.get("uk_mode") == False:
+    if allowed_data.get("uk_mode") is False:
         return True  # UK mode disabled
     
     allowed_pairs = set(allowed_data.get("allowed_pairs", []))

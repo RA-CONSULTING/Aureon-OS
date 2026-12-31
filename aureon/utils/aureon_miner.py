@@ -6818,7 +6818,7 @@ class StratumClient:
             logger.error(f"Authorize error: {response_data['error']}")
             return False
         
-        return response_data['result'] == True
+        return response_data['result'] is True
     
     def submit_share(self, job: MiningJob, extranonce2: bytes, ntime: bytes, nonce: int):
         """Submit a share to the pool"""

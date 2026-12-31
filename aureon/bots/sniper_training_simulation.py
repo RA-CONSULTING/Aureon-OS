@@ -438,12 +438,6 @@ class ZeroLossSniper:
             self.total_trades += 1
             self.total_gross_pnl += decision.gross_pnl
             self.total_pnl += decision.net_pnl
-    def record_trade(self, decision: SniperDecision, symbol: str = 'UNKNOWN'):
-        """Record trade outcome with timing data"""
-        if decision.should_enter:
-            self.total_trades += 1
-            self.total_gross_pnl += decision.gross_pnl
-            self.total_pnl += decision.net_pnl
             if decision.is_win:
                 self.wins += 1
                 

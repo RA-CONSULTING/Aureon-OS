@@ -392,8 +392,8 @@ class WhaleSonar:
             return self._compute_score(events)
 
 
-# Simple convenience factory
-def create_and_start_sonar(**kwargs) -> WhaleSonar:
+# Standalone convenience factory (non-ThoughtBus)
+def create_and_start_standalone_sonar(**kwargs) -> WhaleSonar:
     ws = WhaleSonar(**kwargs)
     ws.start()
     return ws

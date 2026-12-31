@@ -48,6 +48,7 @@ from aureon.cli.context_loader import (
     load_safe_context_file,
     resolve_user_path,
 )
+from aureon.cli.deep_system_auditor import auto_fix_safe_findings, run_deep_system_audit
 from aureon.cli.oss_hub import (
     OSS_ECOSYSTEM_CATALOG,
     adopt_oss_skill,
@@ -73,6 +74,12 @@ from aureon.cli.repo_ops import (
 from aureon.cli.self_governance import get_self_governance_engine
 from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
+from aureon.cli.studio_web_ui import (
+    SovereignStudioServer,
+    compile_workspace_native_binaries,
+    probe_compiler_versions,
+    serve_sovereign_studio,
+)
 from aureon.cli.terminal_ui import (
     COMMAND_GROUPS,
     THEMES,
@@ -82,8 +89,11 @@ from aureon.cli.terminal_ui import (
     list_ui_themes,
     render_borg_traversal_tree,
     render_command_palette,
+    render_compilers_matrix,
+    render_deep_audit_report,
     render_do_execution_tree,
     render_enhanced_turn_card,
+    render_polyglot_build_report,
     render_skill_dag_tree,
     render_studio_cockpit_banner,
     run_live_dashboard,
@@ -165,6 +175,11 @@ KNOWN_SUBCOMMANDS = frozenset(
         "mesh",
         "book",
         "sporebook",
+        "audit",
+        "build",
+        "compilers",
+        "studio",
+        "ui",
     }
 )
 
@@ -805,6 +820,79 @@ def run_operational_repl(
             ):
                 rep_st = run_production_selftest(engine, quick=quick_flag)
             _render_selftest_table(console, rep_st)
+            continue
+
+        if low == "/audit" or low.startswith("/audit "):
+            rest_a = line[6:].strip()
+            fix_flag = "--fix" in rest_a.split()
+            scope_a = " ".join(tok for tok in rest_a.split() if not tok.startswith("--")).strip()
+            with console.status(f"[bold cyan]Running Aureon 5-stage Deep System Audit ({scope_a or 'entire OS'})...[/bold cyan]"):
+                if fix_flag:
+                    fx = auto_fix_safe_findings(scope=scope_a)
+                    rep_a = fx.get("after_audit") or fx
+                    console.print(f"[bold bright_green]Auto-fixed {fx.get('fixed_count', 0)} safe findings ({fx.get('before_issues', 0)} -> {fx.get('after_issues', 0)}).[/bold bright_green]")
+                else:
+                    rep_a = run_deep_system_audit(scope=scope_a, save_receipt=(not scope_a))
+            render_deep_audit_report(console, rep_a, theme=active_theme)
+            continue
+
+        if low == "/compilers" or low.startswith("/compilers "):
+            verify_flag = "--verify" in low
+            from aureon.intelligence.fullstack_schematic import probe_local_toolchains
+
+            with console.status("[bold cyan]Probing all 28 local native compilers...[/bold cyan]"):
+                tc_map = probe_local_toolchains()
+                vers = probe_compiler_versions()
+                v_rows: List[Dict[str, Any]] = []
+                if verify_flag:
+                    import tempfile
+
+                    from aureon.intelligence.polyglot_language_learner import synthesize_polyglot_stack
+
+                    with tempfile.TemporaryDirectory(prefix="aureon_repl_comp_") as td:
+                        syn_c = synthesize_polyglot_stack(
+                            Path(td),
+                            prompt=(
+                                "Build with Rust, C++, C, C#, Go, Zig, TypeScript, Lua, Ruby, PHP, Perl, "
+                                "Java, Elixir, Erlang, Gleam, Odin, Julia, Fortran, Assembly, R, PowerShell, and SQL"
+                            ),
+                            title="Aureon CLI Live Compiler Check",
+                            slug="aureon_cli_comp",
+                            system_kind="saas",
+                            scale_tier="kb",
+                            allow_network=False,
+                        )
+                        v_rows = list(syn_c.get("languages_built") or [])
+            render_compilers_matrix(console, tc_map, versions=vers, verify_rows=v_rows, theme=active_theme)
+            continue
+
+        if low.startswith("/build "):
+            spec_b = line[7:].strip()
+            from aureon.intelligence.swarm_system_builder import orchestrate_swarm_system_build
+
+            with console.status(f"[bold cyan]Aureon Swarm Forge building & compiling `{spec_b[:60]}`...[/bold cyan]"):
+                res_b = orchestrate_swarm_system_build(spec_b, allow_network=False)
+                if res_b.get("ok") and res_b.get("project_dir"):
+                    res_b["native_binaries"] = compile_workspace_native_binaries(res_b["project_dir"])
+            render_polyglot_build_report(console, res_b, theme=active_theme)
+            continue
+
+        if low in ("/studio", "/ui") or low.startswith(("/studio ", "/ui ")):
+            srv = SovereignStudioServer(engine, host="127.0.0.1", port=17430)
+            url = srv.start()
+            console.print(
+                Panel(
+                    f"[bold bright_green]● Advanced Aureon Sovereign Studio Web UI ONLINE[/bold bright_green]\n"
+                    f"URL: [bold cyan]{url}[/bold cyan]\n"
+                    f"[dim]6 live workspaces: Cockpit · 32K Chat · Polyglot Forge · OS Deep Audit · 28 Compilers · Built Apps[/dim]",
+                    title="◆ Aureon Sovereign Studio Web UI",
+                    border_style=active_theme.border,
+                )
+            )
+            if os.environ.get("AUREON_DISABLE_WINDOW_SPAWN") != "1":
+                import webbrowser
+
+                webbrowser.open(url)
             continue
 
         if low in ("/clear", "/banner"):
@@ -3125,6 +3213,49 @@ def build_cli_parser() -> argparse.ArgumentParser:
         p_book.add_argument("--demo-seed", action="store_true", help="Seed `aureon book web` with a live multi-agent collaborative build session")
         p_book.add_argument("--seconds", type=int, default=0, help="Serve `aureon book web` for N seconds (0 = until Ctrl+C)")
 
+    # 17. audit (5-Stage System-Wide Deep Coding Audit & Autonomous Debug)
+    p_audit = sub.add_parser(
+        "audit",
+        parents=[common],
+        help="5-stage System-Wide Coding Audit & Debug across all 3,055+ files, 24 subsystem imports & 28 native compilers",
+    )
+    p_audit.add_argument("scope", nargs="?", default="", help="Optional repo subdirectory or file scope (blank = entire OS)")
+    p_audit.add_argument("--fix", action="store_true", help="Apply safe mechanical Ruff fixes and re-audit")
+    p_audit.add_argument("--no-imports", action="store_true", help="Skip live core subsystem import verification")
+    p_audit.add_argument("--no-compilers", action="store_true", help="Skip 28-compiler readiness probe")
+
+    # 18. build (Advanced Multi-Language Software System Forge + Real Native Compilation)
+    p_build = sub.add_parser(
+        "build",
+        parents=[common],
+        help="Build & natively compile advanced KB/MB/GB multi-language software systems via Aureon Swarm Builder",
+    )
+    p_build.add_argument("spec", nargs="+", help="Software system specification prompt")
+    p_build.add_argument("--scale", default="mb", choices=("kb", "mb", "gb"), help="Target scale tier (kb, mb, or gb)")
+    p_build.add_argument("--langs", default="", help="Optional comma-separated languages (e.g. Rust,C++,C,Go,Zig,C#,TypeScript,Java,Elixir)")
+    p_build.add_argument("--no-compile", action="store_true", help="Skip compiling native executables into bin_native/")
+    p_build.add_argument("--out", default="", help="Optional custom output directory root")
+
+    # 19. compilers (28 Local Native Compiler & 73-Language Polyglot Matrix)
+    p_comp = sub.add_parser(
+        "compilers",
+        parents=[common],
+        help="Inspect all 28 local native compilers, exact versions, and optionally run live 22-language compile proof",
+    )
+    p_comp.add_argument("--verify", action="store_true", help="Run live 22-language compilation verification across installed compilers")
+
+    # 20. studio / ui (Advanced Sovereign Studio Web UI)
+    for studio_alias in ("studio", "ui"):
+        p_st = sub.add_parser(
+            studio_alias,
+            parents=[common],
+            help="Launch the Advanced Aureon Sovereign Studio Web UI (Cockpit, 32K Chat, Polyglot Forge, OS Audit, 28 Compilers)",
+        )
+        p_st.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1)")
+        p_st.add_argument("--port", type=int, default=17430, help="HTTP port (default 17430, 0 for ephemeral)")
+        p_st.add_argument("--no-browser", action="store_true", help="Do not auto-open the system browser")
+        p_st.add_argument("--seconds", type=int, default=0, help="Serve for N seconds then exit cleanly (0 = until Ctrl+C)")
+
     return ap
 
 
@@ -3143,6 +3274,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
         "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds", "--submolt", "--sort",
+        "--scale", "--langs", "--out",
     }
     i = 0
     first_pos: str | None = None
@@ -3951,6 +4083,113 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             console.print_json(data=json.loads(json.dumps(res_b, default=str)))
         return 0 if res_b.get("ok", True) else 1
+
+    if cmd == "audit":
+        scope_s = str(getattr(args, "scope", "") or "").strip()
+        if getattr(args, "fix", False):
+            fx = auto_fix_safe_findings(scope=scope_s)
+            rep_a = fx.get("after_audit") or fx
+            if args.json:
+                print(json.dumps(fx, indent=2, ensure_ascii=False, default=str))
+            else:
+                console.print(f"[bold bright_green]Auto-fixed {fx.get('fixed_count', 0)} findings ({fx.get('before_issues', 0)} -> {fx.get('after_issues', 0)}).[/bold bright_green]")
+                render_deep_audit_report(console, rep_a)
+            return 0 if rep_a.get("clean", False) else 1
+        rep_a = run_deep_system_audit(
+            scope=scope_s,
+            check_imports=not bool(getattr(args, "no_imports", False)),
+            check_compilers=not bool(getattr(args, "no_compilers", False)),
+            save_receipt=(not scope_s),
+        )
+        if args.json:
+            print(json.dumps(rep_a, indent=2, ensure_ascii=False, default=str))
+        else:
+            render_deep_audit_report(console, rep_a)
+        return 0 if rep_a.get("clean", False) else 1
+
+    if cmd == "build":
+        from aureon.intelligence.swarm_system_builder import orchestrate_swarm_system_build
+
+        prompt_b = " ".join(getattr(args, "spec", []) or []).strip()
+        scale_b = str(getattr(args, "scale", "mb") or "mb").strip().lower()
+        langs_b = str(getattr(args, "langs", "") or "").strip()
+        if scale_b == "mb" and "mb" not in prompt_b.lower():
+            prompt_b += " (6MB production polyglot suite)"
+        elif scale_b == "gb" and "gb" not in prompt_b.lower():
+            prompt_b += " (1GB streaming enterprise architecture)"
+        if langs_b:
+            prompt_b += f" using {langs_b}"
+        out_root = Path(args.out).resolve() if getattr(args, "out", "") else None
+        res_bld = orchestrate_swarm_system_build(prompt_b, allow_network=False, output_root=out_root)
+        if res_bld.get("ok") and not getattr(args, "no_compile", False) and res_bld.get("project_dir"):
+            res_bld["native_binaries"] = compile_workspace_native_binaries(res_bld["project_dir"])
+        if args.json:
+            print(json.dumps(res_bld, indent=2, ensure_ascii=False, default=str))
+        else:
+            render_polyglot_build_report(console, res_bld)
+        return 0 if res_bld.get("ok") else 1
+
+    if cmd == "compilers":
+        from aureon.intelligence.fullstack_schematic import probe_local_toolchains
+        from aureon.intelligence.polyglot_language_learner import (
+            format_universal_language_atlas_report,
+            synthesize_polyglot_stack,
+        )
+
+        tc_m = probe_local_toolchains()
+        vers_m = probe_compiler_versions()
+        v_rows: List[Dict[str, Any]] = []
+        if getattr(args, "verify", False):
+            import tempfile
+
+            with tempfile.TemporaryDirectory(prefix="aureon_comp_cli_") as td:
+                syn_c = synthesize_polyglot_stack(
+                    Path(td),
+                    prompt=(
+                        "Build with Rust, C++, C, C#, Go, Zig, TypeScript, Lua, Ruby, PHP, Perl, "
+                        "Java, Elixir, Erlang, Gleam, Odin, Julia, Fortran, Assembly, R, PowerShell, and SQL"
+                    ),
+                    title="Aureon CLI Live Compiler Proof",
+                    slug="aureon_cli_proof",
+                    system_kind="saas",
+                    scale_tier="kb",
+                    allow_network=False,
+                )
+                v_rows = list(syn_c.get("languages_built") or [])
+        payload_c = {
+            "ok": True,
+            "ready_count": sum(1 for v in tc_m.values() if v.get("installed")),
+            "total_probed": len(tc_m),
+            "toolchains": tc_m,
+            "versions": vers_m,
+            "atlas": format_universal_language_atlas_report(),
+            "live_verification": v_rows,
+        }
+        if args.json:
+            print(json.dumps(payload_c, indent=2, ensure_ascii=False, default=str))
+        else:
+            render_compilers_matrix(console, tc_m, versions=vers_m, verify_rows=v_rows)
+        return 0
+
+    if cmd in ("studio", "ui"):
+        host_s = str(getattr(args, "host", "127.0.0.1") or "127.0.0.1")
+        port_s = int(getattr(args, "port", 17430))
+        secs_s = int(getattr(args, "seconds", 0))
+        open_b = not bool(getattr(args, "no_browser", False))
+        if not args.json:
+            console.print(
+                Panel(
+                    f"[bold bright_green]● Booting Advanced Aureon Sovereign Studio Web UI[/bold bright_green]\n"
+                    f"URL: [bold cyan]http://{host_s}:{port_s}[/bold cyan]\n"
+                    f"[dim]Press Ctrl+C to stop.[/dim]",
+                    title="◆ Aureon Sovereign Studio Web UI",
+                    border_style="bright_cyan",
+                )
+            )
+        res_st = serve_sovereign_studio(engine, host=host_s, port=port_s, open_browser=open_b, seconds=secs_s)
+        if args.json:
+            print(json.dumps(res_st, indent=2, ensure_ascii=False, default=str))
+        return 0
 
     return 0
 

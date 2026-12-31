@@ -1031,20 +1031,6 @@ class HFTHarmonicEngine:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# GLOBAL INSTANCE
-# ═══════════════════════════════════════════════════════════════════════════════
-
-_hft_instance: Optional[HFTHarmonicEngine] = None
-
-def get_hft_engine() -> HFTHarmonicEngine:
-    """Get the global HFT engine instance."""
-    global _hft_instance
-    if _hft_instance is None:
-        _hft_instance = HFTHarmonicEngine()
-    return _hft_instance
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
 # TEST / DEMO
 # ═══════════════════════════════════════════════════════════════════════════════
 
