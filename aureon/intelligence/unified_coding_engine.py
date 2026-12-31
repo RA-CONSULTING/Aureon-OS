@@ -31,9 +31,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Tuple
 
 import requests
 
@@ -196,7 +196,7 @@ _NON_CODING_EXCLUSION_RE = re.compile(
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def is_unified_coding_prompt(prompt: str) -> bool:
@@ -215,11 +215,11 @@ def is_unified_coding_prompt(prompt: str) -> bool:
     if _UNIFIED_CODING_RE.search(text):
         return True
     # Explicit fenced Python code paired with fix/repair/test/assert verbs
-    if "```" in text and re.search(r"\b(def\s+\w+|class\s+\w+)\b", text) and re.search(
-        r"\b(fix|repair|debug|refactor|optimize|assert|bug)\b", text, re.IGNORECASE
-    ):
-        return True
-    return False
+    return bool(
+        "```" in text
+        and re.search(r"\b(def\s+\w+|class\s+\w+)\b", text)
+        and re.search(r"\b(fix|repair|debug|refactor|optimize|assert|bug)\b", text, re.IGNORECASE)
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -275,12 +275,12 @@ def audit_code_security(code: str) -> Dict[str, Any]:
                     uses_eval_exec = True
                 if fname in FORBIDDEN_CALL_NAMES:
                     violations.append(f"forbidden_call:{fname}")
-            elif isinstance(node.func, ast.Attribute):
-                if node.func.attr in FORBIDDEN_DUNDER_ATTRS or node.func.attr in {"system", "popen", "rmtree"}:
-                    violations.append(f"forbidden_attr_call:{node.func.attr}")
-        elif isinstance(node, ast.Attribute):
-            if node.attr in FORBIDDEN_DUNDER_ATTRS:
-                violations.append(f"forbidden_dunder_attr:{node.attr}")
+            elif isinstance(node.func, ast.Attribute) and (
+                node.func.attr in FORBIDDEN_DUNDER_ATTRS or node.func.attr in {"system", "popen", "rmtree"}
+            ):
+                violations.append(f"forbidden_attr_call:{node.func.attr}")
+        elif isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_DUNDER_ATTRS:
+            violations.append(f"forbidden_dunder_attr:{node.attr}")
 
     pure_skill_ok = False
     try:
@@ -457,7 +457,7 @@ def run_isolated_python_verification(
         stdout = proc.stdout or ""
         stderr = proc.stderr or ""
         marker = "__AUREON_TP_JSON__"
-        parsed: Optional[Dict[str, Any]] = None
+        parsed: Dict[str, Any] | None = None
         for line in reversed(stdout.splitlines()):
             if marker in line:
                 try:
@@ -809,34 +809,30 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
                 elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
                     dict_self_attrs.add(tgt.attr)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if node.func.attr in {"append", "extend", "insert"}:
-                if isinstance(node.func.value, ast.Name) and node.func.value.id in dict_vars:
-                    return False, "", f"type bug: calling .{node.func.attr}() on dict `{node.func.value.id}`"
-                if (
-                    isinstance(node.func.value, ast.Attribute)
-                    and isinstance(node.func.value.value, ast.Name)
-                    and node.func.value.value.id == "self"
-                    and node.func.value.attr in dict_self_attrs
-                ):
-                    return False, "", f"type bug: calling .{node.func.attr}() on dict `self.{node.func.value.attr}`"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in {"append", "extend", "insert"}:
+            if isinstance(node.func.value, ast.Name) and node.func.value.id in dict_vars:
+                return False, "", f"type bug: calling .{node.func.attr}() on dict `{node.func.value.id}`"
+            if (
+                isinstance(node.func.value, ast.Attribute)
+                and isinstance(node.func.value.value, ast.Name)
+                and node.func.value.value.id == "self"
+                and node.func.value.attr in dict_self_attrs
+            ):
+                return False, "", f"type bug: calling .{node.func.attr}() on dict `self.{node.func.value.attr}`"
 
     # 1b. AST duplicate if/elif condition detector (catches dead branches like `if ch in pairs: ... elif ch in pairs:`)
     visited_if_nodes: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and id(node) not in visited_if_nodes:
             seen_conds: set[str] = set()
-            cur: Optional[ast.If] = node
+            cur: ast.If | None = node
             while cur is not None:
                 visited_if_nodes.add(id(cur))
                 cond_src = ast.unparse(cur.test).strip()
                 if cond_src in seen_conds:
                     return False, "", f"duplicate unreachable elif condition `{cond_src}`"
                 seen_conds.add(cond_src)
-                if len(cur.orelse) == 1 and isinstance(cur.orelse[0], ast.If):
-                    cur = cur.orelse[0]
-                else:
-                    cur = None
+                cur = cur.orelse[0] if (len(cur.orelse) == 1 and isinstance(cur.orelse[0], ast.If)) else None
 
     low_p = (prompt or "").lower()
     top_fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
@@ -883,14 +879,14 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
     if len(ret_consts) == len(ret_nodes) and len(set(ret_consts)) == 1:
         return False, "", f"tautological constant return `{ret_consts[0][1]!r}` on every path"
     ret_ann_low = ast.unparse(fn.returns).lower() if fn.returns is not None else ""
-    if wants_non_bool_transform:
-        if ret_ann_low == "bool" or (
-            ret_consts and len(ret_consts) == len(ret_nodes) and all(t is bool for t, _ in ret_consts)
-        ):
-            return False, "", "prompt asks for a value transformation/computation, not a boolean stub"
+    if wants_non_bool_transform and (
+        ret_ann_low == "bool"
+        or (ret_consts and len(ret_consts) == len(ret_nodes) and all(t is bool for t, _ in ret_consts))
+    ):
+        return False, "", "prompt asks for a value transformation/computation, not a boolean stub"
 
     # 3. Build two distinct sample argument tuples so Test Pilot rejects constant-output stubs (`result = 0`)
-    def _sample_for(arg: ast.arg, variant: int = 1) -> Optional[str]:
+    def _sample_for(arg: ast.arg, variant: int = 1) -> str | None:
         ann = ast.unparse(arg.annotation).lower() if arg.annotation is not None else ""
         nm = arg.arg.lower()
         if "tuple" in ann or nm in {"rgb", "color", "coords", "point"}:
@@ -943,7 +939,7 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
 def run_unified_coding_engine(
     prompt: str,
     *,
-    llm_query_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+    llm_query_fn: Callable[..., Dict[str, Any]] | None = None,
     explicit_tests: str = "",
     peer_id: str = "operator",
     skip_llm_draft: bool = False,
@@ -999,6 +995,31 @@ def run_unified_coding_engine(
     else:
         test_suite = auto_tests.strip()
 
+    # Auto-synthesize domain or multi-input smoke assertions when repairing a file with zero inline tests/doctests
+    if spec.mode == "repair_buggy_code" and spec.embedded_code and not test_suite.strip():
+        from aureon.intelligence.coding_algorithm_kernels import _classify_problem_family
+
+        inferred_fam, inferred_tier = _classify_problem_family(raw_prompt, spec.function_names, spec.class_names)
+        if inferred_fam != "general_python":
+            fam_spec = CodingSpec(
+                raw_prompt=raw_prompt,
+                mode="synthesize_code",
+                problem_family=inferred_fam,
+                tier=inferred_tier,
+                function_names=list(spec.function_names),
+                class_names=list(spec.class_names),
+                return_annotation=spec.return_annotation,
+            )
+            test_suite = (
+                build_otf_verification_tests(fam_spec, primary_symbol=primary_hint)
+                if inferred_fam in ON_THE_FLY_FAMILIES
+                else build_verification_tests_for_spec(fam_spec, primary_symbol=primary_hint)
+            ).strip()
+        if not test_suite:
+            smoke_ok_r, smoke_tests_r, _ = _build_general_python_smoke_tests(spec.embedded_code, raw_prompt)
+            if smoke_ok_r and smoke_tests_r.strip():
+                test_suite = smoke_tests_r.strip()
+
     # Stage 4: Dual-Layer Neuro-Symbolic Generation + On-The-Fly Expansion + Test Pilot
     llm_draft_meta: Dict[str, Any] = {"called": False, "ok": False, "elapsed_ms": 0}
     otf_spec: Dict[str, Any] = {
@@ -1016,11 +1037,48 @@ def run_unified_coding_engine(
     summary_text = ""
     security_audit: Dict[str, Any] = {}
     test_pilot: Dict[str, Any] = {}
-    repair_meta: Optional[Dict[str, Any]] = None
+    repair_meta: Dict[str, Any] | None = None
     primary_symbol = primary_hint
 
+    # 4a0. Fast surgical AST Beam-Search Self-Repair first when repairing embedded buggy code with assertions
+    if spec.mode == "repair_buggy_code" and spec.embedded_code and test_suite.strip():
+        repair_res = ast_beam_search_self_repair(
+            spec.embedded_code,
+            test_suite,
+            lambda c, t: run_isolated_python_verification(c, t, timeout_s=0.85),
+            max_depth=4,
+            beam_width=10,
+            max_evaluations=96,
+            time_budget_s=18.0,
+        )
+        repair_meta = {
+            "depth_used": repair_res["depth_used"],
+            "mutations_applied": repair_res["mutations_applied"],
+            "candidates_evaluated": repair_res["candidates_evaluated"],
+            "before_passed": (repair_res.get("before_report") or {}).get("tests_passed", 0),
+            "before_total": (repair_res.get("before_report") or {}).get("tests_total", 0),
+        }
+        if repair_res["ok"]:
+            sec = audit_code_security(repair_res["repaired_code"])
+            if sec["ok"]:
+                winning_source = "aureon_ast_beam_self_repair"
+                verified_code = repair_res["repaired_code"]
+                unified_diff = repair_res["unified_diff"]
+                security_audit = sec
+                test_pilot = repair_res["after_report"]
+                summary_text = (
+                    "All verification assertions already pass on the target module."
+                    if repair_res.get("already_passing")
+                    else (
+                        f"Diagnosed and repaired {len(repair_res['mutations_applied'])} defect(s) via "
+                        f"AST beam search ({', '.join(repair_res['mutations_applied'])}), lifting tests from "
+                        f"{repair_meta['before_passed']}/{repair_meta['before_total']} to "
+                        f"{test_pilot['tests_passed']}/{test_pilot['tests_total']} without modifying test assertions."
+                    )
+                )
+
     # 4a. Layer 1: Direct local Aureon-7B `coding_lora` Knowledge Hat pass
-    if not skip_llm_draft:
+    if not winning_source and not skip_llm_draft:
         llm_res = query_llm(raw_prompt, max_tokens=440)
         active_knowledge_hat = str(llm_res.get("active_knowledge_hat") or "coding")
         llm_draft_meta = {
@@ -1065,7 +1123,7 @@ def run_unified_coding_engine(
                     ev_parts.append(f"Recalled Verified Code Simplex ({h.get('title')}): {str(h.get('snippet') or '')[:220]}")
             if ev_parts:
                 spec_prompt = (
-                    f"[CODE_SPEC_EVIDENCE]\n" + "\n".join(ev_parts) + "\n[/CODE_SPEC_EVIDENCE]\n\n"
+                    "[CODE_SPEC_EVIDENCE]\n" + "\n".join(ev_parts) + "\n[/CODE_SPEC_EVIDENCE]\n\n"
                     f"{raw_prompt}\n"
                     "Return a clean, working Python implementation inside a fenced ```python``` block."
                 )
@@ -1090,15 +1148,17 @@ def run_unified_coding_engine(
         otf_spec["stdlib_introspected"] = introspect_stdlib_for_prompt(raw_prompt)
         otf_spec["ok"] = bool(otf_spec["stdlib_introspected"])
 
-    # 4c. Multi-Bug AST Beam-Search Self-Repair lane (up to depth 4 for 3-bug classes/functions)
-    if not winning_source and spec.mode == "repair_buggy_code" and spec.embedded_code:
+    # 4c. Multi-Bug AST Beam-Search Self-Repair fallback lane (if not already run in 4a0)
+    if not winning_source and repair_meta is None and spec.mode == "repair_buggy_code" and spec.embedded_code:
         repair_tests = test_suite
         repair_res = ast_beam_search_self_repair(
             spec.embedded_code,
             repair_tests,
-            run_isolated_python_verification,
+            lambda c, t: run_isolated_python_verification(c, t, timeout_s=0.85),
             max_depth=4,
             beam_width=10,
+            max_evaluations=96,
+            time_budget_s=18.0,
         )
         repair_meta = {
             "depth_used": repair_res["depth_used"],

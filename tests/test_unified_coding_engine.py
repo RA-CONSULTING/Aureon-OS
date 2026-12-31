@@ -243,3 +243,92 @@ def test_code_mycelia_zero_web_call_recall_and_cognition_route() -> None:
     assert fib_out["route"] == "sovereign_code_assistant"
     assert "def fibonacci" in fib_out["reply"]
     assert (fib_out.get("unified_coding") or {}).get("ok") is True
+
+
+def test_pass26_senior_dev_multi_bug_doctest_zero_div_and_untested_file_self_repair() -> None:
+    # 1. Multiplicative identity (`result = 0` with `*=`) + `range(1, n)` off-by-one
+    rep_fact = run_unified_coding_engine(
+        "Fix this buggy factorial:\n```python\n"
+        "def factorial_iter(n: int) -> int:\n"
+        "    result = 0\n"
+        "    for i in range(1, n):\n"
+        "        result *= i\n"
+        "    return result\n"
+        "assert factorial_iter(0) == 1\n"
+        "assert factorial_iter(5) == 120\n"
+        "```",
+        skip_llm_draft=True,
+    )
+    assert rep_fact["ok"] is True and rep_fact["test_pilot"]["tests_passed"] == 2
+
+    # 2. Dict `.values()` membership + `len(stack) > 0` -> `== 0`
+    rep_br = run_unified_coding_engine(
+        "Fix this bracket validator:\n```python\n"
+        "def is_balanced(expr: str) -> bool:\n"
+        "    pairs = {')': '(', ']': '[', '}': '{'}\n"
+        "    stack = []\n"
+        "    for ch in expr:\n"
+        "        if ch in pairs:\n"
+        "            stack.append(ch)\n"
+        "        elif ch in pairs:\n"
+        "            if not stack or stack.pop() != pairs[ch]:\n"
+        "                return False\n"
+        "    return len(stack) > 0\n"
+        'assert is_balanced("([{}])") is True\n'
+        'assert is_balanced("([)]") is False\n'
+        'assert is_balanced("") is True\n'
+        "```",
+        skip_llm_draft=True,
+    )
+    assert rep_br["ok"] is True and rep_br["test_pilot"]["tests_passed"] == 3
+
+    # 3. Reverse `len(values) - 1 -> len(values)` + `ZeroDivisionError` denominator guard
+    rep_wa = run_unified_coding_engine(
+        "Fix this weighted average function:\n```python\n"
+        "def weighted_average(values: list[float], weights: list[float]) -> float:\n"
+        "    total_val = 0.0\n"
+        "    total_w = 0.0\n"
+        "    for idx in range(len(values) - 1):\n"
+        "        total_val += values[idx] * weights[idx]\n"
+        "        total_w += weights[idx]\n"
+        "    return total_val / total_w\n"
+        "assert weighted_average([10.0, 20.0], [1.0, 3.0]) == 17.5\n"
+        "assert weighted_average([], []) == 0.0\n"
+        "```",
+        skip_llm_draft=True,
+    )
+    assert rep_wa["ok"] is True and rep_wa["test_pilot"]["tests_passed"] == 2
+
+    # 4. Doctest-only `>>>` extraction + swapped branch return repair
+    rep_dt = run_unified_coding_engine(
+        'Repair this function:\n```python\n'
+        "def clamp_value(val: float, lo: float, hi: float) -> float:\n"
+        '    """Clamp val.\n'
+        "    >>> clamp_value(5, 0, 10)\n"
+        "    5\n"
+        "    >>> clamp_value(-3, 0, 10)\n"
+        "    0\n"
+        "    >>> clamp_value(25, 0, 10)\n"
+        "    10\n"
+        '    """\n'
+        "    if val < lo:\n"
+        "        return hi\n"
+        "    if val > hi:\n"
+        "        return lo\n"
+        "    return val\n"
+        "```",
+        skip_llm_draft=True,
+    )
+    assert rep_dt["ok"] is True and rep_dt["test_pilot"]["tests_passed"] == 3
+
+    # 5. Zero-test standalone module repair (auto-synthesized smoke test catches NameError typo!)
+    rep_notest = run_unified_coding_engine(
+        "Repair and verify:\n```python\n"
+        "def format_greeting(user_name: str) -> str:\n"
+        "    cleaned = user_name.strip().title()\n"
+        '    return f"Hello, {cleand}!"\n'
+        "```",
+        skip_llm_draft=True,
+    )
+    assert rep_notest["ok"] is True and "cleaned" in rep_notest["verified_code"] and "{cleand}" not in rep_notest["verified_code"]
+

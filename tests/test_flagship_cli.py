@@ -361,5 +361,62 @@ def test_windows_prompt_session_disables_buggy_bottom_toolbar_by_default(monkeyp
     assert "3t" in str(captured["msg"])
 
 
+def test_cli_fix_subcommand_and_do_self_repair_pipeline_with_stage0_guards(tmp_path: Path) -> None:
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+    from aureon.cli.unified_toolbox import get_unified_toolbox
+
+    # 1. `aureon fix <file.py> --apply --json` repairs multi-bug file in-place & preserves assertions
+    buggy_p = tmp_path / "buggy_prod.py"
+    buggy_p.write_text(
+        "def prod_to(n: int) -> int:\n"
+        "    res = 0\n"
+        "    for i in range(1, n):\n"
+        "        res *= i\n"
+        "    return res\n\n"
+        "assert prod_to(0) == 1\n"
+        "assert prod_to(4) == 24\n",
+        encoding="utf-8",
+    )
+    buf = io.StringIO()
+    with patch("sys.stdout", buf):
+        rc = main(["fix", str(buggy_p), "--apply", "--json"])
+    assert rc == 0
+    fix_doc = json.loads(buf.getvalue())
+    assert fix_doc["ok"] is True
+    assert fix_doc["applied"] is True
+    assert fix_doc["test_pilot"]["tests_passed"] == 2
+    repaired_disk = buggy_p.read_text(encoding="utf-8")
+    assert "res = 1" in repaired_disk and "n + 1" in repaired_disk
+    assert "assert prod_to(4) == 24" in repaired_disk
+
+    # 2. Stage-0 `.env` protection on `aureon fix` and `self_repair_python_file`
+    buf_env = io.StringIO()
+    with patch("sys.stdout", buf_env):
+        rc_env = main(["fix", ".env", "--json"])
+    assert rc_env == 1
+    assert json.loads(buf_env.getvalue()).get("blocked") is True
+
+    tb = get_unified_toolbox()
+    ro_block = tb.execute(
+        "self_repair_python_file",
+        {"path": "aureon/cli/session_store.py"},
+        allow_mutations=False,
+    )
+    assert ro_block["ok"] is False and ro_block["blocked"] is True
+
+    # 3. `AutonomousToolUseOrchestrator.plan_steps` decomposes compound Senior-Dev fix + ruff + pytest -k ticket
+    orch = AutonomousToolUseOrchestrator(toolbox=tb)
+    plan = orch.plan_steps(
+        "fix aureon/cli/session_store.py, lint aureon/cli/session_store.py with ruff, "
+        "and run pytest tests/test_flagship_cli.py -k test_cli_argv_normalization"
+    )
+    assert [s["tool"] for s in plan] == ["self_repair_python_file", "ruff_check_file", "pytest_run_targeted"]
+    assert plan[2]["arguments"] == {
+        "test_path": "tests/test_flagship_cli.py",
+        "k": "test_cli_argv_normalization",
+    }
+
+
+
 
 

@@ -24,7 +24,7 @@ import copy
 import difflib
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 
 @dataclass
@@ -68,7 +68,7 @@ def extract_python_code(text: str) -> str:
         return stripped
     # Fallback: scan for bare def/class block
     lines = raw.splitlines()
-    start_idx: Optional[int] = None
+    start_idx: int | None = None
     for idx, ln in enumerate(lines):
         if re.match(r"^(?:from\s+\S+\s+import|import\s+\S+|def\s+\w+|class\s+\w+|@\w+)", ln.strip()):
             start_idx = idx
@@ -156,6 +156,58 @@ def _extract_assertions(prompt: str, embedded_code: str) -> List[str]:
                 stmt = ln.strip()
                 if stmt not in found:
                     found.append(stmt)
+
+    # 4. Python `>>>` doctests inside docstrings or prompt text
+    doctest_sources = [s for s in (embedded_code, prompt) if s and ">>>" in s]
+    for src_doc in doctest_sources:
+        doc_lines = src_doc.splitlines()
+        idx_d = 0
+        while idx_d < len(doc_lines):
+            m_dt = re.match(r"^\s*>>>\s+(.+?)\s*$", doc_lines[idx_d])
+            if not m_dt:
+                idx_d += 1
+                continue
+            expr_parts = [m_dt.group(1)]
+            idx_d += 1
+            while idx_d < len(doc_lines):
+                m_cont = re.match(r"^\s*\.\.\.\s?(.*)$", doc_lines[idx_d])
+                if not m_cont:
+                    break
+                expr_parts.append(m_cont.group(1))
+                idx_d += 1
+            expr_str = "\n".join(expr_parts).strip()
+            # Check if next line is an expected single-line return value literal/expression
+            exp_line = ""
+            if idx_d < len(doc_lines):
+                cand_exp = doc_lines[idx_d].strip()
+                if (
+                    cand_exp
+                    and not cand_exp.startswith((">>>", "...", '"""', "'''", "#"))
+                    and "Traceback (most recent call last)" not in cand_exp
+                ):
+                    exp_line = cand_exp
+            if exp_line and "\n" not in expr_str:
+                try:
+                    ast.parse(expr_str, mode="eval")
+                    ast.parse(exp_line, mode="eval")
+                    dt_assert = f"assert ({expr_str}) == ({exp_line})"
+                    if dt_assert not in found:
+                        found.append(dt_assert)
+                    idx_d += 1
+                    continue
+                except SyntaxError:
+                    pass
+            # Setup statement inside doctest (e.g. `>>> c = Counter()`)
+            try:
+                parsed_stmt = ast.parse(expr_str)
+                if (
+                    parsed_stmt.body
+                    and isinstance(parsed_stmt.body[0], (ast.Assign, ast.AugAssign, ast.Assert))
+                    and expr_str not in found
+                ):
+                    found.append(expr_str)
+            except SyntaxError:
+                pass
     return found
 
 
@@ -2640,7 +2692,7 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
 }
 
 
-def synthesize_parametric_solution(spec: CodingSpec) -> Optional[Dict[str, Any]]:
+def synthesize_parametric_solution(spec: CodingSpec) -> Dict[str, Any] | None:
     """Synthesize a complexity-optimal, signature-adapted Python implementation for `spec`."""
     builder = _KERNEL_BUILDERS.get(spec.problem_family)
     if builder is None:
@@ -2806,9 +2858,9 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
     elif fam == "deep_merge_dicts":
         fn = sym or "deep_merge_dicts"
         blocks.extend([
-            f'_a = {{"a": 1, "b": {{"x": 10, "y": 20}}}}; _b = {{"b": {{"y": 99, "z": 30}}, "c": 3}}',
+            '_a = {"a": 1, "b": {"x": 10, "y": 20}}; _b = {"b": {"y": 99, "z": 30}, "c": 3}',
             f'assert {fn}(_a, _b) == {{"a": 1, "b": {{"x": 10, "y": 99, "z": 30}}, "c": 3}}',
-            f'assert _a == {{"a": 1, "b": {{"x": 10, "y": 20}}}}',
+            'assert _a == {"a": 1, "b": {"x": 10, "y": 20}}',
             f'assert {fn}({{}}, {{"k": {{"v": 1}}}}) == {{"k": {{"v": 1}}}}',
         ])
     elif fam == "decimal_to_binary":
@@ -3160,12 +3212,9 @@ def _distance_one(left: str, right: str) -> bool:
     if left == right or abs(len(left) - len(right)) > 1:
         return False
     if len(left) == len(right):
-        return sum(a != b for a, b in zip(left, right)) == 1
+        return sum(a != b for a, b in zip(left, right, strict=True)) == 1
     longer, shorter = (left, right) if len(left) > len(right) else (right, left)
-    for idx in range(len(longer)):
-        if longer[:idx] + longer[idx + 1 :] == shorter:
-            return True
-    return False
+    return any(longer[:idx] + longer[idx + 1 :] == shorter for idx in range(len(longer)))
 
 
 def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[Tuple[str, str]]:
@@ -3182,6 +3231,30 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
                 return
             seen.add(cleaned)
             candidates.append((label, cleaned + "\n"))
+
+    # 0. Binary search / pointer mid step updates FIRST (eliminates infinite loops on evaluation #1!)
+    mid_matches = list(re.finditer(r"(?m)^([ \t]*)([A-Za-z_]\w*)\s*=\s*mid\s*$", code))
+    if len(mid_matches) >= 2:
+        # Compound dual-pointer fix (`lo = mid + 1` and `hi = mid - 1` simultaneously)
+        dual_code = code
+        applied_dual = 0
+        for m in reversed(mid_matches):
+            indent, var = m.group(1), m.group(2)
+            v_low = var.lower()
+            span_a, span_b = m.span()
+            if any(k in v_low for k in ("lo", "left", "start", "low")) or v_low == "l":
+                dual_code = dual_code[:span_a] + f"{indent}{var} = mid + 1" + dual_code[span_b:]
+                applied_dual += 1
+            elif any(k in v_low for k in ("hi", "right", "end", "high")) or v_low == "r":
+                dual_code = dual_code[:span_a] + f"{indent}{var} = mid - 1" + dual_code[span_b:]
+                applied_dual += 1
+        if applied_dual >= 2:
+            _add("mid_step:dual_lo+1_hi-1", dual_code)
+    for m in mid_matches:
+        indent, var = m.group(1), m.group(2)
+        span_a, span_b = m.span()
+        _add(f"mid_step:{var}=mid+1", code[:span_a] + f"{indent}{var} = mid + 1" + code[span_b:])
+        _add(f"mid_step:{var}=mid-1", code[:span_a] + f"{indent}{var} = mid - 1" + code[span_b:])
 
     # 1. NameError edit-distance-1 identifier repair (from aureon_sandbox_self_repair discipline)
     m_name = re.search(r"NameError:\s+name\s+'([A-Za-z_][A-Za-z0-9_]*)'\s+is\s+not\s+defined", error_text or "")
@@ -3205,20 +3278,26 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
         except SyntaxError:
             pass
 
-    # 2. Off-by-one upper bound len(x) -> len(x) - 1 (and reverse)
+    # 2. Off-by-one upper bound: `len(x) -> len(x) - 1`, reverse `len(x) - 1 -> len(x)`, and `range(a, n) -> range(a, n + 1)`
+    for m in re.finditer(r"\blen\(([A-Za-z_][A-Za-z0-9_]*)\)\s*-\s*1\b", code):
+        span_a, span_b = m.span()
+        _add(
+            f"off_by_one:len({m.group(1)})",
+            code[:span_a] + f"len({m.group(1)})" + code[span_b:],
+        )
     for m in re.finditer(r"\blen\(([A-Za-z_][A-Za-z0-9_]*)\)(?!\s*[-+]\s*1)", code):
         span_a, span_b = m.span()
         _add(
             f"off_by_one:len({m.group(1)})-1",
             code[:span_a] + f"len({m.group(1)}) - 1" + code[span_b:],
         )
-
-    # 3. Binary search / pointer mid step updates (lo = mid -> lo = mid + 1, hi = mid -> hi = mid - 1)
-    for m in re.finditer(r"(?m)^([ \t]*)([A-Za-z_]\w*)\s*=\s*mid\s*$", code):
-        indent, var = m.group(1), m.group(2)
+    for m in re.finditer(r"\brange\(\s*([^,()]+?)\s*,\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)", code):
+        start_expr, stop_var = m.group(1).strip(), m.group(2).strip()
         span_a, span_b = m.span()
-        _add(f"mid_step:{var}=mid+1", code[:span_a] + f"{indent}{var} = mid + 1" + code[span_b:])
-        _add(f"mid_step:{var}=mid-1", code[:span_a] + f"{indent}{var} = mid - 1" + code[span_b:])
+        _add(
+            f"range_inclusive:{stop_var}+1",
+            code[:span_a] + f"range({start_expr}, {stop_var} + 1)" + code[span_b:],
+        )
 
     # 4. Comparison operator flips via AST
     try:
@@ -3227,9 +3306,9 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
         return candidates
 
     cmp_flips = {
-        ast.Lt: (ast.LtE, ast.Gt),
+        ast.Lt: (ast.LtE, ast.Gt, ast.Eq),
         ast.LtE: (ast.Lt, ast.GtE),
-        ast.Gt: (ast.GtE, ast.Lt),
+        ast.Gt: (ast.GtE, ast.Lt, ast.Eq),
         ast.GtE: (ast.Gt, ast.LtE),
         ast.Eq: (ast.NotEq,),
         ast.NotEq: (ast.Eq,),
@@ -3243,7 +3322,38 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
             cloned_cmps[idx_target].ops[0] = repl_cls()
             _add(f"cmp_flip:{op_type.__name__}->{repl_cls.__name__}@{idx_target}", ast.unparse(cloned))
 
-    # 5. Subarray / accumulator initialization (`best = 0` -> `best = float('-inf')`) + empty guard
+    # 4b. Dict keys-vs-values membership repair (`ch in pairs` -> `ch in pairs.values()`)
+    in_nodes = [
+        idx_c
+        for idx_c, n in enumerate(cmp_nodes)
+        if isinstance(n.ops[0], (ast.In, ast.NotIn))
+        and len(n.comparators) == 1
+        and isinstance(n.comparators[0], ast.Name)
+    ]
+    for idx_target in in_nodes[:4]:
+        cloned = copy.deepcopy(base_tree)
+        cloned_cmps = [n for n in ast.walk(cloned) if isinstance(n, ast.Compare) and len(n.ops) == 1]
+        comp_name = cloned_cmps[idx_target].comparators[0]
+        assert isinstance(comp_name, ast.Name)
+        cloned_cmps[idx_target].comparators[0] = ast.Call(
+            func=ast.Attribute(value=ast.Name(id=comp_name.id, ctx=ast.Load()), attr="values", ctx=ast.Load()),
+            args=[],
+            keywords=[],
+        )
+        ast.fix_missing_locations(cloned)
+        _add(f"dict_values:{comp_name.id}.values()@{idx_target}", ast.unparse(cloned))
+
+    # 5. Multiplicative identity (`res = 0 -> res = 1` when `*=` is used) & subarray `float('-inf')` init
+    for m in re.finditer(r"(?m)^([ \t]*)([A-Za-z_]\w*)\s*=\s*0(?:\.0)?\s*$", code):
+        indent, var = m.group(1), m.group(2)
+        if re.search(rf"\b{re.escape(var)}\s*\*=", code) or re.search(
+            rf"\b{re.escape(var)}\s*=\s*{re.escape(var)}\s*\*", code
+        ):
+            span_a, span_b = m.span()
+            _add(
+                f"mult_identity:{var}=1",
+                code[:span_a] + f"{indent}{var} = 1" + code[span_b:],
+            )
     for m in re.finditer(r"(?m)^([ \t]*)(best|max_sum|max_val|res|ans)\s*=\s*0\s*$", code):
         indent, var = m.group(1), m.group(2)
         span_a, span_b = m.span()
@@ -3268,22 +3378,75 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
             code[:span_a] + f"{indent}{acc} = max({item}, {acc} + {item})" + code[span_b:],
         )
 
-    # 7. Empty sequence guard at function entry (`if not <seq>: raise ValueError("empty input")`)
-    for fn in [n for n in base_tree.body if isinstance(n, ast.FunctionDef)]:
-        if len(fn.args.args) == 1:
-            arg_name = fn.args.args[0].arg
+    # 7. ZeroDivisionError denominator guard (`return num / denom` -> `return 0.0 if denom == 0 else num / denom`) & empty sequence guard
+    for fn_idx, fn in enumerate([n for n in base_tree.body if isinstance(n, ast.FunctionDef)]):
+        for ret_idx, _node in enumerate([n for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.BinOp) and isinstance(n.value.op, (ast.Div, ast.FloorDiv))]):
+            for zero_val in (0.0, 0):
+                cloned = copy.deepcopy(base_tree)
+                c_fn = [n for n in cloned.body if isinstance(n, ast.FunctionDef)][fn_idx]
+                c_ret = [n for n in ast.walk(c_fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.BinOp) and isinstance(n.value.op, (ast.Div, ast.FloorDiv))][ret_idx]
+                assert isinstance(c_ret.value, ast.BinOp)
+                denom_expr = copy.deepcopy(c_ret.value.right)
+                orig_bin = copy.deepcopy(c_ret.value)
+                c_ret.value = ast.IfExp(
+                    test=ast.Compare(left=denom_expr, ops=[ast.Eq()], comparators=[ast.Constant(value=0)]),
+                    body=ast.Constant(value=zero_val),
+                    orelse=orig_bin,
+                )
+                ast.fix_missing_locations(cloned)
+                _add(f"zero_div_guard:{fn.name}->{zero_val}", ast.unparse(cloned))
+
+        non_self_args = [a for a in fn.args.args if a.arg not in ("self", "cls")]
+        if len(non_self_args) >= 1:
+            arg_name = non_self_args[0].arg
             lines = code.splitlines()
             if fn.body and not re.search(rf"if\s+not\s+{re.escape(arg_name)}\b", code):
                 insert_at = fn.body[0].lineno - 1
+                if (
+                    isinstance(fn.body[0], ast.Expr)
+                    and isinstance(getattr(fn.body[0], "value", None), ast.Constant)
+                    and isinstance(fn.body[0].value.value, str)
+                    and len(fn.body) > 1
+                ):
+                    insert_at = fn.body[1].lineno - 1
                 indent_match = re.match(r"^([ \t]*)", lines[insert_at]) if insert_at < len(lines) else None
                 ind = indent_match.group(1) if indent_match else "    "
-                for guard_body in (f'raise ValueError("empty input")', "return -1", "return 0"):
+                ret_ann_s = ast.unparse(fn.returns).lower() if fn.returns is not None else ""
+                guards: Tuple[str, ...] = (
+                    ("return 0.0", "return 0", 'raise ValueError("empty input")')
+                    if "float" in ret_ann_s
+                    else ('raise ValueError("empty input")', "return -1", "return 0", "return 0.0")
+                )
+                for guard_body in guards:
                     new_lines = (
                         lines[:insert_at]
                         + [f"{ind}if not {arg_name}:", f"{ind}    {guard_body}"]
                         + lines[insert_at:]
                     )
                     _add(f"empty_guard:{arg_name}->{guard_body}", "\n".join(new_lines))
+
+    # 7b. Swapped branch return variables (`if val < lo: return hi; if val > hi: return lo` -> swap `hi` and `lo`)
+    for fn_idx, fn in enumerate([n for n in base_tree.body if isinstance(n, ast.FunctionDef)]):
+        name_returns = [
+            idx_r
+            for idx_r, n in enumerate(ast.walk(fn))
+            if isinstance(n, ast.Return) and isinstance(n.value, ast.Name)
+        ]
+        if len(name_returns) >= 2:
+            for i_pos in range(len(name_returns)):
+                for j_pos in range(i_pos + 1, min(len(name_returns), i_pos + 4)):
+                    cloned = copy.deepcopy(base_tree)
+                    c_fn = [n for n in cloned.body if isinstance(n, ast.FunctionDef)][fn_idx]
+                    walk_nodes = list(ast.walk(c_fn))
+                    r_a = walk_nodes[name_returns[i_pos]]
+                    r_b = walk_nodes[name_returns[j_pos]]
+                    assert isinstance(r_a, ast.Return) and isinstance(r_a.value, ast.Name)
+                    assert isinstance(r_b, ast.Return) and isinstance(r_b.value, ast.Name)
+                    if r_a.value.id != r_b.value.id:
+                        id_a, id_b = r_a.value.id, r_b.value.id
+                        r_a.value.id, r_b.value.id = id_b, id_a
+                        ast.fix_missing_locations(cloned)
+                        _add(f"swap_returns:{id_a}<->{id_b}", ast.unparse(cloned))
 
     # 8. Mutable default argument repair (`def f(x, items=[])` -> `items=None`)
     for fn in [n for n in base_tree.body if isinstance(n, ast.FunctionDef)]:
@@ -3380,14 +3543,31 @@ def _generate_single_step_ast_mutants(code: str, error_text: str = "") -> List[T
 def ast_beam_search_self_repair(
     buggy_code: str,
     assertions_code: str,
-    sandbox_verify_fn: Callable[[str, str], Dict[str, Any]],
+    sandbox_verify_fn: Callable[..., Dict[str, Any]],
     *,
     max_depth: int = 3,
     beam_width: int = 8,
+    max_evaluations: int = 96,
+    time_budget_s: float = 45.0,
 ) -> Dict[str, Any]:
     """Multi-bug bounded AST beam-search program repair proven against untouched assertions."""
+    import inspect as _inspect
+    import time as _time
+
+    accepts_timeout = False
+    try:
+        accepts_timeout = "timeout_s" in _inspect.signature(sandbox_verify_fn).parameters
+    except (TypeError, ValueError):
+        accepts_timeout = False
+
+    def _fast_verify(src_code: str, test_code: str) -> Dict[str, Any]:
+        if accepts_timeout:
+            return sandbox_verify_fn(src_code, test_code, timeout_s=0.9)
+        return sandbox_verify_fn(src_code, test_code)
+
+    t_start = _time.perf_counter()
     original = (buggy_code or "").strip() + "\n"
-    baseline = sandbox_verify_fn(original, assertions_code)
+    baseline = _fast_verify(original, assertions_code)
     if baseline.get("ok") and baseline.get("tests_total", 0) > 0:
         return {
             "ok": True,
@@ -3414,17 +3594,39 @@ def ast_beam_search_self_repair(
     ]
     best_entry = beam[0]
     evaluated = 1
+    budget_exhausted = False
 
     for depth in range(1, max_depth + 1):
+        if budget_exhausted:
+            break
         next_pool: List[Tuple[Tuple[int, int, int, int], str, List[str], Dict[str, Any]]] = []
         for _sc, src, trail, rep in beam:
+            if evaluated >= max_evaluations or (_time.perf_counter() - t_start) > time_budget_s:
+                budget_exhausted = True
+                break
             err_hint = " ".join(str(f) for f in (rep.get("failures") or [])) + " " + str(rep.get("stderr") or "")
-            for label, cand_src in _generate_single_step_ast_mutants(src, err_hint):
+            mutants = _generate_single_step_ast_mutants(src, err_hint)
+            if rep.get("timed_out"):
+                loop_prefixes = (
+                    "mid_step:",
+                    "off_by_one:",
+                    "range_inclusive:",
+                    "cmp_flip:",
+                    "modulo_wrap:",
+                    "augassign_flip:",
+                )
+                loop_muts = [m for m in mutants if m[0].startswith(loop_prefixes)]
+                if loop_muts:
+                    mutants = loop_muts[:14]
+            for label, cand_src in mutants:
+                if evaluated >= max_evaluations or (_time.perf_counter() - t_start) > time_budget_s:
+                    budget_exhausted = True
+                    break
                 key = cand_src.strip()
                 if key in visited:
                     continue
                 visited.add(key)
-                cand_rep = sandbox_verify_fn(cand_src, assertions_code)
+                cand_rep = _fast_verify(cand_src, assertions_code)
                 evaluated += 1
                 cand_sc = _score(cand_rep)
                 entry = (cand_sc, cand_src, [*trail, label], cand_rep)

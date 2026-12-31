@@ -31,29 +31,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _silence_cli_startup_loggers() -> None:
-    os.environ.setdefault("AUREON_QUIET_STARTUP", "1")
-    logging.basicConfig(level=logging.ERROR)
-    for noisy_logger in (
-        "",
-        "QueenConsciousnessMeasurement",
-        "aureon",
-        "aureon.harmonic",
-        "aureon.data_feeds",
-        "aureon.queen",
-        "aureon.intelligence",
-        "aureon.core",
-        "aureon.code_architect",
-        "aureon.operator",
-    ):
-        logging.getLogger(noisy_logger).setLevel(logging.ERROR)
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
+from typing import Any, Dict, List, Sequence
 
 from rich import box
 from rich.console import Console
@@ -64,7 +42,12 @@ from rich.table import Table
 from rich.text import Text
 
 from aureon.cli.borg_replicator import BorgReplicatorEngine, get_borg_replicator
-from aureon.cli.context_loader import expand_prompt_attachments, load_safe_context_file, resolve_user_path
+from aureon.cli.context_loader import (
+    expand_prompt_attachments,
+    is_sensitive_path,
+    load_safe_context_file,
+    resolve_user_path,
+)
 from aureon.cli.oss_hub import (
     OSS_ECOSYSTEM_CATALOG,
     adopt_oss_skill,
@@ -84,8 +67,8 @@ from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
 from aureon.cli.terminal_ui import (
     COMMAND_GROUPS,
-    SovereignPromptSession,
     THEMES,
+    SovereignPromptSession,
     collect_dashboard_telemetry,
     get_ui_theme,
     list_ui_themes,
@@ -109,6 +92,29 @@ from aureon.intelligence.flagship_aureon_llm import (
     get_gpnc_fused_cuda_status,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _silence_cli_startup_loggers() -> None:
+    os.environ.setdefault("AUREON_QUIET_STARTUP", "1")
+    logging.basicConfig(level=logging.ERROR)
+    for noisy_logger in (
+        "",
+        "QueenConsciousnessMeasurement",
+        "aureon",
+        "aureon.harmonic",
+        "aureon.data_feeds",
+        "aureon.queen",
+        "aureon.intelligence",
+        "aureon.core",
+        "aureon.code_architect",
+        "aureon.operator",
+    ):
+        logging.getLogger(noisy_logger).setLevel(logging.ERROR)
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+
+
 KNOWN_SUBCOMMANDS = frozenset(
     {
         "chat",
@@ -124,6 +130,7 @@ KNOWN_SUBCOMMANDS = frozenset(
         "services",
         "sh",
         "code",
+        "fix",
         "agent",
         "tools",
         "hub",
@@ -370,7 +377,7 @@ def run_doctor(engine: FlagshipAureonLLM) -> Dict[str, Any]:
 
         astat = get_neural_audio_engine().status()
         kok = bool((astat.get("kokoro") or {}).get("ready"))
-        pip_n = len(((astat.get("piper") or {}).get("voices") or []))
+        pip_n = len((astat.get("piper") or {}).get("voices") or [])
         whp = bool((astat.get("whisper") or {}).get("ready"))
         aud_detail = f"kokoro_24khz={kok}, piper_voices={pip_n}, faster_whisper={whp}"
     except Exception as exc:
@@ -1140,10 +1147,20 @@ def run_operational_repl(
 
         if low.startswith("/fix "):
             rest = line[5:].strip()
-            parts = rest.split(None, 1)
-            f_target = parts[0]
-            notes = parts[1] if len(parts) > 1 else "Find and repair any syntax, logic, or edge-case bugs."
-            _run_code_command(console, notes, repair_path=f_target)
+            apply_in_place = False
+            tokens_f = rest.split()
+            clean_tokens: List[str] = []
+            for tok_f in tokens_f:
+                if tok_f == "--apply":
+                    apply_in_place = True
+                else:
+                    clean_tokens.append(tok_f)
+            if not clean_tokens:
+                console.print("[yellow]Usage: `/fix <file.py> [--apply] [notes]`[/yellow]")
+                continue
+            f_target = clean_tokens[0]
+            notes = " ".join(clean_tokens[1:]) if len(clean_tokens) > 1 else "Find and repair any syntax, logic, or edge-case bugs."
+            _handle_fix_command(console, target_path=f_target, instructions=notes, apply_in_place=apply_in_place)
             continue
 
         if low.startswith("/define ") or low.startswith("/dict "):
@@ -1405,6 +1422,158 @@ def _run_code_command(
     if written_to:
         console.print(f"[bold green]Wrote verified module ->[/bold green] {written_to}")
     return 0 if res.get("ok") else 1
+
+
+def _handle_fix_command(
+    console: Console,
+    *,
+    target_path: str,
+    instructions: str = "",
+    explicit_tests: str = "",
+    apply_in_place: bool = False,
+    output_path: str = "",
+    pytest_target: str = "",
+    pytest_k: str = "",
+    as_json: bool = False,
+) -> int:
+    """Closed-loop Senior-Dev self-repair: Stage-0 load -> AST/7B repair -> Test Pilot -> optional write -> ruff -> pytest."""
+    task_notes = instructions.strip() or "Find and repair all syntax, logic, and edge-case bugs."
+    gov = get_self_governance_engine().evaluate(
+        f"fix {target_path}: {task_notes}",
+        tool_name="aureon_fix",
+        effect="local_mutation" if (apply_in_place or output_path) else "sandbox_compute",
+    )
+    if not gov.get("may_act"):
+        if as_json:
+            print(json.dumps({"ok": False, "blocked": True, "self_governance": gov}, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print(Panel(f"[bold red]VETO:[/bold red] {gov.get('reason')}", title="Self-Governance Veto (`aureon fix`)", border_style="red"))
+        return 1
+
+    f_info = load_safe_context_file(target_path)
+    if not f_info.get("ok"):
+        if as_json:
+            print(json.dumps(f_info, indent=2, ensure_ascii=False))
+        else:
+            console.print(f"[red]{f_info.get('error')}[/red]")
+        return 1
+
+    before_src = str(f_info.get("content") or "")
+    disp_path = str(f_info.get("display_path") or target_path)
+    full_prompt = (
+        f"Repair and verify the following Python module (`{disp_path}`): {task_notes}\n\n"
+        f"```python\n{before_src.rstrip()}\n```"
+    )
+    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+    if not as_json:
+        with console.status(f"[bold cyan]Aureon Self-Repair diagnosing & Test-Pilot verifying `{disp_path}`...[/bold cyan]"):
+            res = run_unified_coding_engine(full_prompt, explicit_tests=explicit_tests)
+    else:
+        res = run_unified_coding_engine(full_prompt, explicit_tests=explicit_tests)
+
+    verified_code = str(res.get("verified_code") or "").strip()
+    dest_str = output_path or (target_path if apply_in_place else "")
+    written_to = ""
+    applied = False
+    if dest_str and res.get("ok") and verified_code:
+        dest_p = resolve_user_path(dest_str)
+        sens, reason = is_sensitive_path(dest_p)
+        if sens:
+            err_doc = {"ok": False, "blocked": True, "error": f"Stage-0 secret file blocked ({reason}): {dest_str}"}
+            if as_json:
+                print(json.dumps(err_doc, indent=2))
+            else:
+                console.print(f"[red]{err_doc['error']}[/red]")
+            return 1
+        final_src = verified_code
+        trailing_asserts = [ln for ln in before_src.splitlines() if ln.startswith("assert ")]
+        if trailing_asserts and not any(ln.startswith("assert ") for ln in final_src.splitlines()):
+            final_src = final_src.rstrip() + "\n\n\n" + "\n".join(trailing_asserts)
+        final_text = final_src.rstrip() + "\n"
+        dest_p.parent.mkdir(parents=True, exist_ok=True)
+        dest_p.write_text(final_text, encoding="utf-8")
+        written_to = str(dest_p)
+        applied = final_text != before_src
+
+    # Run ruff static check on the target (when inside repo) or via ruff stdin/temp check
+    ruff_report: Dict[str, Any] | None = None
+    lint_target = resolve_user_path(dest_str or target_path)
+    if lint_target.is_file() and lint_target.suffix == ".py":
+        try:
+            rel_lint = lint_target.relative_to(REPO_ROOT).as_posix()
+            from aureon.cli.oss_hub import ruff_lint_path
+
+            ruff_report = ruff_lint_path(rel_lint)
+        except ValueError:
+            try:
+                r_proc = subprocess.run(
+                    [sys.executable, "-m", "ruff", "check", "--output-format=json", str(lint_target)],
+                    cwd=str(REPO_ROOT),
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                findings = json.loads(r_proc.stdout or "[]") if (r_proc.stdout or "").strip().startswith("[") else []
+                ruff_report = {"ok": True, "path": str(lint_target), "clean": len(findings) == 0, "issue_count": len(findings)}
+            except Exception:
+                ruff_report = None
+
+    pytest_report: Dict[str, Any] | None = None
+    if pytest_target.strip():
+        from aureon.cli.unified_toolbox import _safe_pytest_targeted
+
+        pytest_report = _safe_pytest_targeted({"test_path": pytest_target.strip(), "k": pytest_k.strip()})
+
+    overall_ok = bool(res.get("ok")) and (pytest_report is None or bool(pytest_report.get("ok")))
+    payload = {
+        "ok": overall_ok,
+        "target": disp_path,
+        "applied": applied,
+        "written_to": written_to,
+        "winning_source": res.get("winning_source"),
+        "summary": res.get("summary"),
+        "verified_code": res.get("verified_code"),
+        "unified_diff": res.get("unified_diff"),
+        "repair_meta": res.get("repair_meta"),
+        "test_pilot": res.get("test_pilot"),
+        "security_audit": res.get("security_audit"),
+        "ruff": ruff_report,
+        "pytest": pytest_report,
+        "elapsed_ms": res.get("elapsed_ms"),
+    }
+    if as_json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+        return 0 if overall_ok else 1
+
+    tp = res.get("test_pilot") or {}
+    sec = res.get("security_audit") or {}
+    if verified_code:
+        console.print(
+            Panel(
+                Syntax(verified_code, "python", line_numbers=True, word_wrap=True),
+                title=f"[bold green]Aureon Self-Repair — {disp_path}[/bold green]",
+                subtitle=(
+                    f"Engine: {res.get('winning_source') or 'none'} · "
+                    f"Test Pilot: {tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)} · "
+                    f"Security AST: {'PASS' if sec.get('ok') else 'HOLD'}"
+                ),
+                border_style="green" if overall_ok else "yellow",
+            )
+        )
+    if res.get("unified_diff"):
+        console.print(Panel(Syntax(str(res["unified_diff"]), "diff"), title="Self-Repair Unified Diff", border_style="yellow"))
+    if res.get("summary"):
+        console.print(f"[cyan]Summary:[/cyan] {res['summary']}")
+    if written_to:
+        console.print(f"[bold green]Applied verified fix ->[/bold green] {written_to} (`changed={applied}`)")
+    if ruff_report is not None:
+        console.print(f"[cyan]Ruff static lint:[/cyan] clean={ruff_report.get('clean')} (issues={ruff_report.get('issue_count', 0)})")
+    if pytest_report is not None:
+        p_style = "bold green" if pytest_report.get("ok") else "bold red"
+        console.print(f"[{p_style}]Pytest `{pytest_report.get('test_path')}`:[/{p_style}] ok={pytest_report.get('ok')} ({pytest_report.get('elapsed_ms')}ms)")
+    return 0 if overall_ok else 1
 
 
 def _handle_obsidian_action(console: Console, action_expr: str, *, full_sync: bool = False, as_json: bool = False) -> int:
@@ -1855,7 +2024,7 @@ def _handle_do_command(
     *,
     goal: str,
     max_steps: int = 6,
-    allow_mutations: Optional[bool] = None,
+    allow_mutations: bool | None = None,
     dry_run: bool = False,
     no_llm: bool = False,
     as_json: bool = False,
@@ -2413,7 +2582,7 @@ def build_flagship_http_server(engine: FlagshipAureonLLM, host: str, port: int) 
                         chunk_obj["usage"] = ev["usage"]
                     if "aureon_flagship" in ev:
                         chunk_obj["aureon_flagship"] = ev["aureon_flagship"]
-                    line = f"data: {json.dumps(chunk_obj, ensure_ascii=False)}\n\n".encode("utf-8")
+                    line = f"data: {json.dumps(chunk_obj, ensure_ascii=False)}\n\n".encode()
                     self.wfile.write(line)
                     self.wfile.flush()
                 self.wfile.write(b"data: [DONE]\n\n")
@@ -2611,6 +2780,16 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_code.add_argument("--tests", default="", help="Explicit Python assert statements for Test Pilot")
     p_code.add_argument("-o", "--output", default="", help="Write verified Python code to file")
 
+    # 4b. fix (Closed-loop autonomous Python bug diagnosis, self-repair, ruff lint & pytest runner)
+    p_fix = sub.add_parser("fix", parents=[common], help="Diagnose, self-repair, Test-Pilot verify, ruff-lint & pytest a Python file")
+    p_fix.add_argument("target", help="Path to Python module to inspect and self-repair")
+    p_fix.add_argument("prompt", nargs="*", help="Optional bug report or repair instructions")
+    p_fix.add_argument("--tests", default="", help="Explicit Python assert statements for Test Pilot")
+    p_fix.add_argument("--apply", action="store_true", help="Write verified repair back to target file in-place")
+    p_fix.add_argument("-o", "--output", default="", help="Write verified repair to a separate file path")
+    p_fix.add_argument("--pytest", default="", help="Optional tests/*.py suite to execute after repair")
+    p_fix.add_argument("--pytest-k", default="", help="Optional pytest -k filter expression when --pytest is set")
+
     # 5. agent
     p_agent = sub.add_parser("agent", parents=[common], help="Autonomous operator task, 18 guarded tools, & Skill Forge")
     p_agent.add_argument("goal", nargs="*", help="Natural-language autonomous operator goal")
@@ -2788,11 +2967,11 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--max-tokens", "--num-ctx", "--host", "--port", "-f", "--file", "--session", "--export",
         "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
-        "--repair", "--tests", "-o", "--output", "--tool", "--voice", "--dialect",
+        "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
         "--theme", "--interval", "--frames",
     }
     i = 0
-    first_pos: Optional[str] = None
+    first_pos: str | None = None
     while i < len(argv):
         tok = argv[i]
         if tok in value_flags:
@@ -2830,7 +3009,7 @@ def _read_piped_stdin_if_any(*, explicit_stdin: bool = False, has_prompt: bool =
     return ""
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     _silence_cli_startup_loggers()
     _configure_utf8_stdio()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
@@ -3035,6 +3214,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             as_json=args.json,
         )
 
+    if cmd == "fix":
+        notes_txt = " ".join(args.prompt or []).strip()
+        return _handle_fix_command(
+            console,
+            target_path=args.target,
+            instructions=notes_txt,
+            explicit_tests=args.tests,
+            apply_in_place=bool(args.apply),
+            output_path=args.output,
+            pytest_target=args.pytest,
+            pytest_k=args.pytest_k,
+            as_json=args.json,
+        )
+
     if cmd == "agent":
         cog = engine.get_cognition()
         if args.list_tools:
@@ -3126,7 +3319,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     if cmd == "do":
-        eff_mut: Optional[bool] = False if getattr(args, "read_only", False) else (True if args.allow_mutations else None)
+        eff_mut: bool | None = False if getattr(args, "read_only", False) else (True if args.allow_mutations else None)
         return _handle_do_command(
             console,
             engine,

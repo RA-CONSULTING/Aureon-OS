@@ -56,7 +56,7 @@ def _split_goal_clauses(goal: str) -> List[str]:
     raw = str(goal or "").strip()
     if not raw:
         return []
-    verbs = r"(?:run|check|lint|outline|search|find|inspect|certify|solve|pull|query|list|test|verify|audit|diff|review|forge|show|read|explore|define|lookup|explain)"
+    verbs = r"(?:fix|repair|patch|debug|edit|run|check|lint|outline|search|find|inspect|certify|solve|pull|query|list|test|verify|audit|diff|review|forge|show|read|explore|define|lookup|explain)"
     parts = re.split(
         rf"\s*(?:;|,\s*(?:and\s+)?then\s+|\bthen\b|,\s+and\s+|,\s+(?={verbs}\b)|\band\s+(?={verbs}\b))\s*",
         raw,
@@ -130,16 +130,41 @@ class AutonomousToolUseOrchestrator:
                 _add(f"skill:{sk_name}", sk_args, f"Execute explicitly requested skill `{sk_name}`")
                 continue
 
+            # 1b. Autonomous Python self-repair (`fix <repo_file.py>`, `repair <repo_file.py>`)
+            if (
+                active_file
+                and active_file.endswith(".py")
+                and not active_file.startswith("tests/")
+                and "git " not in low
+                and re.search(r"\b(?:fix|repair|debug|self[- ]?repair|patch)\b", low)
+            ):
+                _add(
+                    "self_repair_python_file",
+                    {"path": active_file, "instructions": cl, "apply": True},
+                    f"Diagnose, Test-Pilot verify, & self-repair `{active_file}`",
+                )
+                continue
+
             # 2. Ruff lint / quality gate
             if any(k in low for k in ("ruff", "lint", "code quality")):
                 target = active_file or "aureon/cli/flagship_cli.py"
                 _add("ruff_check_file", {"path": target}, f"Run MIT ruff static quality lint on `{target}`")
                 continue
 
-            # 3. Targeted pytest run
+            # 3. Targeted pytest run (with optional `-k <expr>` filter)
             if "pytest" in low or re.search(r"\btest\s+tests/", low):
-                t_file = active_file if (active_file and active_file.startswith("tests/")) else "tests/test_flagship_cli.py"
-                _add("pytest_run_targeted", {"test_path": t_file}, f"Execute targeted pytest suite `{t_file}`")
+                m_test_p = re.search(r"\b(tests/[A-Za-z0-9_./-]+\.py)\b", cl)
+                t_file = (
+                    m_test_p.group(1)
+                    if m_test_p
+                    else (active_file if (active_file and active_file.startswith("tests/")) else "tests/test_flagship_cli.py")
+                )
+                pt_args: Dict[str, Any] = {"test_path": t_file}
+                m_k = re.search(r"(?:^|\s)-k\s+(?:['\"]([^'\"]+)['\"]|([A-Za-z0-9_.\-\[\]]+))", cl)
+                if m_k:
+                    pt_args["k"] = (m_k.group(1) or m_k.group(2) or "").strip()
+                rat = f"Execute targeted pytest suite `{t_file}`" + (f" (`-k {pt_args['k']}`)" if pt_args.get("k") else "")
+                _add("pytest_run_targeted", pt_args, rat)
                 continue
 
             # 4. AST outline / read file lines / inspect / summarize file
@@ -614,6 +639,33 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
         )
     if tool_name == "ruff_check_file":
         return f"`{result.get('path')}` — clean={result.get('clean')}, issues={result.get('issue_count', 0)} ({result.get('linter')})"
+    if tool_name == "self_repair_python_file":
+        tp = result.get("test_pilot") or {}
+        rf = result.get("ruff") or {}
+        muts = (result.get("repair_meta") or {}).get("mutations_applied") or []
+        head = (
+            f"`{result.get('path')}` — ok={result.get('ok')}, applied={result.get('applied')}, "
+            f"engine=`{result.get('winning_source') or 'none'}`, "
+            f"Test Pilot={tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)}, "
+            f"mutations={muts}, ruff_clean={rf.get('clean')}"
+        )
+        diff_s = str(result.get("unified_diff") or "").strip()
+        return f"{head}\n```diff\n{diff_s[:600]}\n```" if diff_s else head
+    if tool_name == "pytest_run_targeted":
+        out_lines = [ln.strip() for ln in str(result.get("stdout") or "").splitlines() if ln.strip()]
+        tail_summary = out_lines[-1] if out_lines else (str(result.get("error") or "no output"))
+        k_tag = f" (`-k {result.get('k')}`)" if result.get("k") else ""
+        return (
+            f"`{result.get('test_path')}`{k_tag} — {'PASS' if result.get('ok') else 'FAIL'} "
+            f"(rc={result.get('returncode')}, {result.get('elapsed_ms')}ms): `{tail_summary[:180]}`"
+        )
+    if tool_name == "repo_git_status":
+        return (
+            f"branch=`{result.get('branch')}`, head=`{str(result.get('head') or '')[:72]}`, "
+            f"changed={result.get('changed_count', 0)} file(s)"
+        )
+    if tool_name == "repo_regex_search":
+        return f"pattern=`{result.get('pattern')}` in `{result.get('scope')}` — {result.get('count', 0)} hit(s)"
     if tool_name == "repo_ast_outline":
         return (
             f"`{result.get('path')}` — {result.get('lines', 0)} lines, "

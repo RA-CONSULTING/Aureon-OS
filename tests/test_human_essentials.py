@@ -59,7 +59,7 @@ def test_profile_memory_across_turns() -> None:
 
 
 def test_datetime_arithmetic_units_and_reasoning() -> None:
-    fixed = dt.datetime(2026, 12, 30, 14, 5, tzinfo=dt.timezone.utc)
+    fixed = dt.datetime(2026, 12, 30, 14, 5, tzinfo=dt.UTC)
     assert "Wednesday 30 December 2026" in (handle_datetime("what's today's date", now=fixed) or "")
     assert "14:05" in (handle_datetime("what time is it", now=fixed) or "")
     tokyo_now = handle_datetime("what is the time in tokyo", now=fixed) or ""
@@ -1063,6 +1063,44 @@ def test_pass24_deep_seams_complexity_yaml_chmod_semver_sqli_algebra_idioms_and_
     # 8. /do planner preserves dictionary/encyclopedia steps alongside repo steps
     steps = AutonomousToolUseOrchestrator().plan_steps("define perspicacious and check git status")
     assert len(steps) == 2 and steps[0]["tool"] == "world_pull_thread" and steps[1]["tool"] == "repo_git_status"
+
+
+def test_pass26_senior_dev_debugging_git_http_concurrency_and_database_diagnostics() -> None:
+    # 1. Multi-code HTTP status breakdown (401, 403, 404, 429, 500, 502)
+    r_http = try_human_essentials("What is the difference between HTTP 401, 403, 404, 429, 500, and 502?", [])
+    assert r_http is not None
+    assert all(code in r_http["reply"] for code in ("401", "403", "404", "429", "500", "502"))
+    assert "Bad Gateway" in r_http["reply"] and "Forbidden" in r_http["reply"]
+
+    # 2. Python late-binding closure inside loop (`[lambda: i for i in range(3)]`)
+    r_clos = try_human_essentials(
+        "Why does `[lambda: i for i in range(3)]` return `[2, 2, 2]` when all functions are called in Python, and what is the fix?",
+        [],
+    )
+    assert r_clos is not None and "i=i" in r_clos["reply"] and "late" in r_clos["reply"].lower()
+
+    # 3. Git merge vs rebase (including Golden Rule on shared branches) & fetch vs pull
+    r_reb = try_human_essentials("What is the difference between `git merge` and `git rebase`, and when should you avoid rebasing?", [])
+    assert r_reb is not None and "merge commit" in r_reb["reply"].lower() and "linear" in r_reb["reply"].lower() and "shared" in r_reb["reply"].lower()
+    r_fp = try_human_essentials("What is the difference between git fetch and git pull?", [])
+    assert r_fp is not None and "working tree" in r_fp["reply"].lower()
+
+    # 4. Python concurrency (`asyncio` vs `threading` vs `multiprocessing` & GIL) vs general `process vs thread`
+    r_conc = try_human_essentials("In Python, when should I use `asyncio` vs `threading` vs `multiprocessing`?", [])
+    assert r_conc is not None and all(k in r_conc["reply"] for k in ("asyncio", "threading", "multiprocessing", "GIL"))
+    r_pt = try_human_essentials("Compare a process vs a thread in an operating system", [])
+    assert r_pt is not None and "**Process vs Thread:**" in r_pt["reply"]
+
+    # 5. Database B-tree index & write trade-off, ACID properties, N+1 query problem, SQL vs NoSQL
+    r_bt = try_human_essentials("Why does adding a B-tree database index speed up `WHERE` queries, and what is the write-performance trade-off?", [])
+    assert r_bt is not None and "O(log N)" in r_bt["reply"] and "INSERT" in r_bt["reply"]
+    r_acid = try_human_essentials("What does ACID stand for in database transactions?", [])
+    assert r_acid is not None and all(w in r_acid["reply"] for w in ("Atomicity", "Consistency", "Isolation", "Durability"))
+    r_n1 = try_human_essentials("What is the N+1 query problem in ORMs and SQL, and how do you fix it?", [])
+    assert r_n1 is not None and "JOIN" in r_n1["reply"] and "IN (" in r_n1["reply"]
+    r_nosql = try_human_essentials("Compare SQL vs NoSQL databases and when to choose each.", [])
+    assert r_nosql is not None and "NoSQL" in r_nosql["reply"] and "ACID" in r_nosql["reply"]
+
 
 
 

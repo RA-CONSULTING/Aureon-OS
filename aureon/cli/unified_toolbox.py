@@ -239,15 +239,93 @@ def _safe_pytest_targeted(args: Dict[str, Any]) -> Dict[str, Any]:
     k_expr = str(args.get("k") or "").strip()
     if k_expr:
         cmd.extend(["-k", k_expr])
+    timeout_s = max(10, min(300, int(args.get("timeout_sec") or 120)))
     t0 = time.perf_counter()
-    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60, check=False)
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=timeout_s, check=False)
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "ok": False,
+            "timed_out": True,
+            "test_path": rel,
+            "k": k_expr,
+            "returncode": -1,
+            "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            "stdout": (exc.stdout or "")[-2000:] if isinstance(exc.stdout, str) else "",
+            "stderr": f"TimeoutExpired after {timeout_s}s",
+            "error": f"Pytest suite `{rel}` timed out after {timeout_s}s.",
+        }
     return {
         "ok": proc.returncode == 0,
         "test_path": rel,
+        "k": k_expr,
         "returncode": proc.returncode,
         "elapsed_ms": int((time.perf_counter() - t0) * 1000),
         "stdout": (proc.stdout or "")[-2000:],
         "stderr": (proc.stderr or "")[-800:],
+    }
+
+
+def _safe_self_repair_python_file(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Diagnose, Test-Pilot verify, apply, and ruff-lint a Stage-0 guarded repository Python module."""
+    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+    raw_path = str(args.get("path") or "").strip()
+    if not raw_path:
+        return {"ok": False, "error": "Non-empty `path` to a repository `.py` file is required."}
+    resolved = resolve_user_path(raw_path)
+    try:
+        rel = resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {raw_path}"}
+    sens, reason = is_sensitive_path(resolved)
+    if sens:
+        return {"ok": False, "blocked": True, "error": f"Stage-0 secret file blocked ({reason}): {rel}"}
+    if not rel.endswith(".py"):
+        return {"ok": False, "error": f"`self_repair_python_file` only repairs `.py` modules: {rel}"}
+    if not resolved.is_file():
+        return {"ok": False, "error": f"File not found: {rel}"}
+
+    before = resolved.read_text(encoding="utf-8")
+    instructions = str(args.get("instructions") or "Find and repair all syntax, logic, and edge-case bugs.").strip()
+    explicit_tests = str(args.get("tests") or "").strip()
+    apply_fix = bool(args.get("apply", True))
+    lint_after = bool(args.get("lint_after", True))
+    preserve_assertions = bool(
+        args.get("preserve_assertions", any(ln.startswith("assert ") for ln in before.splitlines()))
+    )
+
+    repair_prompt = (
+        f"Repair and verify the following Python module (`{rel}`): {instructions}\n\n"
+        f"```python\n{before.rstrip()}\n```"
+    )
+    res = run_unified_coding_engine(repair_prompt, explicit_tests=explicit_tests)
+    verified_code = str(res.get("verified_code") or "").strip()
+    applied = False
+    if res.get("ok") and verified_code and apply_fix:
+        final_src = verified_code
+        if preserve_assertions:
+            trailing_asserts = [ln for ln in before.splitlines() if ln.startswith("assert ")]
+            if trailing_asserts and not any(ln.startswith("assert ") for ln in final_src.splitlines()):
+                final_src = final_src.rstrip() + "\n\n\n" + "\n".join(trailing_asserts)
+        final_text = final_src.rstrip() + "\n"
+        if final_text != before:
+            resolved.write_text(final_text, encoding="utf-8")
+            applied = True
+
+    ruff_res = ruff_lint_path(rel) if (lint_after and resolved.is_file()) else None
+    return {
+        "ok": bool(res.get("ok")),
+        "path": rel,
+        "applied": applied,
+        "winning_source": res.get("winning_source"),
+        "summary": res.get("summary"),
+        "unified_diff": res.get("unified_diff"),
+        "repair_meta": res.get("repair_meta"),
+        "test_pilot": res.get("test_pilot"),
+        "security_audit": res.get("security_audit"),
+        "ruff": ruff_res,
+        "error": None if res.get("ok") else "UnifiedCodingEngine could not verify a passing repair.",
     }
 
 
@@ -520,12 +598,31 @@ class UnifiedToolbox:
                     "properties": {
                         "test_path": {"type": "string", "description": "Path inside tests/, e.g. tests/test_flagship_cli.py"},
                         "k": {"type": "string", "description": "Optional pytest -k filter expression"},
+                        "timeout_sec": {"type": "integer", "description": "Timeout in seconds (10-300, default 120)"},
                     },
                     "required": ["test_path"],
                 },
                 _safe_pytest_targeted,
                 ["pytest", "test", "verification"],
                 "read_only",
+            ),
+            (
+                "self_repair_python_file",
+                "Autonomously diagnose, AST-beam / Aureon-7B self-repair, Test-Pilot verify, apply, and ruff-lint a Stage-0 guarded repository `.py` file.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Repo-relative Python file path to repair"},
+                        "instructions": {"type": "string", "description": "Optional bug report or repair notes"},
+                        "tests": {"type": "string", "description": "Optional Python assert statements for Test Pilot"},
+                        "apply": {"type": "boolean", "description": "Write verified repair back to disk (default true)"},
+                        "lint_after": {"type": "boolean", "description": "Run ruff static lint after repair (default true)"},
+                    },
+                    "required": ["path"],
+                },
+                _safe_self_repair_python_file,
+                ["fix", "repair", "debug", "python", "test_pilot", "ruff"],
+                "local_mutation",
             ),
             (
                 "read_file_lines",

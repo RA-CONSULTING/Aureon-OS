@@ -7,7 +7,6 @@ concept comparisons) with clean, accurate, deterministic output and zero halluci
 """
 from __future__ import annotations
 
-import ast
 import base64
 import colorsys
 import csv
@@ -20,7 +19,7 @@ import re
 import subprocess
 import uuid
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 from urllib.parse import parse_qs, quote, unquote, urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -54,7 +53,7 @@ def is_non_python_dev_request(text: str) -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_sql(text: str) -> Optional[str]:
+def _handle_sql(text: str) -> str | None:
     low = text.lower()
     if not re.search(r"\bsql\b|\bselect\b.*\bfrom\b|\bquery\b.*\btable\b", low):
         return None
@@ -199,7 +198,7 @@ def _handle_sql(text: str) -> Optional[str]:
         elif m_ge:
             having_line = f"\nHAVING COUNT(*) >= {m_ge.group(1)}"
         return (
-            f"Use `GROUP BY` with `COUNT(*)`" + (" and `HAVING`" if having_line else "") + f" on `{tbl_items}`:\n\n"
+            "Use `GROUP BY` with `COUNT(*)`" + (" and `HAVING`" if having_line else "") + f" on `{tbl_items}`:\n\n"
             f"```sql\n"
             f"SELECT {grp_col}, COUNT(*) AS {alias_cnt}\n"
             f"FROM {tbl_items}\n"
@@ -224,7 +223,7 @@ def _handle_sql(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_shell_commands(text: str) -> Optional[str]:
+def _handle_shell_commands(text: str) -> str | None:
     low = text.lower()
     is_ps = bool(re.search(r"\b(?:powershell|pwsh)\b", low))
     is_bash = bool(re.search(r"\b(?:bash|linux|ubuntu|macos|zsh|unix|shell\s+(?:script|command)|terminal\s+command)\b", low))
@@ -430,7 +429,7 @@ def _handle_shell_commands(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_javascript(text: str) -> Optional[str]:
+def _handle_javascript(text: str) -> str | None:
     low = text.lower()
     if not re.search(r"\b(?:javascript|typescript|\bjs\b|\bts\b)\b", low):
         return None
@@ -502,7 +501,7 @@ def _handle_javascript(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_git_howto(text: str) -> Optional[str]:
+def _handle_git_howto(text: str) -> str | None:
     low = text.lower()
     if not re.search(r"\bgit\b", low):
         return None
@@ -584,6 +583,26 @@ def _handle_git_howto(text: str) -> Optional[str]:
             f"2. Save and close, then edit the combined commit message and save.\n"
             f"3. *(Alternative without rebase: `git reset --soft HEAD~{n} && git commit -m \"Combined commit\"`.)*\n"
             f"- If those commits were already pushed to a personal feature branch, push with `git push --force-with-lease` (never rewrite shared `main`)."
+        )
+
+    if re.search(r"\bmerge\b", low) and re.search(r"\brebase\b", low) and re.search(
+        r"\b(difference|compare|versus|\bvs\.?\b|when|avoid|should)\b", low
+    ):
+        return (
+            "**`git merge` vs `git rebase`:**\n"
+            "- **`git merge`:** Joins two branches by creating a **new merge commit** with two parents, preserving the exact chronological branch history and commit SHAs without rewriting existing commits.\n"
+            "- **`git rebase`:** Replays your feature branch's commits one by one **on top of** the target branch tip (creating brand-new commit SHAs) to produce a clean, **linear commit history** without extra merge commits.\n\n"
+            "**Golden Rule — when to avoid rebasing:**\n"
+            "- **Never rebase commits that have already been pushed to a shared/public branch** (such as `main` or a branch teammates are basing work on), because rewriting published commit hashes forces divergent history and painful conflict resolution for everyone else. Use `git rebase` to clean up your **own local/private feature branch** before merging, and `git merge` to integrate shared branches."
+        )
+
+    if re.search(r"\bfetch\b", low) and re.search(r"\bpull\b", low) and re.search(
+        r"\b(difference|compare|versus|\bvs\.?\b)\b", low
+    ):
+        return (
+            "**`git fetch` vs `git pull`:**\n"
+            "- **`git fetch`:** Downloads new commits, branches, and tags from the remote into your local remote-tracking refs (e.g. `origin/main`) **without modifying your current working tree or local branch** — 100% safe to inspect first (`git log HEAD..origin/main`).\n"
+            "- **`git pull`:** Runs **`git fetch` followed immediately by `git merge`** (or `git rebase` if `git pull --rebase` is set) into your currently checked-out branch."
         )
 
     if re.search(r"\brebase\b", low) and re.search(r"\b(abort|cancel|stop|undo|stuck|quit|exit)\b", low):
@@ -710,7 +729,7 @@ _PY_ERR_RE = re.compile(
 )
 
 
-def _handle_python_error_explain(text: str) -> Optional[str]:
+def _handle_python_error_explain(text: str) -> str | None:
     low = text.lower()
     has_traceback = "traceback (most recent call last)" in low or bool(re.search(r'File\s+"[^"]+",\s+line\s+\d+', text))
     if not has_traceback and not re.search(
@@ -788,10 +807,32 @@ def _handle_python_error_explain(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_bare_python_bug(text: str) -> Optional[str]:
+def _handle_bare_python_bug(text: str) -> str | None:
     low = text.lower()
-    if not re.search(r"\b(debug|fix|bug|wrong\s+with|why\s+does\s+this\s+(?:fail|crash|error)|repair)\b", low):
+    if not re.search(
+        r"\b(debug|fix|bug|wrong\s+with|why\s+(?:does|is|do)\b|late[- ]?binding|repair)\b",
+        low,
+    ):
         return None
+
+    # Pattern 0: Late-binding closure inside a loop (`[lambda: i for i in range(3)]`)
+    m_clos = re.search(
+        r"lambda\s*:\s*([a-z_]\w*)\s+for\s+\1\s+in\s+range\(|\blate[- ]?binding\b.*\bclosure\b",
+        text,
+        re.I | re.S,
+    )
+    if m_clos:
+        var_c = m_clos.group(1) if (m_clos.lastindex and m_clos.group(1)) else "i"
+        return (
+            f"**Bug (Late-Binding Closure):** In Python, closures (`lambda` / nested `def`) capture loop variables **by reference (late binding)**, not by value at the moment the function is created. "
+            f"By the time the functions are called after the loop finishes, `{var_c}` holds its final iteration value (e.g. `2` for `range(3)`), so every function returns `2`.\n\n"
+            f"**Fix — bind the current loop value eagerly as a default argument (`{var_c}={var_c}`):**\n\n"
+            f"```python\n"
+            f"funcs = [lambda {var_c}={var_c}: {var_c} for {var_c} in range(3)]\n"
+            f"assert [f() for f in funcs] == [0, 1, 2]\n"
+            f"```\n\n"
+            f"*(Default arguments are evaluated once when each `lambda` is defined; `functools.partial` works similarly.)*"
+        )
 
     # Pattern A: Mutating a list while iterating by index (`for i in range(len(items)): ... items.remove(...)`)
     m_mut = re.search(
@@ -869,7 +910,7 @@ def _handle_bare_python_bug(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_pytest_generation(text: str) -> Optional[str]:
+def _handle_pytest_generation(text: str) -> str | None:
     low = text.lower()
     if not (
         re.search(r"\b(?:write|create|generate|give\s+me|show\s+me|make)\b", low)
@@ -926,7 +967,7 @@ def _handle_pytest_generation(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_python_concept_comparison(text: str) -> Optional[str]:
+def _handle_python_concept_comparison(text: str) -> str | None:
     low = text.lower()
     if not re.search(r"\b(difference|compare|versus|\bvs\.?\b)\b", low):
         return None
@@ -956,7 +997,7 @@ def _handle_python_concept_comparison(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def _handle_dockerfile(text: str) -> Optional[str]:
+def _handle_dockerfile(text: str) -> str | None:
     low = text.lower()
     if "dockerfile" not in low:
         return None
@@ -1002,7 +1043,7 @@ def _handle_dockerfile(text: str) -> Optional[str]:
     return None
 
 
-def _handle_regex_request(text: str) -> Optional[str]:
+def _handle_regex_request(text: str) -> str | None:
     low = text.lower()
     if not re.search(r"\b(?:regex|regular\s+expression)\b", low):
         return None
@@ -1041,7 +1082,7 @@ def _handle_regex_request(text: str) -> Optional[str]:
     return None
 
 
-def _handle_python_http_io(text: str) -> Optional[str]:
+def _handle_python_http_io(text: str) -> str | None:
     low = text.lower()
     if (
         re.search(r"\bpython\b", low)
@@ -1064,7 +1105,7 @@ def _handle_python_http_io(text: str) -> Optional[str]:
     return None
 
 
-def _handle_os_dev_howto(text: str) -> Optional[str]:
+def _handle_os_dev_howto(text: str) -> str | None:
     low = text.lower()
     # Check Python version in terminal
     if re.search(r"\bpython\s+version\b", low) and re.search(r"\b(check|find|see|show|terminal|command|what)\b", low):
@@ -1130,7 +1171,7 @@ def _handle_os_dev_howto(text: str) -> Optional[str]:
     return None
 
 
-def _handle_python_idioms(text: str) -> Optional[str]:
+def _handle_python_idioms(text: str) -> str | None:
     """Everyday Python how-to idioms & pip commands (concise, idiomatic, exact)."""
     low = text.lower()
     # requirements.txt install
@@ -1218,40 +1259,95 @@ def _handle_python_idioms(text: str) -> Optional[str]:
     return None
 
 
-def _handle_web_dev_concepts(text: str) -> Optional[str]:
-    """Concise, accurate explanations for core web/HTTP developer concepts."""
+def _handle_web_dev_concepts(text: str) -> str | None:
+    """Concise, accurate explanations for core web/HTTP, concurrency, and database developer concepts."""
     low = text.lower()
-    # HTTP status codes ("what does HTTP 404 mean", "what is status code 429")
-    m_http = re.search(r"\b(?:http(?:\s+status(?:\s+code)?)?|status\s+code|error(?:\s+code)?)\s+([1-5]\d{2})\b", low)
-    if m_http:
-        code = int(m_http.group(1))
+    # HTTP status codes (supports both single `HTTP 404` and multi-code `difference between HTTP 401, 403, 404, 429, 500, and 502`)
+    if re.search(r"\b(?:http|status\s+codes?|error\s+codes?)\b", low):
         http_codes: Dict[int, Tuple[str, str]] = {
             200: ("OK", "The request succeeded and the response contains the requested payload."),
             201: ("Created", "The request succeeded and a new resource was created on the server (typical for `POST`)."),
+            202: ("Accepted", "The request has been accepted for asynchronous background processing, not yet completed."),
             204: ("No Content", "The request succeeded, with no response body to return (common for `DELETE` or updates)."),
             301: ("Moved Permanently", "The resource has permanently moved to the new URL in the `Location` header."),
             302: ("Found (Temporary Redirect)", "The resource is temporarily located at a different URL."),
             304: ("Not Modified", "The client's cached copy is still fresh — no body needs to be re-sent."),
+            307: ("Temporary Redirect", "Temporary redirect that preserves the original HTTP method (e.g. `POST` stays `POST`)."),
+            308: ("Permanent Redirect", "Permanent redirect that preserves the original HTTP method."),
             400: ("Bad Request", "The server could not understand or validate the request (malformed JSON, missing/invalid parameters)."),
-            401: ("Unauthorized", "Authentication is required or failed (missing, expired, or invalid API key / token / login)."),
-            403: ("Forbidden", "The server understood who you are, but you do not have permission to access this resource."),
-            404: ("Not Found", "The server is reachable, but no page or resource exists at the requested URL path (check for typos, moved/deleted routes, or missing IDs)."),
-            405: ("Method Not Allowed", "The URL exists, but does not support the HTTP method you used (e.g. sending `POST` to a `GET`-only route)."),
+            401: ("Unauthorized", "Authentication is required or failed (missing, expired, or invalid API key / token / login — *who are you?*)."),
+            403: ("Forbidden", "Authenticated identity is known, but lacks permission/authorization to access this resource (*you're not allowed here*)."),
+            404: ("Not Found", "The server is reachable, but no page or resource exists at the requested URL path."),
+            405: ("Method Not Allowed", "The URL exists, but does not support the HTTP method you used (e.g. `POST` on a `GET`-only route)."),
             408: ("Request Timeout", "The server timed out waiting for the client to finish sending the request."),
-            409: ("Conflict", "The request conflicts with current server state (e.g. duplicate unique key or edit collision)."),
+            409: ("Conflict", "The request conflicts with current server state (e.g. duplicate unique key or optimistic-lock collision)."),
+            410: ("Gone", "The resource existed previously and has been intentionally, permanently removed."),
             413: ("Payload Too Large", "The request body exceeds the server's maximum upload size limit."),
+            415: ("Unsupported Media Type", "The request `Content-Type` (e.g. XML instead of `application/json`) is not supported."),
             418: ("I'm a teapot", "An April Fools' RFC 2324 Easter-egg status code indicating the server refuses to brew coffee in a teapot."),
-            422: ("Unprocessable Entity", "The syntax (e.g. JSON) is valid, but field validation failed (common in FastAPI / REST APIs)."),
+            422: ("Unprocessable Entity", "The syntax (e.g. JSON) is valid, but semantic field validation failed (common in FastAPI / REST APIs)."),
             429: ("Too Many Requests", "Rate limit exceeded — back off and respect the `Retry-After` header before retrying."),
-            500: ("Internal Server Error", "An unhandled error occurred inside the server's own code — inspect server logs/tracebacks."),
-            502: ("Bad Gateway", "A reverse proxy or gateway (e.g. Nginx/Cloudflare) received an invalid response from an upstream backend."),
-            503: ("Service Unavailable", "The server is temporarily overloaded or down for maintenance — safe to retry with backoff."),
-            504: ("Gateway Timeout", "A proxy/gateway timed out waiting for an upstream service to respond."),
+            500: ("Internal Server Error", "An unhandled exception occurred inside the server's own code — inspect server logs/tracebacks."),
+            502: ("Bad Gateway", "A reverse proxy or gateway (e.g. Nginx/Cloudflare) received an invalid/dropped response from an upstream backend."),
+            503: ("Service Unavailable", "The server is temporarily overloaded or down for maintenance — safe to retry with exponential backoff."),
+            504: ("Gateway Timeout", "A reverse proxy/gateway timed out waiting for an upstream service to respond."),
         }
-        if code in http_codes:
+        matched_codes = [
+            int(c)
+            for c in dict.fromkeys(re.findall(r"\b([1-5]\d{2})\b", low))
+            if int(c) in http_codes
+        ]
+        if len(matched_codes) == 1:
+            code = matched_codes[0]
             name, desc = http_codes[code]
             cat = {1: "1xx Informational", 2: "2xx Success", 3: "3xx Redirection", 4: "4xx Client Error", 5: "5xx Server Error"}[code // 100]
             return f"**HTTP {code} {name}** (*{cat}*): {desc}"
+        if len(matched_codes) >= 2:
+            cat_map = {1: "1xx Informational", 2: "2xx Success", 3: "3xx Redirection", 4: "4xx Client Error", 5: "5xx Server Error"}
+            bullets = [
+                f"- **HTTP {c} {http_codes[c][0]}** (*{cat_map[c // 100]}*): {http_codes[c][1]}"
+                for c in matched_codes
+            ]
+            return "**HTTP Status Code Breakdown:**\n" + "\n".join(bullets)
+
+    # Python Concurrency: asyncio vs threading vs multiprocessing (& GIL)
+    if sum(1 for k in ("asyncio", "threading", "multiprocessing", "gil") if re.search(rf"\b{k}\b", low)) >= 2:
+        return (
+            "In **Python** (under CPython's **Global Interpreter Lock / GIL**), choose concurrency by bottleneck:\n"
+            "- **`asyncio` (`async` / `await`):** Single-threaded cooperative event loop. Best for **high-concurrency network/socket/HTTP I/O** (hundreds or thousands of concurrent connections with minimal memory overhead and no thread-lock races, provided you use non-blocking async libraries like `httpx`/`aiohttp`).\n"
+            "- **`threading` (`ThreadPoolExecutor`):** Preemptive OS threads sharing memory inside one process. Because of the **GIL**, threads cannot run pure-Python bytecode on multiple cores simultaneously — use `threading` for **blocking I/O** (file I/O, `requests`, legacy DB drivers) or C/CUDA libraries (`numpy`, `torch`) that release the GIL.\n"
+            "- **`multiprocessing` (`ProcessPoolExecutor`):** Spawns separate OS processes, each with its **own Python interpreter and GIL**. Best for **CPU-bound pure-Python compute** (parsing, number crunching, image/AST processing) across all CPU cores, trading off higher memory and IPC serialization overhead."
+        )
+
+    # Database B-tree indexing & read/write trade-off
+    if re.search(r"\bb-?tree\b|\bdatabase\s+index(?:es|ing)?\b|\bsql\s+index\b", low) and re.search(
+        r"\b(index|where|query|queries|speed|fast|write|trade[- ]?off|why|how)\b", low
+    ):
+        return (
+            "**Why a B-tree Database Index Speeds Up `WHERE` / `ORDER BY` Queries:**\n"
+            "- Without an index, the database performs a **full table scan (`O(N)`)**, reading every row on disk to check the `WHERE` predicate.\n"
+            "- A **B-tree (or B+ tree) index** stores column keys in a self-balancing, high-fanout sorted tree so exact lookups, prefix matches, `JOIN`s, `ORDER BY`, and range queries (`BETWEEN`, `>`, `<`) jump directly to matching leaf pages in **`O(log N)`** disk/page reads (typically 3–4 tree levels even for tens of millions of rows).\n\n"
+            "**The Write & Storage Trade-Off:**\n"
+            "- **Slower writes (`INSERT` / `UPDATE` / `DELETE`):** Every write that touches indexed columns must also update all associated B-trees (and occasionally split/rebalance pages), increasing write amplification and lock contention.\n"
+            "- **Extra disk & buffer-pool RAM:** Each index consumes additional storage and cache memory — index columns selectively based on real query `EXPLAIN` plans rather than indexing every column."
+        )
+
+    # ACID database transaction properties
+    if re.search(r"\bacid\b", low) and re.search(r"\b(database|sql|transaction|properties|mean|what|explain)\b", low):
+        return (
+            "**ACID** defines the four guarantees of reliable database transactions:\n"
+            "- **Atomicity (*all-or-nothing*):** Every statement in the transaction succeeds together, or the entire transaction rolls back on failure leaving zero partial writes.\n"
+            "- **Consistency:** Each committed transaction moves the database from one valid state to another, preserving all constraints, foreign keys, and invariants.\n"
+            "- **Isolation:** Concurrent transactions execute without corrupting or leaking intermediate uncommitted state to one another (controlled via isolation levels like `READ COMMITTED`, `REPEATABLE READ`, `SERIALIZABLE`).\n"
+            "- **Durability:** Once a transaction commits, its changes survive power loss or crashes (typically persisted via a **Write-Ahead Log / WAL** before acknowledging commit)."
+        )
+
+    # N+1 query problem
+    if re.search(r"\bn\s*\+\s*1\b", low) and re.search(r"\b(query|queries|orm|sql|database|problem)\b", low):
+        return (
+            "The **N+1 query problem** occurs when application/ORM code runs **1 query** to fetch `N` parent records (e.g. `SELECT * FROM authors LIMIT 50`) and then accidentally executes **`N` separate follow-up queries** inside a loop to fetch each parent's related child rows (`SELECT * FROM books WHERE author_id = ?` × 50 = **51 round-trips** instead of 1–2).\n\n"
+            "**How to fix it:** Eager-load related data in a single `JOIN` query or a batched `WHERE author_id IN (...)` second query (e.g. SQLAlchemy `selectinload()` / `joinedload()`, Django `select_related()` / `prefetch_related()`)."
+        )
 
     # Docker image vs container
     if "docker" in low and "image" in low and "container" in low and re.search(r"\b(difference|compare|versus|\bvs\.?\b)\b", low):
@@ -1317,7 +1413,13 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
                 "- **TCP (Transmission Control Protocol):** Connection-oriented (`3-way handshake`), guarantees **ordered, lossless delivery** via acknowledgements, retransmissions, and congestion control (used for HTTP/HTTPS, SSH, SQL).\n"
                 "- **UDP (User Datagram Protocol):** Connectionless fire-and-forget packets with **minimal latency and overhead**, no automatic retransmission or ordering (used for live voice/video/WebRTC, gaming, DNS, QUIC)."
             )
-        if "process" in low and "thread" in low:
+        if re.search(r"\bsql\b", low) and re.search(r"\bnosql\b", low):
+            return (
+                "**SQL (Relational) vs NoSQL Databases:**\n"
+                "- **SQL (`PostgreSQL`, `SQLite`, `MySQL`):** Enforces structured schemas, relational `JOIN`s, expressive ad-hoc SQL queries, and strict multi-row **ACID transactions** — ideal when data relationships, financial/ledger integrity, and flexible querying matter.\n"
+                "- **NoSQL (`MongoDB` document, `Redis` key-value, `Cassandra`/`DynamoDB` wide-column):** Optimizes for flexible/nested schemas, ultra-low-latency key/document access patterns, and horizontal sharding across nodes — trading away ad-hoc relational `JOIN`s."
+            )
+        if re.search(r"\bprocess(?:es)?\b", low) and re.search(r"\bthreads?\b", low):
             return (
                 "**Process vs Thread:**\n"
                 "- **Process:** Independent OS execution unit with its **own isolated memory space** (crash isolation, heavier context switch, communicates via IPC/pipes/sockets; bypasses Python's GIL via `multiprocessing`).\n"
@@ -1326,7 +1428,7 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
     return None
 
 
-def _handle_local_repo_awareness(text: str) -> Optional[str]:
+def _handle_local_repo_awareness(text: str) -> str | None:
     """Read-only natural-language inspection of the active local Git repo and codebase (`orders=0`)."""
     raw = text.strip()
     low = raw.lower()
@@ -1441,7 +1543,7 @@ def _handle_local_repo_awareness(text: str) -> Optional[str]:
     return None
 
 
-def _handle_dev_utilities(text: str) -> Optional[str]:
+def _handle_dev_utilities(text: str) -> str | None:
     """Deterministic everyday developer Swiss-army utilities (regex, CSV/JSON/MD, CIDR, query params, colors, URL, JWT, bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
     raw = text.strip()
     low = raw.lower()
@@ -1613,7 +1715,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
             if isinstance(data, dict):
                 data = [data]
             if isinstance(data, list) and data and isinstance(data[0], dict):
-                fieldnames = list(dict.fromkeys(k for item in data if isinstance(item, dict) for k in item.keys()))
+                fieldnames = list(dict.fromkeys(k for item in data if isinstance(item, dict) for k in item))
                 buf = io.StringIO()
                 writer = csv.DictWriter(buf, fieldnames=fieldnames, lineterminator="\n")
                 writer.writeheader()
@@ -1664,7 +1766,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         roles = ("Owner (user)", "Group", "Others")
         sym_all = ""
         role_lines: List[str] = []
-        for role_nm, ch_d in zip(roles, digits):
+        for role_nm, ch_d in zip(roles, digits, strict=True):
             dv = int(ch_d)
             s_trip = ("r" if dv & 4 else "-") + ("w" if dv & 2 else "-") + ("x" if dv & 1 else "-")
             sym_all += s_trip
@@ -1680,7 +1782,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         sym_p = m_chmod_sym.group(1)
         oct_digits: List[str] = []
         role_lines_s: List[str] = []
-        for role_nm, grp3 in zip(("Owner (user)", "Group", "Others"), (sym_p[0:3], sym_p[3:6], sym_p[6:9])):
+        for role_nm, grp3 in zip(("Owner (user)", "Group", "Others"), (sym_p[0:3], sym_p[3:6], sym_p[6:9]), strict=True):
             dv = (4 if grp3[0] == "r" else 0) + (2 if grp3[1] == "w" else 0) + (1 if grp3[2] == "x" else 0)
             oct_digits.append(str(dv))
             role_lines_s.append(f"- **{role_nm} (`{grp3}` → `{dv}`)**")
@@ -1829,7 +1931,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
             ts_notes: List[str] = []
             for claim in ("iat", "exp", "nbf"):
                 if isinstance(pay.get(claim), (int, float)):
-                    dt_c = _dt.datetime.fromtimestamp(float(pay[claim]), tz=_dt.timezone.utc)
+                    dt_c = _dt.datetime.fromtimestamp(float(pay[claim]), tz=_dt.UTC)
                     ts_notes.append(f"`{claim}` = `{dt_c.strftime('%Y-%m-%dT%H:%M:%SZ')}`")
             ts_line = ("\n**Timestamps:** " + " · ".join(ts_notes)) if ts_notes else ""
             return (
@@ -1848,7 +1950,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         m_bin = re.search(r"\b0b([01]+)\b", low)
         m_oct = re.search(r"\b0o([0-7]+)\b", low)
         m_dec = re.search(r"\b(-?\d+)\b", low)
-        val: Optional[int] = None
+        val: int | None = None
         src_lbl = ""
         if m_hex:
             val = int(m_hex.group(1), 16)
@@ -1933,7 +2035,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         ts_num = int(m_ts.group(1))
         is_ms = ts_num > 10**11
         sec = ts_num / 1000.0 if is_ms else float(ts_num)
-        dt_utc = _dt.datetime.fromtimestamp(sec, tz=_dt.timezone.utc)
+        dt_utc = _dt.datetime.fromtimestamp(sec, tz=_dt.UTC)
         unit_note = " (milliseconds)" if is_ms else " (seconds)"
         return (
             f"Unix timestamp `{ts_num}`{unit_note} in **UTC**:\n"
@@ -1941,7 +2043,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
             f"- **Readable:** **{dt_utc.strftime('%A, %d %B %Y at %H:%M:%S UTC')}**"
         )
     if re.search(r"\b(?:current|now)\s+(?:unix|epoch)\s*(?:timestamp|time)\b", low):
-        now_s = int(_dt.datetime.now(tz=_dt.timezone.utc).timestamp())
+        now_s = int(_dt.datetime.now(tz=_dt.UTC).timestamp())
         return f"Current Unix timestamp: **`{now_s}`** seconds (`{now_s * 1000}` ms)."
 
     # 6. JSON pretty-printer & validator ("format this JSON: {...}")
@@ -2082,7 +2184,7 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def try_dev_assistant(last_user: str) -> Optional[Dict[str, str]]:
+def try_dev_assistant(last_user: str) -> Dict[str, str] | None:
     """Return {"reply", "handler"} for confidently handled dev/debugging prompts, else None."""
     text = (last_user or "").strip()
     if not text or len(text) > 2500:
