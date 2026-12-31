@@ -38,6 +38,9 @@ from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_lin
 import sys
 import os
 import atexit
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Debug log file (helps when console output stops)
 _AUREON_DEBUG_LOG_FILE = None

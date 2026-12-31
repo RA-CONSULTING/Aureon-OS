@@ -53,7 +53,7 @@ from datetime import datetime
 from aureon_harmonic_waveform import HarmonicWaveformScanner, HarmonicNode, PowerState
 
 # Exchange clients
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from kraken_client import KrakenClient, get_kraken_client
 from alpaca_client import AlpacaClient
 

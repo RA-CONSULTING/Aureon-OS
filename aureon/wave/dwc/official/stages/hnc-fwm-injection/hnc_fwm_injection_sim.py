@@ -191,7 +191,7 @@ def run_timeseries(seed, geom, fp, fs, drift_deg=1.0):
         hnc.step(lambda ph: idler_pattern(A, ph, fi)[TGT] + rng.normal(0, SIG_FEED))
     for t in range(T_STEPS):
         drift += rng.normal(0, np.deg2rad(drift_deg), 4)
-        hnc.step(lambda ph: idler_pattern(A, ph + drift, fi)[TGT] + rng.normal(0, SIG_FEED))
+        hnc.step(lambda ph, _d=drift: idler_pattern(A, ph + _d, fi)[TGT] + rng.normal(0, SIG_FEED))
         eta[t] = idler_pattern(A, hnc.phi + drift, fi)[TGT]
         feed[t] = eta[t] + rng.normal(0, SIG_FEED)
     return eta, feed

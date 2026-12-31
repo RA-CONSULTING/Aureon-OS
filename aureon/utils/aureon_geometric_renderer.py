@@ -33,7 +33,10 @@
 """
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    WorldState = Any
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ANSI COLOUR HELPERS  (same palette as world simulator — no import needed)

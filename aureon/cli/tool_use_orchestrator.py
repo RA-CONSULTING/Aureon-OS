@@ -145,6 +145,28 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
+            # 1c. Codebase-wide runtime bug audit (`audit codebase for bugs`, `repo audit`)
+            if any(
+                k in low
+                for k in (
+                    "audit codebase",
+                    "codebase audit",
+                    "scan codebase",
+                    "repo audit",
+                    "bug audit",
+                    "audit the codebase",
+                    "scan the codebase",
+                )
+            ):
+                m_sc = re.search(r"\b(?:in|under|on)\s+(aureon(?:/[A-Za-z0-9_./-]+)?|scripts(?:/[A-Za-z0-9_./-]+)?|tests(?:/[A-Za-z0-9_./-]+)?)\b", low)
+                sc_arg = m_sc.group(1) if m_sc else ""
+                _add(
+                    "repo_codebase_bug_audit",
+                    {"scope": sc_arg},
+                    f"Run full AST + runtime bug audit across `{sc_arg or 'aureon,scripts,tests'}`",
+                )
+                continue
+
             # 2. Ruff lint / quality gate
             if any(k in low for k in ("ruff", "lint", "code quality")):
                 target = active_file or "aureon/cli/flagship_cli.py"
@@ -636,6 +658,14 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
         return (
             f"posture=`{result.get('trading_posture')}`, listening_ports={up_ports}, "
             f"HNC_live={hnc_f.get('available')} (Lambda={hnc_f.get('lambda_t')}, Gamma={hnc_f.get('coherence_gamma')}, SLS={hnc_f.get('symbolic_life_score')})"
+        )
+    if tool_name == "repo_codebase_bug_audit":
+        return (
+            f"scope=`{result.get('scope')}` — scanned {result.get('files_scanned', 0):,} files, "
+            f"clean={result.get('clean')}, total_issues={result.get('total_issues', 0)} "
+            f"(syntax_errors={len(result.get('syntax_errors') or [])}, "
+            f"syntax_warnings={len(result.get('syntax_warnings') or [])}, "
+            f"runtime_bugs={result.get('runtime_bug_count', 0)}, by_rule={result.get('by_rule')})"
         )
     if tool_name == "ruff_check_file":
         return f"`{result.get('path')}` — clean={result.get('clean')}, issues={result.get('issue_count', 0)} ({result.get('linter')})"

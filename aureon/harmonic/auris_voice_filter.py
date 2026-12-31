@@ -118,7 +118,7 @@ class AurisCoherenceReport:
 
     def to_dict(self) -> Dict[str, Any]:
         return {
-            "text": self.text,
+            "filtered_text": self.text,
             "coherence": round(self.coherence, 4),
             "accepted": self.accepted,
             "threshold": self.threshold,

@@ -32,6 +32,14 @@ BINANCE_API = "https://api.binance.com"
 INTERVAL = "1h"
 DAYS_BACK = 730  # 2 years for cultural pattern detection
 
+# Major US equity/institutional market holidays observed for activity-gap attribution
+US_HOLIDAYS = (
+    "01-01",  # New Year's Day
+    "07-04",  # Independence Day
+    "11-28",  # Thanksgiving
+    "12-25",  # Christmas Day
+)
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 🌏 CULTURAL SIGNATURES DATABASE
 # ═══════════════════════════════════════════════════════════════════════════════

@@ -138,4 +138,4 @@ def test_real_repair_pytest_child_sees_no_credentials(tmp_path: Path, monkeypatc
     assert "PYTHON_DOTENV_DISABLED" in names
     # find_dotenv may walk to the parent .env; load_dotenv must not import the name.
     # Record the paths so a leak can be reported honestly if the assertion above fails.
-    assert seen.get("loader") in {False, "no-dotenv", 0}
+    assert seen.get("loader") in (False, "no-dotenv", 0)

@@ -58,7 +58,10 @@ import logging
 import statistics
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+
+if TYPE_CHECKING:
+    from aureon.intelligence.aureon_sensory_framework import SensoryExperience, SensoryStimulus
 
 logger = logging.getLogger("market_organism")
 

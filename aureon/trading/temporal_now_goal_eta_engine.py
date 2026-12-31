@@ -327,14 +327,14 @@ def _update_rolling_now_ticks(quotes: list[dict[str, Any]], now_ts: float) -> di
         pts = pts[-64:]
         series_map[key] = pts
 
-        def _window_return_pct(horizon_s: float) -> tuple[float, float]:
+        def _window_return_pct(horizon_s: float, _pts: list[list[float]] = pts) -> tuple[float, float]:
             target_ts = now_ts - horizon_s
-            older = [p for p in pts if p[0] <= target_ts]
-            ref = older[-1] if older else pts[0]
-            dt_min = max(0.05, (pts[-1][0] - ref[0]) / 60.0)
-            if ref[1] <= 0 or len(pts) < 2:
+            older = [p for p in _pts if p[0] <= target_ts]
+            ref = older[-1] if older else _pts[0]
+            dt_min = max(0.05, (_pts[-1][0] - ref[0]) / 60.0)
+            if ref[1] <= 0 or len(_pts) < 2:
                 return 0.0, 0.0
-            ret_pct = ((pts[-1][1] - ref[1]) / ref[1]) * 100.0
+            ret_pct = ((_pts[-1][1] - ref[1]) / ref[1]) * 100.0
             return ret_pct, ret_pct / dt_min
 
         ret_1m, vel_1m = _window_return_pct(60.0)

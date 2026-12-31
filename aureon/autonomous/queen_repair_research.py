@@ -321,7 +321,7 @@ def research(root: Path, records: list[dict[str, Any]], *, fetch: Callable[[str]
             if not is_safe(url, secrets):
                 continue
             page = logged(url, record["test_id"], "page",
-                          lambda text: {"summary": _summary(_visible_text(text), query)})
+                          lambda text, _q=query: {"summary": _summary(_visible_text(text), _q)})
             sources.append({"url": url, "ok": page.get("ok"), "summary": page.get("summary", "")})
         findings.append({"test_id": record["test_id"], "query": query, "sources": sources})
     return findings

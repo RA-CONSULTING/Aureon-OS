@@ -21,6 +21,7 @@ Gary Leckey & GitHub Copilot | December 2025
 """
 
 from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
+import math
 import numpy as np
 import pandas as pd
 from dataclasses import dataclass, field

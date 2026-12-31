@@ -15262,7 +15262,11 @@ if __name__ == "__main__":
             
             # Find which exchange holds this from_asset
             # 👑 QUEEN MIND: We are scanning a specific exchange, so source is THAT exchange
-            source_exchange = exchange
+            source_exchange = (
+                self.asset_exchanges.get(from_asset)
+                if hasattr(self, 'asset_exchanges') and isinstance(self.asset_exchanges, dict)
+                else None
+            ) or getattr(self, 'active_exchange', None) or getattr(self, 'exchange', 'kraken')
             
             if debug_first_scans:
                 safe_print(f"   🔍 Scanning {from_asset} (${from_value:.2f}) on {source_exchange}...")
@@ -15663,6 +15667,11 @@ if __name__ == "__main__":
                 if neural_consensus > 0.6:
                     combined *= (1.0 + (neural_consensus - 0.6) * 0.5)  # Up to +20% boost
                 
+                # Pre-compute expected profit potential before Queen & Wisdom Engine scoring
+                expected_pnl_usd, expected_pnl_pct = self.calculate_profit_potential(
+                    from_asset, to_asset, amount
+                )
+
                 # ════════════════════════════════════════════════════════════════
                 # 👑💕 QUEEN'S GUIDANCE - Sero weighs in on this opportunity
                 # ════════════════════════════════════════════════════════════════

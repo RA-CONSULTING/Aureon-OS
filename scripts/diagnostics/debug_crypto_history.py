@@ -11,7 +11,7 @@ load_dotenv()
 # Add current directory to path
 sys.path.append(os.getcwd())
 
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from kraken_client import KrakenClient
 
 def debug_binance():

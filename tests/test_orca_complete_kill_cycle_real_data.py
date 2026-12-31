@@ -359,7 +359,7 @@ def test_no_fixed_fx_or_synthetic_market_fields_remain():
         for keyword in node.keywords:
             if keyword.arg not in {"price", "volume", "change_pct"}:
                 continue
-            if isinstance(keyword.value, ast.Constant) and keyword.value.value in {0, 0.0}:
+            if isinstance(keyword.value, ast.Constant) and keyword.value.value in (0, 0.0):
                 zero_market_fields.append((node.lineno, keyword.arg))
 
     assert "1.27" not in source

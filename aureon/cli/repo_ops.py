@@ -16,8 +16,12 @@ except Exception:
     pass
 
 import ast
+import json
+import os
 import re
 import subprocess
+import sys
+import warnings
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -314,8 +318,130 @@ def repo_search(pattern: str, *, target_path: str = "aureon", max_hits: int = 40
     }
 
 
+_RUNTIME_BUG_RUFF_RULES = "F821,F822,F823,F601,F602,F632,F701,F702,F704,F706,B012,B023,B033"
+# Harness modules populated dynamically by tests/conftest.py before execution (not static undefined names)
+_CONFTEST_DYNAMIC_HARNESS_FILES = frozenset(
+    {
+        "tests/test_aureon_body.py",
+        "tests/test_aureon_public_mcp.py",
+    }
+)
+
+
+def repo_codebase_bug_audit(scope: str = "") -> Dict[str, Any]:
+    """Scan repository Python files for SyntaxErrors, SyntaxWarnings, and critical runtime bugs."""
+    raw_scope = (scope or "").strip()
+    targets: List[Path] = []
+    if raw_scope:
+        resolved, err_or_rel = _ensure_inside_repo(raw_scope)
+        if resolved is None:
+            return {"ok": False, "blocked": True, "error": err_or_rel}
+        if not resolved.exists():
+            return {"ok": False, "error": f"Path does not exist: {raw_scope}"}
+        targets.append(resolved)
+        scope_label = err_or_rel
+    else:
+        for default_dir in ("aureon", "scripts", "tests"):
+            cand = REPO_ROOT / default_dir
+            if cand.exists():
+                targets.append(cand)
+        scope_label = "aureon,scripts,tests"
+
+    py_files: List[Path] = []
+    for tgt in targets:
+        if tgt.is_file() and tgt.suffix.lower() == ".py":
+            if not is_sensitive_path(tgt)[0]:
+                py_files.append(tgt)
+        elif tgt.is_dir():
+            for fp in tgt.rglob("*.py"):
+                if any(part in _SKIP_DIRS for part in fp.parts) or is_sensitive_path(fp)[0]:
+                    continue
+                py_files.append(fp)
+
+    syntax_errors: List[Dict[str, Any]] = []
+    syntax_warnings: List[Dict[str, Any]] = []
+    for fp in py_files:
+        rel_s = fp.relative_to(REPO_ROOT).as_posix()
+        try:
+            src = fp.read_text(encoding="utf-8", errors="replace")
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", SyntaxWarning)
+                ast.parse(src, filename=rel_s)
+            for w in caught:
+                if issubclass(w.category, SyntaxWarning):
+                    syntax_warnings.append(
+                        {
+                            "path": rel_s,
+                            "line": int(w.lineno or 0),
+                            "message": str(w.message),
+                        }
+                    )
+        except SyntaxError as exc:
+            syntax_errors.append(
+                {
+                    "path": rel_s,
+                    "line": int(exc.lineno or 0),
+                    "message": str(exc.msg),
+                }
+            )
+
+    ruff_exe = Path(sys.executable).parent / ("ruff.exe" if os.name == "nt" else "ruff")
+    cmd = [
+        str(ruff_exe) if ruff_exe.is_file() else "ruff",
+        "check",
+        *[str(t) for t in targets],
+        "--select",
+        _RUNTIME_BUG_RUFF_RULES,
+        "--output-format",
+        "json",
+    ]
+    findings: List[Dict[str, Any]] = []
+    by_rule: Dict[str, int] = {}
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60, check=False)
+        raw_out = (proc.stdout or "").strip()
+        if raw_out.startswith("["):
+            for item in json.loads(raw_out):
+                raw_fn = str(item.get("filename") or "")
+                try:
+                    rel_fn = Path(raw_fn).resolve().relative_to(REPO_ROOT).as_posix()
+                except ValueError:
+                    rel_fn = raw_fn.replace("\\", "/")
+                if rel_fn in _CONFTEST_DYNAMIC_HARNESS_FILES:
+                    continue
+                code = str(item.get("code") or "UNKNOWN")
+                loc = item.get("location") or {}
+                by_rule[code] = by_rule.get(code, 0) + 1
+                findings.append(
+                    {
+                        "path": rel_fn,
+                        "line": int(loc.get("row") or 0),
+                        "col": int(loc.get("column") or 0),
+                        "code": code,
+                        "message": str(item.get("message") or ""),
+                    }
+                )
+    except Exception as exc:
+        return {"ok": False, "scope": scope_label, "error": f"ruff audit failed: {exc}"}
+
+    total_issues = len(syntax_errors) + len(syntax_warnings) + len(findings)
+    return {
+        "ok": True,
+        "clean": total_issues == 0,
+        "scope": scope_label,
+        "files_scanned": len(py_files),
+        "syntax_errors": syntax_errors,
+        "syntax_warnings": syntax_warnings,
+        "runtime_bug_count": len(findings),
+        "total_issues": total_issues,
+        "by_rule": by_rule,
+        "findings": findings,
+    }
+
+
 __all__ = [
     "repo_ast_outline",
+    "repo_codebase_bug_audit",
     "repo_git_diff",
     "repo_git_status",
     "repo_search",

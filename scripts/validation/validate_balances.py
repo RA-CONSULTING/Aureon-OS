@@ -3,7 +3,7 @@
 Validate actual exchange balances to check if reported profit is real
 """
 from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from kraken_client import KrakenClient, get_kraken_client
 from alpaca_client import AlpacaClient
 

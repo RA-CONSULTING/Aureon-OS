@@ -206,13 +206,13 @@ When multiverse consensus < 50% (Garys disagree on what's real):
    grep "Multiverse Reality" micro_profit_labyrinth.log
 
 3. Watch for reality state changes:
-   grep "PEAK COHERENCE\|UNSTABLE\|Consensus" logs
+   grep "PEAK COHERENCE\\|UNSTABLE\\|Consensus" logs
 
 4. Monitor which Gary variant is active:
    grep "Gary Var#" logs
 
 5. Track trading multipliers by reality state:
-   grep "trading_multiplier\|effective_multiplier" logs
+   grep "trading_multiplier\\|effective_multiplier" logs
 
 ═══════════════════════════════════════════════════════════════════════════════
 🌌 SUMMARY:

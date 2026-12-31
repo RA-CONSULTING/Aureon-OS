@@ -213,7 +213,7 @@ _EXPLETIVE_IT_RE = re.compile(
 _COMMON_NON_ENTITY_NOUNS = frozenset({
     "yes", "no", "aye", "nah", "yeah", "way", "time", "day", "night", "today", "tomorrow",
     "yesterday", "thing", "stuff", "something", "anything", "nothing", "everything",
-    "someone", "anyone", "nobody", "everybody", "lot", "bit", "kind", "sort", "way",
+    "someone", "anyone", "nobody", "everybody", "lot", "bit", "kind", "sort",
     "place", "point", "word", "words", "fact", "facts", "claim", "statement", "record",
     "question", "answer", "result", "number", "figure", "voice", "dialect", "tone",
     "english", "plain", "standard", "first", "second", "one", "ones", "two", "chat",

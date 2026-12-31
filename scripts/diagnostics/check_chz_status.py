@@ -5,7 +5,7 @@ import sys
 import logging
 import json
 from datetime import datetime
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from dotenv import load_dotenv
 
 # Load environment variables

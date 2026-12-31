@@ -274,7 +274,7 @@ class PhantomSignalFilter:
 if __name__ == "__main__":
     print("👻 Starting Phantom Signal Filter...")
     
-    if not THOUGHT_BUS_OK:
+    if not THOUGHT_BUS_AVAILABLE:
         print("❌ ThoughtBus library not found using mock for demo")
         
         # MOCK IMPLEMENTATION FOR DEMO IF NEEDED

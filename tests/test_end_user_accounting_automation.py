@@ -60,8 +60,6 @@ def test_end_user_accounting_automation_wraps_raw_data_to_requirement_coverage(
                             "payer_provenance_json": {"path": str(out / "payer_provenance.json"), "exists": True},
                             "payer_provenance_csv": {"path": str(out / "payer_provenance.csv"), "exists": True},
                             "cis_vat_tax_basis_assurance_pdf": {"path": str(out / "cis_vat.pdf"), "exists": True},
-                            "ixbrl_readiness_note": {"path": str(out / "ixbrl.md"), "exists": True},
-                            "confirmation_statement_readiness_markdown": {"path": str(out / "cs01.md"), "exists": True},
                             "filing_checklist": {"path": str(out / "checklist.md"), "exists": True},
                             "government_requirements_matrix_markdown": {"path": str(out / "requirements.md"), "exists": True},
                             "audit_exemption_statement_markdown": {"path": str(out / "audit_exemption.md"), "exists": True},

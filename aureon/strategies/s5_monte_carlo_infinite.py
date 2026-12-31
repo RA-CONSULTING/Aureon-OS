@@ -103,7 +103,7 @@ class MonteCarloInfiniteLabyrinth:
         'ORDIUSD': 'ORDIUSDT', 'BLURUSD': 'BLURUSDT', 'CFXUSD': 'CFXUSDT',
         'APEUSDT': 'APEUSDT', 'LDOUSD': 'LDOUSDT', 'RPLUSD': 'RPLUSDT',
         'GMXUSD': 'GMXUSDT', 'DYDXUSD': 'DYDXUSDT', 'MASKUSD': 'MASKUSDT',
-        'ENSUSD': 'ENSUSDT', 'WOOUSD': 'WOOUSDT', 'APTUSD': 'APTUSDT',
+        'ENSUSD': 'ENSUSDT', 'WOOUSD': 'WOOUSDT',
         'JASMYUSD': 'JASMYUSDT', 'MAGICUSD': 'MAGICUSDT', 'GMTUSD': 'GMTUSDT',
         'HNTUSD': 'HNTUSDT', 'HBARUSD': 'HBARUSDT', 'QNTUSD': 'QNTUSDT',
         'EGLDUSD': 'EGLDUSDT', 'XTZUSD': 'XTZUSDT', 'THETAUSD': 'THETAUSDT',
@@ -112,7 +112,7 @@ class MonteCarloInfiniteLabyrinth:
         'IOSTUSD': 'IOSTUSDT', 'ONTUSD': 'ONTUSDT', 'IOTXUSD': 'IOTXUSDT',
         'CKBUSD': 'CKBUSDT', 'SKLUSD': 'SKLUSDT', 'AUDIOUSD': 'AUDIOUSDT',
         'LIVEPEERUSD': 'LPTUSDT', 'API3USD': 'API3USDT', 'CTSIUSD': 'CTSIUSDT',
-        'ARUSD': 'ARUSDT', 'JASMYUSD': 'JASMYUSDT',
+        'ARUSD': 'ARUSDT',
     }
     
     # Minimum trade sizes for Kraken

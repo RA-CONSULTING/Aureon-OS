@@ -1,4 +1,5 @@
 import os
+import time
 from dotenv import load_dotenv
 from kraken_client import KrakenClient, get_kraken_client
 

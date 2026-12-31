@@ -41,6 +41,7 @@ from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_lin
 # STEP 1: ENABLE RISING STAR (Add to your __init__ or before War Room loop)
 # ═══════════════════════════════════════════════════════════════════════════
 
+INTEGRATION_SNIPPET = r"""
 from rising_star_war_room_enhancer import enhance_war_room_with_rising_star
 
 # In OrcaKillCycle:
@@ -59,13 +60,13 @@ enhance_war_room_with_rising_star(self)  # That's it!
 # ═══════════════════════════════════════════════════════════════════════════
 
 # OLD CODE (remove this):
-"""
+'''
 if current_time - last_scan_time >= scan_interval:
     opportunities = self.scan_entire_market(min_change_pct=0.3)
     if opportunities:
         best = opportunities[0]
         # ... execute ...
-"""
+'''
 
 # NEW CODE (use this):
 if current_time - last_scan_time >= scan_interval and len(positions) < max_positions:
@@ -176,6 +177,11 @@ if self.rising_star_stats['30s_wins'] > 0:
 
 # ═══════════════════════════════════════════════════════════════════════════
 # THAT'S IT! Rising Star Logic is now enabled.
+"""
+
+
+if __name__ == "__main__":
+    print(INTEGRATION_SNIPPET)
 # ═══════════════════════════════════════════════════════════════════════════
 
 """

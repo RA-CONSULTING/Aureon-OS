@@ -252,11 +252,12 @@ class WikipediaSource(WisdomSource):
         except wikipedia.exceptions.DisambiguationError as e:
             # Try first option
             if e.options:
+                first_option = e.options[0]
                 try:
                     page = await asyncio.wait_for(
                         loop.run_in_executor(
                             None,
-                            lambda: wikipedia.page(e.options[0])
+                            lambda _opt=first_option: wikipedia.page(_opt)
                         ),
                         timeout=self.config.wikipedia_timeout_seconds
                     )

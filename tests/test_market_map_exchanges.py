@@ -50,7 +50,7 @@ except Exception as e:
 # Test Binance exchange info
 print("\n🟡 LOADING FROM BINANCE:")
 try:
-    from binance_client import BinanceClient
+    from binance_client import BinanceClient, get_binance_client
     binance = get_binance_client()
     info = binance.exchange_info()
     symbols = info.get('symbols', [])

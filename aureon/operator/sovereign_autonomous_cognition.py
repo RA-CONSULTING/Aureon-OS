@@ -2144,8 +2144,8 @@ _COMMON_PROSE_WORDS = frozenset({
     "several", "should", "since", "small", "something", "still", "there", "these", "their", "things",
     "think", "those", "three", "through", "today", "together", "under", "until", "using", "usually",
     "various", "where", "which", "while", "whole", "within", "without", "world", "would", "years",
-    "simply", "basically", "essentially", "actually", "really", "short", "answer", "means", "refers",
-    "process", "happens", "result", "results", "called", "second", "third",
+    "simply", "basically", "essentially", "actually", "really", "short", "answer", "refers",
+    "process", "happens", "result", "results", "second", "third",
 })
 
 
@@ -2159,7 +2159,7 @@ def _norm_number_token(tok: str) -> str:
 _COMMON_SHORT_WORDS = frozenset({
     "the", "and", "for", "are", "but", "not", "you", "all", "can", "had", "her", "was", "one", "our", "out",
     "day", "get", "has", "him", "his", "how", "man", "new", "now", "old", "see", "two", "way", "who", "boy",
-    "did", "its", "let", "put", "say", "she", "too", "use", "may", "can", "won", "run", "set", "top", "end",
+    "did", "its", "let", "put", "say", "she", "too", "use", "may", "won", "run", "set", "top", "end",
     "far", "big", "low", "hot", "dry", "wet", "raw", "gas", "ice", "air", "sun", "sky", "sea", "oil", "war",
     "law", "tax", "act", "age", "era", "row", "key", "bit", "per", "via", "off", "few", "own", "any", "ask",
     "that", "with", "have", "this", "will", "your", "from", "they", "know", "want", "been", "good", "much",
@@ -2169,16 +2169,16 @@ _COMMON_SHORT_WORDS = frozenset({
     "area", "body", "city", "life", "line", "name", "side", "type", "unit", "data", "fact", "rate", "size",
     "mass", "heat", "wave", "flow", "move", "fast", "slow", "cold", "warm", "dark", "deep", "wide", "full",
     "real", "true", "half", "four", "five", "nine", "zero", "west", "east", "mile", "foot", "feet", "hour",
-    "days", "week", "last", "next", "once", "then", "does", "were", "what", "whom", "into", "onto", "upon",
+    "days", "week", "last", "next", "once", "then", "does", "were", "what", "whom", "onto", "upon",
     "down", "away", "play", "team", "game", "goal", "held", "beat", "tied", "draw", "rises", "rise", "fall",
     "rose", "fell", "grew", "grow", "born", "died", "sent", "took", "kept", "left", "main", "open", "pure",
     "rich", "safe", "soft", "hard", "thin", "tiny", "vast", "weak", "free", "less", "mean", "show", "turn",
     "help", "need", "keep", "live", "home", "land", "rock", "soil", "tree", "leaf", "seed", "cell", "gene",
     "atom", "bond", "acid", "salt", "iron", "gold", "wood", "fuel", "wind", "rain", "snow", "star", "moon",
     "earth", "water", "light", "sound", "force", "power", "field", "state", "level", "value", "point", "space",
-    "speed", "earth", "world", "north", "south", "first", "after", "under", "still", "while", "since", "where",
+    "speed", "world", "north", "south", "first", "after", "under", "still", "while", "since", "where",
     "which", "their", "there", "these", "those", "about", "other", "would", "could", "often", "known", "human",
-    "price", "costs", "money", "trade", "goods", "taxes", "state", "final", "match", "title", "level", "extra",
+    "price", "costs", "money", "trade", "goods", "taxes", "final", "match", "title", "extra",
 })
 
 
@@ -2828,6 +2828,8 @@ class SovereignAutonomousCognition:
 
         # Broadcast on ThoughtBus + Obsidian Goals & Daily Journal
         try:
+            from aureon.core.aureon_thought_bus import Thought
+
             get_thought_bus().publish(
                 Thought(
                     source="sovereign_autonomous_cognition",

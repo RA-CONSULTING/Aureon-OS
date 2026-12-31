@@ -567,7 +567,11 @@ class EnigmaIntegration:
         fear_score = analysis.deception_potential * 100  # 0-100 scale
         
         # Pattern confidence affects signal amplitude
-        signal_strength = np.mean([p.confidence for p in analysis.dominant_patterns]) if analysis.dominant_patterns else 0.5
+        signal_strength = (
+            sum(p.confidence for p in analysis.dominant_patterns) / len(analysis.dominant_patterns)
+            if analysis.dominant_patterns
+            else 0.5
+        )
         
         # Feed to consciousness rotor
         intel = self.enigma.feed_consciousness(

@@ -66,6 +66,7 @@ def should_exit_trade(pos: SimPosition, current_price: float, reason: str) -> tu
     
     exit_value = pos.quantity * current_price
     exit_fee = exit_value * total_rate
+    spread_cost = exit_value * spread
     
     total_expenses = pos.entry_fee + exit_fee  # Both use combined rate
     gross_pnl = exit_value - pos.entry_value

@@ -417,6 +417,47 @@ def test_cli_fix_subcommand_and_do_self_repair_pipeline_with_stage0_guards(tmp_p
     }
 
 
+def test_cli_repo_audit_and_orchestrator_routing() -> None:
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+    from aureon.cli.unified_toolbox import get_unified_toolbox
+
+    # 1. `aureon repo audit aureon/cli --json` succeeds cleanly with 0 runtime bugs
+    buf = io.StringIO()
+    with patch("sys.stdout", buf):
+        rc = main(["repo", "audit", "aureon/cli", "--json"])
+    assert rc == 0
+    doc = json.loads(buf.getvalue())
+    assert doc["ok"] is True
+    assert doc["clean"] is True
+    assert doc["files_scanned"] > 0
+    assert doc["total_issues"] == 0
+    assert doc["syntax_errors"] == []
+    assert doc["syntax_warnings"] == []
+
+    # 2. Stage-0 `.env` protection on `aureon repo audit` and `repo_codebase_bug_audit`
+    buf_env = io.StringIO()
+    with patch("sys.stdout", buf_env):
+        rc_env = main(["repo", "audit", ".env", "--json"])
+    assert rc_env == 1
+    env_doc = json.loads(buf_env.getvalue())
+    assert env_doc["ok"] is False
+    assert env_doc["blocked"] is True
+
+    tb = get_unified_toolbox()
+    tb_env = tb.execute("repo_codebase_bug_audit", {"scope": ".env"})
+    assert tb_env["ok"] is False and tb_env.get("blocked") is True and tb_env["result"]["blocked"] is True
+
+    tb_cli = tb.execute("repo_codebase_bug_audit", {"scope": "aureon/cli"})
+    assert tb_cli["ok"] is True and tb_cli["result"]["clean"] is True and tb_cli["result"]["total_issues"] == 0
+
+    # 3. `AutonomousToolUseOrchestrator.plan_steps` routes codebase audit goals to `repo_codebase_bug_audit`
+    orch = AutonomousToolUseOrchestrator(toolbox=tb)
+    plan = orch.plan_steps("audit codebase for runtime bugs")
+    assert len(plan) >= 1
+    assert plan[0]["tool"] == "repo_codebase_bug_audit"
+
+
+
 
 
 

@@ -1101,7 +1101,8 @@ def test_force_trade():
         
         # Get initial intelligence
         intel = hub.gather_all_intelligence() if hasattr(hub, 'gather_all_intelligence') else {}
-        status = get_wiring_status() if 'get_wiring_status' in globals() else {}
+        _wiring_fn = globals().get('get_wiring_status')
+        status = _wiring_fn() if callable(_wiring_fn) else (wiring_status if isinstance(wiring_status, dict) else {})
         
         # Run flight check
         flight = run_system_flight_check(queen, labyrinth, intel, status)

@@ -4016,7 +4016,7 @@ class AureonProDashboard:
                     'ANT': 'XANTZUSD', 'BAT': 'BATUSD', 'ZRX': 'ZRXUSD', 'OMG': 'OMGUSD',
                     'QTUM': 'QTUMUSD', 'XTZ': 'XTZUSD', 'EOS': 'EOSUSD', 'LSK': 'LSKUSD',
                     'WAVES': 'WAVESUSD', 'STR': 'STRUSD', 'XLM': 'XXLMZUSD', 'BTG': 'BTGUSD',
-                    'TRX': 'TRXUSD', 'ADA': 'ADAUSD', 'BSV': 'BSVUSD', 'XRP': 'XXRPZUSD',
+                    'TRX': 'TRXUSD', 'BSV': 'BSVUSD',
                 }
 
                 # Also try direct symbol lookups for some

@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 # Load env before imports
 load_dotenv("/workspaces/aureon-trading/.env")
 
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from kraken_client import KrakenClient, get_kraken_client
 
 def debug_check():

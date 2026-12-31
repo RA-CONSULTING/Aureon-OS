@@ -10,7 +10,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from kraken_client import KrakenClient, get_kraken_client
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 from capital_client import CapitalClient
 import json
 from datetime import datetime

@@ -43,7 +43,7 @@ async def debug_usd_source():
 
     # BINANCE
     try:
-        from binance_client import BinanceClient
+        from binance_client import BinanceClient, get_binance_client
         binance = get_binance_client()
         if hasattr(binance, 'account'):
             print("\n🟡 FETCHING BINANCE...")

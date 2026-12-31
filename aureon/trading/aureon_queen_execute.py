@@ -1263,7 +1263,10 @@ class QueenExecutionEngine:
             # ═══════════════════════════════════════════════════════════════════════════════
             # ⚡🧬 HIGH FREQUENCY TRADING EXECUTION - SUB-10MS LATENCY
             # ═══════════════════════════════════════════════════════════════════════════════
-            if HFT_ORDER_ROUTER_AVAILABLE and hasattr(self, 'hft_order_router') and self.hft_order_router:
+            use_hft_router = bool(
+                HFT_ORDER_ROUTER_AVAILABLE and hasattr(self, 'hft_order_router') and self.hft_order_router
+            )
+            if use_hft_router:
                 try:
                     print(f"   ⚡ Using HFT Order Router (WebSocket execution)...")
                     
@@ -1297,12 +1300,12 @@ class QueenExecutionEngine:
                 except Exception as e:
                     print(f"   ⚠️ HFT execution failed, falling back to REST: {e}")
                     # Fall through to REST execution
-                    HFT_ORDER_ROUTER_AVAILABLE = False
+                    use_hft_router = False
             
             # ═══════════════════════════════════════════════════════════════════════════════
             # 🌐 REST API EXECUTION - FALLBACK MODE
             # ═══════════════════════════════════════════════════════════════════════════════
-            if not HFT_ORDER_ROUTER_AVAILABLE or not hasattr(self, 'hft_order_router') or not self.hft_order_router:
+            if not use_hft_router:
                 print(f"   🌐 Using REST API execution...")
                 
                 if self.exchange == "kraken" and self.kraken:

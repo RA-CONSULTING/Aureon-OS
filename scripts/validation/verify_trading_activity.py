@@ -225,7 +225,7 @@ def check_exchange_trades() -> Dict[str, Any]:
     
     # Check Binance
     try:
-        from binance_client import BinanceClient
+        from binance_client import BinanceClient, get_binance_client
         binance = get_binance_client()
         
         # Binance requires specific symbol for trade history

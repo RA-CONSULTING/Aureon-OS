@@ -667,39 +667,6 @@ def _layer_real_intelligence(pair: str, price: float) -> LayerResult:
                                  "momentum_opps": [], "validated": [],
                                  "top_bot": None, "top_whale": None})
 
-        bots    = intel.get("bot_profiles",          [])
-        whales  = intel.get("whale_predictions",     [])
-        momentum_data = intel.get("momentum_data",   {})
-        validated     = intel.get("validated_intelligence", [])
-
-        # Flatten momentum
-        momentum_opps = []
-        for scanner, opps in momentum_data.items():
-            for opp in (opps or []):
-                try:
-                    momentum_opps.append({
-                        "scanner":    scanner,
-                        "symbol":     opp.symbol,
-                        "side":       opp.side if isinstance(opp.side, str) else opp.side.value,
-                        "confidence": opp.confidence,
-                        "reason":     str(opp.reason)[:50] if hasattr(opp, 'reason') else "",
-                    })
-                except Exception:
-                    pass
-        momentum_opps.sort(key=lambda o: o["confidence"], reverse=True)
-
-        return LayerResult(name="INTELLIGENCE", status="OK", elapsed=time.time()-t0, data={
-            "bot_count":      len(bots),
-            "whale_count":    len(whales),
-            "momentum_opps":  momentum_opps[:6],
-            "validated":      validated[:3],
-            "top_bot":        vars(bots[0]) if bots and hasattr(bots[0], '__dict__') else (bots[0] if bots else None),
-            "top_whale":      vars(whales[0]) if whales and hasattr(whales[0], '__dict__') else (whales[0] if whales else None),
-        })
-    except Exception as e:
-        return LayerResult(name="INTELLIGENCE", status="ERROR", elapsed=time.time()-t0,
-                           data={"error": str(e)})
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # COMPOSITE SIGNAL BUILDER

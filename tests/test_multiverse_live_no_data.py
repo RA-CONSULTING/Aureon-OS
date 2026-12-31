@@ -35,7 +35,6 @@ def _load_engine_method_without_module_side_effects(method_name):
     isolated = ast.Module(body=[method_node], type_ignores=[])
     ast.fix_missing_locations(isolated)
     namespace = {
-        'Dict': dict,
         'logger': logging.getLogger('multiverse-no-data-test'),
         'time': time,
         'math': math,

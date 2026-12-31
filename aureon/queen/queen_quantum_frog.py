@@ -8168,8 +8168,8 @@ class OrcaKillCycle:
                 for pos in positions:
                     qty = float(pos.get('qty', 0) or 0)
                     if qty > 0:
-                        def optional_finite(field_name: str) -> Optional[float]:
-                            raw_value = pos.get(field_name)
+                        def optional_finite(field_name: str, _pos: Dict[str, Any] = pos) -> Optional[float]:
+                            raw_value = _pos.get(field_name)
                             if raw_value is None:
                                 return None
                             try:

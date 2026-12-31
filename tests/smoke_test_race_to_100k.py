@@ -55,7 +55,7 @@ def get_real_portfolio_balance() -> Tuple[float, Dict[str, float]]:
     
     # 🟡 BINANCE
     try:
-        from binance_client import BinanceClient
+        from binance_client import BinanceClient, get_binance_client
         binance = get_binance_client()
         # Get USD-equivalent balances
         usdt = float(binance.get_free_balance('USDT') or 0)

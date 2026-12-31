@@ -2171,7 +2171,7 @@ class ActiveKillScanner:
                 # Get corrected ETA based on learned patterns
                 confidence = verifier.get_prediction_confidence(
                     target.momentum_score, target.pnl_velocity,
-                    proximity if 'proximity' in dir() else target.current_pnl / target.win_threshold,
+                    locals().get('proximity', target.current_pnl / target.win_threshold if target.win_threshold else 0.0),
                     self.cascade_factor
                 )
                 

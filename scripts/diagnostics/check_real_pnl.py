@@ -7,7 +7,7 @@ This script compares:
 """
 
 from aureon.core.aureon_baton_link import link_system as _baton_link; _baton_link(__name__)
-from binance_client import BinanceClient
+from binance_client import BinanceClient, get_binance_client
 
 print("=" * 80)
 print("🔍 BINANCE P&L REALITY CHECK")

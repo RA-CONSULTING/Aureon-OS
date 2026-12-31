@@ -84,7 +84,10 @@ import os
 import threading
 from dataclasses import asdict, dataclass, field
 import asyncio
-from typing import Dict, List, Optional, Any, Tuple, Callable
+from typing import TYPE_CHECKING, Dict, List, Optional, Any, Tuple, Callable
+
+if TYPE_CHECKING:
+    FieldSnapshot = Any
 from collections import deque
 from datetime import datetime
 from enum import Enum, auto

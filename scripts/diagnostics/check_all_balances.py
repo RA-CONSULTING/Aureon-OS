@@ -15,7 +15,7 @@ total_usd = 0.0
 
 # Test Binance
 try:
-    from binance_client import BinanceClient
+    from binance_client import BinanceClient, get_binance_client
     b = get_binance_client()
     usdt = b.get_free_balance('USDT')
     btc = b.get_free_balance('BTC')

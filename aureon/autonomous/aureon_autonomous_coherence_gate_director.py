@@ -48,6 +48,7 @@ from aureon.autonomous.aureon_internal_self_coder import (
     DEFAULT_PROPOSAL_PATH as SELF_CODER_PROPOSAL_PATH,
 )
 from aureon.autonomous.aureon_safe_code_control import (
+    DEFAULT_STATE_PATH as SAFE_CODE_DEFAULT_STATE_PATH,
     CodeProposal,
     SafeCodeControl,
 )

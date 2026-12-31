@@ -445,7 +445,8 @@ class MultiverseOrchestrator:
             self.global_coherence = sum(h['coherence'] for h in harmonics.values()) / len(harmonics)
         
         # 5. Provider account state belongs exclusively to production adapters.
-        if self.get_account_value() is None:
+        account_val = self.get_account_value()
+        if account_val is None:
             return {
                 "status": "simulation_no_action",
                 "truth_status": "simulation_control",
@@ -456,6 +457,9 @@ class MultiverseOrchestrator:
                 "positions": len(self.pingpong.positions),
             }
 
+        total_btc, total_usd, btc_free = account_val
+        ladder = self.get_ladder_level(total_usd)
+        trades_made = 0
         cycle_time = time.time() - cycle_start
         
         return {

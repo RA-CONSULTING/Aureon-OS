@@ -48,7 +48,7 @@ for var in critical_vars:
 # 5. Check Binance connection
 print("\n5️⃣ Binance Connection:")
 try:
-    from binance_client import BinanceClient
+    from binance_client import BinanceClient, get_binance_client
     client = get_binance_client()
     print("   ✅ BinanceClient imported")
     

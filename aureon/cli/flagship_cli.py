@@ -61,7 +61,14 @@ from aureon.cli.oss_hub import (
     hf_search_spaces,
     read_skill_md,
 )
-from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
+from aureon.cli.repo_ops import (
+    repo_ast_outline,
+    repo_codebase_bug_audit,
+    repo_git_diff,
+    repo_git_status,
+    repo_search,
+    repo_tree,
+)
 from aureon.cli.self_governance import get_self_governance_engine
 from aureon.cli.session_store import FlagshipSessionStore
 from aureon.cli.skill_engine import get_flagship_skill_engine
@@ -1762,7 +1769,34 @@ def _handle_repo_command(
         console.print(tbl)
         return 0
 
-    console.print(f"[red]Unknown repo action '{act}'. Expected: status, diff, outline, tree, search.[/red]")
+    if act == "audit":
+        data = repo_codebase_bug_audit(target or scope_path)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+            return 0 if (data.get("ok") and data.get("clean")) else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(
+            title=(
+                f"Codebase Runtime Bug Audit (`{data.get('scope')}` · "
+                f"{data.get('files_scanned', 0):,} files · {data.get('total_issues', 0)} issue(s))"
+            ),
+            box=box.ROUNDED,
+        )
+        tbl.add_column("File:Line", style="bold cyan", no_wrap=True)
+        tbl.add_column("Rule", style="bold yellow", no_wrap=True)
+        tbl.add_column("Message", style="white")
+        for se in data.get("syntax_errors") or []:
+            tbl.add_row(f"{se['path']}:{se['line']}", "SyntaxError", str(se["message"]))
+        for sw in data.get("syntax_warnings") or []:
+            tbl.add_row(f"{sw['path']}:{sw['line']}", "SyntaxWarning", str(sw["message"]))
+        for item in (data.get("findings") or [])[:60]:
+            tbl.add_row(f"{item['path']}:{item['line']}", str(item["code"]), str(item["message"]))
+        console.print(tbl)
+        return 0 if data.get("clean") else 1
+
+    console.print(f"[red]Unknown repo action '{act}'. Expected: status, diff, outline, tree, search, audit.[/red]")
     return 2
 
 
@@ -2864,9 +2898,9 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_run.add_argument("skill_name", help="Skill or workflow name (e.g. skill_hnc_full_kernel_certification)")
     p_run.add_argument("--args", default="", help="Optional JSON object parameters for the skill")
 
-    # 5c. repo (Stage-0 secret-guarded git status/diff, AST outline, directory tree, & code search)
-    p_repo = sub.add_parser("repo", parents=[common], help="Stage-0 secret-guarded git status, diff, AST outline, tree, & search")
-    p_repo.add_argument("action", nargs="?", default="status", choices=("status", "diff", "outline", "tree", "search"))
+    # 5c. repo (Stage-0 secret-guarded git status/diff, AST outline, directory tree, code search, & codebase bug audit)
+    p_repo = sub.add_parser("repo", parents=[common], help="Stage-0 secret-guarded git status, diff, AST outline, tree, search, & bug audit")
+    p_repo.add_argument("action", nargs="?", default="status", choices=("status", "diff", "outline", "tree", "search", "audit"))
     p_repo.add_argument("target", nargs="*", help="File path, directory, or search regex")
     p_repo.add_argument("--scope", default="", help="Directory scope when action=search")
     p_repo.add_argument("--staged", action="store_true", help="Inspect staged diff (`git diff --cached`)")

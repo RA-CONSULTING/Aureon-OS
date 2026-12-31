@@ -18583,21 +18583,21 @@ class OrcaKillCycle:
                     _wr_emoji  = "🔥" if _win_rate >= 70 else "✅" if _win_rate >= 50 else "⚠️"
                     _W = 82  # dashboard width
 
-                    def _row(text="", right=""):
+                    def _row(text="", right="", _width=_W):
                         """Print a full-width dashboard row."""
                         if right:
-                            gap = _W - 2 - len(text) - len(right)
+                            gap = _width - 2 - len(text) - len(right)
                             print(f"║{text}{' '*max(1,gap)}{right}║")
                         else:
-                            print(f"║{text:<{_W-2}}║")
+                            print(f"║{text:<{_width-2}}║")
 
-                    def _divider(label=""):
+                    def _divider(label="", _width=_W):
                         if label:
                             pad  = "═" * 2
-                            rest = "═" * (_W - 4 - len(label))
+                            rest = "═" * (_width - 4 - len(label))
                             print(f"╠{pad} {label} {rest}╣")
                         else:
-                            print("╠" + "═"*(_W-2) + "╣")
+                            print("╠" + "═"*(_width-2) + "╣")
 
                     # ── HEADER ────────────────────────────────────────────────
                     print("╔" + "═"*(_W-2) + "╗")

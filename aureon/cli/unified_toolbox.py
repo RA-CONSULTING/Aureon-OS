@@ -44,7 +44,14 @@ from aureon.cli.oss_hub import (
     read_skill_md,
     ruff_lint_path,
 )
-from aureon.cli.repo_ops import repo_ast_outline, repo_git_diff, repo_git_status, repo_search, repo_tree
+from aureon.cli.repo_ops import (
+    repo_ast_outline,
+    repo_codebase_bug_audit,
+    repo_git_diff,
+    repo_git_status,
+    repo_search,
+    repo_tree,
+)
 from aureon.cli.skill_engine import get_flagship_skill_engine
 
 MUTATING_OR_PRIVILEGED_EFFECTS = frozenset({"local_mutation", "external_mutation", "economic_mutation", "privileged", "vm_action", "desktop_gated"})
@@ -578,6 +585,22 @@ class UnifiedToolbox:
                 },
                 lambda a: repo_search(str(a.get("pattern") or ""), target_path=str(a.get("scope") or "aureon")),
                 ["search", "grep", "regex", "repo"],
+            ),
+            (
+                "repo_codebase_bug_audit",
+                "Scan the entire codebase (or a subdirectory) for Python SyntaxErrors, SyntaxWarnings, and critical runtime bugs (F821, F822, F823, F601, B023, B033).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "scope": {
+                            "type": "string",
+                            "description": "Optional repo subdirectory/file scope (blank scans aureon, scripts, and tests)",
+                        }
+                    },
+                    "required": [],
+                },
+                lambda a: repo_codebase_bug_audit(str(a.get("scope") or "")),
+                ["audit", "bugs", "codebase", "ruff", "ast", "repo"],
             ),
             (
                 "ruff_check_file",
@@ -1201,12 +1224,14 @@ class UnifiedToolbox:
             res = entry.handler(dict(arguments or {}))
             dur_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             ok_flag = True
+            blocked_flag = False
             if isinstance(res, dict):
                 if res.get("blocked") is True:
                     ok_flag = False
+                    blocked_flag = True
                 elif "ok" in res:
                     ok_flag = bool(res["ok"])
-            return {
+            payload: Dict[str, Any] = {
                 "ok": ok_flag,
                 "tool": entry.name,
                 "layer": entry.layer,
@@ -1216,6 +1241,9 @@ class UnifiedToolbox:
                 "result": res,
                 "error": res.get("error") if (isinstance(res, dict) and not ok_flag) else None,
             }
+            if blocked_flag:
+                payload["blocked"] = True
+            return payload
         except Exception as exc:
             return {
                 "ok": False,

@@ -29,18 +29,20 @@ from aureon.exchanges.kraken_client import KrakenClient, get_kraken_client
 
 PENNY_PROFIT_AVAILABLE = False
 _penny_engine = None
+check_penny_exit = None
 
 
 def _load_penny_engine():
     """Explicitly load the optional engine only when the live loop needs it."""
-    global PENNY_PROFIT_AVAILABLE, _penny_engine
-    if _penny_engine is not None:
+    global PENNY_PROFIT_AVAILABLE, _penny_engine, check_penny_exit
+    if _penny_engine is not None and check_penny_exit is not None:
         return True
     try:
         if '/workspaces/aureon-trading' not in sys.path:
             sys.path.insert(0, '/workspaces/aureon-trading')
-        from aureon.trading.penny_profit_engine import get_penny_engine
+        from aureon.trading.penny_profit_engine import check_penny_exit as _check_penny_exit, get_penny_engine
         _penny_engine = get_penny_engine()
+        check_penny_exit = _check_penny_exit
         PENNY_PROFIT_AVAILABLE = _penny_engine is not None
     except ImportError:
         PENNY_PROFIT_AVAILABLE = False

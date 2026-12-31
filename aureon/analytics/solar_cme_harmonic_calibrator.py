@@ -402,22 +402,29 @@ def _evaluate_flare_minute_responses(
         px_map = {b[0]: b[1] for b in bars}
         min_ts, max_ts = ts_list[0], ts_list[-1]
 
-        def _nearest_px(target_sec: int, max_tol: int = 300) -> Optional[float]:
-            if target_sec < min_ts - max_tol or target_sec > max_ts + max_tol:
+        def _nearest_px(
+            target_sec: int,
+            max_tol: int = 300,
+            _min_ts: int = min_ts,
+            _max_ts: int = max_ts,
+            _ts_list: Sequence[int] = ts_list,
+            _px_map: Mapping[int, float] = px_map,
+        ) -> Optional[float]:
+            if target_sec < _min_ts - max_tol or target_sec > _max_ts + max_tol:
                 return None
             # Binary search
-            lo, hi = 0, len(ts_list) - 1
+            lo, hi = 0, len(_ts_list) - 1
             while lo < hi:
                 mid = (lo + hi) // 2
-                if ts_list[mid] < target_sec:
+                if _ts_list[mid] < target_sec:
                     lo = mid + 1
                 else:
                     hi = mid
-            best_t = ts_list[lo]
-            if lo > 0 and abs(ts_list[lo - 1] - target_sec) < abs(best_t - target_sec):
-                best_t = ts_list[lo - 1]
+            best_t = _ts_list[lo]
+            if lo > 0 and abs(_ts_list[lo - 1] - target_sec) < abs(best_t - target_sec):
+                best_t = _ts_list[lo - 1]
             if abs(best_t - target_sec) <= max_tol:
-                return px_map[best_t]
+                return _px_map[best_t]
             return None
 
         r15_list: List[float] = []

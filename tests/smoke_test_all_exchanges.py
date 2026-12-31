@@ -314,7 +314,7 @@ def test_binance(dry_run: bool = True) -> SmokeTestResult:
     )
     
     try:
-        from binance_client import BinanceClient
+        from binance_client import BinanceClient, get_binance_client
         client = get_binance_client()
         
         # Get current price

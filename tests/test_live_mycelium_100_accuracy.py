@@ -97,7 +97,7 @@ except ImportError as e:
         return None
 
 try:
-    from binance_client import BinanceClient
+    from binance_client import BinanceClient, get_binance_client
     BINANCE_AVAILABLE = True
 except ImportError:
     print("⚠️ Binance client not available")

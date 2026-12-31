@@ -75,7 +75,7 @@ _STOPWORDS = frozenset(
         "scientist", "scientists", "won", "prize", "chemistry", "summarize", "title",
         "topic", "find", "latest", "recent", "current", "strongest", "last", "hour",
         "hours", "recorded", "many", "index", "speed", "planetary", "right", "now",
-        "today", "tell", "explain", "describe", "define", "really", "actually", "just",
+        "today", "tell", "explain", "describe", "define", "really", "actually",
         "add", "area", "closed", "open", "review", "change", "group", "comparative",
         "rapid", "systematic", "synthesis", "nov", "dec", "jan", "feb", "mar", "apr",
         "jun", "jul", "aug", "sep", "oct", "report", "reports", "tracked", "active",

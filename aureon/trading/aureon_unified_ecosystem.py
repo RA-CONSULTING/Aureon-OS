@@ -19578,7 +19578,7 @@ class AureonKrakenEcosystem:
             
             # 📊 STATE AGGREGATOR INSIGHTS - Historical Performance Boost 📊
             symbol_insight = self.state_aggregator.get_symbol_insight(symbol)
-            freq_recommendation = self.state_aggregator.get_frequency_recommendation(hnc_frequency if 'hnc_frequency' in dir() else 432)
+            freq_recommendation = self.state_aggregator.get_frequency_recommendation(locals().get('hnc_frequency', 432))
             coh_recommendation = self.state_aggregator.get_coherence_recommendation(coherence)
             
             # 🌐 Apply orchestrator cross-exchange learning boost
@@ -20522,7 +20522,7 @@ class AureonKrakenEcosystem:
             'AVAX', 'ATOM', 'DOT', 'LINK', 'SOL', 'ETH', 'BTC', 'XRP', 'ADA',
             # 🆕 Add more common Binance pairs
             'ZBT', 'FLOW', 'ONT', 'HYPER', 'MATIC', 'POL', 'UNI', 'AAVE',
-            'COMP', 'MKR', 'SNX', 'CRV', 'LDO', 'RPL', 'BLUR', '1INCH'
+            'COMP', 'MKR', 'SNX', 'CRV', 'LDO', 'RPL', '1INCH'
         }
         
         # Extract base from symbol
@@ -24513,11 +24513,11 @@ class AureonKrakenEcosystem:
                             
                             # Run research in background to not block trading
                             import threading
-                            def background_research():
+                            def background_research(_topic=topic):
                                 try:
-                                    result = self.knowledge_base.autonomous_research(topic, depth=1)
+                                    result = self.knowledge_base.autonomous_research(_topic, depth=1)
                                     if result['articles']:
-                                        logger.debug(f"📚 Background research on '{topic}': {len(result['articles'])} articles")
+                                        logger.debug(f"📚 Background research on '{_topic}': {len(result['articles'])} articles")
                                 except Exception as e:
                                     logger.debug(f"Knowledge research error: {e}")
                             

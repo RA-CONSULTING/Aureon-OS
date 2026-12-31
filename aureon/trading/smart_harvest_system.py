@@ -3,7 +3,13 @@ import math
 import time
 from dataclasses import dataclass, field
 from collections.abc import Mapping
-from typing import Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
+
+if TYPE_CHECKING:
+    BarterNavigator = Any
+    UnifiedExchangeClient = Any
+    WinOutcome = Any
+    RealPortfolioSnapshot = Any
 
 logger = logging.getLogger(__name__)
 
