@@ -419,4 +419,106 @@ def test_typos_string_random_finance_devops_and_class_smoke_guards() -> None:
     assert _wikipedia_search_candidates("who wrote 1984")[0] == "1984 novel"
 
 
+def test_pass12_traceback_idioms_calculators_rewrite_and_ast_file_analysis() -> None:
+    from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+    from aureon.intelligence.unified_metacognitive_reasoner import decompose_conceptual_subqueries
+    from aureon_fusion.api_communion import _wikipedia_search_candidates
+
+    # Multi-line Python traceback parsing + JSONDecodeError
+    tb = (
+        'what caused this error: Traceback (most recent call last):\n'
+        '  File "app.py", line 14, in load_cfg\n'
+        '    return json.loads(raw)\n'
+        'json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)'
+    )
+    r_tb = try_human_essentials(tb, [])
+    assert r_tb and "app.py" in r_tb["reply"] and "14" in r_tb["reply"] and "empty" in r_tb["reply"].lower()
+
+    # Python idioms, pip, Git, SQL JOIN, disk space (Bash + PowerShell), CORS, HTTP GET vs POST
+    r_sort = try_human_essentials("how do I sort a list of dicts by a key in Python", [])
+    assert r_sort and "sorted(" in r_sort["reply"] and "key=lambda" in r_sort["reply"]
+    r_merge = try_human_essentials("how do I merge two dictionaries in Python", [])
+    assert r_merge and "a | b" in r_merge["reply"]
+    r_json = try_human_essentials("how do I parse a JSON string in Python", [])
+    assert r_json and "json.loads" in r_json["reply"]
+    r_pip = try_human_essentials("how do I install packages from requirements.txt", [])
+    assert r_pip and "pip install -r requirements.txt" in r_pip["reply"]
+    r_gb = try_human_essentials("how do I create and switch to a new git branch", [])
+    assert r_gb and "git switch -c" in r_gb["reply"]
+    r_gl = try_human_essentials("how do I view git commit history cleanly", [])
+    assert r_gl and "git log --oneline" in r_gl["reply"]
+    r_gd = try_human_essentials("how do I discard all uncommitted git changes", [])
+    assert r_gd and "git restore ." in r_gd["reply"]
+    r_sql = try_human_essentials("write a SQL query to join orders and customers on customer_id", [])
+    assert r_sql and "INNER JOIN customers" in r_sql["reply"] and "o.customer_id = c.customer_id" in r_sql["reply"]
+    r_df = try_human_essentials("write a bash command to check disk space", [])
+    assert r_df and "df -h" in r_df["reply"]
+    r_ps = try_human_essentials("write a PowerShell command to check disk space", [])
+    assert r_ps and "Get-PSDrive" in r_ps["reply"]
+    r_cors = try_human_essentials("what does CORS mean in web development", [])
+    assert r_cors and "Cross-Origin Resource Sharing" in r_cors["reply"] and "Access-Control-Allow-Origin" in r_cors["reply"]
+    r_http = try_human_essentials("what is the difference between GET and POST in HTTP", [])
+    assert r_http and "query string" in r_http["reply"] and "request body" in r_http["reply"]
+
+    # Verified count_vowels and longest_word Python kernels
+    for prompt, fam in (
+        ("write a Python function to count vowels in a string", "count_vowels"),
+        ("write a Python function to find the longest word in a sentence", "longest_word"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+
+    # Age, date-difference, BMI, reverse percentage calculators
+    r_age = handle_datetime("how old is someone born on 14 March 1990", now=dt.datetime(2026, 12, 31, 12, 0))
+    assert r_age and "36 years old" in r_age
+    r_dd = handle_datetime("how many days between 1 January 2026 and 31 December 2026", now=dt.datetime(2026, 12, 31, 12, 0))
+    assert r_dd and "364 days" in r_dd and "365 days" in r_dd
+    r_bmi = try_human_essentials("what is the BMI for 75 kg and 1.78 m", [])
+    assert r_bmi and "23.7" in r_bmi["reply"] and "Healthy weight" in r_bmi["reply"]
+    r_rev = try_human_essentials("if a shirt costs £60 after a 25% discount, what was the original price?", [])
+    assert r_rev and "£80.00" in r_rev["reply"]
+
+    # Post-interview email & real concise rewriting
+    r_int = try_human_essentials("write a polite follow-up email after a job interview", [])
+    assert r_int and "interview" in r_int["reply"].lower() and "Dear [Interviewer's Name]" in r_int["reply"]
+    r_con = try_human_essentials(
+        "rewrite this more concisely: Due to the fact that we are currently experiencing a high volume of incoming requests at this present moment in time, there may be a slight delay in our response.",
+        [],
+    )
+    assert r_con and "due to the fact that" not in r_con["reply"].lower() and "at this present moment in time" not in r_con["reply"].lower()
+    assert "slightly delayed" in r_con["reply"].lower()
+
+    # Currency, boiling point of water, and onion tear chemistry candidates
+    assert _wikipedia_search_candidates("what is the currency of Japan")[0] == "Japan"
+    assert _wikipedia_search_candidates("what is the boiling point of water in Fahrenheit")[0] == "Properties of water"
+    assert "Syn-propanethial-S-oxide" in decompose_conceptual_subqueries("why do onions make you cry")
+
+    # Mode B @file.py deterministic AST comprehension
+    sample_py = (
+        '"""Sample utility module for tests."""\n'
+        "import math\n\n"
+        "class Calculator:\n"
+        '    """Simple math helper."""\n'
+        "    def add(self, a: int, b: int) -> int:\n"
+        "        return a + b\n\n"
+        "def compute_area(radius: float) -> float:\n"
+        '    """Compute area of a circle."""\n'
+        "    return math.pi * radius * radius\n"
+    )
+    padded_lines = "\n".join(f"# pad {i}" for i in range(25))
+    attached_prompt = (
+        f"what are the main functions in this file?\n\n"
+        f"### Attached File: `demo/calc.py` (35 lines, 950 chars)\n"
+        f"```python\n{sample_py}\n{padded_lines}\n```"
+    )
+    eng = FlagshipAureonLLM(allow_network=False)
+    out = eng.complete([{"role": "user", "content": attached_prompt}], enable_on_the_fly=True)
+    assert out["ok"] is True
+    assert out["mode"] == "unified_flagship_32k_code_analysis"
+    assert "compute_area(radius) -> float" in out["reply"]
+    assert "Calculator" in out["reply"]
+    assert out["reply"].count("```") % 2 == 0
+
+
+
 

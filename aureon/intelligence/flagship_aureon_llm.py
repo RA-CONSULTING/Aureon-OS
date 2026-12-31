@@ -1520,6 +1520,7 @@ class FlagshipAureonLLM:
             and last_user
             and len(last_user) <= 600
             and "[Attached File:" not in last_user
+            and "### Attached File:" not in last_user
             and "### Autonomous Multi-Step Execution Report" not in last_user
             and re.search(
                 r"(?:\b(?:run|execute|check)\s+(?:ruff|pytest)\b|\bpytest\s+(?:tests/|-[a-z])|"
@@ -1652,6 +1653,150 @@ class FlagshipAureonLLM:
 
         # Mode B: 32K Long-Context Pasted Document / Log / Codebase Comprehension
         if enable_on_the_fly and (len(last_user) > 900 or last_user.count("\n") >= 18):
+            # B1: Deterministic AST comprehension when @file.py (or attached Python source) is present
+            if "### Attached File:" in last_user:
+                attached_blocks = re.findall(
+                    r"### Attached File:\s*`([^`]+)`[^\n]*\n```([a-zA-Z0-9_+-]*)\n(.*?)\n```",
+                    last_user,
+                    flags=re.S,
+                )
+                py_blocks = [
+                    (fpath, src)
+                    for fpath, lang, src in attached_blocks
+                    if fpath.lower().endswith(".py") or lang.lower() in {"python", "py"}
+                ]
+                if py_blocks:
+                    import ast as _ast
+
+                    q_only = re.sub(
+                        r"### Attached File:\s*`[^`]+`[^\n]*\n```[a-zA-Z0-9_+-]*\n.*?\n```",
+                        "",
+                        last_user,
+                        flags=re.S,
+                    ).strip()
+                    q_low = q_only.lower()
+                    sections: List[str] = []
+                    for fpath, src in py_blocks:
+                        src_lines = src.splitlines()
+                        tree = None
+                        try:
+                            tree = _ast.parse(src)
+                        except SyntaxError:
+                            # If file was truncated mid-block, parse up to the last top-level def/class boundary
+                            for cut in range(len(src_lines) - 1, 0, -1):
+                                if src_lines[cut].startswith(("def ", "class ", "async def ")):
+                                    try:
+                                        tree = _ast.parse("\n".join(src_lines[:cut]))
+                                        break
+                                    except SyntaxError:
+                                        continue
+                        if tree is None:
+                            continue
+                        mod_doc = (_ast.get_docstring(tree) or "").strip()
+                        mod_summary = " ".join(mod_doc.splitlines()[:3]).strip() if mod_doc else ""
+                        imports: List[str] = []
+                        classes: List[Tuple[str, int, str, List[str]]] = []
+                        pub_fns: List[Tuple[str, str, int, str]] = []
+                        priv_fns: List[Tuple[str, str, int, str]] = []
+
+                        def _fmt_args(a: _ast.arguments) -> str:
+                            names = [arg.arg for arg in a.args]
+                            if a.vararg:
+                                names.append(f"*{a.vararg.arg}")
+                            if a.kwonlyargs:
+                                names.extend(k.arg for k in a.kwonlyargs)
+                            if a.kwarg:
+                                names.append(f"**{a.kwarg.arg}")
+                            return ", ".join(names)
+
+                        for node in tree.body:
+                            if isinstance(node, _ast.Import):
+                                imports.extend(alias.name.split(".")[0] for alias in node.names)
+                            elif isinstance(node, _ast.ImportFrom) and node.module:
+                                imports.append(node.module.split(".")[0])
+                            elif isinstance(node, _ast.ClassDef):
+                                cdoc = (_ast.get_docstring(node) or "").splitlines()[0].strip() if _ast.get_docstring(node) else ""
+                                meths = [
+                                    n.name for n in node.body
+                                    if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))
+                                ]
+                                classes.append((node.name, node.lineno, cdoc, meths))
+                            elif isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                                sig = f"{node.name}({_fmt_args(node.args)})"
+                                if node.returns is not None:
+                                    try:
+                                        sig += f" -> {_ast.unparse(node.returns)}"
+                                    except Exception:
+                                        pass
+                                fdoc = (_ast.get_docstring(node) or "").splitlines()[0].strip() if _ast.get_docstring(node) else ""
+                                bucket = priv_fns if node.name.startswith("_") else pub_fns
+                                bucket.append((node.name, sig, node.lineno, fdoc))
+
+                        # Check if the user asked about a specific symbol by name
+                        specific = [
+                            (nm, sig, ln, fdoc)
+                            for nm, sig, ln, fdoc in (pub_fns + priv_fns)
+                            if re.search(rf"\b{re.escape(nm)}\b", q_only)
+                        ]
+                        sec_lines = [
+                            f"**`{fpath}`** ({len(src_lines)} lines, {len(src):,} chars · "
+                            f"{len(pub_fns)} public function{'s' if len(pub_fns) != 1 else ''}, "
+                            f"{len(priv_fns)} helper{'s' if len(priv_fns) != 1 else ''}, "
+                            f"{len(classes)} class{'es' if len(classes) != 1 else ''}):"
+                        ]
+                        if mod_summary:
+                            sec_lines.append(f"\n{mod_summary}")
+                        if specific:
+                            sec_lines.append("\n**Requested Symbol(s):**")
+                            for nm, sig, ln, fdoc in specific:
+                                sec_lines.append(f"- `{sig}` (line {ln})" + (f" — {fdoc}" if fdoc else ""))
+                        else:
+                            if pub_fns:
+                                sec_lines.append("\n**Public Functions / Entrypoints:**")
+                                for nm, sig, ln, fdoc in pub_fns[:16]:
+                                    sec_lines.append(f"- `{sig}` (L{ln})" + (f" — {fdoc}" if fdoc else ""))
+                            if classes:
+                                sec_lines.append("\n**Classes:**")
+                                for cname, ln, cdoc, meths in classes[:12]:
+                                    m_str = ", ".join(f"`{m}`" for m in meths[:8])
+                                    sec_lines.append(
+                                        f"- **`{cname}`** (L{ln})"
+                                        + (f" — {cdoc}" if cdoc else "")
+                                        + (f" · methods: {m_str}" if m_str else "")
+                                    )
+                            if priv_fns and ("all" in q_low or "function" in q_low or "helper" in q_low or not pub_fns):
+                                sec_lines.append("\n**Internal Helper Functions:**")
+                                for nm, sig, ln, fdoc in priv_fns[:18]:
+                                    sec_lines.append(f"- `{sig}` (L{ln})" + (f" — {fdoc}" if fdoc else ""))
+                        uniq_imp = sorted(set(imports))
+                        if uniq_imp:
+                            sec_lines.append(f"\n**Imports:** {', '.join(f'`{i}`' for i in uniq_imp[:14])}")
+                        sections.append("\n".join(sec_lines))
+
+                    if sections:
+                        ast_reply = (
+                            "\n\n".join(sections)
+                            + f"\n\n*AST-verified directly inside the `{ctx_meta.get('packed_tokens', 0):,}/{self.context_window:,}` 32K context window.*"
+                        )
+                        return {
+                            "ok": True,
+                            "reply": ast_reply,
+                            "mode": "unified_flagship_32k_code_analysis",
+                            "backend": "deterministic_ast_local",
+                            "context_meta": ctx_meta,
+                            "tools_executed": ["ast_code_analyzer"],
+                            "on_the_fly_receipt": {
+                                "triggered": True,
+                                "sources_used": [fp for fp, _ in py_blocks],
+                                "tools_executed": ["ast_code_analyzer"],
+                                "word_count": len(ast_reply.split()),
+                            },
+                            "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                            "orders": 0,
+                            "observation_only": True,
+                            "borrowed_model_fallback": False,
+                        }
+
             otf_doc = gather_on_the_fly_evidence(last_user, allow_network=False)
             d_info = otf_doc.get("long_context_digest") or {}
             paragraphs = [p.strip() for p in re.split(r"\n\s*\n", last_user) if p.strip()]
@@ -1671,9 +1816,10 @@ class FlagshipAureonLLM:
                 temperature=0.05,
             )
             clean_lead = raw_doc_reply.strip()
-            # Reject any repetitive or ungrounded lead
+            # Reject any repetitive, unclosed-fence, or ungrounded lead
             if (
                 not clean_lead
+                or clean_lead.count("```") % 2 != 0
                 or "you are aureon" in clean_lead.lower()
                 or re.search(r"(\b\w+\b)(?:[.:,\s]+\1){3,}", clean_lead, re.I)
                 or (

@@ -133,6 +133,30 @@ _INFORMAL_MAP: List[Tuple[str, str]] = [
 ]
 
 
+_WORDY_MAP: List[Tuple[str, str]] = [
+    (r"\bdue\s+to\s+the\s+fact\s+that\b", "because"),
+    (r"\bin\s+spite\s+of\s+the\s+fact\s+that\b|\bregardless\s+of\s+the\s+fact\s+that\b", "although"),
+    (r"\bat\s+this\s+(?:present\s+|current\s+)?(?:moment|point)\s+in\s+time\b", ""),
+    (r"\bat\s+the\s+present\s+time\b", "now"),
+    (r"\bin\s+the\s+event\s+that\b", "if"),
+    (r"\bin\s+order\s+to\b|\bfor\s+the\s+purpose\s+of\b", "to"),
+    (r"\bwith\s+regard\s+to\b|\bin\s+reference\s+to\b|\bwith\s+respect\s+to\b", "about"),
+    (r"\bhas\s+the\s+ability\s+to\b|\bis\s+able\s+to\b", "can"),
+    (r"\bprior\s+to\b", "before"),
+    (r"\bsubsequent\s+to\b", "after"),
+    (r"\bin\s+close\s+proximity\s+to\b", "near"),
+    (r"\buntil\s+such\s+time\s+as\b", "until"),
+    (r"\bmake\s+a\s+decision\b", "decide"),
+    (r"\btake\s+into\s+consideration\b", "consider"),
+    (r"\bare\s+currently\s+experiencing\s+a\s+(?:high|large)\s+(?:volume|number|amount)\s+of\s+(?:incoming\s+)?", "have many "),
+    (r"\ba\s+(?:high|large)\s+(?:volume|number|amount)\s+of\s+(?:incoming\s+)?", "many "),
+    (r"\bthere\s+may\s+be\s+a\s+slight\s+delay\s+in\s+our\s+response\b", "our response may be slightly delayed"),
+    (r"\bthere\s+may\s+be\s+a\s+delay\s+in\s+our\s+response\b", "our response may be delayed"),
+    (r"\bplease\s+do\s+not\s+hesitate\s+to\s+contact\s+us\b", "please contact us"),
+    (r"\bfor\s+the\s+reason\s+that\b", "because"),
+]
+
+
 def _handle_rewrite(text: str) -> Optional[str]:
     m = _REWRITE_RE.match(text.strip())
     if not m:
@@ -143,6 +167,9 @@ def _handle_rewrite(text: str) -> Optional[str]:
         return None
 
     out = src
+    if any(k in tone for k in ("concise", "short", "clear")):
+        for pat, rep in _WORDY_MAP:
+            out = re.sub(pat, rep, out, flags=re.I)
     # Clean greeting + apology opener ("hey sorry im gonna be late..." -> "Hello, I apologize for the inconvenience, but I will be late...")
     out = re.sub(
         r"^(?:hey|hi)\s*,?\s*sorry\s+(?:i'?m|im)\s+(?:gonna|going\s+to)\s+be\s+",
@@ -162,6 +189,7 @@ def _handle_rewrite(text: str) -> Optional[str]:
     out = re.sub(r"\s+", " ", out).strip()
     out = re.sub(r"\s+([,.;:!?])", r"\1", out)
     out = re.sub(r",\s*,+", ",", out)
+    out = re.sub(r"^[,;\s]+", "", out)
     if out and out[0].islower():
         out = out[0].upper() + out[1:]
     if out and out[-1] not in ".!?":
@@ -236,6 +264,18 @@ def _handle_email_draft(text: str) -> Optional[str]:
             f"I apologize for any inconvenience this may cause — could we please arrange another suitable date and time?\n\n"
             f"Thank you for your help.\n\n"
             f"Kind regards,\n[Your Name]"
+        )
+
+    # Post-interview follow-up / thank-you email
+    if re.search(r"\b(?:job\s+interview|interview)\b", low):
+        return (
+            "**Subject:** Thank you — [Role Title] interview follow-up\n\n"
+            "Dear [Interviewer's Name],\n\n"
+            "Thank you very much for taking the time to speak with me about the [Role Title] position at [Company Name]. "
+            "I really enjoyed learning more about the team's priorities and how this role contributes to them, and our conversation strengthened my interest in joining you.\n\n"
+            "Please let me know if there is any additional information or work sample I can provide as you move through the next steps. "
+            "I look forward to hearing from you.\n\n"
+            "Kind regards,\n[Your Name]"
         )
 
     # Follow-up / thank-you / general polite message
@@ -346,12 +386,18 @@ _ITINERARY_RE = re.compile(
 )
 
 
-def _extract_wikivoyage_places(text: str, section_names: Tuple[str, ...], limit: int = 12) -> List[str]:
+def _extract_wikivoyage_places(
+    text: str,
+    section_names: Tuple[str, ...],
+    limit: int = 12,
+    city_name: str = "",
+) -> List[str]:
     """Extract clean landmark/activity names from Wikivoyage plain-text sections."""
     sec_re = re.compile(r"(?m)^==\s*([^=]+?)\s*==\s*$")
     matches = list(sec_re.finditer(text))
     found: List[str] = []
     seen: set[str] = set()
+    city_low = (city_name or "").strip().lower()
     for i, m in enumerate(matches):
         sec_title = m.group(1).strip().lower()
         if not any(s in sec_title for s in section_names):
@@ -368,9 +414,12 @@ def _extract_wikivoyage_places(text: str, section_names: Tuple[str, ...], limit:
             if not m_place:
                 continue
             name = m_place.group(1).strip(" ,.-")
-            # Filter out phone/email contact lines, narrative prose openers, and stray day/month headers
+            # Filter out phone/email contact lines, narrative prose openers, city self-headers, and stray day/month headers
             if (
                 len(name.split()) > 5
+                or (city_low and name.lower() == city_low)
+                or "events calendar" in name.lower()
+                or "tourist office" in name.lower()
                 or re.match(
                     r"^(?:A\s+|An\s+|Another\s+|Among\s+|As\s+for|If\s+you|There\s+(?:is|are)|While\s+|Most\s+|Many\s+|Some\s+|You\s+|"
                     r"This\s+|That\s+|The\s+city|In\s+the|To\s+|For\s+|With\s+|From\s+|On\s+|By\s+|At\s+|Returning\s+|Getting\s+|Walking\s+around|Starbucks\b)\b",
@@ -436,33 +485,41 @@ def _handle_travel_itinerary(text: str) -> Optional[str]:
         if not extract:
             return None
 
-        sights = _extract_wikivoyage_places(extract, ("see",), limit=days * 3)
+        sights = _extract_wikivoyage_places(extract, ("see",), limit=days * 3, city_name=resolved)
         if len(sights) < days * 2:
             # Mega-cities (Rome, Paris, London) list iconic areas/landmarks under `== Districts ==`
-            sights.extend(_extract_wikivoyage_places(extract, ("districts",), limit=days * 3))
+            sights.extend(_extract_wikivoyage_places(extract, ("districts",), limit=days * 3, city_name=resolved))
             sights = list(dict.fromkeys(sights))[: days * 3]
-        activities = _extract_wikivoyage_places(extract, ("do",), limit=days * 2)
-        eats = _extract_wikivoyage_places(extract, ("eat", "drink"), limit=days * 2)
+        activities = _extract_wikivoyage_places(extract, ("do",), limit=days * 2, city_name=resolved)
+        eats = _extract_wikivoyage_places(extract, ("eat", "drink"), limit=days * 2, city_name=resolved)
         intro_sent = re.split(r"(?<=[.!?])\s+", " ".join(extract[:500].split()))[0]
         if not sights and not activities:
             return None
 
         out = [f"**{days}-Day {resolved} Itinerary** (grounded in live Wikivoyage):\n", intro_sent, ""]
+        used_sights: set[str] = set()
+        used_acts: set[str] = set()
+        used_eats: set[str] = set()
         for d in range(1, days + 1):
             day_items: List[str] = []
-            # Pick 2 sights + 1 activity/food per day
-            s_start = (d - 1) * 2
-            for s in sights[s_start : s_start + 2]:
+            # Pick up to 2 unused sights + 1 unused activity + 1 unused eat per day
+            s_avail = [s for s in sights if s not in used_sights]
+            take_s = s_avail[:2] if len(s_avail) >= 2 * (days - d + 1) else s_avail[:1]
+            for s in take_s:
+                used_sights.add(s)
                 day_items.append(f"- **See:** {s}")
-            if d - 1 < len(activities):
-                day_items.append(f"- **Do:** {activities[d - 1]}")
-            if d - 1 < len(eats):
-                day_items.append(f"- **Eat / Drink:** {eats[d - 1]}")
-            if not day_items and d - 1 < len(sights):
-                day_items.append(f"- **Explore:** {sights[d - 1]}")
-            out.append(f"**Day {d}**")
-            out.extend(day_items)
-            out.append("")
+            a_avail = [a for a in activities if a not in used_acts]
+            if a_avail:
+                used_acts.add(a_avail[0])
+                day_items.append(f"- **Do:** {a_avail[0]}")
+            e_avail = [e for e in eats if e not in used_eats]
+            if e_avail:
+                used_eats.add(e_avail[0])
+                day_items.append(f"- **Eat / Drink:** {e_avail[0]}")
+            if day_items:
+                out.append(f"**Day {d}**")
+                out.extend(day_items)
+                out.append("")
         wiki_url = f"https://en.wikivoyage.org/wiki/{quote(resolved.replace(' ', '_'), safe='')}"
         out.append(f"[Layer 01 wikivoyage_live | {resolved} | {wiki_url}]")
         return "\n".join(out).strip()

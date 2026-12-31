@@ -52,6 +52,36 @@ def _handle_sql(text: str) -> Optional[str]:
     )
     table = m_tbl.group(1) if m_tbl else "users"
 
+    # JOIN query between two tables ("write a SQL query to join orders and customers tables on customer_id")
+    if re.search(r"\bjoin\b", low):
+        m_join = re.search(
+            r"\bjoin\s+(?:tables?\s+)?`?([a-z_][a-z0-9_]*)`?\s+(?:and|with|to)\s+`?([a-z_][a-z0-9_]*)`?"
+            r"(?:\s+tables?)?"
+            r"(?:\s+on\s+`?([a-z_][a-z0-9_]*)`?)?",
+            low,
+        )
+        t1 = m_join.group(1) if m_join else "orders"
+        t2 = m_join.group(2) if m_join else "customers"
+        join_col = (m_join.group(3) if (m_join and m_join.group(3)) else "id")
+        a1 = t1[0]
+        a2 = t2[0] if t2[0] != a1 else f"{t2[:2]}"
+        jtype = "LEFT JOIN" if "left" in low else ("RIGHT JOIN" if "right" in low else ("FULL OUTER JOIN" if "full" in low else "INNER JOIN"))
+        art = "an" if jtype.startswith("I") else "a"
+        tip = (
+            f"Replace `{a1}.*, {a2}.*` with explicit column names in production"
+            + (f", and switch to `LEFT JOIN` if you want unmatched rows from `{t1}` kept." if jtype == "INNER JOIN" else ".")
+        )
+        return (
+            f"Use {art} `{jtype}` to combine `{t1}` and `{t2}` on `{join_col}`:\n\n"
+            f"```sql\n"
+            f"SELECT {a1}.*, {a2}.*\n"
+            f"FROM {t1} AS {a1}\n"
+            f"{jtype} {t2} AS {a2}\n"
+            f"    ON {a1}.{join_col} = {a2}.{join_col};\n"
+            f"```\n\n"
+            f"{tip}"
+        )
+
     # Duplicate rows/values query
     if re.search(r"\bduplicates?\b", low):
         m_col = re.search(r"\bduplicate\s+`?([a-z_][a-z0-9_]*)`?", low)
@@ -110,11 +140,35 @@ def _handle_sql(text: str) -> Optional[str]:
 def _handle_shell_commands(text: str) -> Optional[str]:
     low = text.lower()
     is_ps = bool(re.search(r"\b(?:powershell|pwsh)\b", low))
-    is_bash = bool(re.search(r"\b(?:bash|linux\s+command|unix\s+command|shell\s+command|terminal\s+command)\b", low))
+    is_bash = bool(re.search(r"\b(?:bash|linux|ubuntu|macos|zsh|unix|shell\s+(?:script|command)|terminal\s+command)\b", low))
     if not (is_ps or is_bash):
         return None
     if re.search(r"\b(difference\s+between|compare|versus|\bvs\.?\b|what\s+is)\b", low):
         return None
+
+    # Disk space / storage usage
+    if re.search(r"\b(disk\s+space|disk\s+usage|free\s+space|storage\s+space|drive\s+space)\b", low):
+        if is_ps:
+            return (
+                "Check free and used disk space across all drives in **PowerShell**:\n\n"
+                "```powershell\n"
+                "# Human-readable drive sizes in GB:\n"
+                "Get-PSDrive -PSProvider FileSystem | Select-Object Name, "
+                "@{Name='UsedGB';Expression={[math]::Round($_.Used/1GB,2)}}, "
+                "@{Name='FreeGB';Expression={[math]::Round($_.Free/1GB,2)}}\n\n"
+                "# Or quick volume summary (Windows 8+/Server 2012+):\n"
+                "Get-Volume | Format-Table DriveLetter, FileSystemLabel, SizeRemaining, Size -AutoSize\n"
+                "```"
+            )
+        return (
+            "Check disk space in **Bash / Linux**:\n\n"
+            "```bash\n"
+            "# Free & used space per mounted filesystem (human-readable):\n"
+            "df -h\n\n"
+            "# Largest folders in the current directory:\n"
+            "du -sh * | sort -hr | head -n 10\n"
+            "```"
+        )
 
     # Find files by extension and/or size
     if re.search(r"\b(find|list|search|get)\b", low) and re.search(r"\bfiles?\b|\.[a-z0-9]{1,6}\b", low):
@@ -314,6 +368,42 @@ def _handle_git_howto(text: str) -> Optional[str]:
             "git branch -m new-branch-name\n"
             "```"
         )
+
+    if re.search(r"\b(?:create|make|new|start)\b", low) and re.search(r"\bbranch\b", low):
+        return (
+            "Create and switch to a new Git branch in one command:\n\n"
+            "```bash\n"
+            "# Modern Git (2.23+, recommended):\n"
+            "git switch -c feature/my-branch\n\n"
+            "# Classic equivalent (works on every Git version):\n"
+            "git checkout -b feature/my-branch\n"
+            "```"
+        )
+
+    if re.search(r"\b(?:history|log|past\s+commits|commit\s+history|previous\s+commits)\b", low):
+        return (
+            "View Git commit history cleanly in a compact graph:\n\n"
+            "```bash\n"
+            "git log --oneline --graph --decorate -n 15\n"
+            "```\n\n"
+            "Drop `-n 15` to see the full history, or add `--stat` to inspect which files changed in each commit."
+        )
+
+    if re.search(r"\b(?:discard|revert|throw\s+away|wipe|clear|reset|undo)\b", low) and re.search(
+        r"\b(?:uncommitted|working\s+(?:tree|directory)|local\s+changes|all\s+changes)\b", low
+    ):
+        return (
+            "Discard uncommitted local changes in Git (**careful — this cannot be undone**):\n\n"
+            "```bash\n"
+            "# Discard edits to all tracked files:\n"
+            "git restore .\n"
+            "# (Or for a single file: git restore path/to/file.py)\n\n"
+            "# Also remove untracked files/folders (preview first with -n!):\n"
+            "git clean -fdn   # dry-run preview\n"
+            "git clean -fd    # permanently delete untracked files\n"
+            "```\n\n"
+            "If you might want those edits later, use `git stash` instead of discarding them."
+        )
     return None
 
 
@@ -374,28 +464,63 @@ _PY_ERRORS: Dict[str, Tuple[str, str]] = {
         "a function tried to read a variable before assigning to it locally, even though a global variable with the same name exists",
         "Pass the value in as a parameter and return the updated value (or declare `nonlocal` / `global` if you explicitly intend to mutate outer state).",
     ),
+    "JSONDecodeError": (
+        "`json.loads()` or `response.json()` received an empty string, HTML error page, or invalid JSON instead of valid JSON",
+        "Inspect the raw text (`repr(raw[:200])`), check `response.status_code` / `if not raw.strip():` before parsing, and wrap parsing in `try ... except json.JSONDecodeError:`.",
+    ),
+    "UnicodeDecodeError": (
+        "Python tried to decode bytes using an encoding (usually UTF-8 or the OS default) that doesn't match the file's actual byte encoding",
+        "Open the file with the matching encoding (`encoding='utf-8-sig'`, `'cp1252'`, or `'latin-1'`), or pass `errors='replace'` when reading messy text.",
+    ),
+    "PermissionError": (
+        "the operating system blocked reading or writing that file/folder (insufficient privileges, read-only attribute, or another process has the file locked on Windows)",
+        "Close any app holding the file open, check folder permissions, or write to a user-writable directory.",
+    ),
+    "SyntaxError": (
+        "Python could not parse the code before running it (missing `:`, unclosed bracket/quote, or invalid syntax)",
+        "Look at the caret (`^`) and also check the **line right above** the reported line number for a missing closing `)`, `]`, `}`, or quote.",
+    ),
+    "RuntimeError": (
+        "a runtime invariant failed (for example modifying a dict/set while iterating over it, or calling `asyncio.run()` inside an already running event loop)",
+        "Iterate over `list(d.items())` when mutating a container, or read the exact message after `RuntimeError:` to see which invariant tripped.",
+    ),
+    "ConnectionError": (
+        "the network client could not reach the target host or port (DNS failure, connection refused, or offline)",
+        "Verify the hostname/port, confirm the target service is running, and wrap the call with a timeout and retry/error handling.",
+    ),
+    "TimeoutError": (
+        "an operation or network request took longer than its allowed timeout",
+        "Check whether the remote service is slow or hanging, increase the timeout if appropriate, and handle retries with backoff.",
+    ),
+    "AssertionError": (
+        "an `assert` statement evaluated to `False`",
+        "Print or inspect the actual vs expected values right before the failing `assert` to see where your data diverged from the assumption.",
+    ),
 }
 
 _PY_ERR_RE = re.compile(
-    r"\b(" + "|".join(_PY_ERRORS.keys()) + r")\b(?:\s*:\s*(['\"]?[A-Za-z0-9_.\- ]{1,40}['\"]?))?",
+    r"\b(" + "|".join(_PY_ERRORS.keys()) + r")\b(?:\s*:\s*([^\n]{1,120}))?",
     re.I,
 )
 
 
 def _handle_python_error_explain(text: str) -> Optional[str]:
     low = text.lower()
-    if not re.search(r"\b(what\s+does|mean|why\s+(?:am\s+i|do\s+i)\s+get|how\s+(?:do\s+i|to)\s+fix|explain)\b", low):
+    has_traceback = "traceback (most recent call last)" in low or bool(re.search(r'File\s+"[^"]+",\s+line\s+\d+', text))
+    if not has_traceback and not re.search(
+        r"\b(what\s+(?:does|caused|causes)|mean|why\s+(?:am\s+i|do\s+i|did\s+i)\s+get|how\s+(?:do\s+i|to)\s+fix|explain|debug)\b",
+        low,
+    ):
         return None
-    m = _PY_ERR_RE.search(text)
-    if not m:
+    matches = list(_PY_ERR_RE.finditer(text))
+    if not matches:
         return None
+    m = matches[-1]
     raw_name = m.group(1)
     canon = next((k for k in _PY_ERRORS if k.lower() == raw_name.lower()), None)
     if not canon:
         return None
     detail_raw = (m.group(2) or "").strip()
-    detail_clean = detail_raw.strip("'\"")
-    # Trim trailing English words accidentally captured after `:` ("KeyError: 'name' mean in Python")
     if detail_raw and detail_raw[0] in ("'", '"'):
         m_q = re.match(r"(['\"][^'\"]+['\"])", detail_raw)
         sym = m_q.group(1) if m_q else "'key'"
@@ -403,6 +528,14 @@ def _handle_python_error_explain(text: str) -> Optional[str]:
         sym = "'key'"
     meaning, fix_tip = _PY_ERRORS[canon]
     fix_tip = fix_tip.format(sym=sym)
+
+    # Extract failing file, line, and function from multi-line tracebacks
+    loc_line = ""
+    frames = re.findall(r'File\s+"([^"]+)",\s+line\s+(\d+)(?:,\s+in\s+(\S+))?', text)
+    if frames:
+        fpath, lineno, func = frames[-1]
+        fn_bit = f" in `{func}`" if func else ""
+        loc_line = f"**Where it failed:** `{fpath}` line **{lineno}**{fn_bit}.\n\n"
 
     extra = ""
     if canon == "KeyError":
@@ -415,8 +548,33 @@ def _handle_python_error_explain(text: str) -> Optional[str]:
             f"    val = user[{key_lit}]\n"
             f"```"
         )
-    header = f"`{canon}: {sym}`" if detail_raw and detail_raw[0] in ("'", '"') else f"`{canon}`"
-    return f"{header} means {meaning}.\n\n**How to fix it:** {fix_tip}{extra}"
+    elif canon == "JSONDecodeError":
+        empty_note = (
+            ". Specifically, `line 1 column 1 (char 0)` almost always means the input string was **completely empty (`\"\"`)** "
+            "or started with non-JSON text (such as an HTML error page like `<html>...`)"
+            if re.search(r"line\s+1\s+column\s+1|char\s+0", text, re.I)
+            else ""
+        )
+        meaning = meaning + empty_note
+        extra = (
+            "\n\n```python\n"
+            "import json\n\n"
+            "def safe_parse_json(raw: str, default=None):\n"
+            "    if not raw or not raw.strip():\n"
+            "        return default\n"
+            "    try:\n"
+            "        return json.loads(raw)\n"
+            "    except json.JSONDecodeError as exc:\n"
+            "        print(f'Invalid JSON at line {exc.lineno}, col {exc.colno}: {raw[:80]!r}')\n"
+            "        return default\n"
+            "```"
+        )
+    header = (
+        f"`{canon}: {detail_raw}`"
+        if (has_traceback and detail_raw)
+        else (f"`{canon}: {sym}`" if detail_raw and detail_raw[0] in ("'", '"') else f"`{canon}`")
+    )
+    return f"{loc_line}{header} means {meaning}.\n\n**How to fix it:** {fix_tip}{extra}"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -740,6 +898,104 @@ def _handle_os_dev_howto(text: str) -> Optional[str]:
     return None
 
 
+def _handle_python_idioms(text: str) -> Optional[str]:
+    """Everyday Python how-to idioms & pip commands (concise, idiomatic, exact)."""
+    low = text.lower()
+    # requirements.txt install
+    if "requirements.txt" in low and re.search(r"\b(install|pip|packages?|dependencies)\b", low):
+        return (
+            "Install all packages listed in `requirements.txt` with `pip`:\n\n"
+            "```bash\n"
+            "python -m pip install -r requirements.txt\n"
+            "```\n\n"
+            "Using `python -m pip` ensures packages install into the **exact** Python virtual environment you are currently running. "
+            "To save your current environment's packages into a file, run `python -m pip freeze > requirements.txt`."
+        )
+
+    if not re.search(r"\bpython\b", low):
+        return None
+
+    # Sort a list of dicts by a key
+    if re.search(r"\bsort\b", low) and re.search(r"\blist\s+of\s+dict(?:s|ionaries)\b", low):
+        return (
+            "Use `sorted()` (returns a new list) or `.sort()` (in-place) with a `key=` function:\n\n"
+            "```python\n"
+            "users = [\n"
+            '    {"name": "Cara", "age": 31},\n'
+            '    {"name": "Ben", "age": 24},\n'
+            '    {"name": "Alex", "age": 29},\n'
+            "]\n\n"
+            '# Return a new sorted list:\n'
+            'by_age = sorted(users, key=lambda d: d["age"])\n\n'
+            '# Descending order (or use d.get("age", 0) if the key might be missing):\n'
+            'by_age_desc = sorted(users, key=lambda d: d.get("age", 0), reverse=True)\n\n'
+            "# Sort in place:\n"
+            'users.sort(key=lambda d: d["age"])\n'
+            "```"
+        )
+
+    # Merge two dictionaries
+    if re.search(r"\b(merge|combine|join)\b", low) and re.search(r"\b(?:two\s+)?dict(?:s|ionaries)\b", low):
+        return (
+            "In **Python 3.9+**, use the dictionary union operator `|` (right-hand keys overwrite matching keys):\n\n"
+            "```python\n"
+            'a = {"x": 1, "y": 2}\n'
+            'b = {"y": 20, "z": 3}\n\n'
+            "# New merged dict (Python 3.9+):\n"
+            "merged = a | b           # {'x': 1, 'y': 20, 'z': 3}\n\n"
+            "# Compatible with older Python 3.5+:\n"
+            "merged = {**a, **b}\n\n"
+            "# Mutate `a` in place:\n"
+            "a |= b                   # or: a.update(b)\n"
+            "```"
+        )
+
+    # Parse a JSON string in Python
+    if re.search(r"\bjson\b", low) and re.search(r"\b(parse|load|decode|convert|read)\b", low) and not re.search(r"\b(requests|httpx|url|fetch)\b", low):
+        return (
+            "Use Python's built-in `json` module — `json.loads()` for strings (`s` = string) and `json.load()` for files:\n\n"
+            "```python\n"
+            "import json\n\n"
+            'raw = \'{"name": "Belfast", "temp_c": 12}\'\n'
+            "data = json.loads(raw)        # -> dict: {'name': 'Belfast', 'temp_c': 12}\n"
+            'print(data["name"])\n\n'
+            "# Reading from a JSON file:\n"
+            'with open("data.json", encoding="utf-8") as f:\n'
+            "    file_data = json.load(f)\n\n"
+            "# Converting a dict back to a JSON string:\n"
+            "text_out = json.dumps(data, indent=2)\n"
+            "```"
+        )
+    return None
+
+
+def _handle_web_dev_concepts(text: str) -> Optional[str]:
+    """Concise, accurate explanations for core web/HTTP developer concepts."""
+    low = text.lower()
+    # CORS
+    if re.search(r"\bcors\b", low) and re.search(r"\b(what\s+(?:is|does)|mean|explain|define)\b", low):
+        return (
+            "**CORS (Cross-Origin Resource Sharing)** is a browser security mechanism that controls whether a web page loaded from one **origin** "
+            "(`scheme + host + port`, e.g. `https://app.example.com`) is allowed to make JavaScript requests (`fetch` / `XHR`) to a **different origin** "
+            "(e.g. `https://api.other.com`).\n\n"
+            "- By default, browsers enforce the **Same-Origin Policy** and block cross-origin responses unless the target server opts in via HTTP headers such as `Access-Control-Allow-Origin` and `Access-Control-Allow-Methods`.\n"
+            "- For non-simple requests (e.g. JSON `POST`/`PUT` or custom `Authorization` headers), the browser automatically sends an `OPTIONS` **preflight** request first to ask the server for permission.\n"
+            "- **Key point:** CORS is enforced by the **browser**, not by `curl` or server-to-server scripts — fixing a CORS error means configuring the response headers on the API server."
+        )
+
+    # HTTP GET vs POST
+    if re.search(r"\bget\b", low) and re.search(r"\bpost\b", low) and re.search(r"\b(difference|compare|versus|\bvs\.?\b)\b", low) and (
+        "http" in low or "api" in low or "web" in low or "rest" in low or "request" in low or "method" in low
+    ):
+        return (
+            "In **HTTP**, `GET` and `POST` differ in purpose, payload location, safety, and caching:\n"
+            "- **Purpose:** `GET` **retrieves** a resource without changing server state; `POST` **submits data** to create a resource or trigger a server-side action.\n"
+            "- **Where data goes:** `GET` sends parameters in the **URL query string** (`?q=belfast&page=2`, length-limited and visible in logs/history); `POST` sends data in the **request body** (supports large JSON, forms, and file uploads).\n"
+            "- **Safety & idempotency:** `GET` is **safe** and **idempotent** (repeating it has no side effects and responses can be cached/bookmarked); `POST` is **neither** (repeating a `POST` can create duplicate orders/records and is not cached by default)."
+        )
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Router
 # ─────────────────────────────────────────────────────────────────────────────
@@ -748,12 +1004,14 @@ def _handle_os_dev_howto(text: str) -> Optional[str]:
 def try_dev_assistant(last_user: str) -> Optional[Dict[str, str]]:
     """Return {"reply", "handler"} for confidently handled dev/debugging prompts, else None."""
     text = (last_user or "").strip()
-    if not text or len(text) > 2000:
+    if not text or len(text) > 2500:
         return None
     for name, fn in (
+        ("web_dev_concept", _handle_web_dev_concepts),
         ("dockerfile_generator", _handle_dockerfile),
         ("regex_generator", _handle_regex_request),
         ("python_http_io", _handle_python_http_io),
+        ("python_idioms", _handle_python_idioms),
         ("os_dev_howto", _handle_os_dev_howto),
         ("pytest_generator", _handle_pytest_generation),
         ("python_bug_diagnoser", _handle_bare_python_bug),

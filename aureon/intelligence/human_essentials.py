@@ -298,6 +298,14 @@ _DAY_OF_WEEK_RE = re.compile(
     r"\bwhat\s+day(?:\s+of\s+the\s+week)?\s+(?:was|is|will)\s+([A-Za-z0-9 ,'\-]+?)(?:\s+be)?\s*\??$",
     re.I,
 )
+_AGE_BORN_RE = re.compile(
+    r"\bhow\s+old\s+(?:is\s+someone|would\s+someone\s+be|am\s+i|is\s+a\s+person)\s+(?:if\s+)?born\s+(?:on\s+|in\s+)?([A-Za-z0-9 ,'\-]+?)\s*\??$",
+    re.I,
+)
+_DATE_DIFF_RE = re.compile(
+    r"\bhow\s+many\s+(days?|weeks?)\s+(?:are\s+)?(?:there\s+)?(?:between|from)\s+([A-Za-z0-9 ,'\-]+?)\s+(?:and|to|until)\s+([A-Za-z0-9 ,'\-]+?)\s*\??$",
+    re.I,
+)
 
 _CITY_TIMEZONES: Dict[str, Tuple[str, str]] = {
     "london": ("London", "Europe/London"),
@@ -492,6 +500,52 @@ def handle_datetime(last_user: str, now: Optional[_dt.datetime] = None) -> Optio
             _lbl, target = parsed
             tense = "was a" if target < today else ("is a" if target == today else "will be a")
             return f"{target.day} {target.strftime('%B %Y')} {tense} **{target.strftime('%A')}**."
+
+    # 5. Exact age from date of birth ("how old is someone born on 14 March 1990")
+    m_age = _AGE_BORN_RE.search(last_user.strip())
+    if m_age:
+        parsed_dob = _parse_calendar_target(m_age.group(1), today)
+        if parsed_dob:
+            _lbl, dob = parsed_dob
+            if dob > today:
+                return f"{dob.day} {dob.strftime('%B %Y')} is still in the future (relative to {today.day} {today.strftime('%B %Y')})."
+            years = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+            try:
+                next_bday = _dt.date(today.year, dob.month, dob.day)
+            except ValueError:
+                next_bday = _dt.date(today.year, 2, 28)
+            if next_bday < today:
+                try:
+                    next_bday = _dt.date(today.year + 1, dob.month, dob.day)
+                except ValueError:
+                    next_bday = _dt.date(today.year + 1, 2, 28)
+            days_to_next = (next_bday - today).days
+            bday_note = "Happy birthday!" if days_to_next == 0 else f"turning **{years + 1}** in {days_to_next} day{'s' if days_to_next != 1 else ''}"
+            return (
+                f"Someone born on **{dob.day} {dob.strftime('%B %Y')}** is **{years} years old** "
+                f"(as of {today.day} {today.strftime('%B %Y')}, {bday_note})."
+            )
+
+    # 6. Exact days / weeks between two dates ("how many days between 1 January 2026 and 31 December 2026")
+    m_dd = _DATE_DIFF_RE.search(last_user.strip())
+    if m_dd:
+        unit_w = m_dd.group(1).lower()
+        p1 = _parse_calendar_target(m_dd.group(2), today)
+        p2 = _parse_calendar_target(m_dd.group(3), today)
+        if p1 and p2:
+            d1, d2 = p1[1], p2[1]
+            diff_days = abs((d2 - d1).days)
+            wks, rem_d = divmod(diff_days, 7)
+            wk_str = f"{wks} weeks" + (f" and {rem_d} day{'s' if rem_d != 1 else ''}" if rem_d else "")
+            if unit_w.startswith("week"):
+                return (
+                    f"Between **{d1.day} {d1.strftime('%B %Y')}** and **{d2.day} {d2.strftime('%B %Y')}**, "
+                    f"there are **{diff_days / 7:.2f} weeks** ({wk_str}, or **{diff_days:,} days**)."
+                )
+            return (
+                f"Between **{d1.day} {d1.strftime('%B %Y')}** and **{d2.day} {d2.strftime('%B %Y')}**, "
+                f"there are **{diff_days:,} days** ({wk_str}; or **{diff_days + 1:,} days** counting both start and end dates inclusively)."
+            )
 
     wants_date = bool(_DATE_RE.search(last_user))
     wants_time = bool(_TIME_RE.search(last_user)) and not _TIME_IN_CITY_RE.search(last_user)
@@ -1006,7 +1060,91 @@ def handle_string_random_and_finance(last_user: str) -> Optional[str]:
             f"- **Per day (5-day week):** **{cur}{daily:,.2f}**\n"
             f"- **Per hour (40h week):** **{cur}{hourly:,.2f}**"
         )
+
+    # 7. Exact BMI calculator ("what is the BMI for 75 kg and 1.78 m", also cm / lb / ft+in)
+    if re.search(r"\bbmi\b|\bbody\s+mass\s+index\b", low):
+        m_w = re.search(r"(\d+(?:\.\d+)?)\s*(kg|kilograms?|kilos?|lbs?|pounds?)\b", low)
+        m_h = re.search(r"(\d+(?:\.\d+)?)\s*(cm|centimet(?:re|er)s?|m|met(?:re|er)s?)\b", low)
+        if m_w and m_h:
+            w_val = float(m_w.group(1))
+            w_u = m_w.group(2)
+            weight_kg = w_val * 0.45359237 if w_u.startswith(("lb", "pound")) else w_val
+            h_val = float(m_h.group(1))
+            h_u = m_h.group(2)
+            height_m = h_val / 100.0 if (h_u.startswith("c") or h_val > 3.0) else h_val
+            if weight_kg > 0 and height_m > 0:
+                bmi = weight_kg / (height_m ** 2)
+                cat = (
+                    "Underweight (< 18.5)"
+                    if bmi < 18.5
+                    else ("Healthy weight (18.5–24.9)" if bmi < 25.0 else ("Overweight (25.0–29.9)" if bmi < 30.0 else "Obese (30.0+)"))
+                )
+                return (
+                    f"For **{weight_kg:g} kg** and **{height_m:g} m**, the BMI is **{bmi:.1f}** "
+                    f"(`{weight_kg:g} ÷ {height_m:g}²`) — **{cat}**."
+                )
     return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Live Great-Circle City-to-City Distance (Open-Meteo Geocoding + Haversine)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_CITY_DIST_RE = re.compile(
+    r"(?:\bhow\s+far\s+(?:is\s+it\s+|is\s+)?from\s+([A-Za-z][A-Za-z .'\-]{1,32}?)\s+to\s+([A-Za-z][A-Za-z .'\-]{1,32}?)\s*\??$"
+    r"|\bdistance\s+(?:from|between)\s+([A-Za-z][A-Za-z .'\-]{1,32}?)\s+(?:to|and)\s+([A-Za-z][A-Za-z .'\-]{1,32}?)\s*\??$)",
+    re.I,
+)
+_CELESTIAL_SKIP = {"earth", "moon", "the moon", "sun", "the sun", "mars", "venus", "jupiter", "saturn", "mercury", "uranus", "neptune", "pluto"}
+
+
+def handle_city_distance(last_user: str) -> Optional[str]:
+    text = last_user.strip()
+    m = _CITY_DIST_RE.search(text)
+    if not m:
+        return None
+    c1 = (m.group(1) or m.group(3) or "").strip(" ?.,")
+    c2 = (m.group(2) or m.group(4) or "").strip(" ?.,")
+    if not c1 or not c2 or c1.lower() in _CELESTIAL_SKIP or c2.lower() in _CELESTIAL_SKIP:
+        return None
+    try:
+        from urllib.parse import quote_plus
+
+        from aureon_fusion.api_communion import get_json
+
+        def _geo(name: str) -> Optional[Tuple[str, float, float]]:
+            doc = get_json(
+                f"https://geocoding-api.open-meteo.com/v1/search?name={quote_plus(name)}&count=1&language=en&format=json",
+                ttl_s=86400.0,
+                timeout=8.0,
+                min_host_interval=0.25,
+            )
+            res = (doc or {}).get("results") if isinstance(doc, dict) and not doc.get("stale") else None
+            if not res:
+                return None
+            r0 = res[0]
+            lbl = ", ".join(x for x in (str(r0.get("name") or name), str(r0.get("country") or "")) if x)
+            return lbl, float(r0["latitude"]), float(r0["longitude"])
+
+        g1 = _geo(c1)
+        g2 = _geo(c2)
+        if not g1 or not g2:
+            return None
+        lbl1, lat1, lon1 = g1
+        lbl2, lat2, lon2 = g2
+        phi1, phi2 = math.radians(lat1), math.radians(lat2)
+        dphi = math.radians(lat2 - lat1)
+        dlam = math.radians(lon2 - lon1)
+        a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2.0) ** 2
+        km = 2.0 * 6371.0088 * math.asin(min(1.0, math.sqrt(a)))
+        miles = km / 1.609344
+        return (
+            f"**{lbl1}** to **{lbl2}** is approximately **{km:,.0f} km** (**{miles:,.0f} miles**) "
+            f"in a straight line (great-circle distance from live Open-Meteo coordinates: "
+            f"`{lat1:.2f}, {lon1:.2f}` → `{lat2:.2f}, {lon2:.2f}`)."
+        )
+    except Exception:
+        return None
 
 
 def handle_joke(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
@@ -1886,7 +2024,31 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
         d_unit = "miles" if s_unit == "mph" else "km"
         return f"At {_fmt_num(speed)} {s_unit} for {_fmt_num(dur)} {t_unit}, it travels **{_fmt_num(dist)} {d_unit}** (`distance = speed × time`)."
 
-    # 5. Percentage discount & bill split
+    # 5. Reverse percentage ("costs £60 after a 25% discount, what was the original price?")
+    m_rev_pct = re.search(
+        r"(?:costs?|is|was|paid|pays?)\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\s+after\s+(?:a\s+)?(\d+(?:\.\d+)?)\s*(?:%|percent)\s*"
+        r"(discount|off|reduction|decrease|increase|markup|tax|vat)",
+        text,
+        re.I,
+    )
+    if m_rev_pct and re.search(r"\b(original|before|initial|starting|full)\b", low):
+        cur = m_rev_pct.group(1) or ""
+        final_p = float(m_rev_pct.group(2).replace(",", ""))
+        pct = float(m_rev_pct.group(3))
+        kind = m_rev_pct.group(4).lower()
+        is_inc = kind in {"increase", "markup", "tax", "vat"}
+        factor = (1.0 + pct / 100.0) if is_inc else (1.0 - pct / 100.0)
+        if factor > 0:
+            orig = final_p / factor
+            diff = abs(orig - final_p)
+            op_lbl = "increase" if is_inc else "discount"
+            return (
+                f"The original price was **{cur}{orig:,.2f}** "
+                f"(`{cur}{final_p:,.2f} ÷ {factor:g}`). "
+                f"Check: a {_fmt_num(pct)}% {op_lbl} on {cur}{orig:,.2f} is {cur}{diff:,.2f}, giving **{cur}{final_p:,.2f}**."
+            )
+
+    # 5b. Percentage discount & bill split
     m_disc = _DISCOUNT_RE.search(text)
     if m_disc:
         pct, base = float(m_disc.group(1)), float(m_disc.group(2))
@@ -1961,6 +2123,7 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
         ("topic_recall", lambda: handle_topic_recall(text, prior)),
         ("profile_memory", lambda: handle_profile(text, prior)),
         ("datetime", lambda: handle_datetime(text)),
+        ("city_distance", lambda: handle_city_distance(text)),
         ("weather_forecast", lambda: handle_weather_forecast(text)),
         ("string_random_finance", lambda: handle_string_random_and_finance(text)),
         ("currency_conversion", lambda: handle_currency_conversion(text)),

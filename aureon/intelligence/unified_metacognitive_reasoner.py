@@ -129,7 +129,8 @@ def is_complex_conceptual_prompt(prompt: str) -> bool:
         t for t in re.findall(r"[a-z]{4,}", low)
         if t not in _CONCEPT_STOPWORDS
     ]
-    return conceptual_cue and (len(content_terms) >= 2 or (has_q and len(content_terms) >= 1))
+    is_why_q = bool(re.match(r"^\s*why\s+(?:do|does|did|is|are|can|would)\b", low))
+    return conceptual_cue and (len(content_terms) >= 2 or ((has_q or is_why_q) and len(content_terms) >= 1))
 
 
 def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> list[str]:
@@ -175,6 +176,9 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     if any(k in low for k in ("ocean", "oceans", "sea", "seas")) and any(k in low for k in ("salt", "salty", "salinity")):
         _add("Seawater")
         _add("Salinity")
+    if "onion" in low and any(k in low for k in ("cry", "tears", "tear", "eyes", "sting")):
+        _add("Syn-propanethial-S-oxide")
+        _add("Onion")
     if any(k in low for k in ("c4", "cam", "crassulacean")) and any(k in low for k in ("rubisco", "photosynth", "photorespir", "arid", "c3")):
         _add("C4 carbon fixation")
         _add("Crassulacean acid metabolism")
@@ -188,7 +192,7 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
         text,
     )
     clean_cmp_text = re.sub(r"\s+", " ", clean_cmp_text).strip(" ?.,")
-    m_domain = re.search(r"\bin\s+(Python|JavaScript|Java|Rust|Go|SQL|C\+\+|Linux|Windows)\b", clean_cmp_text, re.I)
+    m_domain = re.search(r"\bin\s+(Python|JavaScript|Java|Rust|Go|SQL|C\+\+|Linux|Windows|HTTP)\b", clean_cmp_text, re.I)
     domain_qual = m_domain.group(1) if m_domain else ""
     m_cmp = re.search(
         r"\b(?:compare|contrast|difference\s+between)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)\s+(?:and|vs\.?|versus|with)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)(?:\?|$|,|\.|in\b)",
@@ -213,6 +217,8 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
             "udp": "User Datagram Protocol",
             "http": "HTTP",
             "https": "HTTPS",
+            "get": "HTTP" if "http" in low else "get",
+            "post": "POST (HTTP)" if "http" in low else "post",
             "sql": "SQL",
             "nosql": "NoSQL",
             "dna": "DNA",

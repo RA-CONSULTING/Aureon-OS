@@ -262,6 +262,10 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "is_prime", 1
     if "word_frequency" in hay or re.search(r"\b(?:counts?|counting|frequency\s+of|frequencies\s+of)\b[^.]{0,30}\bwords?\b|\bword\s+(?:count|frequenc)", hay):
         return "word_frequency", 1
+    if "count_vowels" in hay or re.search(r"\b(?:counts?|counting)\b[^.]{0,25}\bvowels?\b|\bvowel\s+count\b", hay):
+        return "count_vowels", 1
+    if "longest_word" in hay or "longest word" in hay:
+        return "longest_word", 1
     if re.search(r"\bflatten(?:ing|ed)?\b", hay) and re.search(r"\b(lists?|arrays?|nested)\b", hay):
         return "flatten_list", 1
     if re.search(r"\b(remove\s+duplicates?|deduplicat\w*|unique\s+elements?)\b", hay):
@@ -2115,12 +2119,40 @@ def _kernel_bank_account_class(spec: CodingSpec) -> Tuple[str, str, str]:
     return code, target, "Validated `BankAccount` class with `deposit`, `withdraw`, read-only `balance`, and overdraft/negative-amount checks."
 
 
+def _kernel_count_vowels(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "count_vowels"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def count_vowels(text: str) -> int:
+    """Return the number of English vowels (a, e, i, o, u) in text, case-insensitively."""
+    return sum(1 for ch in text.lower() if ch in "aeiou")
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) case-insensitive vowel counter."
+
+
+def _kernel_longest_word(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "longest_word"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import re
+
+
+def longest_word(sentence: str) -> str:
+    """Return the longest word in sentence (ignoring punctuation), or '' if none exist."""
+    words = re.findall(r"[A-Za-z0-9']+", sentence)
+    return max(words, key=len) if words else ""
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) punctuation-aware longest-word finder."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
     "fizzbuzz": _kernel_fizzbuzz,
     "is_prime": _kernel_is_prime,
     "word_frequency": _kernel_word_frequency,
+    "count_vowels": _kernel_count_vowels,
+    "longest_word": _kernel_longest_word,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2316,6 +2348,21 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
         blocks.extend([
             f'assert {fn}("The cat and the hat.") == {{"the": 2, "cat": 1, "and": 1, "hat": 1}}',
             f'assert {fn}("") == {{}}',
+        ])
+    elif fam == "count_vowels":
+        fn = sym or "count_vowels"
+        blocks.extend([
+            f'assert {fn}("Hello World") == 3',
+            f'assert {fn}("AEIOU") == 5',
+            f'assert {fn}("rhythm") == 0',
+            f'assert {fn}("") == 0',
+        ])
+    elif fam == "longest_word":
+        fn = sym or "longest_word"
+        blocks.extend([
+            f'assert {fn}("The quick brown fox jumped enthusiastically!") == "enthusiastically"',
+            f'assert {fn}("a bb ccc") == "ccc"',
+            f'assert {fn}("") == ""',
         ])
     elif fam == "palindrome":
         fn = sym or "is_palindrome"

@@ -914,7 +914,7 @@ def _clean_encyclopedia_text(text: str) -> str:
 
 
 def _split_clean_sentences(text: str) -> list[str]:
-    """Split prose into sentences without breaking on abbreviations like i.e., e.g., Dr., St., U.S., c., No."""
+    """Split prose into sentences without breaking on abbreviations like i.e., e.g., Dr., St., U.S., c., No., or genus initials like P. chrysogenum."""
     import re as _re
 
     protected = _re.sub(
@@ -922,6 +922,7 @@ def _split_clean_sentences(text: str) -> list[str]:
         lambda m: m.group(1).replace(".", "\x00") + "\x00",
         text or "",
     )
+    protected = _re.sub(r"\b([A-Z])\.(?=\s+[a-z])", lambda m: m.group(1) + "\x00", protected)
     parts = [p.replace("\x00", ".").strip() for p in _re.split(r"(?<=[.!?])\s+", protected) if p.strip()]
     return parts
 
@@ -978,10 +979,11 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
         if wants_number and hits and _re.search(r"\d", low_s):
             hits += 2
         if wants_who and _re.search(
-            r"\b(discovered|discoverer|invented|inventor|patented|pioneered|written|authored|created|founded|won|defeated|developed)\b",
+            r"\b(discovered|discoverer|invented|inventor|patented|pioneered|written|authored|created|founded|won|defeated|developed|formulated|proposed|published|universal\s+gravitation|principia|first\s+to\s+be\s+granted)\b",
             low_s,
         ):
-            hits += 4
+            has_person = bool(_re.search(r"\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b", sents[idx]))
+            hits += 8 if has_person else 1
         if wants_when and _re.search(r"\b(?:1\d{3}|20\d{2})\b", low_s):
             hits += 2
         if wants_why and _re.search(r"\b(because|caused\s+by|due\s+to|result\s+of|occurs?\s+when|mechanism)\b", low_s):
@@ -997,7 +999,7 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
             chosen_idx.append(idx)
             used_len += len(sents[idx]) + 1
     for idx in range(len(sents)):
-        if idx in chosen_idx:
+        if idx in chosen_idx or len(sents[idx]) < 20:
             continue
         if used_len + len(sents[idx]) + 1 <= max_chars:
             chosen_idx.append(idx)
@@ -1048,13 +1050,24 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
         place = " ".join(w.capitalize() for w in m_lang.group(1).split())
         if place not in cands:
             cands.append(place)
+    m_curr = _re.search(
+        r"(?i)\bcurrency\s+(?:of|in|used\s+in)\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s*\??$",
+        query or "",
+    )
+    if m_curr:
+        place = " ".join(w.capitalize() for w in m_curr.group(1).split())
+        if place not in cands:
+            cands.append(place)
     m_elem = _re.search(
-        r"(?i)\b(?:atomic\s+number|atomic\s+mass|chemical\s+symbol|melting\s+point|boiling\s+point)\s+of\s+([A-Za-z][A-Za-z\-]{1,28})\s*\??$",
+        r"(?i)\b(?:atomic\s+number|atomic\s+mass|chemical\s+symbol|melting\s+point|boiling\s+point|freezing\s+point)\s+of\s+([A-Za-z][A-Za-z\-]{1,28})(?:\s+in\s+(?:fahrenheit|celsius|kelvin))?\s*\??$",
         query or "",
     )
     if m_elem:
         elem = m_elem.group(1).strip().capitalize()
-        if elem not in cands:
+        if elem.lower() == "water":
+            if "Properties of water" not in cands:
+                cands.append("Properties of water")
+        elif elem not in cands:
             cands.append(elem)
     m_book_yr = _re.search(r"(?i)^\s*who\s+(?:wrote|authored)\s+(?:the\s+book\s+|the\s+novel\s+)?(\d{4})\s*\??$", query or "")
     if m_book_yr:
@@ -1070,6 +1083,8 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
         cands.append("Nile")
     elif _re.search(r"\bhow\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work\b", q_low_all):
         cands.append("Electric battery")
+    elif _re.search(r"\bcors\b", q_low_all):
+        cands.append("Cross-origin resource sharing")
     clean_q = " ".join((query or "").split()).strip(" ?.!,'\"")
     # 0. Direct short title/event queries (e.g., "Great Fire of 1910", "2023 Canadian wildfires") go directly
     if clean_q and len(clean_q.split()) <= 5 and not _re.match(
@@ -1274,8 +1289,11 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
     wants_language = bool(
         _re.search(r"\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)|official\s+languages?\s+of)\b", q_low)
     )
+    wants_currency = bool(_re.search(r"\bcurrency\s+(?:of|in|used\s+in)\b", q_low))
     wants_atomic = bool(_re.search(r"\b(?:atomic\s+number|chemical\s+symbol)\s+of\b", q_low))
-    if not (wants_incumbent or wants_capital or wants_language or wants_atomic):
+    m_phase_q = _re.search(r"\b(boiling|melting|freezing)\s+point\s+of\b", q_low)
+    wants_phase = bool(m_phase_q)
+    if not (wants_incumbent or wants_capital or wants_language or wants_currency or wants_atomic or wants_phase):
         return ""
     rev_url = (
         "https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0"
@@ -1291,6 +1309,33 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
             wikitext = str(revs[0].get("*") or "")
             break
     if not wikitext:
+        return ""
+    if wants_phase and m_phase_q:
+        kind = m_phase_q.group(1).lower()
+        field_pat = r"BoilingPtC" if kind == "boiling" else r"MeltingPtC"
+        m_pt = _re.search(rf"(?mi)^\|\s*{field_pat}\s*=\s*([−\-+]?\d+(?:\.\d+)?)", wikitext)
+        if m_pt:
+            c_val = float(m_pt.group(1).replace("−", "-"))
+            f_val = c_val * 9.0 / 5.0 + 32.0
+            k_val = c_val + 273.15
+            lbl = kind.capitalize() + " point"
+            std_note = " (commonly **100 °C / 212 °F** at standard atmospheric pressure)" if (kind == "boiling" and abs(c_val - 100.0) < 0.05) else (
+                " (**0 °C / 32 °F** at standard pressure)" if (kind in {"melting", "freezing"} and abs(c_val) < 0.05) else ""
+            )
+            return f"{lbl}: **{c_val:g} °C** (**{f_val:.2f} °F**, **{k_val:.2f} K**){std_note}. "
+        return ""
+    if wants_currency:
+        m_cur = _re.search(r"(?mi)^\|\s*currency\s*=\s*(.+)$", wikitext)
+        if not m_cur:
+            return ""
+        raw_cur = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", m_cur.group(1))
+        raw_cur = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_cur)
+        raw_cur = _re.sub(r"\{\{[^}]+\}\}|<[^>]+>", "", raw_cur)
+        cur_name = " ".join(raw_cur.split()).strip(" ,;|*")
+        m_code = _re.search(r"(?mi)^\|\s*currency_code\s*=\s*([A-Z]{3})\b", wikitext)
+        code_bit = f" (`{m_code.group(1)}`)" if m_code else ""
+        if cur_name and len(cur_name) <= 80:
+            return f"Currency: **{cur_name}**{code_bit}. "
         return ""
     if wants_atomic:
         m_num = _re.search(r"(?mi)^\|\s*number\s*=\s*(\d+)", wikitext)
@@ -1362,6 +1407,7 @@ def _fetch_wikipedia_layer01(
     is_lang_or_elem_q = bool(
         _re_why.search(
             r"\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)|official\s+languages?\s+of|"
+            r"currency\s+(?:of|in|used\s+in)|(?:boiling|melting|freezing)\s+point\s+of|"
             r"atomic\s+number\s+of|chemical\s+symbol\s+of|tallest\s+building|closest\s+planet|highest\s+mountain|longest\s+river|"
             r"how\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work)\b|"
             r"^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|taoiseach|first\s+minister)\s+of\b",
@@ -1435,6 +1481,27 @@ def _fetch_wikipedia_layer01(
                         raw_ext = str(page["extract"])
                         if "may refer to:" in raw_ext[:180].lower() or _is_unrequested_media_extract(raw_ext, query):
                             continue
+                        # For "who discovered/invented X" queries, if the intro lacks a named discoverer/inventor (e.g. Gravity -> Isaac Newton, Telephone -> Alexander Graham Bell), read full body
+                        _who_verb_re = r"\b(?:discovered|invented|patent\w*|formulated|universal\s+gravitation|wrote|authored|created|founded|built|painted|composed)\b"
+                        _person_re = r"\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b"
+                        _has_named_attr = any(
+                            _re_why.search(_who_verb_re, _s, _re_why.I) and _re_why.search(_person_re, _s)
+                            for _s in _split_clean_sentences(raw_ext)
+                        )
+                        if (
+                            _re_why.match(r"^\s*who\s+(?:discovered|invented|formulated|wrote|created|founded|built|painted|composed)\b", query or "", _re_why.I)
+                            and not _has_named_attr
+                        ):
+                            full_u = (
+                                "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+                                f"&explaintext=1&redirects=1&titles={quote_plus(resolved_title)}&format=json"
+                            )
+                            full_d = get_json(full_u, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
+                            if isinstance(full_d, dict) and not full_d.get("stale"):
+                                for fpg in (((full_d.get("query") or {}).get("pages")) or {}).values():
+                                    if isinstance(fpg, dict) and fpg.get("extract"):
+                                        raw_ext = _re_why.sub(r"\n=+[^=\n]+=+\n", " ", str(fpg["extract"]))
+                                        break
                         extract = _select_relevant_sentences(raw_ext, query, max_chars=1350)
                         if extract and len(extract) >= 85 and (
                             direct_title.startswith("Demographics of ")

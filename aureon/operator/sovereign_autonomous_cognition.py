@@ -4896,7 +4896,14 @@ class SovereignAutonomousCognition:
                             r"|\b(arxiv|preprint|recent\s+paper|latest\s+paper|paper\s+on|solar\s+wind|kp\s+index|noaa|swpc|usgs|earthquake|eonet|gbif)\b",
                             low_norm,
                         )
-                    ) and not is_bare_pronoun_followup and not is_text_transform and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
+                    ) and not is_bare_pronoun_followup and not is_text_transform and not re.search(
+                        r"\b(yourself|aureon|this\s+system|rain\s+strikes)\b|"
+                        r"\b(?:who|what|where|how)\s+(?:are|were)\s+you\b|"
+                        r"\b(?:are|can|could|do|did|will|would)\s+you\b|"
+                        r"\b(?:tell\s+me\s+about|about|describe)\s+you\b|"
+                        r"\byour\s+(?:name|model|voice|code|system|memory|weights|architecture|skills|tools|connectome|status|creator|maker|purpose|capabilities)\b",
+                        low_norm,
+                    )
 
                     # Unified Deep Reasoning & Metacognitive Layer (MetacognitionMonitor + SwarmSearchFabric +
                     # ResearchMetacognition + KnowledgeInterpreter + Full-Article Causal Extraction + 5-W Mirror + 7B)
@@ -5024,7 +5031,17 @@ class SovereignAutonomousCognition:
                                         tools_executed.append("pull_the_thread_multidomain")
                                     ing_list = cap_res.get("ingested") or []
                                     first_ing = ing_list[0] if ing_list else {}
-                                    snip_budget = 860 if (is_cooking_howto or is_breaking_geopolitics or is_chem_pharma_q) else 560
+                                    wants_who_attr = bool(
+                                        re.match(
+                                            r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed|formulated)\b",
+                                            low_norm,
+                                        )
+                                    )
+                                    snip_budget = (
+                                        860
+                                        if (is_cooking_howto or is_breaking_geopolitics or is_chem_pharma_q)
+                                        else (780 if wants_who_attr else 560)
+                                    )
                                     recs_out = cap_res.get("records") or []
                                     ev_per_rec = max(165, 680 // max(1, min(len(recs_out), 4)))
                                     for idx_r, rec in enumerate(recs_out):
@@ -5062,7 +5079,16 @@ class SovereignAutonomousCognition:
                         has_live_incumbent = bool(
                             unseen_verified_records
                             and str(unseen_verified_records[0].get("snippet") or "").startswith(
-                                ("Current incumbent:", "Capital:", "Official language:", "Atomic number:")
+                                (
+                                    "Current incumbent:",
+                                    "Capital:",
+                                    "Official language:",
+                                    "Atomic number:",
+                                    "Currency:",
+                                    "Boiling point:",
+                                    "Melting point:",
+                                    "Freezing point:",
+                                )
                             )
                         )
                         if (is_weather_query or has_live_incumbent) and unseen_verified_records:
@@ -5154,6 +5180,15 @@ class SovereignAutonomousCognition:
                                         return True
                                     m_temp = re.search(r"(-?\d+(?:\.\d+)?)\s*C\b", lead_rec["snippet"])
                                     if m_temp and m_temp.group(1) not in (txt or ""):
+                                        return True
+                                if re.match(
+                                    r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed|formulated)\b",
+                                    low_norm,
+                                ):
+                                    if re.search(r"\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b", lead_rec["snippet"]) and not re.search(
+                                        r"\b[A-Z][a-z]{2,}\s+[A-Z][a-z]{2,}\b",
+                                        txt or "",
+                                    ):
                                         return True
                                 cand_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]{4,}", low_t)}
                                 if len(cand_toks & ev_tokens) < 2:
