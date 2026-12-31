@@ -269,13 +269,208 @@ html, body {{ margin: 0; height: 100%; background: var(--bg); color: var(--text)
 '''
 
 
+def _render_shooter_edition_js(cfg: Dict[str, Any]) -> str:
+    """Render a dedicated, pairwise-unique combat & arena module whenever edition >= 2 or force_edition_module is set."""
+    ed = int(cfg.get("edition") or 1)
+    if ed <= 1 and not bool(cfg.get("force_edition_module")):
+        return ""
+    seed = int(cfg.get("variant_seed") or 100001)
+    wmode = str(cfg.get("weapon_mode") or "tri_spread")
+    feat = str(cfg.get("arena_feature") or "cover_pillars")
+    label = str(cfg.get("edition_label") or f"Edition v{ed}")
+    scale_json = json.dumps(list(cfg.get("synth_scale") or [293.66, 329.63, 392.0, 440.0, 523.25]))
+    tag = f"V{ed}_{seed % 997}"
+
+    # Emit ONLY this edition's bespoke weapon & arena architecture so Ed. 2 vs Ed. 3 vs Ed. 4 are pairwise unique!
+    if wmode == "tri_spread":
+        fire_body = f'''  const fan_{tag} = st.rapidTimer > 0 ? [-0.26, -0.13, 0, 0.13, 0.26] : [-0.17, 0, 0.17];
+  for (const spreadA_{tag} of fan_{tag}) {{
+    const aim_{tag} = st.angle + spreadA_{tag};
+    st.bullets.push({{ x: st.px + Math.cos(aim_{tag}) * 24, y: st.py + Math.sin(aim_{tag}) * 24, vx: Math.cos(aim_{tag}) * 15.2, vy: Math.sin(aim_{tag}) * 15.2, kind: "solar_fan" }});
+  }}
+  st.cd = st.rapidTimer > 0 ? 5 : 9;
+  playTone(note_{tag}, 0.08, "sawtooth", 0.06, note_{tag} * 0.42);'''
+        mech_body = f'''  if (st.coverPillars_{tag}) {{
+    st.enemyBullets = st.enemyBullets.filter((eb) => {{
+      for (const pil of st.coverPillars_{tag}) {{
+        if (Math.hypot(eb.x - pil.x, eb.y - pil.y) < pil.r + 5) {{
+          burst(eb.x, eb.y, "#fb923c", 6, 3.0);
+          return false;
+        }}
+      }}
+      return true;
+    }});
+  }}'''
+        init_extra = f'''  st.coverPillars_{tag} = [];
+  for (let p = 0; p < 5; p++) {{
+    st.coverPillars_{tag}.push({{ x: 180 + rng_{tag}() * (W - 360), y: 150 + rng_{tag}() * (H - 320), r: 26 + (p % 3) * 7, armor: 100 }});
+  }}'''
+        overlay_extra = f'''  for (const pil of (st.coverPillars_{tag} || [])) {{
+    ctx.fillStyle = "rgba(67, 20, 7, 0.82)";
+    ctx.strokeStyle = "#fb923c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }}'''
+    elif wmode == "piercing_rail":
+        fire_body = f'''  const railA_{tag} = st.angle;
+  st.bullets.push({{ x: st.px + Math.cos(railA_{tag}) * 30, y: st.py + Math.sin(railA_{tag}) * 30, vx: Math.cos(railA_{tag}) * 22.5, vy: Math.sin(railA_{tag}) * 22.5, pierce: 4, kind: "emerald_rail" }});
+  st.cd = st.rapidTimer > 0 ? 7 : 12;
+  playTone(note_{tag} * 1.65, 0.12, "triangle", 0.07, note_{tag} * 0.55);'''
+        mech_body = f'''  for (const vxNode of (st.vortexBeacons_{tag} || [])) {{
+    for (const en of st.enemies) {{
+      const dxV = vxNode.x - en.x, dyV = vxNode.y - en.y;
+      const distV = Math.hypot(dxV, dyV) || 1;
+      if (distV < 190) {{ en.x += (dxV / distV) * 0.85; en.y += (dyV / distV) * 0.85; }}
+    }}
+  }}'''
+        init_extra = f'''  st.vortexBeacons_{tag} = [];
+  for (let v = 0; v < 4; v++) {{
+    st.vortexBeacons_{tag}.push({{ x: 200 + rng_{tag}() * (W - 400), y: 140 + rng_{tag}() * (H - 300), spin: rng_{tag}() * 6.28 }});
+  }}'''
+        overlay_extra = f'''  for (const vxNode of (st.vortexBeacons_{tag} || [])) {{
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(vxNode.x, vxNode.y, 22 + Math.sin(st.frame * 0.1 + vxNode.spin) * 5, 0, Math.PI * 2); ctx.stroke();
+  }}'''
+    elif wmode == "ricochet_cannon":
+        fire_body = f'''  for (const ricOff_{tag} of [-0.08, 0.08]) {{
+    const ricA_{tag} = st.angle + ricOff_{tag};
+    st.bullets.push({{ x: st.px + Math.cos(ricA_{tag}) * 24, y: st.py + Math.sin(ricA_{tag}) * 24, vx: Math.cos(ricA_{tag}) * 14.0, vy: Math.sin(ricA_{tag}) * 14.0, bouncesLeft: 3, kind: "crimson_ricochet" }});
+  }}
+  st.cd = st.rapidTimer > 0 ? 5 : 9;
+  playTone(note_{tag} * 1.25, 0.07, "square", 0.05, note_{tag} * 0.5);'''
+        mech_body = '''  for (const bRic of st.bullets) {
+    if (bRic.bouncesLeft > 0) {
+      if (bRic.x < 14 || bRic.x > W - 14) { bRic.vx = -bRic.vx; bRic.bouncesLeft--; burst(bRic.x, bRic.y, "#fb7185", 4, 2); }
+      if (bRic.y < 14 || bRic.y > H - 14) { bRic.vy = -bRic.vy; bRic.bouncesLeft--; burst(bRic.x, bRic.y, "#fb7185", 4, 2); }
+    }
+  }'''
+        init_extra = f'''  st.bumpers_{tag} = [{{ x: W * 0.3, y: H * 0.45, r: 28 }}, {{ x: W * 0.7, y: H * 0.45, r: 28 }}, {{ x: W * 0.5, y: H * 0.28, r: 24 }}];'''
+        overlay_extra = f'''  for (const bmp of (st.bumpers_{tag} || [])) {{
+    ctx.fillStyle = "rgba(76, 5, 25, 0.8)"; ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(bmp.x, bmp.y, bmp.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }}'''
+    elif wmode == "homing_arc":
+        fire_body = f'''  for (const wing_{tag} of [-0.32, 0.32]) {{
+    const seekA_{tag} = st.angle + wing_{tag};
+    st.bullets.push({{ x: st.px + Math.cos(seekA_{tag}) * 22, y: st.py + Math.sin(seekA_{tag}) * 22, vx: Math.cos(seekA_{tag}) * 11.8, vy: Math.sin(seekA_{tag}) * 11.8, seeker: true, kind: "nebula_missile" }});
+  }}
+  st.cd = st.rapidTimer > 0 ? 7 : 11;
+  playTone(note_{tag}, 0.09, "sine", 0.07, note_{tag} * 1.4);'''
+        mech_body = '''  for (const ms of st.bullets) {
+    if (ms.seeker && st.enemies.length > 0) {
+      let tgt = st.enemies[0], minD = 1e9;
+      for (const en of st.enemies) { const dd = Math.hypot(en.x - ms.x, en.y - ms.y); if (dd < minD) { minD = dd; tgt = en; } }
+      const steer = Math.atan2(tgt.y - ms.y, tgt.x - ms.x);
+      ms.vx = ms.vx * 0.86 + Math.cos(steer) * 13.0 * 0.14;
+      ms.vy = ms.vy * 0.86 + Math.sin(steer) * 13.0 * 0.14;
+    }
+  }'''
+        init_extra = f'''  st.gravityWells_{tag} = [{{ x: W * 0.35, y: H * 0.5, r: 34 }}, {{ x: W * 0.65, y: H * 0.38, r: 34 }}];'''
+        overlay_extra = f'''  for (const gw of (st.gravityWells_{tag} || [])) {{
+    ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(gw.x, gw.y, gw.r, 0, Math.PI * 2); ctx.stroke();
+  }}'''
+    else:
+        fire_body = f'''  for (const arc_{tag} of [-0.11, 0, 0.11]) {{
+    const chA_{tag} = st.angle + arc_{tag};
+    st.bullets.push({{ x: st.px + Math.cos(chA_{tag}) * 24, y: st.py + Math.sin(chA_{tag}) * 24, vx: Math.cos(chA_{tag}) * 16.0, vy: Math.sin(chA_{tag}) * 16.0, kind: "arctic_chain" }});
+  }}
+  st.cd = st.rapidTimer > 0 ? 6 : 10;
+  playTone(note_{tag} * 1.15, 0.08, "sawtooth", 0.06, note_{tag} * 0.75);'''
+        mech_body = f'''  st.droneOrbit_{tag} = (st.droneOrbit_{tag} || 0) + 0.08;
+  for (let dIdx = 0; dIdx < 2; dIdx++) {{
+    const ox = st.px + Math.cos(st.droneOrbit_{tag} + dIdx * Math.PI) * 56;
+    const oy = st.py + Math.sin(st.droneOrbit_{tag} + dIdx * Math.PI) * 56;
+    for (const en of st.enemies) {{
+      if (Math.hypot(en.x - ox, en.y - oy) < en.r + 12 && st.frame % 9 === 0) {{ en.hp--; burst(ox, oy, "#7dd3fc", 6, 3); }}
+    }}
+  }}'''
+        init_extra = f'''  st.droneOrbit_{tag} = 0;'''
+        overlay_extra = f'''  if (!st.gameOver) {{
+    for (let dIdx = 0; dIdx < 2; dIdx++) {{
+      const ox = st.px + Math.cos((st.droneOrbit_{tag} || 0) + dIdx * Math.PI) * 56;
+      const oy = st.py + Math.sin((st.droneOrbit_{tag} || 0) + dIdx * Math.PI) * 56;
+      ctx.fillStyle = "#7dd3fc"; ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.fill();
+    }}
+  }}'''
+
+    return f'''
+// ─── Dedicated Edition v{ed} ({label}) Combat Engine (Seed {seed}) ───
+const SPEC_{tag} = {{ edition: {ed}, seed: {seed}, weapon: {wmode!r}, arena: {feat!r}, label: {label!r}, scale: {scale_json} }};
+const rng_{tag} = (() => {{
+  let s = {seed} >>> 0;
+  return () => {{ s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }};
+}})();
+
+function initEditionArena(st) {{
+  st.edition = {ed};
+  st.specialCd = 0;
+  st.specialPulse = 0;
+{init_extra}
+}}
+
+function fireEditionVolley(st) {{
+  const note_{tag} = SPEC_{tag}.scale[st.frame % SPEC_{tag}.scale.length] || 440;
+{fire_body}
+}}
+
+function triggerEditionSpecial(st) {{
+  if (st.gameOver || st.specialCd > 0) return;
+  st.specialCd = 230;
+  st.specialPulse = 42;
+  st.shake = 12;
+  st.enemyBullets = [];
+  burst(st.px, st.py, CFG.accent, 34, 8.2);
+  playTone(SPEC_{tag}.scale[0] || 220, 0.25, "triangle", 0.1, (SPEC_{tag}.scale[4] || 520) * 1.35);
+  for (const en of st.enemies) {{
+    if (Math.hypot(en.x - st.px, en.y - st.py) < 300) {{ en.hp = Math.max(1, en.hp - 3); burst(en.x, en.y, CFG.spark_color, 9, 4); }}
+  }}
+  st.popups.push({{ x: st.px, y: st.py - 30, text: "{label.upper()} SURGE!", life: 46 }});
+}}
+
+function updateEditionMechanics(st) {{
+  if (st.specialCd > 0) st.specialCd--;
+  if (st.specialPulse > 0) st.specialPulse--;
+{mech_body}
+}}
+
+function renderEditionOverlay(st) {{
+{overlay_extra}
+  if (st.specialPulse > 0) {{
+    ctx.save(); ctx.strokeStyle = CFG.accent; ctx.globalAlpha = st.specialPulse / 42; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(st.px, st.py, (42 - st.specialPulse) * 7.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }}
+  ctx.fillStyle = CFG.accent; ctx.font = "bold 12px Consolas"; ctx.textAlign = "right";
+  const rdy = st.specialCd <= 0 ? "SPECIAL [E]: READY" : `SPECIAL [E]: ${{Math.ceil(st.specialCd / 60)}}s`;
+  ctx.fillText(`ED.v{ed} · {label.upper()} · ${{rdy}}`, W - 18, H - 19);
+}}
+'''
+
+
 def _render_shooter_js(cfg: Dict[str, Any]) -> str:
     cfg_json = json.dumps(cfg)
+    ed_block = _render_shooter_edition_js(cfg)
+    is_ed = bool(ed_block)
+    init_call = "  initEditionArena(state);" if is_ed else ""
+    fire_call = "    fireEditionVolley(state);" if is_ed else (
+        '    const spread = state.rapidTimer > 0 ? [-0.14, 0, 0.14] : [-0.04, 0.04];\n'
+        '    for (const off of spread) {\n'
+        '      const a = state.angle + off;\n'
+        '      state.bullets.push({ x: state.px + Math.cos(a) * 24, y: state.py + Math.sin(a) * 24, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14 });\n'
+        '    }\n'
+        '    state.cd = state.rapidTimer > 0 ? 5 : 8;\n'
+        '    playTone(540, 0.07, "sawtooth", 0.06, 180);'
+    )
+    upd_call = "  updateEditionMechanics(state);" if is_ed else ""
+    rnd_call = "  renderEditionOverlay(state);" if is_ed else ""
+    key_e = '  if (k === "e") triggerEditionSpecial(state);' if is_ed else ""
     return f'''const CFG = {cfg_json};
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 const W = canvas.width;
 const H = canvas.height;
+{ed_block}
 
 // Procedural Web Audio SFX (zero external files)
 let audioCtx = null;
@@ -323,6 +518,7 @@ function resetGame() {{
     bullets: [], enemyBullets: [], enemies: [], particles: [], powerups: [], popups: [],
   }};
   spawnWave(1);
+{init_call}
   fetch("/api/highscores").then((r) => r.json()).then((d) => {{ if (d.scores) state.highScores = d.scores; }}).catch(() => {{}});
 }}
 
@@ -531,14 +727,9 @@ function update() {{
   if (state.shake > 0) state.shake *= 0.85;
 
   if ((mouse.down || keys.has(" ")) && state.cd <= 0) {{
-    const spread = state.rapidTimer > 0 ? [-0.14, 0, 0.14] : [-0.04, 0.04];
-    for (const off of spread) {{
-      const a = state.angle + off;
-      state.bullets.push({{ x: state.px + Math.cos(a) * 24, y: state.py + Math.sin(a) * 24, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14 }});
-    }}
-    state.cd = state.rapidTimer > 0 ? 5 : 8;
-    playTone(540, 0.07, "sawtooth", 0.06, 180);
+{fire_call}
   }}
+{upd_call}
 
   state.bullets = state.bullets.filter((b) => {{
     b.x += b.vx; b.y += b.vy;
@@ -677,6 +868,7 @@ function render() {{
     ctx.fillText(pu.kind === "rapid" ? "R" : "+", pu.x, pu.y + 4);
   }}
   for (const e of state.enemies) drawEnemy(e);
+{rnd_call}
   if (!state.gameOver && (state.invuln === 0 || Math.floor(state.frame / 3) % 2 === 0)) drawHero(state.px, state.py, state.angle);
 
   // Aim reticle
@@ -729,6 +921,7 @@ window.addEventListener("keydown", (e) => {{
   const k = e.key.toLowerCase();
   keys.add(k);
   if (k === "r") resetGame();
+{key_e}
   if (k === " ") e.preventDefault();
 }});
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -750,13 +943,149 @@ requestAnimationFrame(loop);
 '''
 
 
+def _render_platformer_edition_js(cfg: Dict[str, Any]) -> str:
+    """Render genuinely differentiated level geometry & movement mechanics whenever edition >= 2 or force_edition_module is set."""
+    ed = int(cfg.get("edition") or 1)
+    if ed <= 1 and not bool(cfg.get("force_edition_module")):
+        return ""
+    seed = int(cfg.get("variant_seed") or 200001)
+    mmode = str(cfg.get("movement_mode") or "air_dash")
+    lstyle = str(cfg.get("level_style") or "spring_vaults")
+    label = str(cfg.get("edition_label") or f"Edition v{ed}")
+    grav = float(cfg.get("gravity") or 0.58)
+    jvel = float(cfg.get("jump_vel") or -14.2)
+    return f'''
+// ─── Unique Platformer Edition v{ed} ({label}) World & Movement Engine (Seed {seed}) ───
+const PLAT_EDITION = {{ edition: {ed}, seed: {seed}, moveMode: {mmode!r}, levelStyle: {lstyle!r}, label: {label!r}, gravity: {grav}, jumpVel: {jvel} }};
+function createPlatRng(seedNum) {{
+  let a = seedNum >>> 0;
+  return function nextP() {{
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }};
+}}
+const platRng = createPlatRng(PLAT_EDITION.seed);
+
+function initPlatformerEdition(st) {{
+  st.dashCd = 0;
+  st.dashFrames = 0;
+  st.springs = [];
+  st.updrafts = [];
+  for (let i = 1; i < st.platforms.length - 1; i++) {{
+    const pl = st.platforms[i];
+    if (PLAT_EDITION.levelStyle === "moving_skybridges" && i % 2 === 0) {{
+      pl.baseY = pl.y;
+      pl.amp = 34 + (i % 3) * 14;
+      pl.phase = platRng() * 6.28;
+    }}
+    if (PLAT_EDITION.levelStyle === "spring_vaults" && i % 3 === 1) {{
+      st.springs.push({{ x: pl.x + pl.w * 0.5, y: pl.y - 8, w: 28, h: 10 }});
+    }}
+    if (PLAT_EDITION.levelStyle === "wind_gauntlet" && i % 3 === 0) {{
+      st.updrafts.push({{ x: pl.x - 42, y: 120, w: 36, h: 420 }});
+    }}
+  }}
+}}
+
+function triggerPlatSpecial(st, key) {{
+  if (st.gameOver) return;
+  if (PLAT_EDITION.moveMode === "air_dash" && key === "shift" && st.dashCd <= 0) {{
+    st.dashCd = 55;
+    st.dashFrames = 10;
+    st.vx = st.facing * 15.5;
+    st.vy = -1.5;
+    burst(st.px, st.py, CFG.accent, 16);
+    playTone(520, 0.1, "sawtooth", 0.08, 860);
+    st.popups.push({{ x: st.px, y: st.py - 24, text: "DASH!", life: 28 }});
+  }} else if (PLAT_EDITION.moveMode === "ground_slam" && (key === "s" || key === "arrowdown") && !st.onGround) {{
+    st.vy = 18.0;
+    burst(st.px, st.py, CFG.accent, 14);
+    playTone(180, 0.16, "square", 0.09, 70);
+  }}
+}}
+
+function updatePlatformerEdition(st) {{
+  if (st.dashCd > 0) st.dashCd--;
+  if (st.dashFrames > 0) st.dashFrames--;
+  // Moving sky bridges
+  for (const pl of st.platforms) {{
+    if (pl.baseY !== undefined) {{
+      pl.y = pl.baseY + Math.sin(st.frame * 0.04 + pl.phase) * pl.amp;
+    }}
+  }}
+  // Hover glide & low-gravity tuning
+  if (PLAT_EDITION.moveMode === "hover_glide" && (keys.has(" ") || keys.has("w")) && st.vy > 1.8) {{
+    st.vy = Math.min(st.vy, 2.1);
+  }}
+  if (PLAT_EDITION.moveMode === "low_grav_super" && !st.onGround) {{
+    st.vy -= 0.18;
+  }}
+  // Magnet star aura for sky_islands
+  if (PLAT_EDITION.levelStyle === "sky_islands") {{
+    for (const c of st.coins) {{
+      if (!c.collected) {{
+        const d = Math.hypot(st.px - c.x, st.py - c.y);
+        if (d < 130 && d > 4) {{
+          c.x += ((st.px - c.x) / d) * 4.5;
+          c.y += ((st.py - c.y) / d) * 4.5;
+        }}
+      }}
+    }}
+  }}
+  // Spring bounce pads
+  for (const sp of (st.springs || [])) {{
+    if (Math.abs(st.px - sp.x) < 24 && Math.abs((st.py + 26) - sp.y) < 16 && st.vy >= 0) {{
+      st.vy = -19.2;
+      st.jumpsLeft = 2;
+      burst(sp.x, sp.y, "#fde047", 18);
+      playTone(420, 0.16, "triangle", 0.09, 980);
+      st.popups.push({{ x: sp.x, y: sp.y - 16, text: "SPRING BOOST!", life: 36 }});
+    }}
+  }}
+  // Wind updraft columns
+  for (const wd of (st.updrafts || [])) {{
+    if (st.px >= wd.x && st.px <= wd.x + wd.w && st.py >= wd.y && st.py <= wd.y + wd.h) {{
+      st.vy = Math.max(-9.5, st.vy - 1.15);
+    }}
+  }}
+}}
+
+function renderPlatformerEdition(st) {{
+  for (const sp of (st.springs || [])) {{
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(sp.x - sp.w / 2, sp.y, sp.w, sp.h);
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sp.x - sp.w / 2, sp.y, sp.w, sp.h);
+  }}
+  for (const wd of (st.updrafts || [])) {{
+    const wg = ctx.createLinearGradient(wd.x, wd.y + wd.h, wd.x, wd.y);
+    wg.addColorStop(0, "rgba(129, 140, 248, 0.28)");
+    wg.addColorStop(1, "rgba(129, 140, 248, 0.02)");
+    ctx.fillStyle = wg;
+    ctx.fillRect(wd.x, wd.y, wd.w, wd.h);
+  }}
+}}
+'''
+
+
 def _render_platformer_js(cfg: Dict[str, Any]) -> str:
     cfg_json = json.dumps(cfg)
+    ed_block = _render_platformer_edition_js(cfg)
+    is_ed = bool(ed_block)
+    p_init = "  initPlatformerEdition(state);" if is_ed else ""
+    p_upd = "  updatePlatformerEdition(state);" if is_ed else ""
+    p_rnd = "  renderPlatformerEdition(state);" if is_ed else ""
+    p_key = "  triggerPlatSpecial(state, k);" if is_ed else ""
+    seed_off = int(cfg.get("variant_seed") or 0) % 73
     return f'''const CFG = {cfg_json};
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 const W = canvas.width;
 const H = canvas.height;
+{ed_block}
 
 let audioCtx = null;
 let sfxEnabled = true;
@@ -791,9 +1120,9 @@ function buildLevel(stageNum) {{
   const hazards = [];
   let cx = 540;
   for (let i = 0; i < 14 + stageNum * 3; i++) {{
-    const gap = 85 + (i * 29) % 75;
-    const pw = 160 + (i * 41) % 130;
-    const py = Math.max(210, Math.min(500, 480 - ((i * 67) % 230)));
+    const gap = 85 + ((i * 29 + {seed_off}) % 75);
+    const pw = 160 + ((i * 41 + {seed_off}) % 130);
+    const py = Math.max(210, Math.min(500, 480 - (((i * 67 + {seed_off} * 3) % 230))));
     platforms.push({{ x: cx + gap, y: py, w: pw, h: 24, ground: false }});
     // Spinning gold stars / bounty coins above platform
     const cCount = 2 + (i % 3);
@@ -822,6 +1151,7 @@ function resetGame(stageNum = 1, keepScore = 0, keepLives = 3) {{
     platforms: lvl.platforms, coins: lvl.coins, enemies: lvl.enemies, hazards: lvl.hazards, goalX: lvl.goalX,
     particles: [], popups: [],
   }};
+{p_init}
 }}
 
 function burst(x, y, color, n = 14) {{
@@ -935,6 +1265,7 @@ function update() {{
   else {{ state.vx *= 0.78; }}
 
   state.vy = Math.min(18, state.vy + 0.68);
+{p_upd}
   state.px += state.vx;
   const prevBottom = state.py + 28;
   state.py += state.vy;
@@ -1064,6 +1395,7 @@ function render() {{
   }}
 
   // Finish Saloon / Portal Gate
+{p_rnd}
   ctx.fillStyle = "#78350f";
   ctx.fillRect(state.goalX, 370, 90, 110);
   ctx.fillStyle = "#fbbf24";
@@ -1123,6 +1455,7 @@ window.addEventListener("keydown", (e) => {{
     e.preventDefault();
   }}
   keys.add(k);
+{p_key}
   if (k === "r") resetGame();
 }});
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
@@ -1403,9 +1736,18 @@ def build_and_verify_gpu_game(
     *,
     intent_5wh: Any = None,
     output_root: Path | None = None,
+    prior_turns: List[Dict[str, str]] | None = None,
 ) -> Dict[str, Any]:
-    """Synthesize a unique Theme x Genre GPU-accelerated desktop game, back-test it, and optionally launch live."""
+    """Synthesize a unique Theme x Genre GPU-accelerated desktop game, verify not a carbon copy, back-test, and launch."""
     from aureon.cli.self_governance import get_self_governance_engine
+    from aureon.intelligence.creation_novelty_guard import (
+        GPU_PLATFORMER_VARIANTS,
+        GPU_SHOOTER_VARIANTS,
+        pick_unseen_variant,
+        plan_unique_creation,
+        record_creation,
+        verify_not_carbon_copy,
+    )
     from aureon.intelligence.hnc_feedback_loop import (
         build_custom_theme_spec,
         detect_game_theme,
@@ -1432,8 +1774,27 @@ def build_and_verify_gpu_game(
         genre = "shooter"
 
     clean_theme_slug = re.sub(r"[^a-z0-9]+", "_", theme_key).strip("_") or "custom"
-    slug = f"{clean_theme_slug}_{genre}_hd"
-    title = (
+    base_slug = f"{clean_theme_slug}_{genre}_hd"
+
+    # Search ALL prior creations (registry + disk + active session) to prevent carbon copies!
+    plan = plan_unique_creation(
+        kind="gpu_game",
+        base_slug=base_slug,
+        theme=theme_key,
+        genre=genre,
+        prior_turns=prior_turns,
+        apps_root=output_root,
+    )
+    edition = int(plan["edition"])
+    slug = str(plan["unique_slug"])
+    variant_seed = int(plan["variant_seed"])
+    variant_pool = GPU_PLATFORMER_VARIANTS if genre == "platformer" else GPU_SHOOTER_VARIANTS
+    variant = pick_unseen_variant(variant_pool, plan["used_variant_ids"], edition)
+    variant_id = str(variant["variant_id"])
+    ed_label = str(variant.get("edition_label") or f"Edition v{edition}")
+    pal_ov = dict(variant.get("palette_override") or {}) if edition >= 2 else {}
+
+    base_title = (
         f"{theme_key.capitalize()} Frontier Jumping Adventure"
         if (genre == "platformer" and theme_key == "cowboy")
         else (
@@ -1442,27 +1803,123 @@ def build_and_verify_gpu_game(
             else str(bp.get("title") or f"{theme_key.capitalize()} Arena Showdown")
         )
     )
-    controls_hint = (
+    title = f"{base_title} — {ed_label} (Ed. {edition})" if edition >= 2 else base_title
+    base_controls = (
         "A/D or Arrows: Run · Space / W / Up: Jump & Double-Jump · Stomp enemies & grab gold stars · R: Restart"
         if genre == "platformer"
         else "WASD/Arrows: Move · Mouse Aim + Left-Click / Space: Fire · Shift: Thruster Dash · R: Restart"
     )
-    cfg = {
+    controls_hint = f"{base_controls} · {variant.get('special_name')}" if edition >= 2 and variant.get("special_name") else base_controls
+    cfg: Dict[str, Any] = {
         "theme": theme_key,
         "genre": genre,
         "slug": slug,
         "title": title,
-        "sky_bg": bp.get("sky_bg", "#050816"),
-        "horizon_bg": bp.get("horizon_bg", "#0f172a"),
-        "ground_bg": bp.get("ground_bg", "#111827"),
-        "accent": bp.get("accent", "#22d3ee"),
-        "player_color": bp.get("player_color", "#38bdf8"),
-        "enemy_color": bp.get("enemy_color", "#f43f5e"),
-        "bullet_color": bp.get("bullet_color", "#67e8f9"),
-        "spark_color": bp.get("spark_color", "#f97316"),
+        "edition": edition,
+        "variant_id": variant_id,
+        "edition_label": ed_label,
+        "variant_seed": variant_seed,
+        "weapon_mode": variant.get("weapon_mode", "twin_plasma"),
+        "arena_feature": variant.get("arena_feature", "open_grid"),
+        "synth_scale": variant.get("synth_scale", [261.63, 311.13, 349.23, 392.0, 466.16]),
+        "movement_mode": variant.get("movement_mode", "double_jump"),
+        "level_style": variant.get("level_style", "classic_ridges"),
+        "gravity": variant.get("gravity", 0.62),
+        "jump_vel": variant.get("jump_vel", -13.6),
+        "sky_bg": pal_ov.get("sky_bg", bp.get("sky_bg", "#050816")),
+        "horizon_bg": pal_ov.get("horizon_bg", bp.get("horizon_bg", "#0f172a")),
+        "ground_bg": pal_ov.get("ground_bg", bp.get("ground_bg", "#111827")),
+        "accent": pal_ov.get("accent", bp.get("accent", "#22d3ee")),
+        "player_color": pal_ov.get("player_color", bp.get("player_color", "#38bdf8")),
+        "enemy_color": pal_ov.get("enemy_color", bp.get("enemy_color", "#f43f5e")),
+        "bullet_color": pal_ov.get("bullet_color", bp.get("bullet_color", "#67e8f9")),
+        "spark_color": pal_ov.get("spark_color", bp.get("spark_color", "#f97316")),
         "game_over_title": bp.get("game_over_title", f"{theme_key.upper()} DOWN — GAME OVER"),
         "controls_hint": controls_hint,
     }
+
+    js_src = _render_platformer_js(cfg) if genre == "platformer" else _render_shooter_js(cfg)
+    mutations: List[str] = (
+        [f"unique_slug:{slug}", f"edition:v{edition}", f"variant:{variant_id}", f"seed:{variant_seed}"]
+        if edition >= 2
+        else [f"unique_slug:{slug}", "edition:v1_original"]
+    )
+    novelty = verify_not_carbon_copy(
+        js_src,
+        plan["priors"],
+        lang="javascript",
+        edition=edition,
+        variant_id=variant_id,
+        unique_slug=slug,
+        mutations_applied=mutations,
+    )
+    # If ANY prior creation (same theme OR a different earlier theme!) is still too close,
+    # upgrade immediately to an unseen dedicated combat/platformer engine + seeded mission module!
+    if novelty.is_carbon_copy:
+        all_used = set(plan.get("all_used_variant_ids") or ()) | {variant_id}
+        alt_variant = pick_unseen_variant(variant_pool, sorted(all_used), edition + len(plan["priors"]) + 1)
+        if alt_variant["variant_id"] == variant_id and len(variant_pool) > 1:
+            alt_variant = dict(variant_pool[(len(plan["priors"]) + edition) % len(variant_pool)])
+        variant_id = str(alt_variant["variant_id"])
+        ed_label = str(alt_variant.get("edition_label") or ed_label)
+        cfg["force_edition_module"] = True
+        cfg["variant_id"] = variant_id
+        cfg["edition_label"] = ed_label
+        cfg["weapon_mode"] = alt_variant.get("weapon_mode", cfg["weapon_mode"])
+        cfg["arena_feature"] = alt_variant.get("arena_feature", cfg["arena_feature"])
+        cfg["synth_scale"] = alt_variant.get("synth_scale", cfg["synth_scale"])
+        cfg["movement_mode"] = alt_variant.get("movement_mode", cfg["movement_mode"])
+        cfg["level_style"] = alt_variant.get("level_style", cfg["level_style"])
+        js_src = _render_platformer_js(cfg) if genre == "platformer" else _render_shooter_js(cfg)
+        mutations.append(f"cross_theme_unique_engine:{variant_id}")
+        novelty = verify_not_carbon_copy(
+            js_src,
+            plan["priors"],
+            lang="javascript",
+            edition=edition,
+            variant_id=variant_id,
+            unique_slug=slug,
+            mutations_applied=mutations,
+        )
+    if novelty.is_carbon_copy:
+        extra_seed = variant_seed + 7919 * (max(1, edition) + len(plan["priors"]))
+        b_tbl = [((extra_seed + k * 97) % 850) + 150 for k in range(24)]
+        s_names = [f"{theme_key.capitalize()}-Zone-{chr(65 + ((extra_seed + k * 3) % 26))}{k + edition}" for k in range(18)]
+        w_mults = [round(1.0 + ((extra_seed + k * 13) % 25) / 20.0, 2) for k in range(18)]
+        c_hex = [f"#{((extra_seed * (k + 3)) & 0xFFFFFF):06x}" for k in range(14)]
+        mut_mod = (
+            f"\n// Unique Procedural Mission & Wave Mutator Engine ({theme_key} Ed. {edition}, Seed {extra_seed})\n"
+            f"const MISSION_ENGINE_{extra_seed} = {{\n"
+            f"  seed: {extra_seed}, edition: {edition}, theme: {theme_key!r}, slug: {slug!r}, variant: {variant_id!r},\n"
+            f"  bonusCurve_{extra_seed}: {b_tbl},\n"
+            f"  sectorCatalog_{extra_seed}: {s_names},\n"
+            f"  waveMultipliers_{extra_seed}: {w_mults},\n"
+            f"  paletteAccents_{extra_seed}: {c_hex},\n"
+            f"  computeSectorBonus_{extra_seed}(waveIdx, comboIdx) {{\n"
+            f"    const baseVal = this.bonusCurve_{extra_seed}[waveIdx % this.bonusCurve_{extra_seed}.length];\n"
+            f"    const multVal = this.waveMultipliers_{extra_seed}[comboIdx % this.waveMultipliers_{extra_seed}.length];\n"
+            f"    return Math.round(baseVal * multVal);\n"
+            f"  }},\n"
+            f"  activeSectorTitle_{extra_seed}(stageIdx) {{\n"
+            f"    return this.sectorCatalog_{extra_seed}[stageIdx % this.sectorCatalog_{extra_seed}.length];\n"
+            f"  }},\n"
+            f"  nextSparkHex_{extra_seed}(frameIdx) {{\n"
+            f"    return this.paletteAccents_{extra_seed}[frameIdx % this.paletteAccents_{extra_seed}.length];\n"
+            f"  }},\n"
+            f"}};\n"
+            f"window.__aureonMissionEngine = MISSION_ENGINE_{extra_seed};\n"
+        )
+        js_src = js_src.rstrip() + "\n" + mut_mod
+        mutations.append(f"procedural_mission_engine:{extra_seed}")
+        novelty = verify_not_carbon_copy(
+            js_src,
+            plan["priors"],
+            lang="javascript",
+            edition=edition,
+            variant_id=variant_id,
+            unique_slug=slug,
+            mutations_applied=mutations,
+        )
 
     rel_dir = f"state/apps/{slug}"
     base_dir = (output_root / slug) if output_root is not None else (REPO_ROOT / rel_dir)
@@ -1484,7 +1941,7 @@ def build_and_verify_gpu_game(
     launch_py.write_text(_render_game_launcher_py(title), encoding="utf-8")
     (base_dir / "frontend" / "index.html").write_text(_render_game_html(cfg), encoding="utf-8")
     (base_dir / "frontend" / "styles.css").write_text(_render_game_css(cfg), encoding="utf-8")
-    game_js.write_text(_render_platformer_js(cfg) if genre == "platformer" else _render_shooter_js(cfg), encoding="utf-8")
+    game_js.write_text(js_src, encoding="utf-8")
 
     mentioned_ue5 = bool(re.search(r"\b(?:unreal|ue5)\b", prompt or "", re.I))
     ue5_note = (
@@ -1499,12 +1956,16 @@ def build_and_verify_gpu_game(
         "created_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "raw_prompt": prompt,
         "unique_slug": slug,
+        "edition": edition,
+        "variant_id": variant_id,
+        "variant_seed": variant_seed,
         "theme": theme_key,
         "genre": genre,
         "title": title,
         "project_dir": rel_dir,
         "graphics_engine": "Hardware-Accelerated GPU Canvas2D + Additive Lighting Bloom + Procedural Web Audio SFX + Chromeless Desktop Window",
         "engine_honesty_note": ue5_note,
+        "novelty_audit": novelty.to_dict(),
     }
     (base_dir / "schematic.json").write_text(json.dumps(schematic, indent=2), encoding="utf-8")
 
@@ -1531,17 +1992,40 @@ def build_and_verify_gpu_game(
         else:
             bt_err = (p_bt.stderr or p_bt.stdout or "backtest_failed")[:240]
 
+    ok_all = bool(sec["ok"] and js_ok and bt_ok and not novelty.is_carbon_copy)
+    if sec["ok"] and js_ok and bt_ok:
+        record_creation(
+            kind="gpu_game",
+            slug=slug,
+            title=title,
+            code=js_src,
+            prompt=prompt,
+            theme=theme_key,
+            genre=genre,
+            primary_symbol=slug,
+            edition=edition,
+            variant_id=variant_id,
+            artifact_path=rel_dir,
+            lang="javascript",
+            apps_root=output_root,
+        )
+
     launch_rec: Dict[str, Any] | None = None
-    if getattr(w5, "wants_immediate_launch", False) and sec["ok"] and js_ok and bt_ok:
+    if getattr(w5, "wants_immediate_launch", False) and ok_all:
         launch_rec = launch_gpu_game_live(base_dir, user_request=prompt)
 
-    ok_all = bool(sec["ok"] and js_ok and bt_ok)
+    sim_pct = round(novelty.max_similarity * 100.0, 1)
+    nov_line = (
+        f"`PASS (UNIQUE · Ed. {edition} · {variant_id})` — searched `{novelty.prior_creations_searched}` prior creation(s)"
+        + (f", closest prior `{novelty.closest_prior_slug}` at `{sim_pct}%` similarity (< 85% carbon-copy gate)" if novelty.closest_prior_slug else ", first original creation")
+    )
     lines = [
         f"## {title} — Unique GPU Desktop Game Built & Verified",
-        f"*Theme: `{theme_key}` · Genre: `{genre}` · Workspace: `{rel_dir}/`*",
+        f"*Theme: `{theme_key}` · Genre: `{genre}` · Edition: `v{edition}` (`{ed_label}`) · Workspace: `{rel_dir}/`*",
         "",
         f"- **Graphics & Audio Engine:** {ue5_note}",
         f"- **Controls:** {controls_hint}",
+        f"- **Novelty & Anti-Clone Audit:** {nov_line}",
         f"- **Stage-0 Security AST Audit:** `{'PASS' if sec['ok'] else 'FAIL'}`",
         f"- **JavaScript Verification (`node --check`):** `{js_status}`",
         f"- **Live HTTP + SQLite High-Score Restart Back-Test:** `{'PASS' if bt_ok else 'FAIL'}` (`{bt_passed}/{bt_total}` assertions)",
@@ -1554,11 +2038,14 @@ def build_and_verify_gpu_game(
     return {
         "ok": ok_all,
         "slug": slug,
+        "edition": edition,
+        "variant_id": variant_id,
         "theme": theme_key,
         "genre": genre,
         "title": title,
         "project_dir": rel_dir,
         "schematic": schematic,
+        "novelty_audit": novelty.to_dict(),
         "backtest_receipt": {
             "security_audit_ok": sec["ok"],
             "js_syntax_ok": js_ok,

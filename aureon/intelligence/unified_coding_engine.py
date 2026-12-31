@@ -969,6 +969,8 @@ def run_unified_coding_engine(
     allow_otf_network: bool = True,
     intent_5wh: Any = None,
     organism_brief: Dict[str, Any] | None = None,
+    prior_turns: List[Dict[str, str]] | None = None,
+    registry_path: Path | None = None,
 ) -> Dict[str, Any]:
     """Run Aureon-OS's unified coding organism pipeline:
     5W+H Decomposition & Live Organism Grounding -> Internal Aureon-7B `coding_lora` Knowledge Hat
@@ -1377,6 +1379,91 @@ def run_unified_coding_engine(
                 summary_text = dyn_synth["summary"]
 
     ok = bool(verified_code and security_audit.get("ok") and test_pilot.get("ok"))
+
+    # Stage 4g: Anti-Clone Creation Memory Search & Structural Diversification
+    # Searches prior creations in session history, `state/apps/`, and `state/creation_registry.jsonl`
+    # so repeated creation requests NEVER return a carbon copy of past code!
+    novelty_audit: Dict[str, Any] = {}
+    if ok and verified_code and spec.mode != "repair_buggy_code":
+        try:
+            from aureon.intelligence.creation_novelty_guard import (
+                diversify_python_code,
+                plan_unique_creation,
+                record_creation,
+                verify_not_carbon_copy,
+            )
+
+            base_py_slug = re.sub(r"[^a-z0-9_]+", "_", (primary_symbol or spec.problem_family or "python_app").lower()).strip("_") or "python_app"
+            py_plan = plan_unique_creation(
+                kind="python_code",
+                base_slug=base_py_slug,
+                theme=str(getattr(intent_5wh, "what_theme", "") or ""),
+                genre=str(spec.problem_family or ""),
+                primary_symbol=primary_symbol,
+                prior_turns=prior_turns,
+                registry_path=registry_path,
+            )
+            nov = verify_not_carbon_copy(
+                verified_code,
+                py_plan["priors"],
+                lang="python",
+                edition=int(py_plan["edition"]),
+                variant_id="v1_original",
+                unique_slug=str(py_plan["unique_slug"]),
+            )
+            if nov.is_carbon_copy:
+                ed_num = max(2, int(py_plan["edition"]))
+                div_tests = test_suite or build_verification_tests_for_spec(spec, primary_symbol=primary_symbol)
+                for attempt_idx in (1, 2):
+                    div_code, div_muts = diversify_python_code(
+                        verified_code,
+                        problem_family=spec.problem_family,
+                        primary_symbol=primary_symbol,
+                        edition=ed_num,
+                        variant_seed=int(py_plan["variant_seed"]) + len(py_plan["priors"]) * 997,
+                        prompt=raw_prompt,
+                        attempt=attempt_idx,
+                    )
+                    sec_div = audit_code_security(div_code)
+                    tp_div = run_isolated_python_verification(div_code, div_tests, timeout_s=6.0) if sec_div["ok"] else {"ok": False}
+                    if sec_div.get("ok") and tp_div.get("ok"):
+                        verified_code = div_code
+                        security_audit = sec_div
+                        test_pilot = tp_div
+                        nov = verify_not_carbon_copy(
+                            verified_code,
+                            py_plan["priors"],
+                            lang="python",
+                            edition=ed_num,
+                            variant_id=f"py_edition_v{ed_num}_a{attempt_idx}",
+                            unique_slug=str(py_plan["unique_slug"]),
+                            mutations_applied=div_muts,
+                        )
+                        if not nov.is_carbon_copy:
+                            break
+                summary_text = (
+                    f"{summary_text} (Edition v{ed_num} — searched {nov.prior_creations_searched} prior creation(s) "
+                    f"and diversified mechanics/palette/seed so it is not a carbon copy; similarity={round(nov.max_similarity * 100, 1)}%.)"
+                ).strip()
+            novelty_audit = nov.to_dict()
+            record_creation(
+                kind="python_code",
+                slug=str(py_plan["unique_slug"]),
+                title=primary_symbol or spec.problem_family,
+                code=verified_code,
+                prompt=raw_prompt,
+                theme=str(getattr(intent_5wh, "what_theme", "") or ""),
+                genre=str(spec.problem_family or ""),
+                primary_symbol=primary_symbol,
+                edition=int(nov.edition),
+                variant_id=str(nov.variant_id),
+                artifact_path=f"state/apps/{py_plan['unique_slug']}.py",
+                lang="python",
+                registry_path=registry_path,
+            )
+        except Exception:
+            novelty_audit = {}
+
     # Closed-loop HNC 5W+H alignment monitor & auto-repair if theme mismatched
     fb_iters = 1
     fb_repairs: List[str] = []
@@ -1385,6 +1472,7 @@ def run_unified_coding_engine(
         verified_code,
         mode=winning_source or "coding_engine",
         coding_receipt={"security_audit": security_audit, "test_pilot": test_pilot},
+        novelty_receipt=novelty_audit or None,
     )
     if ok and not fb_audit.get("what_theme_ok", True) and intent_5wh.theme_spec:
         fb_repairs.append(str(fb_audit.get("repair_directive") or "theme_realign"))
@@ -1535,12 +1623,20 @@ def run_unified_coding_engine(
             reply_parts.append(f"On-the-fly Layer 01 algorithm spec streamed from: {', '.join(l01_urls)}.")
     gid_str = str(mycelia_fold.get("godel_id") or "n/a")
     route_short = str(brain_route.get("routing_receipt_id") or "local")[:32]
+    nov_tag = ""
+    if novelty_audit:
+        nov_tag = (
+            f" | Novelty: {'UNIQUE' if novelty_audit.get('ok') else 'CLONE_GUARD'} "
+            f"ed.v{novelty_audit.get('edition', 1)} "
+            f"(searched={novelty_audit.get('prior_creations_searched', 0)}, "
+            f"max_sim={round(float(novelty_audit.get('max_similarity') or 0.0) * 100.0, 1)}%)"
+        )
     reply_parts.append(
         f"[Verified by Aureon Test Pilot: {test_pilot.get('tests_passed', 0)}/{test_pilot.get('tests_total', 0)} "
         f"assertions passed in {test_pilot.get('elapsed_ms', 0)}ms | Security AST: "
         f"{'PASS' if security_audit.get('ok') else 'HOLD'} | Engine: {winning_source or 'none'} | "
         f"Hat: {active_knowledge_hat} | HNC Route: {route_short} | Godel Simplex: g={gid_str} | "
-        f"Replay Ledger: {replay_receipt.get('total_replay_rows', 0)} rows]"
+        f"Replay Ledger: {replay_receipt.get('total_replay_rows', 0)} rows{nov_tag}]"
     )
 
     total_ms = int((time.perf_counter() - started) * 1000)
@@ -1559,6 +1655,7 @@ def run_unified_coding_engine(
         "reply": "\n\n".join(reply_parts),
         "security_audit": security_audit,
         "test_pilot": test_pilot,
+        "novelty_audit": novelty_audit,
         "repair_meta": repair_meta,
         "llm_draft": llm_draft_meta,
         "on_the_fly_expansion": on_the_fly_expansion,

@@ -87,6 +87,8 @@ def test_live_transcript_uniqueness_never_reopens_old_game(monkeypatch: pytest.M
     monkeypatch.setenv("AUREON_DISABLE_WINDOW_SPAWN", "1")
     robot_dir = Path("state/apps/robot_shooter_hd")
     cowboy_dir = Path("state/apps/cowboy_platformer_hd")
+    reg = Path("state/creation_registry.jsonl")
+    reg_bak = reg.read_text(encoding="utf-8") if reg.is_file() else None
     llm = FlagshipAureonLLM(allow_network=False, auto_crystallize=False)
     try:
         hist: list[dict[str, str]] = []
@@ -122,12 +124,18 @@ def test_live_transcript_uniqueness_never_reopens_old_game(monkeypatch: pytest.M
         r3 = llm.complete(hist, peer_id="test_unique_live")
         assert r3["ok"] is True
         assert r3["mode"] == "unified_5wh_gpu_game_studio"
-        assert "cowboy_platformer_hd" in r3["reply"].replace("\\", "/")
-        assert "robot_shooter_hd" not in r3["reply"]
+        assert r3["gpu_game_receipt"]["slug"] == "cowboy_platformer_hd"
+        assert "state/apps/cowboy_platformer_hd" in r3["reply"].replace("\\", "/")
+        assert "state/apps/robot_shooter_hd" not in r3["reply"].replace("\\", "/")
         assert "rocket_asteroids_game" not in r3["reply"]
         assert "Live Window Status" in r3["reply"]
+        assert r3["gpu_game_receipt"]["novelty_audit"]["is_carbon_copy"] is False
         assert (r3.get("hnc_feedback") or {}).get("aligned") is True
         assert (cowboy_dir / "frontend" / "game.js").is_file()
     finally:
         shutil.rmtree(robot_dir, ignore_errors=True)
         shutil.rmtree(cowboy_dir, ignore_errors=True)
+        if reg_bak is not None:
+            reg.write_text(reg_bak, encoding="utf-8")
+        elif reg.is_file():
+            reg.unlink()

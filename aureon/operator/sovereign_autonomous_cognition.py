@@ -4892,7 +4892,11 @@ class SovereignAutonomousCognition:
                     route = "sovereign_code_assistant"
                     from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
 
-                    uc_res = run_unified_coding_engine(raw, peer_id=peer_id)
+                    uc_res = run_unified_coding_engine(
+                        raw,
+                        peer_id=peer_id,
+                        prior_turns=list(self._chat_history.get(peer_id) or []),
+                    )
                     unified_coding_result = uc_res
                     tools_executed.extend([
                         "unified_coding_engine",

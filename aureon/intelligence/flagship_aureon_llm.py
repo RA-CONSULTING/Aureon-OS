@@ -1457,6 +1457,7 @@ class FlagshipAureonLLM:
             mode_str: str,
             tools_seq: Sequence[str] = (),
             coding_rec: Dict[str, Any] | None = None,
+            novelty_rec: Dict[str, Any] | None = None,
         ) -> Dict[str, Any] | None:
             if intent_5wh is None:
                 return None
@@ -1472,6 +1473,7 @@ class FlagshipAureonLLM:
                     mode=mode_str,
                     coding_receipt=coding_rec,
                     tools_executed=tools_seq,
+                    novelty_receipt=novelty_rec,
                 )
                 return emit_hnc_feedback_thought(
                     intent_5wh,
@@ -1479,6 +1481,7 @@ class FlagshipAureonLLM:
                     iterations=1,
                     knowledge_brief=org_brief,
                     schematic=turn_schematic,
+                    novelty_audit=novelty_rec,
                 )
             except Exception:
                 return None
@@ -1655,6 +1658,7 @@ class FlagshipAureonLLM:
                 allow_otf_network=self.allow_network,
                 intent_5wh=intent_5wh,
                 organism_brief=org_brief,
+                prior_turns=prior_turns,
             )
             if code_res.get("ok") and code_res.get("verified_code"):
                 facts_hyb = list((org_brief or {}).get("facts") or [])
@@ -1681,7 +1685,13 @@ class FlagshipAureonLLM:
                     "isolated_test_pilot",
                 ]
                 hyb_sources = list((org_brief or {}).get("sources_used") or ["unified_coding_engine"])
-                hyb_fb = _emit_turn_5wh(hyb_reply, "unified_5wh_hybrid_explain_and_code", hyb_tools, coding_rec=code_res)
+                hyb_fb = _emit_turn_5wh(
+                    hyb_reply,
+                    "unified_5wh_hybrid_explain_and_code",
+                    hyb_tools,
+                    coding_rec=code_res,
+                    novelty_rec=code_res.get("novelty_audit"),
+                )
                 return {
                     "ok": True,
                     "reply": hyb_reply,
@@ -1725,7 +1735,12 @@ class FlagshipAureonLLM:
                 "live_backtest_runner",
             ]
             fs_sources = list(((fs_res.get("schematic") or {}).get("assimilated_knowledge") or {}).get("sources_used") or ["fullstack_architect"])
-            fs_fb = _emit_turn_5wh(fs_reply, "unified_5wh_fullstack_architect", fs_tools)
+            fs_fb = _emit_turn_5wh(
+                fs_reply,
+                "unified_5wh_fullstack_architect",
+                fs_tools,
+                novelty_rec=fs_res.get("novelty_audit"),
+            )
             return {
                 "ok": bool(fs_res.get("ok")),
                 "blocked": bool(fs_res.get("blocked")),
@@ -1759,17 +1774,27 @@ class FlagshipAureonLLM:
         ):
             from aureon.intelligence.gpu_game_studio import build_and_verify_gpu_game
 
-            gpu_res = build_and_verify_gpu_game(last_user, intent_5wh=intent_5wh)
+            gpu_res = build_and_verify_gpu_game(
+                last_user,
+                intent_5wh=intent_5wh,
+                prior_turns=prior_turns,
+            )
             gpu_reply = str(gpu_res.get("reply") or "").strip()
             gpu_tools = [
                 "hnc_feedback_loop",
                 "gpu_game_studio",
+                "creation_novelty_guard",
                 "code_security_auditor",
                 "live_backtest_runner",
             ]
             if gpu_res.get("launch_receipt"):
                 gpu_tools.append("launch_gpu_game_live")
-            gpu_fb = _emit_turn_5wh(gpu_reply, "unified_5wh_gpu_game_studio", gpu_tools)
+            gpu_fb = _emit_turn_5wh(
+                gpu_reply,
+                "unified_5wh_gpu_game_studio",
+                gpu_tools,
+                novelty_rec=gpu_res.get("novelty_audit"),
+            )
             return {
                 "ok": bool(gpu_res.get("ok")),
                 "blocked": bool(gpu_res.get("blocked")),
@@ -2367,6 +2392,7 @@ class FlagshipAureonLLM:
                         allow_otf_network=self.allow_network,
                         intent_5wh=intent_5wh,
                         organism_brief=org_brief,
+                        prior_turns=prior_turns,
                     )
                     if re_code.get("ok") and re_code.get("verified_code"):
                         coding_receipt = re_code

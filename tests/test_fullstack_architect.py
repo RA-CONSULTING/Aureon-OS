@@ -117,19 +117,24 @@ def test_materialize_security_js_and_live_restart_backtest(
 def test_flagship_end_to_end_crm_build_and_live_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AUREON_DISABLE_WINDOW_SPAWN", "1")
     crm_dir = Path("state/apps/aureon_crm_app")
+    reg = Path("state/creation_registry.jsonl")
+    reg_bak = reg.read_text(encoding="utf-8") if reg.is_file() else None
+    created_dir = crm_dir
     llm = FlagshipAureonLLM(allow_network=False, auto_crystallize=False)
     try:
         hist: list[dict[str, str]] = [
             {"role": "user", "content": "build me a full CRM system as an app on my computer with Python, Rust, and Vite dashboard"},
         ]
         r1 = llm.complete(hist, peer_id="test_fs_crm")
+        fs_dir_str = str((r1.get("fullstack_receipt") or {}).get("project_dir") or "state/apps/aureon_crm_app")
+        created_dir = Path(fs_dir_str)
         assert r1["ok"] is True
         assert r1["mode"] == "unified_5wh_fullstack_architect"
         assert "Aureon CRM Studio" in r1["reply"]
         assert "8/8" in r1["reply"]
         assert (r1.get("hnc_feedback") or {}).get("aligned") is True
-        assert (crm_dir / "backend" / "server.py").is_file()
-        assert (crm_dir / "rust_engine" / "Cargo.toml").is_file()
+        assert (created_dir / "backend" / "server.py").is_file()
+        assert (created_dir / "rust_engine" / "Cargo.toml").is_file()
 
         hist.append({"role": "assistant", "content": r1["reply"]})
         hist.append({"role": "user", "content": "launch the CRM app live"})
@@ -138,4 +143,9 @@ def test_flagship_end_to_end_crm_build_and_live_launch(monkeypatch: pytest.Monke
         assert "aureon_crm_app" in r2["reply"].replace("\\", "/")
         assert (r2.get("hnc_feedback") or {}).get("aligned") is True
     finally:
+        shutil.rmtree(created_dir, ignore_errors=True)
         shutil.rmtree(crm_dir, ignore_errors=True)
+        if reg_bak is not None:
+            reg.write_text(reg_bak, encoding="utf-8")
+        elif reg.is_file():
+            reg.unlink()

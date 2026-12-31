@@ -400,10 +400,18 @@ def run_production_selftest(engine: Any = None, *, quick: bool = False) -> Dict[
             all_ok = True
             crm_app_dir = Path("state/apps/aureon_crm_app")
             crm_existed_before = crm_app_dir.exists()
+            created_dirs: List[Path] = []
+            reg_path = Path("state/creation_registry.jsonl")
+            reg_bak = reg_path.read_text(encoding="utf-8") if reg_path.is_file() else None
             try:
                 for idx, (q, pred) in enumerate(cases, 1):
                     eng.reset_session(f"st_p8_{idx}")
                     res = eng.complete([{"role": "user", "content": q}], max_tokens=512, peer_id=f"st_p8_{idx}")
+                    fs_rec = res.get("fullstack_receipt") or {}
+                    if isinstance(fs_rec, dict) and fs_rec.get("project_dir"):
+                        p_dir = Path(str(fs_rec["project_dir"]))
+                        if p_dir != crm_app_dir or not crm_existed_before:
+                            created_dirs.append(p_dir)
                     rep = str(res.get("reply") or "")
                     scram, reason = has_scramble_or_deflection(q, rep)
                     passed = (not scram) and bool(pred(res))
@@ -412,10 +420,17 @@ def run_production_selftest(engine: Any = None, *, quick: bool = False) -> Dict[
                     fail_tag = reason or res.get("mode")
                     statuses.append(f"c{idx}={'PASS' if passed else f'FAIL({fail_tag})'}")
             finally:
-                if not crm_existed_before and crm_app_dir.exists():
-                    import shutil
+                import shutil
 
+                for cd in created_dirs:
+                    if cd.exists():
+                        shutil.rmtree(cd, ignore_errors=True)
+                if not crm_existed_before and crm_app_dir.exists():
                     shutil.rmtree(crm_app_dir, ignore_errors=True)
+                if reg_bak is not None:
+                    reg_path.write_text(reg_bak, encoding="utf-8")
+                elif reg_path.is_file():
+                    reg_path.unlink()
             return all_ok, " ".join(statuses)
 
         _add_pillar(

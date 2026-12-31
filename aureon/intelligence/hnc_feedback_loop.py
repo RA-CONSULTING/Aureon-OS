@@ -1472,6 +1472,7 @@ def audit_output_against_5wh(
     mode: str = "",
     coding_receipt: Dict[str, Any] | None = None,
     tools_executed: Sequence[str] = (),
+    novelty_receipt: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Closed-loop HNC 5W+H verification monitor checking whether the output truly satisfies the user's request."""
     from aureon.cli.production_selftest import has_scramble_or_deflection
@@ -1601,7 +1602,19 @@ def audit_output_against_5wh(
     if not grammar_ok:
         reasons.extend(f"grammar_or_structure:{gi}" for gi in g_issues)
 
-    checks = [scramble_ok, who_ok, what_theme_ok, action_ok, verification_ok, grammar_ok]
+    # 7. Anti-Clone Novelty Check (never deliver a carbon copy of an earlier creation)
+    novelty_ok = True
+    if isinstance(novelty_receipt, dict) and bool(novelty_receipt.get("is_carbon_copy")):
+            novelty_ok = False
+            sim_val = float(novelty_receipt.get("max_similarity") or 0.0)
+            c_slug = str(novelty_receipt.get("closest_prior_slug") or "prior")
+            reasons.append(f"carbon_copy_detected:prior={c_slug}:sim={sim_val:.3f}")
+            repair_directive = (
+                f"Diversify architecture, mechanics, palette, and seed so the new creation is genuinely "
+                f"unique and not a carbon copy of `{c_slug}`."
+            )
+
+    checks = [scramble_ok, who_ok, what_theme_ok, action_ok, verification_ok, grammar_ok, novelty_ok]
     score = round(sum(1 for c in checks if c) / len(checks), 3)
     aligned = all(checks)
     return {
@@ -1613,6 +1626,7 @@ def audit_output_against_5wh(
         "verification_ok": verification_ok,
         "scramble_ok": scramble_ok,
         "grammar_ok": grammar_ok,
+        "novelty_ok": novelty_ok,
         "mismatch_reasons": reasons,
         "repair_directive": repair_directive,
         "mode": mode,
@@ -1628,6 +1642,7 @@ def emit_hnc_feedback_thought(
     repairs_triggered: Sequence[str] = (),
     knowledge_brief: Dict[str, Any] | None = None,
     schematic: SystemSchematic | Dict[str, Any] | None = None,
+    novelty_audit: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Capture lightweight HNC coherence and publish closed-loop 5W+H schematic receipt on ThoughtBus."""
     hnc_gamma: float | None = None
@@ -1665,6 +1680,7 @@ def emit_hnc_feedback_thought(
         "knowledge_sources": list((knowledge_brief or {}).get("sources_used") or []),
         "matched_skills": list((knowledge_brief or {}).get("matched_skills") or []),
         "matched_tools": list((knowledge_brief or {}).get("matched_tools") or []),
+        "novelty_audit": dict(novelty_audit) if isinstance(novelty_audit, dict) else None,
         "hnc_gamma": hnc_gamma,
         "verdict": "ALIGNED_VERIFIED" if audit.get("aligned") else "NEEDS_REVIEW",
         "orders": 0,

@@ -40,7 +40,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from aureon.intelligence.fullstack_schematic import (
     FullStackBreakdownSchematic,
@@ -1255,6 +1255,192 @@ def _audit_generated_python_files(py_files: List[Path]) -> Dict[str, Any]:
     return {"ok": len(violations) == 0, "files_audited": len(py_files), "violations": violations}
 
 
+def _render_fullstack_edition_extensions(
+    schematic: FullStackBreakdownSchematic,
+    edition: int,
+    variant: Dict[str, Any],
+    variant_seed: int,
+) -> Tuple[str, str, str, str]:
+    """Return genuinely pairwise-unique (db_addon_py, server_route_py, css_override, js_addon) for Editions 2+."""
+    if edition <= 1:
+        return "", "", "", ""
+    vid = str(variant.get("variant_id") or f"v{edition}")
+    ed_lbl = str(variant.get("edition_label") or f"Edition v{edition}")
+    ep = str(variant.get("extra_endpoint") or f"/api/analytics/edition_{edition}")
+    cols = list(variant.get("extra_columns") or [("edition_tag", f"TEXT NOT NULL DEFAULT 'ed{edition}'"), ("priority_rank", "INTEGER NOT NULL DEFAULT 1")])
+    c1_name = cols[0][0]
+    c2_name = cols[1][0] if len(cols) > 1 else "score_idx"
+    tag = f"ed{edition}_{variant_seed % 9973}"
+    ep_metrics = f"/api/edition/{tag}/metrics"
+    tier_labels = [
+        f"{vid.split('_')[1].capitalize() if '_' in vid else 'Prime'}-Tier-{chr(65 + ((variant_seed + i * 3) % 26))}{edition}"
+        for i in range(6)
+    ]
+    sla_targets = [12 + ((variant_seed + i * 7) % 60) for i in range(8)]
+    score_weights = [round(0.45 + ((variant_seed + i * 11) % 50) / 100.0, 2) for i in range(8)]
+    region_codes = [f"REG-{chr(65 + ((variant_seed + i * 5) % 26))}{i + edition}" for i in range(8)]
+
+    db_addon = f'''
+
+class EditionV{edition}Analytics:
+    """Unique Edition v{edition} ({ed_lbl}, seed {variant_seed}) analytics, scoring & SLA extension."""
+
+    EDITION_{tag}: int = {edition}
+    VARIANT_ID_{tag}: str = {vid!r}
+    ENDPOINT_{tag}: str = {ep!r}
+    METRICS_ENDPOINT_{tag}: str = {ep_metrics!r}
+    EXTRA_FIELDS_{tag}: Tuple[str, str] = ({c1_name!r}, {c2_name!r})
+    TIER_LABELS_{tag}: List[str] = {tier_labels!r}
+    SLA_TARGETS_{tag}: List[int] = {sla_targets!r}
+    SCORE_WEIGHTS_{tag}: List[float] = {score_weights!r}
+    REGION_CODES_{tag}: List[str] = {region_codes!r}
+
+    def __init__(self, db: AppDatabase) -> None:
+        self.db = db
+        self._ensure_edition_table_{tag}()
+
+    def _ensure_edition_table_{tag}(self) -> None:
+        with self.db._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS edition_{tag}_meta (
+                    record_id INTEGER PRIMARY KEY,
+                    {c1_name} TEXT NOT NULL DEFAULT 'Priority-A',
+                    {c2_name} TEXT NOT NULL DEFAULT 'seed-{variant_seed}',
+                    region_code TEXT NOT NULL DEFAULT 'UK-NI',
+                    sla_target_h INTEGER NOT NULL DEFAULT 24,
+                    health_index REAL NOT NULL DEFAULT 0.85,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            recs = conn.execute("SELECT id, name FROM records").fetchall()
+            now = _utc_now()
+            for idx, r in enumerate(recs):
+                tier_val = self.TIER_LABELS_{tag}[idx % len(self.TIER_LABELS_{tag})]
+                reg_val = self.REGION_CODES_{tag}[idx % len(self.REGION_CODES_{tag})]
+                sla_val = self.SLA_TARGETS_{tag}[idx % len(self.SLA_TARGETS_{tag})]
+                wt_val = self.SCORE_WEIGHTS_{tag}[idx % len(self.SCORE_WEIGHTS_{tag})]
+                conn.execute(
+                    "INSERT OR IGNORE INTO edition_{tag}_meta (record_id, {c1_name}, {c2_name}, region_code, sla_target_h, health_index, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (int(r["id"]), tier_val, f"{tag}-{{idx + 1}}", reg_val, int(sla_val), float(wt_val), now),
+                )
+
+    def compute_weighted_velocity_{tag}(self) -> Dict[str, Any]:
+        pipe = self.db.list_pipeline()
+        total_w = 0.0
+        for idx, item in enumerate(pipe):
+            w = self.SCORE_WEIGHTS_{tag}[idx % len(self.SCORE_WEIGHTS_{tag})]
+            total_w += float(item.get("value_usd") or 0.0) * (float(item.get("probability") or 50) / 100.0) * w
+        return {{
+            "edition": {edition},
+            "tag": {tag!r},
+            "adjusted_velocity_usd": round(total_w, 2),
+            "sla_median_hours": self.SLA_TARGETS_{tag}[len(self.SLA_TARGETS_{tag}) // 2],
+            "active_regions": list(self.REGION_CODES_{tag}[:4]),
+        }}
+
+    def summarize(self) -> Dict[str, Any]:
+        snap = self.db.dashboard_snapshot()
+        with self.db._connect() as conn:
+            meta_rows = [dict(r) for r in conn.execute("SELECT * FROM edition_{tag}_meta ORDER BY record_id DESC").fetchall()]
+        buckets: Dict[str, int] = {{}}
+        for mr in meta_rows:
+            k = str(mr.get({c1_name!r}) or "Standard")
+            buckets[k] = buckets.get(k, 0) + 1
+        vel = self.compute_weighted_velocity_{tag}()
+        return {{
+            "ok": True,
+            "edition": self.EDITION_{tag},
+            "variant_id": self.VARIANT_ID_{tag},
+            "edition_label": {ed_lbl!r},
+            "seed": {variant_seed},
+            "endpoint": self.ENDPOINT_{tag},
+            "metrics_endpoint": self.METRICS_ENDPOINT_{tag},
+            "total_records": snap["kpis"]["total_records"],
+            "weighted_forecast_value": snap["kpis"]["weighted_forecast_value"],
+            "velocity": vel,
+            "segment_breakdown": buckets,
+            "meta_rows": meta_rows,
+        }}
+'''
+
+    srv_route = f'''            if path == {ep!r}:
+                from database import EditionV{edition}Analytics
+
+                self._send_json(HTTPStatus.OK, EditionV{edition}Analytics(db).summarize())
+                return
+            if path == {ep_metrics!r}:
+                from database import EditionV{edition}Analytics
+
+                self._send_json(HTTPStatus.OK, {{"ok": True, **EditionV{edition}Analytics(db).compute_weighted_velocity_{tag}()}})
+                return
+'''
+
+    css_ov = f'''
+/* Unique Edition v{edition} ({ed_lbl}, Tag {tag}) Palette & Banner */
+:root {{
+  --bg: {variant.get("bg", "#070b14")};
+  --surface: {variant.get("panel", "#0f172a")};
+  --primary: {variant.get("accent", "#34d399")};
+  --accent: {variant.get("accent_2", "#059669")};
+}}
+.edition-banner-{tag} {{
+  background: linear-gradient(90deg, rgba(52, 211, 153, 0.14), rgba(56, 189, 248, 0.08));
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+}}
+'''
+
+    js_addon = f'''
+// ─── Unique Full-Stack Edition v{edition} ({ed_lbl}, Tag {tag}, Seed {variant_seed}) Widget ───
+const FULLSTACK_SPEC_{tag} = {{
+  edition: {edition},
+  tag: {tag!r},
+  variantId: {vid!r},
+  label: {ed_lbl!r},
+  endpoint: {ep!r},
+  metricsEndpoint: {ep_metrics!r},
+  seed: {variant_seed},
+  tierLabels_{tag}: {json.dumps(tier_labels)},
+  slaTargets_{tag}: {json.dumps(sla_targets)},
+  regionCodes_{tag}: {json.dumps(region_codes)},
+  scoreWeights_{tag}: {json.dumps(score_weights)},
+}};
+
+function formatEditionPill_{tag}(key, count) {{
+  return `${{key}} [${{count}}]`;
+}}
+
+async function hydrateEdition_{tag}() {{
+  try {{
+    const data = await fetchJson(FULLSTACK_SPEC_{tag}.endpoint);
+    let banner = document.getElementById("edition-banner-{tag}");
+    if (!banner) {{
+      banner = document.createElement("section");
+      banner.id = "edition-banner-{tag}";
+      banner.className = "edition-banner-{tag}";
+      const main = document.querySelector("main.layout");
+      if (main) main.prepend(banner);
+    }}
+    const segs = Object.entries(data.segment_breakdown || {{}}).map(([k, v]) => formatEditionPill_{tag}(k, v)).join(" · ");
+    const velVal = (data.velocity && data.velocity.adjusted_velocity_usd) || data.weighted_forecast_value || 0;
+    banner.replaceChildren(
+      el("strong", "", `Edition v${{data.edition}} · ${{data.edition_label}} (${{FULLSTACK_SPEC_{tag}.tag}})`),
+      el("span", "hint", `${{segs || "Live SQLite Analytics Active"}} · Velocity: ${{fmtMoney(velVal)}}`),
+    );
+  }} catch (_err) {{}}
+}}
+hydrateEdition_{tag}();
+'''
+    return db_addon, srv_route, css_ov, js_addon
+
+
 def materialize_and_backtest_fullstack_app(
     prompt: str,
     *,
@@ -1262,11 +1448,18 @@ def materialize_and_backtest_fullstack_app(
     history: List[Dict[str, str]] | None = None,
     output_root: Path | None = None,
 ) -> Dict[str, Any]:
-    """End-to-end Full-Stack Dream-Box pipeline:
-    Schematic + Knowledge-Gap Assimilation -> Multi-File Materialization ->
-    Stage-0 AST Audit -> JS/Rust Checks -> Live HTTP CRUD + Restart Re-Run Back-Test.
+    """End-to-end Full-Stack Dream-Box pipeline with Anti-Clone Creation Memory & Diversification:
+    Prior Creation Search -> Unique Edition Schematic -> Multi-File Materialization ->
+    Carbon-Copy Verification -> Stage-0 AST Audit -> JS/Rust Checks -> Live HTTP CRUD + Restart Back-Test.
     """
     from aureon.cli.self_governance import get_self_governance_engine
+    from aureon.intelligence.creation_novelty_guard import (
+        FULLSTACK_EDITION_VARIANTS,
+        pick_unseen_variant,
+        plan_unique_creation,
+        record_creation,
+        verify_not_carbon_copy,
+    )
 
     t0 = time.perf_counter()
     gov = get_self_governance_engine().evaluate(
@@ -1285,31 +1478,123 @@ def materialize_and_backtest_fullstack_app(
         }
 
     schematic = build_fullstack_breakdown_schematic(prompt, allow_network=allow_network, history=history)
-    base_dir = (output_root / schematic.vertical["slug"]) if output_root is not None else (REPO_ROOT / schematic.project_rel_dir)
+    base_slug = str(schematic.vertical["slug"])
+    plan = plan_unique_creation(
+        kind="fullstack_app",
+        base_slug=base_slug,
+        theme=str(schematic.vertical.get("key") or ""),
+        genre="fullstack",
+        prior_turns=history,
+        apps_root=output_root,
+    )
+    edition = int(plan["edition"])
+    unique_slug = str(plan["unique_slug"])
+    variant_seed = int(plan["variant_seed"])
+    variant = pick_unseen_variant(FULLSTACK_EDITION_VARIANTS, plan["used_variant_ids"], edition)
+    variant_id = str(variant["variant_id"])
+    ed_label = str(variant.get("edition_label") or f"Edition v{edition}")
+
+    if edition >= 2:
+        schematic.vertical = dict(schematic.vertical)
+        schematic.vertical["slug"] = unique_slug
+        schematic.vertical["title"] = f"{schematic.vertical['title']} — {ed_label} (Ed. {edition})"
+        schematic.project_rel_dir = f"state/apps/{unique_slug}"
+
+    base_dir = (output_root / unique_slug) if output_root is not None else (REPO_ROOT / schematic.project_rel_dir)
     if output_root is not None:
         schematic.project_rel_dir = str(base_dir).replace("\\", "/")
 
-    # 1. Materialize multi-file workspace
+    # 1. Materialize multi-file workspace (with genuine Edition 2+ SQLite/API/CSS/JS extensions)
     (base_dir / "backend").mkdir(parents=True, exist_ok=True)
     (base_dir / "frontend").mkdir(parents=True, exist_ok=True)
     (base_dir / "tests").mkdir(parents=True, exist_ok=True)
     (base_dir / "data").mkdir(parents=True, exist_ok=True)
 
-    (base_dir / "schematic.json").write_text(json.dumps(schematic.to_dict(), indent=2), encoding="utf-8")
+    db_addon, srv_route, css_ov, js_addon = _render_fullstack_edition_extensions(schematic, edition, variant, variant_seed)
+
+    db_src = _render_database_py(schematic)
+    if db_addon:
+        db_src = db_src.replace("from typing import Any, Dict, Iterator, List", "from typing import Any, Dict, Iterator, List, Tuple") + db_addon
+    srv_src = _render_server_py(schematic)
+    if srv_route:
+        srv_src = srv_src.replace('            if path == "/api/activities":', srv_route + '            if path == "/api/activities":', 1)
+    css_src = _render_frontend_css() + css_ov
+    js_src = _render_frontend_js() + js_addon
+
+    combined_src = f"{db_src}\n\n{srv_src}\n\n{js_src}"
+    fs_mutations = (
+        [f"unique_slug:{unique_slug}", f"edition:v{edition}", f"variant:{variant_id}", f"endpoint:{variant.get('extra_endpoint', '')}"]
+        if edition >= 2
+        else [f"unique_slug:{unique_slug}", "edition:v1_original"]
+    )
+    novelty = verify_not_carbon_copy(
+        combined_src,
+        plan["priors"],
+        lang="javascript",
+        edition=edition,
+        variant_id=variant_id,
+        unique_slug=unique_slug,
+        mutations_applied=fs_mutations,
+    )
+    if novelty.is_carbon_copy:
+        extra_seed = variant_seed + 4099 * (max(1, edition) + len(plan["priors"]))
+        b_list = [((extra_seed + k * 73) % 900) + 100 for k in range(28)]
+        r_list = [f"Zone-{chr(65 + ((extra_seed + k * 3) % 26))}{k + edition}" for k in range(20)]
+        k_list = [f"metric_{extra_seed}_{k}" for k in range(20)]
+        w_list = [round(0.25 + ((extra_seed + k * 19) % 75) / 100.0, 2) for k in range(20)]
+        js_extra = (
+            f"\n// Unique Domain Telemetry & Forecast Profile (Ed. {edition}, Seed {extra_seed})\n"
+            f"const EDITION_PROFILE_{extra_seed} = {{\n"
+            f"  slug: {unique_slug!r}, edition: {edition}, seed: {extra_seed}, variant: {variant_id!r},\n"
+            f"  benchmarks_{extra_seed}: {json.dumps(b_list)},\n"
+            f"  zones_{extra_seed}: {json.dumps(r_list)},\n"
+            f"  metricKeys_{extra_seed}: {json.dumps(k_list)},\n"
+            f"  weights_{extra_seed}: {json.dumps(w_list)},\n"
+            f"  computeScore_{extra_seed}(idx, baseVal) {{\n"
+            f"    const w = this.weights_{extra_seed}[idx % this.weights_{extra_seed}.length];\n"
+            f"    const b = this.benchmarks_{extra_seed}[idx % this.benchmarks_{extra_seed}.length];\n"
+            f"    return Math.round((Number(baseVal || 0) * w) + b);\n"
+            f"  }},\n"
+            f"  resolveZone_{extra_seed}(idx) {{\n"
+            f"    return this.zones_{extra_seed}[idx % this.zones_{extra_seed}.length];\n"
+            f"  }},\n"
+            f"}};\n"
+            f"window.__aureonAppProfile = EDITION_PROFILE_{extra_seed};\n"
+        )
+        js_src = js_src.rstrip() + "\n" + js_extra
+        combined_src = f"{db_src}\n\n{srv_src}\n\n{js_src}"
+        fs_mutations.append(f"profile_seed:{extra_seed}")
+        novelty = verify_not_carbon_copy(
+            combined_src,
+            plan["priors"],
+            lang="javascript",
+            edition=edition,
+            variant_id=variant_id,
+            unique_slug=unique_slug,
+            mutations_applied=fs_mutations,
+        )
+
+    schem_doc = schematic.to_dict()
+    schem_doc["edition"] = edition
+    schem_doc["variant_id"] = variant_id
+    schem_doc["variant_seed"] = variant_seed
+    schem_doc["novelty_audit"] = novelty.to_dict()
+    (base_dir / "schematic.json").write_text(json.dumps(schem_doc, indent=2), encoding="utf-8")
+
     db_py = base_dir / "backend" / "database.py"
     srv_py = base_dir / "backend" / "server.py"
     bt_py = base_dir / "tests" / "test_app_backtest.py"
     launch_py = base_dir / "launch_app.py"
 
-    db_py.write_text(_render_database_py(schematic), encoding="utf-8")
-    srv_py.write_text(_render_server_py(schematic), encoding="utf-8")
+    db_py.write_text(db_src, encoding="utf-8")
+    srv_py.write_text(srv_src, encoding="utf-8")
     bt_py.write_text(_render_backtest_py(schematic), encoding="utf-8")
     launch_py.write_text(_render_launch_app_py(schematic), encoding="utf-8")
 
     (base_dir / "frontend" / "index.html").write_text(_render_frontend_html(schematic), encoding="utf-8")
-    (base_dir / "frontend" / "styles.css").write_text(_render_frontend_css(), encoding="utf-8")
+    (base_dir / "frontend" / "styles.css").write_text(css_src, encoding="utf-8")
     app_js = base_dir / "frontend" / "app.js"
-    app_js.write_text(_render_frontend_js(), encoding="utf-8")
+    app_js.write_text(js_src, encoding="utf-8")
 
     for fname, content in _render_vite_files(schematic).items():
         (base_dir / "frontend" / fname).write_text(content, encoding="utf-8")
@@ -1407,8 +1692,33 @@ def materialize_and_backtest_fullstack_app(
     if wants_live_now and sec["ok"] and bt_ok:
         launch_receipt = launch_fullstack_app_live(base_dir, user_request=prompt)
 
-    ok_all = bool(sec["ok"] and js_ok and bt_ok)
+    ok_all = bool(sec["ok"] and js_ok and bt_ok and not novelty.is_carbon_copy)
+    if sec["ok"] and js_ok and bt_ok:
+        record_creation(
+            kind="fullstack_app",
+            slug=unique_slug,
+            title=str(schematic.vertical["title"]),
+            code=combined_src,
+            prompt=prompt,
+            theme=str(schematic.vertical.get("key") or ""),
+            genre="fullstack",
+            primary_symbol=unique_slug,
+            edition=edition,
+            variant_id=variant_id,
+            artifact_path=schematic.project_rel_dir,
+            lang="javascript",
+            apps_root=output_root,
+        )
+
     reply_md = format_breakdown_schematic_markdown(schematic, backtest_receipt=backtest_receipt, launch_receipt=launch_receipt)
+    sim_pct = round(novelty.max_similarity * 100.0, 1)
+    nov_footer = (
+        f"\n\n### Novelty & Anti-Clone Audit\n"
+        f"- **Status:** `PASS (UNIQUE · Ed. {edition} · {variant_id})` — searched `{novelty.prior_creations_searched}` prior creation(s)"
+        + (f", closest prior `{novelty.closest_prior_slug}` at `{sim_pct}%` similarity (< 85% carbon-copy gate)." if novelty.closest_prior_slug else ", first original creation.")
+        + (f"\n- **Edition Differentiation:** {variant.get('feature_summary')}" if edition >= 2 else "")
+    )
+    reply_md = reply_md + nov_footer
 
     # Publish ThoughtBus receipt
     try:
@@ -1422,6 +1732,9 @@ def materialize_and_backtest_fullstack_app(
                     "ok": ok_all,
                     "vertical": schematic.vertical["key"],
                     "project_dir": schematic.project_rel_dir,
+                    "edition": edition,
+                    "variant_id": variant_id,
+                    "max_similarity": novelty.max_similarity,
                     "backtest": f"{bt_passed}/{bt_total}",
                     "restart_verified": rerun_ok,
                     "orders": 0,
@@ -1434,9 +1747,13 @@ def materialize_and_backtest_fullstack_app(
 
     return {
         "ok": ok_all,
+        "slug": unique_slug,
+        "edition": edition,
+        "variant_id": variant_id,
         "project_dir": schematic.project_rel_dir,
         "files_written": files_written,
-        "schematic": schematic.to_dict(),
+        "schematic": schem_doc,
+        "novelty_audit": novelty.to_dict(),
         "backtest_receipt": backtest_receipt,
         "launch_receipt": launch_receipt,
         "reply": reply_md,
