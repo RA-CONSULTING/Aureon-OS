@@ -96,8 +96,42 @@ def probe_compiler_versions() -> Dict[str, str]:
     return out
 
 
+def ensure_compiler_path() -> None:
+    """Hydrate process PATH from Windows HKLM/HKCU registry so newly installed compilers are always discovered."""
+    if os.name != "nt":
+        return
+    try:
+        import winreg
+
+        cur_parts = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
+        seen = {os.path.normcase(os.path.normpath(p)) for p in cur_parts}
+        added: List[str] = []
+        for hive, sub in (
+            (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+            (winreg.HKEY_CURRENT_USER, "Environment"),
+        ):
+            try:
+                with winreg.OpenKey(hive, sub) as key:
+                    val, _ = winreg.QueryValueEx(key, "Path")
+                    for raw_entry in str(val or "").split(os.pathsep):
+                        expanded = os.path.expandvars(raw_entry.strip().strip('"'))
+                        if not expanded:
+                            continue
+                        norm = os.path.normcase(os.path.normpath(expanded))
+                        if norm not in seen and Path(expanded).is_dir():
+                            seen.add(norm)
+                            added.append(expanded)
+            except OSError:
+                continue
+        if added:
+            os.environ["PATH"] = os.pathsep.join(cur_parts + added)
+    except Exception:
+        pass
+
+
 def compile_workspace_native_binaries(project_dir: str | Path) -> List[Dict[str, Any]]:
     """Compile real native executables, object files, and unit-test binaries inside an Aureon build workspace."""
+    ensure_compiler_path()
     raw_p = Path(project_dir)
     root = raw_p.resolve() if (raw_p.is_absolute() or raw_p.exists()) else (REPO_ROOT / raw_p).resolve()
     bin_dir = root / "bin_native"
@@ -112,12 +146,17 @@ def compile_workspace_native_binaries(project_dir: str | Path) -> List[Dict[str,
     cargo_toml = root / "rust_engine" / "Cargo.toml"
     cargo_bin = shutil.which("cargo")
     if cargo_toml.is_file() and cargo_bin:
+        import tempfile as _tf
+
         t0 = time.perf_counter()
         has_lib = (root / "rust_engine" / "src" / "lib.rs").is_file()
+        rs_target = Path(_tf.gettempdir()) / "aur_ct" / (root.name[:16] or "rs")
+        rs_env = dict(os.environ)
+        rs_env["CARGO_TARGET_DIR"] = str(rs_target)
         test_cmd = [cargo_bin, "test", *(["--lib"] if has_lib else []), "--manifest-path", str(cargo_toml), "--offline"]
-        p_t = _run(test_cmd, timeout=90)
-        p_b = _run([cargo_bin, "build", "--release", "--manifest-path", str(cargo_toml), "--offline"], timeout=90)
-        rel_dir = root / "rust_engine" / "target" / "release"
+        p_t = subprocess.run(test_cmd, env=rs_env, capture_output=True, text=True, timeout=90, check=False)
+        p_b = subprocess.run([cargo_bin, "build", "--release", "--manifest-path", str(cargo_toml), "--offline"], env=rs_env, capture_output=True, text=True, timeout=90, check=False)
+        rel_dir = rs_target / "release"
         built_exe: Path | None = None
         if rel_dir.is_dir():
             for cand in sorted(rel_dir.glob(f"*{ext_exe}")):

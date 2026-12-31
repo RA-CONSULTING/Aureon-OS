@@ -54,6 +54,12 @@ class BuildInterviewSession:
     round_count: int = 1
     subject: str = ""
     brand_or_title: str = ""
+    trading_name: str = ""
+    company_number: str = ""
+    location: str = ""
+    currency_code: str = ""
+    metadata_file: str = ""
+    enterprise_suite: bool = False
     genre_or_purpose: str = ""
     visual_style: str = ""
     scale_choice: str = ""  # "lightweight_kb" | "pro_compiled_mb" | "enterprise_studio_mb"
@@ -81,6 +87,12 @@ class BuildInterviewSession:
         return {
             "schema": "aureon.interactive_build_schematic.v1",
             "title": title,
+            "trading_name": self.trading_name,
+            "company_number": self.company_number,
+            "location": self.location,
+            "currency_code": self.currency_code,
+            "metadata_file": self.metadata_file,
+            "enterprise_suite": bool(self.enterprise_suite),
             "domain": self.domain,
             "subject": self.subject or title,
             "genre_or_purpose": self.genre_or_purpose or self.domain,
@@ -266,7 +278,8 @@ def _extract_subject(raw_text: str) -> str:
         if cand.lower() not in {
             "a", "an", "the", "my", "me", "new", "big", "cool", "fun", "good", "great", "full", "simple",
             "small", "basic", "custom", "web", "mobile", "desktop", "business", "company", "software", "advanced",
-            "complex", "modern", "awesome", "playable", "interactive",
+            "complex", "modern", "awesome", "playable", "interactive", "need", "want", "build", "make", "create",
+            "complete", "enterprise", "our", "your", "this", "that",
         }:
             return cand
     return ""
@@ -430,29 +443,91 @@ def _apply_user_answers_to_session(sess: BuildInterviewSession, raw_answer: str)
         sess.auto_languages = ["HTML5", "CSS3", "JavaScript", "TypeScript", "Python", "Go", "SQL"]
 
     else:  # saas_app / software_system
-        m_br = re.search(r"\b(?:called|named)\s+([A-Za-z][A-Za-z0-9&'\s-]{2,34})", raw_answer, re.I)
+        # Preserve acronyms & legal company names cleanly (e.g. "for R&A Consulting and Brokerage Services Ltd", "called Belfast Iron Gym")
+        m_explicit_rename = re.search(r"\b(?:called|named|rename\s+(?:it\s+)?to)\s+([A-Za-z][A-Za-z0-9&'.\-\s]{2,72})", raw_answer, re.I)
+        m_br = m_explicit_rename or (
+            None
+            if sess.brand_or_title
+            else re.search(
+                r"\b(?:it\s+is\s+for|company\s+is|for\s+my\s+company|for)\s+([A-Z][A-Za-z0-9&'.\-\s]{2,72})",
+                raw_answer,
+            )
+        )
         if m_br:
-            sess.brand_or_title = re.split(r"[,.!?]|\s+(?:with|and|that|which)\b", m_br.group(1), maxsplit=1)[0].strip().title()
+            cand = re.split(
+                r"[,.!?(\n]|\s+(?:trading\s+as|with|that|which|we\s+need|featuring|and\s+we)\b",
+                m_br.group(1),
+                maxsplit=1,
+                flags=re.I,
+            )[0].strip()
+            if cand and len(cand) >= 2 and cand.lower() not in ("my company", "our company", "a company", "the company", "business", "me", "us"):
+                # Keep original casing if user typed proper capitalization / acronyms (R&A, Ltd, CRM)
+                sess.brand_or_title = cand if any(ch.isupper() for ch in cand) else cand.title()
+
+        m_tr = re.search(r"\btrading\s+as\s+([A-Za-z][A-Za-z0-9&'.\-\s]{2,64})", raw_answer, re.I)
+        if m_tr:
+            tr_cand = re.split(r"[,.!?(\n]|\s+(?:with|and\s+we|we\s+need|in\s+belfast)\b", m_tr.group(1), maxsplit=1, flags=re.I)[0].strip()
+            if tr_cand:
+                sess.trading_name = tr_cand
+
+        m_reg = re.search(r"\b((?:NI|SC|OC|UK|IE)\d{5,8})\b", raw_answer)
+        if m_reg:
+            sess.company_number = m_reg.group(1)
+
+        m_meta = re.search(r"([A-Za-z]:\\[^\s\"']+\.json|[\w./\\-]+\.json)", raw_answer)
+        if m_meta:
+            sess.metadata_file = m_meta.group(1)
+
+        if "£" in raw_answer or re.search(r"\b(?:gbp|pounds?|sterling|belfast|northern\s+ireland|uk\s+vat)\b", low):
+            sess.currency_code = "GBP"
+        elif "€" in raw_answer or re.search(r"\b(?:eur|euros?|dublin)\b", low):
+            sess.currency_code = "EUR"
+
+        if re.search(r"\bbelfast\b", low):
+            sess.location = "Belfast, Northern Ireland, UK"
+
         if not sess.subject:
             s_ext = _extract_subject(raw_answer)
             if s_ext:
                 sess.subject = s_ext
 
         for kw, feat in (
+            ("crm", "CRM accounts, clients, partners & investors directory"),
+            ("contact", "CRM accounts, clients, partners & investors directory"),
+            ("brokerage", "sales & brokerage multi-stage Kanban pipeline"),
+            ("pipeline", "sales & brokerage multi-stage Kanban pipeline"),
+            ("deal", "sales & brokerage multi-stage Kanban pipeline"),
+            ("grant", "UKRI / Innovate UK grants & funding war room"),
+            ("funding", "UKRI / Innovate UK grants & funding war room"),
+            ("vat", "UK VAT invoicing & financial revenue ledger"),
+            ("invoice", "invoicing, billing & payment tracking"),
+            ("ledger", "invoicing, billing & payment tracking"),
+            ("payment", "invoicing, billing & payment tracking"),
+            ("project", "projects, products & R&D milestone tracker"),
+            ("milestone", "projects, products & R&D milestone tracker"),
+            ("contract", "contracts, NDAs & Evidence OS SHA-256 compliance vault"),
+            ("compliance", "contracts, NDAs & Evidence OS SHA-256 compliance vault"),
+            ("evidence", "contracts, NDAs & Evidence OS SHA-256 compliance vault"),
+            ("vault", "contracts, NDAs & Evidence OS SHA-256 compliance vault"),
+            ("ticket", "client support & operations ticketing desk"),
+            ("support", "client support & operations ticketing desk"),
+            ("helpdesk", "client support & operations ticketing desk"),
+            ("team", "team directory, roles & action task hub"),
             ("member", "member directory & subscription profiles"),
             ("customer", "customer & CRM pipeline management"),
             ("client", "client directory & account history"),
             ("book", "class & appointment booking calendar"),
             ("schedul", "scheduling & shift/session planner"),
-            ("invoice", "invoicing, billing & payment tracking"),
-            ("payment", "invoicing, billing & payment tracking"),
             ("inventor", "inventory & stock level tracker"),
             ("order", "order processing & fulfillment tracker"),
-            ("chart", "live KPI analytics & interactive charts"),
-            ("analytic", "live KPI analytics & interactive charts"),
-            ("report", "automated reports & CSV/JSON export"),
-            ("export", "automated reports & CSV/JSON export"),
-            ("search", "instant full-text search & filtering"),
+            ("chart", "live KPI analytics & interactive SVG charts"),
+            ("analytic", "live KPI analytics & interactive SVG charts"),
+            ("report", "automated reports & CSV/JSON backup export"),
+            ("export", "automated reports & CSV/JSON backup export"),
+            ("backup", "automated reports & CSV/JSON backup export"),
+            ("api", "interactive live REST API explorer & console"),
+            ("theme", "adaptive dark / light / system theme preferences"),
+            ("search", "instant global cross-module search & filtering"),
             ("alert", "real-time threshold alerts & scoring"),
             ("role", "role-based views & audit trail"),
             ("kanban", "drag-and-drop Kanban workflow board"),
@@ -462,19 +537,29 @@ def _apply_user_answers_to_session(sess: BuildInterviewSession, raw_answer: str)
             if kw in low and feat not in sess.features:
                 sess.features.append(feat)
 
+        if (
+            len(sess.features) >= 3
+            or sess.metadata_file
+            or sess.trading_name
+            or sess.company_number
+            or re.search(r"\b(?:full\s+crm|enterprise|business\s+software|complete\s+crm|all[- ]?in[- ]?one|3c)\b", low)
+            or re.search(r"\b(?:full\s+crm|business\s+software|enterprise)\b", sess.initial_prompt.lower())
+        ):
+            sess.enterprise_suite = True
+
         p2 = picks.get(2)
-        if p2 == "A" and "live KPI analytics & interactive charts" not in sess.features:
-            sess.features.append("live KPI analytics & interactive charts")
-        elif p2 == "B" and "instant full-text search & filtering" not in sess.features:
-            sess.features.append("instant full-text search & filtering")
+        if p2 == "A" and "live KPI analytics & interactive SVG charts" not in sess.features:
+            sess.features.append("live KPI analytics & interactive SVG charts")
+        elif p2 == "B" and "instant global cross-module search & filtering" not in sess.features:
+            sess.features.append("instant global cross-module search & filtering")
         elif p2 == "C" and "real-time threshold alerts & scoring" not in sess.features:
             sess.features.append("real-time threshold alerts & scoring")
         elif p2 == "D" or "all of the above" in low or "everything" in low:
             for f_all in (
-                "live KPI analytics & interactive charts",
-                "instant full-text search & filtering",
+                "live KPI analytics & interactive SVG charts",
+                "instant global cross-module search & filtering",
                 "real-time threshold alerts & scoring",
-                "automated reports & CSV/JSON export",
+                "automated reports & CSV/JSON backup export",
             ):
                 if f_all not in sess.features:
                     sess.features.append(f_all)
@@ -588,9 +673,22 @@ def _format_schematic_confirmation(sess: BuildInterviewSession) -> str:
         if sch["target_mb"] > 0
         else "Fast KB-Scale Suite (+ compiled native binaries)"
     )
+    meta_bits: List[str] = []
+    if sch.get("trading_name"):
+        meta_bits.append(f"Trading as **{sch['trading_name']}**")
+    if sch.get("company_number"):
+        meta_bits.append(f"Reg `{sch['company_number']}`")
+    if sch.get("location"):
+        meta_bits.append(str(sch["location"]))
+    if sch.get("currency_code"):
+        meta_bits.append(f"Currency `{sch['currency_code']}`")
+    if sch.get("enterprise_suite"):
+        meta_bits.append("**10-App Unified Enterprise Business OS**")
+    meta_line = f"- **Company & Suite Profile:** {' · '.join(meta_bits)}\n" if meta_bits else ""
     return (
         f"## Aureon Master Build Schematic — **`{sch['title']}`**\n"
         f"I've translated your answers into a full 7-layer engineering schematic:\n\n"
+        f"{meta_line}"
         f"- **System Type:** `{sch['domain']}` · **Visual Style:** {sch['visual_style']}\n"
         f"- **Scale & Power:** {scale_desc}\n"
         f"- **Auto-Selected Tech Stack & Local Compilers:** `{', '.join(sch['auto_languages'])}` "
@@ -610,7 +708,31 @@ def _execute_confirmed_build(sess: BuildInterviewSession, *, allow_network: bool
     master_prompt = sess.compile_master_prompt()
     sys_kind = "game" if sess.domain == "game" else ("website" if sess.domain == "website" else "saas")
 
-    res = orchestrate_swarm_system_build(master_prompt, system_kind=sys_kind, allow_network=allow_network)
+    build_ctx: Dict[str, Any] = {
+        "enterprise_suite": bool(sess.enterprise_suite),
+        "brand_or_title": sch["title"],
+        "metadata_file": sess.metadata_file,
+        "features": list(sch["features"]),
+        "company_profile": {
+            k: v
+            for k, v in {
+                "legal_name": sch["title"],
+                "trading_name": sess.trading_name or sch["title"],
+                "company_number": sess.company_number,
+                "location": sess.location,
+                "currency_code": sess.currency_code,
+                "currency_symbol": "£" if sess.currency_code == "GBP" else ("€" if sess.currency_code == "EUR" else ("$" if sess.currency_code == "USD" else "")),
+            }.items()
+            if v
+        },
+    }
+
+    res = orchestrate_swarm_system_build(
+        master_prompt,
+        system_kind=sys_kind,
+        allow_network=allow_network,
+        build_context=build_ctx,
+    )
     native_bins: List[Dict[str, Any]] = []
     if res.get("ok") and sess.compile_native and res.get("project_dir"):
         native_bins = compile_workspace_native_binaries(res["project_dir"])

@@ -101,6 +101,12 @@ def _cmd_version(executable: str, args: Sequence[str] = ("--version",)) -> str:
 
 def probe_local_toolchains() -> Dict[str, Dict[str, Any]]:
     """Honest live probe of installed polyglot runtimes on this machine."""
+    try:
+        from aureon.cli.studio_web_ui import ensure_compiler_path
+
+        ensure_compiler_path()
+    except Exception:
+        pass
     tools: Dict[str, Dict[str, Any]] = {
         "python": {
             "installed": True,

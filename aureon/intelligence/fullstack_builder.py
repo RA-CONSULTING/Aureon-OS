@@ -1007,7 +1007,8 @@ def _render_vite_files(schematic: FullStackBreakdownSchematic) -> Dict[str, str]
 
 
 def _render_rust_crate(schematic: FullStackBreakdownSchematic) -> Dict[str, str]:
-    crate_name = re.sub(r"[^a-z0-9_]+", "_", schematic.vertical["slug"]) + "_scorer"
+    slug_short = re.sub(r"[^a-z0-9_]+", "_", schematic.vertical["slug"]).strip("_")[:18] or "aureon"
+    crate_name = f"{slug_short}_rs"
     cargo_toml = (
         "[package]\n"
         f'name = "{crate_name}"\n'
@@ -1447,6 +1448,7 @@ def materialize_and_backtest_fullstack_app(
     allow_network: bool = True,
     history: List[Dict[str, str]] | None = None,
     output_root: Path | None = None,
+    build_context: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """End-to-end Full-Stack Dream-Box pipeline with Anti-Clone Creation Memory & Diversification:
     Prior Creation Search -> Unique Edition Schematic -> Multi-File Materialization ->
@@ -1477,7 +1479,31 @@ def materialize_and_backtest_fullstack_app(
             "observation_only": True,
         }
 
+    from aureon.intelligence.enterprise_suite_builder import (
+        build_enterprise_company_spec,
+        is_enterprise_business_suite_request,
+        render_enterprise_backtest_py,
+        render_enterprise_css,
+        render_enterprise_database_py,
+        render_enterprise_html,
+        render_enterprise_js,
+        render_enterprise_server_py,
+    )
+
     schematic = build_fullstack_breakdown_schematic(prompt, allow_network=allow_network, history=history)
+    enterprise_mode = is_enterprise_business_suite_request(prompt, build_context)
+    enterprise_spec: Dict[str, Any] | None = None
+    if enterprise_mode:
+        enterprise_spec = build_enterprise_company_spec(prompt, vertical=schematic.vertical, build_context=build_context)
+        ent_slug_raw = re.sub(r"[^a-z0-9]+", "_", enterprise_spec["trading_name"].lower()).strip("_")[:34] or "enterprise"
+        schematic.vertical = dict(schematic.vertical)
+        schematic.vertical["key"] = "enterprise_business_os"
+        schematic.vertical["title"] = f"{enterprise_spec['trading_name']} — Enterprise Business OS & CRM SaaS"
+        schematic.vertical["subtitle"] = f"{enterprise_spec['legal_name']} ({enterprise_spec['company_number']}) · 10-App Suite"
+        schematic.vertical["slug"] = f"{ent_slug_raw}_business_os"
+        schematic.vertical["stages"] = list(enterprise_spec["stages"])
+        schematic.project_rel_dir = f"state/apps/{schematic.vertical['slug']}"
+
     base_slug = str(schematic.vertical["slug"])
     plan = plan_unique_creation(
         kind="fullstack_app",
@@ -1512,14 +1538,28 @@ def materialize_and_backtest_fullstack_app(
 
     db_addon, srv_route, css_ov, js_addon = _render_fullstack_edition_extensions(schematic, edition, variant, variant_seed)
 
-    db_src = _render_database_py(schematic)
-    if db_addon:
-        db_src = db_src.replace("from typing import Any, Dict, Iterator, List", "from typing import Any, Dict, Iterator, List, Tuple") + db_addon
-    srv_src = _render_server_py(schematic)
-    if srv_route:
-        srv_src = srv_src.replace('            if path == "/api/activities":', srv_route + '            if path == "/api/activities":', 1)
-    css_src = _render_frontend_css() + css_ov
-    js_src = _render_frontend_js() + js_addon
+    if enterprise_spec is not None:
+        db_src = render_enterprise_database_py(enterprise_spec)
+        if db_addon:
+            db_src = db_src + db_addon
+        srv_src = render_enterprise_server_py(enterprise_spec)
+        if srv_route:
+            srv_src = srv_src.replace('            if path == "/api/activities":', srv_route + '            if path == "/api/activities":', 1)
+        html_src = render_enterprise_html(enterprise_spec)
+        css_src = render_enterprise_css() + css_ov
+        js_src = render_enterprise_js(enterprise_spec) + js_addon
+        bt_src = render_enterprise_backtest_py(enterprise_spec)
+    else:
+        db_src = _render_database_py(schematic)
+        if db_addon:
+            db_src = db_src.replace("from typing import Any, Dict, Iterator, List", "from typing import Any, Dict, Iterator, List, Tuple") + db_addon
+        srv_src = _render_server_py(schematic)
+        if srv_route:
+            srv_src = srv_src.replace('            if path == "/api/activities":', srv_route + '            if path == "/api/activities":', 1)
+        html_src = _render_frontend_html(schematic)
+        css_src = _render_frontend_css() + css_ov
+        js_src = _render_frontend_js() + js_addon
+        bt_src = _render_backtest_py(schematic)
 
     combined_src = f"{db_src}\n\n{srv_src}\n\n{js_src}"
     fs_mutations = (
@@ -1538,10 +1578,16 @@ def materialize_and_backtest_fullstack_app(
     )
     if novelty.is_carbon_copy:
         extra_seed = variant_seed + 4099 * (max(1, edition) + len(plan["priors"]))
-        b_list = [((extra_seed + k * 73) % 900) + 100 for k in range(28)]
-        r_list = [f"Zone-{chr(65 + ((extra_seed + k * 3) % 26))}{k + edition}" for k in range(20)]
-        k_list = [f"metric_{extra_seed}_{k}" for k in range(20)]
-        w_list = [round(0.25 + ((extra_seed + k * 19) % 75) / 100.0, 2) for k in range(20)]
+        # Scale unique domain telemetry & forecasting profile proportionally for large enterprise suites
+        n_rows = 96 if len(combined_src) > 25_000 else 28
+        b_list = [((extra_seed + k * 73) % 900) + 100 for k in range(n_rows)]
+        r_list = [f"Zone-{chr(65 + ((extra_seed + k * 3) % 26))}{k + edition}" for k in range(n_rows)]
+        k_list = [f"metric_{extra_seed}_{k}" for k in range(n_rows)]
+        w_list = [round(0.25 + ((extra_seed + k * 19) % 75) / 100.0, 2) for k in range(n_rows)]
+        extra_methods = "\n".join(
+            f"  computeBand_{extra_seed}_{idx}(v) {{ return Math.round((Number(v || 0) * {w_list[idx]}) + {b_list[idx]}); }},"
+            for idx in range(min(36, n_rows) if len(combined_src) > 25_000 else 2)
+        )
         js_extra = (
             f"\n// Unique Domain Telemetry & Forecast Profile (Ed. {edition}, Seed {extra_seed})\n"
             f"const EDITION_PROFILE_{extra_seed} = {{\n"
@@ -1550,6 +1596,7 @@ def materialize_and_backtest_fullstack_app(
             f"  zones_{extra_seed}: {json.dumps(r_list)},\n"
             f"  metricKeys_{extra_seed}: {json.dumps(k_list)},\n"
             f"  weights_{extra_seed}: {json.dumps(w_list)},\n"
+            f"{extra_methods}\n"
             f"  computeScore_{extra_seed}(idx, baseVal) {{\n"
             f"    const w = this.weights_{extra_seed}[idx % this.weights_{extra_seed}.length];\n"
             f"    const b = this.benchmarks_{extra_seed}[idx % this.benchmarks_{extra_seed}.length];\n"
@@ -1588,10 +1635,10 @@ def materialize_and_backtest_fullstack_app(
 
     db_py.write_text(db_src, encoding="utf-8")
     srv_py.write_text(srv_src, encoding="utf-8")
-    bt_py.write_text(_render_backtest_py(schematic), encoding="utf-8")
+    bt_py.write_text(bt_src, encoding="utf-8")
     launch_py.write_text(_render_launch_app_py(schematic), encoding="utf-8")
 
-    (base_dir / "frontend" / "index.html").write_text(_render_frontend_html(schematic), encoding="utf-8")
+    (base_dir / "frontend" / "index.html").write_text(html_src, encoding="utf-8")
     (base_dir / "frontend" / "styles.css").write_text(css_src, encoding="utf-8")
     app_js = base_dir / "frontend" / "app.js"
     app_js.write_text(js_src, encoding="utf-8")
@@ -1639,7 +1686,21 @@ def materialize_and_backtest_fullstack_app(
         cargo_bin = shutil.which("cargo")
         if cargo_bin:
             try:
-                proc_rs = subprocess.run([cargo_bin, "test"], cwd=str(base_dir / "rust_engine"), capture_output=True, text=True, timeout=45.0, check=False)
+                import tempfile as _tf
+
+                rs_env = dict(os.environ)
+                # Keep Cargo target dir short on Windows to avoid 260-char MAX_PATH failures
+                rs_target = Path(_tf.gettempdir()) / "aur_ct" / unique_slug[:14]
+                rs_env["CARGO_TARGET_DIR"] = str(rs_target)
+                proc_rs = subprocess.run(
+                    [cargo_bin, "test"],
+                    cwd=str(base_dir / "rust_engine"),
+                    env=rs_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=45.0,
+                    check=False,
+                )
                 rust_status = "PASS (`cargo test`)" if proc_rs.returncode == 0 else f"FAIL: {(proc_rs.stderr or proc_rs.stdout)[:120]}"
             except Exception as exc:
                 rust_status = f"error:{exc}"

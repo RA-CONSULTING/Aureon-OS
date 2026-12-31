@@ -363,6 +363,7 @@ def orchestrate_swarm_system_build(
     allow_network: bool = False,
     prior_turns: Sequence[Dict[str, str]] | None = None,
     output_root: Path | None = None,
+    build_context: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Unified Swarm entry point routing ANY big system build (game, saas, website, app) to its builder."""
     kind = (system_kind or "auto").strip().lower()
@@ -400,6 +401,7 @@ def orchestrate_swarm_system_build(
             allow_network=allow_network,
             history=prior_turns,
             output_root=output_root,
+            build_context=build_context,
         )
     from aureon.intelligence.compositional_game_compiler import compile_prompt_time_game
 
