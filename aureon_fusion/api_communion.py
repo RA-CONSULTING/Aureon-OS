@@ -461,16 +461,23 @@ def _commune(url: str, ttl_s: float, timeout: float, headers: dict,
     except (URLError, OSError, ValueError):
         return _record_failure(url, st, host, None)
 
-    # 7) success
+    # 7) success — skip caching transient API error payloads (e.g. Wikipedia cirrussearch-too-busy-error)
+    _is_transient_api_error = (
+        isinstance(data, dict)
+        and isinstance(data.get("error"), dict)
+        and not data.get("query")
+    )
     with _lock:
         st["fails"] = 0
         st["next_allowed"] = 0.0
         st["breaker_until"] = 0.0
         st["probing"] = False
         st["stats"]["live_calls"] += 1
-        _mem_cache[url] = (time.time(), data)
+        if not _is_transient_api_error:
+            _mem_cache[url] = (time.time(), data)
     _bump_daily(st)  # stats-only daily budget accounting
-    _write_disk(url, time.time(), new_etag, new_lm, data)
+    if not _is_transient_api_error:
+        _write_disk(url, time.time(), new_etag, new_lm, data)
     _touch_stats()
     return data
 
@@ -1333,7 +1340,8 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
     m_phase_q = _re.search(r"\b(boiling|melting|freezing)\s+point\s+of\b", q_low)
     wants_phase = bool(m_phase_q)
     wants_sun_dist = bool(_re.search(r"\bhow\s+far\s+is\b.+\bfrom\s+(?:the\s+)?sun\b", q_low))
-    if not (wants_incumbent or wants_capital or wants_language or wants_currency or wants_atomic or wants_phase or wants_sun_dist):
+    wants_birthplace = bool(_re.search(r"\bwhere\s+was\b.+\bborn\b", q_low))
+    if not (wants_incumbent or wants_capital or wants_language or wants_currency or wants_atomic or wants_phase or wants_sun_dist or wants_birthplace):
         return ""
     rev_url = (
         "https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0"
@@ -1349,6 +1357,16 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
             wikitext = str(revs[0].get("*") or "")
             break
     if not wikitext:
+        return ""
+    if wants_birthplace:
+        m_bp = _re.search(r"(?mi)^\|\s*birth_place\s*=\s*(.+)$", wikitext)
+        if m_bp:
+            raw_bp = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", m_bp.group(1))
+            raw_bp = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_bp)
+            raw_bp = _re.sub(r"\{\{[^}]+\}\}|<[^>]+>", "", raw_bp)
+            bp_clean = " ".join(raw_bp.split()).strip(" ,;|*")
+            if bp_clean and len(bp_clean) <= 100:
+                return f"Birthplace: **{bp_clean}**. "
         return ""
     if wants_sun_dist:
         m_sm = _re.search(
@@ -1503,14 +1521,24 @@ def _fetch_wikipedia_layer01(
                     candidates.append(c_ins)
         else:
             candidates = [full_q] + [c for c in candidates if c != full_q]
+    is_direct_entity_q = bool(
+        not is_demographics_q
+        and candidates
+        and 1 <= len(candidates[0].split()) <= 4
+        and _re_why.match(
+            r"^\s*(?:who\s+(?:is|was|are)|tell\s+me\s+about|what\s+(?:is|was)\s+(?:a|an|the)?)\b",
+            query or "",
+            _re_why.I,
+        )
+    )
     observed_at = _utc_now_iso()
-    # Direct exact-title MediaWiki lookup for concise title, single-word topic, capital/language/element, or demographics queries
-    if len(candidates) == 1 or is_demographics_q or is_clean_single_topic or is_capital_q or is_lang_or_elem_q:
+    # Direct exact-title MediaWiki lookup for concise title, entity/biography, single-word topic, capital/language/element, or demographics queries
+    if len(candidates) == 1 or is_demographics_q or is_clean_single_topic or is_capital_q or is_lang_or_elem_q or is_direct_entity_q:
         if is_demographics_q:
             direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
             if len(candidates) >= 3:
                 direct_titles.append(candidates[2])
-        elif is_capital_q or is_lang_or_elem_q:
+        elif is_capital_q or is_lang_or_elem_q or is_direct_entity_q:
             direct_titles = [candidates[0]]
         elif is_clean_single_topic:
             sing = (
@@ -1720,9 +1748,18 @@ def _fetch_wikipedia_layer01(
             f"&srsearch={quote_plus(cand)}&srlimit={max(6, int(max_results) + 4)}&format=json"
         )
         search_data = get_json(search_url, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
-        if not isinstance(search_data, dict) or search_data.get("stale"):
-            continue
-        found = ((search_data.get("query") or {}).get("search")) or []
+        found = []
+        if isinstance(search_data, dict) and not search_data.get("stale") and not search_data.get("error"):
+            found = ((search_data.get("query") or {}).get("search")) or []
+        if not found:
+            # Fallback to lightweight MediaWiki opensearch (resilient when CirrusSearch returns too-busy)
+            os_url = (
+                "https://en.wikipedia.org/w/api.php?action=opensearch"
+                f"&search={quote_plus(cand)}&limit={max(5, int(max_results) + 3)}&namespace=0&format=json"
+            )
+            os_data = get_json(os_url, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
+            if isinstance(os_data, list) and len(os_data) >= 2 and isinstance(os_data[1], list):
+                found = [{"title": str(t)} for t in os_data[1] if isinstance(t, str) and t.strip()]
         if not found:
             continue
         recs = _records_from_hits(found)

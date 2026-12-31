@@ -1652,12 +1652,24 @@ class FlagshipAureonLLM:
             }
 
         # Mode B: 32K Long-Context Pasted Document / Log / Codebase Comprehension
-        if enable_on_the_fly and (len(last_user) > 900 or last_user.count("\n") >= 18):
+        if enable_on_the_fly and ("### Attached File:" in last_user or len(last_user) > 900 or last_user.count("\n") >= 18):
             # B1: Deterministic AST comprehension when @file.py (or attached Python source) is present
             if "### Attached File:" in last_user:
+                if "\nUser Request:" in last_user:
+                    files_part, q_tail = last_user.rsplit("\nUser Request:", 1)
+                    q_only = re.sub(r"`[^`]+\.[a-zA-Z0-9]+`|@[A-Za-z0-9_./\\\-]+", "", q_tail).strip()
+                else:
+                    files_part = last_user
+                    q_only = re.sub(
+                        r"### Attached File:\s*`[^`]+`[^\n]*\n```[a-zA-Z0-9_+-]*\n.*?\n```",
+                        "",
+                        last_user,
+                        flags=re.S,
+                    )
+                    q_only = re.sub(r"@[A-Za-z0-9_./\\\-]+", "", q_only).strip()
                 attached_blocks = re.findall(
-                    r"### Attached File:\s*`([^`]+)`[^\n]*\n```([a-zA-Z0-9_+-]*)\n(.*?)\n```",
-                    last_user,
+                    r"### Attached File:\s*`([^`]+)`[^\n]*\n```([a-zA-Z0-9_+-]*)\n(.*?)\n```(?=\s*(?:### Attached File:|$))",
+                    files_part,
                     flags=re.S,
                 )
                 py_blocks = [
@@ -1668,15 +1680,20 @@ class FlagshipAureonLLM:
                 if py_blocks:
                     import ast as _ast
 
-                    q_only = re.sub(
-                        r"### Attached File:\s*`[^`]+`[^\n]*\n```[a-zA-Z0-9_+-]*\n.*?\n```",
-                        "",
-                        last_user,
-                        flags=re.S,
-                    ).strip()
                     q_low = q_only.lower()
                     sections: List[str] = []
                     for fpath, src in py_blocks:
+                        # If attachment was truncated for context size, read full local file for lossless AST parsing
+                        try:
+                            _cand_p = Path(fpath)
+                            if not _cand_p.is_absolute():
+                                _cand_p = REPO_ROOT / fpath
+                            if _cand_p.is_file() and _cand_p.stat().st_size <= 500_000:
+                                _full_src = _cand_p.read_text(encoding="utf-8", errors="replace")
+                                if len(_full_src) > len(src):
+                                    src = _full_src
+                        except Exception:
+                            pass
                         src_lines = src.splitlines()
                         tree = None
                         try:
@@ -1698,6 +1715,8 @@ class FlagshipAureonLLM:
                         classes: List[Tuple[str, int, str, List[str]]] = []
                         pub_fns: List[Tuple[str, str, int, str]] = []
                         priv_fns: List[Tuple[str, str, int, str]] = []
+                        class_meths: List[Tuple[str, str, int, str]] = []
+                        fn_nodes: Dict[str, Any] = {}
 
                         def _fmt_args(a: _ast.arguments) -> str:
                             names = [arg.arg for arg in a.args]
@@ -1716,10 +1735,21 @@ class FlagshipAureonLLM:
                                 imports.append(node.module.split(".")[0])
                             elif isinstance(node, _ast.ClassDef):
                                 cdoc = (_ast.get_docstring(node) or "").splitlines()[0].strip() if _ast.get_docstring(node) else ""
-                                meths = [
-                                    n.name for n in node.body
-                                    if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))
-                                ]
+                                meths = []
+                                for mnode in node.body:
+                                    if isinstance(mnode, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                                        meths.append(mnode.name)
+                                        msig = f"{node.name}.{mnode.name}({_fmt_args(mnode.args)})"
+                                        if mnode.returns is not None:
+                                            try:
+                                                msig += f" -> {_ast.unparse(mnode.returns)}"
+                                            except Exception:
+                                                pass
+                                        mdoc = (_ast.get_docstring(mnode) or "").splitlines()[0].strip() if _ast.get_docstring(mnode) else ""
+                                        qname = f"{node.name}.{mnode.name}"
+                                        class_meths.append((qname, msig, mnode.lineno, mdoc))
+                                        fn_nodes[qname] = mnode
+                                        fn_nodes.setdefault(mnode.name, mnode)
                                 classes.append((node.name, node.lineno, cdoc, meths))
                             elif isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
                                 sig = f"{node.name}({_fmt_args(node.args)})"
@@ -1731,13 +1761,43 @@ class FlagshipAureonLLM:
                                 fdoc = (_ast.get_docstring(node) or "").splitlines()[0].strip() if _ast.get_docstring(node) else ""
                                 bucket = priv_fns if node.name.startswith("_") else pub_fns
                                 bucket.append((node.name, sig, node.lineno, fdoc))
+                                fn_nodes[node.name] = node
 
-                        # Check if the user asked about a specific symbol by name
+                        # Check if the user asked about a specific symbol by name OR searched by keyword ("which function handles JWT?")
+                        all_callables = pub_fns + priv_fns + class_meths
                         specific = [
                             (nm, sig, ln, fdoc)
-                            for nm, sig, ln, fdoc in (pub_fns + priv_fns)
-                            if re.search(rf"\b{re.escape(nm)}\b", q_only)
+                            for nm, sig, ln, fdoc in all_callables
+                            if re.search(rf"\b{re.escape(nm.split('.')[-1])}\b", q_only)
                         ]
+                        keyword_hits: List[Tuple[str, str, int, str]] = []
+                        if not specific and re.search(
+                            r"\b(?:which|what|where)\s+(?:function|method|helper|class)\b|\bhandles?\b|\bimplements?\b|\bdoes\b",
+                            q_low,
+                        ):
+                            q_stop = {
+                                "which", "what", "where", "function", "functions", "method", "helper", "class",
+                                "handles", "handle", "implements", "implement", "does", "this", "file", "code",
+                                "main", "about", "explain", "show", "find", "that", "from", "with", "into",
+                            }
+                            q_kws = [
+                                t.lower()
+                                for t in re.findall(r"[A-Za-z0-9_]{3,}", q_only)
+                                if t.lower() not in q_stop
+                            ]
+                            if q_kws:
+                                scored_fns: List[Tuple[int, Tuple[str, str, int, str]]] = []
+                                for item in all_callables:
+                                    nm, sig, ln, fdoc = item
+                                    nd = fn_nodes.get(nm)
+                                    seg = (_ast.get_source_segment(src, nd) or "") if nd is not None else ""
+                                    hay_f = f"{nm} {fdoc} {seg}".lower()
+                                    sc = sum(3 if kw in nm.lower() else (2 if kw in fdoc.lower() else (1 if kw in hay_f else 0)) for kw in q_kws)
+                                    if sc > 0:
+                                        scored_fns.append((sc, item))
+                                scored_fns.sort(key=lambda pair: pair[0], reverse=True)
+                                keyword_hits = [it for _, it in scored_fns[:4]]
+
                         sec_lines = [
                             f"**`{fpath}`** ({len(src_lines)} lines, {len(src):,} chars · "
                             f"{len(pub_fns)} public function{'s' if len(pub_fns) != 1 else ''}, "
@@ -1746,10 +1806,28 @@ class FlagshipAureonLLM:
                         ]
                         if mod_summary:
                             sec_lines.append(f"\n{mod_summary}")
-                        if specific:
-                            sec_lines.append("\n**Requested Symbol(s):**")
-                            for nm, sig, ln, fdoc in specific:
-                                sec_lines.append(f"- `{sig}` (line {ln})" + (f" — {fdoc}" if fdoc else ""))
+                        matched_syms = specific or keyword_hits
+                        if matched_syms:
+                            sec_lines.append("\n**Matched Symbol(s):**")
+                            try:
+                                from aureon.intelligence.human_essentials import _explain_function
+                            except Exception:
+                                _explain_function = None
+                            for nm, sig, ln, fdoc in matched_syms:
+                                nd = fn_nodes.get(nm)
+                                end_ln = getattr(nd, "end_lineno", ln) if nd is not None else ln
+                                line_rng = f"L{ln}–L{end_ln}" if end_ln and end_ln > ln else f"L{ln}"
+                                exp_txt = ""
+                                if _explain_function is not None and nd is not None and len(matched_syms) <= 2:
+                                    try:
+                                        exp_txt = f"\n  {_explain_function(nd)}"
+                                    except Exception:
+                                        exp_txt = ""
+                                sec_lines.append(
+                                    f"- `{sig}` ({line_rng})"
+                                    + (f" — {fdoc}" if fdoc else "")
+                                    + exp_txt
+                                )
                         else:
                             if pub_fns:
                                 sec_lines.append("\n**Public Functions / Entrypoints:**")

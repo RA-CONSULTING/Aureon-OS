@@ -24,7 +24,7 @@ from urllib.parse import quote, quote_plus
 TEXT_TRANSFORM_RE = re.compile(
     r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?"
     r"(?:summarize|summarise|shorten|condense|rewrite|rephrase|paraphrase|proofread|"
-    r"polish|improve|clean\s+up|turn|convert)\s+(?:this|the\s+following|that)\b",
+    r"polish|improve|clean\s+up|turn|convert|deduplicate|sort)\s+(?:this|the\s+following|that|and\s+(?:sort|deduplicate))\b",
     re.I,
 )
 
@@ -789,6 +789,171 @@ def _handle_pros_and_cons(text: str) -> Optional[str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 3c. List Deduplicate & Sort, Case Converters, and Clean README Generator
+# ─────────────────────────────────────────────────────────────────────────────
+
+_DEDUP_SORT_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?"
+    r"(?:deduplicate\s+and\s+sort|sort\s+and\s+deduplicate|remove\s+duplicates\s+and\s+sort|"
+    r"deduplicate|sort\s+alphabetically|alphabetize|alphabetise)\s+"
+    r"(?:this\s+|the\s+following\s+|my\s+)?(?:list|items?|words?|names?|values?|lines?)?\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+
+_CASE_TARGETS = r"(snake_case|snake\s+case|camelCase|camel\s+case|PascalCase|pascal\s+case|kebab-case|kebab\s+case|SCREAMING_SNAKE_CASE|CONSTANT_CASE|UPPERCASE|upper\s+case|lowercase|lower\s+case|title\s+case)"
+_CASE_COLON_RE = re.compile(
+    rf"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:convert|change|turn|format)\s+"
+    rf"(?:this\s+|the\s+following\s+)?(?:text|string|phrase|sentence|heading|title|name|identifier)?\s*"
+    rf"(?:to|into)\s+{_CASE_TARGETS}\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+_CASE_INLINE_RE = re.compile(
+    rf"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:convert|change|turn)\s+(.+?)\s+(?:to|into)\s+{_CASE_TARGETS}\s*[?.!]?\s*$",
+    re.I,
+)
+_TITLE_MINOR_WORDS = {"a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "nor", "of", "on", "or", "over", "per", "the", "to", "via"}
+
+
+def _handle_list_dedup_sort(text: str) -> Optional[str]:
+    low = text.lower()
+    if re.search(r"\b(python|function|def\s+|script|code)\b", low):
+        return None
+    m = _DEDUP_SORT_RE.match(text.strip())
+    if not m:
+        return None
+    raw_body = m.group(1).strip()
+    if "\n" in raw_body:
+        raw_items = [p.strip(" -•*\t,;") for p in raw_body.splitlines() if p.strip(" -•*\t,;")]
+    else:
+        raw_items = [p.strip(" -•*\t") for p in re.split(r"\s*[,;]\s*", raw_body) if p.strip(" -•*\t")]
+    if len(raw_items) < 2:
+        return None
+    seen: set[str] = set()
+    unique: List[str] = []
+    for item in raw_items:
+        key = item.lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    removed = len(raw_items) - len(unique)
+    if all(re.fullmatch(r"-?\d+(?:\.\d+)?", x) for x in unique):
+        sorted_items = sorted(unique, key=lambda x: float(x))
+    else:
+        sorted_items = sorted(unique, key=lambda x: x.lower())
+    note = f"{len(raw_items)} → {len(sorted_items)} unique items, {removed} duplicate{'s' if removed != 1 else ''} removed"
+    return (
+        f"**Deduplicated & sorted list** ({note}):\n\n"
+        f"- **Comma-separated:** `{', '.join(sorted_items)}`\n"
+        + "\n".join(f"- {x}" for x in sorted_items)
+    )
+
+
+def _split_identifier_words(s: str) -> List[str]:
+    s1 = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", s.strip().strip("\"'`"))
+    s2 = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", s1)
+    return [w for w in re.split(r"[\s_\-]+", s2) if w]
+
+
+def _handle_case_convert(text: str) -> Optional[str]:
+    low = text.lower()
+    if re.search(r"\b(python|function|def\s+|script|code|regex|csv|json|markdown|table)\b", low):
+        return None
+    target = ""
+    payload = ""
+    m1 = _CASE_COLON_RE.match(text.strip())
+    if m1:
+        target = m1.group(1).strip()
+        payload = m1.group(2).strip().strip("\"'`")
+    else:
+        m2 = _CASE_INLINE_RE.match(text.strip())
+        if m2:
+            payload = m2.group(1).strip().strip("\"'`")
+            target = m2.group(2).strip()
+    if not target or not payload or len(payload) > 400:
+        return None
+
+    t_norm = re.sub(r"[\s\-]+", "_", target.lower())
+    words = _split_identifier_words(payload)
+    if not words:
+        return None
+
+    if t_norm == "snake_case":
+        res = "_".join(w.lower() for w in words)
+        lbl = "snake_case"
+    elif t_norm in {"screaming_snake_case", "constant_case"}:
+        res = "_".join(w.upper() for w in words)
+        lbl = "SCREAMING_SNAKE_CASE"
+    elif t_norm == "kebab_case":
+        res = "-".join(w.lower() for w in words)
+        lbl = "kebab-case"
+    elif t_norm == "camelcase":
+        res = words[0].lower() + "".join(w.capitalize() for w in words[1:])
+        lbl = "camelCase"
+    elif t_norm == "pascalcase":
+        res = "".join(w.capitalize() for w in words)
+        lbl = "PascalCase"
+    elif t_norm in {"uppercase", "upper_case"}:
+        res = payload.upper()
+        lbl = "UPPERCASE"
+    elif t_norm in {"lowercase", "lower_case"}:
+        res = payload.lower()
+        lbl = "lowercase"
+    elif t_norm == "title_case":
+        raw_toks = payload.split()
+        out_t: List[str] = []
+        for idx, tok in enumerate(raw_toks):
+            lw = tok.lower()
+            if idx == 0 or idx == len(raw_toks) - 1 or lw not in _TITLE_MINOR_WORDS:
+                out_t.append(tok[:1].upper() + tok[1:].lower())
+            else:
+                out_t.append(lw)
+        res = " ".join(out_t)
+        lbl = "Title Case"
+    else:
+        return None
+    return f"**{lbl}:** `{res}`"
+
+
+def _handle_readme_template(text: str) -> Optional[str]:
+    low = text.lower()
+    if not re.search(r"\breadme(?:\.md)?\b", low) or not re.search(r"\b(template|generate|write|create|draft|make|scaffold)\b", low):
+        return None
+    m_for = re.search(r"\bfor\s+(?:an?\s+)?([a-z0-9 .+\-/#]{3,55}?)\s*$", text.strip(" ?.!\n"), re.I)
+    proj_kind = m_for.group(1).strip() if m_for else "Python CLI project"
+    is_node = any(k in proj_kind.lower() for k in ("node", "typescript", "javascript", "react", "next", "npm"))
+    install_cmd = "npm install" if is_node else "python -m venv .venv\n# Activate venv, then:\npip install -e \".[dev]\""
+    usage_cmd = "npx my-cli --help" if is_node else "my-cli --help\nmy-cli run --input data.json"
+    test_cmd = "npm test" if is_node else "pytest -q"
+    return (
+        f"Here is a clean **`README.md` template** tailored for a **{proj_kind}**:\n\n"
+        f"# Project Name\n\n"
+        f"> One-line summary of what this {proj_kind} does and why it exists.\n\n"
+        f"## Features\n"
+        f"- Fast, deterministic local execution with clear error reporting\n"
+        f"- Clean CLI interface with `--help` and machine-readable `--json` output\n"
+        f"- Automated unit test suite and CI checks\n\n"
+        f"## Requirements\n"
+        f"- {'Node.js 20+' if is_node else 'Python 3.11+'}\n\n"
+        f"## Installation\n"
+        f"```bash\n"
+        f"git clone https://github.com/<org>/<repo>.git\n"
+        f"cd <repo>\n"
+        f"{install_cmd}\n"
+        f"```\n\n"
+        f"## Usage\n"
+        f"```bash\n"
+        f"{usage_cmd}\n"
+        f"```\n\n"
+        f"## Running Tests\n"
+        f"```bash\n"
+        f"{test_cmd}\n"
+        f"```\n\n"
+        f"## License\n"
+        f"MIT — see `LICENSE` for details."
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Router
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -799,6 +964,9 @@ def try_practical_assistant(last_user: str) -> Optional[Dict[str, str]]:
     if not text or len(text) > 5000:
         return None
     for name, fn in (
+        ("list_dedup_sort", _handle_list_dedup_sort),
+        ("case_convert", _handle_case_convert),
+        ("readme_template", _handle_readme_template),
         ("text_summarize", _handle_summarize),
         ("notes_to_bullets", _handle_notes_to_bullets),
         ("text_proofread", _handle_proofread),

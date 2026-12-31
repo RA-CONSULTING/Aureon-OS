@@ -5107,6 +5107,7 @@ class SovereignAutonomousCognition:
                                     "Melting point:",
                                     "Freezing point:",
                                     "Average distance from the Sun:",
+                                    "Birthplace:",
                                 )
                             )
                         )

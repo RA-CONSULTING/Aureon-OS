@@ -10,15 +10,18 @@ from __future__ import annotations
 import ast
 import base64
 import colorsys
+import csv
 import datetime as _dt
 import hashlib
+import io
+import ipaddress
 import json
 import re
 import subprocess
 import uuid
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import quote, unquote, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -62,6 +65,52 @@ def _handle_sql(text: str) -> Optional[str]:
         r"\btable\s+`?([a-z_][a-z0-9_]*)`?\b", low
     )
     table = m_tbl.group(1) if m_tbl else "users"
+
+    # CREATE TABLE DDL ("write a SQL CREATE TABLE statement for users with id, email, name, created_at")
+    if re.search(r"\bcreate\s+table\b", low):
+        m_ct = re.search(
+            r"\bcreate\s+table\b(?:\s+statement)?\s+(?:for\s+)?(?:a\s+|the\s+)?`?([a-z_][a-z0-9_]*)`?(?:\s+with\s+(.+))?$",
+            low,
+        )
+        tname = m_ct.group(1) if m_ct else table
+        raw_cols = (m_ct.group(2) if (m_ct and m_ct.group(2)) else "id, name, email, created_at").strip(" ?.")
+        cols = [
+            re.sub(r"[^a-z0-9_]", "", c.strip())
+            for c in re.split(r"\s*,\s*|\s+and\s+", raw_cols)
+            if re.sub(r"[^a-z0-9_]", "", c.strip())
+        ] or ["id", "name", "email", "created_at"]
+
+        def _col_ddl(col: str) -> str:
+            if col == "id":
+                return "    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
+            if col.endswith("_id"):
+                return f"    {col} BIGINT NOT NULL"
+            if "email" in col:
+                return f"    {col} VARCHAR(255) NOT NULL UNIQUE"
+            if col.endswith(("_at", "_time", "_timestamp")) or col in {"created", "updated", "timestamp"}:
+                return f"    {col} TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"
+            if col.endswith("_date") or col in {"date", "dob", "birthdate"}:
+                return f"    {col} DATE"
+            if col.startswith(("is_", "has_")) or col in {"active", "enabled", "verified"}:
+                return f"    {col} BOOLEAN NOT NULL DEFAULT TRUE"
+            if any(k in col for k in ("price", "amount", "total", "balance", "salary", "cost")):
+                return f"    {col} NUMERIC(12, 2) NOT NULL DEFAULT 0.00"
+            if any(k in col for k in ("count", "qty", "quantity", "age", "year", "port")):
+                return f"    {col} INTEGER"
+            if col in {"name", "title", "username", "slug", "status", "role"}:
+                return f"    {col} VARCHAR(255) NOT NULL"
+            return f"    {col} TEXT"
+
+        body_ddl = ",\n".join(_col_ddl(c) for c in cols)
+        return (
+            f"Here is a clean SQL `CREATE TABLE` definition for `{tname}`:\n\n"
+            f"```sql\n"
+            f"CREATE TABLE {tname} (\n"
+            f"{body_ddl}\n"
+            f");\n"
+            f"```\n\n"
+            f"*(Uses standard SQL `GENERATED ALWAYS AS IDENTITY` — in SQLite use `INTEGER PRIMARY KEY AUTOINCREMENT`, or `BIGSERIAL PRIMARY KEY` in PostgreSQL.)*"
+        )
 
     # JOIN query between two tables ("write a SQL query to join orders and customers tables on customer_id")
     if re.search(r"\bjoin\b", low):
@@ -1103,8 +1152,12 @@ def _handle_python_idioms(text: str) -> Optional[str]:
             "```"
         )
 
-    # Merge two dictionaries
-    if re.search(r"\b(merge|combine|join)\b", low) and re.search(r"\b(?:two\s+)?dict(?:s|ionaries)\b", low):
+    # Merge two dictionaries (shallow idioms only — deep/nested merge goes to verified recursive Python kernel)
+    if (
+        re.search(r"\b(merge|combine|join)\b", low)
+        and re.search(r"\b(?:two\s+)?dict(?:s|ionaries)\b", low)
+        and not re.search(r"\b(deep|nested|recursiv\w*)\b", low)
+    ):
         return (
             "In **Python 3.9+**, use the dictionary union operator `|` (right-hand keys overwrite matching keys):\n\n"
             "```python\n"
@@ -1334,9 +1387,227 @@ def _handle_local_repo_awareness(text: str) -> Optional[str]:
 
 
 def _handle_dev_utilities(text: str) -> Optional[str]:
-    """Deterministic everyday developer Swiss-army utilities (colors, URL, JWT, bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
+    """Deterministic everyday developer Swiss-army utilities (regex, CSV/JSON/MD, CIDR, query params, colors, URL, JWT, bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
     raw = text.strip()
     low = raw.lower()
+
+    # 0. Interactive Regex Tester & Token-by-Token Explainer
+    m_rtest = re.match(
+        r"^\s*(?:please\s+)?test\s+(?:this\s+)?regex\s+`?([^\s`]+)`?\s+(?:against|on|with)\s+(.+?)\s*$",
+        raw,
+        re.I,
+    )
+    if m_rtest:
+        pat_s = m_rtest.group(1).strip("'\"")
+        samples = [s.strip().strip("'\"") for s in re.split(r"\s*,\s*|\n+", m_rtest.group(2)) if s.strip()]
+        try:
+            rx = re.compile(pat_s)
+        except re.error as exc:
+            return f"**Invalid regex** `{pat_s}`: `{exc}`."
+        rows_md = ["| Input | Result | Match / Groups |", "| --- | --- | --- |"]
+        for s in samples[:20]:
+            m_hit = rx.search(s)
+            if m_hit:
+                grp = f"`{m_hit.group(0)}`" + (f" · groups={m_hit.groups()}" if m_hit.groups() else "")
+                rows_md.append(f"| `{s}` | **MATCH** | {grp} |")
+            else:
+                rows_md.append(f"| `{s}` | NO MATCH | — |")
+        return f"Regex test results for `{pat_s}`:\n\n" + "\n".join(rows_md)
+
+    m_rexp = re.match(
+        r"^\s*(?:please\s+)?explain\s+(?:this\s+)?regex\s*[:\-–—]?\s*`?(\S+)`?\s*$",
+        raw,
+        re.I,
+    )
+    if m_rexp:
+        pat_s = m_rexp.group(1).strip("'\"")
+        try:
+            re.compile(pat_s)
+            valid_note = "Valid Python/PCRE regular expression."
+        except re.error as exc:
+            return f"**Invalid regex** `{pat_s}`: `{exc}`."
+        tokens_exp: List[str] = []
+        i = 0
+        n_p = len(pat_s)
+        while i < n_p:
+            ch = pat_s[i]
+            if ch == "^":
+                tokens_exp.append("- `^` — start of string (or line)")
+                i += 1
+            elif ch == "$":
+                tokens_exp.append("- `$` — end of string (or line)")
+                i += 1
+            elif ch == "\\" and i + 1 < n_p:
+                esc = pat_s[i : i + 2]
+                esc_map = {
+                    r"\d": "any digit (`0–9`)",
+                    r"\D": "any non-digit",
+                    r"\w": "any word character (`a–z`, `A–Z`, `0–9`, `_`)",
+                    r"\W": "any non-word character",
+                    r"\s": "any whitespace character",
+                    r"\S": "any non-whitespace character",
+                    r"\b": "word boundary",
+                    r"\.": "literal dot `.`",
+                }
+                tokens_exp.append(f"- `{esc}` — {esc_map.get(esc, f'literal `{pat_s[i + 1]}`')}")
+                i += 2
+            elif ch == "[":
+                end_b = pat_s.find("]", i + 1)
+                if end_b != -1:
+                    cls = pat_s[i : end_b + 1]
+                    neg = "any character **not** in" if cls.startswith("[^") else "any character in"
+                    tokens_exp.append(f"- `{cls}` — {neg} `{cls[2:-1] if cls.startswith('[^') else cls[1:-1]}`")
+                    i = end_b + 1
+                else:
+                    i += 1
+            elif ch == "{":
+                end_c = pat_s.find("}", i + 1)
+                if end_c != -1:
+                    q = pat_s[i : end_c + 1]
+                    inner = q[1:-1]
+                    if "," in inner:
+                        lo_q, hi_q = inner.split(",", 1)
+                        q_desc = f"at least {lo_q} times" if not hi_q else f"between {lo_q} and {hi_q} times"
+                    else:
+                        q_desc = f"exactly {inner} times"
+                    tokens_exp.append(f"- `{q}` — repeat previous token {q_desc}")
+                    i = end_c + 1
+                else:
+                    i += 1
+            elif ch in "+*?":
+                q_map = {"+": "one or more times", "*": "zero or more times", "?": "optional (zero or one time)"}
+                tokens_exp.append(f"- `{ch}` — repeat previous token {q_map[ch]}")
+                i += 1
+            elif ch == ".":
+                tokens_exp.append("- `.` — any character (except newline)")
+                i += 1
+            elif ch == "|":
+                tokens_exp.append("- `|` — logical OR (alternation)")
+                i += 1
+            elif ch in "()":
+                tokens_exp.append(f"- `{ch}` — {'start' if ch == '(' else 'end'} capturing group")
+                i += 1
+            else:
+                # Group consecutive literal characters
+                j = i + 1
+                while j < n_p and pat_s[j] not in r"^$\[]{}+*?.|()":
+                    j += 1
+                lit = pat_s[i:j]
+                tokens_exp.append(f"- `{lit}` — literal `{lit}`")
+                i = j
+        return f"**Regex breakdown for `{pat_s}`** ({valid_note}):\n\n" + "\n".join(tokens_exp[:24])
+
+    # 0b. CSV <-> Markdown Table, CSV -> JSON, JSON -> CSV
+    m_c2m = re.match(
+        r"^\s*(?:please\s+)?convert\s+(?:this\s+)?csv\s+to\s+(?:a\s+)?markdown\s+table\s*[:\-–—\n]\s*(.+)$",
+        raw,
+        re.I | re.S,
+    )
+    if m_c2m:
+        rows = [r for r in csv.reader(io.StringIO(m_c2m.group(1).strip())) if any(c.strip() for c in r)]
+        if len(rows) >= 2:
+            hdr = [c.strip() for c in rows[0]]
+            sep = ["---"] * len(hdr)
+            lines_t = ["| " + " | ".join(hdr) + " |", "| " + " | ".join(sep) + " |"]
+            for r in rows[1:]:
+                padded = [c.strip() for c in r] + [""] * max(0, len(hdr) - len(r))
+                lines_t.append("| " + " | ".join(padded[: len(hdr)]) + " |")
+            return "Here is your Markdown table:\n\n" + "\n".join(lines_t)
+
+    m_c2j = re.match(
+        r"^\s*(?:please\s+)?convert\s+(?:this\s+)?csv\s+to\s+json\s*[:\-–—\n]\s*(.+)$",
+        raw,
+        re.I | re.S,
+    )
+    if m_c2j:
+        reader = csv.DictReader(io.StringIO(m_c2j.group(1).strip()))
+        records = []
+        for row in reader:
+            clean_r = {}
+            for k, v in row.items():
+                if k is None:
+                    continue
+                vs = (v or "").strip()
+                if re.fullmatch(r"-?\d+", vs):
+                    clean_r[k.strip()] = int(vs)
+                elif re.fullmatch(r"-?\d+\.\d+", vs):
+                    clean_r[k.strip()] = float(vs)
+                elif vs.lower() in {"true", "false"}:
+                    clean_r[k.strip()] = vs.lower() == "true"
+                else:
+                    clean_r[k.strip()] = vs
+            records.append(clean_r)
+        if records:
+            return "Converted CSV to JSON:\n\n```json\n" + json.dumps(records, indent=2, ensure_ascii=False) + "\n```"
+
+    m_j2c = re.match(
+        r"^\s*(?:please\s+)?convert\s+(?:this\s+)?json\s+to\s+csv\s*[:\-–—\n]\s*(.+)$",
+        raw,
+        re.I | re.S,
+    )
+    if m_j2c:
+        try:
+            data = json.loads(m_j2c.group(1).strip())
+            if isinstance(data, dict):
+                data = [data]
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                fieldnames = list(dict.fromkeys(k for item in data if isinstance(item, dict) for k in item.keys()))
+                buf = io.StringIO()
+                writer = csv.DictWriter(buf, fieldnames=fieldnames, lineterminator="\n")
+                writer.writeheader()
+                for item in data:
+                    if isinstance(item, dict):
+                        writer.writerow(item)
+                return "Converted JSON to CSV:\n\n```csv\n" + buf.getvalue().rstrip() + "\n```"
+        except json.JSONDecodeError as exc:
+            return f"**Invalid JSON** at line {exc.lineno}, column {exc.colno}: `{exc.msg}`."
+
+    # 0c. CIDR / IPv4 Subnet Calculator ("calculate subnet 192.168.1.0/24", "how many usable IPs are in a /26 subnet?")
+    m_cidr = re.search(r"\b(\d{1,3}(?:\.\d{1,3}){3}/\d{1,2})\b", raw)
+    if m_cidr:
+        try:
+            net = ipaddress.IPv4Network(m_cidr.group(1), strict=False)
+            total = net.num_addresses
+            usable = max(0, total - 2) if net.prefixlen <= 30 else (2 if net.prefixlen == 31 else 1)
+            hosts = list(net.hosts()) if total <= 4096 else []
+            first_h = str(hosts[0]) if hosts else (str(net.network_address + 1) if net.prefixlen <= 30 else str(net.network_address))
+            last_h = str(hosts[-1]) if hosts else (str(net.broadcast_address - 1) if net.prefixlen <= 30 else str(net.broadcast_address))
+            return (
+                f"**IPv4 Subnet `{net.with_prefixlen}`:**\n"
+                f"- **Network address:** `{net.network_address}`\n"
+                f"- **Broadcast address:** `{net.broadcast_address}`\n"
+                f"- **Subnet mask:** `{net.netmask}` (wildcard `{net.hostmask}`)\n"
+                f"- **Usable host range:** `{first_h}` – `{last_h}`\n"
+                f"- **Addresses:** **{usable:,} usable host IPs** ({total:,} total)"
+            )
+        except ValueError as exc:
+            return f"Invalid CIDR `{m_cidr.group(1)}`: {exc}."
+
+    m_pfx = re.search(r"\bsubnet\b[^/]{0,20}/(\d{1,2})\b|(?<![0-9a-zA-Z])/(\d{1,2})\s+subnet\b", low)
+    if m_pfx:
+        pfx = int(m_pfx.group(1) or m_pfx.group(2))
+        if 0 <= pfx <= 32:
+            net = ipaddress.IPv4Network(f"10.0.0.0/{pfx}", strict=False)
+            total = net.num_addresses
+            usable = max(0, total - 2) if pfx <= 30 else (2 if pfx == 31 else 1)
+            return (
+                f"A **`/{pfx}`** IPv4 subnet (netmask `{net.netmask}`) has **{total:,} total addresses** "
+                f"and **{usable:,} usable host IPs** (excluding network & broadcast addresses)."
+            )
+
+    # 0d. HTTP Query-String Parser ("parse query parameters from https://...")
+    if re.search(r"\bquery\s+(?:param(?:eter)?s?|string)\b", low) and re.search(r"https?://\S+|\?\w+=", raw, re.I):
+        m_url = re.search(r"(https?://\S+|\?\S+)", raw, re.I)
+        if m_url:
+            sp = urlsplit(m_url.group(1).rstrip(").,;"))
+            qs = parse_qs(sp.query, keep_blank_values=True)
+            if qs:
+                rows_q = ["| Parameter | Value(s) |", "| --- | --- |"]
+                for k, vals in qs.items():
+                    v_disp = f"`{vals[0]}`" if len(vals) == 1 else ", ".join(f"`{v}`" for v in vals)
+                    rows_q.append(f"| `{k}` | {v_disp} |")
+                base = f"{sp.scheme}://{sp.netloc}{sp.path}" if sp.scheme else "(relative URL)"
+                return f"**Parsed query parameters** from `{base}`:\n\n" + "\n".join(rows_q)
 
     # 0a. CSS Hex <-> RGB (+ HSL) color conversion (check BEFORE integer base conversion!)
     m_hex_col = re.search(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", raw)

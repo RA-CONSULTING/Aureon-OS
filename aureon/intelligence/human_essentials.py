@@ -626,7 +626,7 @@ def _fmt_num(v: float) -> str:
 def handle_arithmetic(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
     low = text.lower()
-    # 0a. Basic trigonometry & logarithms ("what is sin(30 degrees)", "cos(60 deg)", "tan(45 degrees)", "log10(1000)")
+    # 0a. Basic trigonometry & logarithms ("what is sin(30 degrees)", "log2(1024)", "log10(1000)", "ln(10)")
     m_trig = re.search(
         r"\b(sin|cos|tan)\s*\(\s*(-?\d+(?:\.\d+)?)\s*(degrees?|deg|°|radians?|rad)?\s*\)"
         r"|\b(sin|cos|tan)\s+(?:of\s+)?(-?\d+(?:\.\d+)?)\s*(degrees?|deg|°|radians?|rad)\b",
@@ -645,6 +645,118 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
             val = 0.0
         unit_lbl = "°" if is_deg else " rad"
         return f"`{fn_nm}({ang:g}{unit_lbl})` = **{_fmt_num(round(val, 6))}**"
+
+    m_log = re.search(
+        r"\b(log2|log10|ln|log)\s*\(\s*(e|\d+(?:\.\d+)?)\s*\)"
+        r"|\b(log2|log10|ln)\s+(?:of\s+)?(e|\d+(?:\.\d+)?)\b"
+        r"|\b(?:log\s+base\s+(\d+(?:\.\d+)?)|natural\s+log(?:arithm)?)\s+of\s+(e|\d+(?:\.\d+)?)\b",
+        low,
+    )
+    if m_log:
+        raw_arg = m_log.group(2) or m_log.group(4) or m_log.group(6)
+        x_val = math.e if raw_arg == "e" else float(raw_arg)
+        if x_val <= 0:
+            return f"Logarithm of `{raw_arg}` is undefined for real numbers (argument must be positive)."
+        if m_log.group(5):
+            base_v = float(m_log.group(5))
+            if base_v <= 0 or base_v == 1:
+                return f"Logarithm base `{base_v:g}` is undefined (base must be positive and not 1)."
+            res_l = math.log(x_val, base_v)
+            lbl_l = f"log_{base_v:g}({raw_arg})"
+        else:
+            fn_l = (m_log.group(1) or m_log.group(3) or "ln").lower()
+            if fn_l == "log2":
+                res_l, lbl_l = math.log2(x_val), f"log2({raw_arg})"
+            elif fn_l in {"log10", "log"}:
+                res_l, lbl_l = math.log10(x_val), f"log10({raw_arg})"
+            else:
+                res_l, lbl_l = math.log(x_val), f"ln({raw_arg})"
+        return f"`{lbl_l}` = **{_fmt_num(round(res_l, 6))}**"
+
+    # 0a1. Combinatorics: nCr (combinations) & nPr (permutations)
+    m_comb_a = re.search(
+        r"\bchoose\s+(\d{1,5})\s+(?:[a-z]+\s+){0,2}?from\s+(\d{1,5})\b",
+        low,
+    )
+    m_comb_b = re.search(
+        r"\b(\d{1,5})\s+(?:choose|c)\s+(\d{1,5})\b|\bc\s*\(\s*(\d{1,5})\s*,\s*(\d{1,5})\s*\)",
+        low,
+    )
+    if m_comb_a or m_comb_b:
+        if m_comb_a:
+            k_c, n_c = int(m_comb_a.group(1)), int(m_comb_a.group(2))
+        else:
+            n_c = int(m_comb_b.group(1) or m_comb_b.group(3))
+            k_c = int(m_comb_b.group(2) or m_comb_b.group(4))
+        if 0 <= k_c <= n_c <= 5000:
+            res_c = math.comb(n_c, k_c)
+            return f"`C({n_c}, {k_c})` = `{n_c}! / ({k_c}! × {n_c - k_c}!)` = **{res_c:,}** ways."
+
+    m_perm_a = re.search(
+        r"\b(?:permutations?|arrange|arrangements?)\s+(?:of\s+)?(\d{1,5})\s+(?:[a-z]+\s+){0,2}?from\s+(\d{1,5})\b",
+        low,
+    )
+    m_perm_b = re.search(
+        r"\b(\d{1,5})\s+(?:permute|p)\s+(\d{1,5})\b|\bp\s*\(\s*(\d{1,5})\s*,\s*(\d{1,5})\s*\)",
+        low,
+    )
+    if m_perm_a or m_perm_b:
+        if m_perm_a:
+            k_p, n_p = int(m_perm_a.group(1)), int(m_perm_a.group(2))
+        else:
+            n_p = int(m_perm_b.group(1) or m_perm_b.group(3))
+            k_p = int(m_perm_b.group(2) or m_perm_b.group(4))
+        if 0 <= k_p <= n_p <= 5000:
+            res_p = math.perm(n_p, k_p)
+            return f"`P({n_p}, {k_p})` = `{n_p}! / {n_p - k_p}!` = **{res_p:,}**."
+
+    # 0a1b. Ohm's Law & Electrical Power (V = I*R, P = V*I)
+    if re.search(r"\b(ohm'?s?|volts?|amps?|amperes?|watts?|current|voltage|resistance|resistor|power)\b", low):
+        m_v = re.search(r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*(?:volts?|v)\b", low)
+        m_i = re.search(r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*(milliamps?|ma|amperes?|amps?|a)\b", low)
+        m_r = re.search(r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*(kω|k\s*ohms?|kohms?|ω|ohms?)\b", low)
+        m_p = re.search(r"(?<![a-z0-9])(\d+(?:\.\d+)?)\s*(milliwatts?|mw|kilowatts?|kw|watts?|w)\b", low)
+        vals_e: Dict[str, float] = {}
+        if m_v:
+            vals_e["V"] = float(m_v.group(1))
+        if m_i:
+            u_i = m_i.group(2)
+            vals_e["I"] = float(m_i.group(1)) * (1e-3 if u_i.startswith(("milli", "ma")) else 1.0)
+        if m_r:
+            u_r = m_r.group(2)
+            vals_e["R"] = float(m_r.group(1)) * (1e3 if u_r.startswith("k") else 1.0)
+        if m_p:
+            u_p = m_p.group(2)
+            mult = 1e-3 if u_p.startswith(("milli", "mw")) else (1e3 if u_p.startswith(("kilo", "kw")) else 1.0)
+            vals_e["P"] = float(m_p.group(1)) * mult
+        if len(vals_e) >= 2:
+            V, I, R, P = vals_e.get("V"), vals_e.get("I"), vals_e.get("R"), vals_e.get("P")
+            if V is not None and R is not None and R > 0:
+                I = V / R
+                P = V * I
+            elif V is not None and I is not None and I > 0:
+                R = V / I
+                P = V * I
+            elif I is not None and R is not None:
+                V = I * R
+                P = V * I
+            elif P is not None and V is not None and V > 0:
+                I = P / V
+                R = (V * V) / P if P > 0 else 0.0
+            elif P is not None and I is not None and I > 0:
+                V = P / I
+                R = P / (I * I)
+            elif P is not None and R is not None and R > 0 and P >= 0:
+                I = math.sqrt(P / R)
+                V = I * R
+            if all(x is not None for x in (V, I, R, P)):
+                return (
+                    f"Using **Ohm's Law** (`V = I × R`) and **Electrical Power** (`P = V × I`):\n"
+                    f"- **Voltage (`V`):** **{_fmt_num(round(V, 4))} V**\n"
+                    f"- **Current (`I`):** **{_fmt_num(round(I, 4))} A**\n"
+                    f"- **Resistance (`R`):** **{_fmt_num(round(R, 4))} Ω**\n"
+                    f"- **Power (`P`):** **{_fmt_num(round(P, 4))} W**"
+                )
 
     # 0a2. Geometry: Circle area & circumference, Right-triangle hypotenuse
     m_circ = re.search(
@@ -693,6 +805,51 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
                     f"- **Median:** **{_fmt_num(round(med_v, 4))}**\n"
                     f"- **Standard deviation (population σ):** **{_fmt_num(round(pstd, 4))}** *(sample s: **{_fmt_num(round(sstd, 4))}**)*\n"
                     f"- **Min / Max / Sum:** `{min(vals):g}` / `{max(vals):g}` / `{sum(vals):g}`"
+                )
+
+    # 0a4a. Quadratic equation solver ("solve x^2 - 5x + 6 = 0", "solve 2x² - 7x + 3 = 0 for x")
+    m_quad = re.search(r"\bsolve\s+([0-9a-zA-Z.+\-*^²\s]+=[0-9a-zA-Z.+\-*^²\s]+?)(?:\s+for\s+([a-z]))?\s*$", low)
+    if m_quad and ("^2" in m_quad.group(1) or "²" in m_quad.group(1) or "**2" in m_quad.group(1)):
+        eq_q = m_quad.group(1).strip().replace("²", "^2").replace("**2", "^2")
+        var_q = m_quad.group(2) or (re.search(r"[a-z]", eq_q).group(0) if re.search(r"[a-z]", eq_q) else "")
+        if var_q and eq_q.count("=") == 1 and re.fullmatch(rf"[0-9.+\-\s=^{var_q}]+", eq_q):
+            lhs_q, rhs_q = [side.replace(" ", "") for side in eq_q.split("=", 1)]
+            def _parse_quad(side: str, var: str) -> Tuple[float, float, float]:
+                qa, qb, qc = 0.0, 0.0, 0.0
+                for tok in re.findall(rf"[+\-]?(?:\d+(?:\.\d+)?{var}\^2|{var}\^2|\d+(?:\.\d+)?{var}|{var}|\d+(?:\.\d+)?)", side):
+                    if tok.endswith(f"{var}^2"):
+                        c_part = tok[: -(len(var) + 2)]
+                        qa += 1.0 if c_part in {"", "+"} else (-1.0 if c_part == "-" else float(c_part))
+                    elif tok.endswith(var):
+                        c_part = tok[: -len(var)]
+                        qb += 1.0 if c_part in {"", "+"} else (-1.0 if c_part == "-" else float(c_part))
+                    else:
+                        qc += float(tok)
+                return qa, qb, qc
+            a1, b1, c1 = _parse_quad(lhs_q, var_q)
+            a2, b2, c2 = _parse_quad(rhs_q, var_q)
+            qa, qb, qc = a1 - a2, b1 - b2, c1 - c2
+            if abs(qa) > 1e-12:
+                disc = qb * qb - 4.0 * qa * qc
+                if disc > 1e-12:
+                    sq = math.sqrt(disc)
+                    r1 = (-qb + sq) / (2.0 * qa)
+                    r2 = (-qb - sq) / (2.0 * qa)
+                    return (
+                        f"Solving quadratic `{eq_q}` (`a={qa:g}`, `b={qb:g}`, `c={qc:g}`, discriminant `Δ = {_fmt_num(round(disc, 6))}`):\n"
+                        f"- Two real roots: **`{var_q} = {_fmt_num(round(r1, 6))}`** and **`{var_q} = {_fmt_num(round(r2, 6))}`**"
+                    )
+                if abs(disc) <= 1e-12:
+                    r0 = -qb / (2.0 * qa)
+                    return (
+                        f"Solving quadratic `{eq_q}` (`a={qa:g}`, `b={qb:g}`, `c={qc:g}`, discriminant `Δ = 0`):\n"
+                        f"- One repeated real root: **`{var_q} = {_fmt_num(round(r0, 6))}`**"
+                    )
+                re_p = -qb / (2.0 * qa)
+                im_p = math.sqrt(-disc) / abs(2.0 * qa)
+                return (
+                    f"Solving quadratic `{eq_q}` (`a={qa:g}`, `b={qb:g}`, `c={qc:g}`, discriminant `Δ = {_fmt_num(round(disc, 6))}` < 0):\n"
+                    f"- Two complex roots: **`{var_q} = {_fmt_num(round(re_p, 6))} ± {_fmt_num(round(im_p, 6))}i`**"
                 )
 
     # 0a4. Linear equation solver ("solve 2x + 5 = 17 for x")
@@ -2427,7 +2584,7 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
 def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     """Return {"reply", "handler", ...} for confidently-handled everyday turns, else None."""
     raw_text = (last_user or "").strip()
-    if not raw_text or len(raw_text) > 5000:
+    if not raw_text or len(raw_text) > 5000 or "### Attached File:" in raw_text:
         return None
     text = normalize_human_typos(raw_text)
     prior = [t for t in prior if t.get("role") in ("user", "assistant")]

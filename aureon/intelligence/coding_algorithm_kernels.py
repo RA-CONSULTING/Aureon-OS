@@ -211,7 +211,12 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "safe_ast_expression_compiler", 5
 
     # Tier 3: Playable Interactive Game Engines (pure-stdlib, deterministic Test-Pilot verified)
-    if "snake" in hay and any(k in hay for k in ("game", "build", "make", "create", "write", "code", "arcade", "play")):
+    if (
+        "snake" in hay
+        and "snake_case" not in hay
+        and "snake case" not in hay
+        and any(k in hay for k in ("game", "arcade", "play", "grid"))
+    ):
         return "snake_grid_game", 3
     if any(k in hay for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
         return "tic_tac_toe_game", 3
@@ -300,6 +305,10 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         r"\b(size|chunks?|batches?)\b", hay
     ):
         return "chunk_list", 1
+    if ("camel" in hay and "snake" in hay) or "camel_to_snake" in hay or "snake_to_camel" in hay:
+        return "camel_to_snake", 1
+    if re.search(r"\b(deep|recursive|nested)\b", hay) and "merge" in hay and re.search(r"\b(dicts?|dictionar(?:y|ies)|mappings?)\b", hay):
+        return "deep_merge_dicts", 1
     if "merge" in hay and "sorted" in hay and re.search(r"\b(lists?|arrays?)\b", hay):
         return "merge_sorted_lists", 1
     if "csv" in hay and re.search(r"\b(average|mean|column|parse|read|sum)\b", hay):
@@ -2238,6 +2247,56 @@ def chunk_list(items: List[Any], size: int) -> List[List[Any]]:
     return code, target, "O(n) list batcher splitting any sequence into fixed-size chunks with positive-size validation."
 
 
+def _kernel_camel_to_snake(spec: CodingSpec) -> Tuple[str, str, str]:
+    low_p = spec.raw_prompt.lower()
+    if "snake_to_camel" in low_p or re.search(r"snake[_\s]?case\s+to\s+camel", low_p):
+        default_name = "snake_to_camel"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''def snake_to_camel(name: str) -> str:
+    """Convert a snake_case identifier to camelCase."""
+    parts = [p for p in name.strip("_").split("_") if p]
+    if not parts:
+        return ""
+    return parts[0].lower() + "".join(p.capitalize() for p in parts[1:])
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "O(n) snake_case-to-camelCase converter handling leading/trailing/multiple underscores."
+    default_name = "camel_to_snake"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import re
+
+
+def camel_to_snake(name: str) -> str:
+    """Convert camelCase or PascalCase (including acronyms like HTTPServerError) to snake_case."""
+    s1 = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\\1_\\2", name)
+    s2 = re.sub(r"([a-z0-9])([A-Z])", r"\\1_\\2", s1)
+    return re.sub(r"[\\s\\-]+", "_", s2).lower()
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Acronym-safe regex converter from camelCase/PascalCase to snake_case."
+
+
+def _kernel_deep_merge_dicts(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "deep_merge_dicts"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import copy
+from typing import Any, Dict
+
+
+def deep_merge_dicts(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    """Recursively merge two nested dictionaries without mutating either input."""
+    result: Dict[str, Any] = copy.deepcopy(base)
+    for key, val in override.items():
+        if key in result and isinstance(result[key], dict) and isinstance(val, dict):
+            result[key] = deep_merge_dicts(result[key], val)
+        else:
+            result[key] = copy.deepcopy(val)
+    return result
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Non-mutating recursive deep merge for nested Python dictionaries."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2251,6 +2310,8 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "is_valid_json": _kernel_is_valid_json,
     "is_leap_year": _kernel_is_leap_year,
     "chunk_list": _kernel_chunk_list,
+    "camel_to_snake": _kernel_camel_to_snake,
+    "deep_merge_dicts": _kernel_deep_merge_dicts,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2436,6 +2497,31 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f"assert {fn}([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]",
             f"assert {fn}([], 3) == []",
             f'try:\n    {fn}([1, 2], 0)\n    raise AssertionError("expected ValueError")\nexcept ValueError:\n    pass',
+        ])
+    elif fam == "camel_to_snake":
+        low_p = spec.raw_prompt.lower()
+        if "snake_to_camel" in low_p or re.search(r"snake[_\s]?case\s+to\s+camel", low_p):
+            fn = sym or "snake_to_camel"
+            blocks.extend([
+                f'assert {fn}("user_profile_settings") == "userProfileSettings"',
+                f'assert {fn}("hello_world") == "helloWorld"',
+                f'assert {fn}("") == ""',
+            ])
+        else:
+            fn = sym or "camel_to_snake"
+            blocks.extend([
+                f'assert {fn}("camelCase") == "camel_case"',
+                f'assert {fn}("PascalCase") == "pascal_case"',
+                f'assert {fn}("HTTPServerError") == "http_server_error"',
+                f'assert {fn}("already_snake") == "already_snake"',
+            ])
+    elif fam == "deep_merge_dicts":
+        fn = sym or "deep_merge_dicts"
+        blocks.extend([
+            f'_a = {{"a": 1, "b": {{"x": 10, "y": 20}}}}; _b = {{"b": {{"y": 99, "z": 30}}, "c": 3}}',
+            f'assert {fn}(_a, _b) == {{"a": 1, "b": {{"x": 10, "y": 99, "z": 30}}, "c": 3}}',
+            f'assert _a == {{"a": 1, "b": {{"x": 10, "y": 20}}}}',
+            f'assert {fn}({{}}, {{"k": {{"v": 1}}}}) == {{"k": {{"v": 1}}}}',
         ])
     elif fam == "merge_sorted_lists":
         fn = sym or "merge_sorted_lists"

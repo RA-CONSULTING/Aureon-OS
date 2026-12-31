@@ -526,6 +526,13 @@ class DynamicLexiconEncyclopedia:
             return None
         relevant = [r for r in results if any(st in r["definition"].lower() for st in q_stems)]
         final = relevant if relevant else results
+        # Rank everyday/standard words ahead of rare/archaic/obsolete dictionary entries
+        final = sorted(
+            final,
+            key=lambda r: 1
+            if re.match(r"^\s*\([^)]*\b(?:rare|archaic|obsolete|dated|dialect|slang|historical)\b", r["definition"], re.I)
+            else 0,
+        )
         return final[:5]
 
     def lookup_chemical_formula(self, substance: str) -> Optional[Dict[str, Any]]:

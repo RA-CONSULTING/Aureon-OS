@@ -793,6 +793,93 @@ def test_pass18_repo_math_dev_writing_kernels_and_encyclopedia_cache(tmp_path) -
     assert "### Early life" in lex2.format_encyclopedia(e_hit)
 
 
+def test_pass20_pro_workbench_regex_csv_cidr_math_cases_kernels_and_targeted_ast() -> None:
+    from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+
+    # Regex tester & explainer
+    r_rt = try_human_essentials(r"test regex ^\d{4}-\d{2}-\d{2}$ against 2026-12-31, 31-12-2026, 2026-1-5", [])
+    assert r_rt and "2026-12-31" in r_rt["reply"] and "MATCH" in r_rt["reply"] and "NO MATCH" in r_rt["reply"]
+    r_re = try_human_essentials(r"explain this regex: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", [])
+    assert r_re and "start of string" in r_re["reply"].lower() and "end of string" in r_re["reply"].lower()
+
+    # CSV <-> Markdown / JSON, SQL CREATE TABLE, CIDR subnet, Query-string parser
+    r_cm = try_human_essentials("convert this CSV to a markdown table:\nname,role,city\nGary,Founder,Belfast\nAda,Mathematician,London", [])
+    assert r_cm and "| name | role | city |" in r_cm["reply"] and "| Gary | Founder | Belfast |" in r_cm["reply"]
+    r_jc = try_human_essentials('convert this JSON to CSV: [{"name":"Gary","city":"Belfast"},{"name":"Ada","city":"London"}]', [])
+    assert r_jc and "name,city" in r_jc["reply"] and "Gary,Belfast" in r_jc["reply"]
+    r_cj = try_human_essentials("convert this CSV to JSON:\nname,age\nGary,40\nAda,36", [])
+    assert r_cj and '"name": "Gary"' in r_cj["reply"] and '"age": 40' in r_cj["reply"]
+    r_ddl = try_human_essentials("write a SQL CREATE TABLE statement for users with id, email, name, created_at", [])
+    assert r_ddl and "CREATE TABLE users" in r_ddl["reply"] and "PRIMARY KEY" in r_ddl["reply"] and "email" in r_ddl["reply"]
+    r_sub = try_human_essentials("calculate subnet 192.168.1.0/24", [])
+    assert r_sub and "255.255.255.0" in r_sub["reply"] and "254" in r_sub["reply"]
+    r_sub2 = try_human_essentials("how many usable IPs are in a /26 subnet?", [])
+    assert r_sub2 and "62" in r_sub2["reply"]
+    r_qs = try_human_essentials("parse query parameters from https://api.example.com/items?page=2&sort=desc&tag=ai&tag=fpga", [])
+    assert r_qs and "`page`" in r_qs["reply"] and "`2`" in r_qs["reply"] and "`fpga`" in r_qs["reply"]
+
+    # List dedup/sort, case converters, README template
+    r_dd = try_human_essentials("deduplicate and sort this list: banana, apple, cherry, apple, date, banana", [])
+    assert r_dd and "apple, banana, cherry, date" in r_dd["reply"] and "2 duplicates removed" in r_dd["reply"]
+    r_sn = try_human_essentials("convert hello world example to snake_case", [])
+    assert r_sn and "`hello_world_example`" in r_sn["reply"]
+    r_ca = try_human_essentials("convert user_profile_settings to camelCase", [])
+    assert r_ca and "`userProfileSettings`" in r_ca["reply"]
+    r_tc = try_human_essentials("convert this text to title case: the quick brown fox jumps over the lazy dog", [])
+    assert r_tc and "`The Quick Brown Fox Jumps over the Lazy Dog`" in r_tc["reply"]
+    r_rm = try_human_essentials("generate a clean README template for a Python CLI project", [])
+    assert r_rm and "## Installation" in r_rm["reply"] and "## Usage" in r_rm["reply"]
+
+    # Quadratic solver, logarithms, combinatorics, Ohm's law
+    r_q = try_human_essentials("solve x^2 - 5x + 6 = 0", [])
+    assert r_q and "`x = 3`" in r_q["reply"] and "`x = 2`" in r_q["reply"]
+    r_l2 = try_human_essentials("what is log2(1024)", [])
+    assert r_l2 and "**10**" in r_l2["reply"]
+    r_l10 = try_human_essentials("what is log10(1000)", [])
+    assert r_l10 and "**3**" in r_l10["reply"]
+    r_c = try_human_essentials("how many ways can you choose 3 items from 10?", [])
+    assert r_c and "**120**" in r_c["reply"]
+    r_p = try_human_essentials("what is 10 permute 3?", [])
+    assert r_p and "**720**" in r_p["reply"]
+    r_ohm = try_human_essentials("calculate current and power for 12V and 4 ohms", [])
+    assert r_ohm and "**3 A**" in r_ohm["reply"] and "**36 W**" in r_ohm["reply"]
+
+    # Verified camel_to_snake & deep_merge_dicts kernels (and camel_to_snake must NOT hijack into SnakeGame!)
+    r_dm_dev = try_human_essentials("write a Python function to deep merge two nested dictionaries", [])
+    assert r_dm_dev is None  # must fall through shallow merge idiom to verified coding kernel
+    for prompt, fam in (
+        ("write a Python function to convert camelCase to snake_case", "camel_to_snake"),
+        ("write a Python function to deep merge two nested dictionaries", "deep_merge_dicts"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+
+    # Targeted @file.py AST Q&A ("which function handles JWT?")
+    sample_py = (
+        '"""Auth utilities."""\n'
+        "import base64\n\n"
+        "def format_color(h: str) -> str:\n"
+        '    """Convert hex color."""\n'
+        "    return h.upper()\n\n"
+        "def decode_jwt_token(token: str) -> dict:\n"
+        '    """Decode a JWT header and payload locally."""\n'
+        "    parts = token.split('.')\n"
+        "    return {'parts': len(parts)}\n"
+    )
+    padded = "\n".join(f"# pad {i}" for i in range(25))
+    attached_q = (
+        "which function handles JWT?\n\n"
+        f"### Attached File: `demo/auth.py` (38 lines, 980 chars)\n"
+        f"```python\n{sample_py}\n{padded}\n```"
+    )
+    eng = FlagshipAureonLLM(allow_network=False)
+    out = eng.complete([{"role": "user", "content": attached_q}], enable_on_the_fly=True)
+    assert out["ok"] is True
+    assert out["mode"] == "unified_flagship_32k_code_analysis"
+    assert "decode_jwt_token" in out["reply"] and "Decode a JWT header" in out["reply"]
+
+
+
 
 
 
