@@ -1923,6 +1923,38 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
+        # Mode A6e: Mycelial P2P Spore-Node Knowledge, Analytics & Cooperative Neural Task Mesh
+        if enable_on_the_fly and last_user:
+            from aureon.p2p.mesh_bridge import handle_p2p_mesh_prompt, is_p2p_mesh_prompt
+
+            if is_p2p_mesh_prompt(last_user):
+                pm_res = handle_p2p_mesh_prompt(last_user)
+                pm_reply = str(pm_res.get("reply") or "").strip()
+                pm_tools = ["mycelial_p2p_spore_mesh", "ed25519_spore_protocol", "cooperative_neural_mesh"]
+                pm_fb = _emit_turn_5wh(pm_reply, "mycelial_p2p_spore_mesh", pm_tools)
+                return {
+                    "ok": bool(pm_res.get("ok")),
+                    "blocked": False,
+                    "reply": pm_reply,
+                    "mode": "mycelial_p2p_spore_mesh",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": pm_tools,
+                    "mesh_receipt": pm_res.get("mesh_receipt"),
+                    "system_schematic": turn_schematic,
+                    "hnc_feedback": pm_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["mycelial_p2p_spore_mesh"],
+                        "tools_executed": pm_tools,
+                        "word_count": len(pm_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
         # Mode A7: Prompt-Time Compositional ECS Architecture Compiler & 6-Stage GPU Game Studio
         # Compiles genuinely distinct spatial topologies, parametric rigs & composable ECS modules!
         if (

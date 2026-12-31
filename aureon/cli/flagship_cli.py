@@ -162,6 +162,7 @@ KNOWN_SUBCOMMANDS = frozenset(
         "voice",
         "serve",
         "bench",
+        "mesh",
     }
 )
 
@@ -3079,6 +3080,27 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_bench = sub.add_parser("bench", parents=[common], help="Run quick operational smoke, naked GGUF, or 23-turn E2E suite")
     p_bench.add_argument("suite", nargs="?", default="quick", choices=("quick", "naked", "e2e"))
 
+    # 15. mesh (Mycelial P2P Spore-Node Knowledge, Analytics & Distributed Neural Task Mesh)
+    p_mesh = sub.add_parser(
+        "mesh",
+        parents=[common],
+        help="Mycelial P2P Spore-Node knowledge, analytics & distributed cooperative neural task mesh",
+    )
+    p_mesh.add_argument(
+        "action",
+        nargs="?",
+        default="status",
+        choices=("status", "demo", "start", "serve", "stop", "search"),
+    )
+    p_mesh.add_argument("query", nargs="*", help="Search query when action=search")
+    p_mesh.add_argument("--host", default="127.0.0.1", help="Bind address for local Spore Node (e.g. 0.0.0.0 for LAN/Internet)")
+    p_mesh.add_argument("--port", type=int, default=17410, help="TCP port for local Spore Node (0 for ephemeral)")
+    p_mesh.add_argument("--peer", action="append", default=[], help="Bootstrap peer HOST:PORT (repeatable)")
+    p_mesh.add_argument("--nodes", type=int, default=3, help="Number of live TCP Spore Nodes for `aureon mesh demo` (3-7)")
+    p_mesh.add_argument("--no-tasks", action="store_true", help="Disable opt-in cooperative neural task execution for peers")
+    p_mesh.add_argument("--no-analytics", action="store_true", help="Disable opt-in open-source analytics sharing")
+    p_mesh.add_argument("--seconds", type=int, default=0, help="Keep `mesh serve` alive for N seconds (0 = until Ctrl+C)")
+
     return ap
 
 
@@ -3096,7 +3118,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
-        "--theme", "--interval", "--frames",
+        "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds",
     }
     i = 0
     first_pos: str | None = None
@@ -3830,6 +3852,58 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             console.print_json(data=summary_q)
         return 0 if all_ok else 1
+
+    if cmd == "mesh":
+        from aureon.p2p.mesh_bridge import run_mesh_cli, stop_local_spore_node
+
+        act = str(getattr(args, "action", "status") or "status").strip().lower()
+        q_txt = " ".join(getattr(args, "query", []) or []).strip()
+        eff_act = "start" if act == "serve" else act
+        res_m = run_mesh_cli(
+            eff_act,
+            host=str(getattr(args, "host", "127.0.0.1") or "127.0.0.1"),
+            port=int(getattr(args, "port", 17410)),
+            peers=getattr(args, "peer", []) or [],
+            query=q_txt,
+            nodes=int(getattr(args, "nodes", 3)),
+            no_tasks=bool(getattr(args, "no_tasks", False)),
+            no_analytics=bool(getattr(args, "no_analytics", False)),
+        )
+        if act == "serve" and res_m.get("ok"):
+            secs = int(getattr(args, "seconds", 0))
+            if not args.json:
+                console.print(
+                    Panel(
+                        f"**Spore Node ONLINE:** `{res_m.get('node_id')}`\n"
+                        f"**Listening:** `{res_m.get('host')}:{res_m.get('port')}`\n"
+                        f"**Ed25519 PubKey:** `{str(res_m.get('public_key_hex') or '')[:32]}...`\n"
+                        f"**Policies:** knowledge=`{(res_m.get('policy') or {}).get('share_knowledge')}` · "
+                        f"analytics=`{(res_m.get('policy') or {}).get('share_analytics')}` · "
+                        f"cooperative_tasks=`{(res_m.get('policy') or {}).get('allow_cooperative_tasks')}`\n"
+                        f"**Peers Connected:** `{len(res_m.get('bootstrap_results') or [])}` · "
+                        f"Press Ctrl+C to stop.",
+                        title="◆ Aureon Mycelial P2P Spore Node (Live TCP)",
+                        border_style="bright_cyan",
+                    )
+                )
+            try:
+                if secs > 0:
+                    time.sleep(secs)
+                else:
+                    while True:
+                        time.sleep(1.0)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                stop_local_spore_node()
+            if args.json:
+                print(json.dumps(res_m, indent=2, ensure_ascii=False, default=str))
+            return 0
+        if args.json:
+            print(json.dumps(res_m, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(res_m, default=str)))
+        return 0 if res_m.get("ok", True) else 1
 
     return 0
 

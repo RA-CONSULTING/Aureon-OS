@@ -327,6 +327,30 @@ def learn_language_on_the_fly(
         )
     except Exception:
         pass
+
+    # Auto-relay newly learned language onto Aureon's live Mycelial P2P Spore Mesh (opt-in, non-blocking)
+    try:
+        from aureon.p2p.mesh_bridge import relay_learned_knowledge_if_active
+
+        p2p_res = relay_learned_knowledge_if_active(
+            topic=f"Learned Language: {hint['name']} ({hint['ext']})",
+            summary=str(profile.get("wiki_summary") or f"Polyglot profile for {hint['name']} ({hint['paradigm']})."),
+            domain="programming_languages",
+            kind="learned_language",
+            payload={
+                "key": key,
+                "name": hint["name"],
+                "ext": hint["ext"],
+                "manifest": hint["manifest"],
+                "paradigm": hint["paradigm"],
+                "compiler": hint["compiler"],
+            },
+            godel_id=godel_id,
+        )
+        if p2p_res is not None:
+            profile["p2p_mesh_relay"] = p2p_res
+    except Exception:
+        pass
     return profile
 
 
