@@ -825,6 +825,9 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
         return False, "", "no top-level function or class defined"
 
     fn = top_fns[0]
+    # Reject unrelated recycled function names (e.g., drafting `is_prime` for a power-of-two prompt)
+    if fn.name == "is_prime" and "prime" not in low_p:
+        return False, "", "drafted unrelated `is_prime` function for non-prime prompt"
     # Reject hallucinated extra required params like `target` when user never mentioned target
     req_count = len(fn.args.args) - len(fn.args.defaults)
     req_args = fn.args.args[:req_count]
@@ -856,6 +859,9 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
     if any(x is None for x in sample_args):
         return False, "", "could not infer smoke-test arguments"
     call_expr = f"{fn.name}({', '.join(sample_args)})"
+    wants_bool = bool(re.search(r"\b(?:check\s+(?:if|whether)|test\s+(?:if|whether)|determine\s+(?:if|whether)|returns?\s+(?:a\s+)?bool)\b", low_p))
+    if wants_bool:
+        return True, f"_smoke_res = {call_expr}\nassert isinstance(_smoke_res, bool)", ""
     return True, f"_smoke_res = {call_expr}\nassert _smoke_res is not None or _smoke_res is None", ""
 
 

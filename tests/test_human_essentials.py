@@ -520,5 +520,130 @@ def test_pass12_traceback_idioms_calculators_rewrite_and_ast_file_analysis() -> 
     assert out["reply"].count("```") % 2 == 0
 
 
+def test_dynamic_lexicon_cache_pronouns_fractions_cups_and_pass14_guards(tmp_path) -> None:
+    from aureon.intelligence.dynamic_lexicon_encyclopedia import DynamicLexiconEncyclopedia
+    from aureon.intelligence.human_essentials import resolve_conversational_pronouns
+    from aureon_fusion.api_communion import _wikipedia_search_candidates
+
+    # Offline cache verification for DynamicLexiconEncyclopedia (zero network required)
+    cache_file = tmp_path / "lex_cache.json"
+    lex = DynamicLexiconEncyclopedia(cache_path=cache_file)
+    lex._put_cached(
+        "words",
+        "ubiquitous",
+        {
+            "word": "ubiquitous",
+            "phonetic": "/juːˈbɪk.wɪ.təs/",
+            "meanings": [{"pos": "adjective", "definitions": ["Present, appearing, or found everywhere."]}],
+            "synonyms": ["omnipresent", "pervasive"],
+            "antonyms": ["rare"],
+            "examples": ["Smartphones have become ubiquitous."],
+            "source": "dictionaryapi_dev",
+            "url": "https://en.wiktionary.org/wiki/ubiquitous",
+        },
+    )
+    lex._put_cached(
+        "compounds",
+        "table salt",
+        {
+            "substance": "table salt",
+            "title": "Sodium Chloride",
+            "formula": "NaCl",
+            "hill_formula": "ClNa",
+            "iupac": "sodium chloride",
+            "molecular_weight": "58.44",
+            "cid": 5234,
+            "url": "https://pubchem.ncbi.nlm.nih.gov/compound/5234",
+        },
+    )
+    lex._put_cached(
+        "words",
+        "definately",
+        {
+            "word": "definately",
+            "phonetic": "",
+            "meanings": [{"pos": "adverb", "definitions": ["Misspelling of definitely."]}],
+            "synonyms": [],
+            "antonyms": [],
+            "examples": [],
+            "source": "wiktionary_rest",
+            "url": "https://en.wiktionary.org/wiki/definately",
+        },
+    )
+    lex._put_cached(
+        "words",
+        "definitely",
+        {
+            "word": "definitely",
+            "phonetic": "/ˈdɛf.nɪt.li/",
+            "meanings": [{"pos": "adverb", "definitions": ["Without question and beyond doubt."]}],
+            "synonyms": [],
+            "antonyms": [],
+            "examples": [],
+            "source": "dictionaryapi_dev",
+            "url": "https://en.wiktionary.org/wiki/definitely",
+        },
+    )
+    # Reload fresh instance from disk to verify persistence
+    lex2 = DynamicLexiconEncyclopedia(cache_path=cache_file)
+    r_def = lex2.handle("define ubiquitous")
+    assert r_def and "found everywhere" in r_def["reply"] and "cached" in r_def["reply"]
+    r_chem = lex2.handle("what is the chemical formula for table salt")
+    assert r_chem and "`NaCl`" in r_chem["reply"] and "58.44" in r_chem["reply"]
+    r_sp = lex2.handle("how do you spell definately")
+    assert r_sp and "`definitely`" in r_sp["reply"] and "(not `definately`)" in r_sp["reply"]
+
+    # Pronoun coreference resolution across encyclopedia turns
+    prior_tesla = [
+        {"role": "user", "content": "who was Nikola Tesla"},
+        {"role": "assistant", "content": "Nikola Tesla (1856-1943)... [Layer 01 wikipedia_rest_api | Nikola Tesla | https://en.wikipedia.org/wiki/Nikola_Tesla]"},
+    ]
+    assert resolve_conversational_pronouns("where was he born", prior_tesla) == "where was Nikola Tesla born"
+    prior_mars = [
+        {"role": "user", "content": "tell me about Mars"},
+        {"role": "assistant", "content": "Mars is the fourth planet... [Layer 01 wikipedia_rest_api | Mars | https://en.wikipedia.org/wiki/Mars]"},
+    ]
+    assert resolve_conversational_pronouns("how many moons does it have", prior_mars) == "how many moons does Mars have"
+    assert resolve_conversational_pronouns("how far is it from the Sun", prior_mars) == "how far is Mars from the Sun"
+
+    # Fractions, cooking volume units, HTTP status codes, bash grep -i, python version, git rebase --abort, file I/O, thank-you note
+    r_fr = try_human_essentials("what is 3/4 + 5/8 as a fraction", [])
+    assert r_fr and "11/8" in r_fr["reply"] and "1 3/8" in r_fr["reply"]
+    r_cup = try_human_essentials("convert 250 ml to cups", [])
+    assert r_cup and "US cups" in r_cup["reply"] and "1.0567" in r_cup["reply"]
+    r_tbsp = try_human_essentials("convert 3 tablespoons to ml", [])
+    assert r_tbsp and "45 ml" in r_tbsp["reply"]
+    r_404 = try_human_essentials("what does HTTP 404 mean", [])
+    assert r_404 and "Not Found" in r_404["reply"]
+    r_429 = try_human_essentials("what does HTTP 429 mean", [])
+    assert r_429 and "Too Many Requests" in r_429["reply"]
+    r_grep = try_human_essentials("how do I grep case-insensitively in bash", [])
+    assert r_grep and "grep -rni" in r_grep["reply"]
+    r_pyv = try_human_essentials("how do I check my Python version in the terminal", [])
+    assert r_pyv and "python --version" in r_pyv["reply"]
+    r_reb = try_human_essentials("how do I abort a git rebase", [])
+    assert r_reb and "git rebase --abort" in r_reb["reply"]
+    r_fio = try_human_essentials("how do I read a file line by line in Python", [])
+    assert r_fio and "with open(" in r_fio["reply"]
+    r_thx = try_human_essentials("write a short thank-you note to a colleague who helped with a deadline", [])
+    assert r_thx and "Colleague" in r_thx["reply"] and "deadline" in r_thx["reply"]
+
+    # Verified flatten_dict + is_power_of_two kernels & boolean/unrelated-name smoke-test guards
+    for prompt, fam in (
+        ("write a Python function to check if a number is a power of two", "is_power_of_two"),
+        ("write a Python function to flatten a nested dictionary", "flatten_dict"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+    ok_bad, _, reason_bad = _build_general_python_smoke_tests("def is_prime(n: int) -> int:\n    return n\n", "write a python function to check if x is even")
+    assert ok_bad is False and "is_prime" in reason_bad
+
+    # BPE stutter garble rejection & superlative/aurora candidates
+    assert _paraphrase_is_faithful("Nikola Tesla was an engineer and orororentiator.", "Nikola Tesla was a Serbian-American engineer and inventor.") is False
+    assert _wikipedia_search_candidates("what causes the northern lights")[0] == "Aurora"
+    assert _wikipedia_search_candidates("where was Nikola Tesla born")[0] == "Nikola Tesla"
+
+
+
 
 

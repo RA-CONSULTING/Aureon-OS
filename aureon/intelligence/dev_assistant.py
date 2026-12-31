@@ -208,15 +208,27 @@ def _handle_shell_commands(text: str) -> Optional[str]:
 
     # Search text inside files
     if re.search(r"\b(grep|search\s+(?:text|inside|for\s+a\s+string|content)|find\s+text)\b", low):
+        wants_icase = bool(re.search(r"\b(case[- ]?insensitive\w*|ignore\s+case|ignoring\s+case)\b", low))
         if is_ps:
+            note = " (`Select-String` is case-insensitive by default; add `-CaseSensitive` for exact case.)" if wants_icase else ""
             return (
-                "Use `Select-String` recursively in PowerShell:\n\n"
+                f"Use `Select-String` recursively in PowerShell:{note}\n\n"
                 "```powershell\n"
                 'Get-ChildItem -Recurse -File | Select-String -Pattern "your_search_term"\n'
                 "```"
             )
+        if wants_icase:
+            return (
+                "Add the `-i` flag to `grep` for **case-insensitive** search in Bash:\n\n"
+                "```bash\n"
+                '# Recursive, line numbers, case-insensitive:\n'
+                'grep -rni "your_search_term" .\n\n'
+                '# Single file:\n'
+                'grep -in "your_search_term" file.txt\n'
+                "```"
+            )
         return (
-            "Use `grep -rn` in Bash:\n\n"
+            "Use `grep -rn` in Bash (add `-i` for case-insensitive matching):\n\n"
             "```bash\n"
             'grep -rn "your_search_term" .\n'
             "```"
@@ -387,6 +399,15 @@ def _handle_git_howto(text: str) -> Optional[str]:
             "git log --oneline --graph --decorate -n 15\n"
             "```\n\n"
             "Drop `-n 15` to see the full history, or add `--stat` to inspect which files changed in each commit."
+        )
+
+    if re.search(r"\brebase\b", low) and re.search(r"\b(abort|cancel|stop|undo|stuck|quit|exit)\b", low):
+        return (
+            "Abort an in-progress Git rebase and restore your branch to its pre-rebase state:\n\n"
+            "```bash\n"
+            "git rebase --abort\n"
+            "```\n\n"
+            "- If you want to finish resolving conflicts instead, fix the files, run `git add <files>`, then `git rebase --continue` (or `git rebase --skip` to drop the conflicting commit)."
         )
 
     if re.search(r"\b(?:discard|revert|throw\s+away|wipe|clear|reset|undo)\b", low) and re.search(
@@ -846,6 +867,18 @@ def _handle_python_http_io(text: str) -> Optional[str]:
 
 def _handle_os_dev_howto(text: str) -> Optional[str]:
     low = text.lower()
+    # Check Python version in terminal
+    if re.search(r"\bpython\s+version\b", low) and re.search(r"\b(check|find|see|show|terminal|command|what)\b", low):
+        return (
+            "Check your installed Python version in the terminal:\n\n"
+            "```bash\n"
+            "python --version          # Windows / active venv\n"
+            "python3 --version         # macOS / Linux\n"
+            "py --list                 # Windows: list all installed Python versions\n"
+            "```\n\n"
+            "Inside Python code, you can also check `import sys; print(sys.version)`."
+        )
+
     # Python virtual environment creation & activation
     if re.search(r"\b(venv|virtual\s+environment)\b", low) and re.search(r"\b(create|make|set\s*up|activate|python)\b", low):
         if "windows" in low or "powershell" in low:
@@ -950,6 +983,19 @@ def _handle_python_idioms(text: str) -> Optional[str]:
             "```"
         )
 
+    # Read a file line by line in Python
+    if re.search(r"\bread\b", low) and re.search(r"\bfile\b", low) and re.search(r"\bline\s+by\s+line\b|\blines?\b", low):
+        return (
+            "Use a `with open(...)` context manager and iterate directly over the file object (streams one line at a time in `O(1)` memory):\n\n"
+            "```python\n"
+            'with open("example.txt", "r", encoding="utf-8") as f:\n'
+            "    for line in f:\n"
+            '        clean_line = line.rstrip("\\n")\n'
+            "        print(clean_line)\n"
+            "```\n\n"
+            "If you need all lines in a list for a small file, you can also use `Path('example.txt').read_text(encoding='utf-8').splitlines()`."
+        )
+
     # Parse a JSON string in Python
     if re.search(r"\bjson\b", low) and re.search(r"\b(parse|load|decode|convert|read)\b", low) and not re.search(r"\b(requests|httpx|url|fetch)\b", low):
         return (
@@ -972,6 +1018,38 @@ def _handle_python_idioms(text: str) -> Optional[str]:
 def _handle_web_dev_concepts(text: str) -> Optional[str]:
     """Concise, accurate explanations for core web/HTTP developer concepts."""
     low = text.lower()
+    # HTTP status codes ("what does HTTP 404 mean", "what is status code 429")
+    m_http = re.search(r"\b(?:http(?:\s+status(?:\s+code)?)?|status\s+code|error(?:\s+code)?)\s+([1-5]\d{2})\b", low)
+    if m_http:
+        code = int(m_http.group(1))
+        http_codes: Dict[int, Tuple[str, str]] = {
+            200: ("OK", "The request succeeded and the response contains the requested payload."),
+            201: ("Created", "The request succeeded and a new resource was created on the server (typical for `POST`)."),
+            204: ("No Content", "The request succeeded, with no response body to return (common for `DELETE` or updates)."),
+            301: ("Moved Permanently", "The resource has permanently moved to the new URL in the `Location` header."),
+            302: ("Found (Temporary Redirect)", "The resource is temporarily located at a different URL."),
+            304: ("Not Modified", "The client's cached copy is still fresh — no body needs to be re-sent."),
+            400: ("Bad Request", "The server could not understand or validate the request (malformed JSON, missing/invalid parameters)."),
+            401: ("Unauthorized", "Authentication is required or failed (missing, expired, or invalid API key / token / login)."),
+            403: ("Forbidden", "The server understood who you are, but you do not have permission to access this resource."),
+            404: ("Not Found", "The server is reachable, but no page or resource exists at the requested URL path (check for typos, moved/deleted routes, or missing IDs)."),
+            405: ("Method Not Allowed", "The URL exists, but does not support the HTTP method you used (e.g. sending `POST` to a `GET`-only route)."),
+            408: ("Request Timeout", "The server timed out waiting for the client to finish sending the request."),
+            409: ("Conflict", "The request conflicts with current server state (e.g. duplicate unique key or edit collision)."),
+            413: ("Payload Too Large", "The request body exceeds the server's maximum upload size limit."),
+            418: ("I'm a teapot", "An April Fools' RFC 2324 Easter-egg status code indicating the server refuses to brew coffee in a teapot."),
+            422: ("Unprocessable Entity", "The syntax (e.g. JSON) is valid, but field validation failed (common in FastAPI / REST APIs)."),
+            429: ("Too Many Requests", "Rate limit exceeded — back off and respect the `Retry-After` header before retrying."),
+            500: ("Internal Server Error", "An unhandled error occurred inside the server's own code — inspect server logs/tracebacks."),
+            502: ("Bad Gateway", "A reverse proxy or gateway (e.g. Nginx/Cloudflare) received an invalid response from an upstream backend."),
+            503: ("Service Unavailable", "The server is temporarily overloaded or down for maintenance — safe to retry with backoff."),
+            504: ("Gateway Timeout", "A proxy/gateway timed out waiting for an upstream service to respond."),
+        }
+        if code in http_codes:
+            name, desc = http_codes[code]
+            cat = {1: "1xx Informational", 2: "2xx Success", 3: "3xx Redirection", 4: "4xx Client Error", 5: "5xx Server Error"}[code // 100]
+            return f"**HTTP {code} {name}** (*{cat}*): {desc}"
+
     # CORS
     if re.search(r"\bcors\b", low) and re.search(r"\b(what\s+(?:is|does)|mean|explain|define)\b", low):
         return (

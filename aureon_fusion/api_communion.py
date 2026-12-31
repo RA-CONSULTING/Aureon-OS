@@ -966,10 +966,12 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
     wants_number = bool(_quantity_terms(query))
     wants_who = bool(_re.match(r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed)\b", q_low))
     wants_when = bool(_re.match(r"^\s*when\s+(?:was|did|were)\b", q_low))
+    wants_where_born = bool(_re.search(r"\bwhere\s+was\b.+\bborn\b", q_low))
+    wants_moons = bool(_re.search(r"\bhow\s+many\s+moons?\b", q_low))
     wants_why = bool(_re.match(r"^\s*(?:why|what\s+causes?)\b", q_low))
     m_or = _re.search(r"\b([a-z]{3,})\s+or\s+(?:a|an)?\s*([a-z]{3,})\b", q_low)
     chosen_idx = [0]
-    if len(sents) >= 2 and not wants_who:
+    if len(sents) >= 2 and not wants_who and not wants_where_born and not wants_moons:
         chosen_idx.append(1)
     used_len = sum(len(sents[i]) + 1 for i in chosen_idx)
     scored: list[tuple[int, int]] = []
@@ -978,6 +980,10 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
         hits = sum(1 for t in q_terms if t in low_s)
         if wants_number and hits and _re.search(r"\d", low_s):
             hits += 2
+        if wants_where_born and "born" in low_s and _re.search(r"\b(?:in|at|near)\s+[A-Z][A-Za-z]{2,}", sents[idx]):
+            hits += 8
+        if wants_moons and _re.search(r"\b(moons?|natural\s+satellites?)\b", low_s):
+            hits += 8
         if wants_who and _re.search(
             r"\b(discovered|discoverer|invented|inventor|patented|pioneered|written|authored|created|founded|won|defeated|developed|formulated|proposed|published|universal\s+gravitation|principia|first\s+to\s+be\s+granted)\b",
             low_s,
@@ -1072,15 +1078,48 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     m_book_yr = _re.search(r"(?i)^\s*who\s+(?:wrote|authored)\s+(?:the\s+book\s+|the\s+novel\s+)?(\d{4})\s*\??$", query or "")
     if m_book_yr:
         cands.append(f"{m_book_yr.group(1)} novel")
+    # Direct entity lookup for biographical birthplace & planetary astronomy queries
+    m_born = _re.search(r"(?i)^\s*where\s+was\s+([A-Za-z][A-Za-z .'\-]{2,40}?)\s+born\s*\??$", query or "")
+    if m_born:
+        person = " ".join(w.capitalize() if w.islower() else w for w in m_born.group(1).split())
+        if person not in cands:
+            cands.append(person)
+    m_moons = _re.search(r"(?i)\bhow\s+many\s+moons?\s+(?:does|do)\s+([A-Za-z][A-Za-z '\-]{2,24}?)\s+have\b", query or "")
+    if m_moons:
+        body_name = m_moons.group(1).strip().capitalize()
+        if body_name not in cands:
+            cands.append(body_name)
+    m_sun_dist = _re.search(r"(?i)\bhow\s+far\s+is\s+(?:the\s+)?([A-Za-z][A-Za-z '\-]{2,24}?)\s+from\s+(?:the\s+)?sun\b", query or "")
+    if m_sun_dist:
+        body_name = m_sun_dist.group(1).strip().capitalize()
+        if body_name not in cands:
+            cands.append(body_name)
     q_low_all = (query or "").lower()
     if "tallest building" in q_low_all and "world" in q_low_all:
         cands.append("Burj Khalifa")
     elif "closest planet" in q_low_all and "sun" in q_low_all:
         cands.append("Mercury (planet)")
+    elif "largest planet" in q_low_all:
+        cands.append("Jupiter")
     elif "highest mountain" in q_low_all and "world" in q_low_all:
         cands.append("Mount Everest")
     elif "longest river" in q_low_all and "world" in q_low_all:
         cands.append("Nile")
+    elif "largest desert" in q_low_all:
+        cands.append("Antarctica")
+        cands.append("Desert")
+    elif "largest ocean" in q_low_all or "deepest ocean" in q_low_all:
+        cands.append("Pacific Ocean")
+    elif "largest country" in q_low_all:
+        cands.append("Russia")
+    elif "smallest country" in q_low_all:
+        cands.append("Vatican City")
+    elif "fastest land animal" in q_low_all:
+        cands.append("Cheetah")
+    elif "northern lights" in q_low_all or "southern lights" in q_low_all or "aurora borealis" in q_low_all:
+        cands.append("Aurora")
+    elif "speed of light" in q_low_all:
+        cands.append("Speed of light")
     elif _re.search(r"\bhow\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work\b", q_low_all):
         cands.append("Electric battery")
     elif _re.search(r"\bcors\b", q_low_all):
@@ -1293,7 +1332,8 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
     wants_atomic = bool(_re.search(r"\b(?:atomic\s+number|chemical\s+symbol)\s+of\b", q_low))
     m_phase_q = _re.search(r"\b(boiling|melting|freezing)\s+point\s+of\b", q_low)
     wants_phase = bool(m_phase_q)
-    if not (wants_incumbent or wants_capital or wants_language or wants_currency or wants_atomic or wants_phase):
+    wants_sun_dist = bool(_re.search(r"\bhow\s+far\s+is\b.+\bfrom\s+(?:the\s+)?sun\b", q_low))
+    if not (wants_incumbent or wants_capital or wants_language or wants_currency or wants_atomic or wants_phase or wants_sun_dist):
         return ""
     rev_url = (
         "https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0"
@@ -1309,6 +1349,22 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
             wikitext = str(revs[0].get("*") or "")
             break
     if not wikitext:
+        return ""
+    if wants_sun_dist:
+        m_sm = _re.search(
+            r"(?mi)^\|\s*semimajor\s*=\s*\{\{\s*convert\s*\|\s*([\d.,]+)\s*\|\s*(e6km|km|au)\b",
+            wikitext,
+        )
+        if m_sm:
+            raw_num = float(m_sm.group(1).replace(",", ""))
+            u_raw = m_sm.group(2).lower()
+            km_val = raw_num * 1e6 if u_raw == "e6km" else (raw_num * 149597870.7 if u_raw == "au" else raw_num)
+            au_val = km_val / 149597870.7
+            mi_val = km_val / 1.609344
+            return (
+                f"Average distance from the Sun: **{km_val / 1e6:,.1f} million km** "
+                f"(**{mi_val / 1e6:,.1f} million miles**, **{au_val:.2f} AU**). "
+            )
         return ""
     if wants_phase and m_phase_q:
         kind = m_phase_q.group(1).lower()
@@ -1408,8 +1464,12 @@ def _fetch_wikipedia_layer01(
         _re_why.search(
             r"\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)|official\s+languages?\s+of|"
             r"currency\s+(?:of|in|used\s+in)|(?:boiling|melting|freezing)\s+point\s+of|"
-            r"atomic\s+number\s+of|chemical\s+symbol\s+of|tallest\s+building|closest\s+planet|highest\s+mountain|longest\s+river|"
+            r"atomic\s+number\s+of|chemical\s+symbol\s+of|tallest\s+building|closest\s+planet|largest\s+planet|"
+            r"highest\s+mountain|longest\s+river|largest\s+desert|largest\s+ocean|deepest\s+ocean|largest\s+country|"
+            r"smallest\s+country|fastest\s+land\s+animal|northern\s+lights|southern\s+lights|aurora\s+borealis|"
+            r"speed\s+of\s+light|how\s+many\s+moons?\s+does|how\s+far\s+is\s+.+\s+from\s+(?:the\s+)?sun|"
             r"how\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work)\b|"
+            r"^\s*where\s+was\s+.+\s+born\s*\??$|"
             r"^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|taoiseach|first\s+minister)\s+of\b",
             query or "",
             _re_why.I,
@@ -1488,10 +1548,21 @@ def _fetch_wikipedia_layer01(
                             _re_why.search(_who_verb_re, _s, _re_why.I) and _re_why.search(_person_re, _s)
                             for _s in _split_clean_sentences(raw_ext)
                         )
-                        if (
-                            _re_why.match(r"^\s*who\s+(?:discovered|invented|formulated|wrote|created|founded|built|painted|composed)\b", query or "", _re_why.I)
-                            and not _has_named_attr
-                        ):
+                        _needs_full_body = (
+                            (
+                                _re_why.match(r"^\s*who\s+(?:discovered|invented|formulated|wrote|created|founded|built|painted|composed)\b", query or "", _re_why.I)
+                                and not _has_named_attr
+                            )
+                            or (
+                                _re_why.search(r"\bwhere\s+was\b.+\bborn\b", query or "", _re_why.I)
+                                and not _re_why.search(r"\bborn\b[^.]{0,60}\b(?:in|at|near)\s+[A-Z]", raw_ext)
+                            )
+                            or (
+                                _re_why.search(r"\bhow\s+far\s+is\b.+\bfrom\s+(?:the\s+)?sun\b", query or "", _re_why.I)
+                                and not _re_why.search(r"\b(?:million\s+km|kilometres|kilometers|miles|\bau\b)\b", raw_ext, _re_why.I)
+                            )
+                        )
+                        if _needs_full_body:
                             full_u = (
                                 "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
                                 f"&explaintext=1&redirects=1&titles={quote_plus(resolved_title)}&format=json"
@@ -1611,7 +1682,13 @@ def _fetch_wikipedia_layer01(
                             body = _re_why.sub(r"\n=+[^=\n]+=+\n", " ", str(page["extract"]))
                             extract = _select_relevant_sentences(body, query, max_chars=1350)
                             break
-            if not extract or len(extract) < 85 or _is_unrequested_media_extract(extract, query) or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
+            if (
+                not extract
+                or len(extract) < 85
+                or "may refer to:" in extract[:220].lower()
+                or _is_unrequested_media_extract(extract, query)
+                or not _wikipedia_hit_is_relevant(query, resolved_title, extract)
+            ):
                 continue
             inc_note = _fetch_wikipedia_incumbent_note(resolved_title, query, ttl_s=ttl_s, timeout=timeout)
             if inc_note:

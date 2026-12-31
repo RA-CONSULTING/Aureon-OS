@@ -266,8 +266,14 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "count_vowels", 1
     if "longest_word" in hay or "longest word" in hay:
         return "longest_word", 1
-    if re.search(r"\bflatten(?:ing|ed)?\b", hay) and re.search(r"\b(lists?|arrays?|nested)\b", hay):
+    if re.search(r"\bflatten(?:ing|ed)?\b", hay) and re.search(r"\b(dicts?|dictionar(?:y|ies)|mappings?|json|objects?)\b", hay):
+        return "flatten_dict", 1
+    if re.search(r"\bflatten(?:ing|ed)?\b", hay) and re.search(r"\b(lists?|arrays?|nested)\b", hay) and not re.search(
+        r"\b(dicts?|dictionar(?:y|ies)|mappings?|json|objects?)\b", hay
+    ):
         return "flatten_list", 1
+    if re.search(r"\bpower\s+of\s+(?:two|2)\b|\bis_power_of_two\b|\bis_power_of_2\b", hay):
+        return "is_power_of_two", 1
     if re.search(r"\b(remove\s+duplicates?|deduplicat\w*|unique\s+elements?)\b", hay):
         return "deduplicate_list", 1
     if "anagram" in hay:
@@ -2145,6 +2151,38 @@ def longest_word(sentence: str) -> str:
     return code, target, "O(n) punctuation-aware longest-word finder."
 
 
+def _kernel_flatten_dict(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "flatten_dict"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any
+
+
+def flatten_dict(data: dict[str, Any], parent_key: str = "", sep: str = ".") -> dict[str, Any]:
+    """Recursively flatten a nested dictionary into dot-separated keys."""
+    out: dict[str, Any] = {}
+    for key, value in data.items():
+        new_key = f"{parent_key}{sep}{key}" if parent_key else str(key)
+        if isinstance(value, dict) and value:
+            out.update(flatten_dict(value, new_key, sep=sep))
+        else:
+            out[new_key] = value
+    return out
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) recursive nested-dictionary flattener with customizable key separator."
+
+
+def _kernel_is_power_of_two(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_power_of_two"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def is_power_of_two(n: int) -> bool:
+    """Return True if n is a positive integer power of two using O(1) bit manipulation."""
+    return isinstance(n, int) and not isinstance(n, bool) and n > 0 and (n & (n - 1)) == 0
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(1) bitwise power-of-two predicate (`n > 0 and (n & (n - 1)) == 0`)."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2153,6 +2191,8 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "word_frequency": _kernel_word_frequency,
     "count_vowels": _kernel_count_vowels,
     "longest_word": _kernel_longest_word,
+    "flatten_dict": _kernel_flatten_dict,
+    "is_power_of_two": _kernel_is_power_of_two,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2239,6 +2279,21 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
         blocks.extend([
             f"assert {fn}([1, [2, [3, 4], 5], []]) == [1, 2, 3, 4, 5]",
             f"assert {fn}([]) == []",
+        ])
+    elif fam == "flatten_dict":
+        fn = sym or "flatten_dict"
+        blocks.extend([
+            f'assert {fn}({{"a": 1, "b": {{"c": 2, "d": {{"e": 3}}}}}}) == {{"a": 1, "b.c": 2, "b.d.e": 3}}',
+            f"assert {fn}({{}}) == {{}}",
+            f'assert {fn}({{"x": {{"y": 0}}}}) == {{"x.y": 0}}',
+        ])
+    elif fam == "is_power_of_two":
+        fn = sym or "is_power_of_two"
+        blocks.extend([
+            f"assert {fn}(1) is True",
+            f"assert {fn}(16) is True",
+            f"assert {fn}(0) is False and {fn}(-8) is False",
+            f"assert {fn}(12) is False and {fn}(3) is False",
         ])
     elif fam == "deduplicate_list":
         fn = sym or "remove_duplicates"

@@ -626,6 +626,54 @@ def _fmt_num(v: float) -> str:
 def handle_arithmetic(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
     low = text.lower()
+    # Exact fraction arithmetic ("what is 3/4 + 5/8 as a fraction")
+    if re.search(r"\b(?:as\s+a\s+fraction|in\s+fractions?|exact\s+fraction)\b", low) or (
+        re.search(r"\d+\s*/\s*\d+", low) and re.search(r"\bfraction\b", low)
+    ):
+        from fractions import Fraction
+
+        f_expr = _MATH_PREFIX_RE.sub("", low, count=1)
+        f_expr = re.sub(r"\b(?:as\s+a\s+fraction|in\s+fractions?|exact\s+fraction|fraction)\b", "", f_expr, flags=re.I)
+        for pat, rep in _WORD_OPS:
+            f_expr = re.sub(pat, rep, f_expr)
+        f_expr = f_expr.replace(",", "").strip()
+        if re.fullmatch(r"[\d\s.+\-*/()]+", f_expr or "") and re.search(r"\d\s*[+\-*/]\s*\d", f_expr):
+            def _eval_frac(node: ast.AST) -> Fraction:
+                if isinstance(node, ast.Expression):
+                    return _eval_frac(node.body)
+                if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+                    return Fraction(str(node.value))
+                if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+                    v = _eval_frac(node.operand)
+                    return v if isinstance(node.op, ast.UAdd) else -v
+                if isinstance(node, ast.BinOp):
+                    l_v, r_v = _eval_frac(node.left), _eval_frac(node.right)
+                    if isinstance(node.op, ast.Add):
+                        return l_v + r_v
+                    if isinstance(node.op, ast.Sub):
+                        return l_v - r_v
+                    if isinstance(node.op, ast.Mult):
+                        return l_v * r_v
+                    if isinstance(node.op, ast.Div):
+                        return l_v / r_v
+                raise ValueError("unsupported fraction op")
+
+            try:
+                frac = _eval_frac(ast.parse(f_expr, mode="eval"))
+                pretty = re.sub(r"\s+", " ", f_expr).strip()
+                if frac.denominator == 1:
+                    return f"{pretty} = **{frac.numerator}**"
+                mixed = ""
+                if abs(frac.numerator) > frac.denominator:
+                    sign = "-" if frac.numerator < 0 else ""
+                    whole, rem = divmod(abs(frac.numerator), frac.denominator)
+                    mixed = f" (or **{sign}{whole} {rem}/{frac.denominator}**)"
+                dec = f"{float(frac):.6f}".rstrip("0").rstrip(".")
+                return f"{pretty} = **`{frac.numerator}/{frac.denominator}`**{mixed} (= {dec})."
+            except ZeroDivisionError:
+                return "That divides by zero, so there's no finite fraction."
+            except Exception:
+                pass
     # Currency-aware tip / VAT / tax: "what is 15% tip on £47.60", "20% vat on $100"
     m_tip = re.search(
         r"(?:what(?:'?s|\s+is)\s+(?:a\s+|an\s+|the\s+)?|calculate\s+(?:a\s+)?|whats\s+(?:a\s+)?)?"
@@ -711,6 +759,11 @@ _reg("mass", "stone", 6.35029318, "stones", "st")
 # volume (litres)
 _reg("volume", "litres", 1.0, "litre", "liter", "liters", "l")
 _reg("volume", "ml", 0.001, "millilitre", "millilitres", "milliliter", "milliliters")
+_reg("volume", "US cups", 0.2365882365, "cup", "cups", "us cup", "us cups")
+_reg("volume", "metric cups", 0.25, "metric cup", "metric cups")
+_reg("volume", "tablespoons", 0.015, "tbsp", "tablespoon")
+_reg("volume", "teaspoons", 0.005, "tsp", "teaspoon")
+_reg("volume", "fl oz", 0.0295735295625, "fluid ounce", "fluid ounces", "fl. oz", "floz")
 _reg("volume", "UK gallons", 4.54609, "gallon", "gallons", "uk gallon", "uk gallons")
 _reg("volume", "US gallons", 3.785411784, "us gallon", "us gallons")
 _reg("volume", "UK pints", 0.56826125, "pint", "pints")
@@ -1672,6 +1725,58 @@ def _clean_prev_answer_text(raw: str) -> str:
     return cleaned
 
 
+_PRONOUN_ENTITY_QUERY_RE = re.compile(
+    r"\b(he|him|his|she|her|hers|it|its)\b",
+    re.I,
+)
+_PRIOR_LAYER01_TITLE_RE = re.compile(r"\[Layer 01 [^\|\]]+\|\s*([^|\]]+?)\s*\|")
+_PRIOR_USER_ENTITY_RE = re.compile(
+    r"^\s*(?:who\s+(?:was|is)|tell\s+me\s+about|what\s+(?:is|was)\s+(?:the\s+)?|where\s+is)\s+([A-Z][A-Za-z0-9'’\-]+(?:\s+[A-Z][A-Za-z0-9'’\-]+){0,3})\s*\??$"
+)
+
+
+def resolve_conversational_pronouns(last_user: str, prior: Sequence[Turn]) -> str:
+    """Resolve unresolved 3rd-person pronouns ('where was he born', 'how many moons does it have')
+    against the most recent concrete encyclopedia entity in `prior`."""
+    text = (last_user or "").strip()
+    if not text or not prior or len(text.split()) > 14:
+        return text
+    if not _PRONOUN_ENTITY_QUERY_RE.search(text):
+        return text
+    # Skip idioms like "how far is it from Belfast to London" or "what time is it" or "make it"
+    low = text.lower()
+    if re.search(
+        r"\b(?:what\s+time\s+is\s+it|what\s+day\s+is\s+it|what\s+date\s+is\s+it|how\s+far\s+is\s+it\s+from\s+.+\s+to\b|"
+        r"is\s+it\s+(?:going\s+to|raining|snowing)|will\s+it\s+(?:rain|snow)|make\s+it|add\s+.+\s+to\s+it|"
+        r"explain\s+(?:it|that)|switch\s+to\s+it|fix\s+it)\b",
+        low,
+    ):
+        return text
+    # Find the most recent concrete subject entity in the last 6 messages
+    entity = ""
+    for t in reversed(prior[-6:]):
+        content = str(t.get("content") or "")
+        if t.get("role") == "assistant":
+            m_l01 = _PRIOR_LAYER01_TITLE_RE.search(content)
+            if m_l01:
+                cand = m_l01.group(1).strip()
+                if cand and not cand.lower().startswith(("world bank", "open-meteo", "moons of ")):
+                    entity = cand
+                    break
+        elif t.get("role") == "user":
+            m_u = _PRIOR_USER_ENTITY_RE.match(content.strip())
+            if m_u:
+                entity = m_u.group(1).strip()
+                break
+    if not entity or entity.lower() in low:
+        return text
+    # Replace possessive pronouns first, then subject/object pronouns
+    rewritten = re.sub(r"\b(?:his|her|its)\b", f"{entity}'s", text, count=1, flags=re.I)
+    if rewritten == text:
+        rewritten = re.sub(r"\b(?:he|him|she|it)\b", entity, text, count=1, flags=re.I)
+    return rewritten
+
+
 def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
     if not prior:
         return None
@@ -2108,6 +2213,18 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
         dev = try_dev_assistant(text)
         if dev and dev.get("reply"):
             return dev
+    except Exception:
+        pass
+
+    # Live, self-caching Dynamic Dictionary, Thesaurus, Etymology, Rhymes & Chemical Formula engine
+    # Pass raw_text for spelling checks so intentional user typos ("definately") are not pre-corrected
+    try:
+        from aureon.intelligence.dynamic_lexicon_encyclopedia import try_dynamic_lexicon_or_encyclopedia
+
+        lex_in = raw_text if re.search(r"\bspell(?:ing)?\b", raw_text, re.I) else text
+        lex = try_dynamic_lexicon_or_encyclopedia(lex_in)
+        if lex and lex.get("reply"):
+            return lex
     except Exception:
         pass
 

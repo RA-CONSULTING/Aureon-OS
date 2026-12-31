@@ -1888,9 +1888,14 @@ class FlagshipAureonLLM:
         wants_long, target_words = is_long_form_request(last_user)
         effective_query = last_user
         try:
-            from aureon.intelligence.human_essentials import normalize_human_typos
+            from aureon.intelligence.human_essentials import (
+                normalize_human_typos,
+                resolve_conversational_pronouns,
+            )
 
             effective_query = normalize_human_typos(last_user)
+            if prior_turns:
+                effective_query = resolve_conversational_pronouns(effective_query, prior_turns)
         except Exception:
             effective_query = last_user
         # Resolve "expand on that in full length" against the previous user topic in 32K history

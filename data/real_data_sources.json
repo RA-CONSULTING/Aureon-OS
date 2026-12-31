@@ -423,6 +423,22 @@
       "freshness_ttl_sec": 86400,
       "derived_metrics_allowed": true
     },
+    "wiktionary_rest": {
+      "name": "Wiktionary Open Multilingual Dictionary & Etymology API",
+      "category": "linguistics",
+      "auth_env": null,
+      "endpoint": "https://en.wiktionary.org/api/rest_v1/page/definition",
+      "freshness_ttl_sec": 86400,
+      "derived_metrics_allowed": true
+    },
+    "datamuse_lexicon": {
+      "name": "Datamuse Synonyms, Antonyms, Rhymes & Reverse Dictionary API",
+      "category": "linguistics",
+      "auth_env": null,
+      "endpoint": "https://api.datamuse.com/words",
+      "freshness_ttl_sec": 86400,
+      "derived_metrics_allowed": true
+    },
     "wikisource_texts": {
       "name": "Wikisource Primary Historical Documents API",
       "category": "primary_texts",

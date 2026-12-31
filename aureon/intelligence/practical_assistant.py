@@ -217,10 +217,23 @@ def _handle_email_draft(text: str) -> Optional[str]:
     if re.search(r"\b(python|function|valid|regex|sql|duplicate)\b", low):
         return None
 
-    m_to = re.search(r"\bto\s+(?:my\s+|the\s+|our\s+)?([a-z][a-z '\-]{1,28}?)(?=\s+(?:asking|requesting|about|to|cancelling|canceling|saying|letting|thanking|apologizing|for)\b|[.,?!]|$)", low)
+    m_to = re.search(
+        r"\bto\s+(?:my\s+|the\s+|our\s+|an?\s+)?([a-z][a-z '\-]{1,28}?)(?=\s+(?:who|that|asking|requesting|about|to|cancelling|canceling|saying|letting|thanking|apologizing|for)\b|[.,?!]|$)",
+        low,
+    )
     recip_raw = (m_to.group(1).strip() if m_to else "Manager")
-    salutation = "Hi [Manager's Name]," if recip_raw in {"boss", "manager", "supervisor", "lead"} else (
-        f"Dear {recip_raw.title()}," if recip_raw in {"client", "hr", "team", "doctor", "dentist", "landlord"} else f"Hi [{recip_raw.title()}],"
+    salutation = (
+        "Hi [Manager's Name],"
+        if recip_raw in {"boss", "manager", "supervisor", "lead"}
+        else (
+            "Hi [Colleague's Name],"
+            if recip_raw in {"colleague", "coworker", "co-worker", "teammate"}
+            else (
+                f"Dear {recip_raw.title()},"
+                if recip_raw in {"client", "hr", "team", "doctor", "dentist", "landlord"}
+                else f"Hi [{recip_raw.title()}],"
+            )
+        )
     )
 
     # Time off / leave request
@@ -276,6 +289,19 @@ def _handle_email_draft(text: str) -> Optional[str]:
             "Please let me know if there is any additional information or work sample I can provide as you move through the next steps. "
             "I look forward to hearing from you.\n\n"
             "Kind regards,\n[Your Name]"
+        )
+
+    # Thank-you note / message ("write a short thank-you note to a colleague who helped with a deadline")
+    if re.search(r"\b(?:thank[- ]?you|thanking)\b", low):
+        m_for = re.search(r"\b(?:who\s+helped\s+(?:me\s+)?with|for\s+helping\s+(?:me\s+)?with|for)\s+(.+)$", text, re.I)
+        reason = m_for.group(1).strip(" ?.!") if m_for else "your support"
+        return (
+            f"**Subject:** Thank you for helping with {reason[:55]}\n\n"
+            f"{salutation}\n\n"
+            f"Just wanted to send a quick note to say a huge thank you for stepping in and helping with {reason}. "
+            f"I really appreciate the extra time and effort you put in — it made a big difference.\n\n"
+            f"Please let me know whenever I can return the favour!\n\n"
+            f"Best regards,\n[Your Name]"
         )
 
     # Follow-up / thank-you / general polite message

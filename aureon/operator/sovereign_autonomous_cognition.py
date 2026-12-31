@@ -2253,6 +2253,9 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
                 ok_long += 1
         if not known:
             unknown_count += 1
+            # Reject obvious BPE syllable-stutter garbles ("orororentiator", "ototic", "anonyony") or invented long words
+            if re.search(r"([a-z]{2,3})\1{2,}", w) or len(w) >= 9:
+                return False
             # Any unknown word that is a close spelling corruption or prefix-truncation of an evidence word -> reject!
             if len(w) >= 4:
                 if _difflib.get_close_matches(w, long_ev, n=1, cutoff=0.72):
@@ -4796,12 +4799,27 @@ class SovereignAutonomousCognition:
                                             from aureon_fusion.api_communion import _quantity_terms, _wikipedia_hit_is_relevant
 
                                             _qty = _quantity_terms(norm)
-                                            lwm_hits = [
-                                                h for h in lwm_hits
-                                                if _wikipedia_hit_is_relevant(norm, str(h.get("title") or ""), str(h.get("snippet") or ""))
-                                                # quantity questions ("how far ...") need a stored passage that contains the measurement
-                                                and (not _qty or any(t in str(h.get("snippet") or "").lower() for t in _qty))
-                                            ]
+                                            _is_sun_dist_q = bool(re.search(r"\bhow\s+far\s+is\b.+\bfrom\s+(?:the\s+)?sun\b", low_norm))
+                                            filtered_lwm = []
+                                            seen_lwm_titles: set[str] = set()
+                                            for h in lwm_hits:
+                                                h_title = str(h.get("title") or "")
+                                                h_snip = str(h.get("snippet") or "")
+                                                if h_title.lower() in seen_lwm_titles:
+                                                    continue
+                                                if not _wikipedia_hit_is_relevant(norm, h_title, h_snip):
+                                                    continue
+                                                if _is_sun_dist_q and not re.search(
+                                                    r"\b(?:average\s+distance\s+from\s+the\s+sun|orbits\s+the\s+sun|million\s+km|\bau\b)\b",
+                                                    h_snip,
+                                                    re.I,
+                                                ):
+                                                    continue
+                                                if _qty and not any(t in h_snip.lower() for t in _qty):
+                                                    continue
+                                                seen_lwm_titles.add(h_title.lower())
+                                                filtered_lwm.append(h)
+                                            lwm_hits = filtered_lwm
                                         except Exception:
                                             pass
                                     if lwm_hits:
@@ -5088,6 +5106,7 @@ class SovereignAutonomousCognition:
                                     "Boiling point:",
                                     "Melting point:",
                                     "Freezing point:",
+                                    "Average distance from the Sun:",
                                 )
                             )
                         )
