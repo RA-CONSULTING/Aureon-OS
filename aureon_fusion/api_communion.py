@@ -970,7 +970,7 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
         if t.lower() not in {"what", "where", "when", "which", "who", "how", "does", "did", "the", "and", "for", "that", "this", "with", "from"}
     }
     q_terms |= _quantity_terms(query)
-    wants_number = bool(_quantity_terms(query))
+    wants_number = bool(_quantity_terms(query)) or bool(_re.search(r"\bspeed\s+of\s+(?:light|sound)\b", q_low))
     wants_who = bool(_re.match(r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed)\b", q_low))
     wants_when = bool(_re.match(r"^\s*when\s+(?:was|did|were)\b", q_low))
     wants_where_born = bool(_re.search(r"\bwhere\s+was\b.+\bborn\b", q_low))
@@ -1430,15 +1430,25 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
             return f"Official language: **{lang_name}**. "
         return ""
     if wants_capital:
-        m_cap = _re.search(r"(?mi)^\|\s*capital\s*=\s*(.+)$", wikitext)
+        m_cap = _re.search(r"(?ms)^\|\s*capital\s*=\s*(.+?)(?=\n\|\s*[A-Za-z0-9_]+\s*=|\n\}\}|\Z)", wikitext)
         if not m_cap:
             return ""
-        raw_c = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", m_cap.group(1))
-        raw_c = _re.sub(r"\{\{[^}]+\}\}", "", raw_c)
+        raw_c = _re.sub(r"<!--.*?-->", "", m_cap.group(1), flags=_re.S)
+        raw_c = _re.sub(r"<ref[^/>]*/\s*>", "", raw_c, flags=_re.I)
+        raw_c = _re.sub(r"<ref[^>]*>.*?</ref>", "", raw_c, flags=_re.I | _re.S)
+        raw_c = _re.sub(r"(?i)<br\s*/?>|\n\s*-{3,}\s*\n?", ", ", raw_c)
+        # Remove footnote/citation templates like {{efn|...}} or {{sfn|...}} before unwrapping {{ubl|a|b|c}}
+        for _ in range(3):
+            raw_c = _re.sub(r"\{\{\s*(?:efn|sfn|refn|cite|coord|nowrap)[^}]*\}\}", "", raw_c, flags=_re.I)
+        raw_c = _re.sub(r"\{\{\s*(?:ubl|unbulleted\s+list|flatlist|hlist|plainlist)\s*\|([^{}]*)\}\}", lambda m: ", ".join(p.strip() for p in m.group(1).split("|") if p.strip()), raw_c, flags=_re.I)
+        raw_c = _re.sub(r"\{\{[^{}]*\}\}", "", raw_c)
+        raw_c = _re.sub(r"\{\{[^{}]*$", "", raw_c)
         raw_c = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_c)
         raw_c = _re.sub(r"<[^>]+>", "", raw_c)
+        raw_c = _re.sub(r"\n\s*\*\s*", ", ", raw_c)
         cap_name = " ".join(raw_c.split()).strip(" ,;|*")
-        if cap_name and len(cap_name) <= 60:
+        cap_name = _re.sub(r"\s*,\s*,+", ", ", cap_name).strip(" ,")
+        if cap_name and len(cap_name) <= 180:
             return f"Capital: **{cap_name}**. "
         return ""
     m_inc = _re.search(r"(?mi)^\|\s*(?:incumbent|officeholder|leader_name1|ceo)\s*=\s*(.+)$", wikitext)
@@ -1485,7 +1495,7 @@ def _fetch_wikipedia_layer01(
             r"atomic\s+number\s+of|chemical\s+symbol\s+of|tallest\s+building|closest\s+planet|largest\s+planet|"
             r"highest\s+mountain|longest\s+river|largest\s+desert|largest\s+ocean|deepest\s+ocean|largest\s+country|"
             r"smallest\s+country|fastest\s+land\s+animal|northern\s+lights|southern\s+lights|aurora\s+borealis|"
-            r"speed\s+of\s+light|how\s+many\s+moons?\s+does|how\s+far\s+is\s+.+\s+from\s+(?:the\s+)?sun|"
+            r"speed\s+of\s+(?:light|sound)|how\s+many\s+moons?\s+does|how\s+far\s+is\s+.+\s+from\s+(?:the\s+)?sun|"
             r"how\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work)\b|"
             r"^\s*where\s+was\s+.+\s+born\s*\??$|"
             r"^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|taoiseach|first\s+minister)\s+of\b",

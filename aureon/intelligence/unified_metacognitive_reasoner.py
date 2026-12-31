@@ -179,6 +179,8 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     if "sky" in low and "blue" in low:
         _add("Diffuse sky radiation")
         _add("Rayleigh scattering")
+    if any(k in low for k in ("leaves", "leaf")) and any(k in low for k in ("autumn", "fall", "color", "colour")):
+        _add("Autumn leaf color")
     if "onion" in low and any(k in low for k in ("cry", "tears", "tear", "eyes", "sting")):
         _add("Syn-propanethial-S-oxide")
         _add("Onion")

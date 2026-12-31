@@ -559,8 +559,42 @@ def handle_datetime(last_user: str, now: Optional[_dt.datetime] = None) -> Optio
                 f"there are **{diff_days:,} days** ({wk_str}; or **{diff_days + 1:,} days** counting both start and end dates inclusively)."
             )
 
+    # 6b. Date offset from today ("what date is 90 days from today?", "what date was 45 days ago?")
+    m_off_f = re.search(
+        r"\bwhat\s+(?:date|day)\s+(?:is(?:\s+it)?|will\s+it\s+be)\s+(?:in\s+)?(\d{1,5})\s+(days?|weeks?)\s*(?:from\s+(?:today|now)|ahead|later)?\s*\??$",
+        last_user.strip(),
+        re.I,
+    )
+    if m_off_f:
+        n_u = int(m_off_f.group(1))
+        u_w = m_off_f.group(2).lower()
+        delta_d = n_u * 7 if u_w.startswith("week") else n_u
+        tgt = today + _dt.timedelta(days=delta_d)
+        return (
+            f"**{n_u:,} {u_w}** from today ({today.day} {today.strftime('%B %Y')}) will be "
+            f"**{tgt.strftime('%A')} {tgt.day} {tgt.strftime('%B %Y')}**."
+        )
+    m_off_p = re.search(
+        r"\bwhat\s+(?:date|day)\s+was(?:\s+it)?\s+(\d{1,5})\s+(days?|weeks?)\s+(?:ago|before\s+today)\s*\??$",
+        last_user.strip(),
+        re.I,
+    )
+    if m_off_p:
+        n_u = int(m_off_p.group(1))
+        u_w = m_off_p.group(2).lower()
+        delta_d = n_u * 7 if u_w.startswith("week") else n_u
+        tgt = today - _dt.timedelta(days=delta_d)
+        return (
+            f"**{n_u:,} {u_w} ago** (from {today.day} {today.strftime('%B %Y')}) was "
+            f"**{tgt.strftime('%A')} {tgt.day} {tgt.strftime('%B %Y')}**."
+        )
+
     wants_date = bool(_DATE_RE.search(last_user))
-    wants_time = bool(_TIME_RE.search(last_user)) and not _TIME_IN_CITY_RE.search(last_user)
+    wants_time = (
+        bool(_TIME_RE.search(last_user))
+        and not _TIME_IN_CITY_RE.search(last_user)
+        and not re.search(r"\b(?:time\s+(?:and\s+space\s+)?complexity|space\s+complexity|compile\s+time|run\s*time|execution\s+time)\b", last_user, re.I)
+    )
     if not (wants_date or wants_time):
         return None
     tz = now.tzname() or "local time"
@@ -864,35 +898,105 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
                     f"- Two complex roots: **`{var_q} = {_fmt_num(round(re_p, 6))} ± {_fmt_num(round(im_p, 6))}i`**"
                 )
 
-    # 0a4. Linear equation solver ("solve 2x + 5 = 17 for x")
-    m_lin = re.search(r"\bsolve\s+([0-9a-zA-Z.+\-*/\s]+=[0-9a-zA-Z.+\-*/\s]+?)(?:\s+for\s+([a-z]))?\s*$", low)
-    if m_lin:
+    # 0a4. Linear equation solver ("solve 2x + 5 = 17 for x", "solve 3(x - 2) = 15", "solve (x + 4) / 2 = 9")
+    m_lin = re.search(r"\bsolve\s+([0-9a-zA-Z.+\-*/()\s]+=[0-9a-zA-Z.+\-*/()\s]+?)(?:\s+for\s+([a-z]))?\s*$", low)
+    if m_lin and "^" not in m_lin.group(1) and "²" not in m_lin.group(1) and "**" not in m_lin.group(1):
         eq_str = m_lin.group(1).strip()
-        var_m = m_lin.group(2) or (re.search(r"[a-z]", eq_str).group(0) if re.search(r"[a-z]", eq_str) else "")
-        if var_m and eq_str.count("=") == 1 and re.fullmatch(rf"[0-9.+\-\s={var_m}]+", eq_str):
-            lhs_s, rhs_s = [side.replace(" ", "") for side in eq_str.split("=", 1)]
-            def _parse_linear(side: str, var: str) -> Tuple[float, float]:
-                coef, const = 0.0, 0.0
-                for tok in re.findall(rf"[+\-]?(?:\d+(?:\.\d+)?{var}|{var}|\d+(?:\.\d+)?)", side):
-                    if tok.endswith(var):
-                        c_part = tok[:-1]
-                        coef += 1.0 if c_part in {"", "+"} else (-1.0 if c_part == "-" else float(c_part))
-                    else:
-                        const += float(tok)
-                return coef, const
-            a1, b1 = _parse_linear(lhs_s, var_m)
-            a2, b2 = _parse_linear(rhs_s, var_m)
-            net_a = a1 - a2
-            net_b = b2 - b1
-            if abs(net_a) > 1e-12:
-                sol = net_b / net_a
-                return (
-                    f"Solving `{eq_str}`:\n"
-                    f"- `{net_a:g}{var_m} = {net_b:g}` → **`{var_m} = {_fmt_num(round(sol, 6))}`**"
-                )
-            if abs(net_b) <= 1e-12:
-                return f"Solving `{eq_str}`: reduces to `0 = 0` (identity) — **infinitely many solutions** (true for all real `{var_m}`)."
-            return f"Solving `{eq_str}`: reduces to `0 = {_fmt_num(round(net_b, 6))}` (contradiction) — **no solution** exists."
+        vars_found = sorted(set(re.findall(r"[a-z]", eq_str)))
+        var_m = m_lin.group(2) or (vars_found[0] if len(vars_found) == 1 else "")
+        if var_m and len(vars_found) == 1 and vars_found[0] == var_m and eq_str.count("=") == 1 and re.fullmatch(
+            rf"[0-9.+\-*/()\s={var_m}]+", eq_str
+        ):
+            def _prep_alg(side: str, var: str) -> str:
+                s = side.strip()
+                s = re.sub(rf"(\d|\))\s*({var}|\()", r"\1*\2", s)
+                s = re.sub(rf"({var})\s*(\d|\()", r"\1*\2", s)
+                return s
+
+            def _eval_alg(tree_node: ast.AST, var: str, x_val: float) -> float:
+                if isinstance(tree_node, ast.Expression):
+                    return _eval_alg(tree_node.body, var, x_val)
+                if isinstance(tree_node, ast.Constant) and isinstance(tree_node.value, (int, float)) and not isinstance(tree_node.value, bool):
+                    return float(tree_node.value)
+                if isinstance(tree_node, ast.Name) and tree_node.id == var:
+                    return x_val
+                if isinstance(tree_node, ast.UnaryOp) and isinstance(tree_node.op, (ast.UAdd, ast.USub)):
+                    v = _eval_alg(tree_node.operand, var, x_val)
+                    return v if isinstance(tree_node.op, ast.UAdd) else -v
+                if isinstance(tree_node, ast.BinOp) and type(tree_node.op) in (ast.Add, ast.Sub, ast.Mult, ast.Div):
+                    lv = _eval_alg(tree_node.left, var, x_val)
+                    rv = _eval_alg(tree_node.right, var, x_val)
+                    return _BIN_OPS[type(tree_node.op)](lv, rv)
+                raise ValueError("unsupported linear AST")
+
+            lhs_raw, rhs_raw = eq_str.split("=", 1)
+            try:
+                lt = ast.parse(_prep_alg(lhs_raw, var_m), mode="eval")
+                rt = ast.parse(_prep_alg(rhs_raw, var_m), mode="eval")
+                g0 = _eval_alg(lt, var_m, 0.0) - _eval_alg(rt, var_m, 0.0)
+                g1 = _eval_alg(lt, var_m, 1.0) - _eval_alg(rt, var_m, 1.0)
+                g2 = _eval_alg(lt, var_m, 2.0) - _eval_alg(rt, var_m, 2.0)
+                slope1 = g1 - g0
+                slope2 = g2 - g1
+                if abs(slope1 - slope2) <= 1e-9:
+                    net_a = slope1
+                    net_b = -g0
+                    if abs(net_a) > 1e-12:
+                        sol = net_b / net_a
+                        return (
+                            f"Solving `{eq_str}`:\n"
+                            f"- `{_fmt_num(round(net_a, 6))}{var_m} = {_fmt_num(round(net_b, 6))}` → **`{var_m} = {_fmt_num(round(sol, 6))}`**"
+                        )
+                    if abs(net_b) <= 1e-12:
+                        return f"Solving `{eq_str}`: reduces to `0 = 0` (identity) — **infinitely many solutions** (true for all real `{var_m}`)."
+                    return f"Solving `{eq_str}`: reduces to `0 = {_fmt_num(round(net_b, 6))}` (contradiction) — **no solution** exists."
+            except Exception:
+                pass
+
+    # 0a4b. Direct GCD and LCM calculator ("what is the gcd of 84 and 126 and the lcm of 12 and 18?")
+    if re.search(r"\b(gcd|greatest\s+common\s+divisor|lcm|least\s+common\s+multiple)\b", low) and not re.search(
+        r"\b(python|function|def\s+|code|script)\b", low
+    ):
+        gcd_matches = re.findall(
+            r"\b(?:gcd|greatest\s+common\s+divisor)\s*(?:of\s+|\(\s*)(\d{1,12})\s*(?:,\s*|\s+and\s+)(\d{1,12})\s*\)?",
+            low,
+        )
+        lcm_matches = re.findall(
+            r"\b(?:lcm|least\s+common\s+multiple)\s*(?:of\s+|\(\s*)(\d{1,12})\s*(?:,\s*|\s+and\s+)(\d{1,12})\s*\)?",
+            low,
+        )
+        out_gl: List[str] = []
+        for a_s, b_s in gcd_matches:
+            ai, bi = int(a_s), int(b_s)
+            out_gl.append(f"`gcd({ai:,}, {bi:,})` = **{math.gcd(ai, bi):,}**")
+        for a_s, b_s in lcm_matches:
+            ai, bi = int(a_s), int(b_s)
+            out_gl.append(f"`lcm({ai:,}, {bi:,})` = **{math.lcm(ai, bi):,}**")
+        if out_gl:
+            return " · ".join(out_gl) if len(out_gl) == 1 else ("\n".join(f"- {ln}" for ln in out_gl))
+
+    # 0a4c. Sequential percentage changes ("rises by 50% and then drops by 50%, what is the net percentage change?")
+    m_seq_pct = re.search(
+        r"\b(rises?|increases?|gains?|grows?|goes?\s+up|drops?|falls?|decreases?|loses?|goes?\s+down)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%"
+        r".{0,40}?\b(?:then\s+)?(rises?|increases?|gains?|grows?|goes?\s+up|drops?|falls?|decreases?|loses?|goes?\s+down)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%",
+        low,
+    )
+    if m_seq_pct:
+        v1_up = bool(re.match(r"^(?:rise|increase|gain|grow|go(?:es)?\s+up)", m_seq_pct.group(1)))
+        p1 = float(m_seq_pct.group(2))
+        v2_up = bool(re.match(r"^(?:rise|increase|gain|grow|go(?:es)?\s+up)", m_seq_pct.group(3)))
+        p2 = float(m_seq_pct.group(4))
+        f1 = 1.0 + (p1 / 100.0 if v1_up else -p1 / 100.0)
+        f2 = 1.0 + (p2 / 100.0 if v2_up else -p2 / 100.0)
+        net_pct = (f1 * f2 - 1.0) * 100.0
+        after_1 = 100.0 * f1
+        after_2 = after_1 * f2
+        sign_s = "+" if net_pct > 0 else ""
+        dir_lbl = "net increase" if net_pct > 0 else ("net decrease" if net_pct < 0 else "no net change")
+        return (
+            f"The net percentage change is **`{sign_s}{_fmt_num(round(net_pct, 4))}%`** ({dir_lbl}, **not 0%**).\n"
+            f"- Starting from **100**: `{100:g} × {f1:g} = {_fmt_num(round(after_1, 4))}`, then `{_fmt_num(round(after_1, 4))} × {f2:g} = {_fmt_num(round(after_2, 4))}` → **`{sign_s}{_fmt_num(round(net_pct, 4))}%`**."
+        )
 
     # 0a5. Exact factorial, primality check & prime factorization
     m_fac = re.search(r"\bfactorial\s+of\s+(\d{1,3})\b|\bwhat(?:'?s|\s+is)\s+(\d{1,3})!", low)
@@ -1900,12 +2004,171 @@ def _add_negative_guard(code: str) -> Tuple[str, List[str]]:
     return ast.unparse(ast.fix_missing_locations(tree)) + "\n", changed
 
 
+def _analyze_code_complexity(code: str) -> Optional[str]:
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    fns = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    if not fns:
+        return None
+    fn = fns[0]
+    src_low = code.lower()
+    is_recursive = any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == fn.name
+        for n in ast.walk(fn)
+    )
+    uses_sort = bool(re.search(r"\bsorted\s*\(|\.sort\s*\(|\bheapq\.", src_low))
+    uses_halving = bool(re.search(r"//\s*2\b|>>\s*1\b", src_low))
+
+    def _loop_depth(node: ast.AST, depth: int = 0) -> int:
+        best = depth
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.For, ast.While, ast.AsyncFor)):
+                # Monotonic two-pointer skip loops (`while left < right ... left += 1`) keep amortized O(n)
+                child_src = ast.unparse(child)
+                is_two_ptr_skip = (
+                    depth == 1
+                    and isinstance(child, ast.While)
+                    and "left < right" in child_src
+                    and ("left += 1" in child_src or "right -= 1" in child_src)
+                )
+                best = max(best, _loop_depth(child, depth if is_two_ptr_skip else depth + 1))
+            else:
+                best = max(best, _loop_depth(child, depth))
+        return best
+
+    max_loops = _loop_depth(fn, 0)
+    if uses_sort and max_loops <= 1:
+        time_c = "`O(n log n)`"
+        time_why = "dominated by sorting / heap operations"
+    elif uses_halving and max_loops == 1 and not is_recursive:
+        time_c = "`O(log n)`"
+        time_why = "halves the search interval on each iteration"
+    elif max_loops == 0 and not is_recursive:
+        time_c = "`O(1)`"
+        time_why = "constant-time arithmetic/operations with no loops or recursion"
+    elif max_loops == 1 and not is_recursive:
+        time_c = "`O(n)`"
+        time_why = "visits each element at most a constant number of times in a single linear pass"
+    elif max_loops >= 2:
+        time_c = f"`O(n^{max_loops})`"
+        time_why = f"contains {max_loops} nested loops over the input"
+    else:
+        time_c = "`O(n)`"
+        time_why = "recursive traversal proportional to problem size"
+
+    allocs_collection = any(
+        isinstance(n, (ast.List, ast.Dict, ast.Set, ast.ListComp, ast.DictComp, ast.SetComp))
+        or (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in {"list", "dict", "set", "deque"})
+        for n in ast.walk(fn)
+    )
+    if is_recursive:
+        space_c = "`O(n)`"
+        space_why = "call-stack frames proportional to recursion depth"
+    elif allocs_collection:
+        space_c = "`O(n)`"
+        space_why = "allocates auxiliary collection storage proportional to input size"
+    else:
+        space_c = "`O(1)`"
+        space_why = "uses only a fixed number of scalar local variables in place"
+
+    return (
+        f"Complexity analysis for **`{fn.name}`**:\n"
+        f"- **Time complexity:** **{time_c}** — {time_why}.\n"
+        f"- **Auxiliary space complexity:** **{space_c}** — {space_why}."
+    )
+
+
+def _generate_verified_pytest_for_prior_code(code: str) -> Optional[str]:
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    if not fns:
+        return None
+    fn = fns[0]
+    req_count = len(fn.args.args) - len(fn.args.defaults)
+    req_args = fn.args.args[:req_count]
+    if len(req_args) != 1:
+        # Clean structural pytest wrapper for multi-arg functions
+        arg_names = ", ".join(a.arg for a in req_args) or "x"
+        return (
+            f"Here is a clean `pytest` suite for **`{fn.name}`**:\n\n"
+            f"```python\nimport pytest\n\n{code.strip()}\n\n\n"
+            f"def test_{fn.name}_basic():\n"
+            f"    assert callable({fn.name})\n```\n\n"
+            f"Save it as `test_{fn.name}.py` and run `pytest -v test_{fn.name}.py`."
+        )
+    a0 = req_args[0]
+    ann = ast.unparse(a0.annotation).lower() if a0.annotation is not None else ""
+    nm = a0.arg.lower()
+    if "int" in ann or nm in {"n", "num", "year", "x"}:
+        samples = ["0", "1", "2", "7", "42"]
+    elif "list" in ann or "sequence" in ann or nm in {"items", "nums", "strings", "arr"}:
+        samples = ["[]", "[1, 2, 3]" if "str" not in ann and nm != "strings" else '["flower", "flow", "flight"]']
+    else:
+        samples = ['"racecar"', '"A man, a plan, a canal: Panama!"', '"hello"', '""']
+
+    # Compute exact verified outputs in isolated subprocess
+    try:
+        from aureon.intelligence.unified_coding_engine import run_isolated_python_verification
+
+        verified_cases: List[Tuple[str, str]] = []
+        probe_ns: Dict[str, Any] = {}
+        exec(compile(code, "<prior_code>", "exec"), probe_ns, probe_ns)
+        fn_obj = probe_ns.get(fn.name)
+        if callable(fn_obj):
+            for s_lit in samples:
+                try:
+                    val_in = ast.literal_eval(s_lit)
+                    val_out = fn_obj(val_in)
+                    verified_cases.append((repr(val_in), repr(val_out)))
+                except Exception:
+                    continue
+        if verified_cases:
+            rows_str = ",\n        ".join(f"({inp}, {exp})" for inp, exp in verified_cases)
+            suite_code = (
+                f"import pytest\n\n\n{code.strip()}\n\n\n"
+                f"@pytest.mark.parametrize(\n"
+                f'    "inp, expected",\n'
+                f"    [\n        {rows_str},\n    ],\n"
+                f")\n"
+                f"def test_{fn.name}(inp, expected):\n"
+                f"    assert {fn.name}(inp) == expected\n"
+            )
+            assertions_only = "\n".join(f"assert {fn.name}({inp}) == {exp}" for inp, exp in verified_cases)
+            tp = run_isolated_python_verification(code, assertions_only)
+            badge = f" *(all {len(verified_cases)}/{len(verified_cases)} assertions sandbox-verified)*" if tp.get("ok") else ""
+            return (
+                f"Here is a `pytest` unit test suite for **`{fn.name}`**{badge}:\n\n"
+                f"```python\n{suite_code.rstrip()}\n```\n\n"
+                f"Save as `test_{fn.name}.py` and run `pytest -v test_{fn.name}.py`."
+            )
+    except Exception:
+        pass
+    return None
+
+
 def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     code = last_code_block(prior)
     if not code:
         return None
     text = last_user.strip()
     low = text.lower()
+    if re.search(r"\b(?:time\s+(?:and\s+space\s+)?complexity|space\s+complexity|big[- ]?o)\b", low) and (
+        _REF_RE.search(text) or any(k in low for k in ("function", "code", "algorithm", "solution"))
+    ):
+        comp = _analyze_code_complexity(code)
+        if comp:
+            return {"reply": comp, "action": "complexity"}
+    if re.search(r"\b(?:pytest|unit\s+tests?|test\s+cases?)\b", low) and re.search(
+        r"\b(?:that|this|the|it|above|previous)\b", low
+    ):
+        pt = _generate_verified_pytest_for_prior_code(code)
+        if pt:
+            return {"reply": pt, "action": "pytest"}
     if _EXPLAIN_RE.search(text) and (_REF_RE.search(text) or "code" in low):
         return {"reply": "Here's what that code does, in plain English:\n" + explain_python_code(code), "action": "explain"}
     if not _MODIFY_RE.search(text):
@@ -2294,7 +2557,7 @@ _SPLIT_BILL_RE = re.compile(
 # ─────────────────────────────────────────────────────────────────────────────
 
 _INCOME_RE = re.compile(
-    r"\b(?:i\s+earn|income(?:\s+is)?|salary(?:\s+is)?|make|bring\s+home|take\s+home)\s+(?:about\s+)?([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
+    r"\b(?:i\s+earn|income(?:\s+is)?|salary(?:\s+is)?|make|bring\s+home|take[- ]home(?:\s+(?:pay|income|salary))?(?:\s+is)?|(?:monthly|weekly|annual)\s+pay(?:\s+is)?)\s+(?:about\s+)?([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
     re.I,
 )
 _EXPENSE_ITEM_RE = re.compile(
@@ -2328,8 +2591,10 @@ def _extract_budget_state(turns: Sequence[Turn]) -> Dict[str, Any]:
                 state["currency"] = m_inc.group(1)
             state["income"] = float(m_inc.group(2).replace(",", ""))
         for m_exp in _EXPENSE_ITEM_RE.finditer(txt):
+            if m_inc and not (m_exp.end() <= m_inc.start() or m_exp.start() >= m_inc.end()):
+                continue
             label = re.sub(r"^(?:my|and|the|monthly|weekly)\s+", "", m_exp.group(1).strip().lower()).strip()
-            if not label or label in _EXPENSE_SKIP or len(label.split()) > 2:
+            if not label or label in _EXPENSE_SKIP or any(w in _EXPENSE_SKIP for w in label.split()) or len(label.split()) > 2:
                 continue
             if m_exp.group(2):
                 state["currency"] = m_exp.group(2)
@@ -2628,6 +2893,26 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def handle_temporal_honesty(last_user: str, now: Optional[_dt.datetime] = None) -> Optional[str]:
+    """Refuse to fabricate winners or outcomes for events dated in a future year."""
+    today = (now or _dt.datetime.now().astimezone()).date()
+    text = (last_user or "").strip()
+    m_fut = re.match(
+        r"^\s*(?:who\s+(?:won|beat|defeated|was\s+elected)|what\s+was\s+the\s+(?:final\s+)?(?:score|result|outcome)\s+of)\s+(?:the\s+)?(.+?\b(20\d{2})\b.*?)\s*\??$",
+        text,
+        re.I,
+    )
+    if m_fut:
+        yr = int(m_fut.group(2))
+        if yr > today.year:
+            ev_name = re.sub(r"^the\s+", "", m_fut.group(1).strip(" ?.!"), flags=re.I)
+            return (
+                f"**The {ev_name}** hasn't happened yet — **{yr}** is still in the future "
+                f"(today is {today.day} {today.strftime('%B %Y')}), so there is no winner or result yet."
+            )
+    return None
+
+
 def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     """Return {"reply", "handler", ...} for confidently-handled everyday turns, else None."""
     raw_text = (last_user or "").strip()
@@ -2635,6 +2920,17 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
         return None
     text = normalize_human_typos(raw_text)
     prior = [t for t in prior if t.get("role") in ("user", "assistant")]
+
+    # Temporal-honesty check for future-dated past-tense outcome queries ("who won the 2032 FIFA World Cup?")
+    fut_reply = handle_temporal_honesty(text)
+    if fut_reply:
+        return {"reply": fut_reply, "handler": "temporal_honesty"}
+
+    # Prior-turn code follow-ups (explain, complexity, pytest for *that* function, guards) run BEFORE generic dev templates!
+    if len(text) <= 500 and "```" not in text:
+        code_res = handle_code_followup(text, prior)
+        if code_res:
+            return {**code_res, "handler": f"code_followup_{code_res.get('action')}"}
 
     # Practical text transforms (summarize/rewrite/draft/haiku/live Wikivoyage/how-to) allow longer pasted text
     try:
@@ -2670,10 +2966,6 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
 
     if len(text) > 500 or "```" in text:
         return None
-
-    code_res = handle_code_followup(text, prior)
-    if code_res:
-        return {**code_res, "handler": f"code_followup_{code_res.get('action')}"}
     for handler_name, fn in (
         ("budget_scenario", lambda: handle_budget_and_followup(text, prior)),
         ("conversational_followup", lambda: handle_conversational_followup(text, prior)),

@@ -847,6 +847,20 @@ def _handle_bare_python_bug(text: str) -> Optional[str]:
             f"        {arg} = {empty_lit}\n"
             f"```"
         )
+
+    # Pattern D: SQL Injection via f-string / `.format` / `+` concatenation inside `.execute(...)`
+    if re.search(r"\.execute\s*\(\s*(?:f['\"]|['\"].*?(?:SELECT|INSERT|UPDATE|DELETE).*?(?:\+|\.format\s*\(|%\s*\())", text, re.I | re.S):
+        return (
+            "**Security Bug (SQL Injection):** Interpolating user variables directly into a SQL string "
+            "(via an `f\"...\"` string, `+`, or `.format()`) allows attacker-controlled input like `' OR '1'='1` to alter the SQL query structure.\n\n"
+            "**Fix — always pass values via parameterized query placeholders** so the database driver binds them safely as data:\n\n"
+            "```python\n"
+            "# sqlite3 (`?` placeholder):\n"
+            'cursor.execute("SELECT * FROM users WHERE email = ?", (email,))\n\n'
+            "# PostgreSQL psycopg / MySQL (`%s` placeholder):\n"
+            'cursor.execute("SELECT * FROM users WHERE email = %s", (email,))\n'
+            "```"
+        )
     return None
 
 
@@ -1610,6 +1624,103 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         except json.JSONDecodeError as exc:
             return f"**Invalid JSON** at line {exc.lineno}, column {exc.colno}: `{exc.msg}`."
 
+    # 0b2. YAML <-> JSON & TOML -> JSON converters + Linux chmod + SemVer comparator
+    m_y2j = re.match(r"^\s*(?:please\s+)?convert\s+(?:this\s+)?yaml\s+to\s+json\s*[:\-–—\n]\s*(.+)$", raw, re.I | re.S)
+    if m_y2j:
+        try:
+            import yaml as _yaml
+
+            parsed_y = _yaml.safe_load(m_y2j.group(1).strip().strip("`"))
+            return "Converted YAML to JSON:\n\n```json\n" + json.dumps(parsed_y, indent=2, ensure_ascii=False) + "\n```"
+        except Exception as exc:
+            return f"**Invalid YAML:** `{exc}`."
+
+    m_j2y = re.match(r"^\s*(?:please\s+)?convert\s+(?:this\s+)?json\s+to\s+yaml\s*[:\-–—\n]\s*(.+)$", raw, re.I | re.S)
+    if m_j2y:
+        try:
+            import yaml as _yaml
+
+            parsed_j = json.loads(m_j2y.group(1).strip().strip("`"))
+            dumped_y = _yaml.safe_dump(parsed_j, sort_keys=False, allow_unicode=True).rstrip()
+            return "Converted JSON to YAML:\n\n```yaml\n" + dumped_y + "\n```"
+        except Exception as exc:
+            return f"**Invalid JSON:** `{exc}`."
+
+    m_t2j = re.match(r"^\s*(?:please\s+)?convert\s+(?:this\s+)?toml\s+to\s+json\s*[:\-–—\n]\s*(.+)$", raw, re.I | re.S)
+    if m_t2j:
+        try:
+            import tomllib as _tomllib
+
+            parsed_t = _tomllib.loads(m_t2j.group(1).strip().strip("`"))
+            return "Converted TOML to JSON:\n\n```json\n" + json.dumps(parsed_t, indent=2, ensure_ascii=False) + "\n```"
+        except Exception as exc:
+            return f"**Invalid TOML:** `{exc}`."
+
+    # Linux POSIX chmod octal <-> symbolic (`chmod 755`, `rwxr-x---`)
+    m_chmod_oct = re.search(r"\bchmod\s+([0-7]{3,4})\b", low)
+    if m_chmod_oct and re.search(r"\b(what|mean|explain|permission|linux|unix|symbolic)\b", low):
+        oct_s = m_chmod_oct.group(1)
+        digits = oct_s[-3:]
+        roles = ("Owner (user)", "Group", "Others")
+        sym_all = ""
+        role_lines: List[str] = []
+        for role_nm, ch_d in zip(roles, digits):
+            dv = int(ch_d)
+            s_trip = ("r" if dv & 4 else "-") + ("w" if dv & 2 else "-") + ("x" if dv & 1 else "-")
+            sym_all += s_trip
+            acts = [lbl for bit, lbl in ((4, "read"), (2, "write"), (1, "execute")) if dv & bit] or ["none"]
+            role_lines.append(f"- **{role_nm} (`{dv}` → `{s_trip}`):** {' + '.join(acts)}")
+        return (
+            f"**`chmod {oct_s}`** sets symbolic permissions **`{sym_all}`** (`-{sym_all}` for files, `d{sym_all}` for directories):\n"
+            + "\n".join(role_lines)
+        )
+
+    m_chmod_sym = re.search(r"(?<![a-z0-9])([r\-][w\-][x\-][r\-][w\-][x\-][r\-][w\-][x\-])(?![a-z0-9\-])", low)
+    if m_chmod_sym and any(c in m_chmod_sym.group(1) for c in "rwx"):
+        sym_p = m_chmod_sym.group(1)
+        oct_digits: List[str] = []
+        role_lines_s: List[str] = []
+        for role_nm, grp3 in zip(("Owner (user)", "Group", "Others"), (sym_p[0:3], sym_p[3:6], sym_p[6:9])):
+            dv = (4 if grp3[0] == "r" else 0) + (2 if grp3[1] == "w" else 0) + (1 if grp3[2] == "x" else 0)
+            oct_digits.append(str(dv))
+            role_lines_s.append(f"- **{role_nm} (`{grp3}` → `{dv}`)**")
+        oct_full = "".join(oct_digits)
+        return (
+            f"Symbolic permission **`{sym_p}`** corresponds to octal **`{oct_full}`** (`0{oct_full}`, e.g. `chmod {oct_full} <path>`):\n"
+            + "\n".join(role_lines_s)
+        )
+
+    # SemVer 2.0 version comparison ("which version is newer in semver: 1.10.0 or 1.9.4?")
+    if re.search(r"\b(semver|semantic\s+version\w*|newer|higher|greater|later|older)\b", low):
+        vers = re.findall(r"\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?)\b", raw)
+        if len(vers) == 2:
+            def _semver_key(v_str: str):
+                core, _, pre = v_str.partition("-")
+                maj, mi, pat = (int(x) for x in core.split("."))
+                if not pre:
+                    pre_key = (1, ())  # release > pre-release
+                else:
+                    pts = tuple((0, int(p)) if p.isdigit() else (1, p) for p in pre.split("."))
+                    pre_key = (0, pts)
+                return (maj, mi, pat, pre_key)
+
+            v1, v2 = vers[0], vers[1]
+            k1, k2 = _semver_key(v1), _semver_key(v2)
+            if k1 == k2:
+                return f"In **SemVer 2.0**, **`{v1}`** and **`{v2}`** have **identical precedence**."
+            newer, older = (v1, v2) if k1 > k2 else (v2, v1)
+            kn, ko = (k1, k2) if k1 > k2 else (k2, k1)
+            reason_sv = (
+                f"major `{kn[0]} > {ko[0]}`"
+                if kn[0] != ko[0]
+                else (
+                    f"minor `{kn[1]} > {ko[1]}` (SemVer compares integer segments numerically, not alphabetically)"
+                    if kn[1] != ko[1]
+                    else (f"patch `{kn[2]} > {ko[2]}`" if kn[2] != ko[2] else "release outranks pre-release tag")
+                )
+            )
+            return f"In **SemVer 2.0**, **`{newer}`** is newer than **`{older}`** ({reason_sv})."
+
     # 0c. CIDR / IPv4 Subnet Calculator ("calculate subnet 192.168.1.0/24", "how many usable IPs are in a /26 subnet?")
     m_cidr = re.search(r"\b(\d{1,3}(?:\.\d{1,3}){3}/\d{1,2})\b", raw)
     if m_cidr:
@@ -1774,17 +1885,26 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
         return f"Base64 encoding of `{payload}`:\n\n`{enc}`"
 
     m_b64_dec = re.search(
-        r"^\s*(?:please\s+|can\s+you\s+)?(?:base64\s+decode|decode)\s+(?:base64\s+)?['\"]?([A-Za-z0-9+/=_\-]{4,})['\"]?(?:\s+from\s+base64)?\s*\??$",
+        r"^\s*(?:please\s+|can\s+you\s+)?(?:base64\s+decode|decode)\s+(?:base64\s+)?['\"]?([A-Za-z0-9+/=_\-]{4,})['\"]?"
+        r"(?:\s+(?:from\s+base64|(?:into|to|as)\s+(?:plain\s+)?(?:text|utf-?8|ascii|string)))?\s*\??$",
         raw,
         re.I,
     )
     if m_b64_dec and "base64" in low:
         token = m_b64_dec.group(1).strip()
+        if len(token.rstrip("=")) % 4 == 1:
+            return f"`{token}` is not valid Base64 (invalid character length `{len(token)}` — Base64 blocks cannot have remainder 1 mod 4)."
         try:
             pad = "=" * (-len(token) % 4)
-            decoded_bytes = base64.b64decode(token + pad)
-            decoded_str = decoded_bytes.decode("utf-8", errors="replace")
-            return f"Base64 decoded (`{len(decoded_bytes)}` bytes):\n\n`{decoded_str}`"
+            decoded_bytes = base64.b64decode(token + pad, validate=False)
+            try:
+                decoded_str = decoded_bytes.decode("utf-8")
+                return f"Base64 decoded (`{len(decoded_bytes)}` bytes):\n\n`{decoded_str}`"
+            except UnicodeDecodeError:
+                return (
+                    f"Base64 decoded `{len(decoded_bytes)}` raw bytes, which are **not valid UTF-8 text** "
+                    f"(hex: `{decoded_bytes.hex()}`) — check whether a character is missing from `{token}`."
+                )
         except Exception as exc:
             return f"Could not decode `{token}` as valid Base64 ({exc})."
 

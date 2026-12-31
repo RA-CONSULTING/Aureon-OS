@@ -821,6 +821,23 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
                 ):
                     return False, "", f"type bug: calling .{node.func.attr}() on dict `self.{node.func.value.attr}`"
 
+    # 1b. AST duplicate if/elif condition detector (catches dead branches like `if ch in pairs: ... elif ch in pairs:`)
+    visited_if_nodes: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and id(node) not in visited_if_nodes:
+            seen_conds: set[str] = set()
+            cur: Optional[ast.If] = node
+            while cur is not None:
+                visited_if_nodes.add(id(cur))
+                cond_src = ast.unparse(cur.test).strip()
+                if cond_src in seen_conds:
+                    return False, "", f"duplicate unreachable elif condition `{cond_src}`"
+                seen_conds.add(cond_src)
+                if len(cur.orelse) == 1 and isinstance(cur.orelse[0], ast.If):
+                    cur = cur.orelse[0]
+                else:
+                    cur = None
+
     low_p = (prompt or "").lower()
     top_fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
     if not top_fns:

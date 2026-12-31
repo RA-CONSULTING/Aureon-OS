@@ -209,6 +209,60 @@ class DynamicLexiconEncyclopedia:
 
     # ── Core live fetchers with permanent local caching ──────────────────────
 
+    def lookup_phrase(self, phrase: str) -> Optional[Dict[str, Any]]:
+        """Look up multi-word English idioms & phrases on live Wiktionary REST with permanent caching."""
+        ph = re.sub(r"\s+", " ", (phrase or "").strip(" ?.!,'\"")).lower()
+        ph = re.sub(r"^(?:the\s+)?(?:idiom|phrase|expression|saying|term)\s+", "", ph).strip(" '\"")
+        if not ph or " " not in ph or len(ph.split()) > 8 or not re.fullmatch(r"[a-z][a-z '\-]{3,55}", ph):
+            return None
+        cached = self._get_cached("words", ph)
+        if cached and cached.get("meanings"):
+            cached["from_cache"] = True
+            return cached
+
+        slug = ph.replace(" ", "_")
+        wikt = self._get_json(
+            f"https://en.wiktionary.org/api/rest_v1/page/definition/{quote(slug)}",
+            headers=self._wiki_headers(),
+        )
+        meanings: List[Dict[str, Any]] = []
+        examples: List[str] = []
+        if isinstance(wikt, dict) and isinstance(wikt.get("en"), list):
+            for blk in wikt["en"][:3]:
+                if not isinstance(blk, dict):
+                    continue
+                pos = str(blk.get("partOfSpeech") or "phrase").strip().lower()
+                defs_w: List[str] = []
+                for df in (blk.get("definitions") or [])[:4]:
+                    if not isinstance(df, dict):
+                        continue
+                    dtxt = _strip_html(str(df.get("definition") or ""))
+                    if dtxt and len(dtxt) >= 5 and dtxt not in defs_w:
+                        defs_w.append(dtxt)
+                    for pex in (df.get("parsedExamples") or [])[:2]:
+                        if isinstance(pex, dict) and pex.get("example"):
+                            ex_c = _strip_html(str(pex["example"]))
+                            if ex_c and len(ex_c) <= 220 and ex_c not in examples:
+                                examples.append(ex_c)
+                if defs_w:
+                    meanings.append({"pos": pos, "definitions": defs_w[:3]})
+        if not meanings:
+            return None
+        payload = {
+            "word": ph,
+            "phonetic": "",
+            "meanings": meanings,
+            "synonyms": [],
+            "antonyms": [],
+            "examples": examples[:3],
+            "example_pairs": [],
+            "source": "wiktionary_idioms",
+            "url": f"https://en.wiktionary.org/wiki/{quote(slug)}",
+            "from_cache": False,
+        }
+        self._put_cached("words", ph, payload)
+        return payload
+
     def lookup_word(self, word: str) -> Optional[Dict[str, Any]]:
         """Look up IPA, parts of speech, definitions, examples, synonyms & antonyms for `word`."""
         w = _clean_word(word)
@@ -939,7 +993,24 @@ class DynamicLexiconEncyclopedia:
                     lines.append(f"[Layer 01 dynamic_lexicon | {w1} vs {w2} | https://en.wiktionary.org/wiki/{quote(w1)}]")
                     return {"reply": "\n".join(lines), "handler": "dynamic_lexicon_compare"}
 
-        # 10. Direct dictionary definition ("define ubiquitous", "what does ephemeral mean", "definition of serendipity")
+        # 10. Multi-word English idioms / phrases ("what does the idiom break the ice mean", "what does once in a blue moon mean")
+        m_idiom = re.match(
+            r"^\s*(?:what\s+does|define|meaning\s+of|what(?:'?s|\s+is)\s+the\s+meaning\s+of)\s+"
+            r"(?:the\s+(?:idiom|phrase|expression|saying)\s+)?['\"]?([A-Za-z][A-Za-z'\-]*(?:\s+[A-Za-z'\-]+){1,7})['\"]?(?:\s+mean)?\s*\??$",
+            raw,
+            re.I,
+        )
+        if m_idiom and (
+            re.search(r"\b(idiom|phrase|expression|saying)\b", low)
+            or re.search(r"\bmean\s*\??$", low)
+        ):
+            cand_ph = re.sub(r"\s+mean$", "", m_idiom.group(1).strip(), flags=re.I).strip(" '\"")
+            if " " in cand_ph and not re.search(r"\b(http|sql|python|docker|git|cron|cors|status\s+code)\b", cand_ph.lower()):
+                ph_entry = self.lookup_phrase(cand_ph)
+                if ph_entry:
+                    return {"reply": self._format_definition(ph_entry), "handler": "dynamic_lexicon_idiom"}
+
+        # 11. Direct dictionary definition ("define ubiquitous", "what does ephemeral mean", "definition of serendipity")
         m_def = re.match(
             r"^\s*(?:please\s+|can\s+you\s+)?(?:define|definition\s+of|meaning\s+of|what(?:'?s|\s+is)\s+the\s+(?:definition|meaning)\s+of)\s+"
             r"(?:the\s+word\s+)?['\"]?([A-Za-z][A-Za-z'\-]{1,32})['\"]?\s*\??$",
@@ -957,6 +1028,19 @@ class DynamicLexiconEncyclopedia:
                 entry = self.lookup_word(cand_w)
                 if entry:
                     return {"reply": self._format_definition(entry), "handler": "dynamic_lexicon_define"}
+                # Explicit `define <single_lowercase_token>` with zero Dictionary/Wiktionary AND zero Wikipedia match:
+                # respond honestly instead of letting an ungrounded LLM invent a fake meaning for gibberish!
+                if low.startswith("define ") and re.fullmatch(r"[a-z]{3,28}", cand_w):
+                    enc_fallback = self.lookup_encyclopedia(cand_w, deep=False)
+                    if enc_fallback:
+                        return {"reply": self.format_encyclopedia(enc_fallback), "handler": "dynamic_encyclopedia_define"}
+                    dm_sp = self._get_json(f"https://api.datamuse.com/words?sp={quote_plus(cand_w)}&max=4")
+                    sugs = [str((r or {}).get("word") or "") for r in (dm_sp or []) if isinstance(r, dict) and r.get("word")]
+                    sug_bit = f" Did you mean: {', '.join(f'`{s}`' for s in sugs[:3])}?" if sugs else ""
+                    return {
+                        "reply": f"I couldn't find an English dictionary or encyclopedia entry for **`{cand_w}`** — double-check the spelling.{sug_bit}",
+                        "handler": "dynamic_lexicon_not_found",
+                    }
 
         return None
 

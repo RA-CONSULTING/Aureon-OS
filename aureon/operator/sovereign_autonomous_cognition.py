@@ -2216,6 +2216,13 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
     ):
         return False
     ev_nums = {_norm_number_token(n) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", ev_low)}
+    # Reject paraphrases that strip all numeric measurements when the evidence contains explicit physical units
+    if (
+        ev_nums
+        and re.search(r"\d\s*(?:m/s|km/s|km/h|mph|metres|meters|°c|°f|kelvin|light-years?|au\b|g/mol|hz\b)", ev_low)
+        and not re.search(r"\d", stripped)
+    ):
+        return False
     for n in re.findall(r"\d[\d,]*(?:\.\d+)?", stripped):
         nn = _norm_number_token(n)
         if len(nn) <= 1:

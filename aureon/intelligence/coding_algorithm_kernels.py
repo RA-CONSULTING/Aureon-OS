@@ -330,6 +330,12 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "rgb_hex_color", 1
     if re.search(r"\bipv4\b|\bip\s+address\b", hay) and re.search(r"\b(valid|validate|validator|check|is_valid)\b", hay):
         return "is_valid_ipv4", 1
+    if re.search(r"\brun[- ]?length\b|\brle[_\s]?(?:encode|decode|compress)\b", hay):
+        return "run_length_encode", 1
+    if "longest common prefix" in hay or "longest_common_prefix" in hay:
+        return "longest_common_prefix", 1
+    if "interval" in hay and ("overlap" in hay or "intersect" in hay):
+        return "intervals_overlap", 1
     if ("bankaccount" in hay or "bank account" in hay) and re.search(r"\b(class|deposit|withdraw|balance)\b", hay):
         return "bank_account_class", 1
     if "eratosthenes" in hay or "primes_up_to" in hay or "prime_factors" in hay or "prime factorization" in hay:
@@ -342,7 +348,15 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "factorial", 1
     if "two_sum" in hay or "two sum" in hay:
         return "two_sum", 1
-    if "balanced brackets" in hay or "valid parentheses" in hay or "valid_parentheses" in hay:
+    if (
+        "balanced brackets" in hay
+        or "valid parentheses" in hay
+        or "valid_parentheses" in hay
+        or (
+            re.search(r"\b(brackets?|parenthes[ei]s|braces)\b", hay)
+            and re.search(r"\b(balanc\w*|valid\w*|match\w*)\b", hay)
+        )
+    ):
         return "valid_parentheses", 1
     if "binary_search" in hay or "binary search" in hay:
         return "binary_search", 1
@@ -2473,6 +2487,93 @@ def parse_csv_rows(csv_text: str) -> List[Dict[str, str]]:
     return code, target, "Quote-safe `csv.DictReader` parser turning CSV text into a list of stripped row dictionaries."
 
 
+def _kernel_run_length_encode(spec: CodingSpec) -> Tuple[str, str, str]:
+    low_p = spec.raw_prompt.lower()
+    if re.search(r"\bdecode\b", low_p) and not re.search(r"\bencode\b", low_p):
+        default_name = "run_length_decode"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''import re
+
+
+def run_length_decode(encoded: str) -> str:
+    """Decode a run-length encoded string such as `'a3b2c1'` back into `'aaabbc'`."""
+    return "".join(ch * int(cnt) for ch, cnt in re.findall(r"([^0-9])(\\d+)", encoded))
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "O(n) run-length string decoder reconstructing character runs."
+    default_name = "run_length_encode"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def run_length_encode(text: str) -> str:
+    """Compress consecutive identical character runs into `<char><count>` form (e.g. `'aaabbc'` -> `'a3b2c1'`)."""
+    if not text:
+        return ""
+    parts: list[str] = []
+    cur = text[0]
+    count = 1
+    for ch in text[1:]:
+        if ch == cur:
+            count += 1
+        else:
+            parts.append(f"{cur}{count}")
+            cur = ch
+            count = 1
+    parts.append(f"{cur}{count}")
+    return "".join(parts)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) single-pass run-length string encoder (`<char><count>`)."
+
+
+def _kernel_longest_common_prefix(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "longest_common_prefix"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Sequence
+
+
+def longest_common_prefix(strings: Sequence[str]) -> str:
+    """Return the longest common prefix shared by all strings in `strings` (or `''` if empty)."""
+    if not strings:
+        return ""
+    shortest = min(strings, key=len)
+    for idx, ch in enumerate(shortest):
+        for other in strings:
+            if other[idx] != ch:
+                return shortest[:idx]
+    return shortest
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Vertical-scan O(S) longest-common-prefix finder handling empty lists and mismatches cleanly."
+
+
+def _kernel_intervals_overlap(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "intervals_overlap"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Optional, Tuple, Union
+
+Number = Union[int, float]
+
+
+def intervals_overlap(
+    first: Union[Tuple[Number, Number], Number],
+    second: Union[Tuple[Number, Number], Number],
+    c: Optional[Number] = None,
+    d: Optional[Number] = None,
+) -> bool:
+    """Return True if closed intervals `[a, b]` and `[c, d]` overlap (accepts two 2-tuples or four numbers)."""
+    if isinstance(first, (tuple, list)) and isinstance(second, (tuple, list)):
+        a0, b0 = min(first[0], first[1]), max(first[0], first[1])
+        c0, d0 = min(second[0], second[1]), max(second[0], second[1])
+    else:
+        if c is None or d is None:
+            raise ValueError("Pass either two (start, end) tuples or four endpoint numbers")
+        a0, b0 = min(first, second), max(first, second)  # type: ignore[arg-type]
+        c0, d0 = min(c, d), max(c, d)
+    return max(a0, c0) <= min(b0, d0)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(1) interval-overlap check supporting both `((a, b), (c, d))` tuple pairs and `(a, b, c, d)` endpoints."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2494,6 +2595,9 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "rgb_hex_color": _kernel_rgb_hex_color,
     "is_valid_ipv4": _kernel_is_valid_ipv4,
     "parse_csv_dicts": _kernel_parse_csv_dicts,
+    "run_length_encode": _kernel_run_length_encode,
+    "longest_common_prefix": _kernel_longest_common_prefix,
+    "intervals_overlap": _kernel_intervals_overlap,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2567,6 +2671,8 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
         spec.class_names[0] if spec.class_names else (spec.function_names[0] if spec.function_names else "")
     )
     fam = spec.problem_family
+    if sym == fam and not spec.function_names and not spec.class_names:
+        sym = ""
 
     if fam == "reverse_list":
         fn = sym or "reverse_list"
@@ -2770,6 +2876,36 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f'assert {fn}("name,city\\nGary,Belfast\\nAda,London") == [{{"name": "Gary", "city": "Belfast"}}, {{"name": "Ada", "city": "London"}}]',
             f'assert {fn}("a,b\\n") == []',
         ])
+    elif fam == "run_length_encode":
+        low_p = spec.raw_prompt.lower()
+        if re.search(r"\bdecode\b", low_p) and not re.search(r"\bencode\b", low_p):
+            fn = sym or "run_length_decode"
+            blocks.extend([
+                f'assert {fn}("a3b2c1") == "aaabbc"',
+                f'assert {fn}("") == ""',
+            ])
+        else:
+            fn = sym or "run_length_encode"
+            blocks.extend([
+                f'assert {fn}("aaabbc") == "a3b2c1"',
+                f'assert {fn}("abcd") == "a1b1c1d1"',
+                f'assert {fn}("") == ""',
+            ])
+    elif fam == "longest_common_prefix":
+        fn = sym or "longest_common_prefix"
+        blocks.extend([
+            f'assert {fn}(["flower", "flow", "flight"]) == "fl"',
+            f'assert {fn}(["dog", "racecar", "car"]) == ""',
+            f'assert {fn}([]) == ""',
+        ])
+    elif fam == "intervals_overlap":
+        fn = sym or "intervals_overlap"
+        blocks.extend([
+            f"assert {fn}((1, 5), (4, 8)) is True",
+            f"assert {fn}((1, 3), (5, 7)) is False",
+            f"assert {fn}(1, 5, 5, 9) is True",
+            f"assert {fn}(10, 12, 1, 4) is False",
+        ])
     elif fam == "merge_sorted_lists":
         fn = sym or "merge_sorted_lists"
         blocks.extend([
@@ -2870,6 +3006,14 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f"assert {fn}(1) == 1",
             f"assert {fn}(7) == 13",
             f"assert {fn}(10) == 55",
+        ])
+    elif fam == "valid_parentheses":
+        fn = sym or "is_valid_parentheses"
+        blocks.extend([
+            f'assert {fn}("()[]{{}}") is True',
+            f'assert {fn}("([{{}}])") is True',
+            f'assert {fn}("(]") is False',
+            f'assert {fn}("([)]") is False',
         ])
     elif fam == "lru_cache":
         cls = sym or "LRUCache"

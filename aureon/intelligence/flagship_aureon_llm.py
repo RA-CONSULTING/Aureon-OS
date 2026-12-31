@@ -1875,6 +1875,99 @@ class FlagshipAureonLLM:
                             "borrowed_model_fallback": False,
                         }
 
+                # B2: Deterministic structural comprehension for attached JSON / Markdown / TOML / YAML / CSV files
+                struct_sections: List[str] = []
+                for fpath, lang, src in attached_blocks:
+                    fp_low = fpath.lower()
+                    full_s = src
+                    try:
+                        _cp = Path(fpath) if Path(fpath).is_absolute() else (REPO_ROOT / fpath)
+                        if _cp.is_file() and _cp.stat().st_size <= 500_000:
+                            _disk_s = _cp.read_text(encoding="utf-8", errors="replace")
+                            if len(_disk_s) > len(full_s):
+                                full_s = _disk_s
+                    except Exception:
+                        pass
+                    if fp_low.endswith(".json") or lang.lower() == "json":
+                        try:
+                            j_obj = json.loads(full_s)
+                            if isinstance(j_obj, dict):
+                                keys = list(j_obj.keys())
+                                sub_lines = [
+                                    f"**`{fpath}`** (JSON object · `{len(keys)}` top-level keys · `{len(full_s.splitlines())}` lines, `{len(full_s):,}` chars):",
+                                    f"- **Top-level keys:** {', '.join(f'`{k}`' for k in keys[:18])}" + (f" (+{len(keys) - 18} more)" if len(keys) > 18 else ""),
+                                ]
+                                for k in keys[:8]:
+                                    v = j_obj[k]
+                                    if isinstance(v, dict):
+                                        sub_lines.append(f"  - `{k}`: object with `{len(v)}` entries (keys: {', '.join(f'`{sk}`' for sk in list(v.keys())[:8])})")
+                                    elif isinstance(v, list):
+                                        sub_lines.append(f"  - `{k}`: array of `{len(v)}` items")
+                                    else:
+                                        sub_lines.append(f"  - `{k}`: `{repr(v)[:80]}`")
+                                struct_sections.append("\n".join(sub_lines))
+                            elif isinstance(j_obj, list):
+                                sample_keys = list(j_obj[0].keys())[:10] if (j_obj and isinstance(j_obj[0], dict)) else []
+                                struct_sections.append(
+                                    f"**`{fpath}`** (JSON array · `{len(j_obj)}` items · `{len(full_s):,}` chars)"
+                                    + (f"\n- **Item fields:** {', '.join(f'`{k}`' for k in sample_keys)}" if sample_keys else "")
+                                )
+                        except Exception:
+                            pass
+                    elif fp_low.endswith((".md", ".markdown")):
+                        headings = [ln.strip() for ln in full_s.splitlines() if re.match(r"^#{1,3}\s+\S", ln.strip())]
+                        prose = [ln.strip() for ln in full_s.splitlines() if ln.strip() and not ln.strip().startswith(("#", "```", "|", "-", ">"))]
+                        struct_sections.append(
+                            f"**`{fpath}`** (Markdown document · `{len(full_s.splitlines())}` lines · `{len(headings)}` headings):\n"
+                            + (f"- **Lead:** {prose[0][:220]}\n" if prose else "")
+                            + ("\n".join(f"  - `{h}`" for h in headings[:14]))
+                        )
+                    elif fp_low.endswith(".toml"):
+                        try:
+                            import tomllib as _tl
+
+                            t_obj = _tl.loads(full_s)
+                            t_keys = list(t_obj.keys())
+                            struct_sections.append(
+                                f"**`{fpath}`** (TOML configuration · `{len(t_keys)}` top-level sections/keys): "
+                                + ", ".join(f"`{k}`" for k in t_keys[:16])
+                            )
+                        except Exception:
+                            pass
+                    elif fp_low.endswith(".csv"):
+                        import csv as _csv
+                        import io as _io
+
+                        rows_c = list(_csv.reader(_io.StringIO(full_s)))
+                        if rows_c:
+                            struct_sections.append(
+                                f"**`{fpath}`** (CSV table · `{max(0, len(rows_c) - 1)}` data rows · `{len(rows_c[0])}` columns): "
+                                + ", ".join(f"`{c}`" for c in rows_c[0][:16])
+                            )
+                if struct_sections:
+                    st_reply = (
+                        "\n\n".join(struct_sections)
+                        + f"\n\n*Structurally indexed inside the `{ctx_meta.get('packed_tokens', 0):,}/{self.context_window:,}` 32K context window.*"
+                    )
+                    return {
+                        "ok": True,
+                        "reply": st_reply,
+                        "mode": "unified_flagship_32k_document_analysis",
+                        "backend": "deterministic_struct_local",
+                        "context_meta": ctx_meta,
+                        "tools_executed": ["structured_file_analyzer"],
+                        "on_the_fly_receipt": {
+                            "triggered": True,
+                            "sources_used": [fp for fp, _, _ in attached_blocks],
+                            "tools_executed": ["structured_file_analyzer"],
+                            "word_count": len(st_reply.split()),
+                        },
+                        "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                        "orders": 0,
+                        "observation_only": True,
+                        "borrowed_model_fallback": False,
+                    }
+
             otf_doc = gather_on_the_fly_evidence(last_user, allow_network=False)
             d_info = otf_doc.get("long_context_digest") or {}
             paragraphs = [p.strip() for p in re.split(r"\n\s*\n", last_user) if p.strip()]

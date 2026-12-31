@@ -963,6 +963,103 @@ def test_pass22_adversarial_seams_profile_smoke_guards_logic_and_do_planner() ->
     r_kelv = try_human_essentials("convert 0 Kelvin to Celsius and Fahrenheit", [])
     assert r_kelv and "-273.15°C" in r_kelv["reply"] and "-459.67°F" in r_kelv["reply"]
 
+
+def test_pass24_deep_seams_complexity_yaml_chmod_semver_sqli_algebra_idioms_and_json_file() -> None:
+    from aureon.cli.flagship_cli import expand_prompt_attachments
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+    from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+
+    # 1. Code follow-ups: complexity (must NOT trigger wall-clock time!) & sandbox-verified pytest generation
+    pal_code = (
+        "```python\n"
+        "def is_palindrome(s: str) -> bool:\n"
+        "    left, right = 0, len(s) - 1\n"
+        "    while left < right:\n"
+        "        if s[left].lower() != s[right].lower():\n"
+        "            return False\n"
+        "        left += 1\n"
+        "        right -= 1\n"
+        "    return True\n"
+        "```"
+    )
+    prior_code = [
+        {"role": "user", "content": "write a Python function to check if a string is a palindrome"},
+        {"role": "assistant", "content": pal_code},
+    ]
+    r_comp = try_human_essentials("what is the time and space complexity of that function?", prior_code)
+    assert r_comp and "`O(n)`" in r_comp["reply"] and "`O(1)`" in r_comp["reply"]
+    r_pt = try_human_essentials("write pytest unit tests for that function", prior_code)
+    assert r_pt and "def test_is_palindrome" in r_pt["reply"] and "sandbox-verified" in r_pt["reply"]
+
+    # 2. YAML <-> JSON, TOML -> JSON, chmod octal <-> symbolic, SemVer 2.0, SQLi diagnosis, Base64 decode phrasing
+    r_y2j = try_human_essentials("convert this YAML to JSON:\nservice: aureon-api\nport: 11435\ntls: true", [])
+    assert r_y2j and '"service": "aureon-api"' in r_y2j["reply"] and '"port": 11435' in r_y2j["reply"]
+    r_j2y = try_human_essentials('convert this JSON to YAML: {"service": "aureon", "port": 11435}', [])
+    assert r_j2y and "service: aureon" in r_j2y["reply"] and "port: 11435" in r_j2y["reply"]
+    r_t2j = try_human_essentials('convert this TOML to JSON:\n[server]\nhost = "127.0.0.1"\nport = 11435', [])
+    assert r_t2j and '"host": "127.0.0.1"' in r_t2j["reply"]
+    r_ch1 = try_human_essentials("what does chmod 755 mean in Linux?", [])
+    assert r_ch1 and "rwxr-xr-x" in r_ch1["reply"]
+    r_ch2 = try_human_essentials("what octal chmod permission is rwxr-x---?", [])
+    assert r_ch2 and "`750`" in r_ch2["reply"]
+    r_sv = try_human_essentials("which version is newer in semver: 1.10.0 or 1.9.4?", [])
+    assert r_sv and "**`1.10.0`** is newer than **`1.9.4`**" in r_sv["reply"]
+    r_sqli = try_human_essentials('what is wrong with this Python SQL code: cursor.execute(f"SELECT * FROM users WHERE email = \'{email}\'")', [])
+    assert r_sqli and "SQL Injection" in r_sqli["reply"] and "WHERE email = ?" in r_sqli["reply"]
+    r_b64 = try_human_essentials("decode base64 QXVyZW9uLU9T into text", [])
+    assert r_b64 and "`Aureon-OS`" in r_b64["reply"]
+
+    # 3. Sequential %, date offsets, gcd/lcm, parenthesized linear equations, budget `take-home pay`, temporal honesty
+    r_sp = try_human_essentials("if a stock rises by 50% and then drops by 50%, what is the net percentage change?", [])
+    assert r_sp and "-25%" in r_sp["reply"]
+    r_df = handle_datetime("what date is 90 days from today?", now=dt.datetime(2026, 12, 31, 12, 0))
+    assert r_df and "31 March 2027" in r_df
+    r_dp = handle_datetime("what date was 45 days ago?", now=dt.datetime(2026, 12, 31, 12, 0))
+    assert r_dp and "16 November 2026" in r_dp
+    r_gl = try_human_essentials("what is the gcd of 84 and 126 and the lcm of 12 and 18?", [])
+    assert r_gl and "**42**" in r_gl["reply"] and "**36**" in r_gl["reply"]
+    r_e1 = try_human_essentials("solve 3(x - 2) = 15", [])
+    assert r_e1 and "`x = 7`" in r_e1["reply"]
+    r_e2 = try_human_essentials("solve (x + 4) / 2 = 9", [])
+    assert r_e2 and "`x = 14`" in r_e2["reply"]
+    r_bg = try_human_essentials("my monthly take-home pay is £3200, rent is £950, food is £400, and bills are £250. How much do I have left?", [])
+    assert r_bg and "£1,600.00" in r_bg["reply"]
+    r_fut = try_human_essentials("who won the 2032 FIFA World Cup?", [])
+    assert r_fut and "hasn't happened yet" in r_fut["reply"]
+
+    # 4. Duplicate elif dead-branch detector + verified RLE, LCP, interval-overlap, and balanced-brackets kernels
+    dead_brackets = (
+        "def is_valid(s: str) -> bool:\n"
+        "    pairs = {')': '(', ']': '[', '}': '{'}\n"
+        "    stack = []\n"
+        "    for ch in s:\n"
+        "        if ch in pairs:\n"
+        "            stack.append(ch)\n"
+        "        elif ch in pairs:\n"
+        "            return False\n"
+        "    return not stack\n"
+    )
+    ok_d, _, reason_d = _build_general_python_smoke_tests(dead_brackets, "write a Python function to check if brackets are balanced")
+    assert ok_d is False and "duplicate unreachable elif" in reason_d
+
+    for prompt, fam in (
+        ("write a Python function for run-length encoding of a string", "run_length_encode"),
+        ("write a Python function to decode a run-length encoded string like a3b2c1", "run_length_encode"),
+        ("write a Python function to find the longest common prefix of a list of strings", "longest_common_prefix"),
+        ("write a Python function to check if two intervals (a, b) and (c, d) overlap", "intervals_overlap"),
+        ("write a Python function to check if brackets (), [], {} are balanced", "valid_parentheses"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True and res["test_pilot"]["tests_total"] >= 2
+
+    # 5. Structured @file.json 32K comprehension (deterministic, zero hallucination)
+    eng = FlagshipAureonLLM(allow_network=False)
+    p_js, _ = expand_prompt_attachments("@data/real_data_sources.json summarize this file")
+    out_js = eng.complete([{"role": "user", "content": p_js}], enable_on_the_fly=True)
+    assert out_js["ok"] is True and out_js["mode"] == "unified_flagship_32k_document_analysis"
+    assert "data/real_data_sources.json" in out_js["reply"] and "JSON object" in out_js["reply"]
+
+
     # 8. /do planner preserves dictionary/encyclopedia steps alongside repo steps
     steps = AutonomousToolUseOrchestrator().plan_steps("define perspicacious and check git status")
     assert len(steps) == 2 and steps[0]["tool"] == "world_pull_thread" and steps[1]["tool"] == "repo_git_status"
