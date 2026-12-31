@@ -56,7 +56,7 @@ def _split_goal_clauses(goal: str) -> List[str]:
     raw = str(goal or "").strip()
     if not raw:
         return []
-    verbs = r"(?:run|check|lint|outline|search|find|inspect|certify|solve|pull|query|list|test|verify|audit|diff|review|forge|show|read|explore)"
+    verbs = r"(?:run|check|lint|outline|search|find|inspect|certify|solve|pull|query|list|test|verify|audit|diff|review|forge|show|read|explore|define|lookup|explain)"
     parts = re.split(
         rf"\s*(?:;|,\s*(?:and\s+)?then\s+|\bthen\b|,\s+and\s+|,\s+(?={verbs}\b)|\band\s+(?={verbs}\b))\s*",
         raw,
@@ -281,6 +281,13 @@ class AutonomousToolUseOrchestrator:
                     "world_pull_thread",
                     {"query": cl, "depth": 1, "max_records": 3, "allow_network": allow_network},
                     f"Pull Layer 01 open-world evidence for `{cl[:60]}`",
+                )
+                continue
+            if re.match(r"^(?:define|etymology\s+of|synonyms?\s+for|antonyms?\s+for|who\s+(?:is|was)|what\s+is|tell\s+me\s+about|look\s+up|wikipedia)\b", low):
+                _add(
+                    "world_pull_thread",
+                    {"query": cl, "depth": 1, "max_records": 2, "allow_network": allow_network},
+                    f"Pull Layer 01 dictionary/encyclopedia evidence for `{cl[:60]}`",
                 )
                 continue
 

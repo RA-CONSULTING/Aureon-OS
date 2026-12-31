@@ -879,6 +879,96 @@ def test_pass20_pro_workbench_regex_csv_cidr_math_cases_kernels_and_targeted_ast
     assert "decode_jwt_token" in out["reply"] and "Decode a JWT header" in out["reply"]
 
 
+def test_pass22_adversarial_seams_profile_smoke_guards_logic_and_do_planner() -> None:
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+    from aureon.intelligence.unified_coding_engine import run_isolated_python_verification
+
+    # 1. Multi-field & long-range profile recall
+    prior_prof = [
+        {"role": "user", "content": "hi, my name is Sarah and I work as a backend engineer in Edinburgh"},
+        {"role": "assistant", "content": "Nice to meet you, Sarah!"},
+    ]
+    r_p1 = try_human_essentials("what is my job and where am I based?", prior_prof)
+    assert r_p1 and "Edinburgh" in r_p1["reply"] and "backend engineer" in r_p1["reply"]
+    r_p2 = try_human_essentials("what did I tell you my name and city were at the start of our chat?", prior_prof)
+    assert r_p2 and "Sarah" in r_p2["reply"] and "Edinburgh" in r_p2["reply"]
+
+    # 2. Conversational follow-up summarization
+    prior_jup = [
+        {"role": "user", "content": "tell me about Jupiter"},
+        {"role": "assistant", "content": "Jupiter: Jupiter is the fifth planet from the Sun, and the largest in the Solar System. It is a gas giant. [Layer 01 wikipedia_rest_api | Jupiter | https://en.wikipedia.org/wiki/Jupiter]"},
+    ]
+    r_sum = try_human_essentials("summarize what you just told me in one short sentence", prior_jup)
+    assert r_sum and "fifth planet from the Sun" in r_sum["reply"]
+
+    # 3. Paraphrase faithfulness rejects BPE non-English corruptions, chat-role leaks, and glued words
+    ev_sky = "Blue: The clear daytime sky and the deep sea appear blue because of an optical effect known as Rayleigh scattering."
+    assert _paraphrase_is_faithful("The clear daytime sky appears blue because of leleigh scattering. ant: The sky is blue.", ev_sky) is False
+    assert _paraphrase_is_faithful("The diameter ofJupiter is 11 times that of Earth.", "Jupiter: The diameter of Jupiter is 11 times that of Earth.") is False
+
+    # 4. Dev utilities must NOT hijack Python coding requests
+    assert try_human_essentials("write a Python function to compute the SHA-256 hash of a string", []) is None
+    assert try_human_essentials("write a Python function to convert decimal to binary", []) is None
+    assert try_human_essentials("write a Python function to encode a string in base64", []) is None
+
+    # 5. Hardened smoke tests reject tautological `return True` and constant `return 0` stubs
+    stub_bool = "def encode(text: str, code: str) -> bool:\n    if code == text:\n        return True\n    return True\n"
+    ok_b, _, reason_b = _build_general_python_smoke_tests(stub_bool, "write a Python function to encode a string in base64")
+    assert ok_b is False and ("tautological" in reason_b or "boolean" in reason_b)
+
+    stub_zero = (
+        "def binary_Decimal(nums: list[int], value: int) -> int:\n"
+        "    result = 0\n"
+        "    for _ in nums:\n"
+        "        result = 0\n"
+        "    return result\n"
+    )
+    ok_z, tests_z, _ = _build_general_python_smoke_tests(stub_zero, "write a Python function to convert decimal to binary")
+    if ok_z:
+        tp_z = run_isolated_python_verification(stub_zero, tests_z)
+        assert tp_z["ok"] is False
+
+    # 6. Verified Tier 1 stdlib coding kernels
+    for prompt, fam in (
+        ("write a Python function to convert decimal to binary", "decimal_to_binary"),
+        ("write a Python function to convert a binary string to decimal", "decimal_to_binary"),
+        ("write a Python function to encode a string in base64", "base64_codec"),
+        ("write a Python function to decode a base64 string", "base64_codec"),
+        ("write a Python function to compute the SHA-256 hash of a string", "sha256_hash"),
+        ("write a Python function to convert an RGB tuple (r, g, b) to a hex color string", "rgb_hex_color"),
+        ("write a Python function to convert a hex color string to an RGB tuple", "rgb_hex_color"),
+        ("write a Python function to validate an IPv4 address", "is_valid_ipv4"),
+        ("write a Python function to parse CSV rows into a list of dicts", "parse_csv_dicts"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+
+    # 7. Degenerate linear equations, syllogisms with modal qualifiers, CRT riddles, and dev comparisons
+    r_nosol = try_human_essentials("solve 2x + 3 = 2x + 7", [])
+    assert r_nosol and "no solution" in r_nosol["reply"].lower()
+    r_inf = try_human_essentials("solve 4x - 8 = 4x - 8", [])
+    assert r_inf and "infinitely many solutions" in r_inf["reply"].lower()
+    r_syl = try_human_essentials("if all bloops are razzies and all razzies are lazzies, are all bloops definitely lazzies?", [])
+    assert r_syl and "**Yes**" in r_syl["reply"]
+    r_mach = try_human_essentials("if it takes 5 machines 5 minutes to make 5 widgets, how long would it take 100 machines to make 100 widgets?", [])
+    assert r_mach and "**5 minutes**" in r_mach["reply"]
+    r_mon = try_human_essentials("how many months have 28 days?", [])
+    assert r_mon and "All 12 months" in r_mon["reply"]
+    r_lily = try_human_essentials("a patch of lily pads doubles in size every day. If it takes 48 days to cover the entire lake, how many days to cover half the lake?", [])
+    assert r_lily and "**47 days**" in r_lily["reply"]
+    r_pg = try_human_essentials("compare PostgreSQL vs SQLite for a local web app", [])
+    assert r_pg and "SQLite" in r_pg["reply"] and "PostgreSQL" in r_pg["reply"] and "WAL" in r_pg["reply"]
+    r_rc = try_human_essentials("explain what a race condition is in simple terms", [])
+    assert r_rc and "mutex" in r_rc["reply"].lower()
+    r_kelv = try_human_essentials("convert 0 Kelvin to Celsius and Fahrenheit", [])
+    assert r_kelv and "-273.15°C" in r_kelv["reply"] and "-459.67°F" in r_kelv["reply"]
+
+    # 8. /do planner preserves dictionary/encyclopedia steps alongside repo steps
+    steps = AutonomousToolUseOrchestrator().plan_steps("define perspicacious and check git status")
+    assert len(steps) == 2 and steps[0]["tool"] == "world_pull_thread" and steps[1]["tool"] == "repo_git_status"
+
+
+
 
 
 

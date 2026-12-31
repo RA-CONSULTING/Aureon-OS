@@ -474,6 +474,10 @@ class DynamicLexiconEncyclopedia:
             cached["from_cache"] = True
             return cached
         dm = self._get_json(f"https://api.datamuse.com/words?rel_rhy={quote_plus(w)}&max=24")
+        near_only = False
+        if not isinstance(dm, list) or not dm:
+            dm = self._get_json(f"https://api.datamuse.com/words?rel_nry={quote_plus(w)}&max=18")
+            near_only = True
         if not isinstance(dm, list) or not dm:
             return None
         short_r: List[str] = []
@@ -490,12 +494,14 @@ class DynamicLexiconEncyclopedia:
         items = short_r[:10] + multi_r[:8]
         if not items:
             return None
+        rel_param = "rel_nry" if near_only else "rel_rhy"
         payload = {
             "word": w,
             "one_syllable": short_r[:10],
             "multi_syllable": multi_r[:8],
             "items": items,
-            "url": f"https://api.datamuse.com/words?rel_rhy={quote_plus(w)}",
+            "near_only": near_only,
+            "url": f"https://api.datamuse.com/words?{rel_param}={quote_plus(w)}",
         }
         self._put_cached("rhymes", w, payload)
         return payload
@@ -830,7 +836,12 @@ class DynamicLexiconEncyclopedia:
         if m_rhy:
             res = self.lookup_rhymes(m_rhy.group(1))
             if res:
-                parts = [f"**Words that rhyme with `{res['word']}`:**"]
+                if res.get("near_only"):
+                    parts = [
+                        f"No common English word is a strict perfect rhyme for **`{res['word']}`** — closest **near / slant rhymes**:"
+                    ]
+                else:
+                    parts = [f"**Words that rhyme with `{res['word']}`:**"]
                 if res.get("one_syllable"):
                     parts.append(f"- **1 syllable:** {', '.join(res['one_syllable'])}")
                 if res.get("multi_syllable"):

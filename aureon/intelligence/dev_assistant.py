@@ -1268,6 +1268,47 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
             "- **Where data goes:** `GET` sends parameters in the **URL query string** (`?q=belfast&page=2`, length-limited and visible in logs/history); `POST` sends data in the **request body** (supports large JSON, forms, and file uploads).\n"
             "- **Safety & idempotency:** `GET` is **safe** and **idempotent** (repeating it has no side effects and responses can be cached/bookmarked); `POST` is **neither** (repeating a `POST` can create duplicate orders/records and is not cached by default)."
         )
+
+    # Race condition (plain-English engineering explanation)
+    if "race condition" in low and re.search(r"\b(what\s+is|explain|mean|define|simple)\b", low):
+        return (
+            "A **race condition** happens when two threads or processes read and update **shared data at the same time**, "
+            "and the final outcome depends on whichever one happens to finish first.\n\n"
+            "- **Concrete example:** Suppose a bank account has **£100**, and two concurrent requests both read `balance = 100` before either writes back: Request A subtracts £40 (`writes £60`) and Request B subtracts £30 (`writes £70`) — leaving **£70 instead of £30** because one update overwrote the other.\n"
+            "- **How to prevent it:** Protect critical sections with a **mutex / lock** (`threading.Lock()` in Python), **atomic operations**, or **database transactions / row locks** (`SELECT ... FOR UPDATE`)."
+        )
+
+    # Engineering stack comparisons (PostgreSQL vs SQLite, REST vs GraphQL, TCP vs UDP, SQL vs NoSQL, process vs thread)
+    if re.search(r"\b(compare|difference|versus|\bvs\.?\b)\b", low):
+        if ("postgres" in low or "postgresql" in low) and "sqlite" in low:
+            return (
+                "**PostgreSQL vs SQLite** — choosing for a web app:\n\n"
+                "| Dimension | **SQLite** | **PostgreSQL** |\n"
+                "| --- | --- | --- |\n"
+                "| **Architecture** | Embedded in-process library storing one `.db` file (zero server setup) | Client–server RDBMS running as a dedicated service |\n"
+                "| **Concurrency** | Very fast concurrent reads (`WAL` mode), **single writer at a time** | Full **MVCC multi-writer concurrency** with row-level locking |\n"
+                "| **Deployment & Ops** | Zero config, trivial file backups, ideal for single-node/local apps | Needs daemon/container, connection pooling, roles & backups |\n"
+                "| **Advanced Features** | JSON, FTS5 full-text search, strict tables | `JSONB` indexing, `pgvector`, PostGIS, replication, fine-grained RBAC |\n\n"
+                "**Rule of thumb:** For a **local, desktop, single-user, or single-VPS read-heavy web app**, start with **SQLite** (`WAL` mode). Move to **PostgreSQL** when you need high multi-user write concurrency, multiple app servers, or network replication."
+            )
+        if "rest" in low and "graphql" in low:
+            return (
+                "**REST vs GraphQL:**\n"
+                "- **REST** exposes resource URLs (`/users/42`, `/users/42/orders`) using standard HTTP verbs and HTTP caching — simple, predictable, and easy to cache at CDNs.\n"
+                "- **GraphQL** exposes a single typed endpoint where the client specifies the exact fields it needs in one query — eliminating over-fetching/under-fetching across complex UI views, at the cost of custom caching and query-complexity guards."
+            )
+        if re.search(r"\btcp\b", low) and re.search(r"\budp\b", low):
+            return (
+                "**TCP vs UDP:**\n"
+                "- **TCP (Transmission Control Protocol):** Connection-oriented (`3-way handshake`), guarantees **ordered, lossless delivery** via acknowledgements, retransmissions, and congestion control (used for HTTP/HTTPS, SSH, SQL).\n"
+                "- **UDP (User Datagram Protocol):** Connectionless fire-and-forget packets with **minimal latency and overhead**, no automatic retransmission or ordering (used for live voice/video/WebRTC, gaming, DNS, QUIC)."
+            )
+        if "process" in low and "thread" in low:
+            return (
+                "**Process vs Thread:**\n"
+                "- **Process:** Independent OS execution unit with its **own isolated memory space** (crash isolation, heavier context switch, communicates via IPC/pipes/sockets; bypasses Python's GIL via `multiprocessing`).\n"
+                "- **Thread:** Lightweight execution unit running **inside a process and sharing its memory** (fast communication and low overhead, but requires locks/mutexes to avoid race conditions)."
+            )
     return None
 
 
@@ -1390,6 +1431,13 @@ def _handle_dev_utilities(text: str) -> Optional[str]:
     """Deterministic everyday developer Swiss-army utilities (regex, CSV/JSON/MD, CIDR, query params, colors, URL, JWT, bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
     raw = text.strip()
     low = raw.lower()
+    # Never hijack requests asking to write/implement Python (or JS/TS) code, functions, or classes!
+    if re.search(
+        r"\b(?:write|implement|create|build|code|define|author)\b[^.?!]{0,45}\b(?:python\s+)?(?:function|class|method|script|decorator)\b"
+        r"|\bpython\s+(?:function|class|script|method)\b|\bdef\s+[a-z_]\w*\s*\(",
+        low,
+    ):
+        return None
 
     # 0. Interactive Regex Tester & Token-by-Token Explainer
     m_rtest = re.match(

@@ -176,6 +176,9 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     if any(k in low for k in ("ocean", "oceans", "sea", "seas")) and any(k in low for k in ("salt", "salty", "salinity")):
         _add("Seawater")
         _add("Salinity")
+    if "sky" in low and "blue" in low:
+        _add("Diffuse sky radiation")
+        _add("Rayleigh scattering")
     if "onion" in low and any(k in low for k in ("cry", "tears", "tear", "eyes", "sting")):
         _add("Syn-propanethial-S-oxide")
         _add("Onion")
@@ -191,6 +194,7 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
         " ",
         text,
     )
+    clean_cmp_text = re.sub(r"(?i)\s+for\s+(?:a|an|my|our|the)\s+[a-z0-9\s\-]{2,35}\??$", "", clean_cmp_text)
     clean_cmp_text = re.sub(r"\s+", " ", clean_cmp_text).strip(" ?.,")
     m_domain = re.search(r"\bin\s+(Python|JavaScript|Java|Rust|Go|SQL|C\+\+|Linux|Windows|HTTP)\b", clean_cmp_text, re.I)
     domain_qual = m_domain.group(1) if m_domain else ""

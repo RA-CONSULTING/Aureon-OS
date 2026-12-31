@@ -71,18 +71,24 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
     {
         "abc",
         "ast",
+        "base64",
+        "binascii",
         "bisect",
         "collections",
+        "colorsys",
         "copy",
         "csv",
         "dataclasses",
+        "datetime",
         "decimal",
         "enum",
         "fractions",
         "functools",
         "hashlib",
         "heapq",
+        "html",
         "io",
+        "ipaddress",
         "itertools",
         "json",
         "math",
@@ -95,6 +101,7 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
         "time",
         "typing",
         "uuid",
+        "zlib",
     }
 )
 
@@ -835,34 +842,80 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
         if a.arg == "target" and "target" not in low_p and "two sum" not in low_p and "search" not in low_p:
             return False, "", "hallucinated unrequested `target` parameter"
 
-    # 2. Build safe sample arguments based on annotations & names so Test Pilot executes the function
-    def _sample_for(arg: ast.arg, empty: bool = False) -> Optional[str]:
+    # 2. Static tautology & return-type mismatch checks (rejects dummy `return True` / `return 0` stubs)
+    wants_bool = bool(
+        re.search(
+            r"\b(?:check\s+(?:if|whether)|test\s+(?:if|whether)|determine\s+(?:if|whether)|is\s+valid|validate|validator|returns?\s+(?:a\s+)?bool)\b",
+            low_p,
+        )
+    )
+    wants_non_bool_transform = (not wants_bool) and bool(
+        re.search(
+            r"\b(?:convert|encode|decode|format|hash|sha-?256|md5|base64|parse|reverse|sort|merge|flatten|split|join|compute|calculate)\b",
+            low_p,
+        )
+    )
+    ret_nodes = [n for n in ast.walk(fn) if isinstance(n, ast.Return)]
+    if not ret_nodes:
+        return False, "", "function has no return statement"
+    ret_consts = [
+        (type(n.value.value), n.value.value)
+        for n in ret_nodes
+        if isinstance(n.value, ast.Constant)
+    ]
+    if len(ret_consts) == len(ret_nodes) and len(set(ret_consts)) == 1:
+        return False, "", f"tautological constant return `{ret_consts[0][1]!r}` on every path"
+    ret_ann_low = ast.unparse(fn.returns).lower() if fn.returns is not None else ""
+    if wants_non_bool_transform:
+        if ret_ann_low == "bool" or (
+            ret_consts and len(ret_consts) == len(ret_nodes) and all(t is bool for t, _ in ret_consts)
+        ):
+            return False, "", "prompt asks for a value transformation/computation, not a boolean stub"
+
+    # 3. Build two distinct sample argument tuples so Test Pilot rejects constant-output stubs (`result = 0`)
+    def _sample_for(arg: ast.arg, variant: int = 1) -> Optional[str]:
         ann = ast.unparse(arg.annotation).lower() if arg.annotation is not None else ""
         nm = arg.arg.lower()
+        if "tuple" in ann or nm in {"rgb", "color", "coords", "point"}:
+            return "(255, 87, 51)" if variant == 1 else "(16, 32, 64)"
         if "list" in ann or "sequence" in ann or nm in {"items", "nums", "lst", "arr", "values", "matrix", "words"}:
             if "str" in ann or nm == "words":
-                return "[]" if empty else '["a", "b", "c"]'
-            return "[]" if empty else "[1, 2, 3]"
+                return '["a", "b", "c"]' if variant == 1 else '["x", "y"]'
+            return "[1, 2, 3]" if variant == 1 else "[10, 25, 40, 55]"
         if "dict" in ann or "mapping" in ann or nm in {"d", "data", "mapping", "counts"}:
-            return "{}" if empty else '{"a": 1, "b": 2}'
-        if "str" in ann or nm in {"s", "text", "string", "word", "sentence", "email", "line"}:
-            return '""' if empty else '"hello world"'
+            return '{"a": 1, "b": 2}' if variant == 1 else '{"x": 9, "y": 4}'
+        if "str" in ann or nm in {"s", "text", "string", "word", "sentence", "email", "line", "csv_text"}:
+            return '"hello world"' if variant == 1 else '"aureon_42"'
         if "float" in ann or nm in {"x", "y", "rate", "temp", "amount"}:
-            return "0.0" if empty else "3.5"
-        if "int" in ann or nm in {"n", "num", "k", "count", "shift", "a", "b", "idx"}:
-            return "0" if empty else "5"
+            return "3.5" if variant == 1 else "12.25"
+        if "int" in ann or nm in {"n", "num", "k", "count", "shift", "a", "b", "idx", "r", "g", "value", "decimal"}:
+            return "5" if variant == 1 else "19"
         if "bool" in ann or nm.startswith("is_"):
-            return "False" if empty else "True"
-        return '"sample"'
+            return "True" if variant == 1 else "False"
+        return '"sample"' if variant == 1 else '"other_sample"'
 
-    sample_args = [_sample_for(a, empty=False) for a in req_args]
-    if any(x is None for x in sample_args):
+    sample_args_1 = [_sample_for(a, variant=1) for a in req_args]
+    sample_args_2 = [_sample_for(a, variant=2) for a in req_args]
+    if any(x is None for x in sample_args_1) or any(x is None for x in sample_args_2):
         return False, "", "could not infer smoke-test arguments"
-    call_expr = f"{fn.name}({', '.join(sample_args)})"
-    wants_bool = bool(re.search(r"\b(?:check\s+(?:if|whether)|test\s+(?:if|whether)|determine\s+(?:if|whether)|returns?\s+(?:a\s+)?bool)\b", low_p))
+    call_1 = f"{fn.name}({', '.join(sample_args_1)})"
+    call_2 = f"{fn.name}({', '.join(sample_args_2)})"
     if wants_bool:
-        return True, f"_smoke_res = {call_expr}\nassert isinstance(_smoke_res, bool)", ""
-    return True, f"_smoke_res = {call_expr}\nassert _smoke_res is not None or _smoke_res is None", ""
+        return True, f"_smoke_res = {call_1}\nassert isinstance(_smoke_res, bool)", ""
+    if req_args and wants_non_bool_transform:
+        inj_check = "\nassert _r1 != _r2" if len(req_args) == 1 else ""
+        return (
+            True,
+            f"_r1 = {call_1}\n_r2 = {call_2}\nassert not isinstance(_r1, bool)\nassert not (_r1 == _r2 and _r1 in (0, 0.0, '', [], {{}}, None)){inj_check}",
+            "",
+        )
+    if req_args:
+        return (
+            True,
+            f"_r1 = {call_1}\n_r2 = {call_2}\nassert not (_r1 == _r2 and _r1 in (0, 0.0, '', [], {{}}, None))",
+            "",
+        )
+    return True, f"_smoke_res = {call_1}\nassert _smoke_res is not None", ""
 
 
 # ─────────────────────────────────────────────────────────────────────────────

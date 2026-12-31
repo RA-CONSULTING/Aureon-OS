@@ -311,8 +311,25 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "deep_merge_dicts", 1
     if "merge" in hay and "sorted" in hay and re.search(r"\b(lists?|arrays?)\b", hay):
         return "merge_sorted_lists", 1
-    if "csv" in hay and re.search(r"\b(average|mean|column|parse|read|sum)\b", hay):
+    if "csv" in hay and re.search(r"\b(average|mean|sum)\b", hay):
         return "csv_column_average", 1
+    if "csv" in hay and re.search(r"\b(parse|dicts?|dictionar(?:y|ies)|rows?|records?|read)\b", hay):
+        return "parse_csv_dicts", 1
+    if re.search(
+        r"\b(?:decimal|integer|int)(?:\s+(?:number|value|int|integer))?\s+to\s+binary\b"
+        r"|\bbinary(?:\s+(?:string|str|number|value|bits?))?\s+to\s+(?:decimal|int|integer)\b"
+        r"|\bdec_to_bin\b|\bbin_to_dec\b",
+        hay,
+    ):
+        return "decimal_to_binary", 1
+    if "base64" in hay and re.search(r"\b(encode|decode|string|bytes|text)\b", hay):
+        return "base64_codec", 1
+    if re.search(r"\bsha-?256\b", hay):
+        return "sha256_hash", 1
+    if ("rgb" in hay and "hex" in hay) or "rgb_to_hex" in hay or "hex_to_rgb" in hay:
+        return "rgb_hex_color", 1
+    if re.search(r"\bipv4\b|\bip\s+address\b", hay) and re.search(r"\b(valid|validate|validator|check|is_valid)\b", hay):
+        return "is_valid_ipv4", 1
     if ("bankaccount" in hay or "bank account" in hay) and re.search(r"\b(class|deposit|withdraw|balance)\b", hay):
         return "bank_account_class", 1
     if "eratosthenes" in hay or "primes_up_to" in hay or "prime_factors" in hay or "prime factorization" in hay:
@@ -2297,6 +2314,165 @@ def deep_merge_dicts(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str
     return code, target, "Non-mutating recursive deep merge for nested Python dictionaries."
 
 
+def _kernel_decimal_to_binary(spec: CodingSpec) -> Tuple[str, str, str]:
+    low_p = spec.raw_prompt.lower()
+    if re.search(r"\bbinary(?:\s+(?:string|str|number|value|bits?))?\s+to\s+(?:decimal|int|integer)\b|\bbin_to_dec\b", low_p):
+        default_name = "binary_to_decimal"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''def binary_to_decimal(binary_str: str) -> int:
+    """Convert a binary string (with optional sign and `0b` prefix) to a base-10 integer."""
+    s = binary_str.strip()
+    if not s:
+        raise ValueError("binary_str must not be empty")
+    return int(s, 2)
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "Base-2 binary string to integer converter handling signs and `0b` prefixes."
+    default_name = "decimal_to_binary"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def decimal_to_binary(n: int) -> str:
+    """Convert a base-10 integer `n` to its binary bit-string representation (without `0b` prefix)."""
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise TypeError("n must be an integer")
+    if n < 0:
+        return "-" + format(-n, "b")
+    return format(n, "b")
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(log n) integer-to-binary string converter handling zero, positive, and negative integers."
+
+
+def _kernel_base64_codec(spec: CodingSpec) -> Tuple[str, str, str]:
+    low_p = spec.raw_prompt.lower()
+    if "decode" in low_p and "encode" not in low_p:
+        default_name = "decode_base64"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''import base64
+
+
+def decode_base64(b64_text: str, encoding: str = "utf-8") -> str:
+    """Decode a Base64-encoded ASCII string back into text."""
+    token = b64_text.strip()
+    pad = "=" * (-len(token) % 4)
+    return base64.b64decode(token + pad).decode(encoding)
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "UTF-8 Base64 string decoder with automatic padding normalization."
+    default_name = "encode_base64"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import base64
+
+
+def encode_base64(text: str, encoding: str = "utf-8") -> str:
+    """Encode a text string into standard ASCII Base64."""
+    return base64.b64encode(text.encode(encoding)).decode("ascii")
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Standard-library UTF-8 to ASCII Base64 string encoder (`base64.b64encode`)."
+
+
+def _kernel_sha256_hash(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "sha256_hash"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import hashlib
+
+
+def sha256_hash(text: str, encoding: str = "utf-8") -> str:
+    """Return the lowercase 64-character hexadecimal SHA-256 digest of `text`."""
+    return hashlib.sha256(text.encode(encoding)).hexdigest()
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Deterministic UTF-8 SHA-256 hex digest helper (`hashlib.sha256`)."
+
+
+def _kernel_rgb_hex_color(spec: CodingSpec) -> Tuple[str, str, str]:
+    low_p = spec.raw_prompt.lower()
+    if re.search(r"\bhex(?:\s+(?:color|colour|code|string|str|value)){0,3}\s+to\s+(?:an?\s+)?rgb\b|\bhex_to_rgb\b", low_p):
+        default_name = "hex_to_rgb"
+        target = spec.function_names[0] if spec.function_names else default_name
+        code = '''from typing import Tuple
+
+
+def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
+    """Convert `#RRGGBB` or `#RGB` hex color string into an `(r, g, b)` integer tuple."""
+    h = hex_color.strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    if len(h) != 6:
+        raise ValueError(f"Invalid hex color: {hex_color!r}")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+'''
+        code = rename_primary_symbol_ast(code, default_name, target)
+        return code, target, "CSS `#RRGGBB`/`#RGB` hex string to `(r, g, b)` tuple converter with validation."
+    default_name = "rgb_to_hex"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Optional, Tuple, Union
+
+
+def rgb_to_hex(
+    rgb_or_r: Union[Tuple[int, int, int], int],
+    g: Optional[int] = None,
+    b: Optional[int] = None,
+) -> str:
+    """Convert an `(r, g, b)` tuple (or `r, g, b` channel ints in `0..255`) to `#RRGGBB`."""
+    if isinstance(rgb_or_r, (tuple, list)):
+        if len(rgb_or_r) != 3:
+            raise ValueError("RGB tuple must have exactly 3 channels")
+        r_v, g_v, b_v = rgb_or_r
+    else:
+        if g is None or b is None:
+            raise ValueError("Provide either an (r, g, b) tuple or all three r, g, b arguments")
+        r_v, g_v, b_v = rgb_or_r, g, b
+    for ch in (r_v, g_v, b_v):
+        if not isinstance(ch, int) or isinstance(ch, bool) or not (0 <= ch <= 255):
+            raise ValueError(f"RGB channel out of range 0..255: {ch!r}")
+    return f"#{r_v:02X}{g_v:02X}{b_v:02X}"
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Validated RGB-to-`#RRGGBB` hex converter supporting both `(r, g, b)` tuples and `(r, g, b)` arguments."
+
+
+def _kernel_is_valid_ipv4(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_valid_ipv4"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import ipaddress
+
+
+def is_valid_ipv4(address: str) -> bool:
+    """Return True if `address` is a valid canonical dotted-quad IPv4 address."""
+    if not isinstance(address, str):
+        return False
+    try:
+        ipaddress.IPv4Address(address.strip())
+        return True
+    except ipaddress.AddressValueError:
+        return False
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Stdlib `ipaddress.IPv4Address` validator rejecting out-of-range octets, leading zeros, and IPv6 strings."
+
+
+def _kernel_parse_csv_dicts(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "parse_csv_rows"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import csv
+import io
+from typing import Dict, List
+
+
+def parse_csv_rows(csv_text: str) -> List[Dict[str, str]]:
+    """Parse CSV text (with a header row) into a list of `{column: value}` dictionaries."""
+    stream = io.StringIO(csv_text.strip())
+    reader = csv.DictReader(stream)
+    return [
+        {str(k).strip(): (v or "").strip() for k, v in row.items() if k is not None}
+        for row in reader
+    ]
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Quote-safe `csv.DictReader` parser turning CSV text into a list of stripped row dictionaries."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2312,6 +2488,12 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "chunk_list": _kernel_chunk_list,
     "camel_to_snake": _kernel_camel_to_snake,
     "deep_merge_dicts": _kernel_deep_merge_dicts,
+    "decimal_to_binary": _kernel_decimal_to_binary,
+    "base64_codec": _kernel_base64_codec,
+    "sha256_hash": _kernel_sha256_hash,
+    "rgb_hex_color": _kernel_rgb_hex_color,
+    "is_valid_ipv4": _kernel_is_valid_ipv4,
+    "parse_csv_dicts": _kernel_parse_csv_dicts,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2522,6 +2704,71 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f'assert {fn}(_a, _b) == {{"a": 1, "b": {{"x": 10, "y": 99, "z": 30}}, "c": 3}}',
             f'assert _a == {{"a": 1, "b": {{"x": 10, "y": 20}}}}',
             f'assert {fn}({{}}, {{"k": {{"v": 1}}}}) == {{"k": {{"v": 1}}}}',
+        ])
+    elif fam == "decimal_to_binary":
+        low_p = spec.raw_prompt.lower()
+        if re.search(r"\bbinary(?:\s+(?:string|str|number|value|bits?))?\s+to\s+(?:decimal|int|integer)\b|\bbin_to_dec\b", low_p):
+            fn = sym or "binary_to_decimal"
+            blocks.extend([
+                f'assert {fn}("101010") == 42',
+                f'assert {fn}("0") == 0',
+                f'assert {fn}("-101") == -5',
+            ])
+        else:
+            fn = sym or "decimal_to_binary"
+            blocks.extend([
+                f'assert {fn}(42) == "101010"',
+                f'assert {fn}(0) == "0"',
+                f'assert {fn}(-5) == "-101"',
+            ])
+    elif fam == "base64_codec":
+        low_p = spec.raw_prompt.lower()
+        if "decode" in low_p and "encode" not in low_p:
+            fn = sym or "decode_base64"
+            blocks.extend([
+                f'assert {fn}("aGVsbG8gd29ybGQ=") == "hello world"',
+                f'assert {fn}("") == ""',
+            ])
+        else:
+            fn = sym or "encode_base64"
+            blocks.extend([
+                f'assert {fn}("hello world") == "aGVsbG8gd29ybGQ="',
+                f'assert {fn}("") == ""',
+            ])
+    elif fam == "sha256_hash":
+        fn = sym or "sha256_hash"
+        blocks.extend([
+            f'assert {fn}("hello") == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"',
+            f'assert len({fn}("Aureon-OS")) == 64',
+        ])
+    elif fam == "rgb_hex_color":
+        low_p = spec.raw_prompt.lower()
+        if re.search(r"\bhex(?:\s+(?:color|colour|code|string|str|value)){0,3}\s+to\s+(?:an?\s+)?rgb\b|\bhex_to_rgb\b", low_p):
+            fn = sym or "hex_to_rgb"
+            blocks.extend([
+                f'assert {fn}("#FF5733") == (255, 87, 51)',
+                f'assert {fn}("#0f0") == (0, 255, 0)',
+            ])
+        else:
+            fn = sym or "rgb_to_hex"
+            blocks.extend([
+                f'assert {fn}((255, 87, 51)) == "#FF5733"',
+                f'assert {fn}(0, 128, 255) == "#0080FF"',
+                f'try:\n    {fn}((256, 0, 0))\n    raise AssertionError("expected ValueError")\nexcept ValueError:\n    pass',
+            ])
+    elif fam == "is_valid_ipv4":
+        fn = sym or "is_valid_ipv4"
+        blocks.extend([
+            f'assert {fn}("192.168.1.1") is True',
+            f'assert {fn}("0.0.0.0") is True and {fn}("255.255.255.255") is True',
+            f'assert {fn}("256.1.1.1") is False and {fn}("192.168.1") is False',
+            f'assert {fn}("not.an.ip.addr") is False',
+        ])
+    elif fam == "parse_csv_dicts":
+        fn = sym or "parse_csv_rows"
+        blocks.extend([
+            f'assert {fn}("name,city\\nGary,Belfast\\nAda,London") == [{{"name": "Gary", "city": "Belfast"}}, {{"name": "Ada", "city": "London"}}]',
+            f'assert {fn}("a,b\\n") == []',
         ])
     elif fam == "merge_sorted_lists":
         fn = sym or "merge_sorted_lists"

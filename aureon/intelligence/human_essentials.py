@@ -216,10 +216,22 @@ def profile_from_history(turns: Sequence[Turn]) -> Dict[str, str]:
 
 
 _IS_QUESTION_RE = re.compile(r"\?\s*$|^\s*(?:who|what|whats|what's|where|when|why|how|do|does|did|can|could|is|are|will|would)\b", re.I)
-_ASK_NAME_RE = re.compile(r"\b(?:what(?:'?s|\s+is)\s+my\s+name|do\s+you\s+(?:know|remember)\s+my\s+name|who\s+am\s+i)\b", re.I)
-_ASK_LOC_RE = re.compile(r"\b(?:where\s+do\s+i\s+live|where\s+am\s+i\s+from|where\s+(?:do|did)\s+i\s+(?:say|tell\s+you)\s+i\s+live|do\s+you\s+(?:know|remember)\s+where\s+i\s+(?:live|am\s+from))\b", re.I)
+_ASK_NAME_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is|\s+was)\s+my\s+name|do\s+you\s+(?:know|remember)\s+my\s+name|who\s+am\s+i|"
+    r"what\s+did\s+i\s+(?:tell|say)(?:\s+you)?\b[^?]{0,35}\bmy\s+name)\b",
+    re.I,
+)
+_ASK_LOC_RE = re.compile(
+    r"\b(?:where\s+do\s+i\s+live|where\s+am\s+i\s+(?:from|based|located|living)|what\s+city\s+(?:do\s+i\s+live\s+in|am\s+i\s+(?:in|based\s+in))|"
+    r"where\s+(?:do|did)\s+i\s+(?:say|tell\s+you)\s+i\s+(?:live|am\s+based)|do\s+you\s+(?:know|remember)\s+where\s+i\s+(?:live|am\s+from|am\s+based)|"
+    r"(?:what(?:'?s|\s+is|\s+was)|tell\s+you)\b[^?]{0,35}\bmy\s+(?:name\s+and\s+)?(?:city|location|hometown)|my\s+(?:city|location)\s+(?:is|was|were))\b",
+    re.I,
+)
 _ASK_JOB_RE = re.compile(
-    r"\b(?:what\s+do\s+i\s+do(?:\s+for\s+(?:a\s+living|work))?|what(?:'?s|\s+is)\s+my\s+(?:(?:name|location)\s+and\s+)?job|my\s+name\s+and\s+(?:my\s+)?job)\b",
+    r"\b(?:what\s+do\s+i\s+do(?:\s+for\s+(?:a\s+living|work))?|where\s+do\s+i\s+work|"
+    r"what(?:'?s|\s+is|\s+was)\s+my\s+(?:(?:name|city|location)\s+and\s+)?(?:job|role|occupation|profession)|"
+    r"what\s+did\s+i\s+(?:tell|say)(?:\s+you)?\b[^?]{0,35}\bmy\s+(?:job|role|work|occupation)|"
+    r"my\s+name\s+and\s+(?:my\s+)?(?:job|role))\b",
     re.I,
 )
 
@@ -878,6 +890,9 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
                     f"Solving `{eq_str}`:\n"
                     f"- `{net_a:g}{var_m} = {net_b:g}` → **`{var_m} = {_fmt_num(round(sol, 6))}`**"
                 )
+            if abs(net_b) <= 1e-12:
+                return f"Solving `{eq_str}`: reduces to `0 = 0` (identity) — **infinitely many solutions** (true for all real `{var_m}`)."
+            return f"Solving `{eq_str}`: reduces to `0 = {_fmt_num(round(net_b, 6))}` (contradiction) — **no solution** exists."
 
     # 0a5. Exact factorial, primality check & prime factorization
     m_fac = re.search(r"\bfactorial\s+of\s+(\d{1,3})\b|\bwhat(?:'?s|\s+is)\s+(\d{1,3})!", low)
@@ -1260,9 +1275,20 @@ def handle_unit_conversion(last_user: str) -> Optional[str]:
     )
     if m_multi:
         val_m = float(m_multi.group(1))
-        fa_m = _UNIT_ALIASES.get(_norm_unit(m_multi.group(2)))
-        fb1 = _UNIT_ALIASES.get(_norm_unit(m_multi.group(3)))
-        fb2 = _UNIT_ALIASES.get(_norm_unit(m_multi.group(4)))
+        ua_n, ub1_n, ub2_n = _norm_unit(m_multi.group(2)), _norm_unit(m_multi.group(3)), _norm_unit(m_multi.group(4))
+        if ua_n in _TEMP_ALIASES and ub1_n in _TEMP_ALIASES and ub2_n in _TEMP_ALIASES:
+            ta, tb1, tb2 = _TEMP_ALIASES[ua_n], _TEMP_ALIASES[ub1_n], _TEMP_ALIASES[ub2_n]
+            c_base = _to_celsius(val_m, ta)
+            t1 = _from_celsius(c_base, tb1)
+            t2 = _from_celsius(c_base, tb2)
+            sym = {"C": "°C", "F": "°F", "K": " K"}
+            return (
+                f"{_fmt_num(round(val_m, 4))}{sym[ta]} is **{_fmt_num(round(t1, 2))}{sym[tb1]}** "
+                f"and **{_fmt_num(round(t2, 2))}{sym[tb2]}**."
+            )
+        fa_m = _UNIT_ALIASES.get(ua_n)
+        fb1 = _UNIT_ALIASES.get(ub1_n)
+        fb2 = _UNIT_ALIASES.get(ub2_n)
         if fa_m and fb1 and fb2 and fa_m[0] == fb1[0] == fb2[0]:
             base_m = val_m * _LINEAR[fa_m[1]][1]
             o1 = base_m / _LINEAR[fb1[1]][1]
@@ -2084,9 +2110,11 @@ _FOLLOWUP_CITY_RE = re.compile(
     re.I,
 )
 _EXPLAIN_PREV_RE = re.compile(
-    r"^\s*(?:can\s+you\s+|please\s+)?(?:explain|simplify|clarify|break\s+down|summarize)\s+(?:it|that|this)(?:\s+(?:simply|simpler|in\s+(?:plain\s+english|simple\s+terms)))?\s*\??$"
+    r"^\s*(?:can\s+you\s+|please\s+)?(?:explain|simplify|clarify|break\s+down|summarize|summarise)\s+"
+    r"(?:it|that|this|what\s+you\s+just\s+(?:told|said|explained|wrote)(?:\s+(?:to\s+)?me)?|(?:your\s+)?(?:last|previous)\s+(?:answer|reply|message|response))"
+    r"(?:\s+(?:simply|simpler|briefly|in\s+(?:plain\s+english|simple\s+terms|(?:one|\d+)\s+(?:short\s+)?sentences?)))?\s*\??$"
     r"|^\s*what\s+does\s+(?:that|this|it)\s+mean\s*\??$"
-    r"|^\s*(?:give\s+me\s+a\s+|make\s+(?:it|that)\s+)?(?:shorter(?:\s+version)?|brief(?:er)?\s+version|tldr|tl;dr|in\s+one\s+sentence)\s*\??$",
+    r"|^\s*(?:give\s+me\s+(?:a\s+|that\s+in\s+)|make\s+(?:it|that)\s+)?(?:shorter(?:\s+version)?|brief(?:er)?\s+version|tldr|tl;dr|(?:in\s+)?one\s+(?:short\s+)?sentence)\s*\??$",
     re.I,
 )
 
@@ -2213,7 +2241,7 @@ def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Opt
         if not cleaned:
             return "There wasn't anything concrete in my last message to explain — tell me what topic or code you'd like me to break down."
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 12]
-        if re.search(r"\b(shorter|brief|tldr|tl;dr|one\s+sentence)\b", text, re.I):
+        if re.search(r"\b(shorter|brief|tldr|tl;dr|one\s+(?:short\s+)?sentence)\b", text, re.I):
             short_s = sents[0] if sents else cleaned[:180]
             return f"**Short version:** {short_s}"
         if sents:
@@ -2230,7 +2258,8 @@ def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Opt
 _SYLLOGISM_RE = re.compile(
     r"\bif\s+all\s+([a-z][a-z\s\-]{1,25}?)\s+are\s+([a-z][a-z\s\-]{1,25}?)\s+"
     r"and\s+all\s+([a-z][a-z\s\-]{1,25}?)\s+are\s+([a-z][a-z\s\-]{1,25}?)[,;\s]+"
-    r"(?:are\s+all|is\s+every|does\s+that\s+mean\s+all)\s+([a-z][a-z\s\-]{1,25}?)\s+(?:also\s+)?(?:are\s+)?([a-z][a-z\s\-]{1,25}?)\s*\??$",
+    r"(?:are\s+all|is\s+every|does\s+that\s+mean\s+all)\s+([a-z][a-z\s\-]{1,25}?)\s+"
+    r"(?:(?:also|definitely|certainly|necessarily|always|guaranteed\s+to\s+be)\s+)?(?:are\s+)?([a-z][a-z\s\-]{1,25}?)\s*\??$",
     re.I,
 )
 _EQUAL_WEIGHT_RE = re.compile(
@@ -2401,8 +2430,8 @@ def handle_budget_and_followup(last_user: str, prior: Sequence[Turn]) -> Optiona
 
 
 _PARALLEL_MACHINES_RE = re.compile(
-    r"\bif\s+(\d+(?:\.\d+)?)\s+([a-z]+)\s+takes?\s+(\d+(?:\.\d+)?)\s+(minutes?|mins?|hours?|hrs?|seconds?|secs?|days?)\s+to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+([a-z]+)"
-    r".{0,40}how\s+long\s+(?:does|do|would|will)\s+(\d+(?:\.\d+)?)\s+[a-z]+\s+take\s+to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+[a-z]+",
+    r"\bif\s+(?:it\s+takes\s+)?(\d+(?:\.\d+)?)\s+([a-z]+)\s+(?:takes?\s+)?(\d+(?:\.\d+)?)\s+(minutes?|mins?|hours?|hrs?|seconds?|secs?|days?)\s+to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+([a-z]+)"
+    r".{0,45}how\s+long\s+(?:does|do|would|will)\s+(?:it\s+take\s+)?(\d+(?:\.\d+)?)\s+[a-z]+\s*(?:take\s+)?to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+[a-z]+",
     re.I,
 )
 _SNAIL_CLIMB_RE = re.compile(
@@ -2429,6 +2458,24 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
             return (
                 f"**{_fmt_num(ans)} {unit}**. Each machine takes {_fmt_num(per_item_time)} {unit} to make 1 {items.rstrip('s')}, "
                 f"so {_fmt_num(n2)} {workers} working in parallel produce {_fmt_num(w2)} {items} in **{_fmt_num(ans)} {unit}**."
+            )
+
+    # 0a2. Classic calendar & doubling riddles ("how many months have 28 days?", lily-pad doubling CRT #3)
+    if re.search(r"\bhow\s+many\s+months?\b[^?]{0,25}\bhave\s+28\s+days?\b", low):
+        return (
+            "**All 12 months** have at least 28 days! "
+            "*(February has **exactly** 28 days in a standard year and 29 in a leap year.)*"
+        )
+    m_lily = re.search(
+        r"\bdoubles?\s+(?:in\s+size\s+)?every\s+(day|hour|minute)\b.{0,120}?\btakes?\s+(\d+)\s+(days?|hours?|minutes?)\s+to\s+cover\s+(?:the\s+)?(?:entire|whole)\b.{0,80}?\bhalf\b",
+        low,
+    )
+    if m_lily:
+        u_sing, n_tot, u_pl = m_lily.group(1), int(m_lily.group(2)), m_lily.group(3)
+        if n_tot >= 2:
+            return (
+                f"**{n_tot - 1} {u_pl}** (not {n_tot / 2:g}). Because it **doubles** every {u_sing}, "
+                f"if it covers the entire area on {u_sing} {n_tot}, it must have covered **half** the area one {u_sing} earlier on **{u_sing} {n_tot - 1}**."
             )
 
     # 0b. Climb-and-slip progress puzzle (snail on a wall)

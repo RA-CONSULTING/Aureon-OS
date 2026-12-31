@@ -2194,10 +2194,18 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
     stripped = text.strip()
     if not stripped or stripped[-1] not in ".!?)`\"'":
         return False  # mid-word / mid-sentence cutoff like "after 90 minu"
-    # Catch obvious token-gluing / broken-punctuation / corrupted-date artefacts from BPE drift
-    if re.search(r",,|[a-z]{2}\d{2}%|\b\d{1,3}-\d{2}-\d{2}T|\b[a-z]{1,2}\s+[a-z]{1,2}/\d", stripped):
+    # Catch obvious token-gluing / broken-punctuation / role-leak / corrupted-date artefacts from BPE drift
+    if re.search(
+        r",,|[a-z]{2}\d{2}%|\b\d{1,3}-\d{2}-\d{2}T|\b[a-z]{1,2}\s+[a-z]{1,2}/\d|\b(?:ant|assistant|user|human|system)\s*:",
+        stripped,
+        re.I,
+    ):
         return False
     ev_low = evidence.lower()
+    # Reject mixed-case glued BPE tokens ("ofJupiter", "theSun", "intheEarth") unless present in evidence
+    for glued in re.findall(r"\b[a-z]{2,}[A-Z][a-z]{2,}\b", stripped):
+        if glued.lower() not in ev_low:
+            return False
     # Negation polarity guard: reject paraphrases that drop "cannot / not / flightless" and flip the truth
     if (
         re.search(r"\b(?:cannot|can't|does\s+not|do\s+not|did\s+not|unable\s+to|impossible\s+to|flightless)\b", ev_low)
@@ -2256,8 +2264,10 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
             # Reject obvious BPE syllable-stutter garbles ("orororentiator", "ototic", "anonyony") or invented long words
             if re.search(r"([a-z]{2,3})\1{2,}", w) or len(w) >= 9:
                 return False
-            # Any unknown word that is a close spelling corruption or prefix-truncation of an evidence word -> reject!
+            # Any unknown word (not in evidence) that isn't a valid English word or is a spelling corruption -> reject!
             if len(w) >= 4:
+                if not _is_valid_english_word(w, _get_valid_english_words()):
+                    return False
                 if _difflib.get_close_matches(w, long_ev, n=1, cutoff=0.72):
                     return False
                 if any(e.startswith(w) and len(e) >= len(w) + 2 for e in long_ev):
