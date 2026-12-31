@@ -135,6 +135,9 @@ KNOWN_SUBCOMMANDS = frozenset(
         "run",
         "repo",
         "world",
+        "define",
+        "wiki",
+        "lexicon",
         "physics",
         "organism",
         "memory",
@@ -1141,6 +1144,64 @@ def run_operational_repl(
             f_target = parts[0]
             notes = parts[1] if len(parts) > 1 else "Find and repair any syntax, logic, or edge-case bugs."
             _run_code_command(console, notes, repair_path=f_target)
+            continue
+
+        if low.startswith("/define ") or low.startswith("/dict "):
+            dq = line.split(None, 1)[1].strip()
+            from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+
+            lex = get_dynamic_lexicon()
+            d_low = dq.lower()
+            if d_low.startswith(("etymology ", "synonyms ", "antonyms ", "rhymes ", "spell ")):
+                mode_w, arg_w = dq.split(None, 1)
+                q_map = {
+                    "etymology": f"what is the etymology of {arg_w}",
+                    "synonyms": f"synonyms for {arg_w}",
+                    "antonyms": f"antonyms for {arg_w}",
+                    "rhymes": f"what rhymes with {arg_w}",
+                    "spell": f"how do you spell {arg_w}",
+                }
+                res_d = lex.handle(q_map[mode_w.lower()])
+            else:
+                res_d = lex.handle(f"define {dq}") or lex.handle(dq)
+            if res_d and res_d.get("reply"):
+                console.print(Panel(Markdown(res_d["reply"]), title=f"◆ Dynamic Dictionary · {dq}", border_style="cyan"))
+            else:
+                console.print(f"[yellow]No dictionary entry found for `{dq}` — try `/wiki {dq}`.[/yellow]")
+            continue
+
+        if low.startswith("/wiki ") or low.startswith("/encyclopedia "):
+            wq_enc = line.split(None, 1)[1].strip()
+            from aureon_fusion.api_communion import _fetch_wikipedia_layer01
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            with console.status(f"[bold cyan]Fetching Layer 01 Wikipedia Encyclopedia for `{wq_enc}`...[/bold cyan]"):
+                recs_w = _fetch_wikipedia_layer01(wq_enc, max_results=1)
+            if recs_w:
+                r0 = recs_w[0]
+                try:
+                    get_live_topological_world_memory().ingest_layer01_record(r0)
+                except Exception:
+                    pass
+                body_md = f"**{r0['title']}**\n\n{r0['snippet']}\n\n[Source]({r0['pinned_url']})"
+                console.print(Panel(Markdown(body_md), title=f"◆ Dynamic Encyclopedia · {r0['title']}", border_style="bright_cyan"))
+            else:
+                console.print(f"[yellow]No Wikipedia encyclopedia article matched `{wq_enc}`.[/yellow]")
+            continue
+
+        if low == "/lexicon":
+            from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+
+            lex = get_dynamic_lexicon()
+            st = lex.stats()
+            tbl = Table(title="◆ Aureon Self-Growing Dynamic Dictionary & Encyclopedia Cache", border_style="cyan")
+            tbl.add_column("Bucket", style="bold cyan")
+            tbl.add_column("Cached Entries", justify="right", style="bold green")
+            for k, v in st.items():
+                tbl.add_row(k, str(v))
+            tbl.add_row("Total", str(sum(st.values())))
+            console.print(tbl)
+            console.print(f"[dim]Cache path: {lex.cache_path} (offline-capable; grows automatically on every lookup)[/dim]")
             continue
 
         if low.startswith("/world "):
@@ -2610,6 +2671,15 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_world.add_argument("--depth", type=int, default=2, help="Multi-hop pull_the_thread depth (1-3)")
     p_world.add_argument("--max-records", type=int, default=5, help="Maximum Layer 01 records to fold")
 
+    # 6b. define / wiki / lexicon (Dynamic Dictionary & Encyclopedia CLI shortcuts)
+    p_def = sub.add_parser("define", parents=[common], help="Live + offline-cached Dynamic Dictionary lookup (IPA, meanings, synonyms, etymology)")
+    p_def.add_argument("query", nargs="+", help="Word or mode+word (e.g. `ubiquitous`, `etymology robot`, `synonyms pragmatic`)")
+
+    p_wiki = sub.add_parser("wiki", parents=[common], help="Live Layer 01 Wikipedia Encyclopedia lookup (crystallizes to Mycelia)")
+    p_wiki.add_argument("query", nargs="+", help="Topic or encyclopedia question")
+
+    sub.add_parser("lexicon", parents=[common], help="Inspect Aureon's self-growing offline dictionary & chemical cache")
+
     # 7. physics
     p_phys = sub.add_parser("physics", parents=[common], help="First-principles SymPy/SciPy physics & conservation verifier")
     p_phys.add_argument("problem", nargs="+", help="Natural-language physics, relativity, quantum, or Carnot problem")
@@ -3093,6 +3163,69 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             _render_turn_output(console, res, context_window=engine.context_window)
+        return 0
+
+    if cmd == "define":
+        dq = " ".join(args.query).strip()
+        from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+
+        lex = get_dynamic_lexicon()
+        d_low = dq.lower()
+        if d_low.startswith(("etymology ", "synonyms ", "antonyms ", "rhymes ", "spell ")):
+            mode_w, arg_w = dq.split(None, 1)
+            q_map = {
+                "etymology": f"what is the etymology of {arg_w}",
+                "synonyms": f"synonyms for {arg_w}",
+                "antonyms": f"antonyms for {arg_w}",
+                "rhymes": f"what rhymes with {arg_w}",
+                "spell": f"how do you spell {arg_w}",
+            }
+            res_d = lex.handle(q_map[mode_w.lower()])
+        else:
+            res_d = lex.handle(f"define {dq}") or lex.handle(dq)
+        if args.json:
+            print(json.dumps(res_d or {"ok": False, "query": dq}, indent=2, ensure_ascii=False))
+        elif res_d and res_d.get("reply"):
+            if not sys.stdout.isatty():
+                print(res_d["reply"])
+            else:
+                console.print(Panel(Markdown(res_d["reply"]), title=f"◆ Dynamic Dictionary · {dq}", border_style="cyan"))
+        else:
+            console.print(f"[yellow]No dictionary entry found for `{dq}`.[/yellow]")
+            return 1
+        return 0
+
+    if cmd == "wiki":
+        wq_enc = " ".join(args.query).strip()
+        from aureon_fusion.api_communion import _fetch_wikipedia_layer01
+        from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+        recs_w = _fetch_wikipedia_layer01(wq_enc, max_results=1)
+        if recs_w:
+            r0 = recs_w[0]
+            try:
+                get_live_topological_world_memory().ingest_layer01_record(r0)
+            except Exception:
+                pass
+            if args.json:
+                print(json.dumps(r0, indent=2, ensure_ascii=False))
+            elif not sys.stdout.isatty():
+                print(f"{r0['title']}: {r0['snippet']}\n[{r0['pinned_url']}]")
+            else:
+                console.print(Panel(Markdown(f"**{r0['title']}**\n\n{r0['snippet']}\n\n[Source]({r0['pinned_url']})"), title=f"◆ Dynamic Encyclopedia · {r0['title']}", border_style="bright_cyan"))
+            return 0
+        console.print(f"[yellow]No Wikipedia article matched `{wq_enc}`.[/yellow]")
+        return 1
+
+    if cmd == "lexicon":
+        from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+
+        lex = get_dynamic_lexicon()
+        st = {"cache_path": str(lex.cache_path), "buckets": lex.stats(), "total": sum(lex.stats().values())}
+        if args.json:
+            print(json.dumps(st, indent=2, ensure_ascii=False))
+        else:
+            console.print_json(data=st)
         return 0
 
     if cmd == "physics":

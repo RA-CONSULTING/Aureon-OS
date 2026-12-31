@@ -8,7 +8,12 @@ concept comparisons) with clean, accurate, deterministic output and zero halluci
 from __future__ import annotations
 
 import ast
+import base64
+import datetime as _dt
+import hashlib
+import json
 import re
+import uuid
 from typing import Dict, List, Optional, Tuple
 
 
@@ -167,6 +172,47 @@ def _handle_shell_commands(text: str) -> Optional[str]:
             "df -h\n\n"
             "# Largest folders in the current directory:\n"
             "du -sh * | sort -hr | head -n 10\n"
+            "```"
+        )
+
+    # Find and replace text in a file with sed (check BEFORE generic `find` file search!)
+    if re.search(r"\bsed\b", low) or (
+        re.search(r"\bfind\s+and\s+replace\b|\breplace\s+text\b", low) and is_bash
+    ):
+        return (
+            "Use `sed` in **Bash** to find and replace text in a file:\n\n"
+            "```bash\n"
+            "# Preview replacements without modifying the file:\n"
+            "sed 's/old_text/new_text/g' file.txt\n\n"
+            "# Edit the file in place (Linux / GNU sed):\n"
+            "sed -i 's/old_text/new_text/g' file.txt\n\n"
+            "# macOS (BSD sed requires an empty backup suffix):\n"
+            "sed -i '' 's/old_text/new_text/g' file.txt\n"
+            "```\n\n"
+            "Add `i` after `g` (`s/old/new/gi`) for case-insensitive matching, or use `|` as the delimiter (`s|old/path|new/path|g`) when replacing paths."
+        )
+
+    # Set environment variable in PowerShell / Bash
+    if re.search(r"\benvironment\s+variable\b|\benv\s+var\b", low) and re.search(r"\b(set|create|add|export|define)\b", low):
+        if is_ps:
+            return (
+                "Set an environment variable in **PowerShell**:\n\n"
+                "```powershell\n"
+                '# Current PowerShell session only:\n'
+                '$env:MY_API_KEY = "my_value"\n\n'
+                '# Verify it:\n'
+                'echo $env:MY_API_KEY\n\n'
+                '# Persist permanently for your Windows user account (new terminals):\n'
+                '[Environment]::SetEnvironmentVariable("MY_API_KEY", "my_value", "User")\n'
+                "```"
+            )
+        return (
+            "Set an environment variable in **Bash**:\n\n"
+            "```bash\n"
+            '# Current shell & child processes:\n'
+            'export MY_API_KEY="my_value"\n\n'
+            '# Persist across sessions (add to ~/.bashrc or ~/.zshrc):\n'
+            'echo \'export MY_API_KEY="my_value"\' >> ~/.bashrc\n'
             "```"
         )
 
@@ -399,6 +445,20 @@ def _handle_git_howto(text: str) -> Optional[str]:
             "git log --oneline --graph --decorate -n 15\n"
             "```\n\n"
             "Drop `-n 15` to see the full history, or add `--stat` to inspect which files changed in each commit."
+        )
+
+    if re.search(r"\bsquash\b", low) and re.search(r"\bcommits?\b", low):
+        m_n = re.search(r"\blast\s+(\d+)\b", low)
+        n = int(m_n.group(1)) if m_n else 3
+        return (
+            f"Squash your last **{n}** local Git commits into one using interactive rebase:\n\n"
+            f"```bash\n"
+            f"git rebase -i HEAD~{n}\n"
+            f"```\n\n"
+            f"1. In the editor that opens, keep **`pick`** on the first (oldest) commit and change the remaining **{n - 1}** lines from `pick` to **`squash`** (or `s`).\n"
+            f"2. Save and close, then edit the combined commit message and save.\n"
+            f"3. *(Alternative without rebase: `git reset --soft HEAD~{n} && git commit -m \"Combined commit\"`.)*\n"
+            f"- If those commits were already pushed to a personal feature branch, push with `git push --force-with-lease` (never rewrite shared `main`)."
         )
 
     if re.search(r"\brebase\b", low) and re.search(r"\b(abort|cancel|stop|undo|stuck|quit|exit)\b", low):
@@ -1050,6 +1110,14 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
             cat = {1: "1xx Informational", 2: "2xx Success", 3: "3xx Redirection", 4: "4xx Client Error", 5: "5xx Server Error"}[code // 100]
             return f"**HTTP {code} {name}** (*{cat}*): {desc}"
 
+    # Docker image vs container
+    if "docker" in low and "image" in low and "container" in low and re.search(r"\b(difference|compare|versus|\bvs\.?\b)\b", low):
+        return (
+            "In **Docker**, an **image** is the blueprint and a **container** is the running instance:\n"
+            "- **Docker Image:** An **immutable, read-only template** built from a `Dockerfile` (layered filesystem + app code + dependencies + default command). You store and share images in registries like Docker Hub, and one image can spawn many containers.\n"
+            "- **Docker Container:** A **live, runnable instance** of an image with its own isolated processes, network interface, and thin writable layer on top of the image's read-only layers. You can start, stop, inspect, or delete a container (`docker run`, `docker stop`, `docker rm`) without altering the underlying image."
+        )
+
     # CORS
     if re.search(r"\bcors\b", low) and re.search(r"\b(what\s+(?:is|does)|mean|explain|define)\b", low):
         return (
@@ -1074,6 +1142,239 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
     return None
 
 
+def _handle_dev_utilities(text: str) -> Optional[str]:
+    """Deterministic everyday developer Swiss-army utilities (bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
+    raw = text.strip()
+    low = raw.lower()
+
+    # 1. Number base conversion ("convert 42 to binary and hex", "convert 0xFF to decimal")
+    if re.search(r"\b(binary|hex(?:adecimal)?|octal|decimal)\b", low) and re.search(
+        r"\b(convert|to|in|what\s+is)\b", low
+    ):
+        m_hex = re.search(r"\b0x([0-9a-f]+)\b", low)
+        m_bin = re.search(r"\b0b([01]+)\b", low)
+        m_oct = re.search(r"\b0o([0-7]+)\b", low)
+        m_dec = re.search(r"\b(-?\d+)\b", low)
+        val: Optional[int] = None
+        src_lbl = ""
+        if m_hex:
+            val = int(m_hex.group(1), 16)
+            src_lbl = f"`0x{m_hex.group(1).upper()}`"
+        elif m_bin:
+            val = int(m_bin.group(1), 2)
+            src_lbl = f"`0b{m_bin.group(1)}`"
+        elif m_oct:
+            val = int(m_oct.group(1), 8)
+            src_lbl = f"`0o{m_oct.group(1)}`"
+        elif m_dec and any(k in low for k in ("binary", "hex", "octal")):
+            val = int(m_dec.group(1))
+            src_lbl = f"`{val}`"
+        if val is not None:
+            sign = "-" if val < 0 else ""
+            av = abs(val)
+            return (
+                f"Base conversion for {src_lbl}:\n"
+                f"- **Decimal:** **`{val}`**\n"
+                f"- **Binary:** **`{sign}0b{av:b}`** (`{sign}{av:b}`)\n"
+                f"- **Hexadecimal:** **`{sign}0x{av:X}`** (`{sign}{av:x}`)\n"
+                f"- **Octal:** **`{sign}0o{av:o}`**"
+            )
+
+    # 2. Base64 encode & decode
+    m_b64_enc = re.search(
+        r"^\s*(?:please\s+|can\s+you\s+)?(?:base64\s+encode|encode)\s+['\"]?(.+?)['\"]?\s+(?:in|to|as|using)\s+base64\s*\??$",
+        raw,
+        re.I,
+    )
+    if m_b64_enc:
+        payload = m_b64_enc.group(1).strip().strip("\"'")
+        enc = base64.b64encode(payload.encode("utf-8")).decode("ascii")
+        return f"Base64 encoding of `{payload}`:\n\n`{enc}`"
+
+    m_b64_dec = re.search(
+        r"^\s*(?:please\s+|can\s+you\s+)?(?:base64\s+decode|decode)\s+(?:base64\s+)?['\"]?([A-Za-z0-9+/=_\-]{4,})['\"]?(?:\s+from\s+base64)?\s*\??$",
+        raw,
+        re.I,
+    )
+    if m_b64_dec and "base64" in low:
+        token = m_b64_dec.group(1).strip()
+        try:
+            pad = "=" * (-len(token) % 4)
+            decoded_bytes = base64.b64decode(token + pad)
+            decoded_str = decoded_bytes.decode("utf-8", errors="replace")
+            return f"Base64 decoded (`{len(decoded_bytes)}` bytes):\n\n`{decoded_str}`"
+        except Exception as exc:
+            return f"Could not decode `{token}` as valid Base64 ({exc})."
+
+    # 3. Cryptographic UUIDv4 generator
+    if re.search(r"\b(?:generate|create|make|give\s+me|new)\b[^.?!]{0,25}\buuid(?:v4)?\b", low):
+        u = str(uuid.uuid4())
+        return f"Random UUIDv4:\n\n`{u}`"
+
+    # 4. Exact cryptographic hashing (SHA-256, SHA-512, SHA-1, MD5)
+    m_hash = re.search(
+        r"\b(sha-?256|sha-?512|sha-?1|md5)\s+(?:hash|digest)?\s*(?:of|for)\s+['\"]?(.+?)['\"]?\s*\??$",
+        raw,
+        re.I,
+    )
+    if m_hash:
+        algo_raw = m_hash.group(1).lower().replace("-", "")
+        target_s = m_hash.group(2).strip().strip("\"'")
+        h = hashlib.new(algo_raw, target_s.encode("utf-8")).hexdigest()
+        return f"**{m_hash.group(1).upper()}** of `{target_s}` (UTF-8):\n\n`{h}`"
+
+    # 5. Unix epoch timestamp <-> UTC date/time
+    m_ts = re.search(r"\b(?:unix|epoch)\s*(?:timestamp|time)?\s*(?:of\s+)?(\d{9,13})\b", low) or (
+        re.search(r"\btimestamp\s+(\d{9,13})\b", low)
+    )
+    if m_ts:
+        ts_num = int(m_ts.group(1))
+        is_ms = ts_num > 10**11
+        sec = ts_num / 1000.0 if is_ms else float(ts_num)
+        dt_utc = _dt.datetime.fromtimestamp(sec, tz=_dt.timezone.utc)
+        unit_note = " (milliseconds)" if is_ms else " (seconds)"
+        return (
+            f"Unix timestamp `{ts_num}`{unit_note} in **UTC**:\n"
+            f"- **ISO-8601:** **`{dt_utc.strftime('%Y-%m-%dT%H:%M:%SZ')}`**\n"
+            f"- **Readable:** **{dt_utc.strftime('%A, %d %B %Y at %H:%M:%S UTC')}**"
+        )
+    if re.search(r"\b(?:current|now)\s+(?:unix|epoch)\s*(?:timestamp|time)\b", low):
+        now_s = int(_dt.datetime.now(tz=_dt.timezone.utc).timestamp())
+        return f"Current Unix timestamp: **`{now_s}`** seconds (`{now_s * 1000}` ms)."
+
+    # 6. JSON pretty-printer & validator ("format this JSON: {...}")
+    if re.search(r"\b(?:format|prettify|pretty[- ]?print|beautify|validate)\b", low) and "json" in low:
+        m_j = re.search(r"([{\[].*[}\]])", raw, re.S)
+        if m_j:
+            snippet = m_j.group(1).strip()
+            try:
+                parsed = json.loads(snippet)
+                pretty = json.dumps(parsed, indent=2, ensure_ascii=False)
+                return f"Valid JSON — formatted:\n\n```json\n{pretty}\n```"
+            except json.JSONDecodeError as exc:
+                return f"**Invalid JSON** at line {exc.lineno}, column {exc.colno}: `{exc.msg}`."
+
+    # 7. Cron expression builder & 5-field human-readable parser
+    if "cron" in low:
+        # 7a. Parse an explicit 5-field cron expression ("what does the cron expression */15 * * * * mean?")
+        m_cron = re.search(
+            r"([*/0-9,\-]+)\s+([*/0-9,\-]+)\s+([*/0-9,\-]+)\s+([*/0-9,\-A-Za-z]+)\s+([*/0-9,\-A-Za-z]+)",
+            raw,
+        )
+        if m_cron and any(ch in m_cron.group(0) for ch in ("*", "/", ",")):
+            mi, hr, dom, mon, dow = m_cron.groups()
+            expr = f"{mi} {hr} {dom} {mon} {dow}"
+            desc_parts: List[str] = []
+            if mi.startswith("*/") and hr == "*":
+                desc_parts.append(f"every **{mi[2:]} minutes**")
+            elif mi == "*" and hr == "*":
+                desc_parts.append("every **minute**")
+            elif mi.isdigit() and hr.startswith("*/"):
+                desc_parts.append(f"at minute `:{int(mi):02d}` past every **{hr[2:]} hours**")
+            elif mi.isdigit() and hr.isdigit():
+                desc_parts.append(f"at **{int(hr):02d}:{int(mi):02d}**")
+            elif mi.isdigit() and hr == "*":
+                desc_parts.append(f"every hour at minute `:{int(mi):02d}`")
+            else:
+                desc_parts.append(f"minute=`{mi}`, hour=`{hr}`")
+
+            dow_map = {"0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday"}
+            if dow in {"1-5", "MON-FRI", "mon-fri"}:
+                desc_parts.append("on **weekdays (Monday–Friday)**")
+            elif dow in {"0,6", "6,0", "SAT,SUN"}:
+                desc_parts.append("on **weekends (Saturday & Sunday)**")
+            elif dow in dow_map:
+                desc_parts.append(f"every **{dow_map[dow]}**")
+            elif dow != "*":
+                desc_parts.append(f"on day-of-week `{dow}`")
+
+            if dom != "*":
+                desc_parts.append(f"on day **{dom}** of the month")
+            if mon != "*":
+                desc_parts.append(f"in month `{mon}`")
+
+            summary = "Runs " + " ".join(desc_parts) + "."
+            return (
+                f"**Cron `{expr}`:** {summary}\n"
+                f"- Fields (`min hour dom month dow`): minute=`{mi}`, hour=`{hr}`, day-of-month=`{dom}`, month=`{mon}`, day-of-week=`{dow}`."
+            )
+
+        # 7b. Build a cron expression from natural English ("every weekday at 9am", "every 5 minutes")
+        m_every_m = re.search(r"\bevery\s+(\d+)\s+minutes?\b", low)
+        if m_every_m:
+            n = int(m_every_m.group(1))
+            return f"Cron expression for every **{n} minutes**:\n\n```cron\n*/{n} * * * *\n```"
+        m_time = re.search(r"\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", low)
+        if m_time:
+            hh = int(m_time.group(1))
+            mm = int(m_time.group(2) or 0)
+            ap = (m_time.group(3) or "").lower()
+            if ap == "pm" and hh < 12:
+                hh += 12
+            elif ap == "am" and hh == 12:
+                hh = 0
+            dow_val = "*"
+            lbl = "every day"
+            if re.search(r"\bweekday|mon(?:day)?\s*(?:to|through|\-)\s*fri(?:day)?\b", low):
+                dow_val = "1-5"
+                lbl = "every weekday (Monday–Friday)"
+            elif "weekend" in low:
+                dow_val = "0,6"
+                lbl = "every weekend (Saturday & Sunday)"
+            else:
+                for dname, dnum in (("sunday", "0"), ("monday", "1"), ("tuesday", "2"), ("wednesday", "3"), ("thursday", "4"), ("friday", "5"), ("saturday", "6")):
+                    if dname in low:
+                        dow_val = dnum
+                        lbl = f"every {dname.capitalize()}"
+                        break
+            return (
+                f"Cron expression for **{lbl} at {hh:02d}:{mm:02d}**:\n\n"
+                f"```cron\n{mm} {hh} * * {dow_val}\n```\n\n"
+                f"*(Format: `minute hour day-of-month month day-of-week`; `1-5` = Monday through Friday.)*"
+            )
+
+    # 8. curl JSON POST / GET with optional Bearer token
+    if re.search(r"\bcurl\b", low) and re.search(r"\b(post|get|put|delete|json|bearer|header|request|send|command)\b", low):
+        method = "POST" if "post" in low else ("PUT" if "put" in low else ("DELETE" if "delete" in low else "GET"))
+        has_bearer = "bearer" in low or "token" in low or "auth" in low
+        auth_line = '  -H "Authorization: Bearer $API_TOKEN" \\\n' if has_bearer else ""
+        if method in {"POST", "PUT"}:
+            return (
+                f"Here is a clean `curl` command to send a JSON `{method}` request"
+                + (" with a Bearer token" if has_bearer else "")
+                + ":\n\n"
+                f"```bash\n"
+                f"curl -X {method} https://api.example.com/v1/resource \\\n"
+                f"{auth_line}"
+                f'  -H "Content-Type: application/json" \\\n'
+                f'  -H "Accept: application/json" \\\n'
+                f"  -d '{{\"key\": \"value\"}}'\n"
+                f"```\n\n"
+                f"Add `-i` to include response headers or `-f` (`--fail`) to exit non-zero on HTTP 4xx/5xx errors."
+            )
+        return (
+            f"```bash\n"
+            f"curl -X {method} https://api.example.com/v1/resource \\\n"
+            f"{auth_line}"
+            f'  -H "Accept: application/json"\n'
+            f"```"
+        )
+
+    # 9. PyPI package launch checklist
+    if "pypi" in low and re.search(r"\b(checklist|launch\w*|publish\w*|release|upload|steps?)\b", low):
+        return (
+            "Here is a complete **Python Package → PyPI Launch Checklist**:\n"
+            "1. **Configure `pyproject.toml`** — set `name`, `version`, `description`, `readme`, `requires-python`, `license`, `dependencies`, and build backend (`hatchling` or `setuptools`).\n"
+            "2. **Add `LICENSE`, `README.md`, and clean package layout** (`src/<pkg>/__init__.py` or `<pkg>/__init__.py`) plus passing unit tests (`pytest`).\n"
+            "3. **Build wheel & sdist:** `python -m pip install --upgrade build twine` then `python -m build` (creates `dist/*.whl` and `dist/*.tar.gz`).\n"
+            "4. **Validate distributions:** `python -m twine check dist/*` (catches malformed README/metadata before upload).\n"
+            "5. **Dry-run on TestPyPI:** `python -m twine upload --repository testpypi dist/*`, then install into a fresh venv to confirm imports and CLI entrypoints.\n"
+            "6. **Publish to PyPI:** Configure a **Trusted Publisher (OIDC)** in GitHub Actions or upload via `python -m twine upload dist/*` using a scoped PyPI API token (`__token__`).\n"
+            "7. **Tag the release:** `git tag vX.Y.Z && git push origin vX.Y.Z`."
+        )
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Router
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1085,6 +1386,7 @@ def try_dev_assistant(last_user: str) -> Optional[Dict[str, str]]:
     if not text or len(text) > 2500:
         return None
     for name, fn in (
+        ("dev_utility", _handle_dev_utilities),
         ("web_dev_concept", _handle_web_dev_concepts),
         ("dockerfile_generator", _handle_dockerfile),
         ("regex_generator", _handle_regex_request),

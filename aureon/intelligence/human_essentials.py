@@ -626,6 +626,73 @@ def _fmt_num(v: float) -> str:
 def handle_arithmetic(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
     low = text.lower()
+    # 0a. Basic trigonometry & logarithms ("what is sin(30 degrees)", "cos(60 deg)", "tan(45 degrees)", "log10(1000)")
+    m_trig = re.search(
+        r"\b(sin|cos|tan)\s*\(\s*(-?\d+(?:\.\d+)?)\s*(degrees?|deg|°|radians?|rad)?\s*\)"
+        r"|\b(sin|cos|tan)\s+(?:of\s+)?(-?\d+(?:\.\d+)?)\s*(degrees?|deg|°|radians?|rad)\b",
+        low,
+    )
+    if m_trig:
+        fn_nm = (m_trig.group(1) or m_trig.group(4)).lower()
+        ang = float(m_trig.group(2) or m_trig.group(5))
+        unit_s = (m_trig.group(3) or m_trig.group(6) or "rad").lower()
+        is_deg = unit_s.startswith(("deg", "°"))
+        rad = math.radians(ang) if is_deg else ang
+        if fn_nm == "tan" and is_deg and abs((ang % 180) - 90) < 1e-9:
+            return f"`tan({ang:g}°)` is **undefined** (vertical asymptote at 90°)."
+        val = {"sin": math.sin, "cos": math.cos, "tan": math.tan}[fn_nm](rad)
+        if abs(val) < 1e-12:
+            val = 0.0
+        unit_lbl = "°" if is_deg else " rad"
+        return f"`{fn_nm}({ang:g}{unit_lbl})` = **{_fmt_num(round(val, 6))}**"
+
+    # 0b. Percentage change ("what is the percentage change from 80 to 100?")
+    m_pchange = re.search(
+        r"\b(?:percentage|percent|%)\s+(?:change|increase|decrease|difference)\s+from\s+(-?\d+(?:,\d{3})*(?:\.\d+)?)\s+to\s+(-?\d+(?:,\d{3})*(?:\.\d+)?)\b",
+        low,
+    )
+    if m_pchange:
+        old_v = float(m_pchange.group(1).replace(",", ""))
+        new_v = float(m_pchange.group(2).replace(",", ""))
+        if old_v == 0:
+            return "Percentage change from 0 is undefined (division by zero)."
+        delta = new_v - old_v
+        pct = (delta / abs(old_v)) * 100.0
+        direction = "increase" if delta > 0 else ("decrease" if delta < 0 else "no change")
+        sign = "+" if pct > 0 else ""
+        return (
+            f"From **{_fmt_num(old_v)}** to **{_fmt_num(new_v)}** is a **{sign}{_fmt_num(round(pct, 2))}% {direction}** "
+            f"(`({new_v:g} - {old_v:g}) ÷ {abs(old_v):g} × 100`)."
+        )
+
+    # 0c. Monthly mortgage / loan amortization payment ("if I borrow £200000 at 5% interest over 25 years...")
+    m_mort = re.search(
+        r"\b(?:borrow|mortgage|loan)\b[^.?!]{0,20}?([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\s+(?:at\s+)?(\d+(?:\.\d+)?)\s*%(?:\s+(?:annual\s+)?interest)?\s+(?:over|for)\s+(\d+(?:\.\d+)?)\s*(years?|yrs?|months?)",
+        text,
+        re.I,
+    )
+    if m_mort:
+        cur = m_mort.group(1) or "£"
+        principal = float(m_mort.group(2).replace(",", ""))
+        apr = float(m_mort.group(3))
+        term_n = float(m_mort.group(4))
+        n_months = int(round(term_n if m_mort.group(5).lower().startswith("m") else term_n * 12))
+        if n_months > 0:
+            r = (apr / 100.0) / 12.0
+            if r == 0:
+                monthly = principal / n_months
+            else:
+                monthly = principal * (r * (1.0 + r) ** n_months) / (((1.0 + r) ** n_months) - 1.0)
+            total_paid = monthly * n_months
+            total_int = total_paid - principal
+            return (
+                f"For a **{cur}{principal:,.2f}** repayment loan at **{_fmt_num(apr)}% APR** over **{n_months} months** "
+                f"({n_months / 12:g} years):\n"
+                f"- **Monthly payment:** **{cur}{monthly:,.2f}/month**\n"
+                f"- **Total repaid:** **{cur}{total_paid:,.2f}**\n"
+                f"- **Total interest paid:** **{cur}{total_int:,.2f}**"
+            )
+
     # Exact fraction arithmetic ("what is 3/4 + 5/8 as a fraction")
     if re.search(r"\b(?:as\s+a\s+fraction|in\s+fractions?|exact\s+fraction)\b", low) or (
         re.search(r"\d+\s*/\s*\d+", low) and re.search(r"\bfraction\b", low)
@@ -771,6 +838,20 @@ _reg("volume", "UK pints", 0.56826125, "pint", "pints")
 _reg("speed", "km/h", 1 / 3.6, "kph", "kmh", "km per hour", "kilometres per hour", "kilometers per hour")
 _reg("speed", "mph", 0.44704, "miles per hour")
 _reg("speed", "m/s", 1.0, "metres per second", "meters per second")
+# digital storage (bytes) — decimal SI (KB/MB/GB/TB) and binary IEC (KiB/MiB/GiB/TiB)
+_reg("data", "bytes", 1.0, "byte", "b")
+_reg("data", "KB", 1e3, "kb", "kilobyte", "kilobytes")
+_reg("data", "MB", 1e6, "mb", "megabyte", "megabytes")
+_reg("data", "GB", 1e9, "gb", "gigabyte", "gigabytes")
+_reg("data", "TB", 1e12, "tb", "terabyte", "terabytes")
+_reg("data", "PB", 1e15, "pb", "petabyte", "petabytes")
+_reg("data", "KiB", float(1024), "kib", "kibibyte", "kibibytes")
+_reg("data", "MiB", float(1024**2), "mib", "mebibyte", "mebibytes")
+_reg("data", "GiB", float(1024**3), "gib", "gibibyte", "gibibytes")
+_reg("data", "TiB", float(1024**4), "tib", "tebibyte", "tebibytes")
+# angles (radians)
+_reg("angle", "radians", 1.0, "radian", "rad", "rads")
+_reg("angle", "degrees", math.pi / 180.0, "degree", "deg", "degs")
 
 _TEMP_ALIASES = {
     "c": "C", "celsius": "C", "centigrade": "C", "degrees c": "C", "degrees celsius": "C",
@@ -888,6 +969,27 @@ def handle_unit_conversion(last_user: str) -> Optional[str]:
             total_base = v1 * _LINEAR[f1[1]][1] + v2 * _LINEAR[f2[1]][1]
             out = total_base / _LINEAR[ft[1]][1]
             return f"{_fmt_num(v1)} {f1[1]} {_fmt_num(v2)} {f2[1]} is **{_fmt_num(round(out, 4))} {ft[1]}**."
+
+    # 0b. Multi-target unit conversion ("what is 500 GB in TB and GiB")
+    m_multi = re.search(
+        r"(?:convert\s+|what\s+is\s+|what'?s\s+)?(-?\d+(?:\.\d+)?)\s*([a-z/°][a-z/ ]{0,16}?)\s+(?:to|in|into)\s+"
+        r"([a-z/°][a-z/ ]{0,16}?)\s+and\s+([a-z/°][a-z/ ]{0,16}?)\s*$",
+        text,
+        re.I,
+    )
+    if m_multi:
+        val_m = float(m_multi.group(1))
+        fa_m = _UNIT_ALIASES.get(_norm_unit(m_multi.group(2)))
+        fb1 = _UNIT_ALIASES.get(_norm_unit(m_multi.group(3)))
+        fb2 = _UNIT_ALIASES.get(_norm_unit(m_multi.group(4)))
+        if fa_m and fb1 and fb2 and fa_m[0] == fb1[0] == fb2[0]:
+            base_m = val_m * _LINEAR[fa_m[1]][1]
+            o1 = base_m / _LINEAR[fb1[1]][1]
+            o2 = base_m / _LINEAR[fb2[1]][1]
+            return (
+                f"{_fmt_num(round(val_m, 4))} {fa_m[1]} is **{_fmt_num(round(o1, 4))} {fb1[1]}** "
+                f"and **{_fmt_num(round(o2, 4))} {fb2[1]}**."
+            )
 
     m = _CONVERT_RE.search(text)
     if m:

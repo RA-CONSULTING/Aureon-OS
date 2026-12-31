@@ -292,6 +292,8 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "mean_median_mode", 1
     if "email" in hay and re.search(r"\b(valid|validate|validator|check)\b", hay):
         return "is_valid_email", 1
+    if "json" in hay and re.search(r"\b(valid|validate|validator|check|is_valid_json)\b", hay):
+        return "is_valid_json", 1
     if "merge" in hay and "sorted" in hay and re.search(r"\b(lists?|arrays?)\b", hay):
         return "merge_sorted_lists", 1
     if "csv" in hay and re.search(r"\b(average|mean|column|parse|read|sum)\b", hay):
@@ -2183,6 +2185,26 @@ def _kernel_is_power_of_two(spec: CodingSpec) -> Tuple[str, str, str]:
     return code, target, "O(1) bitwise power-of-two predicate (`n > 0 and (n & (n - 1)) == 0`)."
 
 
+def _kernel_is_valid_json(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_valid_json"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import json
+
+
+def is_valid_json(text: str) -> bool:
+    """Return True if `text` is a valid JSON string, else False."""
+    if not isinstance(text, str):
+        return False
+    try:
+        json.loads(text)
+        return True
+    except (json.JSONDecodeError, TypeError):
+        return False
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Safe `json.loads` string validator catching `JSONDecodeError` and non-string inputs."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2193,6 +2215,7 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "longest_word": _kernel_longest_word,
     "flatten_dict": _kernel_flatten_dict,
     "is_power_of_two": _kernel_is_power_of_two,
+    "is_valid_json": _kernel_is_valid_json,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2355,6 +2378,14 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f'assert {fn}("alice@example.com") is True',
             f'assert {fn}("not-an-email") is False',
             f'assert {fn}("bad..dot@example.com") is False',
+        ])
+    elif fam == "is_valid_json":
+        fn = sym or "is_valid_json"
+        blocks.extend([
+            f'assert {fn}(\'{{"a": 1, "b": [true, null]}}\') is True',
+            f'assert {fn}("[1, 2, 3]") is True',
+            f'assert {fn}("{{invalid}}") is False',
+            f'assert {fn}("") is False',
         ])
     elif fam == "merge_sorted_lists":
         fn = sym or "merge_sorted_lists"

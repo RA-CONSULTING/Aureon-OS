@@ -242,6 +242,9 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         "5 · Open-World, Physics & Continual Mycelia Memory",
         "cyan",
         [
+            ("/define <word>", "/define", "Live + offline-cached Dynamic Dictionary (IPA, meanings, synonyms, antonyms, etymology)"),
+            ("/wiki <topic>", "/wiki", "Live Layer 01 Wikipedia Encyclopedia & Infobox lookup (crystallizes to Mycelia)"),
+            ("/lexicon", "/lexicon", "Inspect Aureon's self-growing offline dictionary & chemical compound cache"),
             ("/world <query>", "/world", "Stream live 24-domain Layer 01 records -> 5-bit Ogham32 -> 64-bit Mycelia"),
             ("/physics <problem>", "/physics", "First-principles SymPy/SciPy Relativity, Quantum, Black-Hole & Carnot solver"),
             ("/memory [query] | /replay", "/memory", "Query 64-bit Gödel-Prime Mycelia multi-hop memory or SFT replay stats"),

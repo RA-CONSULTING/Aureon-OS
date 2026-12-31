@@ -644,6 +644,73 @@ def test_dynamic_lexicon_cache_pronouns_fractions_cups_and_pass14_guards(tmp_pat
     assert _wikipedia_search_candidates("where was Nikola Tesla born")[0] == "Nikola Tesla"
 
 
+def test_pass16_dev_utilities_finance_storage_trig_writing_and_cli_catalog() -> None:
+    from aureon.cli.terminal_ui import get_slash_completion_specs
+
+    # Slash command palette exposes /define, /wiki, /lexicon
+    slash_cmds = {cmd for cmd, _ in get_slash_completion_specs()}
+    assert "/define" in slash_cmds and "/wiki" in slash_cmds and "/lexicon" in slash_cmds
+
+    # Base conversions, Base64, UUID, SHA-256/MD5, Unix epoch, JSON format, Cron build & parse
+    r_bin = try_human_essentials("convert 42 to binary and hex", [])
+    assert r_bin and "0b101010" in r_bin["reply"] and "0x2A" in r_bin["reply"]
+    r_hex = try_human_essentials("convert 0xFF to decimal", [])
+    assert r_hex and "`255`" in r_hex["reply"]
+    r_enc = try_human_essentials("encode hello world in base64", [])
+    assert r_enc and "aGVsbG8gd29ybGQ=" in r_enc["reply"]
+    r_dec = try_human_essentials("decode aGVsbG8gd29ybGQ= from base64", [])
+    assert r_dec and "`hello world`" in r_dec["reply"]
+    r_uuid = try_human_essentials("generate a UUID", [])
+    assert r_uuid and len(r_uuid["reply"].split("`")[1]) == 36
+    r_sha = try_human_essentials("what is the SHA-256 hash of hello", [])
+    assert r_sha and "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" in r_sha["reply"]
+    r_ts = try_human_essentials("convert unix timestamp 1700000000 to UTC date", [])
+    assert r_ts and "2023-11-14T22:13:20Z" in r_ts["reply"]
+    r_js = try_human_essentials('format this JSON: {"name":"Gary","city":"Belfast","active":true}', [])
+    assert r_js and '"city": "Belfast"' in r_js["reply"]
+    r_cb = try_human_essentials("write a cron expression to run every weekday at 9am", [])
+    assert r_cb and "0 9 * * 1-5" in r_cb["reply"]
+    r_cp = try_human_essentials("what does the cron expression */15 * * * * mean?", [])
+    assert r_cp and "every **15 minutes**" in r_cp["reply"]
+    r_curl = try_human_essentials("write a curl command to send a JSON POST request with a Bearer token", [])
+    assert r_curl and "Authorization: Bearer" in r_curl["reply"] and "application/json" in r_curl["reply"]
+    r_dock = try_human_essentials("what is the difference between a Docker image and a Docker container", [])
+    assert r_dock and "immutable" in r_dock["reply"].lower() and "running instance" in r_dock["reply"].lower()
+    r_sq = try_human_essentials("how do I squash my last 3 git commits", [])
+    assert r_sq and "git rebase -i HEAD~3" in r_sq["reply"]
+    r_sed = try_human_essentials("how do I find and replace text in a file with sed in bash", [])
+    assert r_sed and "sed -i" in r_sed["reply"]
+    r_env = try_human_essentials("how do I set an environment variable in PowerShell", [])
+    assert r_env and "$env:" in r_env["reply"]
+    r_pypi = try_human_essentials("give me a checklist for launching a Python package to PyPI", [])
+    assert r_pypi and "pyproject.toml" in r_pypi["reply"] and "twine" in r_pypi["reply"]
+
+    # Digital storage multi-target, mortgage amortization, % change, trigonometry & angles
+    r_gb = try_human_essentials("what is 500 GB in TB and GiB", [])
+    assert r_gb and "0.5 TB" in r_gb["reply"] and "465.6613 GiB" in r_gb["reply"]
+    r_mt = try_human_essentials("if I borrow £200000 at 5% interest over 25 years, what is the monthly mortgage payment?", [])
+    assert r_mt and "£1,169.18/month" in r_mt["reply"]
+    r_pc = try_human_essentials("what is the percentage change from 80 to 100?", [])
+    assert r_pc and "+25% increase" in r_pc["reply"]
+    r_sin = try_human_essentials("what is sin(30 degrees)", [])
+    assert r_sin and "**0.5**" in r_sin["reply"]
+    r_rad = try_human_essentials("convert 180 degrees to radians", [])
+    assert r_rad and "3.1416 radians" in r_rad["reply"]
+
+    # Out-of-office, meeting decline, grammar proofread, notes-to-bullets, and verified is_valid_json kernel
+    r_dec_m = try_human_essentials("write a polite message declining a meeting invitation", [])
+    assert r_dec_m and "won't be able to make it" in r_dec_m["reply"]
+    r_ooo = try_human_essentials("write an out-of-office auto-reply for next week", [])
+    assert r_ooo and "Out of Office" in r_ooo["reply"] and "next week" in r_ooo["reply"]
+    r_pr = try_human_essentials("proofread and fix grammar: me and him was going to the shop yesterday but it closed already", [])
+    assert r_pr and "He and I were" in r_pr["reply"] and "had already closed" in r_pr["reply"]
+    r_bl = try_human_essentials("turn these notes into a clean bullet list: fixed login bug, updated readme, ran 68 pytest tests, pushed to main", [])
+    assert r_bl and "- Fixed login bug" in r_bl["reply"] and "- Pushed to main" in r_bl["reply"]
+    res_json = run_unified_coding_engine("write a Python function to check if a string is valid JSON", skip_llm_draft=True, allow_otf_network=False)
+    assert res_json["ok"] is True and res_json["problem_family"] == "is_valid_json" and res_json["test_pilot"]["ok"] is True
+
+
+
 
 
 

@@ -201,11 +201,91 @@ def _handle_rewrite(text: str) -> Optional[str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 3b. Notes-to-bullets formatter & Grammar Proofreader
+# ─────────────────────────────────────────────────────────────────────────────
+
+_BULLETS_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:turn|convert|format|organize|organise)\s+"
+    r"(?:these|the\s+following|my)\s+(?:notes?|items?|points?|tasks?|updates?|text)\s+"
+    r"(?:into|as|to)\s+(?:a\s+)?(?:clean\s+|neat\s+|nice\s+)?(?:bullet(?:ed)?\s+list|bullets?|list)\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+_PROOFREAD_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:proofread(?:\s+and\s+(?:fix|correct)(?:\s+the)?\s+grammar)?|"
+    r"fix\s+(?:the\s+)?grammar(?:\s+(?:in|of|for))?|correct\s+(?:the\s+)?grammar(?:\s+(?:in|of|for))?)\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+
+
+def _handle_notes_to_bullets(text: str) -> Optional[str]:
+    m = _BULLETS_RE.match(text.strip())
+    if not m:
+        return None
+    raw_items = m.group(1).strip()
+    if "\n" in raw_items:
+        parts = [p.strip(" -•*\t") for p in raw_items.splitlines() if p.strip(" -•*\t")]
+    else:
+        parts = [p.strip(" .;-•*") for p in re.split(r"\s*[;,]\s+", raw_items) if p.strip(" .;-•*")]
+    if not parts:
+        return None
+    lines = []
+    for p in parts:
+        s = p[0].upper() + p[1:] if p[0].islower() else p
+        lines.append(f"- {s}")
+    return "\n".join(lines)
+
+
+def _handle_proofread(text: str) -> Optional[str]:
+    m = _PROOFREAD_RE.match(text.strip())
+    if not m:
+        return None
+    src = " ".join(m.group(1).split()).strip().strip("\"'")
+    if len(src) < 6:
+        return None
+    out = src
+    notes: List[str] = []
+
+    rules: List[Tuple[str, str, str]] = [
+        (r"\bme\s+and\s+him\s+was\b", "He and I were", "changed subject pronoun `me and him` → `He and I` and plural verb `was` → `were`"),
+        (r"\bme\s+and\s+her\s+was\b", "She and I were", "changed subject pronoun `me and her` → `She and I` and plural verb `was` → `were`"),
+        (r"\bme\s+and\s+him\b", "He and I", "changed subject pronoun `me and him` → `He and I`"),
+        (r"\bme\s+and\s+her\b", "She and I", "changed subject pronoun `me and her` → `She and I`"),
+        (r"\b(they|we|you)\s+was\b", r"\1 were", "fixed subject–verb agreement (`was` → `were`)"),
+        (r"\b(he|she|it)\s+don'?t\b", r"\1 doesn't", "fixed subject–verb agreement (`don't` → `doesn't`)"),
+        (r"\b(should|could|would|might|must)\s+of\b", r"\1 have", "fixed modal verb (`of` → `have`)"),
+        (r"\balot\b", "a lot", "fixed spelling (`alot` → `a lot`)"),
+        (r"\byour\s+welcome\b", "you're welcome", "fixed contraction (`your` → `you're`)"),
+        (r"\btheir\s+is\b", "there is", "fixed homophone (`their` → `there`)"),
+        (r"\btheir\s+are\b", "there are", "fixed homophone (`their` → `there`)"),
+        (
+            r"\b(yesterday|earlier|already)\s+but\s+it\s+closed\s+already\b",
+            r"\1, but it had already closed",
+            "added comma before `but` and used past perfect (`had already closed`)",
+        ),
+        (r"\bbut\s+it\s+closed\s+already\b", ", but it had already closed", "used past perfect (`had already closed`)"),
+    ]
+    for pat, rep, desc in rules:
+        new_out = re.sub(pat, rep, out, flags=re.I)
+        if new_out != out:
+            out = new_out
+            notes.append(desc)
+    out = re.sub(r"\bi\b", "I", out)
+    out = re.sub(r"\s+,", ",", out)
+    out = re.sub(r"\s+", " ", out).strip()
+    if out and out[0].islower():
+        out = out[0].upper() + out[1:]
+    if out and out[-1] not in ".!?":
+        out += "."
+    fix_summary = ("\n\n**Fixes applied:** " + "; ".join(notes) + ".") if notes else ""
+    return f"**Corrected version:**\n\n> {out}{fix_summary}"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 4. Short polite emails & messages
 # ─────────────────────────────────────────────────────────────────────────────
 
 _EMAIL_REQ_RE = re.compile(
-    r"\b(?:write|draft|compose|send)\b[^.?!]{0,45}\b(?:email|e-mail|message|note|letter)\b",
+    r"\b(?:write|draft|compose|send)\b[^.?!]{0,45}\b(?:email|e-mail|message|note|letter|auto[- ]?reply|out[- ]of[- ]office|ooo)\b",
     re.I,
 )
 
@@ -235,6 +315,31 @@ def _handle_email_draft(text: str) -> Optional[str]:
             )
         )
     )
+
+    # Out-of-office auto-reply ("write an out-of-office auto-reply for next week")
+    if re.search(r"\b(out[- ]of[- ]office|ooo|auto[- ]?reply|vacation\s+reply)\b", low):
+        m_when = re.search(r"\b(?:for|during|from|until)\s+([a-z0-9 ,\-]{3,40}?)\s*$", text.rstrip("?.!"), re.I)
+        when_str = m_when.group(1).strip() if m_when else "the coming week"
+        return (
+            f"**Subject:** Out of Office — {when_str.title()}\n\n"
+            f"Hello,\n\n"
+            f"Thank you for your email. I am currently out of the office for **{when_str}** with limited access to email and will return on **[Return Date]**.\n\n"
+            f"If your matter is urgent, please contact **[Backup Contact Name]** at **[backup@company.com]**. "
+            f"Otherwise, I will respond to your message as soon as I'm back.\n\n"
+            f"Best regards,\n[Your Name]"
+        )
+
+    # Declining a meeting invitation
+    if re.search(r"\b(declin\w*|turn\s+down|cannot\s+attend|can'?t\s+make|unable\s+to\s+attend)\b", low) and re.search(
+        r"\b(meeting|invite|invitation|call|session|event)\b", low
+    ):
+        return (
+            "**Subject:** Unable to attend — [Meeting Title]\n\n"
+            "Hi [Organizer's Name],\n\n"
+            "Thank you for the invitation to **[Meeting Title]**. Unfortunately, I won't be able to make it due to a prior commitment.\n\n"
+            "Please do share any notes or action items afterward — or if my input is needed live, I'd be glad to find an alternative time next week.\n\n"
+            "Best regards,\n[Your Name]"
+        )
 
     # Time off / leave request
     m_off = re.search(
@@ -644,6 +749,8 @@ def try_practical_assistant(last_user: str) -> Optional[Dict[str, str]]:
         return None
     for name, fn in (
         ("text_summarize", _handle_summarize),
+        ("notes_to_bullets", _handle_notes_to_bullets),
+        ("text_proofread", _handle_proofread),
         ("text_rewrite", _handle_rewrite),
         ("email_draft", _handle_email_draft),
         ("haiku_composer", _handle_haiku),
