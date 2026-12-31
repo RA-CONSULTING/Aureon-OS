@@ -482,14 +482,19 @@ if __name__ == "__main__":
 '''
 
 
-def _build_platformer_code(target_cls: str = "PlatformerGame") -> str:
+def _build_platformer_code(target_cls: str = "PlatformerGame", theme_spec: dict | None = None) -> str:
+    ts = theme_spec or {}
+    title = str(ts.get("title") or "Skyline Platformer")
+    sky = str(ts.get("sky_bg") or "#0c1222")
+    plat = "#92400e" if str(ts.get("key") or "") == "cowboy" else "#334155"
+    p_col = str(ts.get("player_color") or "#38bdf8")
     return f'''from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 
 @dataclass
 class {target_cls}:
-    """2D gravity platformer engine (jump, platforms, coins) + 60 FPS tkinter GUI."""
+    """2D gravity platformer engine ({title}: jump, platforms, coins) + 60 FPS tkinter GUI."""
 
     width: float = 760.0
     height: float = 480.0
@@ -560,16 +565,16 @@ class {target_cls}:
 
 
 def launch_gui_window() -> None:
-    """Open an interactive 60 FPS tkinter Platformer window."""
+    """Open an interactive 60 FPS tkinter {title} window."""
     import tkinter as tk
 
     game = {target_cls}()
     keys = {{"left": False, "right": False, "jump": False}}
     root = tk.Tk()
-    root.title("Aureon-OS — Skyline Platformer")
-    root.configure(bg="#0c1222")
+    root.title("Aureon-OS — {title}")
+    root.configure(bg={sky!r})
     root.resizable(False, False)
-    canvas = tk.Canvas(root, width=int(game.width), height=int(game.height), bg="#0c1222", highlightthickness=0)
+    canvas = tk.Canvas(root, width=int(game.width), height=int(game.height), bg={sky!r}, highlightthickness=0)
     canvas.pack()
 
     def on_down(ev: tk.Event) -> None:
@@ -609,10 +614,10 @@ def launch_gui_window() -> None:
         canvas.create_text(14, 19, anchor="w", text=f"SCORE: {{game.score}}   COINS LEFT: {{len(game.coins)}}", fill="#f8fafc", font=("Consolas", 11, "bold"))
         canvas.create_text(game.width - 14, 19, anchor="e", text="A/D:Move · Space/W:Jump · R:Reset · Esc:Quit", fill="#94a3b8", font=("Consolas", 9))
         for px, py, pw, ph in game.platforms:
-            canvas.create_rectangle(px, py, px + pw, py + ph, fill="#334155", outline="#64748b")
+            canvas.create_rectangle(px, py, px + pw, py + ph, fill={plat!r}, outline="#fbbf24")
         for cx, cy in game.coins:
             canvas.create_oval(cx - 9, cy - 9, cx + 9, cy + 9, fill="#fbbf24", outline="#fef08a", width=2)
-        canvas.create_rectangle(game.player_x - 12, game.player_y - 12, game.player_x + 12, game.player_y + 24, fill="#38bdf8", outline="#f8fafc", width=2)
+        canvas.create_rectangle(game.player_x - 12, game.player_y - 12, game.player_x + 12, game.player_y + 24, fill={p_col!r}, outline="#f8fafc", width=2)
         root.after(16, tick)
 
     root.after(16, tick)
@@ -803,7 +808,12 @@ if __name__ == "__main__":
 '''
 
 
-def synthesize_dreambox_kernel(family: str, class_hint: str = "") -> Tuple[str, str, str] | None:
+def synthesize_dreambox_kernel(
+    family: str,
+    class_hint: str = "",
+    *,
+    prompt: str = "",
+) -> Tuple[str, str, str] | None:
     if family == "pong_arcade_game":
         cls = class_hint or "PongGame"
         return _build_pong_code(cls), cls, "60 FPS Pong arcade game (player vs AI paddle, rally speed-up) with tkinter GUI (`launch_gui_window`)."
@@ -814,8 +824,20 @@ def synthesize_dreambox_kernel(family: str, class_hint: str = "") -> Tuple[str, 
         cls = class_hint or "RacingGame"
         return _build_racing_code(cls), cls, "60 FPS 3-lane Highway Racing arcade game with boost/brake and tkinter GUI (`launch_gui_window`)."
     if family == "platformer_arcade_game":
-        cls = class_hint or "PlatformerGame"
-        return _build_platformer_code(cls), cls, "60 FPS 2D gravity Platformer game with platforms and collectible coins + tkinter GUI (`launch_gui_window`)."
+        ts: dict = {}
+        if prompt:
+            try:
+                from aureon.intelligence.hnc_feedback_loop import detect_game_theme
+
+                cand = detect_game_theme(prompt)
+                if cand.get("key") not in ("", "space", "platformer", "jumping", "jumper", "runner"):
+                    ts = cand
+            except Exception:
+                ts = {}
+        default_cls = f"{str(ts['key']).capitalize()}PlatformerGame" if ts.get("key") else "PlatformerGame"
+        cls = class_hint or default_cls
+        title_str = str(ts.get("title") or "Skyline Platformer")
+        return _build_platformer_code(cls, theme_spec=ts), cls, f"60 FPS 2D gravity {title_str} jumping game with platforms and collectible coins + tkinter GUI (`launch_gui_window`)."
     if family == "interactive_timer_app":
         cls = class_hint or "TimerClockApp"
         return _build_timer_app_code(cls), cls, "Interactive Stopwatch & Countdown Timer engine with tkinter desktop GUI (`launch_gui_window`)."

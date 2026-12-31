@@ -306,9 +306,9 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "breakout_arcade_game", 3
     if any(k in hay for k in ("racing", "race car", "car game", "driving game", "grand prix")) and any(k in hay for k in ("game", "build", "make", "code", "create", "play")):
         return "racing_arcade_game", 3
-    if any(k in hay for k in ("platformer", "jump game", "side scroller", "side-scroller", "runner game", "mario")):
+    if any(k in hay for k in ("platformer", "jumping game", "jumper game", "jump game", "jump and run", "side scroller", "side-scroller", "runner game", "mario")):
         return "platformer_arcade_game", 3
-    if any(k in hay for k in ("shooter", "shotter", "space invader", "invaders", "galaga", "asteroid", "astriod", "rocket", "spaceship")) or (
+    if any(k in hay for k in ("shooter", "shoter", "shotter", "space invader", "invaders", "galaga", "asteroid", "astriod", "rocket", "spaceship")) or (
         "game" in hay and any(k in hay for k in ("build", "make", "create", "write", "code", "develop", "simple", "arcade", "mini", "2d"))
     ):
         return "arcade_shooter_game", 3

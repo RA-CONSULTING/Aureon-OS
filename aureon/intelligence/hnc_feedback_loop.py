@@ -51,6 +51,7 @@ class FiveWHIntent:
     what_deliverable_kind: str = "natural_language"
     what_subject: str = ""
     what_theme: str = ""
+    what_game_genre: str = ""
     what_required_concepts: List[str] = field(default_factory=list)
     where_setting: str = ""
     where_surface: str = "terminal"
@@ -65,6 +66,8 @@ class FiveWHIntent:
     needs_coding_engine: bool = False
     needs_creative_studio: bool = False
     needs_gui_window: bool = False
+    wants_high_graphics: bool = False
+    wants_immediate_launch: bool = False
     theme_spec: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -288,6 +291,43 @@ THEME_BLUEPRINTS: Dict[str, Dict[str, Any]] = {
         "match_keywords": ("ninja", "samurai", "shuriken", "shinobi", "dojo"),
         "expected_terms": ("ninja", "shuriken"),
     },
+    "robot": {
+        "key": "robot",
+        "title": "Cyber-Mech Arena — Robot Showdown",
+        "class_name": "RobotShooterGame",
+        "slug": "robot_shooter_game",
+        "protagonist": "Battle Mech",
+        "enemy_singular": "Rogue Drone",
+        "enemy_plural": "Rogue Drones",
+        "projectile": "PulseBeam",
+        "setting": "neon_cyber_arena",
+        "sky_bg": "#050816",
+        "horizon_bg": "#0f172a",
+        "ground_bg": "#111827",
+        "accent": "#22d3ee",
+        "player_color": "#38bdf8",
+        "enemy_color": "#f43f5e",
+        "bullet_color": "#67e8f9",
+        "spark_color": "#f97316",
+        "hud_label": "SCORE",
+        "life_glyph": "◆ ",
+        "game_over_title": "MECH CORE OVERLOAD — GAME OVER",
+        "controls_hint": "WASD/Arrows · Mouse Aim + Click/Space: Fire · Shift: Dash · R: Restart · Esc: Quit",
+        "match_keywords": (
+            "robot",
+            "robots",
+            "mech",
+            "mecha",
+            "cyborg",
+            "android",
+            "drone",
+            "cyberpunk",
+            "cyber",
+            "automaton",
+            "terminator",
+        ),
+        "expected_terms": ("robot", "mech", "drone", "cyber"),
+    },
     "space": {
         "key": "space",
         "title": "Rocket Ship vs. Asteroids",
@@ -319,7 +359,9 @@ _GENERIC_THEME_STOP = frozenset(
     {
         "a", "an", "the", "simple", "basic", "fun", "cool", "nice", "good", "small", "mini",
         "quick", "playable", "interactive", "python", "2d", "3d", "ascii", "gui", "desktop",
-        "window", "new", "arcade", "video", "shooter", "shotter", "shooting", "game", "me",
+        "window", "new", "arcade", "video", "shooter", "shoter", "shotter", "shootr", "shooting",
+        "platformer", "jumping", "jumper", "runner", "racing", "pong", "breakout", "arkanoid",
+        "tetris", "chess", "puzzle", "game", "me",
         "my", "that", "for", "with", "in", "to", "can", "play", "build", "make", "code", "create",
         "write", "simulate", "simulation", "simulator", "app", "application", "program", "script",
         "working", "real", "live", "full", "complete", "short", "story", "tale", "poem", "about",
@@ -382,9 +424,26 @@ _APP_BUILD_RE = re.compile(
     re.I,
 )
 _GAME_BUILD_RE = re.compile(
-    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,75}"
-    r"\b(?:game|shooter|shotter|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout|brick\s*breaker|arkanoid|"
-    r"racing|car\s+game|driving\s+game|platformer|runner\s+game|side[- ]?scroller|jump\s+game)\b",
+    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,80}"
+    r"\b(?:game|shooter|shoter|shotter|shootr|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout|brick\s*breaker|arkanoid|"
+    r"racing|car\s+game|driving\s+game|platformer|jumping\s+game|jumper\s+game|runner\s+game|side[- ]?scroller|jump\s+game)\b",
+    re.I,
+)
+_HIGH_GRAPHICS_RE = re.compile(
+    r"\b(?:unreal(?:\s+engine\s*\d*)?|ue5|3d|full\s+graphics|high[- ]?(?:end|quality)?\s+graphics|"
+    r"hd\s+graphics|best\s+graphics|cinematic\s+graphics|modern\s+graphics|awesome\s+graphics|"
+    r"great\s+graphics|rtx|ray[- ]?trac\w*|webgl|shaders?|3d\s+graphics|quality\s+graphics)\b",
+    re.I,
+)
+_IMMEDIATE_LAUNCH_RE = re.compile(
+    r"\b(?:and\s+)?(?:open|launch|run|start|pop\s+open|show)\s+(?:it(?:\s+up)?|that|the\s+(?:game|app|sim\w*))?"
+    r"(?:\s+up)?\s*(?:in\s+(?:a\s+)?(?:new\s+)?window|live|now|on\s+(?:my\s+)?desktop)\b",
+    re.I,
+)
+_CREATION_VERB_GUARD_RE = re.compile(
+    r"\b(?:make|build|create|code|program|write|develop|design|generate|craft)\s+"
+    r"(?:(?:me|us)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
+    r"(?!(?:pytest|unit\s+tests?|test\s+cases?)\b)[a-z0-9]",
     re.I,
 )
 _OPEN_CODE_ME_RE = re.compile(
@@ -451,8 +510,14 @@ def build_custom_theme_spec(theme_noun: str) -> Dict[str, Any]:
 
 
 def detect_game_theme(prompt: str) -> Dict[str, Any]:
-    """Extract the exact user-requested game theme blueprint from natural language."""
-    low = (prompt or "").lower()
+    """Extract the exact user-requested game theme blueprint from natural language (typo-tolerant)."""
+    try:
+        from aureon.intelligence.human_essentials import normalize_human_typos
+
+        norm_p = normalize_human_typos(prompt or "")
+    except Exception:
+        norm_p = prompt or ""
+    low = norm_p.lower()
     for key, bp in THEME_BLUEPRINTS.items():
         if key == "space":
             continue
@@ -461,7 +526,7 @@ def detect_game_theme(prompt: str) -> Dict[str, Any]:
     if any(kw in low for kw in THEME_BLUEPRINTS["space"]["match_keywords"]):
         return dict(THEME_BLUEPRINTS["space"])
     m_dyn = re.search(
-        r"\b([a-z]{3,18})\s+(?:shooter|shotter|shooting|battle|combat|defender|survival|arcade)\s*(?:game)?\b",
+        r"\b([a-z]{3,18})\s+(?:shooter|shoter|shotter|shooting|jumping|jumper|platformer|runner|racing|battle|combat|defender|survival|arcade)\s*(?:game)?\b",
         low,
     )
     if m_dyn and m_dyn.group(1) not in _GENERIC_THEME_STOP:
@@ -568,11 +633,19 @@ def _detect_simulation_kind(raw: str) -> Tuple[str, str, List[str]]:
 
 def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = None) -> FiveWHIntent:
     """Decompose ANY user prompt + prior turns into structured WHO / WHAT / WHERE / WHEN / WHY / HOW."""
-    raw = str(prompt or "").strip()
+    raw_orig = str(prompt or "").strip()
+    try:
+        from aureon.intelligence.human_essentials import normalize_human_typos
+
+        raw = normalize_human_typos(raw_orig)
+    except Exception:
+        raw = raw_orig
     low = raw.lower()
     _ = history
 
-    intent = FiveWHIntent(raw_prompt=raw)
+    intent = FiveWHIntent(raw_prompt=raw_orig)
+    intent.wants_high_graphics = bool(_HIGH_GRAPHICS_RE.search(raw))
+    intent.wants_immediate_launch = bool(_IMMEDIATE_LAUNCH_RE.search(raw))
 
     # ── WHO ──────────────────────────────────────────────────────────────────
     has_greet_lead = bool(_GREET_LEAD_RE.match(raw))
@@ -635,8 +708,12 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
         intent.how_execution_plan = ["Return verified creator biography with ORCID and company identifiers"]
         return intent
 
-    # 3. Launch / run existing artifact in a new window
-    if _LAUNCH_WINDOW_RE.search(raw) and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|code\s+me|build\s+me|make\s+me)\b", low):
+    # 3. Launch / run existing artifact in a new window (NEVER hijack a brand-new creation request!)
+    if (
+        _LAUNCH_WINDOW_RE.search(raw)
+        and not _CREATION_VERB_GUARD_RE.search(raw)
+        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is)\b", low)
+    ):
         intent.what_intent_kind = "launch_or_run_code"
         intent.what_deliverable_kind = "window_launch"
         intent.where_surface = "gui_window"
@@ -799,12 +876,14 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
         intent.needs_coding_engine = True
         intent.needs_gui_window = True
         if "snake" in low and "snake_case" not in low:
+            intent.what_game_genre = "snake"
             intent.what_theme = "snake"
             intent.what_subject = "snake arcade game"
             intent.where_setting = "arcade_grid"
             intent.who_protagonist = "Snake"
             intent.what_required_concepts = ["snake"]
         elif any(k in low for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
+            intent.what_game_genre = "tic_tac_toe"
             intent.what_theme = "tic_tac_toe"
             intent.what_subject = "tic tac toe"
             intent.where_setting = "board_3x3"
@@ -812,6 +891,7 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.who_antagonists = "Minimax AI"
             intent.what_required_concepts = ["tic", "minimax"]
         elif any(k in low for k in ("pong", "table tennis", "paddle ball")):
+            intent.what_game_genre = "pong"
             intent.what_theme = "pong"
             intent.what_subject = "pong arcade game"
             intent.where_setting = "arcade_court"
@@ -820,6 +900,7 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.what_required_concepts = ["pong", "paddle", "ball"]
             intent.theme_spec = {"key": "pong", "class_name": "PongGame", "title": "Pong Arcade Showdown", "expected_terms": ("pong", "paddle", "ball")}
         elif any(k in low for k in ("breakout", "brick breaker", "brick-breaker", "arkanoid")):
+            intent.what_game_genre = "breakout"
             intent.what_theme = "breakout"
             intent.what_subject = "breakout brick breaker"
             intent.where_setting = "brick_wall"
@@ -828,24 +909,34 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.what_required_concepts = ["breakout", "brick", "paddle"]
             intent.theme_spec = {"key": "breakout", "class_name": "BreakoutGame", "title": "Breakout Brick-Breaker", "expected_terms": ("breakout", "brick", "paddle")}
         elif any(k in low for k in ("racing", "race car", "car game", "driving game", "f1", "grand prix")):
-            intent.what_theme = "racing"
-            intent.what_subject = "arcade racing game"
-            intent.where_setting = "highway_circuit"
+            bp_r = detect_game_theme(raw)
+            intent.what_game_genre = "racing"
+            intent.what_theme = str(bp_r["key"]) if bp_r["key"] != "space" else "racing"
+            intent.what_subject = f"{intent.what_theme.capitalize()} Racing Game" if intent.what_theme != "racing" else "Turbo Highway Racing"
+            intent.where_setting = str(bp_r.get("setting") or "highway_circuit")
             intent.who_protagonist = "Race Car"
             intent.who_antagonists = "Rival Traffic"
             intent.what_required_concepts = ["racing", "car", "lane"]
-            intent.theme_spec = {"key": "racing", "class_name": "RacingGame", "title": "Turbo Highway Racing", "expected_terms": ("racing", "car", "lane")}
-        elif any(k in low for k in ("platformer", "jump game", "mario", "runner game", "side scroller", "side-scroller")):
-            intent.what_theme = "platformer"
-            intent.what_subject = "arcade platformer game"
-            intent.where_setting = "sky_platforms"
-            intent.who_protagonist = "Runner"
-            intent.who_antagonists = "Hazards"
-            intent.what_required_concepts = ["platform", "jump", "gravity"]
-            intent.theme_spec = {"key": "platformer", "class_name": "PlatformerGame", "title": "Skyline Platformer", "expected_terms": ("platform", "jump", "gravity")}
+            intent.theme_spec = {**bp_r, "key": intent.what_theme, "genre": "racing", "class_name": "RacingGame", "title": intent.what_subject, "expected_terms": ("racing", "car", "lane")}
+        elif any(k in low for k in ("platformer", "jumping game", "jumper game", "jump game", "jump and run", "mario", "runner game", "side scroller", "side-scroller")):
+            bp_p = detect_game_theme(raw)
+            t_key = str(bp_p["key"]) if bp_p["key"] != "space" else "platformer"
+            t_cap = t_key.capitalize()
+            cls_p = f"{t_cap}PlatformerGame" if t_key != "platformer" else "PlatformerGame"
+            title_p = f"{bp_p['title'].split('—')[0].strip()} Jumping Adventure" if t_key != "platformer" else "Skyline Platformer"
+            intent.what_game_genre = "platformer"
+            intent.what_theme = t_key
+            intent.what_subject = title_p
+            intent.where_setting = str(bp_p.get("setting") or "sky_platforms")
+            intent.who_protagonist = str(bp_p.get("protagonist") or "Runner")
+            intent.who_antagonists = str(bp_p.get("enemy_plural") or "Hazards")
+            exp_p = tuple(dict.fromkeys([*tuple(bp_p.get("expected_terms") or ()), "platform", "jump"])) if t_key != "platformer" else ("platform", "jump", "gravity")
+            intent.what_required_concepts = list(exp_p)
+            intent.theme_spec = {**bp_p, "key": t_key, "genre": "platformer", "class_name": cls_p, "title": title_p, "expected_terms": exp_p}
         else:
             bp = detect_game_theme(raw)
-            intent.theme_spec = bp
+            intent.what_game_genre = "shooter"
+            intent.theme_spec = {**bp, "genre": "shooter"}
             intent.what_theme = str(bp["key"])
             intent.what_subject = str(bp["title"])
             intent.where_setting = str(bp["setting"])

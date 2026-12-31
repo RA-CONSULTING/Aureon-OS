@@ -80,6 +80,36 @@ _TYPO_MAP: Dict[str, str] = {
     "calulate": "calculate",
     "kilogrm": "kilogram",
     "kilogrms": "kilograms",
+    "shoter": "shooter",
+    "shotter": "shooter",
+    "shootr": "shooter",
+    "shuter": "shooter",
+    "gatpitics": "graphics",
+    "grapics": "graphics",
+    "grafics": "graphics",
+    "graphcs": "graphics",
+    "graphix": "graphics",
+    "grahics": "graphics",
+    "quaility": "quality",
+    "qulity": "quality",
+    "qualty": "quality",
+    "astriods": "asteroids",
+    "astroids": "asteroids",
+    "asteriods": "asteroids",
+    "robt": "robot",
+    "robbot": "robot",
+    "robott": "robot",
+    "cowby": "cowboy",
+    "coyboy": "cowboy",
+    "jummping": "jumping",
+    "junping": "jumping",
+    "platfomer": "platformer",
+    "undersatnd": "understand",
+    "uniqe": "unique",
+    "promt": "prompt",
+    "simualtor": "simulator",
+    "simualtion": "simulation",
+    "unrela": "unreal",
 }
 _TYPO_WORD_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in _TYPO_MAP) + r")\b", re.I)
 
@@ -2395,18 +2425,33 @@ def launch_verified_python_window(
     }
 
 
+_NEW_CREATION_REQUEST_RE = re.compile(
+    r"\b(?:make|build|create|code|program|write|develop|design|generate|craft)\s+"
+    r"(?:(?:me|us)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
+    r"(?!(?:pytest|unit\s+tests?|test\s+cases?|empty|none|null|type)\b)[a-z0-9]",
+    re.I,
+)
+
+
 def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     text = last_user.strip()
     low = text.lower()
-    # Check if user wants to launch a recently materialized Full-Stack SaaS workspace live
+    # CRITICAL: Every brand-new creation prompt ("make a cowboy jumping game ... and open it up in new window")
+    # is UNIQUE and must NEVER be hijacked to re-open an older turn's code/game!
+    if _NEW_CREATION_REQUEST_RE.search(text) and not re.search(
+        r"\b(?:pytest|unit\s+tests?|test\s+cases?|modify|change|add\s+a\s+feature\s+to\s+(?:it|that|the\s+above))\b",
+        low,
+    ):
+        return None
+    # Check if user wants to launch a recently materialized Full-Stack SaaS or GPU Game workspace live
     if (
         re.search(
-            r"\b(?:run|launch|open|start|show|execute)\b[^.?!]{0,45}"
-            r"\b(?:it|that|this|app|crm|saas|dashboard|server|live|browser|window)\b"
-            r"|\bshow\s+it\s+working\s+live\b",
+            r"\b(?:run|launch|open|start|show|play|execute)\b[^.?!]{0,45}"
+            r"\b(?:it|that|this|app|game|crm|saas|dashboard|server|live|browser|window)\b"
+            r"|\bshow\s+it\s+working\s+live\b|\bin\s+a\s+(?:new\s+)?window\b",
             low,
         )
-        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain|build\s+me|create\s+a|make\s+me)\b", low)
+        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain)\b", low)
     ):
         try:
             from aureon.intelligence.fullstack_builder import (
@@ -2418,7 +2463,7 @@ def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
             if fs_dir is not None:
                 launched_fs = launch_fullstack_app_live(fs_dir, user_request=text)
                 return {
-                    "reply": str(launched_fs.get("summary") or "Full-stack app launch attempted."),
+                    "reply": str(launched_fs.get("summary") or "App launch attempted."),
                     "action": "launch_fullstack_live",
                     "launch": launched_fs,
                 }

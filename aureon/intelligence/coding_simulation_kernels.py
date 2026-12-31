@@ -1085,7 +1085,7 @@ def synthesize_simulation_kernel(
     )
 
     if family in DREAMBOX_FAMILIES:
-        return synthesize_dreambox_kernel(family, class_hint=class_hint)
+        return synthesize_dreambox_kernel(family, class_hint=class_hint, prompt=prompt)
     low = (prompt or "").lower()
     if family == "solar_system_simulation":
         cls = class_hint or "SolarSystemSimulation"

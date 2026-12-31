@@ -1749,6 +1749,50 @@ class FlagshipAureonLLM:
                 "borrowed_model_fallback": False,
             }
 
+        # Mode A7: Unified GPU-Accelerated Unique Theme x Genre Desktop Game Studio
+        # Triggered whenever the user requests high-end / 3D / Unreal / full graphics for a game!
+        if (
+            enable_on_the_fly
+            and intent_5wh is not None
+            and intent_5wh.what_intent_kind == "build_playable_game"
+            and getattr(intent_5wh, "wants_high_graphics", False)
+        ):
+            from aureon.intelligence.gpu_game_studio import build_and_verify_gpu_game
+
+            gpu_res = build_and_verify_gpu_game(last_user, intent_5wh=intent_5wh)
+            gpu_reply = str(gpu_res.get("reply") or "").strip()
+            gpu_tools = [
+                "hnc_feedback_loop",
+                "gpu_game_studio",
+                "code_security_auditor",
+                "live_backtest_runner",
+            ]
+            if gpu_res.get("launch_receipt"):
+                gpu_tools.append("launch_gpu_game_live")
+            gpu_fb = _emit_turn_5wh(gpu_reply, "unified_5wh_gpu_game_studio", gpu_tools)
+            return {
+                "ok": bool(gpu_res.get("ok")),
+                "blocked": bool(gpu_res.get("blocked")),
+                "reply": gpu_reply,
+                "mode": "unified_5wh_gpu_game_studio",
+                "backend": self.resolve_active_backend(),
+                "context_meta": ctx_meta,
+                "tools_executed": gpu_tools,
+                "gpu_game_receipt": gpu_res,
+                "system_schematic": gpu_res.get("schematic") or turn_schematic,
+                "hnc_feedback": gpu_fb,
+                "on_the_fly_receipt": {
+                    "triggered": True,
+                    "sources_used": ["gpu_game_studio", gpu_res.get("project_dir") or "state/apps"],
+                    "tools_executed": gpu_tools,
+                    "word_count": len(gpu_reply.split()),
+                },
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "orders": 0,
+                "observation_only": True,
+                "borrowed_model_fallback": False,
+            }
+
         # Mode A4: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
         if (
             enable_on_the_fly
@@ -2412,6 +2456,24 @@ class FlagshipAureonLLM:
                     knowledge_brief=org_brief,
                     schematic=turn_schematic,
                 )
+                # Compound Create + Launch in one turn ("make a cowboy jumping game and open it in a new window")
+                if (
+                    getattr(intent_5wh, "wants_immediate_launch", False)
+                    and coding_receipt
+                    and coding_receipt.get("ok")
+                    and coding_receipt.get("verified_code")
+                ):
+                    from aureon.intelligence.human_essentials import launch_verified_python_window
+
+                    auto_l = launch_verified_python_window(
+                        str(coding_receipt["verified_code"]),
+                        user_request=effective_query,
+                        slug_hint=str(coding_receipt.get("primary_symbol") or ""),
+                    )
+                    if auto_l.get("summary"):
+                        reply_txt = f"{reply_txt}\n\n**Launched New Window:** {auto_l['summary']}"
+                        if "launch_verified_python_window" not in tools_list:
+                            tools_list.append("launch_verified_python_window")
             except Exception:
                 hnc_feedback = None
 

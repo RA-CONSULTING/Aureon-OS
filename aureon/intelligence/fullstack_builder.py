@@ -1469,6 +1469,11 @@ def launch_fullstack_app_live(
     pdir = Path(project_dir)
     if not pdir.is_absolute():
         pdir = REPO_ROOT / pdir
+    # Delegate GPU Game Studio workspaces cleanly to the chromeless standalone desktop game window launcher!
+    if (pdir / "launch_game.py").is_file() and (pdir / "frontend" / "game.js").is_file():
+        from aureon.intelligence.gpu_game_studio import launch_gpu_game_live
+
+        return launch_gpu_game_live(pdir, user_request=user_request)
     srv_py = pdir / "backend" / "server.py"
     if not srv_py.is_file():
         return {"ok": False, "summary": f"No full-stack server found at `{pdir}`."}
