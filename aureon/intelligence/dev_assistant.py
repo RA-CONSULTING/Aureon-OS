@@ -9,12 +9,18 @@ from __future__ import annotations
 
 import ast
 import base64
+import colorsys
 import datetime as _dt
 import hashlib
 import json
 import re
+import subprocess
 import uuid
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -126,6 +132,33 @@ def _handle_sql(text: str) -> Optional[str]:
             f"Replace `id` with the column you want to rank by (in SQL Server use `SELECT TOP {n} *`)."
         )
 
+    # Aggregate GROUP BY + HAVING query ("count orders per customer and show only customers with more than 5 orders")
+    m_grp = re.search(
+        r"\bcount\s+(?:the\s+)?`?([a-z_][a-z0-9_]*)`?\s+(?:per|by|for\s+each)\s+`?([a-z_][a-z0-9_]*)`?",
+        low,
+    )
+    if m_grp:
+        tbl_items = m_grp.group(1)
+        grp_ent = m_grp.group(2)
+        grp_col = grp_ent if grp_ent.endswith("_id") else f"{grp_ent.rstrip('s')}_id"
+        alias_cnt = f"{tbl_items.rstrip('s')}_count"
+        m_gt = re.search(r"\b(?:more\s+than|greater\s+than|over|above|>)\s*(\d+)\b", low)
+        m_ge = re.search(r"\b(?:at\s+least|>=)\s*(\d+)\b", low)
+        having_line = ""
+        if m_gt:
+            having_line = f"\nHAVING COUNT(*) > {m_gt.group(1)}"
+        elif m_ge:
+            having_line = f"\nHAVING COUNT(*) >= {m_ge.group(1)}"
+        return (
+            f"Use `GROUP BY` with `COUNT(*)`" + (" and `HAVING`" if having_line else "") + f" on `{tbl_items}`:\n\n"
+            f"```sql\n"
+            f"SELECT {grp_col}, COUNT(*) AS {alias_cnt}\n"
+            f"FROM {tbl_items}\n"
+            f"GROUP BY {grp_col}{having_line}\n"
+            f"ORDER BY {alias_cnt} DESC;\n"
+            f"```"
+        )
+
     # Count / group by
     if re.search(r"\bcount\b", low):
         return (
@@ -172,6 +205,49 @@ def _handle_shell_commands(text: str) -> Optional[str]:
             "df -h\n\n"
             "# Largest folders in the current directory:\n"
             "du -sh * | sort -hr | head -n 10\n"
+            "```"
+        )
+
+    # tar.gz / tarball create or extract in Bash
+    if re.search(r"\btar(?:\.gz|\.bz2|\.xz)?\b|\btgz\b", low):
+        if re.search(r"\b(create|compress|make|pack|zip|archive)\b", low) and not re.search(r"\b(extract|untar|unpack|unzip|decompress|open)\b", low):
+            return (
+                "Create a compressed `.tar.gz` archive in **Bash**:\n\n"
+                "```bash\n"
+                "tar -czvf archive.tar.gz path/to/folder/\n"
+                "```\n\n"
+                "Flags: `-c` create, `-z` gzip compress, `-v` verbose, `-f` output filename."
+            )
+        return (
+            "Extract a `.tar.gz` archive in **Bash**:\n\n"
+            "```bash\n"
+            "# Extract into the current directory:\n"
+            "tar -xzvf archive.tar.gz\n\n"
+            "# Extract into a specific folder:\n"
+            "tar -xzvf archive.tar.gz -C /path/to/destination\n\n"
+            "# Preview contents without extracting:\n"
+            "tar -tzvf archive.tar.gz\n"
+            "```\n\n"
+            "Flags: `-x` extract, `-z` gzip, `-v` verbose, `-f` archive file."
+        )
+
+    # Check local IP address in PowerShell / Bash
+    if re.search(r"\b(?:local\s+)?ip\s+address\b|\bmy\s+ip\b", low) and (is_ps or is_bash):
+        if is_ps:
+            return (
+                "Check your local IPv4 address(es) in **PowerShell**:\n\n"
+                "```powershell\n"
+                "Get-NetIPAddress -AddressFamily IPv4 |\n"
+                "    Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |\n"
+                "    Select-Object InterfaceAlias, IPAddress, PrefixLength\n"
+                "```\n\n"
+                "*(Or quick classic command: `ipconfig`.)*"
+            )
+        return (
+            "Check your local IP address in **Bash / Linux**:\n\n"
+            "```bash\n"
+            "hostname -I          # quick list of local IPs\n"
+            "ip -4 addr show      # full interface details\n"
             "```"
         )
 
@@ -1142,10 +1218,197 @@ def _handle_web_dev_concepts(text: str) -> Optional[str]:
     return None
 
 
-def _handle_dev_utilities(text: str) -> Optional[str]:
-    """Deterministic everyday developer Swiss-army utilities (bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
+def _handle_local_repo_awareness(text: str) -> Optional[str]:
+    """Read-only natural-language inspection of the active local Git repo and codebase (`orders=0`)."""
     raw = text.strip()
     low = raw.lower()
+    if not (REPO_ROOT / ".git").exists():
+        return None
+
+    # 1. Recent git commit log ("show me the last 5 git commits")
+    m_log = re.search(r"\b(?:show|list|view|get|what\s+are)\b[^.?!]{0,30}\blast\s+(\d{1,2})\s+(?:git\s+)?commits?\b", low)
+    if m_log and "squash" not in low and "undo" not in low and "how do i" not in low:
+        n = max(1, min(int(m_log.group(1)), 25))
+        try:
+            proc = subprocess.run(
+                ["git", "log", f"-n{n}", "--date=short", "--format=%h | %ad | %s"],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                timeout=6.0,
+                check=False,
+            )
+            lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+            if lines:
+                bullets = "\n".join(f"- `{ln}`" for ln in lines)
+                return f"**Last {len(lines)} Git commits in `{REPO_ROOT.name}`:**\n\n{bullets}"
+        except Exception:
+            pass
+
+    # 2. Modified / changed files in git ("which files have I modified in git?")
+    if re.search(
+        r"\b(?:which|what)\s+files?\s+(?:have\s+i|are|were)\s+(?:modified|changed|edited|touched|untracked)\b.*\bgit\b"
+        r"|\bgit\s+modified\s+files?\b",
+        low,
+    ):
+        try:
+            proc = subprocess.run(
+                ["git", "status", "--short"],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                timeout=6.0,
+                check=False,
+            )
+            rows = [ln.rstrip() for ln in proc.stdout.splitlines() if ln.strip()]
+            if not rows:
+                return f"Working tree in `{REPO_ROOT.name}` is clean — no modified or untracked files."
+            bullets = "\n".join(f"- `{r}`" for r in rows[:30])
+            extra = f"\n- *(and {len(rows) - 30} more)*" if len(rows) > 30 else ""
+            return f"**Git working-tree changes in `{REPO_ROOT.name}` ({len(rows)} file{'s' if len(rows) != 1 else ''}):**\n\n{bullets}{extra}"
+        except Exception:
+            pass
+
+    # 3. Symbol definition lookup ("find where try_dynamic_lexicon_or_encyclopedia is defined in this repo")
+    m_sym = re.search(
+        r"\b(?:find|locate|show)\s+where\s+`?([A-Za-z_][A-Za-z0-9_]{2,60})`?\s+is\s+(?:defined|implemented|declared)\b"
+        r"|\bwhere\s+is\s+`?([A-Za-z_][A-Za-z0-9_]{2,60})`?\s+defined\b",
+        raw,
+        re.I,
+    )
+    if m_sym:
+        sym = m_sym.group(1) or m_sym.group(2)
+        def_pat = re.compile(rf"^\s*(?:async\s+def|def|class)\s+{re.escape(sym)}\b")
+        hits: List[str] = []
+        skip_dirs = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", "dist", "build"}
+        for pyf in REPO_ROOT.rglob("*.py"):
+            if any(part in skip_dirs for part in pyf.parts):
+                continue
+            try:
+                content = pyf.read_text(encoding="utf-8", errors="ignore")
+                if sym not in content:
+                    continue
+                for lineno, ln in enumerate(content.splitlines(), 1):
+                    if def_pat.match(ln):
+                        rel = pyf.relative_to(REPO_ROOT).as_posix()
+                        hits.append(f"- **`{rel}`** line **{lineno}**: `{ln.strip()[:120]}`")
+                        if len(hits) >= 12:
+                            break
+            except Exception:
+                continue
+            if len(hits) >= 12:
+                break
+        if hits:
+            return f"Found definition(s) of **`{sym}`** in `{REPO_ROOT.name}`:\n\n" + "\n".join(hits)
+        return f"No `def` or `class` named `{sym}` was found in `{REPO_ROOT.name}`."
+
+    # 4. File count in repo or subdirectory ("how many Python files are in aureon/intelligence?")
+    m_cnt = re.search(
+        r"\bhow\s+many\s+(python|\.py|markdown|\.md|json|test)\s+files?\s+(?:are\s+)?(?:in|under)\s+(?:this\s+repo|the\s+repo|`?([A-Za-z0-9_./\\\-]+)`?)\s*\??$",
+        raw,
+        re.I,
+    )
+    if m_cnt:
+        kind = m_cnt.group(1).lower()
+        sub_raw = (m_cnt.group(2) or "").strip(" `'\"")
+        ext_map = {"python": "*.py", ".py": "*.py", "markdown": "*.md", ".md": "*.md", "json": "*.json", "test": "test_*.py"}
+        glob_pat = ext_map.get(kind, "*.py")
+        base_dir = (REPO_ROOT / sub_raw).resolve() if sub_raw else REPO_ROOT.resolve()
+        # Keep strictly inside workspace root
+        try:
+            base_dir.relative_to(REPO_ROOT.resolve())
+        except ValueError:
+            return None
+        if not base_dir.is_dir():
+            return f"Directory `{sub_raw}` does not exist inside `{REPO_ROOT.name}`."
+        skip_dirs = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", "dist", "build"}
+        matched = [p for p in base_dir.rglob(glob_pat) if not any(part in skip_dirs for part in p.parts)]
+        rel_lbl = base_dir.relative_to(REPO_ROOT.resolve()).as_posix() or REPO_ROOT.name
+        sample_names = ", ".join(f"`{p.name}`" for p in sorted(matched)[:6])
+        more = f", ... (+{len(matched) - 6} more)" if len(matched) > 6 else ""
+        return (
+            f"There are **{len(matched):,}** matching `{glob_pat}` files in **`{rel_lbl}`**"
+            + (f" (e.g. {sample_names}{more})." if matched else ".")
+        )
+    return None
+
+
+def _handle_dev_utilities(text: str) -> Optional[str]:
+    """Deterministic everyday developer Swiss-army utilities (colors, URL, JWT, bases, base64, UUID, hashes, epoch, JSON, cron, curl, PyPI)."""
+    raw = text.strip()
+    low = raw.lower()
+
+    # 0a. CSS Hex <-> RGB (+ HSL) color conversion (check BEFORE integer base conversion!)
+    m_hex_col = re.search(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", raw)
+    if m_hex_col and re.search(r"\b(rgb|hsl|color|colour|convert)\b", low):
+        hx = m_hex_col.group(1)
+        if len(hx) == 3:
+            hx = "".join(c * 2 for c in hx)
+        r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+        h_f, l_f, s_f = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+        return (
+            f"Color conversion for **`#{hx.upper()}`**:\n"
+            f"- **RGB:** **`rgb({r}, {g}, {b})`**\n"
+            f"- **HSL:** **`hsl({round(h_f * 360)}, {round(s_f * 100)}%, {round(l_f * 100)}%)`**"
+        )
+    m_rgb_col = re.search(r"\brgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)", low)
+    if m_rgb_col:
+        r, g, b = int(m_rgb_col.group(1)), int(m_rgb_col.group(2)), int(m_rgb_col.group(3))
+        if all(0 <= c <= 255 for c in (r, g, b)):
+            hx = f"#{r:02X}{g:02X}{b:02X}"
+            h_f, l_f, s_f = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+            return (
+                f"Color conversion for **`rgb({r}, {g}, {b})`**:\n"
+                f"- **Hex:** **`{hx}`** (`{hx.lower()}`)\n"
+                f"- **HSL:** **`hsl({round(h_f * 360)}, {round(s_f * 100)}%, {round(l_f * 100)}%)`**"
+            )
+
+    # 0b. URL encode & URL decode
+    m_uenc = re.match(r"^\s*(?:please\s+)?url[- ]?encode\s+(.+?)\s*$", raw, re.I)
+    if m_uenc:
+        target = m_uenc.group(1).strip().strip("\"'")
+        if re.match(r"^https?://", target, re.I):
+            sp = urlsplit(target)
+            enc_path = quote(sp.path, safe="/:@!$'()*+,;=-._~")
+            enc_query = "&".join(
+                f"{quote(k, safe='')}={quote(v, safe='')}" if "=" in kv else quote(kv, safe="")
+                for kv in sp.query.split("&")
+                for k, _, v in [kv.partition("=")]
+            ) if sp.query else ""
+            encoded = urlunsplit((sp.scheme, sp.netloc, enc_path, enc_query, quote(sp.fragment, safe="")))
+        else:
+            encoded = quote(target, safe="")
+        return f"URL-encoded:\n\n`{encoded}`"
+
+    m_udec = re.match(r"^\s*(?:please\s+)?url[- ]?decode\s+(.+?)\s*$", raw, re.I)
+    if m_udec:
+        target = m_udec.group(1).strip().strip("\"'")
+        return f"URL-decoded:\n\n`{unquote(target)}`"
+
+    # 0c. Offline JWT header + payload inspector (base64url decode, no signature verification)
+    m_jwt = re.search(r"\b([A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]*)\b", raw)
+    if m_jwt and ("jwt" in low or "token" in low or low.startswith(("decode ", "parse ", "inspect "))):
+        parts_j = m_jwt.group(1).split(".")
+        try:
+            def _b64u_json(seg: str) -> Dict:
+                pad = "=" * (-len(seg) % 4)
+                return json.loads(base64.urlsafe_b64decode(seg + pad).decode("utf-8"))
+
+            hdr = _b64u_json(parts_j[0])
+            pay = _b64u_json(parts_j[1])
+            ts_notes: List[str] = []
+            for claim in ("iat", "exp", "nbf"):
+                if isinstance(pay.get(claim), (int, float)):
+                    dt_c = _dt.datetime.fromtimestamp(float(pay[claim]), tz=_dt.timezone.utc)
+                    ts_notes.append(f"`{claim}` = `{dt_c.strftime('%Y-%m-%dT%H:%M:%SZ')}`")
+            ts_line = ("\n**Timestamps:** " + " · ".join(ts_notes)) if ts_notes else ""
+            return (
+                "**Decoded JWT** *(header & payload only — signature not verified offline)*:\n\n"
+                "**Header:**\n```json\n" + json.dumps(hdr, indent=2) + "\n```\n\n"
+                "**Payload:**\n```json\n" + json.dumps(pay, indent=2) + "\n```" + ts_line
+            )
+        except Exception as exc:
+            return f"Could not decode JWT header/payload ({exc})."
 
     # 1. Number base conversion ("convert 42 to binary and hex", "convert 0xFF to decimal")
     if re.search(r"\b(binary|hex(?:adecimal)?|octal|decimal)\b", low) and re.search(
@@ -1386,6 +1649,7 @@ def try_dev_assistant(last_user: str) -> Optional[Dict[str, str]]:
     if not text or len(text) > 2500:
         return None
     for name, fn in (
+        ("local_repo_inspector", _handle_local_repo_awareness),
         ("dev_utility", _handle_dev_utilities),
         ("web_dev_concept", _handle_web_dev_concepts),
         ("dockerfile_generator", _handle_dockerfile),

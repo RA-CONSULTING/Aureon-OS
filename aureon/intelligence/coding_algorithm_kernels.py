@@ -294,6 +294,12 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "is_valid_email", 1
     if "json" in hay and re.search(r"\b(valid|validate|validator|check|is_valid_json)\b", hay):
         return "is_valid_json", 1
+    if "leap year" in hay or "is_leap_year" in hay:
+        return "is_leap_year", 1
+    if re.search(r"\b(?:chunk(?:s|ing)?|batch(?:es|ing)?|split)\b", hay) and re.search(r"\b(lists?|arrays?|batches?|chunks?)\b", hay) and re.search(
+        r"\b(size|chunks?|batches?)\b", hay
+    ):
+        return "chunk_list", 1
     if "merge" in hay and "sorted" in hay and re.search(r"\b(lists?|arrays?)\b", hay):
         return "merge_sorted_lists", 1
     if "csv" in hay and re.search(r"\b(average|mean|column|parse|read|sum)\b", hay):
@@ -2205,6 +2211,33 @@ def is_valid_json(text: str) -> bool:
     return code, target, "Safe `json.loads` string validator catching `JSONDecodeError` and non-string inputs."
 
 
+def _kernel_is_leap_year(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "is_leap_year"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''def is_leap_year(year: int) -> bool:
+    """Return True if `year` is a Gregorian leap year (divisible by 4, except 100 unless 400)."""
+    return (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(1) Gregorian leap-year predicate handling century and 400-year rules."
+
+
+def _kernel_chunk_list(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "chunk_list"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def chunk_list(items: List[Any], size: int) -> List[List[Any]]:
+    """Split `items` into consecutive sublists of at most `size` elements."""
+    if size <= 0:
+        raise ValueError("size must be a positive integer")
+    return [items[i : i + size] for i in range(0, len(items), size)]
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n) list batcher splitting any sequence into fixed-size chunks with positive-size validation."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2216,6 +2249,8 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "flatten_dict": _kernel_flatten_dict,
     "is_power_of_two": _kernel_is_power_of_two,
     "is_valid_json": _kernel_is_valid_json,
+    "is_leap_year": _kernel_is_leap_year,
+    "chunk_list": _kernel_chunk_list,
     "flatten_list": _kernel_flatten_list,
     "deduplicate_list": _kernel_deduplicate_list,
     "is_anagram": _kernel_is_anagram,
@@ -2386,6 +2421,21 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f'assert {fn}("[1, 2, 3]") is True',
             f'assert {fn}("{{invalid}}") is False',
             f'assert {fn}("") is False',
+        ])
+    elif fam == "is_leap_year":
+        fn = sym or "is_leap_year"
+        blocks.extend([
+            f"assert {fn}(2000) is True",
+            f"assert {fn}(1900) is False",
+            f"assert {fn}(2024) is True",
+            f"assert {fn}(2023) is False",
+        ])
+    elif fam == "chunk_list":
+        fn = sym or "chunk_list"
+        blocks.extend([
+            f"assert {fn}([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]",
+            f"assert {fn}([], 3) == []",
+            f'try:\n    {fn}([1, 2], 0)\n    raise AssertionError("expected ValueError")\nexcept ValueError:\n    pass',
         ])
     elif fam == "merge_sorted_lists":
         fn = sym or "merge_sorted_lists"

@@ -646,6 +646,130 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
         unit_lbl = "°" if is_deg else " rad"
         return f"`{fn_nm}({ang:g}{unit_lbl})` = **{_fmt_num(round(val, 6))}**"
 
+    # 0a2. Geometry: Circle area & circumference, Right-triangle hypotenuse
+    m_circ = re.search(
+        r"\bcircle\b[^.?!]{0,30}\b(radius|diameter)\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*(mm|cm|m|km|in(?:ches)?|ft|feet|miles?)?\b",
+        low,
+    )
+    if m_circ and re.search(r"\b(area|circumference|perimeter)\b", low):
+        kind_c = m_circ.group(1).lower()
+        val_c = float(m_circ.group(2))
+        u_c = (m_circ.group(3) or "units").strip()
+        r_c = val_c / 2.0 if kind_c == "diameter" else val_c
+        area = math.pi * r_c * r_c
+        circ = 2.0 * math.pi * r_c
+        return (
+            f"For a circle with **radius {r_c:g} {u_c}** (diameter {2 * r_c:g} {u_c}):\n"
+            f"- **Area (`πr²`):** **{_fmt_num(round(area, 4))} {u_c}²**\n"
+            f"- **Circumference (`2πr`):** **{_fmt_num(round(circ, 4))} {u_c}**"
+        )
+
+    m_hyp = re.search(
+        r"\bhypotenuse\b[^.?!]{0,40}\b(?:sides?|legs?)\s+(?:of\s+)?(\d+(?:\.\d+)?)\s+and\s+(\d+(?:\.\d+)?)\b",
+        low,
+    )
+    if m_hyp:
+        a_s, b_s = float(m_hyp.group(1)), float(m_hyp.group(2))
+        c_s = math.hypot(a_s, b_s)
+        return f"By the Pythagorean theorem (`√({a_s:g}² + {b_s:g}²)`), the hypotenuse is **{_fmt_num(round(c_s, 6))}**."
+
+    # 0a3. Descriptive statistics ("mean, median, and standard deviation of 10, 15, 20, 25, 30")
+    if re.search(r"\b(mean|average|median|standard\s+deviation|std\s*dev|variance)\b", low) and re.search(
+        r"\bof\s+-?\d+(?:\.\d+)?\s*(?:,\s*|\s+)-?\d+", low
+    ):
+        import statistics as _stats
+
+        m_nums = re.search(r"\bof\s+([\d.,\-\s]+)$", low)
+        if m_nums:
+            vals = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", m_nums.group(1))]
+            if len(vals) >= 2:
+                mn_v = _stats.mean(vals)
+                med_v = _stats.median(vals)
+                pstd = _stats.pstdev(vals)
+                sstd = _stats.stdev(vals)
+                return (
+                    f"Statistics for **`{', '.join(f'{v:g}' for v in vals)}`** (`n = {len(vals)}`):\n"
+                    f"- **Mean:** **{_fmt_num(round(mn_v, 4))}**\n"
+                    f"- **Median:** **{_fmt_num(round(med_v, 4))}**\n"
+                    f"- **Standard deviation (population σ):** **{_fmt_num(round(pstd, 4))}** *(sample s: **{_fmt_num(round(sstd, 4))}**)*\n"
+                    f"- **Min / Max / Sum:** `{min(vals):g}` / `{max(vals):g}` / `{sum(vals):g}`"
+                )
+
+    # 0a4. Linear equation solver ("solve 2x + 5 = 17 for x")
+    m_lin = re.search(r"\bsolve\s+([0-9a-zA-Z.+\-*/\s]+=[0-9a-zA-Z.+\-*/\s]+?)(?:\s+for\s+([a-z]))?\s*$", low)
+    if m_lin:
+        eq_str = m_lin.group(1).strip()
+        var_m = m_lin.group(2) or (re.search(r"[a-z]", eq_str).group(0) if re.search(r"[a-z]", eq_str) else "")
+        if var_m and eq_str.count("=") == 1 and re.fullmatch(rf"[0-9.+\-\s={var_m}]+", eq_str):
+            lhs_s, rhs_s = [side.replace(" ", "") for side in eq_str.split("=", 1)]
+            def _parse_linear(side: str, var: str) -> Tuple[float, float]:
+                coef, const = 0.0, 0.0
+                for tok in re.findall(rf"[+\-]?(?:\d+(?:\.\d+)?{var}|{var}|\d+(?:\.\d+)?)", side):
+                    if tok.endswith(var):
+                        c_part = tok[:-1]
+                        coef += 1.0 if c_part in {"", "+"} else (-1.0 if c_part == "-" else float(c_part))
+                    else:
+                        const += float(tok)
+                return coef, const
+            a1, b1 = _parse_linear(lhs_s, var_m)
+            a2, b2 = _parse_linear(rhs_s, var_m)
+            net_a = a1 - a2
+            net_b = b2 - b1
+            if abs(net_a) > 1e-12:
+                sol = net_b / net_a
+                return (
+                    f"Solving `{eq_str}`:\n"
+                    f"- `{net_a:g}{var_m} = {net_b:g}` → **`{var_m} = {_fmt_num(round(sol, 6))}`**"
+                )
+
+    # 0a5. Exact factorial, primality check & prime factorization
+    m_fac = re.search(r"\bfactorial\s+of\s+(\d{1,3})\b|\bwhat(?:'?s|\s+is)\s+(\d{1,3})!", low)
+    if m_fac:
+        n_f = int(m_fac.group(1) or m_fac.group(2))
+        if n_f <= 170:
+            res_f = math.factorial(n_f)
+            return f"`{n_f}!` = **{res_f:,}**"
+
+    m_pr = re.search(r"\bis\s+(\d{1,12})\s+(?:a\s+)?prime(?:\s+number)?\b", low)
+    if m_pr:
+        n_p = int(m_pr.group(1))
+        if n_p < 2:
+            return f"**No** — **{n_p}** is not a prime number (primes are integers greater than 1)."
+        d_found: Optional[int] = None
+        if n_p % 2 == 0 and n_p != 2:
+            d_found = 2
+        else:
+            d = 3
+            while d * d <= n_p:
+                if n_p % d == 0:
+                    d_found = d
+                    break
+                d += 2
+        if d_found is None:
+            return f"**Yes** — **{n_p:,}** is a **prime number** (its only positive divisors are 1 and {n_p:,})."
+        return f"**No** — **{n_p:,}** is **composite** (`{d_found:,} × {n_p // d_found:,} = {n_p:,}`)."
+
+    m_pf = re.search(r"\bprime\s+factor(?:s|ization|isation)\s+of\s+(\d{1,12})\b", low)
+    if m_pf:
+        n_pf = int(m_pf.group(1))
+        if n_pf >= 2:
+            rem = n_pf
+            factors: List[Tuple[int, int]] = []
+            d = 2
+            while d * d <= rem:
+                cnt = 0
+                while rem % d == 0:
+                    rem //= d
+                    cnt += 1
+                if cnt:
+                    factors.append((d, cnt))
+                d = 3 if d == 2 else d + 2
+            if rem > 1:
+                factors.append((rem, 1))
+            exp_str = " × ".join(f"{p}^{e}" if e > 1 else f"{p}" for p, e in factors)
+            flat = [p for p, e in factors for _ in range(e)]
+            return f"The prime factorization of **{n_pf:,}** is **`{exp_str}`** (prime factors: `{flat}`)."
+
     # 0b. Percentage change ("what is the percentage change from 80 to 100?")
     m_pchange = re.search(
         r"\b(?:percentage|percent|%)\s+(?:change|increase|decrease|difference)\s+from\s+(-?\d+(?:,\d{3})*(?:\.\d+)?)\s+to\s+(-?\d+(?:,\d{3})*(?:\.\d+)?)\b",
@@ -2230,6 +2354,16 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
         dist = speed * hrs
         d_unit = "miles" if s_unit == "mph" else "km"
         return f"At {_fmt_num(speed)} {s_unit} for {_fmt_num(dur)} {t_unit}, it travels **{_fmt_num(dist)} {d_unit}** (`distance = speed × time`)."
+
+    # 4b. Fuel economy / MPG range word problem ("if my car gets 45 mpg, how many miles can I drive on 10 gallons?")
+    m_mpg = re.search(
+        r"\b(\d+(?:\.\d+)?)\s*(?:mpg|miles\s+per\s+gallon)\b.{0,50}?\b(\d+(?:\.\d+)?)\s*gallons?\b",
+        low,
+    )
+    if m_mpg:
+        mpg, gals = float(m_mpg.group(1)), float(m_mpg.group(2))
+        miles_tot = mpg * gals
+        return f"At **{_fmt_num(mpg)} mpg** on **{_fmt_num(gals)} gallons**, you can drive **{_fmt_num(miles_tot)} miles** (`{mpg:g} × {gals:g}`)."
 
     # 5. Reverse percentage ("costs £60 after a 25% discount, what was the original price?")
     m_rev_pct = re.search(

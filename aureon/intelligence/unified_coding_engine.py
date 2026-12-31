@@ -1110,14 +1110,28 @@ def run_unified_coding_engine(
         cand_retry = extract_python_code(str(llm_retry.get("text") or ""))
         if cand_retry:
             sec = audit_code_security(cand_retry)
-            tp = run_isolated_python_verification(cand_retry, test_suite, timeout_s=5.0) if sec["ok"] else {
-                "ok": False, "syntax_ok": sec["syntax_ok"], "tests_passed": 0, "tests_total": 0, "failures": sec["violations"], "elapsed_ms": 0
-            }
-            winning_source = "aureon_7b_retry" if (sec["ok"] and tp["ok"]) else "aureon_7b_unverified"
-            verified_code = cand_retry.strip() + "\n"
-            security_audit = sec
-            test_pilot = tp
-            summary_text = "Synthesized by local aureon-7b-v65k after traceback-guided retry."
+            eff_tests = test_suite
+            smoke_ok = True
+            if not eff_tests.strip():
+                smoke_ok, eff_tests, _ = _build_general_python_smoke_tests(cand_retry, raw_prompt)
+            tp = (
+                run_isolated_python_verification(cand_retry, eff_tests, timeout_s=5.0)
+                if (sec["ok"] and smoke_ok)
+                else {
+                    "ok": False,
+                    "syntax_ok": sec["syntax_ok"],
+                    "tests_passed": 0,
+                    "tests_total": 0,
+                    "failures": sec["violations"] or ["unverified_stub_rejected"],
+                    "elapsed_ms": 0,
+                }
+            )
+            if sec["ok"] and smoke_ok and tp["ok"]:
+                winning_source = "aureon_7b_retry"
+                verified_code = cand_retry.strip() + "\n"
+                security_audit = sec
+                test_pilot = tp
+                summary_text = "Synthesized by local aureon-7b-v65k after traceback-guided retry."
 
     ok = bool(verified_code and security_audit.get("ok") and test_pilot.get("ok"))
     code_sha = hashlib.sha256(verified_code.encode("utf-8")).hexdigest()[:16] if verified_code else ""

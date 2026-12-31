@@ -316,6 +316,22 @@ def _handle_email_draft(text: str) -> Optional[str]:
         )
     )
 
+    # Resignation letter ("write a polite resignation letter giving two weeks notice")
+    if re.search(r"\b(?:resign(?:ation|ing)?|leaving\s+my\s+job|two\s+weeks'?\s+notice)\b", low):
+        m_not = re.search(r"\b((?:\d+|one|two|three|four)\s+(?:weeks?|months?))'?\s+notice\b", low)
+        notice = m_not.group(1) if m_not else "two weeks"
+        poss = "'" if notice.endswith("s") else "'s"
+        return (
+            "**Subject:** Resignation — [Your Name]\n\n"
+            f"{salutation}\n\n"
+            f"Please accept this letter as formal notice of my resignation from my position as **[Your Job Title]** at **[Company Name]**, "
+            f"giving **{notice}{poss} notice**, with my final working day being **[Last Day Date]**.\n\n"
+            f"I want to thank you and the team for the opportunities and support during my time here. "
+            f"Over the next {notice}, I am committed to handing over my responsibilities smoothly and documenting everything needed so the transition is seamless.\n\n"
+            f"I wish you and the team continued success.\n\n"
+            f"Kind regards,\n[Your Name]"
+        )
+
     # Out-of-office auto-reply ("write an out-of-office auto-reply for next week")
     if re.search(r"\b(out[- ]of[- ]office|ooo|auto[- ]?reply|vacation\s+reply)\b", low):
         m_when = re.search(r"\b(?:for|during|from|until)\s+([a-z0-9 ,\-]{3,40}?)\s*$", text.rstrip("?.!"), re.I)
@@ -737,6 +753,41 @@ def _handle_practical_howto(text: str) -> Optional[str]:
     return None
 
 
+def _handle_pros_and_cons(text: str) -> Optional[str]:
+    low = text.lower()
+    if not re.search(r"\bpros\s+and\s+cons\b|\badvantages\s+and\s+disadvantages\b", low):
+        return None
+    if re.search(r"\b(compare|versus|\bvs\.?\b)\b", low):
+        return None  # two-sided comparisons ("electric cars vs hybrids") go to metacognitive comparator
+    if "remote work" in low or "working from home" in low or "wfh" in low:
+        return (
+            "**Pros and Cons of Remote Work:**\n\n"
+            "**Pros:**\n"
+            "- **No commute:** Saves time, fuel/transit costs, and daily stress.\n"
+            "- **Flexibility & work–life balance:** Easier to fit deep-focus blocks, family responsibilities, and errands.\n"
+            "- **Fewer office distractions:** Quiet control over your own workspace, lighting, and tools.\n"
+            "- **Wider job & hiring pool:** Teams can collaborate across regions without relocating.\n\n"
+            "**Cons:**\n"
+            "- **Isolation & weaker casual bonding:** Fewer spontaneous hallway chats and mentorship moments.\n"
+            "- **Blurred work–home boundaries:** Harder to switch off at the end of the day without clear routines.\n"
+            "- **Communication friction:** Complex decisions can take longer over async chat or video calls.\n"
+            "- **Visibility bias:** Remote contributors sometimes need to communicate progress more proactively."
+        )
+    if "freelanc" in low or "self-employ" in low:
+        return (
+            "**Pros and Cons of Freelancing:**\n\n"
+            "**Pros:**\n"
+            "- **Autonomy:** Choose your own clients, rates, tools, and schedule.\n"
+            "- **Higher upside:** Direct control over pricing and multiple income streams.\n"
+            "- **Variety:** Broader exposure across projects and industries.\n\n"
+            "**Cons:**\n"
+            "- **Income volatility:** Feast-or-famine cycles and unpaid time spent winning new work.\n"
+            "- **Admin & benefits:** You handle invoicing, taxes, pension, and paid leave yourself.\n"
+            "- **Less built-in team support:** No automatic peer review or shared infrastructure unless you build a network."
+        )
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Router
 # ─────────────────────────────────────────────────────────────────────────────
@@ -753,6 +804,7 @@ def try_practical_assistant(last_user: str) -> Optional[Dict[str, str]]:
         ("text_proofread", _handle_proofread),
         ("text_rewrite", _handle_rewrite),
         ("email_draft", _handle_email_draft),
+        ("pros_and_cons", _handle_pros_and_cons),
         ("haiku_composer", _handle_haiku),
         ("travel_itinerary", _handle_travel_itinerary),
         ("practical_howto", _handle_practical_howto),

@@ -140,6 +140,7 @@ class DynamicLexiconEncyclopedia:
             "antonyms": {},
             "rhymes": {},
             "compounds": {},
+            "encyclopedia": {},
         }
         self._load_cache()
 
@@ -567,6 +568,93 @@ class DynamicLexiconEncyclopedia:
         }
         self._put_cached("compounds", sub, payload)
         return payload
+
+    def lookup_encyclopedia(self, topic: str, *, deep: bool = False) -> Optional[Dict[str, Any]]:
+        """Live + permanently cached Wikipedia Encyclopedia lookup (supports multi-section `deep=True` mode)."""
+        clean_t = re.sub(r"\s+", " ", (topic or "").strip(" ?.!,'\""))
+        if not clean_t:
+            return None
+        cache_key = f"{clean_t.lower()}::{'deep' if deep else 'summary'}"
+        cached = self._get_cached("encyclopedia", cache_key)
+        if cached and cached.get("snippet"):
+            cached["from_cache"] = True
+            return cached
+
+        try:
+            from aureon_fusion.api_communion import _fetch_wikipedia_layer01
+
+            recs = _fetch_wikipedia_layer01(clean_t, max_results=1)
+        except Exception:
+            recs = []
+        if not recs:
+            return None
+        r0 = recs[0]
+        title = str(r0.get("title") or clean_t)
+        snippet = str(r0.get("snippet") or "")
+        pinned_url = str(r0.get("pinned_url") or f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}")
+
+        sections: List[Dict[str, str]] = []
+        if deep:
+            full_url = (
+                "https://en.wikipedia.org/w/api.php?action=query&prop=extracts"
+                f"&explaintext=1&redirects=1&titles={quote_plus(title)}&format=json"
+            )
+            full_doc = self._get_json(full_url, headers=self._wiki_headers(), ttl_s=86400.0)
+            full_text = ""
+            if isinstance(full_doc, dict):
+                for pg in (((full_doc.get("query") or {}).get("pages")) or {}).values():
+                    if isinstance(pg, dict) and pg.get("extract"):
+                        full_text = str(pg["extract"])
+                        break
+            if full_text:
+                sec_re = re.compile(r"(?m)^==\s*([^=]+?)\s*==\s*$")
+                matches = list(sec_re.finditer(full_text))
+                skip_sec = {"see also", "references", "external links", "further reading", "notes", "bibliography", "sources"}
+                for idx, m in enumerate(matches):
+                    heading = m.group(1).strip()
+                    if heading.lower() in skip_sec:
+                        continue
+                    start = m.end()
+                    end = matches[idx + 1].start() if idx + 1 < len(matches) else len(full_text)
+                    body = re.sub(r"(?m)^===+.*?===+$", " ", full_text[start:end])
+                    body = re.sub(r"\s+", " ", body).strip()
+                    if len(body) < 40:
+                        continue
+                    try:
+                        from aureon_fusion.api_communion import _split_clean_sentences
+
+                        raw_sents = _split_clean_sentences(body)
+                    except Exception:
+                        raw_sents = re.split(r"(?<=[.!?])\s+", body)
+                    sents = [s.strip() for s in raw_sents if len(s.strip()) >= 25]
+                    digest = " ".join(sents[:2])[:420].strip()
+                    if digest:
+                        sections.append({"heading": heading, "digest": digest})
+                    if len(sections) >= 6:
+                        break
+
+        payload = {
+            "title": title,
+            "snippet": snippet,
+            "sections": sections,
+            "pinned_url": pinned_url,
+            "deep": bool(deep),
+            "from_cache": False,
+        }
+        self._put_cached("encyclopedia", cache_key, payload)
+        return payload
+
+    def format_encyclopedia(self, entry: Dict[str, Any]) -> str:
+        """Render a crisp Markdown summary or multi-section deep encyclopedia card."""
+        title = entry.get("title") or "Topic"
+        snippet = entry.get("snippet") or ""
+        url = entry.get("pinned_url") or ""
+        cache_tag = " · offline-cached" if entry.get("from_cache") else ""
+        parts = [f"**{title}**\n\n{snippet}"]
+        for sec in entry.get("sections") or []:
+            parts.append(f"\n### {sec['heading']}\n{sec['digest']}")
+        parts.append(f"\n[Layer 01 wikipedia_encyclopedia{cache_tag} | {title} | {url}]")
+        return "\n".join(parts)
 
     # ── Natural-language request handlers ────────────────────────────────────
 

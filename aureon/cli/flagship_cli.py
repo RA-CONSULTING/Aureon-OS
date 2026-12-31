@@ -1172,19 +1172,48 @@ def run_operational_repl(
 
         if low.startswith("/wiki ") or low.startswith("/encyclopedia "):
             wq_enc = line.split(None, 1)[1].strip()
-            from aureon_fusion.api_communion import _fetch_wikipedia_layer01
+            deep_mode = False
+            if wq_enc.lower().startswith("deep "):
+                deep_mode = True
+                wq_enc = wq_enc[5:].strip()
+            elif "--deep" in wq_enc:
+                deep_mode = True
+                wq_enc = wq_enc.replace("--deep", "").strip()
+            from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
             from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
 
-            with console.status(f"[bold cyan]Fetching Layer 01 Wikipedia Encyclopedia for `{wq_enc}`...[/bold cyan]"):
-                recs_w = _fetch_wikipedia_layer01(wq_enc, max_results=1)
-            if recs_w:
-                r0 = recs_w[0]
+            with console.status(
+                f"[bold cyan]Fetching Layer 01 Wikipedia Encyclopedia{' (deep)' if deep_mode else ''} for `{wq_enc}`...[/bold cyan]"
+            ):
+                enc_entry = get_dynamic_lexicon().lookup_encyclopedia(wq_enc, deep=deep_mode)
+            if enc_entry:
                 try:
-                    get_live_topological_world_memory().ingest_layer01_record(r0)
+                    now_u = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    get_live_topological_world_memory().ingest_layer01_record(
+                        {
+                            "layer": "Layer 01",
+                            "truth_status": "source_linked",
+                            "source": "wikipedia_encyclopedia",
+                            "title": enc_entry["title"],
+                            "snippet": enc_entry["snippet"],
+                            "pinned_url": enc_entry["pinned_url"],
+                            "observedAt": now_u,
+                            "retrievedAt": now_u,
+                            "stale": False,
+                            "orders": 0,
+                            "observation_only": True,
+                        }
+                    )
                 except Exception:
                     pass
-                body_md = f"**{r0['title']}**\n\n{r0['snippet']}\n\n[Source]({r0['pinned_url']})"
-                console.print(Panel(Markdown(body_md), title=f"◆ Dynamic Encyclopedia · {r0['title']}", border_style="bright_cyan"))
+                body_md = get_dynamic_lexicon().format_encyclopedia(enc_entry)
+                console.print(
+                    Panel(
+                        Markdown(body_md),
+                        title=f"◆ Dynamic Encyclopedia{' · DEEP' if deep_mode else ''} · {enc_entry['title']}",
+                        border_style="bright_cyan",
+                    )
+                )
             else:
                 console.print(f"[yellow]No Wikipedia encyclopedia article matched `{wq_enc}`.[/yellow]")
             continue
@@ -2675,8 +2704,9 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_def = sub.add_parser("define", parents=[common], help="Live + offline-cached Dynamic Dictionary lookup (IPA, meanings, synonyms, etymology)")
     p_def.add_argument("query", nargs="+", help="Word or mode+word (e.g. `ubiquitous`, `etymology robot`, `synonyms pragmatic`)")
 
-    p_wiki = sub.add_parser("wiki", parents=[common], help="Live Layer 01 Wikipedia Encyclopedia lookup (crystallizes to Mycelia)")
-    p_wiki.add_argument("query", nargs="+", help="Topic or encyclopedia question")
+    p_wiki = sub.add_parser("wiki", parents=[common], help="Live + offline-cached Wikipedia Encyclopedia lookup (`--deep` for multi-section digest)")
+    p_wiki.add_argument("query", nargs="+", help="Topic or encyclopedia question (prefix `deep` or pass `--deep`)")
+    p_wiki.add_argument("--deep", action="store_true", help="Include multi-section full-article digest")
 
     sub.add_parser("lexicon", parents=[common], help="Inspect Aureon's self-growing offline dictionary & chemical cache")
 
@@ -3197,22 +3227,47 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if cmd == "wiki":
         wq_enc = " ".join(args.query).strip()
-        from aureon_fusion.api_communion import _fetch_wikipedia_layer01
+        deep_mode = bool(getattr(args, "deep", False))
+        if wq_enc.lower().startswith("deep "):
+            deep_mode = True
+            wq_enc = wq_enc[5:].strip()
+        from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
         from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
 
-        recs_w = _fetch_wikipedia_layer01(wq_enc, max_results=1)
-        if recs_w:
-            r0 = recs_w[0]
+        lex = get_dynamic_lexicon()
+        enc_entry = lex.lookup_encyclopedia(wq_enc, deep=deep_mode)
+        if enc_entry:
             try:
-                get_live_topological_world_memory().ingest_layer01_record(r0)
+                now_u = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                get_live_topological_world_memory().ingest_layer01_record(
+                    {
+                        "layer": "Layer 01",
+                        "truth_status": "source_linked",
+                        "source": "wikipedia_encyclopedia",
+                        "title": enc_entry["title"],
+                        "snippet": enc_entry["snippet"],
+                        "pinned_url": enc_entry["pinned_url"],
+                        "observedAt": now_u,
+                        "retrievedAt": now_u,
+                        "stale": False,
+                        "orders": 0,
+                        "observation_only": True,
+                    }
+                )
             except Exception:
                 pass
             if args.json:
-                print(json.dumps(r0, indent=2, ensure_ascii=False))
+                print(json.dumps(enc_entry, indent=2, ensure_ascii=False))
             elif not sys.stdout.isatty():
-                print(f"{r0['title']}: {r0['snippet']}\n[{r0['pinned_url']}]")
+                print(lex.format_encyclopedia(enc_entry))
             else:
-                console.print(Panel(Markdown(f"**{r0['title']}**\n\n{r0['snippet']}\n\n[Source]({r0['pinned_url']})"), title=f"◆ Dynamic Encyclopedia · {r0['title']}", border_style="bright_cyan"))
+                console.print(
+                    Panel(
+                        Markdown(lex.format_encyclopedia(enc_entry)),
+                        title=f"◆ Dynamic Encyclopedia{' · DEEP' if deep_mode else ''} · {enc_entry['title']}",
+                        border_style="bright_cyan",
+                    )
+                )
             return 0
         console.print(f"[yellow]No Wikipedia article matched `{wq_enc}`.[/yellow]")
         return 1

@@ -710,6 +710,90 @@ def test_pass16_dev_utilities_finance_storage_trig_writing_and_cli_catalog() -> 
     assert res_json["ok"] is True and res_json["problem_family"] == "is_valid_json" and res_json["test_pilot"]["ok"] is True
 
 
+def test_pass18_repo_math_dev_writing_kernels_and_encyclopedia_cache(tmp_path) -> None:
+    from aureon.intelligence.dynamic_lexicon_encyclopedia import DynamicLexiconEncyclopedia
+
+    # Local repo awareness (read-only)
+    r_log = try_human_essentials("show me the last 3 git commits", [])
+    assert r_log and "Last 3 Git commits" in r_log["reply"]
+    r_sym = try_human_essentials("find where try_dynamic_lexicon_or_encyclopedia is defined in this repo", [])
+    assert r_sym and "dynamic_lexicon_encyclopedia.py" in r_sym["reply"]
+    r_cnt = try_human_essentials("how many Python files are in aureon/intelligence?", [])
+    assert r_cnt and "aureon/intelligence" in r_cnt["reply"] and "*.py" in r_cnt["reply"]
+
+    # Geometry, statistics, algebra, number theory & MPG
+    r_circ = try_human_essentials("what is the area and circumference of a circle with radius 7 cm?", [])
+    assert r_circ and "153.938" in r_circ["reply"] and "43.9823" in r_circ["reply"]
+    r_stat = try_human_essentials("what is the mean, median, and standard deviation of 10, 15, 20, 25, 30?", [])
+    assert r_stat and "**20**" in r_stat["reply"] and "7.0711" in r_stat["reply"]
+    r_eq = try_human_essentials("solve 2x + 5 = 17 for x", [])
+    assert r_eq and "`x = 6`" in r_eq["reply"]
+    r_hyp = try_human_essentials("what is the hypotenuse of a right triangle with sides 3 and 4?", [])
+    assert r_hyp and "**5**" in r_hyp["reply"]
+    r_fac = try_human_essentials("what is the factorial of 10?", [])
+    assert r_fac and "3,628,800" in r_fac["reply"]
+    r_pr1 = try_human_essentials("is 97 a prime number?", [])
+    assert r_pr1 and "**Yes**" in r_pr1["reply"]
+    r_pr2 = try_human_essentials("is 91 a prime number?", [])
+    assert r_pr2 and "**No**" in r_pr2["reply"] and "7 × 13" in r_pr2["reply"]
+    r_pf = try_human_essentials("what are the prime factors of 360?", [])
+    assert r_pf and "2^3 × 3^2 × 5" in r_pf["reply"]
+    r_mpg = try_human_essentials("if my car gets 45 mpg, how many miles can I drive on 10 gallons?", [])
+    assert r_mpg and "450 miles" in r_mpg["reply"]
+
+    # Colors, URL encode/decode, offline JWT decoder, SQL HAVING, tar.gz, local IP
+    r_h2r = try_human_essentials("convert #FF5733 to RGB", [])
+    assert r_h2r and "rgb(255, 87, 51)" in r_h2r["reply"]
+    r_r2h = try_human_essentials("convert rgb(255, 87, 51) to hex", [])
+    assert r_r2h and "#FF5733" in r_r2h["reply"]
+    r_ue = try_human_essentials("URL encode https://example.com/search?q=hello world&lang=en", [])
+    assert r_ue and "hello%20world" in r_ue["reply"]
+    r_ud = try_human_essentials("URL decode hello%20world%21", [])
+    assert r_ud and "`hello world!`" in r_ud["reply"]
+    r_jwt = try_human_essentials(
+        "decode this JWT: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkdhcnkiLCJpYXQiOjE1MTYyMzkwMjJ9.sig",
+        [],
+    )
+    assert r_jwt and '"name": "Gary"' in r_jwt["reply"] and "2018-01-18T01:30:22Z" in r_jwt["reply"]
+    r_sql = try_human_essentials("write a SQL query to count orders per customer and show only customers with more than 5 orders", [])
+    assert r_sql and "GROUP BY customer_id" in r_sql["reply"] and "HAVING COUNT(*) > 5" in r_sql["reply"]
+    r_tar = try_human_essentials("how do I extract a tar.gz file in bash", [])
+    assert r_tar and "tar -xzvf" in r_tar["reply"]
+    r_ip = try_human_essentials("how do I check my local IP address in PowerShell", [])
+    assert r_ip and "Get-NetIPAddress" in r_ip["reply"]
+
+    # Resignation letter, pros/cons, verified is_leap_year & chunk_list kernels, and offline encyclopedia cache
+    r_res = try_human_essentials("write a polite resignation letter giving two weeks notice", [])
+    assert r_res and "resignation" in r_res["reply"].lower() and "two weeks" in r_res["reply"].lower()
+    r_pc = try_human_essentials("give me pros and cons of remote work", [])
+    assert r_pc and "**Pros:**" in r_pc["reply"] and "**Cons:**" in r_pc["reply"]
+    for prompt, fam in (
+        ("write a Python function to check if a year is a leap year", "is_leap_year"),
+        ("write a Python function to chunk a list into batches of size n", "chunk_list"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+
+    # Offline encyclopedia deep cache roundtrip
+    lex = DynamicLexiconEncyclopedia(cache_path=tmp_path / "enc.json")
+    lex._put_cached(
+        "encyclopedia",
+        "alan turing::deep",
+        {
+            "title": "Alan Turing",
+            "snippet": "Alan Mathison Turing was an English mathematician and computer scientist.",
+            "sections": [{"heading": "Early life", "digest": "Turing was born in London in 1912."}],
+            "pinned_url": "https://en.wikipedia.org/wiki/Alan_Turing",
+            "deep": True,
+        },
+    )
+    lex2 = DynamicLexiconEncyclopedia(cache_path=tmp_path / "enc.json")
+    e_hit = lex2.lookup_encyclopedia("Alan Turing", deep=True)
+    assert e_hit and e_hit["from_cache"] is True and e_hit["sections"][0]["heading"] == "Early life"
+    assert "### Early life" in lex2.format_encyclopedia(e_hit)
+
+
+
 
 
 
