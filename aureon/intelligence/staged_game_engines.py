@@ -1794,10 +1794,31 @@ export function renderPlatformerWorld(ctx, W, H, st) {{
 
   // Articulated Hero
   ctx.save(); ctx.translate(st.px, st.py); ctx.scale(st.facing, 1);
-  ctx.fillStyle = "#d97706"; ctx.fillRect(-12, -12, 24, 28);
-  ctx.fillStyle = "#fed7aa"; ctx.beginPath(); ctx.arc(0, -20, 10, 0, Math.PI * 2); ctx.fill();
-  if (CONFIG.theme === "cowboy") {{
-    ctx.fillStyle = "#78350f"; ctx.fillRect(-20, -29, 40, 5); ctx.fillRect(-11, -39, 22, 11);
+  if (CONFIG.theme === "spiderman") {{
+    // Web-line anchor shimmer when airborne
+    if (st.vy < -2 || st.jumpsLeft < 2) {{
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(140, -240); ctx.stroke();
+    }}
+    // Legs (cobalt blue + red boots)
+    ctx.fillStyle = "#1d4ed8"; ctx.fillRect(-10, 12, 8, 12); ctx.fillRect(2, 12, 8, 12);
+    ctx.fillStyle = "#dc2626"; ctx.fillRect(-10, 20, 8, 6); ctx.fillRect(2, 20, 8, 6);
+    // Torso (red suit + blue sides + spider emblem)
+    ctx.fillStyle = "#dc2626"; ctx.fillRect(-12, -12, 24, 26);
+    ctx.fillStyle = "#1d4ed8"; ctx.fillRect(-12, -2, 5, 16); ctx.fillRect(7, -2, 5, 16);
+    ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(0, 1, 4, 0, Math.PI * 2); ctx.fill();
+    // Masked red head + expressive white Spider-Man lenses
+    ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(0, -20, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(2, -23); ctx.lineTo(10, -26); ctx.lineTo(8, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2, -23); ctx.lineTo(-8, -25); ctx.lineTo(-6, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }} else {{
+    ctx.fillStyle = "#d97706"; ctx.fillRect(-12, -12, 24, 28);
+    ctx.fillStyle = "#fed7aa"; ctx.beginPath(); ctx.arc(0, -20, 10, 0, Math.PI * 2); ctx.fill();
+    if (CONFIG.theme === "cowboy") {{
+      ctx.fillStyle = "#78350f"; ctx.fillRect(-20, -29, 40, 5); ctx.fillRect(-11, -39, 22, 11);
+    }}
   }}
   ctx.restore();
   for (const pop of st.popups) {{

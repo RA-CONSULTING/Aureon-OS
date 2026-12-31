@@ -1089,7 +1089,9 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.what_required_concepts = ["stealth", "camera", "hack"]
             intent.wants_staged_studio = True
             intent.theme_spec = {"key": "cyber_stealth", "genre": "stealth_hacking", "title": intent.what_subject, "expected_terms": ("stealth", "hack", "camera", "cloak")}
-        elif _FIGHTING_GAME_RE.search(raw):
+        elif _FIGHTING_GAME_RE.search(raw) and not any(
+            k in low for k in ("platformer", "jumping game", "jumper game", "side scroller", "side-scroller")
+        ):
             bp_f = detect_game_theme(raw)
             t_key = str(bp_f["key"]) if bp_f["key"] != "space" else "street_fighter"
             title_f = str(bp_f.get("title") or f"{t_key.replace('_', ' ').title()} Rooftop Brawler")

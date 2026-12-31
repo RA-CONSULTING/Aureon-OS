@@ -125,19 +125,35 @@ def analyze_prompt_to_ecs_graph(prompt: str, intent_5wh: Any = None) -> Dict[str
         title = "Abyssal Nautilus — Deep-Sea Sonar & Kraken Expedition"
         weather = "bioluminescent_spores"
     elif topology == "tower_defense":
+        is_spider_td = any(k in low for k in ("spider", "web", "manhattan", "oscorp"))
         anatomy = "castle_commander"
-        rig = {"anatomy": anatomy, "primary_color": "#b45309", "secondary_color": "#334155", "accent_color": "#fbbf24", "enemy_color": "#dc2626", "boss_color": "#7c3aed", "rotateToHeading": False}
-        subject_slug = "castle_siege" if "castle" in low or "medieval" in low else "fortress_td"
-        protagonist = "Citadel Commander"
-        title = "Iron Battlements — Medieval Castle Siege Tower Defense" if "castle" in low or "medieval" in low else "Aegis Bastion — Tactical Tower Defense"
-        weather = "ember_ash"
+        if is_spider_td:
+            rig = {"anatomy": anatomy, "primary_color": "#dc2626", "secondary_color": "#1d4ed8", "accent_color": "#f8fafc", "enemy_color": "#22c55e", "boss_color": "#7c3aed", "rotateToHeading": False}
+            subject_slug = "spiderman_manhattan_defense"
+            protagonist = "Spider-Man Tactical Commander"
+            title = "Spider-Man: Manhattan Web-Defense Network — Tactical Siege"
+            weather = "neon_rain"
+        else:
+            rig = {"anatomy": anatomy, "primary_color": "#b45309", "secondary_color": "#334155", "accent_color": "#fbbf24", "enemy_color": "#dc2626", "boss_color": "#7c3aed", "rotateToHeading": False}
+            subject_slug = "castle_siege" if "castle" in low or "medieval" in low else "fortress_td"
+            protagonist = "Citadel Commander"
+            title = "Iron Battlements — Medieval Castle Siege Tower Defense" if "castle" in low or "medieval" in low else "Aegis Bastion — Tactical Tower Defense"
+            weather = "ember_ash"
     elif topology == "stealth_facility":
+        is_spider_st = any(k in low for k in ("spider", "web", "manhattan", "oscorp"))
         anatomy = "stealth_agent"
-        rig = {"anatomy": anatomy, "primary_color": "#22d3ee", "secondary_color": "#0f172a", "accent_color": "#a855f7", "enemy_color": "#ef4444", "boss_color": "#f43f5e", "rotateToHeading": True}
-        subject_slug = "cyber_stealth" if "cyber" in low or "hack" in low else "stealth_ops"
-        protagonist = "Ghost Infiltrator"
-        title = "Neon Ghost — Cyberpunk Stealth & Terminal Hacking Ops" if "cyber" in low or "hack" in low else "Shadow Protocol — Stealth Infiltration Ops"
-        weather = "neon_rain"
+        if is_spider_st:
+            rig = {"anatomy": anatomy, "primary_color": "#dc2626", "secondary_color": "#0f172a", "accent_color": "#38bdf8", "enemy_color": "#22c55e", "boss_color": "#a855f7", "rotateToHeading": True}
+            subject_slug = "spiderman_oscorp_stealth"
+            protagonist = "Spider-Man (Stealth Suit)"
+            title = "Spider-Man: Oscorp Tower Stealth & Terminal Hacking Ops"
+            weather = "neon_rain"
+        else:
+            rig = {"anatomy": anatomy, "primary_color": "#22d3ee", "secondary_color": "#0f172a", "accent_color": "#a855f7", "enemy_color": "#ef4444", "boss_color": "#f43f5e", "rotateToHeading": True}
+            subject_slug = "cyber_stealth" if "cyber" in low or "hack" in low else "stealth_ops"
+            protagonist = "Ghost Infiltrator"
+            title = "Neon Ghost — Cyberpunk Stealth & Terminal Hacking Ops" if "cyber" in low or "hack" in low else "Shadow Protocol — Stealth Infiltration Ops"
+            weather = "neon_rain"
     elif _DRAGON_RE.search(norm):
         anatomy = "winged_dragon"
         rig = {"anatomy": anatomy, "primary_color": "#dc2626", "secondary_color": "#7f1d1d", "accent_color": "#fbbf24", "enemy_color": "#38bdf8", "boss_color": "#a855f7", "rotateToHeading": False}
