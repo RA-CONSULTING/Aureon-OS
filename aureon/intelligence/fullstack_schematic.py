@@ -113,10 +113,15 @@ def probe_local_toolchains() -> Dict[str, Dict[str, Any]]:
             "version": f"SQLite {sqlite3.sqlite_version}",
         },
     }
-    for name in ("node", "npm", "npx", "rustc", "cargo", "git"):
+    for name in (
+        "node", "npm", "npx", "tsc", "rustc", "cargo", "gcc", "g++", "clang", "cmake",
+        "go", "zig", "dotnet", "javac", "lua", "ruby", "elixir", "gleam", "odin",
+        "julia", "perl", "Rscript", "php", "deno", "bun", "git",
+    ):
         found = shutil.which(name)
         if found:
-            ver = _cmd_version(found, ("--version",)) if name in ("node", "rustc", "cargo", "git") else "installed"
+            ver_args = ("version",) if name in ("go", "zig", "odin") else ("-version",) if name == "javac" else ("--version",)
+            ver = _cmd_version(found, ver_args) if name not in ("npm", "npx", "tsc", "elixir") else "installed"
             tools[name] = {"installed": True, "path": found, "version": ver}
         else:
             tools[name] = {"installed": False, "path": None, "version": None}

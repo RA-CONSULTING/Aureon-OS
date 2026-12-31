@@ -34,7 +34,9 @@ try:
 except Exception:
     pass
 
+import functools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -111,15 +113,21 @@ def detect_requested_languages(prompt: str, *, system_kind: str = "game", scale_
 
     # 1. Explicit language mentions across ALL 73 Atlas languages + arbitrary unseen languages!
     _ambiguous_short = {"c", "go", "ts", "js", "py", "sv", "c++", "c#", "f#", "r", "d", "v", "move", "spark", "lean", "metal", "swift", "shell", "shader", "shaders"}
-    if re.search(r"\bc\+\+\b|\bcpp\b|\bcplusplus\b", low):
+    if re.search(r"(?<![a-z0-9_])c\+\+(?![a-z0-9_])|\bcpp\b|\bcplusplus\b", low):
         langs.append("cpp")
-    if re.search(r"\bc#\b|\bcsharp\b|\bdotnet\b", low):
+    if re.search(r"(?<![a-z0-9_])c#(?![a-z0-9_])|\bcsharp\b|\bdotnet\b", low):
         langs.append("csharp")
-    if re.search(r"\bf#\b|\bfsharp\b", low):
+    if re.search(r"(?<![a-z0-9_])f#(?![a-z0-9_])|\bfsharp\b", low):
         langs.append("fsharp")
-    if re.search(r"\b(?:in\s+[Cc]|using\s+[Cc]|with\s+[Cc]|c11|c17|c99|c\s+language)\b|(?:,\s*|\band\s+)C(?=\s*,|\s+and\b|\s*$)", raw):
+    if re.search(
+        r"\b(?:in\s+[Cc]|using\s+[Cc]|with\s+[Cc])(?![+#a-z0-9_])|\b(?:c11|c17|c99|c\s+language)\b|(?:,\s*|\band\s+)C(?![+#a-z0-9_])(?=\s*,|\s+and\b|\s*$)",
+        raw,
+    ):
         langs.append("c")
-    if re.search(r"\b(?:in\s+r|using\s+r|with\s+r|r\s+language|rstudio)\b", low):
+    if re.search(
+        r"\b(?:in\s+[Rr]|using\s+[Rr]|with\s+[Rr])(?![a-z0-9_])|\b(?:r\s+language|rstudio)\b|(?:,\s*|\band\s+)R(?=\s*,|\s+and\b|\s*$)",
+        raw,
+    ):
         langs.append("rlang")
     if re.search(r"\b(?:move\s+(?:contract|language|smart)|using\s+move|with\s+move|aptos\s+move)\b", low):
         langs.append("move")
@@ -813,7 +821,7 @@ func main() {{
 \tmux := http.NewServeMux()
 \tmux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {{
 \t\tw.Header().Set("Content-Type", "application/json")
-\t\t_ = json.NewEncoder(w).Encode(BuildPulse({slug!r}))
+\t\t_ = json.NewEncoder(w).Encode(BuildPulse({json.dumps(slug)}))
 \t}})
 \tfmt.Println("Aureon Go Telemetry Gateway ready for {title} on :8091")
 \t_ = http.ListenAndServe("127.0.0.1:8091", mux)
@@ -824,8 +832,8 @@ func main() {{
 import "testing"
 
 func TestBuildPulseIncrementsCounter(t *testing.T) {{
-\tp1 := BuildPulse({slug!r})
-\tp2 := BuildPulse({slug!r})
+\tp1 := BuildPulse({json.dumps(slug)})
+\tp2 := BuildPulse({json.dumps(slug)})
 \tif p2.Requests <= p1.Requests {{
 \t\tt.Fatalf("expected monotonic pulse count, got %d then %d", p1.Requests, p2.Requests)
 \t}}
@@ -934,10 +942,26 @@ test "integrateVelocity advances position accurately" {{
     return {"zig_core/src/kernel.zig": zig}
 
 
+@functools.lru_cache(maxsize=1)
+def _detect_dotnet_tfm() -> str:
+    """Match the locally installed .NET SDK major version (fallback: net8.0)."""
+    exe = shutil.which("dotnet")
+    if exe:
+        try:
+            p = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=6, check=False)
+            m = re.match(r"\s*(\d+)\.", (p.stdout or "").strip())
+            if m and int(m.group(1)) >= 8:
+                return f"net{m.group(1)}.0"
+        except Exception:
+            pass
+    return "net8.0"
+
+
 def _emit_csharp_module(title: str, slug: str) -> Dict[str, str]:
+    tfm = _detect_dotnet_tfm()
     csproj = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>{tfm}</TargetFramework>
     <Nullable>enable</Nullable>
     <RootNamespace>Aureon.{re.sub(r'[^A-Za-z0-9]', '', slug.title())}</RootNamespace>
   </PropertyGroup>
@@ -1096,6 +1120,8 @@ normalizeMetric val ceilingVal
 
 def _verify_polyglot_file(compiler: str, path: Path) -> str:
     """Run real syntax/compile verification whenever the target runtime/compiler is installed locally."""
+    import tempfile
+
     if compiler == "sqlite3":
         import sqlite3
 
@@ -1113,14 +1139,127 @@ def _verify_polyglot_file(compiler: str, path: Path) -> str:
         )
         p = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=10, check=False)
         return "VERIFIED (PowerShell AST parser PASS)" if p.returncode == 0 else "WARN (PowerShell syntax check)"
-    if not shutil.which(compiler):
+
+    exe = shutil.which(compiler)
+    if not exe:
         return f"SYNTHESIZED (local `{compiler}` absent — ready when installed)"
-    if compiler == "g++":
-        p = subprocess.run(["g++", "-std=c++20", "-fsyntax-only", str(path)], capture_output=True, text=True, timeout=10, check=False)
-        return "COMPILED (g++ -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:80]}"
-    if compiler == "gcc":
-        p = subprocess.run(["gcc", "-std=c17", "-fsyntax-only", str(path)], capture_output=True, text=True, timeout=10, check=False)
-        return "COMPILED (gcc -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:80]}"
+
+    try:
+        if compiler in ("g++", "clang++"):
+            inc_args: List[str] = []
+            inc_dir = path.parent.parent / "include"
+            if inc_dir.is_dir():
+                inc_args = ["-I", str(inc_dir)]
+            target_args = ["--target=x86_64-w64-mingw32"] if (compiler == "clang++" and os.name == "nt" and not shutil.which("cl") and shutil.which("g++")) else []
+            p = subprocess.run([exe, *target_args, "-std=c++20", "-fsyntax-only", *inc_args, str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return f"COMPILED ({compiler} -std=c++20 -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler in ("gcc", "clang"):
+            inc_args = []
+            inc_dir = path.parent.parent / "include"
+            if inc_dir.is_dir():
+                inc_args = ["-I", str(inc_dir)]
+            target_args = ["--target=x86_64-w64-mingw32"] if (compiler == "clang" and os.name == "nt" and not shutil.which("cl") and shutil.which("gcc")) else []
+            p = subprocess.run([exe, *target_args, "-std=c17", "-fsyntax-only", *inc_args, str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return f"COMPILED ({compiler} -std=c17 -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler in ("cargo", "rustc"):
+            manifest_cand = path.parent / "Cargo.toml"
+            if not manifest_cand.is_file():
+                manifest_cand = path.parent.parent / "Cargo.toml"
+            if manifest_cand.is_file() and shutil.which("cargo"):
+                p = subprocess.run(
+                    [shutil.which("cargo") or "cargo", "check", "--manifest-path", str(manifest_cand), "--offline"],
+                    capture_output=True, text=True, timeout=30, check=False,
+                )
+                return "COMPILED (cargo check PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+            rustc_bin = shutil.which("rustc")
+            if rustc_bin and path.suffix.lower() == ".rs":
+                with tempfile.TemporaryDirectory(prefix="aureon_rs_") as td:
+                    p = subprocess.run(
+                        [rustc_bin, "--crate-type", "lib", "--emit=metadata", "-o", str(Path(td) / "out.rmeta"), str(path)],
+                        capture_output=True, text=True, timeout=20, check=False,
+                    )
+                return "COMPILED (rustc --emit=metadata PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "go" and path.suffix.lower() == ".go":
+            if (path.parent / "go.mod").is_file():
+                p = subprocess.run([exe, "vet", "./..."], cwd=str(path.parent), capture_output=True, text=True, timeout=20, check=False)
+                return "COMPILED (go vet ./... PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or p.stdout or '')[:90]}"
+            gofmt = shutil.which("gofmt")
+            if gofmt:
+                p = subprocess.run([gofmt, "-e", str(path)], capture_output=True, text=True, timeout=10, check=False)
+                return "COMPILED (gofmt -e syntax PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "zig" and path.suffix.lower() == ".zig":
+            p = subprocess.run([exe, "ast-check", str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return "COMPILED (zig ast-check PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "tsc" and path.suffix.lower() in (".ts", ".tsx"):
+            tsconfig = path.parent / "tsconfig.json"
+            if not tsconfig.is_file():
+                tsconfig = path.parent.parent / "tsconfig.json"
+            if tsconfig.is_file():
+                p = subprocess.run([exe, "--project", str(tsconfig), "--noEmit"], capture_output=True, text=True, timeout=20, check=False)
+                return "COMPILED (tsc --project --noEmit PASS)" if p.returncode == 0 else f"WARN: {(p.stdout or p.stderr or '')[:90]}"
+            p = subprocess.run(
+                [exe, "--noEmit", "--skipLibCheck", "--target", "ES2022", "--module", "ESNext", str(path)],
+                capture_output=True, text=True, timeout=20, check=False,
+            )
+            return "COMPILED (tsc --noEmit PASS)" if p.returncode == 0 else f"WARN: {(p.stdout or p.stderr or '')[:90]}"
+        if compiler in ("lua", "luac") and path.suffix.lower() == ".lua":
+            luac_bin = shutil.which("luac")
+            if luac_bin:
+                p = subprocess.run([luac_bin, "-p", str(path)], capture_output=True, text=True, timeout=10, check=False)
+                return "COMPILED (luac -p syntax PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "ruby" and path.suffix.lower() == ".rb":
+            p = subprocess.run([exe, "-c", str(path)], capture_output=True, text=True, timeout=10, check=False)
+            return "COMPILED (ruby -c syntax PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "php" and path.suffix.lower() == ".php":
+            p = subprocess.run([exe, "-l", str(path)], capture_output=True, text=True, timeout=10, check=False)
+            return "COMPILED (php -l syntax PASS)" if p.returncode == 0 else f"WARN: {(p.stdout or p.stderr or '')[:90]}"
+        if compiler == "perl" and path.suffix.lower() in (".pl", ".pm"):
+            p = subprocess.run([exe, "-c", str(path)], capture_output=True, text=True, timeout=10, check=False)
+            return "COMPILED (perl -c syntax PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "javac" and path.suffix.lower() == ".java":
+            with tempfile.TemporaryDirectory(prefix="aureon_jv_") as td:
+                p = subprocess.run([exe, "-d", td, str(path)], capture_output=True, text=True, timeout=20, check=False)
+            return "COMPILED (javac bytecode PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "Rscript" and path.suffix.lower() in (".r", ".R"):
+            p = subprocess.run([exe, "-e", "parse(file=commandArgs(TRUE)[1])", str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return "COMPILED (Rscript parse PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "elixir" and path.suffix.lower() in (".ex", ".exs"):
+            elixirc_bin = shutil.which("elixirc")
+            if elixirc_bin:
+                with tempfile.TemporaryDirectory(prefix="aureon_ex_") as td:
+                    p = subprocess.run([elixirc_bin, "-o", td, str(path)], capture_output=True, text=True, timeout=20, check=False)
+                return "COMPILED (elixirc BEAM PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or p.stdout or '')[:90]}"
+        if compiler == "erlc" and path.suffix.lower() == ".erl":
+            with tempfile.TemporaryDirectory(prefix="aureon_erl_") as td:
+                p = subprocess.run([exe, "-o", td, str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return "COMPILED (erlc BEAM PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or p.stdout or '')[:90]}"
+        if compiler == "gfortran" and path.suffix.lower() in (".f90", ".f95", ".f03", ".f"):
+            with tempfile.TemporaryDirectory(prefix="aureon_f90_") as td:
+                p = subprocess.run([exe, "-fsyntax-only", "-J", td, str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return "COMPILED (gfortran -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "nasm" and path.suffix.lower() == ".asm":
+            with tempfile.TemporaryDirectory(prefix="aureon_asm_") as td:
+                p = subprocess.run([exe, "-f", "win64", "-o", str(Path(td) / "out.obj"), str(path)], capture_output=True, text=True, timeout=15, check=False)
+            return "COMPILED (nasm -f win64 PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "odin" and path.suffix.lower() == ".odin":
+            p = subprocess.run([exe, "check", str(path.parent), "-no-entry-point"], capture_output=True, text=True, timeout=20, check=False)
+            return "COMPILED (odin check PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or p.stdout or '')[:90]}"
+        if compiler == "julia" and path.suffix.lower() == ".jl":
+            p = subprocess.run([exe, "--startup-file=no", "-e", "Meta.parseall(read(ARGS[1], String))", str(path)], capture_output=True, text=True, timeout=25, check=False)
+            return "COMPILED (julia Meta.parseall PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:90]}"
+        if compiler == "gleam" and path.suffix.lower() == ".gleam":
+            with tempfile.TemporaryDirectory(prefix="aureon_gl_") as td:
+                gl_root = Path(td)
+                (gl_root / "gleam.toml").write_text('name = "aureon_check"\nversion = "0.1.0"\n', encoding="utf-8")
+                (gl_root / "src").mkdir()
+                (gl_root / "src" / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+                p = subprocess.run([exe, "check"], cwd=str(gl_root), capture_output=True, text=True, timeout=20, check=False)
+            return "COMPILED (gleam check PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or p.stdout or '')[:90]}"
+        if compiler == "dotnet" and path.suffix.lower() == ".cs" and any(path.parent.glob("*.csproj")):
+            p = subprocess.run([exe, "build", "--nologo", "-v", "q"], cwd=str(path.parent), capture_output=True, text=True, timeout=45, check=False)
+            return "COMPILED (dotnet build PASS)" if p.returncode == 0 else f"WARN: {(p.stdout or p.stderr or '')[:90]}"
+    except Exception as exc:
+        return f"COMPILER_PRESENT (`{compiler}`, check skipped: {type(exc).__name__})"
     return f"COMPILER_PRESENT (`{compiler}`)"
 
 
@@ -1189,17 +1328,24 @@ def synthesize_polyglot_stack(
             file_map = emit_idiomatic_language_files(profile, title=title, slug=slug, system_kind=system_kind)
 
         lang_files: List[str] = []
-        verify_status = "SYNTHESIZED"
+        primary_src: Path | None = None
+        _src_exts = (
+            ".rs", ".cpp", ".c", ".go", ".ts", ".zig", ".lua", ".rb", ".php", ".pl",
+            ".java", ".cs", ".ex", ".erl", ".gleam", ".odin", ".r", ".jl", ".f90",
+            ".asm", ".sql", ".ps1",
+        )
         for rel, content in file_map.items():
             dest = root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8")
             files_written.append(rel)
             lang_files.append(rel)
-            if rel.endswith((".sql", ".cpp")):
-                verify_status = _verify_polyglot_file(profile["compiler"], dest)
-        if verify_status == "SYNTHESIZED":
-            verify_status = _verify_polyglot_file(profile["compiler"], root / lang_files[0])
+            rel_low = rel.lower()
+            if rel_low.endswith(_src_exts) and (
+                primary_src is None or (rel_low.endswith((".cpp", ".rs", ".go", ".sql")) and "test" not in rel_low)
+            ):
+                primary_src = dest
+        verify_status = _verify_polyglot_file(profile["compiler"], primary_src or (root / lang_files[0]))
 
         languages_built.append({
             "key": lang_key,
