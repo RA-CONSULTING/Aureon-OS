@@ -151,6 +151,7 @@ class AutonomousToolUseOrchestrator:
                 for k in (
                     "audit codebase",
                     "codebase audit",
+                    "codebase bug audit",
                     "scan codebase",
                     "repo audit",
                     "bug audit",
@@ -164,6 +165,26 @@ class AutonomousToolUseOrchestrator:
                     "repo_codebase_bug_audit",
                     {"scope": sc_arg},
                     f"Run full AST + runtime bug audit across `{sc_arg or 'aureon,scripts,tests'}`",
+                )
+                continue
+
+            # 1d. Full 8-pillar production self-test (`run production selftest`, `selftest`)
+            if any(
+                k in low
+                for k in (
+                    "selftest",
+                    "self-test",
+                    "self test",
+                    "production readiness",
+                    "test system and cli",
+                    "certify system",
+                )
+            ):
+                is_quick = ("quick" in low or "--quick" in low) and ("full" not in low)
+                _add(
+                    "system_production_selftest",
+                    {"quick": is_quick},
+                    f"Run Aureon 8-pillar production readiness & anti-scramble self-test (`quick={is_quick}`)",
                 )
                 continue
 
@@ -666,6 +687,15 @@ def _summarize_observation(tool_name: str, result: Any) -> str:
             f"(syntax_errors={len(result.get('syntax_errors') or [])}, "
             f"syntax_warnings={len(result.get('syntax_warnings') or [])}, "
             f"runtime_bugs={result.get('runtime_bug_count', 0)}, by_rule={result.get('by_rule')})"
+        )
+    if tool_name == "system_production_selftest":
+        failed_p = [str(p.get("id")) for p in (result.get("pillars") or []) if not p.get("ok")]
+        fail_str = f", failed={failed_p}" if failed_p else ""
+        return (
+            f"mode=`{result.get('mode')}` — ok={result.get('ok')}, "
+            f"pillars={result.get('passed_pillars', 0)}/{result.get('total_pillars', 0)}, "
+            f"checks={result.get('passed_checks', 0)}/{result.get('total_checks', 0)} "
+            f"({result.get('elapsed_ms', 0)}ms{fail_str})"
         )
     if tool_name == "ruff_check_file":
         return f"`{result.get('path')}` — clean={result.get('clean')}, issues={result.get('issue_count', 0)} ({result.get('linter')})"

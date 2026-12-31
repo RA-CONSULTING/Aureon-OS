@@ -61,6 +61,7 @@ from aureon.cli.oss_hub import (
     hf_search_spaces,
     read_skill_md,
 )
+from aureon.cli.production_selftest import run_production_selftest
 from aureon.cli.repo_ops import (
     repo_ast_outline,
     repo_codebase_bug_audit,
@@ -127,6 +128,7 @@ KNOWN_SUBCOMMANDS = frozenset(
         "chat",
         "ask",
         "doctor",
+        "selftest",
         "dashboard",
         "hud",
         "palette",
@@ -424,6 +426,35 @@ def _render_doctor_table(console: Console, report: Dict[str, Any]) -> None:
     v_color = "green" if report["ok"] else "red"
     console.print(
         f"[{v_color}]Verdict:[/{v_color}] {verdict} · [dim]{report['passed']}/{report['total']} subsystems green in {report['elapsed_ms']}ms[/dim]"
+    )
+
+
+def _render_selftest_table(console: Console, report: Dict[str, Any]) -> None:
+    tbl = Table(
+        title=f"Aureon 8-Pillar Production Self-Test Scorecard (`aureon selftest` · {report.get('mode', 'full')})",
+        box=box.ROUNDED,
+        header_style="bold cyan",
+        expand=True,
+    )
+    tbl.add_column("Pillar", style="bold white", no_wrap=True)
+    tbl.add_column("Status", no_wrap=True)
+    tbl.add_column("Checks", justify="right", no_wrap=True)
+    tbl.add_column("Evidence Summary", style="white")
+    for pil in report.get("pillars") or []:
+        badge = "[bold green]PASS[/bold green]" if pil.get("ok") else "[bold red]FAIL[/bold red]"
+        chk_str = f"{pil.get('passed', 0)}/{pil.get('total', 0)}"
+        details = "; ".join(
+            f"{'✓' if c.get('ok') else '✗'} {c.get('name')}: {str(c.get('detail') or '')[:90]}"
+            for c in (pil.get("checks") or [])
+        )
+        tbl.add_row(str(pil.get("title") or pil.get("id")), badge, chk_str, details[:240])
+    console.print(tbl)
+    verdict = "100% PRODUCTION READY (Zero Scramble · Zero External Cloud LLMs · orders=0)" if report.get("ok") else "ISSUES DETECTED — Inspect failing pillar(s) above"
+    v_color = "green" if report.get("ok") else "red"
+    console.print(
+        f"[{v_color}]Verdict:[/{v_color}] {verdict} · "
+        f"[dim]{report.get('passed_pillars', 0)}/{report.get('total_pillars', 0)} pillars · "
+        f"{report.get('passed_checks', 0)}/{report.get('total_checks', 0)} checks in {report.get('elapsed_ms', 0)}ms[/dim]"
     )
 
 
@@ -762,6 +793,15 @@ def run_operational_repl(
         if low.startswith("/dashboard") or low.startswith("/hud"):
             watch_flag = "--watch" in low or " watch" in low
             run_live_dashboard(console, engine, watch=watch_flag, theme=active_theme)
+            continue
+
+        if low.startswith("/selftest"):
+            quick_flag = "--quick" in low or " quick" in low
+            with console.status(
+                f"[bold cyan]Running Aureon 8-Pillar Production Self-Test ({'quick' if quick_flag else 'full'})...[/bold cyan]"
+            ):
+                rep_st = run_production_selftest(engine, quick=quick_flag)
+            _render_selftest_table(console, rep_st)
             continue
 
         if low in ("/clear", "/banner"):
@@ -2781,6 +2821,14 @@ def build_cli_parser() -> argparse.ArgumentParser:
     # 3. doctor
     sub.add_parser("doctor", parents=[common], help="10-organ Flagship operational readiness & hardware preflight")
 
+    # 3a. selftest (8-pillar end-to-end CLI, coding, lexicon, memory, & anti-scramble LLM certification)
+    p_st = sub.add_parser(
+        "selftest",
+        parents=[common],
+        help="8-pillar end-to-end production self-test (CLI, tools, skills, coding, lexicon, math, memory, anti-scramble LLM)",
+    )
+    p_st.add_argument("--quick", action="store_true", help="Run fast offline-safe 8-pillar smoke certification")
+
     # 3b. dashboard / hud (Full-terminal Sovereign Cockpit TUI with --watch live refresh)
     for dash_alias in ("dashboard", "hud"):
         p_dash = sub.add_parser(
@@ -3094,6 +3142,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(rep, indent=2, ensure_ascii=False))
         else:
             _render_doctor_table(console, rep)
+        return 0 if rep["ok"] else 1
+
+    if cmd == "selftest":
+        rep = run_production_selftest(engine, quick=bool(getattr(args, "quick", False)))
+        if args.json:
+            print(json.dumps(rep, indent=2, ensure_ascii=False, default=str))
+        else:
+            _render_selftest_table(console, rep)
         return 0 if rep["ok"] else 1
 
     if cmd in ("dashboard", "hud"):

@@ -830,6 +830,54 @@ class DynamicLexiconEncyclopedia:
                                 "handler": "dynamic_lexicon_spelling",
                             }
 
+        # 2b. Compound definition + extra lexical facets ("Define serendipity and give its etymology")
+        m_comp = re.match(
+            r"^\s*(?:please\s+|can\s+you\s+)?(?:define|definition\s+of|meaning\s+of|what(?:'?s|\s+is)\s+the\s+(?:definition|meaning)\s+of)\s+"
+            r"(?:the\s+word\s+)?['\"]?([A-Za-z][A-Za-z'\-]{1,32})['\"]?\s+"
+            r"(?:and|with|plus)\s+(.+?)\s*\??$",
+            raw,
+            re.I,
+        ) or re.match(
+            r"^\s*what\s+does\s+(?:the\s+word\s+)?['\"]?([A-Za-z][A-Za-z'\-]{1,32})['\"]?\s+mean\s+"
+            r"(?:and|with|plus)\s+(.+?)\s*\??$",
+            raw,
+            re.I,
+        )
+        if m_comp:
+            cand_w = m_comp.group(1)
+            tail_low = m_comp.group(2).lower()
+            wants_etym = bool(re.search(r"\b(?:etymology|origin|come\s+from|root\s+word|derived)\b", tail_low))
+            wants_syn = bool(re.search(r"\bsynonyms?\b", tail_low))
+            wants_ant = bool(re.search(r"\b(?:antonyms?|opposites?)\b", tail_low))
+            wants_rhy = bool(re.search(r"\brhymes?\b", tail_low))
+            if (wants_etym or wants_syn or wants_ant or wants_rhy) and not cand_w.isupper() and not cand_w.endswith(("Error", "Exception")):
+                entry = self.lookup_word(cand_w)
+                et = self.lookup_etymology(cand_w) if wants_etym else None
+                syn = self.lookup_synonyms(cand_w) if wants_syn else None
+                ant = self.lookup_antonyms(cand_w) if wants_ant else None
+                rhy = self.lookup_rhymes(cand_w) if wants_rhy else None
+                if entry or et or syn or ant or rhy:
+                    sections: List[str] = []
+                    cites: List[str] = []
+                    if entry:
+                        def_lines = self._format_definition(entry).splitlines()
+                        if def_lines and def_lines[-1].startswith("[Layer 01 "):
+                            cites.append(def_lines.pop())
+                        sections.append("\n".join(def_lines).rstrip())
+                    if et:
+                        sections.append(f"**Etymology of `{et['word']}`:** {et['etymology']}")
+                        cites.append(f"[Layer 01 wiktionary_etymology | {et['word']} | {et['url']}]")
+                    if syn and syn.get("items"):
+                        sections.append(f"**Synonyms:** {', '.join(syn['items'][:8])}.")
+                    if ant and ant.get("items"):
+                        sections.append(f"**Antonyms:** {', '.join(ant['items'][:8])}.")
+                    if rhy and rhy.get("items"):
+                        sections.append(f"**Rhymes:** {', '.join(rhy['items'][:8])}.")
+                    body = "\n\n".join(s for s in sections if s)
+                    if cites:
+                        body = f"{body}\n" + "\n".join(dict.fromkeys(cites))
+                    return {"reply": body, "handler": "dynamic_lexicon_compound"}
+
         # 3. Etymology / word origin ("what is the etymology of robot", "where does the word X come from")
         m_etym = re.search(
             r"\b(?:etymology\s+(?:of|for)|origin\s+of\s+the\s+word|where\s+does\s+the\s+word)\s+['\"]?([A-Za-z'\-]{2,32})['\"]?(?:\s+come\s+from)?\s*\??$",

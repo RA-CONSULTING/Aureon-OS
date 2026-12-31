@@ -332,3 +332,61 @@ def test_pass26_senior_dev_multi_bug_doctest_zero_div_and_untested_file_self_rep
     )
     assert rep_notest["ok"] is True and "cleaned" in rep_notest["verified_code"] and "{cleand}" not in rep_notest["verified_code"]
 
+
+def test_pass28_merge_intervals_topo_sort_and_inline_average_repair() -> None:
+    # 1. `merge_intervals` must outrank `intervals_overlap` and preserve list/tuple item shape
+    r_mi = run_unified_coding_engine(
+        "Write a Python function merge_intervals(intervals) that merges overlapping [start, end] pairs.",
+        skip_llm_draft=True,
+        allow_otf_network=False,
+    )
+    assert r_mi["ok"] is True
+    assert r_mi["problem_family"] == "merge_intervals"
+    assert r_mi["primary_symbol"] == "merge_intervals"
+    assert r_mi["test_pilot"]["ok"] is True
+    ns_mi: dict[str, object] = {}
+    exec(r_mi["verified_code"], ns_mi)
+    fn_mi = ns_mi["merge_intervals"]
+    assert callable(fn_mi)
+    assert fn_mi([[1, 3], [8, 10], [2, 6]]) == [[1, 6], [8, 10]]
+    assert fn_mi([(1, 3), (2, 6)]) == [(1, 6)]
+
+    # 2. 1-arg `topological_sort(graph)` preserves name, handles adjacency dict, raises ValueError on cycle,
+    #    and preserves backwards-compatible 2-arg `(nodes, dependencies)` mode
+    r_ts = run_unified_coding_engine(
+        "Write a Python function topological_sort(graph) that detects cycles and raises ValueError on a cycle.",
+        skip_llm_draft=True,
+        allow_otf_network=False,
+    )
+    assert r_ts["ok"] is True
+    assert r_ts["primary_symbol"] == "topological_sort"
+    assert r_ts["test_pilot"]["ok"] is True
+    ns_ts: dict[str, object] = {}
+    exec(r_ts["verified_code"], ns_ts)
+    fn_ts = ns_ts["topological_sort"]
+    assert callable(fn_ts)
+    assert fn_ts({"a": ["b", "c"], "b": ["c"], "c": []}) == ["a", "b", "c"]
+    assert fn_ts(["a", "b", "c"], [("a", "b"), ("b", "c")]) == ["a", "b", "c"]
+
+    # 3. Zero-assertion inline `average(nums)` repair guards empty list -> 0.0 instead of ZeroDivisionError
+    r_avg = run_unified_coding_engine(
+        "Fix this buggy Python function:\n```python\n"
+        "def average(nums):\n"
+        "    total = 0\n"
+        "    for x in nums:\n"
+        "        total += x\n"
+        "    return total / len(nums)\n"
+        "```\nso an empty list returns 0.0 instead of ZeroDivisionError.",
+        skip_llm_draft=True,
+        allow_otf_network=False,
+    )
+    assert r_avg["ok"] is True
+    assert r_avg["test_pilot"]["ok"] is True
+    ns_avg: dict[str, object] = {}
+    exec(r_avg["verified_code"], ns_avg)
+    fn_avg = ns_avg["average"]
+    assert callable(fn_avg)
+    assert fn_avg([]) == 0.0
+    assert fn_avg([10, 20, 30]) == 20.0
+
+

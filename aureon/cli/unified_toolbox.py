@@ -44,6 +44,7 @@ from aureon.cli.oss_hub import (
     read_skill_md,
     ruff_lint_path,
 )
+from aureon.cli.production_selftest import run_production_selftest
 from aureon.cli.repo_ops import (
     repo_ast_outline,
     repo_codebase_bug_audit,
@@ -601,6 +602,22 @@ class UnifiedToolbox:
                 },
                 lambda a: repo_codebase_bug_audit(str(a.get("scope") or "")),
                 ["audit", "bugs", "codebase", "ruff", "ast", "repo"],
+            ),
+            (
+                "system_production_selftest",
+                "Run Aureon's 8-pillar end-to-end production self-test across CLI, 7-layer toolbox, skills, self-governance, coding organism, dictionary/encyclopedia, math/physics, 32K memory, and anti-scramble live LLM answers.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "quick": {
+                            "type": "boolean",
+                            "description": "Run fast offline-safe 8-pillar smoke mode (default true)",
+                        }
+                    },
+                    "required": [],
+                },
+                lambda a: run_production_selftest(quick=bool(a.get("quick", True))),
+                ["selftest", "production", "certification", "cli", "llm", "quality", "verification"],
             ),
             (
                 "ruff_check_file",

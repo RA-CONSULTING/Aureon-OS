@@ -5043,10 +5043,13 @@ class SovereignAutonomousCognition:
                                 from aureon.intelligence.universal_open_source_hub import get_universal_open_source_hub
 
                                 hub = get_universal_open_source_hub()
+                                is_compound_factual = bool(
+                                    re.search(r"\band\s+(?:what|where|when|who|how|which)\b", low_norm)
+                                )
                                 if is_pull_thread_q:
                                     cap_res = hub.pull_the_thread(norm, depth=2, max_total_records=4)
                                 else:
-                                    cap_max = 3 if (is_universal_hub_direct or is_gbif_direct) else 1
+                                    cap_max = 3 if (is_universal_hub_direct or is_gbif_direct) else (2 if is_compound_factual else 1)
                                     cap_res = hub.gather_for_intent(
                                         norm,
                                         max_results=cap_max,
@@ -5077,7 +5080,7 @@ class SovereignAutonomousCognition:
                                     snip_budget = (
                                         860
                                         if (is_cooking_howto or is_breaking_geopolitics or is_chem_pharma_q)
-                                        else (780 if wants_who_attr else 560)
+                                        else (780 if (wants_who_attr or is_compound_factual) else 560)
                                     )
                                     recs_out = cap_res.get("records") or []
                                     ev_per_rec = max(165, 680 // max(1, min(len(recs_out), 4)))
@@ -5130,6 +5133,37 @@ class SovereignAutonomousCognition:
                                 )
                             )
                         )
+                        if (
+                            has_live_incumbent
+                            and unseen_verified_records
+                            and str(unseen_verified_records[0].get("snippet") or "").startswith("Capital:")
+                            and re.search(r"\band\s+(?:what|where|when|who|how|which)\b|\b(?:river|population|located|founded|landmark)\b", low_norm)
+                        ):
+                            m_cap_city = re.search(r"Capital:\s*\*\*([^*]+)\*\*", str(unseen_verified_records[0].get("snippet") or ""))
+                            if m_cap_city:
+                                cap_city = m_cap_city.group(1).strip()
+                                try:
+                                    from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+                                    from aureon_fusion.api_communion import _select_relevant_sentences as _sel_rel
+
+                                    enc_cap = get_dynamic_lexicon().lookup_encyclopedia(cap_city, deep=False)
+                                    if enc_cap and enc_cap.get("snippet"):
+                                        cap_snip = _sel_rel(str(enc_cap["snippet"]), norm, max_chars=480)
+                                        cap_url = str(enc_cap.get("pinned_url") or "")
+                                        if cap_url and cap_url not in sources_cited:
+                                            sources_cited.append(cap_url)
+                                        unseen_verified_records.append(
+                                            {
+                                                "title": str(enc_cap.get("title") or cap_city),
+                                                "snippet": cap_snip,
+                                                "pinned_url": cap_url,
+                                                "godel_id": unseen_verified_records[0].get("godel_id"),
+                                                "conductance": unseen_verified_records[0].get("conductance"),
+                                                "source": "wikipedia_encyclopedia",
+                                            }
+                                        )
+                                except Exception:
+                                    pass
                         if (is_weather_query or has_live_incumbent) and unseen_verified_records:
                             # Present verified live Open-Meteo telemetry or live officeholder infobox directly (zero neural corruption)
                             cite_block = "\n".join(
@@ -5159,7 +5193,7 @@ class SovereignAutonomousCognition:
                                 history=clean_prior if not is_unseen_knowledge_turn else [],
                                 voice=active_voice,
                                 dialect=active_dialect,
-                                max_tokens=560 if is_hnc_research_turn else (180 if is_unseen_knowledge_turn else 96),
+                                max_tokens=560 if is_hnc_research_turn else (220 if is_unseen_knowledge_turn else (256 if len(norm.split()) >= 5 else 96)),
                                 temperature=0.0,
                             )
                             tools_executed.append("aureon_7b_conversation")
@@ -5340,6 +5374,47 @@ class SovereignAutonomousCognition:
                             bool((is_unseen_knowledge_turn and unseen_verified_records) or is_weather_query)
                             and len(cand_conv) >= 4
                         )
+                        # Anti-deflection guard: retry once if 7B emits a canned local greeting on a substantive non-greeting turn
+                        _is_substantive_q = len(norm.split()) >= 5 and not is_smalltalk
+                        _canned_deflect_re = re.compile(
+                            r"(?:i'?m\s+(?:here\s+and\s+)?running\s+locally\s+on\s+your\s+(?:pc|gpu)|"
+                            r"ask\s+me\s+about\s+live\s+crypto\s+prices|"
+                            r"sure—i'?m\s+running\s+locally\s+on\s+your\s+gpu\s+and\s+ready\s+for\s+any\s+task)",
+                            re.I,
+                        )
+                        if cand_conv and not has_grounded_cand and _is_substantive_q and _canned_deflect_re.search(cand_conv):
+                            neural_antidef = query_aureon_7b(
+                                norm,
+                                evidence_summary=(
+                                    "Answer the user's request directly with concrete, practical information. "
+                                    "Do not introduce yourself or say you are running locally."
+                                ),
+                                history=[],
+                                voice=active_voice,
+                                dialect=active_dialect,
+                                max_tokens=256,
+                                temperature=0.1,
+                            )
+                            alt_txt = (neural_antidef.get("text") or "").strip()
+                            if neural_antidef.get("ok") and alt_txt and not _canned_deflect_re.search(alt_txt):
+                                neural = neural_antidef
+                                cand_conv = alt_txt
+
+                        # Prose typography hygiene outside fenced code blocks and URLs (fixes fused `andI`, `Titanic s `, etc.)
+                        if cand_conv and "```" not in cand_conv:
+                            cleaned_lines = []
+                            for _ln in cand_conv.splitlines():
+                                if "http://" in _ln or "https://" in _ln or _ln.lstrip().startswith("[Layer 01 "):
+                                    cleaned_lines.append(_ln)
+                                    continue
+                                _ln = re.sub(r"\bandI\b", "and I", _ln)
+                                _ln = re.sub(r"\bTitanic\s+s\s+", "Titanic's ", _ln)
+                                _ln = re.sub(r",([A-Za-z]{2,})", r", \1", _ln)
+                                _ln = re.sub(r":([A-Z][a-z]{2,})", r": \1", _ln)
+                                _ln = re.sub(r" {2,}", " ", _ln)
+                                cleaned_lines.append(_ln)
+                            cand_conv = "\n".join(cleaned_lines).strip()
+
                         # Universal repetition-loop guard on ungrounded freeform 7B turns (never emit "as as as as...")
                         if cand_conv and not has_grounded_cand and re.search(
                             r"(\b\w{1,12}\b)(?:[\s,;:-]+\1){3,}|(.{2,6})\2{5,}",

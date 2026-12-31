@@ -34,6 +34,7 @@ class CodingSpec:
     problem_family: str = "general_python"
     tier: int = 1
     function_names: List[str] = field(default_factory=list)
+    function_args: List[str] = field(default_factory=list)
     class_names: List[str] = field(default_factory=list)
     return_annotation: str = ""
     embedded_code: str = ""
@@ -46,6 +47,13 @@ _FENCED_CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL | re.I
 _DEF_SIG_RE = re.compile(
     r"\bdef\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*([^\n:]+?))?(?=\s*(?:[:`.,;]|that\b|which\b|using\b|returning\b|to\b|$))",
     re.IGNORECASE,
+)
+_NATURAL_FN_SIG_RE = re.compile(
+    r"\bfunction\s+(?:(?:called|named)\s+)?`?([a-z_][A-Za-z0-9_]*)`?\s*\(([^)]*)\)",
+    re.IGNORECASE,
+)
+_BACKTICK_FN_SIG_RE = re.compile(
+    r"`([a-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)`",
 )
 _CLASS_SIG_RE = re.compile(
     r"\bclass\s+(?:(?:for|called|named)\s+(?:a|an)?\s*)?([A-Z][A-Za-z0-9_]+)\b",
@@ -345,7 +353,7 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "matrix_transpose", 1
     if "second largest" in hay or "second_largest" in hay or "second biggest" in hay:
         return "second_largest", 1
-    if re.search(r"\b(mean|median|average)\b", hay) and re.search(r"\b(list|numbers?|values?|array|stats|statistics)\b", hay):
+    if re.search(r"\b(median|mode)\b", hay) and re.search(r"\b(mean|median|mode|average|list|numbers?|values?|array|stats|statistics)\b", hay):
         return "mean_median_mode", 1
     if "email" in hay and re.search(r"\b(valid|validate|validator|check)\b", hay):
         return "is_valid_email", 1
@@ -386,14 +394,14 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "run_length_encode", 1
     if "longest common prefix" in hay or "longest_common_prefix" in hay:
         return "longest_common_prefix", 1
+    if "merge_intervals" in hay or ("merge" in hay and "interval" in hay):
+        return "merge_intervals", 1
     if "interval" in hay and ("overlap" in hay or "intersect" in hay):
         return "intervals_overlap", 1
     if ("bankaccount" in hay or "bank account" in hay) and re.search(r"\b(class|deposit|withdraw|balance)\b", hay):
         return "bank_account_class", 1
     if "eratosthenes" in hay or "primes_up_to" in hay or "prime_factors" in hay or "prime factorization" in hay:
         return "primes_and_factors", 1
-    if "merge_intervals" in hay or ("merge" in hay and "interval" in hay):
-        return "merge_intervals", 1
     if "fibonacci" in hay:
         return "fibonacci", 1
     if "factorial" in hay:
@@ -426,15 +434,36 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
     assertions = _extract_assertions(raw, embedded_raw)
     embedded_clean = _strip_trailing_assertions(embedded_raw)
 
+    import keyword as _kw
+
+    _RESERVED_FN = frozenset({"print", "len", "range", "list", "dict", "tuple", "set", "int", "str", "float", "bool", "assert"})
+
+    def _split_arg_names(raw_args: str) -> List[str]:
+        out_a: List[str] = []
+        for chunk in (raw_args or "").split(","):
+            nm = chunk.strip().split(":", 1)[0].split("=", 1)[0].strip().lstrip("*")
+            if nm and nm not in {"self", "cls"} and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nm):
+                out_a.append(nm)
+        return out_a
+
     fn_names: List[str] = []
+    fn_args: List[str] = []
     ret_ann = ""
     for m in _DEF_SIG_RE.finditer(raw):
         name = m.group(1)
         if name not in fn_names:
             fn_names.append(name)
+        if not fn_args:
+            fn_args = _split_arg_names(m.group(2))
         if not ret_ann and m.group(3):
             ret_ann = m.group(3).strip().strip("`.,;")
-    import keyword as _kw
+    for pat_fn in (_NATURAL_FN_SIG_RE, _BACKTICK_FN_SIG_RE):
+        for m in pat_fn.finditer(raw):
+            name = m.group(1)
+            if name not in fn_names and not _kw.iskeyword(name) and name not in _RESERVED_FN:
+                fn_names.append(name)
+                if not fn_args:
+                    fn_args = _split_arg_names(m.group(2))
 
     cls_names: List[str] = []
     for m in _CLASS_SIG_RE.finditer(raw):
@@ -457,8 +486,11 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
         try:
             tree = ast.parse(embedded_clean)
             for node in tree.body:
-                if isinstance(node, ast.FunctionDef) and node.name not in fn_names:
-                    fn_names.append(node.name)
+                if isinstance(node, ast.FunctionDef):
+                    if node.name not in fn_names:
+                        fn_names.append(node.name)
+                    if not fn_args:
+                        fn_args = [a.arg for a in node.args.args if a.arg not in {"self", "cls"}]
                 elif isinstance(node, ast.ClassDef) and node.name not in cls_names:
                     cls_names.append(node.name)
         except SyntaxError:
@@ -512,6 +544,7 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
         problem_family=family,
         tier=tier,
         function_names=fn_names,
+        function_args=fn_args,
         class_names=cls_names,
         return_annotation=ret_ann,
         embedded_code=embedded_clean,
@@ -637,10 +670,11 @@ def _kernel_primes_and_factors(spec: CodingSpec) -> Tuple[str, str, str]:
 def _kernel_merge_intervals(spec: CodingSpec) -> Tuple[str, str, str]:
     default_name = "merge_intervals"
     target = spec.function_names[0] if spec.function_names else default_name
-    code = '''def merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Sort and coalesce all overlapping or touching closed intervals."""
+    code = '''def merge_intervals(intervals: list[list[int]] | list[tuple[int, int]]) -> list[list[int]] | list[tuple[int, int]]:
+    """Sort and coalesce all overlapping or touching closed intervals, preserving list/tuple item type."""
     if not intervals:
         return []
+    as_list = isinstance(intervals[0], list)
     ordered = sorted((int(a), int(b)) for a, b in intervals)
     merged: list[tuple[int, int]] = [ordered[0]]
     for start, end in ordered[1:]:
@@ -649,7 +683,7 @@ def _kernel_merge_intervals(spec: CodingSpec) -> Tuple[str, str, str]:
             merged[-1] = (prev_start, max(prev_end, end))
         else:
             merged.append((start, end))
-    return merged
+    return [[a, b] for a, b in merged] if as_list else merged
 '''
     code = rename_primary_symbol_ast(code, default_name, target)
     return code, target, "O(n log n) sort-and-sweep interval merger coalescing overlapping and touching bounds."
@@ -1052,26 +1086,39 @@ def _kernel_topological_sort(spec: CodingSpec) -> Tuple[str, str, str]:
     code = '''from collections import deque
 
 
-def resolve_build_order(nodes: list[str], dependencies: list[tuple[str, str]]) -> list[str]:
-    """Topological build-order resolver (Kahn's algorithm) raising ValueError on cycles."""
-    unique_nodes: list[str] = list(dict.fromkeys(nodes))
-    node_set = set(unique_nodes)
-    for u, v in dependencies:
-        if u not in node_set:
-            unique_nodes.append(u)
-            node_set.add(u)
-        if v not in node_set:
-            unique_nodes.append(v)
-            node_set.add(v)
-    adj: dict[str, list[str]] = {n: [] for n in unique_nodes}
-    indeg: dict[str, int] = {n: 0 for n in unique_nodes}
-    for u, v in dependencies:
+def resolve_build_order(nodes_or_graph, dependencies=None) -> list:
+    """Topological sort (Kahn's algorithm) accepting either an adjacency dict `{u: [v, ...]}` or `(nodes, dependencies)`, raising ValueError on cycles."""
+    if isinstance(nodes_or_graph, dict) and dependencies is None:
+        unique_nodes = list(nodes_or_graph.keys())
+        node_set = set(unique_nodes)
+        edges = []
+        for u, nbrs in nodes_or_graph.items():
+            for v in nbrs:
+                if v not in node_set:
+                    unique_nodes.append(v)
+                    node_set.add(v)
+                edges.append((u, v))
+    else:
+        deps = dependencies or []
+        unique_nodes = list(dict.fromkeys(nodes_or_graph))
+        node_set = set(unique_nodes)
+        edges = list(deps)
+        for u, v in edges:
+            if u not in node_set:
+                unique_nodes.append(u)
+                node_set.add(u)
+            if v not in node_set:
+                unique_nodes.append(v)
+                node_set.add(v)
+    adj = {n: [] for n in unique_nodes}
+    indeg = {n: 0 for n in unique_nodes}
+    for u, v in edges:
         if u == v:
             raise ValueError("cycle detected")
         adj[u].append(v)
         indeg[v] += 1
     queue = deque(n for n in unique_nodes if indeg[n] == 0)
-    order: list[str] = []
+    order = []
     while queue:
         cur = queue.popleft()
         order.append(cur)
@@ -3112,11 +3159,21 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             ])
     elif fam == "topological_build_order":
         fn = sym or "resolve_build_order"
-        blocks.extend([
-            f'_ord = {fn}(["a", "b", "c"], [("a", "b"), ("b", "c")])',
-            'assert _ord == ["a", "b", "c"]',
-            'try:\n    ' + fn + '(["a", "b"], [("a", "b"), ("b", "a")])\n    raise AssertionError("expected ValueError on cycle")\nexcept ValueError:\n    pass',
-        ])
+        is_graph_1arg = (len(spec.function_args) == 1) or (
+            "graph" in spec.raw_prompt.lower() and "dependencies" not in spec.raw_prompt.lower()
+        )
+        if is_graph_1arg:
+            blocks.extend([
+                f'assert {fn}({{"a": ["b", "c"], "b": ["c"], "c": []}}) == ["a", "b", "c"]',
+                f'assert {fn}({{}}) == []',
+                'try:\n    ' + fn + '({"a": ["b"], "b": ["a"]})\n    raise AssertionError("expected ValueError on cycle")\nexcept ValueError:\n    pass',
+            ])
+        else:
+            blocks.extend([
+                f'_ord = {fn}(["a", "b", "c"], [("a", "b"), ("b", "c")])',
+                'assert _ord == ["a", "b", "c"]',
+                'try:\n    ' + fn + '(["a", "b"], [("a", "b"), ("b", "a")])\n    raise AssertionError("expected ValueError on cycle")\nexcept ValueError:\n    pass',
+            ])
     elif fam == "token_bucket_rate_limiter":
         cls = sym or "TokenBucketLimiter"
         blocks.extend([

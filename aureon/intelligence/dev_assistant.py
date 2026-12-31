@@ -2184,6 +2184,60 @@ def _handle_dev_utilities(text: str) -> str | None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _handle_senior_dev_guidance(text: str) -> str | None:
+    low = text.lower()
+    # 1. Debugging flaky / intermittent async Python tests
+    if (
+        ("flaky" in low and re.search(r"\b(test|tests|pytest|async|asyncio|ci)\b", low))
+        or ("async" in low and "test" in low and re.search(r"\b(debug|debugging|tips?|fix|intermittent|race|hang)\b", low))
+    ):
+        return (
+            "Here are **4 practical senior-dev steps for debugging a flaky async Python test**:\n"
+            "1. **Eliminate wall-clock `asyncio.sleep()` races:** Replace fixed sleeps with deterministic synchronization primitives (`asyncio.Event`, `asyncio.Queue`, or explicit conditions wrapped in `asyncio.wait_for(..., timeout=...)`) and inject fake/monotonic clocks for timeout logic.\n"
+            "2. **Isolate the event loop & cancel leaked background tasks:** Ensure every test uses a fresh function-scoped event loop (`pytest-asyncio`) and awaits/cancels every `asyncio.create_task(...)` in teardown — unawaited tasks bleed across tests and cause random `Event loop is closed` failures.\n"
+            "3. **Turn on async diagnostics & stress-reproduce locally:** Run with `PYTHONASYNCIODEBUG=1` (surfaces slow callbacks and unawaited coroutines) and stress-loop the suspect test (`pytest path/to/test.py -k test_name --count=30` or `for i in range(30)`) alongside `--randomly` to catch hidden test-order or shared-global coupling.\n"
+            "4. **Mock external I/O & pin nondeterminism:** Stub real sockets/HTTP calls, bind ephemeral local ports (`port=0`), and seed `random` so timing jitter cannot alter execution order."
+        )
+
+    # 2. Safe large-codebase / legacy refactoring strategy
+    if (
+        "refactor" in low
+        and re.search(r"\b(overwhelm\w*|huge|large|massive|legacy|safe\w*|break\s+it\s+down|strategy|plan|senior|approach|steps?)\b", low)
+    ):
+        return (
+            "Here is a battle-tested **senior-developer playbook for breaking down a huge refactor safely**:\n"
+            "1. **Lock in characterization tests first:** Before moving a single line, write high-level integration/golden tests around the current observable behavior so you get an instant red/green safety net.\n"
+            "2. **Carve thin vertical slices (Strangler Fig pattern):** Never run a multi-week big-bang rewrite branch. Identify one clean module boundary (a seam), route one slice through the new implementation behind an adapter or feature flag, and keep `main` green and releasable after every small PR.\n"
+            "3. **Separate structural edits from behavior changes:** Keep pure renames/file splits in dedicated mechanical commits (zero logic edits) and behavior changes in tiny follow-up commits so `git bisect` and code review stay effortless.\n"
+            "4. **Automate ratchets at every step:** Run static analysis (`ruff`/`mypy`) and targeted `pytest` suites after each slice, track remaining legacy call sites in a short checklist, and delete dead paths as soon as the last caller migrates."
+        )
+
+    # 3. Code review / production readiness checklist
+    if re.search(r"\b(code\s+review|production\s+readiness|prod\s+readiness)\b", low) and re.search(
+        r"\b(checklist|tips?|best\s+practices?|guide|steps?)\b", low
+    ):
+        return (
+            "**Production-Grade Code Review & Readiness Checklist:**\n"
+            "1. **Correctness & edge cases:** Empty/null inputs, boundary conditions, idempotency, retries, and resource cleanup (`with`/context managers).\n"
+            "2. **Security & secrets:** No hardcoded credentials, validated inputs/paths, safe subprocess/SQL parameterization, least-privilege permissions.\n"
+            "3. **Reliability & observability:** Explicit timeouts on network/I/O, structured error handling (never silent bare `except`), actionable logs/metrics.\n"
+            "4. **Verification & rollback:** Deterministic unit + integration tests covering the exact regression, clean static lint (`ruff`), and a low-risk rollback path."
+        )
+
+    # 4. Python performance / memory profiling
+    if re.search(r"\b(profil\w*|bottleneck|memory\s+leak)\b", low) and "python" in low and re.search(
+        r"\b(how|tips?|slow|cpu|memory|performance|debug)\b", low
+    ):
+        return (
+            "**Practical Python Performance & Memory Profiling Workflow:**\n"
+            "1. **Measure before optimizing:** Use `time.perf_counter()` on a reproducible benchmark so every change is backed by numbers.\n"
+            "2. **CPU hotspots:** Run `python -m cProfile -s cumtime script.py` (or `py-spy top --pid <PID>` for live sampling flamegraphs with near-zero overhead).\n"
+            "3. **Memory growth & leaks:** Enable stdlib `tracemalloc.start()` and diff `snapshot2.compare_to(snapshot1, 'lineno')` to pinpoint exact allocating lines.\n"
+            "4. **Fix algorithmic complexity first:** Replace O(n^2) list scans with `set`/`dict` lookups, batch I/O, and vectorize tight numeric loops before micro-optimizing syntax."
+        )
+    return None
+
+
 def try_dev_assistant(last_user: str) -> Dict[str, str] | None:
     """Return {"reply", "handler"} for confidently handled dev/debugging prompts, else None."""
     text = (last_user or "").strip()
@@ -2191,6 +2245,7 @@ def try_dev_assistant(last_user: str) -> Dict[str, str] | None:
         return None
     for name, fn in (
         ("local_repo_inspector", _handle_local_repo_awareness),
+        ("senior_dev_guidance", _handle_senior_dev_guidance),
         ("dev_utility", _handle_dev_utilities),
         ("web_dev_concept", _handle_web_dev_concepts),
         ("dockerfile_generator", _handle_dockerfile),

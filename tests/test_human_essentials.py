@@ -1102,6 +1102,61 @@ def test_pass26_senior_dev_debugging_git_http_concurrency_and_database_diagnosti
     assert r_nosql is not None and "NoSQL" in r_nosql["reply"] and "ACID" in r_nosql["reply"]
 
 
+def test_pass28_compound_math_dual_units_lexicon_eli5_and_senior_dev_guidance(tmp_path) -> None:
+    from aureon.intelligence.dynamic_lexicon_encyclopedia import DynamicLexiconEncyclopedia
+
+    # 1. Compound arithmetic with thousands separator, inline % of, and sqrt()
+    r_math = try_human_essentials("What is 17.5% of 2,480 plus sqrt(144)?", [])
+    assert r_math is not None and "446" in r_math["reply"]
+
+    # 2. Multi-clause dual unit conversion
+    r_unit = try_human_essentials("Convert 72 degrees Fahrenheit to Celsius and 100 km/h to mph", [])
+    assert r_unit is not None and "22.22" in r_unit["reply"] and "62.1371" in r_unit["reply"]
+
+    # 3. Compound dictionary define + etymology (offline cache fixture)
+    lex = DynamicLexiconEncyclopedia(cache_path=tmp_path / "lex_compound.json")
+    lex._put_cached(
+        "words",
+        "serendipity",
+        {
+            "word": "serendipity",
+            "phonetic": "/ˌsɛɹənˈdɪpɪti/",
+            "meanings": [{"pos": "noun", "definitions": ["A fortunate accidental discovery."]}],
+            "examples": [],
+            "synonyms": ["chance", "fluke"],
+            "source": "wiktionary",
+            "url": "https://en.wiktionary.org/wiki/serendipity",
+        },
+    )
+    lex._put_cached(
+        "etymologies",
+        "serendipity",
+        {
+            "word": "serendipity",
+            "etymology": "Coined by Horace Walpole in 1754 from the Persian fairy tale The Three Princes of Serendip.",
+            "url": "https://en.wiktionary.org/wiki/serendipity#Etymology",
+        },
+    )
+    r_comp = lex.handle("Define serendipity and give its etymology")
+    assert r_comp is not None and r_comp["handler"] == "dynamic_lexicon_compound"
+    assert "fortunate accidental discovery" in r_comp["reply"].lower()
+    assert "horace walpole" in r_comp["reply"].lower()
+
+    # 4. ELI5 "to a 10 year old" & everyday analogies
+    r_rec = try_human_essentials("Explain recursion to a 10 year old with a simple everyday analogy.", [])
+    assert r_rec is not None and "nesting dolls" in r_rec["reply"].lower() and "base case" in r_rec["reply"].lower()
+
+    # 5. Senior-dev guidance playbooks (flaky async tests & safe large refactor)
+    r_flaky = try_human_essentials("Give me 3 practical tips for debugging a flaky async Python test.", [])
+    assert r_flaky is not None and "asyncio.Event" in r_flaky["reply"] and "event loop" in r_flaky["reply"].lower()
+    r_ref = try_human_essentials(
+        "I'm feeling overwhelmed with a huge codebase refactor. How should I break it down safely as a senior developer?",
+        [],
+    )
+    assert r_ref is not None and "strangler fig" in r_ref["reply"].lower() and "characterization" in r_ref["reply"].lower()
+
+
+
 
 
 

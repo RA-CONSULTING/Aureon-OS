@@ -730,8 +730,11 @@ def _handle_practical_howto(text: str) -> Optional[str]:
                 "4. **Reassemble & test** — tighten snugly without over-torquing, turn the water back on slowly, and check for drips."
             )
 
-    # ELI5 / "like I'm 10" explanations of foundational concepts
-    if re.search(r"\b(?:like\s+i'?m\s+(?:five|ten|\d+)|eli5|for\s+a\s+(?:kid|child|10[- ]year[- ]old|5[- ]year[- ]old))\b", low):
+    # ELI5 / "to a 10 year old" / everyday analogy explanations of foundational concepts
+    if re.search(
+        r"\b(?:like\s+i'?m\s+(?:five|ten|\d+)|eli5|(?:for|to)\s+a\s+(?:kid|child|\d+[- ]year[- ]old|ten[- ]year[- ]old|five[- ]year[- ]old|beginner)|with\s+a\s+simple\s+(?:everyday\s+)?analogy)\b",
+        low,
+    ):
         if "recursion" in low:
             return (
                 "Imagine a set of **Russian nesting dolls** — you open the biggest doll and find a slightly smaller doll inside, "
@@ -749,6 +752,26 @@ def _handle_practical_howto(text: str) -> Optional[str]:
             return (
                 "Think of an **API** like a **waiter in a restaurant**. You (one app) look at the menu and tell the waiter what you want; "
                 "the waiter takes your order to the kitchen (another server/database) and brings back your food — you don't have to walk into the kitchen yourself."
+            )
+        if "cach" in low:
+            return (
+                "Think of **caching** like keeping the 3 books you read every day on your **desk** instead of walking all the way down to the library every time. "
+                "Checking the desk (the **cache**) is almost instant; only if a book isn't there (a **cache miss**) do you make the slow trip to the library (the database or network)."
+            )
+        if "encrypt" in low:
+            return (
+                "Think of **encryption** like putting a note inside a **padlocked metal box** before handing it to a courier. "
+                "Anyone can carry or see the outside of the box, but only the person holding the matching **key** can unlock it and read the message inside."
+            )
+        if "neural network" in low:
+            return (
+                "Think of a **neural network** like teaching a child to recognize dogs by showing thousands of flashcards. "
+                "At first they guess randomly and you tell them 'right' or 'wrong' — each tiny correction nudges their mental rules (called **weights**) until they can spot a brand-new dog they've never seen before."
+            )
+        if re.search(r"\bgit\b", low):
+            return (
+                "Think of **Git** like **save-points in a video game** for your code. Every time you make progress you save a checkpoint (**commit**); "
+                "you can even test a risky idea on a parallel timeline (**branch**) and jump back to an earlier save-point if anything breaks."
             )
     return None
 

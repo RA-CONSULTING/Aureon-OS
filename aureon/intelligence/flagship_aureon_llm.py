@@ -1524,6 +1524,9 @@ class FlagshipAureonLLM:
             and "### Autonomous Multi-Step Execution Report" not in last_user
             and re.search(
                 r"(?:\b(?:run|execute|check)\s+(?:ruff|pytest)\b|\bpytest\s+(?:tests/|-[a-z])|"
+                r"\b(?:audit\s+(?:the\s+)?codebase|codebase\s+(?:bug\s+)?audit|bug\s+audit|repo\s+audit|scan\s+(?:the\s+)?codebase)\b|"
+                r"\b(?:selftest|self[- ]?test|production\s+readiness|test\s+system\s+and\s+cli|certify\s+system)\b|"
+                r"\b(?:fix|repair|self[- ]?repair)\s+(?:aureon|scripts)/[A-Za-z0-9_./-]+\.py\b|"
                 r"\b(?:run|check|show)\s+git\s+(?:status|diff)\b|^\s*git\s+(?:status|diff)\s*$|\brepo\s+tree\b|\bdirectory\s+tree\b|"
                 r"\b(?:outline|ast|read|show\s+lines\s+\d+.*of)\s+(?:aureon|scripts|tests|skills|docs|mcp|training)/|"
                 r"\btouch\s+module\s+aureon\.|"

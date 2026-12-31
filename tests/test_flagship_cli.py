@@ -457,6 +457,45 @@ def test_cli_repo_audit_and_orchestrator_routing() -> None:
     assert plan[0]["tool"] == "repo_codebase_bug_audit"
 
 
+def test_cli_production_selftest_wiring_and_anti_scramble() -> None:
+    from aureon.cli.flagship_cli import KNOWN_SUBCOMMANDS, build_cli_parser
+    from aureon.cli.production_selftest import has_scramble_or_deflection
+    from aureon.cli.tool_use_orchestrator import AutonomousToolUseOrchestrator
+    from aureon.cli.unified_toolbox import get_unified_toolbox
+    from aureon.intelligence.flagship_aureon_llm import FlagshipAureonLLM
+
+    # 1. CLI subcommand & parser expose `selftest --quick --json`
+    assert "selftest" in KNOWN_SUBCOMMANDS
+    parsed = build_cli_parser().parse_args(["selftest", "--quick", "--json"])
+    assert parsed.subcommand == "selftest" and parsed.quick is True and parsed.json is True
+
+    # 2. `system_production_selftest` is registered & routed by AutonomousToolUseOrchestrator
+    tb = get_unified_toolbox(refresh_skills=False)
+    insp = tb.inspect("system_production_selftest")
+    assert insp["ok"] is True and insp["effect"] == "read_only"
+
+    orch = AutonomousToolUseOrchestrator(toolbox=tb)
+    plan = orch.plan_steps("run quick production selftest")
+    assert len(plan) == 1
+    assert plan[0]["tool"] == "system_production_selftest"
+    assert plan[0]["arguments"] == {"quick": True}
+
+    # 3. Anti-scramble & anti-deflection detector catches known defects and accepts clean prose
+    assert has_scramble_or_deflection("Define serendipity", "Srendipoyity is a great word")[0] is True
+    assert has_scramble_or_deflection("Explain recursion to a 10 year old", "alarithtical problems:Youstart")[0] is True
+    assert has_scramble_or_deflection("Run a codebase bug audit on aureon/cli", "I'm here and running locally on your PC.")[0] is True
+    assert has_scramble_or_deflection("Define serendipity", "**serendipity**: fortunate accidental discovery.")[0] is False
+
+    # 4. Flagship Mode A3 routes natural-language codebase audit directly to `repo_codebase_bug_audit`
+    eng = FlagshipAureonLLM(allow_network=False)
+    res_nl = eng.complete([{"role": "user", "content": "Run a codebase bug audit on aureon/cli"}], enable_on_the_fly=True)
+    assert res_nl["ok"] is True
+    assert res_nl["mode"] == "unified_flagship_frontier_orchestrator"
+    assert "repo_codebase_bug_audit" in (res_nl.get("tools_executed") or [])
+    assert has_scramble_or_deflection("Run a codebase bug audit on aureon/cli", res_nl["reply"])[0] is False
+
+
+
 
 
 

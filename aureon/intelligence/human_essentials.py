@@ -1177,12 +1177,23 @@ def handle_arithmetic(last_user: str) -> Optional[str]:
         return f"The square root of {_fmt_num(a)} is **{_fmt_num(math.sqrt(a))}**."
 
     expr = _MATH_PREFIX_RE.sub("", low, count=1)
+    expr = re.sub(r"(?<=\d),(?=\d{3}\b)", "", expr)
+    expr = re.sub(
+        r"(-?\d+(?:\.\d+)?)\s*(?:%|percent|per\s+cent)\s+of\s+(-?\d+(?:\.\d+)?)",
+        r"((\1/100)*\2)",
+        expr,
+    )
+    expr = re.sub(r"\bsquare\s+root\s+of\s+(\d+(?:\.\d+)?)", r"sqrt(\1)", expr)
     for pat, rep in _WORD_OPS:
         expr = re.sub(pat, rep, expr)
     expr = expr.replace(",", "").strip()
-    if not re.fullmatch(r"[\d\s.+\-*/%()]+", expr or ""):
+    check_expr = re.sub(r"\b(?:sqrt|abs|round)(?=\s*\()", "", expr or "")
+    if not re.fullmatch(r"[\d\s.+\-*/%()]+", check_expr):
         return None
-    if not re.search(r"\d\s*(?:\*\*|[+\-*/%])\s*[\d(]", expr):
+    if not (
+        re.search(r"[\d)]\s*(?:\*\*|[+\-*/%])\s*[\d(a-z]", expr)
+        or re.search(r"\b(?:sqrt|abs|round)\s*\(", expr)
+    ):
         return None
     try:
         val = _safe_eval(ast.parse(expr, mode="eval"))
@@ -1350,8 +1361,8 @@ def _norm_unit(u: str) -> str:
     return re.sub(r"\s+", " ", u.replace("°", "").strip().lower())
 
 
-def handle_unit_conversion(last_user: str) -> Optional[str]:
-    text = last_user.strip().rstrip("?.! ")
+def _convert_single_unit_clause(text: str) -> Optional[str]:
+    text = text.strip().rstrip("?.! ")
     # 0. Compound imperial / mixed units ("5 stone 4 pounds to kilograms", "how many kg is 12 stone 6 pounds")
     mc = _COMPOUND_CONVERT_RE.search(text)
     if mc:
@@ -1422,6 +1433,21 @@ def handle_unit_conversion(last_user: str) -> Optional[str]:
     base = val * _LINEAR[fa[1]][1]
     out = base / _LINEAR[fb[1]][1]
     return f"{_fmt_num(round(val, 4))} {fa[1]} is **{_fmt_num(round(out, 4))} {fb[1]}**."
+
+
+def handle_unit_conversion(last_user: str) -> Optional[str]:
+    text = last_user.strip().rstrip("?.! ")
+    # Multi-clause independent unit conversions ("Convert 72 degrees Fahrenheit to Celsius and 100 km/h to mph")
+    parts = re.split(r"(?:\s*;\s*|\s+and\s+(?=(?:convert\s+)?-?\d))", text, flags=re.I)
+    if len(parts) >= 2 and re.search(r"\b(?:to|in|into|as)\b", parts[0], re.I):
+        rendered: List[str] = []
+        for p in parts:
+            one = _convert_single_unit_clause(p)
+            if one:
+                rendered.append(one)
+        if len(rendered) >= 2:
+            return "\n".join(f"- {r}" for r in rendered)
+    return _convert_single_unit_clause(text)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

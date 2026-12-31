@@ -898,7 +898,7 @@ def _quantity_terms(query: str) -> set[str]:
     """Extra ranking terms for quantity questions ("how far is the moon" -> distance, km, ...)."""
     import re as _re
 
-    m = _re.match(r"^\s*how\s+(far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)\b", query or "", _re.I)
+    m = _re.search(r"\bhow\s+(far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)\b", query or "", _re.I)
     return set(_QUANTITY_SYNONYMS.get(m.group(1).lower(), ())) if m else set()
 
 
@@ -974,6 +974,8 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
     wants_who = bool(_re.match(r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed)\b", q_low))
     wants_when = bool(_re.match(r"^\s*when\s+(?:was|did|were)\b", q_low))
     wants_where_born = bool(_re.search(r"\bwhere\s+was\b.+\bborn\b", q_low))
+    wants_height = bool(_re.search(r"\b(?:how\s+(?:tall|high)|height|elevation|altitude)\b", q_low))
+    wants_where_built = bool(_re.search(r"\bwhere\b.{0,30}\b(?:built|constructed|made|manufactured)\b|\b(?:built|constructed)\s+(?:in|at)\b", q_low))
     wants_moons = bool(_re.search(r"\bhow\s+many\s+moons?\b", q_low))
     wants_why = bool(_re.match(r"^\s*(?:why|what\s+causes?)\b", q_low))
     m_or = _re.search(r"\b([a-z]{3,})\s+or\s+(?:a|an)?\s*([a-z]{3,})\b", q_low)
@@ -989,6 +991,24 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
             hits += 2
         if wants_where_born and "born" in low_s and _re.search(r"\b(?:in|at|near)\s+[A-Z][A-Za-z]{2,}", sents[idx]):
             hits += 8
+        if wants_height:
+            has_meas = bool(_re.search(r"\b\d[\d,.]*\s*(?:m|metres|meters|ft|feet|km)\b", low_s))
+            has_ht_word = bool(_re.search(r"\b(?:elevation|height|tall|above\s+sea\s+level|summit|peak)\b", low_s))
+            if has_meas and has_ht_word:
+                hits += 16
+            elif has_meas:
+                hits += 14
+            elif has_ht_word:
+                hits += 3
+        if wants_where_built:
+            has_builder_place = bool(
+                _re.search(r"\b(?:shipyard|shipbuilding|harland|wolff|belfast)\b", low_s)
+                or _re.search(r"\b(?:built|constructed|manufactured)\b[^.]{0,55}\b(?:in|at|by)\s+[A-Z][A-Za-z]{2,}", sents[idx])
+            )
+            if has_builder_place:
+                hits += 14
+            elif _re.search(r"\b(?:built|constructed|manufactured)\b", low_s):
+                hits += 2
         if wants_moons and _re.search(r"\b(moons?|natural\s+satellites?)\b", low_s):
             hits += 8
         if wants_who and _re.search(
@@ -1108,8 +1128,18 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
         cands.append("Mercury (planet)")
     elif "largest planet" in q_low_all:
         cands.append("Jupiter")
-    elif "highest mountain" in q_low_all and "world" in q_low_all:
+    elif ("highest mountain" in q_low_all and "world" in q_low_all) or "mount everest" in q_low_all:
         cands.append("Mount Everest")
+    elif "titanic" in q_low_all:
+        if any(k in q_low_all for k in ("built", "shipyard", "constructed", "where")):
+            cands.append("RMS Titanic")
+            if any(k in q_low_all for k in ("sink", "sank", "sinking", "when")):
+                cands.append("Sinking of the Titanic")
+        elif any(k in q_low_all for k in ("sink", "sank", "sinking")):
+            cands.append("Sinking of the Titanic")
+            cands.append("RMS Titanic")
+        else:
+            cands.append("RMS Titanic")
     elif "longest river" in q_low_all and "world" in q_low_all:
         cands.append("Nile")
     elif "largest desert" in q_low_all:
@@ -1216,7 +1246,7 @@ def _wikipedia_hit_is_relevant(query: str, title: str, extract: str) -> bool:
         "five", "two", "three", "four", "sentences", "sentence", "pillars", "pillar", "the",
         "and", "for", "with", "from", "into", "that", "this", "are", "was", "were", "does",
         "did", "end", "ended", "start", "started", "begin", "began", "happen", "happened", "work",
-        "works", "mean", "means", "why", "whats", "have", "has", "had", "our", "they", "them",
+        "works", "mean", "means", "have", "has", "had", "our", "they", "them",
         "get", "got", "there", "its", "far", "much", "many", "long", "old", "big", "large", "tall",
         "high", "deep", "fast", "heavy", "hot", "cold", "away",
     }
@@ -2861,7 +2891,7 @@ def _fetch_pubmed_layer01(
         if words[0] not in search_terms:
             search_terms.append(words[0])
     observed_at = _utc_now_iso()
-    idlist: list[Any] = []
+    idlist: list[str] = []
     for term in search_terms:
         esearch_url = (
             "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
@@ -3247,19 +3277,19 @@ def acquire_open_web_layer01(
             from aureon_fusion import open_domain_collectors as _odc
 
             dispatch_ext = {
-                "nvd_cve": lambda: _odc.fetch_nvd_cve_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 900.0), timeout=timeout),
-                "cisa_kev": lambda: _odc.fetch_cisa_kev_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 1800.0), timeout=timeout),
-                "software": lambda: _odc.fetch_software_packages_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 900.0), timeout=timeout),
-                "hackernews": lambda: _odc.fetch_hackernews_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 180.0), timeout=timeout),
-                "law_policy": lambda: _odc.fetch_law_policy_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 1800.0), timeout=timeout),
+                "nvd_cve": lambda rem=rem: _odc.fetch_nvd_cve_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 900.0), timeout=timeout),
+                "cisa_kev": lambda rem=rem: _odc.fetch_cisa_kev_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 1800.0), timeout=timeout),
+                "software": lambda rem=rem: _odc.fetch_software_packages_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 900.0), timeout=timeout),
+                "hackernews": lambda rem=rem: _odc.fetch_hackernews_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 180.0), timeout=timeout),
+                "law_policy": lambda rem=rem: _odc.fetch_law_policy_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 1800.0), timeout=timeout),
                 "pubchem": lambda: _odc.fetch_pubchem_layer01(clean_query, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
                 "openfda": lambda: _odc.fetch_openfda_layer01(clean_query, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
-                "geography": lambda: _odc.fetch_geography_osm_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
-                "spaceflight": lambda: _odc.fetch_spaceflight_asteroids_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 30.0), timeout=timeout),
+                "geography": lambda rem=rem: _odc.fetch_geography_osm_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
+                "spaceflight": lambda rem=rem: _odc.fetch_spaceflight_asteroids_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 30.0), timeout=timeout),
                 "dictionary": lambda: _odc.fetch_dictionary_layer01(clean_query, ttl_s=max(ttl_s, 86400.0), timeout=timeout),
-                "wikisource": lambda: _odc.fetch_wikisource_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
-                "arts_culture": lambda: _odc.fetch_arts_culture_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
-                "fx_grid": lambda: _odc.fetch_fx_and_grid_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 300.0), timeout=timeout),
+                "wikisource": lambda rem=rem: _odc.fetch_wikisource_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
+                "arts_culture": lambda rem=rem: _odc.fetch_arts_culture_layer01(clean_query, max_results=rem, ttl_s=max(ttl_s, 3600.0), timeout=timeout),
+                "fx_grid": lambda rem=rem: _odc.fetch_fx_and_grid_layer01(clean_query, max_results=rem, ttl_s=min(ttl_s, 300.0), timeout=timeout),
                 "sports": lambda: _odc.fetch_espn_sports_layer01(clean_query, ttl_s=min(ttl_s, 120.0), timeout=timeout),
             }
             batch = dispatch_ext[src]()

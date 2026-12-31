@@ -922,10 +922,25 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
             f"_r1 = {call_1}\n_r2 = {call_2}\nassert not isinstance(_r1, bool)\nassert not (_r1 == _r2 and _r1 in (0, 0.0, '', [], {{}}, None)){inj_check}",
             "",
         )
+    empty_chk = ""
+    if (
+        len(req_args) == 1
+        and sample_args_1[0].startswith("[")
+        and ("empty" in low_p or "zerodivision" in low_p or re.search(r"/\s*len\s*\(", cand_code))
+    ):
+        m_emp = re.search(
+            r"empty\s+(?:list|input|sequence|array)\s+(?:returns?|gives?|yields?)\s+([0-9.\-]+|None|True|False|\[\]|\{\}|""|'')",
+            prompt,
+            re.I,
+        )
+        if m_emp:
+            empty_chk = f"\nassert {fn.name}([]) == {m_emp.group(1)}"
+        elif "zerodivision" in low_p:
+            empty_chk = f"\nassert {fn.name}([]) in (0, 0.0, None)"
     if req_args:
         return (
             True,
-            f"_r1 = {call_1}\n_r2 = {call_2}\nassert not (_r1 == _r2 and _r1 in (0, 0.0, '', [], {{}}, None))",
+            f"_r1 = {call_1}\n_r2 = {call_2}\nassert not (_r1 == _r2 and _r1 in (0, 0.0, '', [], {{}}, None)){empty_chk}",
             "",
         )
     return True, f"_smoke_res = {call_1}\nassert _smoke_res is not None", ""
