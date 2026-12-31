@@ -740,7 +740,13 @@ def _render_studio_html(nonce: str) -> str:
     <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden="until-found">
       <div class="panel-inner">
         <article class="card">
-          <h2><span>32K Sovereign Flagship Chat</span><span class="mono muted">5W+H Feedback Loop · Self-Governed</span></h2>
+          <h2>
+            <span>32K Sovereign Flagship Chat &amp; Guided Build Designer</span>
+            <span class="row">
+              <button type="button" class="btn" id="btn-start-interview">Guided Build Interview</button>
+              <span class="mono muted">5W+H · Self-Governed</span>
+            </span>
+          </h2>
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
           <form id="chat-form" class="row">
             <input id="chat-input" type="text" class="grow" placeholder="Ask Aureon anything, design a system, solve physics, or query the 73-language Atlas…" autocomplete="off" required>
@@ -1197,6 +1203,12 @@ def _render_studio_html(nonce: str) -> str:
       }
     });
 
+    $("btn-start-interview").addEventListener("click", () => {
+      const inp = $("chat-input");
+      inp.value = "help me build a custom software system";
+      inp.focus();
+      $("chat-form").requestSubmit();
+    });
     $("btn-refresh").addEventListener("click", () => { loadTelemetry(); loadAudit(false); loadCompilers(); loadApps(); });
     $("btn-run-audit").addEventListener("click", async () => {
       $("btn-run-audit").disabled = true;

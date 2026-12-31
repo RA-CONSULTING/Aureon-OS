@@ -877,6 +877,23 @@ def run_operational_repl(
             render_polyglot_build_report(console, res_b, theme=active_theme)
             continue
 
+        if low in ("/design", "/interview") or low.startswith(("/design ", "/interview ")):
+            idea_txt = line.split(None, 1)[1].strip() if len(line.split(None, 1)) > 1 else "build me a custom software system"
+            from aureon.intelligence.interactive_build_interviewer import start_forced_build_interview
+
+            iv_start = start_forced_build_interview(peer_id, idea_txt)
+            history.append({"role": "user", "content": idea_txt})
+            history.append({"role": "assistant", "content": iv_start["reply"]})
+            console.print(
+                Panel(
+                    Markdown(iv_start["reply"]),
+                    title=f"[{active_theme.primary}]◆ Aureon Guided Build Designer[/{active_theme.primary}]",
+                    border_style=active_theme.border,
+                    padding=(0, 1),
+                )
+            )
+            continue
+
         if low in ("/studio", "/ui") or low.startswith(("/studio ", "/ui ")):
             srv = SovereignStudioServer(engine, host="127.0.0.1", port=17430)
             url = srv.start()

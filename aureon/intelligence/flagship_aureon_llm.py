@@ -1486,6 +1486,51 @@ class FlagshipAureonLLM:
             except Exception:
                 return None
 
+        # Mode A00: Guided Interactive Build Interviewer (Simple Human Prompt -> Back-and-Forth Discovery -> 7-Layer Schematic -> Compiled Build)
+        # Runs before Mode A0 so interview answers ("yes", "build it", "1B, 2D, 3B") stay inside the active build session.
+        if enable_on_the_fly and last_user:
+            try:
+                from aureon.intelligence.interactive_build_interviewer import try_interactive_build_interview
+
+                iv_res = try_interactive_build_interview(
+                    last_user,
+                    peer_id=peer_id,
+                    prior_turns=prior_turns,
+                    allow_network=self.allow_network,
+                )
+            except Exception:
+                iv_res = None
+            if iv_res and iv_res.get("reply"):
+                iv_reply = str(iv_res["reply"]).strip()
+                iv_mode = str(iv_res.get("mode") or "interactive_build_interview")
+                iv_tools = list(iv_res.get("tools") or ["interactive_build_interviewer"])
+                iv_sources = list(iv_res.get("sources") or ["aureon/intelligence/interactive_build_interviewer.py"])
+                iv_fb = _emit_turn_5wh(iv_reply, iv_mode, iv_tools)
+                iv_out: Dict[str, Any] = {
+                    "ok": bool(iv_res.get("ok", True)),
+                    "blocked": False,
+                    "reply": iv_reply,
+                    "mode": iv_mode,
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": iv_tools,
+                    "system_schematic": (iv_res.get("extra") or {}).get("interview_schematic") or turn_schematic,
+                    "hnc_feedback": iv_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": iv_sources,
+                        "tools_executed": iv_tools,
+                        "word_count": len(iv_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+                if isinstance(iv_res.get("extra"), dict):
+                    iv_out.update(iv_res["extra"])
+                return iv_out
+
         # Mode A0: Human Essentials — exact, verifiable everyday answers (personal memory, date/time,
         # arithmetic, unit conversion, jokes, topic recall, code follow-ups) before any neural guessing.
         if last_user and enable_on_the_fly:

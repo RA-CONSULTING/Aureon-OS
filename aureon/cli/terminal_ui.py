@@ -254,6 +254,7 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         "4 · Polyglot Software Forge, OS Audit & Repo",
         "bright_green",
         [
+            ("/design <idea> | /interview", "/design", "Guided plain-English back-and-forth build interview -> full 7-layer schematic -> compiled system"),
             ("/build <spec> [--scale mb]", "/build", "Synthesize & natively compile multi-language software systems (KB -> MB -> GB, 7 layers)"),
             ("/audit [scope] [--fix]", "/audit", "5-stage System-Wide Coding Audit & Debug across all 3,055+ files + 24 subsystem imports"),
             ("/compilers [--verify]", "/compilers", "Inspect all 28 local native compilers & run live multi-language compilation verification"),
@@ -470,12 +471,11 @@ def render_studio_cockpit_banner(
     for idx, (cmd_k, label_k) in enumerate(
         [
             ("/studio", "Web UI"),
+            ("/design", "Guided Build"),
             ("/build", "Polyglot"),
             ("/audit", "OS Debug"),
             ("/compilers", "28x Native"),
             ("/dashboard", "Cockpit"),
-            ("/do", "Multi-Step"),
-            ("@file.py", "Attach 32K"),
             ("/theme", f"Theme:{th.name}"),
             ("/help", "Palette"),
         ]
@@ -1331,6 +1331,8 @@ def get_slash_completion_specs() -> List[Tuple[str, str]]:
                 seen.add(tok)
                 specs.append((tok, desc))
     extra = [
+        ("/design", "Start a guided plain-English build interview -> 7-layer schematic -> compiled system"),
+        ("/interview", "Alias for /design — guided back-and-forth software build designer"),
         ("/studio", "Launch Advanced Sovereign Studio Web UI (http://127.0.0.1:17430)"),
         ("/ui", "Alias for /studio — launch Advanced Sovereign Studio Web UI"),
         ("/audit", "Run Aureon 5-stage Deep System-Wide Coding Audit & Debug across 3,055+ files"),

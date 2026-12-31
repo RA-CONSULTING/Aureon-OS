@@ -607,7 +607,7 @@ def _repo_outline_primitive(rel_path: str = "aureon/cli/flagship_cli.py") -> Dic
         except ValueError:
             return {"ok": False, "blocked": True, "error": f"Path outside repository root blocked: {target_str}"}
 
-        loaded = load_safe_context_file(target_str, max_bytes=192_000)
+        loaded = load_safe_context_file(target_str, max_bytes=1_000_000)
         if not loaded.get("ok"):
             return {
                 "ok": False,

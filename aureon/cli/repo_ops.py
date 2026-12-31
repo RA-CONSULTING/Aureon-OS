@@ -165,7 +165,7 @@ def repo_ast_outline(target_path: str) -> Dict[str, Any]:
     resolved, err_or_rel = _ensure_inside_repo(target_path)
     if resolved is None:
         return {"ok": False, "blocked": True, "error": err_or_rel}
-    loaded = load_safe_context_file(target_path, max_bytes=192_000)
+    loaded = load_safe_context_file(target_path, max_bytes=1_000_000)
     if not loaded.get("ok"):
         return {
             "ok": False,
