@@ -479,10 +479,11 @@ _APP_BUILD_RE = re.compile(
     re.I,
 )
 _GAME_BUILD_RE = re.compile(
-    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,90}"
+    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,95}"
     r"\b(?:game|shooter|shoter|shotter|shootr|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout|brick\s*breaker|arkanoid|"
     r"racing|car\s+game|driving\s+game|platformer|jumping\s+game|jumper\s+game|runner\s+game|side[- ]?scroller|jump\s+game|"
-    r"fighting\s+game|brawler|beat[- ]?em[- ]?up|martial\s+arts|superhero|spiderman|web[- ]?slinger)\b",
+    r"fighting\s+game|brawler|beat[- ]?em[- ]?up|martial\s+arts|superhero|spiderman|web[- ]?slinger|"
+    r"tower\s+defen[cs]e|castle\s+siege|submarine|stealth\s+(?:game|hacking|infiltration)|hacking\s+game)\b",
     re.I,
 )
 _HIGH_GRAPHICS_RE = re.compile(
@@ -1012,6 +1013,36 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.who_antagonists = "Rival Traffic"
             intent.what_required_concepts = ["racing", "car", "lane"]
             intent.theme_spec = {**bp_r, "key": intent.what_theme, "genre": "racing", "class_name": "RacingGame", "title": intent.what_subject, "expected_terms": ("racing", "car", "lane")}
+        elif re.search(r"\b(?:submarine|deep[- ]?sea|underwater|kraken|sonar|abyss)\b", low):
+            intent.what_game_genre = "submarine_exploration"
+            intent.what_theme = "submarine_abyss"
+            intent.what_subject = "Abyssal Nautilus — Deep-Sea Sonar & Kraken Expedition"
+            intent.where_setting = "deep_ocean_trench"
+            intent.who_protagonist = "Nautilus Explorer Sub"
+            intent.who_antagonists = "Abyssal Kraken & Trench Predators"
+            intent.what_required_concepts = ["submarine", "sonar", "oxygen"]
+            intent.wants_staged_studio = True
+            intent.theme_spec = {"key": "submarine_abyss", "genre": "submarine_exploration", "title": intent.what_subject, "expected_terms": ("submarine", "sonar", "oxygen", "abyss")}
+        elif re.search(r"\b(?:tower\s+defen[cs]e|castle\s+siege|catapults?|archer\s+towers?|defend\s+the\s+castle|base\s+defen[cs]e)\b", low):
+            intent.what_game_genre = "tower_defense"
+            intent.what_theme = "castle_siege" if ("castle" in low or "medieval" in low) else "fortress_td"
+            intent.what_subject = "Iron Battlements — Medieval Castle Siege Tower Defense"
+            intent.where_setting = "fortress_siege_lane"
+            intent.who_protagonist = "Citadel Commander"
+            intent.who_antagonists = "Siege Waves & Colossus Boss"
+            intent.what_required_concepts = ["tower", "gold", "siege"]
+            intent.wants_staged_studio = True
+            intent.theme_spec = {"key": intent.what_theme, "genre": "tower_defense", "title": intent.what_subject, "expected_terms": ("tower", "siege", "gold", "castle")}
+        elif re.search(r"\b(?:stealth|hacking\s+game|infiltration|security\s+cameras?|vision\s+cones?|laser\s+tripwires?|terminal\s+hacking|heist)\b", low):
+            intent.what_game_genre = "stealth_hacking"
+            intent.what_theme = "cyber_stealth"
+            intent.what_subject = "Neon Ghost — Cyberpunk Stealth & Terminal Hacking Ops"
+            intent.where_setting = "high_security_facility"
+            intent.who_protagonist = "Ghost Infiltrator"
+            intent.who_antagonists = "Security Cameras & Laser Grid"
+            intent.what_required_concepts = ["stealth", "camera", "hack"]
+            intent.wants_staged_studio = True
+            intent.theme_spec = {"key": "cyber_stealth", "genre": "stealth_hacking", "title": intent.what_subject, "expected_terms": ("stealth", "hack", "camera", "cloak")}
         elif _FIGHTING_GAME_RE.search(raw):
             bp_f = detect_game_theme(raw)
             t_key = str(bp_f["key"]) if bp_f["key"] != "space" else "street_fighter"

@@ -1764,8 +1764,8 @@ class FlagshipAureonLLM:
                 "borrowed_model_fallback": False,
             }
 
-        # Mode A7: Unified 6-Stage Modular GPU Game & Staged Architecture Studio
-        # Triggered for high-graphics / 3D / Unreal / multi-level / fighting / superhero / compound-hero games!
+        # Mode A7: Prompt-Time Compositional ECS Architecture Compiler & 6-Stage GPU Game Studio
+        # Compiles genuinely distinct spatial topologies, parametric rigs & composable ECS modules!
         if (
             enable_on_the_fly
             and intent_5wh is not None
@@ -1774,12 +1774,12 @@ class FlagshipAureonLLM:
                 getattr(intent_5wh, "wants_staged_studio", False)
                 or getattr(intent_5wh, "wants_high_graphics", False)
                 or getattr(intent_5wh, "wants_multilevel", False)
-                or getattr(intent_5wh, "what_game_genre", "") == "fighting"
+                or getattr(intent_5wh, "what_game_genre", "") in ("fighting", "submarine_exploration", "tower_defense", "stealth_hacking")
             )
         ):
-            from aureon.intelligence.staged_architecture_studio import build_staged_game_architecture
+            from aureon.intelligence.compositional_game_compiler import compile_prompt_time_game
 
-            gpu_res = build_staged_game_architecture(
+            gpu_res = compile_prompt_time_game(
                 last_user,
                 intent_5wh=intent_5wh,
                 prior_turns=prior_turns,
@@ -1787,7 +1787,7 @@ class FlagshipAureonLLM:
             gpu_reply = str(gpu_res.get("reply") or "").strip()
             gpu_tools = [
                 "hnc_feedback_loop",
-                "staged_architecture_studio",
+                "compositional_game_compiler",
                 "creation_novelty_guard",
                 "code_security_auditor",
                 "live_backtest_runner",
