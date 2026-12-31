@@ -214,7 +214,11 @@ def detect_website_archetype(prompt: str) -> Dict[str, Any]:
 
     # Extract custom brand/topic name ("website for <brand>", "<topic> website")
     brand = ""
-    m_for = re.search(r"\b(?:website|web\s+site|landing\s+page|storefront|store|portfolio)\s+(?:for|about|of)\s+(?:a|an|my|our|the)?\s*([A-Za-z0-9][A-Za-z0-9\s&'-]{2,42})", raw, re.I)
+    m_for = re.search(
+        r"\b(?:website|web\s+site|landing\s+page|storefront|store|portfolio)\s+(?:for|about|of)\s+(?:(?:a|an|my|our|the)\s+)?([A-Za-z0-9][A-Za-z0-9\s&'-]{2,42})",
+        raw,
+        re.I,
+    )
     if m_for:
         brand = re.split(r"\b(?:with|that|and\s+open|and\s+launch|using)\b", m_for.group(1), maxsplit=1, flags=re.I)[0].strip(" .?!,-")
     if not brand:

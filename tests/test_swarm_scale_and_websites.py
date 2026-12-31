@@ -172,6 +172,7 @@ def test_flagship_end_to_end_website_build_scale_inspect_and_live_launch(monkeyp
         c_str = str((r1.get("website_receipt") or {}).get("project_dir") or "").strip()
         created = Path(c_str).resolve() if c_str else None
         assert created is not None and created.is_dir()
+        assert created.name.startswith("aureon_ai_website")
         assert (created / "scale_manifest.json").is_file()
         hist.append({"role": "assistant", "content": r1["reply"]})
 

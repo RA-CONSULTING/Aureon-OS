@@ -399,11 +399,15 @@ def test_five_node_four_hop_chain_and_mid_flight_neuron_fault_tolerance(tmp_path
         assert pex["total_peers"] >= 4
         nodes[3].stop()
 
-        # Distributed neural MapReduce MUST still succeed cleanly with exact answer despite dead neuron!
-        nums = list(range(1, 501))
+        # Distributed neural MapReduce MUST still succeed cleanly with exact answer despite dead neuron,
+        # including workloads exceeding 4096 * n_workers (25,000 items -> multi-wave round-robin sharding)!
+        nums = list(range(1, 25_001))
         mr = nodes[0].run_distributed_neural_mapreduce(operation="sum_squares", items=nums)
         assert mr["ok"] is True
         assert mr["reduced_result"]["sum_squares"] == sum(x * x for x in nums)
+        mr_pr = nodes[0].run_distributed_neural_mapreduce(operation="prime_count", items=nums)
+        assert mr_pr["ok"] is True
+        assert mr_pr["reduced_result"]["prime_count"] == 2762
     finally:
         for nd in nodes:
             nd.stop()

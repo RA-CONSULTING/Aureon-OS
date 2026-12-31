@@ -899,7 +899,9 @@ class MycelialSporeNode:
             return {"ok": False, "error": "no_cooperative_neurons_available"}
 
         item_list = list(items)
-        chunk_sz = max(1, math.ceil(len(item_list) / n_workers))
+        # Never exceed worker's 4096-item per-shard safety cap so arbitrarily large datasets stay 100% exact!
+        max_shard_items = 4096
+        chunk_sz = min(max_shard_items, max(1, math.ceil(len(item_list) / n_workers)))
         shards = [item_list[i : i + chunk_sz] for i in range(0, len(item_list), chunk_sz)]
         neuron_receipts: List[Dict[str, Any]] = []
 
