@@ -50,6 +50,7 @@ class FiveWHIntent:
     what_intent_kind: str = "general_conversation"
     what_deliverable_kind: str = "natural_language"
     what_subject: str = ""
+    what_compound_subject: str = ""
     what_theme: str = ""
     what_game_genre: str = ""
     what_required_concepts: List[str] = field(default_factory=list)
@@ -67,6 +68,8 @@ class FiveWHIntent:
     needs_creative_studio: bool = False
     needs_gui_window: bool = False
     wants_high_graphics: bool = False
+    wants_multilevel: bool = False
+    wants_staged_studio: bool = False
     wants_immediate_launch: bool = False
     theme_spec: Dict[str, Any] = field(default_factory=dict)
 
@@ -328,6 +331,56 @@ THEME_BLUEPRINTS: Dict[str, Dict[str, Any]] = {
         ),
         "expected_terms": ("robot", "mech", "drone", "cyber"),
     },
+    "spiderman": {
+        "key": "spiderman",
+        "title": "Web-Slinger Rooftop Rampage",
+        "class_name": "SpiderHeroFightingGame",
+        "slug": "spiderman_fighting_3d",
+        "protagonist": "Web-Slinger Hero",
+        "enemy_singular": "Syndicate Thug",
+        "enemy_plural": "City Villains",
+        "projectile": "WebLine",
+        "setting": "manhattan_rooftops",
+        "sky_bg": "#0b1126",
+        "horizon_bg": "#312e81",
+        "ground_bg": "#1e293b",
+        "accent": "#ef4444",
+        "player_color": "#dc2626",
+        "enemy_color": "#22c55e",
+        "bullet_color": "#f8fafc",
+        "spark_color": "#38bdf8",
+        "hud_label": "COMBO",
+        "life_glyph": "🕷 ",
+        "game_over_title": "KNOCKED OUT — CITY FALLEN",
+        "controls_hint": "A/D: Move · Space: Jump/Wall-Kick · E: Web-Swing · J: Punch Combo · K: Heavy Kick · L: Web-Zip Strike · Shift: Spider-Sense Dodge",
+        "match_keywords": ("spiderman", "spider-man", "spider man", "spidey", "web slinger", "web-slinger", "webslinger"),
+        "expected_terms": ("spider", "web", "combo", "rooftop"),
+    },
+    "robot_dog": {
+        "key": "robot_dog",
+        "title": "Cyber K9 — Autonomous Mech-Hound Assault",
+        "class_name": "RobotDogShooterGame",
+        "slug": "robot_dog_shooter_3d",
+        "protagonist": "Cyber K9 Mech-Hound",
+        "enemy_singular": "Rogue Drone",
+        "enemy_plural": "Security Drones",
+        "projectile": "SonicPlasmaBolt",
+        "setting": "cyber_kennel_foundry",
+        "sky_bg": "#040814",
+        "horizon_bg": "#0f2942",
+        "ground_bg": "#111827",
+        "accent": "#22d3ee",
+        "player_color": "#38bdf8",
+        "enemy_color": "#f43f5e",
+        "bullet_color": "#67e8f9",
+        "spark_color": "#fb923c",
+        "hud_label": "SCORE",
+        "life_glyph": "◆ ",
+        "game_over_title": "K9 CHASSIS OFFLINE — GAME OVER",
+        "controls_hint": "WASD/Arrows: Strafe/Run · Mouse Aim + Click/Space: Twin Ear-Turrets · E: Sonic Bark Shockwave · Shift: Pounce Dash · R: Restart",
+        "match_keywords": ("robot dog", "robo dog", "robodog", "cyber dog", "mech dog", "cyber hound", "mech hound", "robotic dog"),
+        "expected_terms": ("robot dog", "k9", "hound", "bark"),
+    },
     "space": {
         "key": "space",
         "title": "Rocket Ship vs. Asteroids",
@@ -360,8 +413,10 @@ _GENERIC_THEME_STOP = frozenset(
         "a", "an", "the", "simple", "basic", "fun", "cool", "nice", "good", "small", "mini",
         "quick", "playable", "interactive", "python", "2d", "3d", "ascii", "gui", "desktop",
         "window", "new", "arcade", "video", "shooter", "shoter", "shotter", "shootr", "shooting",
-        "platformer", "jumping", "jumper", "runner", "racing", "pong", "breakout", "arkanoid",
-        "tetris", "chess", "puzzle", "game", "me",
+        "fighting", "fight", "fighter", "brawler", "combat", "battle", "beat", "multi", "level",
+        "levels", "multilevel", "stage", "stages", "top", "best", "high", "quality", "graphics",
+        "like", "style", "themed", "platformer", "jumping", "jumper", "runner", "racing", "pong",
+        "breakout", "arkanoid", "tetris", "chess", "puzzle", "game", "me", "we", "us",
         "my", "that", "for", "with", "in", "to", "can", "play", "build", "make", "code", "create",
         "write", "simulate", "simulation", "simulator", "app", "application", "program", "script",
         "working", "real", "live", "full", "complete", "short", "story", "tale", "poem", "about",
@@ -424,25 +479,35 @@ _APP_BUILD_RE = re.compile(
     re.I,
 )
 _GAME_BUILD_RE = re.compile(
-    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,80}"
+    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,90}"
     r"\b(?:game|shooter|shoter|shotter|shootr|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout|brick\s*breaker|arkanoid|"
-    r"racing|car\s+game|driving\s+game|platformer|jumping\s+game|jumper\s+game|runner\s+game|side[- ]?scroller|jump\s+game)\b",
+    r"racing|car\s+game|driving\s+game|platformer|jumping\s+game|jumper\s+game|runner\s+game|side[- ]?scroller|jump\s+game|"
+    r"fighting\s+game|brawler|beat[- ]?em[- ]?up|martial\s+arts|superhero|spiderman|web[- ]?slinger)\b",
     re.I,
 )
 _HIGH_GRAPHICS_RE = re.compile(
     r"\b(?:unreal(?:\s+engine\s*\d*)?|ue5|3d|full\s+graphics|high[- ]?(?:end|quality)?\s+graphics|"
-    r"hd\s+graphics|best\s+graphics|cinematic\s+graphics|modern\s+graphics|awesome\s+graphics|"
-    r"great\s+graphics|rtx|ray[- ]?trac\w*|webgl|shaders?|3d\s+graphics|quality\s+graphics)\b",
+    r"top\s+(?:quality\s+)?graphics|hd\s+graphics|best\s+graphics|cinematic\s+graphics|modern\s+graphics|"
+    r"awesome\s+graphics|great\s+graphics|realistic\s+graphics|advanced\s+graphics|next[- ]?gen\s+graphics|"
+    r"rtx|ray[- ]?trac\w*|webgl|shaders?|3d\s+graphics|quality\s+graphics)\b",
+    re.I,
+)
+_MULTILEVEL_RE = re.compile(
+    r"\b(?:multi[- ]?level|multilevel|multiple\s+levels?|multi[- ]?stage|with\s+levels|campaign|boss\s+fights?|progressive\s+levels?)\b",
+    re.I,
+)
+_FIGHTING_GAME_RE = re.compile(
+    r"\b(?:fighting\s+game|fight\s+game|brawler|beat[- ]?em[- ]?up|street\s+fighter|martial\s+arts|karate|kung\s+fu|boxing\s+game|superhero\s+fight|spiderman|web[- ]?swing)\b",
     re.I,
 )
 _IMMEDIATE_LAUNCH_RE = re.compile(
     r"\b(?:and\s+)?(?:open|launch|run|start|pop\s+open|show)\s+(?:it(?:\s+up)?|that|the\s+(?:game|app|sim\w*))?"
-    r"(?:\s+up)?\s*(?:in\s+(?:a\s+)?(?:new\s+)?window|live|now|on\s+(?:my\s+)?desktop)\b",
+    r"(?:\s+up)?\s*(?:in\s+(?:(?:a|an)\s+)?(?:new\s+)?window|live|now|on\s+(?:my\s+)?desktop)\b",
     re.I,
 )
 _CREATION_VERB_GUARD_RE = re.compile(
     r"\b(?:make|build|create|code|program|write|develop|design|generate|craft)\s+"
-    r"(?:(?:me|us)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
+    r"(?:(?:me|us|we)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
     r"(?!(?:pytest|unit\s+tests?|test\s+cases?)\b)[a-z0-9]",
     re.I,
 )
@@ -518,8 +583,36 @@ def detect_game_theme(prompt: str) -> Dict[str, Any]:
     except Exception:
         norm_p = prompt or ""
     low = norm_p.lower()
+    # Check multi-word compound themes FIRST (e.g. "robot dog" BEFORE "robot", "spiderman" BEFORE generic!)
+    for priority_key in ("robot_dog", "spiderman"):
+        bp_p = THEME_BLUEPRINTS.get(priority_key)
+        if bp_p and any(kw in low for kw in bp_p["match_keywords"]):
+            return dict(bp_p)
+    # Check "like <hero>" (e.g. "fighting game like spiderman", "game like batman")
+    m_like = re.search(r"\blike\s+([a-z][a-z0-9_-]{2,20})\b", low)
+    if m_like and m_like.group(1) not in _GENERIC_THEME_STOP:
+        cand_like = m_like.group(1)
+        for key, bp in THEME_BLUEPRINTS.items():
+            if key == cand_like or any(kw == cand_like for kw in bp["match_keywords"]):
+                return dict(bp)
+        return build_custom_theme_spec(cand_like)
+    # Check compound "<adj> <animal/entity> <genre>" (e.g. "cyber wolf shooter", "mech dragon fighting")
+    m_comp = re.search(
+        r"\b(robot|cyber|mech|neon|laser|shadow|fire|ice|steel|iron|space|mutant|turbo)\s+([a-z]{3,14})\s+"
+        r"(?:shooter|fighting|brawler|platformer|jumping|racing|game)\b",
+        low,
+    )
+    if m_comp and m_comp.group(2) not in _GENERIC_THEME_STOP:
+        comp_slug = f"{m_comp.group(1)}_{m_comp.group(2)}"
+        comp_title = f"{m_comp.group(1).capitalize()} {m_comp.group(2).capitalize()}"
+        spec_c = build_custom_theme_spec(comp_slug)
+        spec_c["key"] = comp_slug
+        spec_c["title"] = f"{comp_title} — Cybernetic Showdown"
+        spec_c["protagonist"] = comp_title
+        spec_c["expected_terms"] = (m_comp.group(1), m_comp.group(2))
+        return spec_c
     for key, bp in THEME_BLUEPRINTS.items():
-        if key == "space":
+        if key in ("space", "robot_dog", "spiderman"):
             continue
         if any(kw in low for kw in bp["match_keywords"]):
             return dict(bp)
@@ -645,6 +738,7 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
 
     intent = FiveWHIntent(raw_prompt=raw_orig)
     intent.wants_high_graphics = bool(_HIGH_GRAPHICS_RE.search(raw))
+    intent.wants_multilevel = bool(_MULTILEVEL_RE.search(raw))
     intent.wants_immediate_launch = bool(_IMMEDIATE_LAUNCH_RE.search(raw))
 
     # ── WHO ──────────────────────────────────────────────────────────────────
@@ -918,6 +1012,21 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.who_antagonists = "Rival Traffic"
             intent.what_required_concepts = ["racing", "car", "lane"]
             intent.theme_spec = {**bp_r, "key": intent.what_theme, "genre": "racing", "class_name": "RacingGame", "title": intent.what_subject, "expected_terms": ("racing", "car", "lane")}
+        elif _FIGHTING_GAME_RE.search(raw):
+            bp_f = detect_game_theme(raw)
+            t_key = str(bp_f["key"]) if bp_f["key"] != "space" else "street_fighter"
+            title_f = str(bp_f.get("title") or f"{t_key.replace('_', ' ').title()} Rooftop Brawler")
+            intent.what_game_genre = "fighting"
+            intent.what_theme = t_key
+            intent.what_compound_subject = t_key.replace("_", " ")
+            intent.what_subject = title_f
+            intent.where_setting = str(bp_f.get("setting") or "city_rooftops")
+            intent.who_protagonist = str(bp_f.get("protagonist") or "Acrobatic Fighter")
+            intent.who_antagonists = str(bp_f.get("enemy_plural") or "Syndicate Villains & Bosses")
+            exp_f = tuple(dict.fromkeys([*tuple(bp_f.get("expected_terms") or (t_key,)), "combo", "fighting"]))
+            intent.what_required_concepts = list(exp_f)
+            intent.wants_staged_studio = True
+            intent.theme_spec = {**bp_f, "key": t_key, "genre": "fighting", "title": title_f, "expected_terms": exp_f}
         elif any(k in low for k in ("platformer", "jumping game", "jumper game", "jump game", "jump and run", "mario", "runner game", "side scroller", "side-scroller")):
             bp_p = detect_game_theme(raw)
             t_key = str(bp_p["key"]) if bp_p["key"] != "space" else "platformer"
@@ -932,17 +1041,21 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             intent.who_antagonists = str(bp_p.get("enemy_plural") or "Hazards")
             exp_p = tuple(dict.fromkeys([*tuple(bp_p.get("expected_terms") or ()), "platform", "jump"])) if t_key != "platformer" else ("platform", "jump", "gravity")
             intent.what_required_concepts = list(exp_p)
+            intent.wants_staged_studio = bool(intent.wants_high_graphics or intent.wants_multilevel)
             intent.theme_spec = {**bp_p, "key": t_key, "genre": "platformer", "class_name": cls_p, "title": title_p, "expected_terms": exp_p}
         else:
             bp = detect_game_theme(raw)
             intent.what_game_genre = "shooter"
             intent.theme_spec = {**bp, "genre": "shooter"}
             intent.what_theme = str(bp["key"])
+            if "_" in intent.what_theme:
+                intent.what_compound_subject = intent.what_theme.replace("_", " ")
             intent.what_subject = str(bp["title"])
             intent.where_setting = str(bp["setting"])
             intent.who_protagonist = str(bp["protagonist"])
             intent.who_antagonists = str(bp["enemy_plural"])
             intent.what_required_concepts = list(bp.get("expected_terms") or [bp["key"]])
+            intent.wants_staged_studio = bool(intent.wants_high_graphics or intent.wants_multilevel or bool(intent.what_compound_subject))
         intent.how_organs = [
             "hnc_field",
             "self_governance",

@@ -91,8 +91,21 @@ _TYPO_MAP: Dict[str, str] = {
     "graphix": "graphics",
     "grahics": "graphics",
     "quaility": "quality",
+    "quanily": "quality",
+    "quailty": "quality",
+    "qualiy": "quality",
     "qulity": "quality",
     "qualty": "quality",
+    "grphics": "graphics",
+    "graphcis": "graphics",
+    "grapichs": "graphics",
+    "spideman": "spiderman",
+    "spidermn": "spiderman",
+    "fighing": "fighting",
+    "fightng": "fighting",
+    "figher": "fighter",
+    "unqiue": "unique",
+    "carbond": "carbon",
     "astriods": "asteroids",
     "astroids": "asteroids",
     "asteriods": "asteroids",
@@ -135,6 +148,11 @@ def normalize_human_typos(text: str) -> str:
                 return fixed[0].upper() + fixed[1:]
             return fixed
         fixed_part = _TYPO_WORD_RE.sub(_repl, part)
+        # Everyday phrasing & typo normalization ("build we a ..." -> "build me a ...", "on it in an new window" -> "open it in a new window")
+        fixed_part = re.sub(r"\b(build|make|code|create|write|give)\s+we\s+(a|an|the|some|another)\b", r"\1 me \2", fixed_part, flags=re.I)
+        fixed_part = re.sub(r"\bon\s+it\s+in\s+(?:a|an)\s+(new\s+)?window\b", r"open it in a \1window", fixed_part, flags=re.I)
+        fixed_part = re.sub(r"\bin\s+an\s+new\s+window\b", "in a new window", fixed_part, flags=re.I)
+        fixed_part = re.sub(r"\bspider[\s-]+man\b", "spiderman", fixed_part, flags=re.I)
         # "prime minister of uk" -> "prime minister of the United Kingdom"
         fixed_part = re.sub(r"\b(prime\s+minister\s+of)\s+uk\b", r"\1 the United Kingdom", fixed_part, flags=re.I)
         out.append(fixed_part)
@@ -2427,64 +2445,71 @@ def launch_verified_python_window(
 
 _NEW_CREATION_REQUEST_RE = re.compile(
     r"\b(?:make|build|create|code|program|write|develop|design|generate|craft)\s+"
-    r"(?:(?:me|us)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
+    r"(?:(?:me|us|we)\s+(?!(?:it|this|that)\b)|(?:a|an|some|another|a\s+new|the\s+new|new)\s+)"
     r"(?!(?:pytest|unit\s+tests?|test\s+cases?|empty|none|null|type)\b)[a-z0-9]",
     re.I,
 )
 
 
 def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
-    text = last_user.strip()
+    text = normalize_human_typos(last_user.strip())
     low = text.lower()
-    # CRITICAL: Every brand-new creation prompt ("make a cowboy jumping game ... and open it up in new window")
-    # is UNIQUE and must NEVER be hijacked to re-open an older turn's code/game!
+    # CRITICAL: Every brand-new creation prompt ("make a cowboy jumping game ... and open it up in new window",
+    # "build we a fighting game like spiderman and open it in a new window") is UNIQUE and must NEVER
+    # be hijacked to re-open an older turn's code/game!
     if _NEW_CREATION_REQUEST_RE.search(text) and not re.search(
         r"\b(?:pytest|unit\s+tests?|test\s+cases?|modify|change|add\s+a\s+feature\s+to\s+(?:it|that|the\s+above))\b",
         low,
     ):
         return None
-    # Check if user wants to launch a recently materialized Full-Stack SaaS or GPU Game workspace live
-    if (
+    wants_launch = bool(
         re.search(
-            r"\b(?:run|launch|open|start|show|play|execute)\b[^.?!]{0,45}"
-            r"\b(?:it|that|this|app|game|crm|saas|dashboard|server|live|browser|window)\b"
-            r"|\bshow\s+it\s+working\s+live\b|\bin\s+a\s+(?:new\s+)?window\b",
+            r"\b(?:run|launch|open|start|show|play|execute|pop\s+open)\b[^.?!]{0,45}"
+            r"\b(?:it|that|this|app|game|crm|saas|dashboard|server|live|browser|window|sim\w*|solar\s+system|pendulum|sandbox|calculator|timer|stopwatch|todo|pong|breakout|racing|platformer|visualizer|code|script|program)\b"
+            r"|\bshow\s+it\s+working\s+live\b|\bin\s+(?:a|an)\s+(?:new\s+)?window\b",
             low,
         )
         and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain)\b", low)
-    ):
-        try:
-            from aureon.intelligence.fullstack_builder import (
-                find_latest_fullstack_app_dir,
-                launch_fullstack_app_live,
-            )
+    )
+    if wants_launch:
+        # Walk prior turns MOST-RECENT FIRST so we ALWAYS open the latest artifact built
+        # (never skipping over a newer Python game to re-open an older workspace from 2 turns ago!)
+        from pathlib import Path
+        from aureon.intelligence.unified_coding_engine import REPO_ROOT
 
-            fs_dir = find_latest_fullstack_app_dir(list(prior))
-            if fs_dir is not None:
-                launched_fs = launch_fullstack_app_live(fs_dir, user_request=text)
+        for turn in reversed(prior or []):
+            if str(turn.get("role") or "") != "assistant":
+                continue
+            t_txt = str(turn.get("content") or "")
+            # 1. Check for materialized workspace dir in this most recent turn
+            m_ws = re.search(r"state/apps/([a-z0-9_]+)/", t_txt)
+            if m_ws:
+                ws_dir = REPO_ROOT / "state" / "apps" / m_ws.group(1)
+                if (ws_dir / "backend" / "server.py").is_file():
+                    try:
+                        from aureon.intelligence.fullstack_builder import launch_fullstack_app_live
+
+                        launched_fs = launch_fullstack_app_live(ws_dir, user_request=text)
+                        return {
+                            "reply": str(launched_fs.get("summary") or "App launch attempted."),
+                            "action": "launch_fullstack_live",
+                            "launch": launched_fs,
+                        }
+                    except Exception:
+                        pass
+            # 2. Check for fenced Python code block in this most recent turn
+            m_py = re.search(r"```(?:python|py)?\s*\n(.*?)```", t_txt, re.S | re.I)
+            if m_py and len(m_py.group(1).strip()) >= 30:
+                launched = launch_verified_python_window(m_py.group(1).strip(), user_request=text)
                 return {
-                    "reply": str(launched_fs.get("summary") or "App launch attempted."),
-                    "action": "launch_fullstack_live",
-                    "launch": launched_fs,
+                    "reply": str(launched.get("summary") or "Window launch attempted."),
+                    "action": "launch_window",
+                    "launch": launched,
                 }
-        except Exception:
-            pass
 
     code = last_code_block(prior)
     if not code:
         return None
-    if (
-        re.search(
-            r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,45}"
-            r"\b(?:it|that|this|game|sim\w*|solar\s+system|pendulum|sandbox|calculator|timer|stopwatch|todo|pong|breakout|racing|platformer|visualizer|code|script|app|program|window)\b"
-            r"|\bin\s+a\s+(?:new\s+)?window\b",
-            low,
-        )
-        and (_REF_RE.search(text) or any(k in low for k in ("game", "window", "play", "sim", "solar", "calculator", "pendulum", "sandbox", "timer", "todo", "pong", "breakout", "racing", "platformer", "app")))
-        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain|code\s+me|build\s+me|make\s+me)\b", low)
-    ):
-        launched = launch_verified_python_window(code, user_request=text)
-        return {"reply": str(launched.get("summary") or "Window launch attempted."), "action": "launch_window", "launch": launched}
     m_save = re.search(
         r"\bsave\s+(?:it|that|this|the\s+(?:game|code|script|app))\s+(?:to|as)\s+['\"`]?([A-Za-z0-9_.\-/\\]+\.py)['\"`]?",
         text,

@@ -1764,17 +1764,22 @@ class FlagshipAureonLLM:
                 "borrowed_model_fallback": False,
             }
 
-        # Mode A7: Unified GPU-Accelerated Unique Theme x Genre Desktop Game Studio
-        # Triggered whenever the user requests high-end / 3D / Unreal / full graphics for a game!
+        # Mode A7: Unified 6-Stage Modular GPU Game & Staged Architecture Studio
+        # Triggered for high-graphics / 3D / Unreal / multi-level / fighting / superhero / compound-hero games!
         if (
             enable_on_the_fly
             and intent_5wh is not None
             and intent_5wh.what_intent_kind == "build_playable_game"
-            and getattr(intent_5wh, "wants_high_graphics", False)
+            and (
+                getattr(intent_5wh, "wants_staged_studio", False)
+                or getattr(intent_5wh, "wants_high_graphics", False)
+                or getattr(intent_5wh, "wants_multilevel", False)
+                or getattr(intent_5wh, "what_game_genre", "") == "fighting"
+            )
         ):
-            from aureon.intelligence.gpu_game_studio import build_and_verify_gpu_game
+            from aureon.intelligence.staged_architecture_studio import build_staged_game_architecture
 
-            gpu_res = build_and_verify_gpu_game(
+            gpu_res = build_staged_game_architecture(
                 last_user,
                 intent_5wh=intent_5wh,
                 prior_turns=prior_turns,
@@ -1782,7 +1787,7 @@ class FlagshipAureonLLM:
             gpu_reply = str(gpu_res.get("reply") or "").strip()
             gpu_tools = [
                 "hnc_feedback_loop",
-                "gpu_game_studio",
+                "staged_architecture_studio",
                 "creation_novelty_guard",
                 "code_security_auditor",
                 "live_backtest_runner",
@@ -2482,12 +2487,15 @@ class FlagshipAureonLLM:
                     knowledge_brief=org_brief,
                     schematic=turn_schematic,
                 )
-                # Compound Create + Launch in one turn ("make a cowboy jumping game and open it in a new window")
+                # Compound Create + Launch in one turn — NEVER double-launch if coding engine already launched!
                 if (
                     getattr(intent_5wh, "wants_immediate_launch", False)
                     and coding_receipt
                     and coding_receipt.get("ok")
                     and coding_receipt.get("verified_code")
+                    and "Launched `state/apps/" not in reply_txt
+                    and "Launched **`state/apps/" not in reply_txt
+                    and "Prepared verified Python app at" not in reply_txt
                 ):
                     from aureon.intelligence.human_essentials import launch_verified_python_window
 

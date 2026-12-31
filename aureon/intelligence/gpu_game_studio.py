@@ -1862,6 +1862,8 @@ def build_and_verify_gpu_game(
             alt_variant = dict(variant_pool[(len(plan["priors"]) + edition) % len(variant_pool)])
         variant_id = str(alt_variant["variant_id"])
         ed_label = str(alt_variant.get("edition_label") or ed_label)
+        title = f"{base_title} — {ed_label} (Ed. {edition})" if edition >= 2 else base_title
+        cfg["title"] = title
         cfg["force_edition_module"] = True
         cfg["variant_id"] = variant_id
         cfg["edition_label"] = ed_label

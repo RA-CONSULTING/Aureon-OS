@@ -279,12 +279,17 @@ def _scan_disk_apps(apps_root: Path) -> List[PriorCreation]:
                     except Exception:
                         schem_doc = {}
                 game_js = entry / "frontend" / "game.js"
+                js_dir = entry / "frontend" / "js"
                 app_js = entry / "frontend" / "app.js"
                 db_py = entry / "backend" / "database.py"
                 srv_py = entry / "backend" / "server.py"
-                if game_js.is_file():
+                if (js_dir / "engine.js").is_file() or game_js.is_file():
                     try:
-                        src = game_js.read_text(encoding="utf-8", errors="replace")
+                        if (js_dir / "engine.js").is_file():
+                            mod_files = sorted(js_dir.glob("*.js"))
+                            src = "\n\n".join(mf.read_text(encoding="utf-8", errors="replace") for mf in mod_files)
+                        else:
+                            src = game_js.read_text(encoding="utf-8", errors="replace")
                         fp = compute_code_fingerprint(src, lang="javascript")
                         out.append(
                             PriorCreation(
