@@ -1741,11 +1741,17 @@ class FlagshipAureonLLM:
 
         wants_long, target_words = is_long_form_request(last_user)
         effective_query = last_user
+        try:
+            from aureon.intelligence.human_essentials import normalize_human_typos
+
+            effective_query = normalize_human_typos(last_user)
+        except Exception:
+            effective_query = last_user
         # Resolve "expand on that in full length" against the previous user topic in 32K history
-        if wants_long and re.search(r"\b(expand\s+(?:on\s+)?(?:that|this|it)|make\s+(?:it|that)\s+longer|elaborate\s+on\s+(?:that|this))\b", last_user, re.I):
+        if wants_long and re.search(r"\b(expand\s+(?:on\s+)?(?:that|this|it)|make\s+(?:it|that)\s+longer|elaborate\s+on\s+(?:that|this))\b", effective_query, re.I):
             prev_u = next((m["content"] for m in reversed(prior_turns) if m["role"] == "user"), "")
             if prev_u:
-                effective_query = f"{prev_u} — {last_user}"
+                effective_query = f"{prev_u} — {effective_query}"
 
         cog_res = cognition.reason(effective_query, peer_id=peer_id)
         reply_txt = str(cog_res.get("reply") or "").strip()

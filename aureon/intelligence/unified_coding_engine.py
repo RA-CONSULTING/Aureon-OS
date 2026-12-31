@@ -780,32 +780,51 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
     except SyntaxError as exc:
         return False, "", f"syntax error: {exc}"
 
-    # 1. Static type-misuse check: catch calling list-only methods on dict-annotated/assigned locals
+    # 1. Static type-misuse check: catch calling list-only methods on dict-annotated/assigned locals OR self.<attr>
     dict_vars: set[str] = set()
+    dict_self_attrs: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        if isinstance(node, ast.AnnAssign):
             ann_s = ast.unparse(node.annotation).lower()
-            if ann_s.startswith("dict") or isinstance(node.value, ast.Dict):
+            is_dict = ann_s.startswith("dict") or isinstance(node.value, ast.Dict)
+            if isinstance(node.target, ast.Name) and is_dict:
                 dict_vars.add(node.target.id)
+            elif isinstance(node.target, ast.Attribute):
+                # Reject bogus nested attribute annotations like `self._tokens.setText: dict = {}`
+                if not isinstance(node.target.value, ast.Name):
+                    return False, "", f"invalid nested attribute annotation `{ast.unparse(node.target)}`"
+                if node.target.value.id == "self" and is_dict:
+                    dict_self_attrs.add(node.target.attr)
         elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
                     dict_vars.add(tgt.id)
+                elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
+                    dict_self_attrs.add(tgt.attr)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if isinstance(node.func.value, ast.Name) and node.func.value.id in dict_vars:
-                if node.func.attr in {"append", "extend", "insert"}:
+            if node.func.attr in {"append", "extend", "insert"}:
+                if isinstance(node.func.value, ast.Name) and node.func.value.id in dict_vars:
                     return False, "", f"type bug: calling .{node.func.attr}() on dict `{node.func.value.id}`"
+                if (
+                    isinstance(node.func.value, ast.Attribute)
+                    and isinstance(node.func.value.value, ast.Name)
+                    and node.func.value.value.id == "self"
+                    and node.func.value.attr in dict_self_attrs
+                ):
+                    return False, "", f"type bug: calling .{node.func.attr}() on dict `self.{node.func.value.attr}`"
 
+    low_p = (prompt or "").lower()
     top_fns = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
     if not top_fns:
         top_cls = [n for n in tree.body if isinstance(n, ast.ClassDef)]
         if top_cls:
-            return True, f"assert {top_cls[0].name} is not None", ""
+            if re.search(r"\b(?:function|def)\b", low_p) and "class" not in low_p:
+                return False, "", f"prompt asked for a function but draft only defined class `{top_cls[0].name}`"
+            return True, f"_inst = {top_cls[0].name}()\nassert _inst is not None", ""
         return False, "", "no top-level function or class defined"
 
     fn = top_fns[0]
-    low_p = (prompt or "").lower()
     # Reject hallucinated extra required params like `target` when user never mentioned target
     req_count = len(fn.args.args) - len(fn.args.defaults)
     req_args = fn.args.args[:req_count]

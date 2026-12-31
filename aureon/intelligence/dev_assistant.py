@@ -574,6 +574,173 @@ def _handle_python_concept_comparison(text: str) -> Optional[str]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 10. Real-World DevOps, Dockerfile, Regex, Python HTTP/IO & OS Troubleshooting
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _handle_dockerfile(text: str) -> Optional[str]:
+    low = text.lower()
+    if "dockerfile" not in low:
+        return None
+    if "fastapi" in low or "uvicorn" in low:
+        return (
+            "Here is a clean, production-ready `Dockerfile` for a Python **FastAPI** app:\n\n"
+            "```dockerfile\n"
+            "FROM python:3.12-slim\n\n"
+            "ENV PYTHONDONTWRITEBYTECODE=1 \\\n"
+            "    PYTHONUNBUFFERED=1\n\n"
+            "WORKDIR /app\n\n"
+            "COPY requirements.txt .\n"
+            "RUN pip install --no-cache-dir -r requirements.txt\n\n"
+            "COPY . .\n\n"
+            "EXPOSE 8000\n"
+            'CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]\n'
+            "```\n\n"
+            "Build and run with `docker build -t my-fastapi .` and `docker run -p 8000:8000 my-fastapi`."
+        )
+    if "flask" in low:
+        return (
+            "```dockerfile\n"
+            "FROM python:3.12-slim\n"
+            "WORKDIR /app\n"
+            "COPY requirements.txt .\n"
+            "RUN pip install --no-cache-dir -r requirements.txt\n"
+            "COPY . .\n"
+            "EXPOSE 5000\n"
+            'CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]\n'
+            "```"
+        )
+    if "python" in low:
+        return (
+            "```dockerfile\n"
+            "FROM python:3.12-slim\n"
+            "WORKDIR /app\n"
+            "COPY requirements.txt .\n"
+            "RUN pip install --no-cache-dir -r requirements.txt\n"
+            "COPY . .\n"
+            'CMD ["python", "main.py"]\n'
+            "```"
+        )
+    return None
+
+
+def _handle_regex_request(text: str) -> Optional[str]:
+    low = text.lower()
+    if not re.search(r"\b(?:regex|regular\s+expression)\b", low):
+        return None
+    if "postcode" in low or ("uk" in low and "post" in low):
+        return (
+            "Here is the standard regex for **UK postcodes** (case-insensitive, handles optional space and `GIR 0AA`):\n\n"
+            "```regex\n"
+            r"^(GIR\s?0AA|[A-PR-UWYZ][A-HK-Y]?\d[A-Z\d]?\s?\d[ABD-HJLNP-UW-Z]{2})$"
+            "\n```\n\n"
+            "In Python:\n\n"
+            "```python\n"
+            "import re\n\n"
+            'UK_POSTCODE_RE = re.compile(r"^(?:GIR\\s?0AA|[A-PR-UWYZ][A-HK-Y]?\\d[A-Z\\d]?\\s?\\d[ABD-HJLNP-UW-Z]{2})$", re.IGNORECASE)\n\n'
+            'assert UK_POSTCODE_RE.match("BT1 5GS") is not None\n'
+            'assert UK_POSTCODE_RE.match("SW1A 1AA") is not None\n'
+            "```"
+        )
+    if "ipv4" in low or "ip address" in low:
+        return (
+            "```regex\n"
+            r"^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$"
+            "\n```"
+        )
+    if "iso" in low and "date" in low:
+        return (
+            "```regex\n"
+            r"^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$"
+            "\n```"
+        )
+    if "uuid" in low:
+        return (
+            "```regex\n"
+            r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            "\n```"
+        )
+    return None
+
+
+def _handle_python_http_io(text: str) -> Optional[str]:
+    low = text.lower()
+    if (
+        re.search(r"\bpython\b", low)
+        and re.search(r"\b(requests|httpx|urllib)\b", low)
+        and re.search(r"\b(fetch|get|download|call|request|url|json|api)\b", low)
+    ):
+        return (
+            "Here is a clean, safe Python function using `requests` with a timeout, status check, and JSON parsing:\n\n"
+            "```python\n"
+            "from typing import Any\n"
+            "import requests\n\n\n"
+            "def fetch_json(url: str, timeout: float = 10.0) -> Any:\n"
+            '    """Fetch and parse a JSON payload from `url` using requests."""\n'
+            '    response = requests.get(url, timeout=timeout, headers={"Accept": "application/json"})\n'
+            "    response.raise_for_status()\n"
+            "    return response.json()\n"
+            "```\n\n"
+            "Always pass `timeout=` so a stalled server can't hang your script, and `response.raise_for_status()` to fail cleanly on 4xx/5xx errors."
+        )
+    return None
+
+
+def _handle_os_dev_howto(text: str) -> Optional[str]:
+    low = text.lower()
+    # Python virtual environment creation & activation
+    if re.search(r"\b(venv|virtual\s+environment)\b", low) and re.search(r"\b(create|make|set\s*up|activate|python)\b", low):
+        if "windows" in low or "powershell" in low:
+            return (
+                "Create and activate a Python virtual environment on **Windows**:\n\n"
+                "```powershell\n"
+                "# 1. Create the virtual environment\n"
+                "python -m venv .venv\n\n"
+                "# 2. Activate in PowerShell:\n"
+                ".\\.venv\\Scripts\\Activate.ps1\n\n"
+                "# (Or in Command Prompt / cmd.exe:)\n"
+                ".\\.venv\\Scripts\\activate.bat\n"
+                "```\n\n"
+                "If PowerShell blocks `Activate.ps1` with an execution-policy error, run "
+                "`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or invoke `.\\.venv\\Scripts\\python.exe` directly."
+            )
+        return (
+            "Create and activate a Python virtual environment:\n\n"
+            "```bash\n"
+            "python3 -m venv .venv\n"
+            "source .venv/bin/activate        # macOS / Linux\n"
+            "# Windows PowerShell: .\\.venv\\Scripts\\Activate.ps1\n"
+            "```"
+        )
+
+    # Kill a process listening on a port
+    m_port = re.search(r"\b(?:kill|stop|end|terminate|free)\b[^.?!]{0,45}\bport\s+(\d{2,5})\b", low)
+    if m_port:
+        port = m_port.group(1)
+        if "windows" in low or "powershell" in low:
+            return (
+                f"To find and kill the process using **port {port}** on **Windows**:\n\n"
+                f"**PowerShell (recommended):**\n"
+                f"```powershell\n"
+                f"$procId = (Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess\n"
+                f"if ($procId) {{ Stop-Process -Id $procId -Force }}\n"
+                f"```\n\n"
+                f"**Command Prompt (`cmd`):**\n"
+                f"```cmd\n"
+                f"netstat -ano | findstr :{port}\n"
+                f"taskkill /PID <PID_FROM_LAST_COLUMN> /F\n"
+                f"```"
+            )
+        return (
+            f"To kill the process using **port {port}** on Linux / macOS:\n\n"
+            f"```bash\n"
+            f"lsof -ti :{port} | xargs kill -9\n"
+            f"```"
+        )
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Router
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -584,6 +751,10 @@ def try_dev_assistant(last_user: str) -> Optional[Dict[str, str]]:
     if not text or len(text) > 2000:
         return None
     for name, fn in (
+        ("dockerfile_generator", _handle_dockerfile),
+        ("regex_generator", _handle_regex_request),
+        ("python_http_io", _handle_python_http_io),
+        ("os_dev_howto", _handle_os_dev_howto),
         ("pytest_generator", _handle_pytest_generation),
         ("python_bug_diagnoser", _handle_bare_python_bug),
         ("python_error_explainer", _handle_python_error_explain),

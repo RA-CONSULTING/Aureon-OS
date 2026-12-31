@@ -500,6 +500,23 @@ def _handle_practical_howto(text: str) -> Optional[str]:
                 "3. **Apply a mild cleaner** — mix 1 tbsp washing-up liquid + 1 tbsp white vinegar in 2 cups of warm water (or dab a 1:1 baking-soda paste), blot gently, and let sit for 5 minutes.\n"
                 "4. **Rinse & dry** — sponge with plain cold water, blot dry with a clean towel, and weigh a dry towel down on top while it finishes drying."
             )
+        if "basmati" in low and "rice" in low:
+            return (
+                "Here is how to cook fluffy **basmati rice** (absorption method):\n"
+                "1. **Rinse thoroughly** — wash 1 cup (200 g) basmati rice in cold water 2–3 times until the water runs mostly clear (removes excess surface starch). Optional: soak 15–20 minutes and drain.\n"
+                "2. **Water ratio** — place the rice in a saucepan with **1.5 cups cold water** and a pinch of salt.\n"
+                "3. **Simmer covered** — bring to a boil, stir once, drop the heat to the lowest setting, cover with a tight lid, and cook for **10–12 minutes** without lifting the lid.\n"
+                "4. **Steam & fluff** — turn off the heat, let it rest covered for **5 minutes**, then fluff gently with a fork."
+            )
+        if "pancake" in low and ("make" in low or "cook" in low or "recipe" in low):
+            return (
+                "Here is a quick **classic pancake** recipe (makes ~8):\n"
+                "- **Ingredients:** 100 g plain flour, 2 large eggs, 300 ml milk, 1 tbsp melted butter/oil, pinch of salt.\n"
+                "1. Whisk the flour, eggs, milk, oil, and salt in a bowl until smooth.\n"
+                "2. Heat a lightly oiled non-stick frying pan over medium heat.\n"
+                "3. Pour in a small ladleful of batter and tilt the pan so it spreads thinly.\n"
+                "4. Cook for **~1 minute** until golden underneath, flip, and cook **30–60 seconds** on the other side."
+            )
         if any(k in low for k in ("leaky tap", "dripping tap", "leaky faucet", "dripping faucet")):
             return (
                 "To fix a standard **dripping tap**:\n"

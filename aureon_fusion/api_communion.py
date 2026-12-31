@@ -843,8 +843,8 @@ def _extract_search_topic(query: str) -> str:
         return m_either.group(1).strip()
 
     cleaned = _re.sub(
-        r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+is|what\s+are|what\s+was|what\s+were|what\s+causes?|"
-        r"what\s+are\s+the\s+symptoms\s+of|how\s+do\s+i|how\s+to|"
+        r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+are\s+the\s+symptoms\s+of|symptoms\s+of|what\s+is|what\s+are|what\s+was|what\s+were|what\s+happened(?:\s+(?:at|in|to))?|what\s+causes?|"
+        r"how\s+do\s+i|how\s+to|"
         r"why\s+is|why\s+are|why\s+do|why\s+does|why\s+did|when\s+did|when\s+does|when\s+is|how\s+is|how\s+are|"
         r"whats|what's|why\s+do\s+(?:we|you|people|i)\s+(?:have|get|need|see|feel)|why\s+does\s+(?:it|the)|\bwe\b|"
         r"how\s+(?:far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy)(?:\s+(?:is|are|was|were|away))?|"
@@ -1019,6 +1019,19 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     if m_pop:
         place = " ".join(w.capitalize() for w in m_pop.group(1).split())
         cands.extend([f"Demographics of {place}", f"Demographics of the Republic of {place}", place])
+    m_office = _re.search(
+        r"(?i)^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|taoiseach|first\s+minister)\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,36}?)\s*\??$",
+        query or "",
+    )
+    if m_office:
+        office = " ".join(w.capitalize() for w in m_office.group(1).split())
+        place = " ".join(w if w.lower() in {"of", "the", "and"} else w.capitalize() for w in m_office.group(2).split())
+        if place.lower() in {"united kingdom", "united states", "netherlands", "philippines", "czech republic"}:
+            title_cand = f"{office} of the {place}"
+        else:
+            title_cand = f"{office} of {place}"
+        if title_cand not in cands:
+            cands.append(title_cand)
     m_cap = _re.search(
         r"(?i)\bcapital(?:\s+city)?\s+of\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s*\??$",
         query or "",
@@ -1027,10 +1040,40 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
         place = " ".join(w.capitalize() for w in m_cap.group(1).split())
         if place not in cands:
             cands.append(place)
+    m_lang = _re.search(
+        r"(?i)\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)\s+(?:speak\s+)?in|official\s+languages?\s+of)\s+(?:the\s+)?([A-Za-z][A-Za-z .'\-]{1,40}?)\s*\??$",
+        query or "",
+    )
+    if m_lang:
+        place = " ".join(w.capitalize() for w in m_lang.group(1).split())
+        if place not in cands:
+            cands.append(place)
+    m_elem = _re.search(
+        r"(?i)\b(?:atomic\s+number|atomic\s+mass|chemical\s+symbol|melting\s+point|boiling\s+point)\s+of\s+([A-Za-z][A-Za-z\-]{1,28})\s*\??$",
+        query or "",
+    )
+    if m_elem:
+        elem = m_elem.group(1).strip().capitalize()
+        if elem not in cands:
+            cands.append(elem)
+    m_book_yr = _re.search(r"(?i)^\s*who\s+(?:wrote|authored)\s+(?:the\s+book\s+|the\s+novel\s+)?(\d{4})\s*\??$", query or "")
+    if m_book_yr:
+        cands.append(f"{m_book_yr.group(1)} novel")
+    q_low_all = (query or "").lower()
+    if "tallest building" in q_low_all and "world" in q_low_all:
+        cands.append("Burj Khalifa")
+    elif "closest planet" in q_low_all and "sun" in q_low_all:
+        cands.append("Mercury (planet)")
+    elif "highest mountain" in q_low_all and "world" in q_low_all:
+        cands.append("Mount Everest")
+    elif "longest river" in q_low_all and "world" in q_low_all:
+        cands.append("Nile")
+    elif _re.search(r"\bhow\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work\b", q_low_all):
+        cands.append("Electric battery")
     clean_q = " ".join((query or "").split()).strip(" ?.!,'\"")
     # 0. Direct short title/event queries (e.g., "Great Fire of 1910", "2023 Canadian wildfires") go directly
     if clean_q and len(clean_q.split()) <= 5 and not _re.match(
-        r"^(?:who|what|where|when|why|how|is|are|was|were|does|do|did|can|tell|explain|describe|define|find|list|give|compare)\b",
+        r"^(?:who|what|where|when|why|how|which|is|are|was|were|does|do|did|can|tell|explain|describe|define|find|list|give|compare)\b",
         clean_q,
         _re.I,
     ):
@@ -1217,18 +1260,22 @@ def _is_unrequested_media_extract(extract: str, query: str) -> bool:
 
 
 def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 300.0, timeout: float = DEFAULT_TIMEOUT) -> str:
-    """Pull live structured infobox facts (current officeholder or capital city) from Wikipedia rvsection=0."""
+    """Pull live structured infobox facts (incumbent, capital, official language, atomic number) from Wikipedia rvsection=0."""
     import re as _re
 
     q_low = (query or "").lower()
     wants_incumbent = bool(
         _re.search(
-            r"^\s*who\s+is\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|pope|ceo|chief\s+executive|secretary[- ]general|taoiseach|first\s+minister|speaker)\b",
+            r"^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|pope|ceo|chief\s+executive|secretary[- ]general|taoiseach|first\s+minister|speaker)\b",
             q_low,
         )
     )
     wants_capital = bool(_re.search(r"\bcapital(?:\s+city)?\s+of\b", q_low))
-    if not (wants_incumbent or wants_capital):
+    wants_language = bool(
+        _re.search(r"\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)|official\s+languages?\s+of)\b", q_low)
+    )
+    wants_atomic = bool(_re.search(r"\b(?:atomic\s+number|chemical\s+symbol)\s+of\b", q_low))
+    if not (wants_incumbent or wants_capital or wants_language or wants_atomic):
         return ""
     rev_url = (
         "https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0"
@@ -1244,6 +1291,24 @@ def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 30
             wikitext = str(revs[0].get("*") or "")
             break
     if not wikitext:
+        return ""
+    if wants_atomic:
+        m_num = _re.search(r"(?mi)^\|\s*number\s*=\s*(\d+)", wikitext)
+        m_sym = _re.search(r"(?mi)^\|\s*symbol\s*=\s*([A-Z][a-z]?)\b", wikitext)
+        if m_num:
+            sym_bit = f" (symbol: **{m_sym.group(1)}**)" if m_sym else ""
+            return f"Atomic number: **{m_num.group(1)}**{sym_bit}. "
+        return ""
+    if wants_language:
+        m_lang = _re.search(r"(?mi)^\|\s*(?:official_languages|national_languages|languages)\s*=\s*(.+)$", wikitext)
+        if not m_lang:
+            return ""
+        raw_l = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", m_lang.group(1))
+        raw_l = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_l)
+        raw_l = _re.sub(r"\{\{[^}]+\}\}|<[^>]+>", "", raw_l)
+        lang_name = " ".join(raw_l.split()).strip(" ,;|*")
+        if lang_name and len(lang_name) <= 80:
+            return f"Official language: **{lang_name}**. "
         return ""
     if wants_capital:
         m_cap = _re.search(r"(?mi)^\|\s*capital\s*=\s*(.+)$", wikitext)
@@ -1294,13 +1359,27 @@ def _fetch_wikipedia_layer01(
 
     is_demographics_q = any(c.startswith("Demographics of ") for c in candidates)
     is_capital_q = bool(_re_why.search(r"\bcapital(?:\s+city)?\s+of\b", query or "", _re_why.I))
+    is_lang_or_elem_q = bool(
+        _re_why.search(
+            r"\b(?:what\s+languages?\s+(?:do\s+(?:they|people)|is\s+spoken|are\s+spoken)|official\s+languages?\s+of|"
+            r"atomic\s+number\s+of|chemical\s+symbol\s+of|tallest\s+building|closest\s+planet|highest\s+mountain|longest\s+river|"
+            r"how\s+(?:do|does)\s+(?:a\s+)?batter(?:y|ies)\s+work)\b|"
+            r"^\s*who(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|taoiseach|first\s+minister)\s+of\b",
+            query or "",
+            _re_why.I,
+        )
+    )
     topic_single = _extract_search_topic(query).strip()
-    is_single_noun_why = bool(
+    is_clean_single_topic = bool(
         not is_demographics_q
-        and _re_why.match(r"^\s*why\b", query or "", _re_why.I)
         and topic_single
         and len(topic_single.split()) == 1
         and len(topic_single) >= 4
+        and not topic_single.isdigit()
+    )
+    is_single_noun_why = bool(
+        is_clean_single_topic
+        and _re_why.match(r"^\s*why\b", query or "", _re_why.I)
     )
     # "Why ..." multi-word questions (e.g. "why is the sky blue" -> "Diffuse sky radiation"):
     # full-question search helps; for single-subject "why do earthquakes happen" / "why do we dream",
@@ -1319,15 +1398,15 @@ def _fetch_wikipedia_layer01(
         else:
             candidates = [full_q] + [c for c in candidates if c != full_q]
     observed_at = _utc_now_iso()
-    # Direct exact-title MediaWiki lookup for concise title, single-noun why, capital-of, or demographics queries
-    if len(candidates) == 1 or is_demographics_q or is_single_noun_why or is_capital_q:
+    # Direct exact-title MediaWiki lookup for concise title, single-word topic, capital/language/element, or demographics queries
+    if len(candidates) == 1 or is_demographics_q or is_clean_single_topic or is_capital_q or is_lang_or_elem_q:
         if is_demographics_q:
             direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
             if len(candidates) >= 3:
                 direct_titles.append(candidates[2])
-        elif is_capital_q:
+        elif is_capital_q or is_lang_or_elem_q:
             direct_titles = [candidates[0]]
-        elif is_single_noun_why:
+        elif is_clean_single_topic:
             sing = (
                 topic_single[:-2]
                 if topic_single.lower().endswith("oes")
@@ -1357,11 +1436,12 @@ def _fetch_wikipedia_layer01(
                         if "may refer to:" in raw_ext[:180].lower() or _is_unrequested_media_extract(raw_ext, query):
                             continue
                         extract = _select_relevant_sentences(raw_ext, query, max_chars=1350)
-                        if extract and (
+                        if extract and len(extract) >= 85 and (
                             direct_title.startswith("Demographics of ")
                             or is_demographics_q
                             or is_capital_q
-                            or is_single_noun_why
+                            or is_lang_or_elem_q
+                            or is_clean_single_topic
                             or _wikipedia_hit_is_relevant(query, resolved_title, extract)
                         ):
                             inc_note = _fetch_wikipedia_incumbent_note(resolved_title, query, ttl_s=ttl_s, timeout=timeout)
@@ -1464,7 +1544,7 @@ def _fetch_wikipedia_layer01(
                             body = _re_why.sub(r"\n=+[^=\n]+=+\n", " ", str(page["extract"]))
                             extract = _select_relevant_sentences(body, query, max_chars=1350)
                             break
-            if not extract or _is_unrequested_media_extract(extract, query) or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
+            if not extract or len(extract) < 85 or _is_unrequested_media_extract(extract, query) or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
                 continue
             inc_note = _fetch_wikipedia_incumbent_note(resolved_title, query, ttl_s=ttl_s, timeout=timeout)
             if inc_note:
@@ -2072,6 +2152,10 @@ def _fetch_cooking_recipe_layer01(
                 continue
             seen_ids.add(mid)
             name = str(meal.get("strMeal") or cand).strip()
+            # Reject loose single-word MealDB collisions (e.g. "Seafood rice" paella for "basmati rice")
+            q_dish_words = [w.lower() for w in re.findall(r"[a-z]{4,}", cands[0])]
+            if len(q_dish_words) >= 2 and not all(w in name.lower() for w in q_dish_words):
+                continue
             area = str(meal.get("strArea") or "International").strip()
             cat = str(meal.get("strCategory") or "Dish").strip()
             ingredients: list[str] = []

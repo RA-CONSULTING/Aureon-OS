@@ -172,6 +172,9 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     ):
         _add("Buoyancy")
         _add("Archimedes' principle")
+    if any(k in low for k in ("ocean", "oceans", "sea", "seas")) and any(k in low for k in ("salt", "salty", "salinity")):
+        _add("Seawater")
+        _add("Salinity")
     if any(k in low for k in ("c4", "cam", "crassulacean")) and any(k in low for k in ("rubisco", "photosynth", "photorespir", "arid", "c3")):
         _add("C4 carbon fixation")
         _add("Crassulacean acid metabolism")

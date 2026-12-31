@@ -354,3 +354,69 @@ def test_wikipedia_candidates_year_guard_and_metacognition_cleanliness() -> None
     assert _clean_encyclopedia_text("The tomato (US:, UK:; Solanum lycopersicum) is a plant.") == "The tomato (Solanum lycopersicum) is a plant."
 
 
+def test_typos_string_random_finance_devops_and_class_smoke_guards() -> None:
+    from aureon.intelligence.human_essentials import normalize_human_typos
+    from aureon_fusion.api_communion import _extract_search_topic, _wikipedia_search_candidates
+
+    # Typo normalization preserves clean routing
+    assert "weather like in dublin" in normalize_human_typos("wats teh wether liek in dublin").lower()
+    assert "prime minister of the united kingdom" in normalize_human_typos("whos teh prime minster of uk").lower()
+    assert "python function" in normalize_human_typos("plz write a pyhton func to check if a strng is a palindrme").lower()
+
+    # Reverse compound imperial, typo arithmetic, string/word count, random, password, finance
+    r_rc = try_human_essentials("how many kg is 12 stone 6 pounds", [])
+    assert r_rc and "78.9251 kg" in r_rc["reply"]
+    r_pct = try_human_essentials("wats 15% of 240", [])
+    assert r_pct and "36" in r_pct["reply"]
+    r_str = try_human_essentials("how many r's are in strawberry", [])
+    assert r_str and "**3**" in r_str["reply"]
+    r_wc = try_human_essentials("how many words are in this sentence: the quick brown fox jumps over the lazy dog", [])
+    assert r_wc and "9 words" in r_wc["reply"]
+    r_coin = try_human_essentials("flip a coin", [])
+    assert r_coin and ("Heads" in r_coin["reply"] or "Tails" in r_coin["reply"])
+    r_dice = try_human_essentials("roll a 6 sided dice", [])
+    assert r_dice and "d6" in r_dice["reply"]
+    r_pwd = try_human_essentials("generate a strong 16 character password", [])
+    assert r_pwd and "16-character password" in r_pwd["reply"]
+    r_ci = try_human_essentials("if I invest £5000 at 5% compound interest for 10 years, how much will I have?", [])
+    assert r_ci and "£8,144.47" in r_ci["reply"]
+    r_sal = try_human_essentials("how much is £45000 a year per month and per week", [])
+    assert r_sal and "£3,750.00" in r_sal["reply"] and "£865.38" in r_sal["reply"]
+
+    # DevOps: Dockerfile, UK postcode regex, Python requests helper, Windows venv & port kill
+    r_df = try_human_essentials("write a Dockerfile for a Python FastAPI app", [])
+    assert r_df and "uvicorn" in r_df["reply"]
+    r_rx = try_human_essentials("write a regex to match UK postcodes", [])
+    assert r_rx and "GIR" in r_rx["reply"]
+    r_req = try_human_essentials("write a Python function to fetch JSON from a URL with requests", [])
+    assert r_req and "requests.get" in r_req["reply"] and "raise_for_status" in r_req["reply"]
+    r_vn = try_human_essentials("how do I create and activate a Python virtual environment on Windows", [])
+    assert r_vn and "Activate.ps1" in r_vn["reply"]
+    r_kp = try_human_essentials("how do I kill a process using port 8080 on Windows", [])
+    assert r_kp and "8080" in r_kp["reply"] and "Stop-Process" in r_kp["reply"]
+
+    # Short acks, punctuation-only, shorter follow-up, fun fact
+    assert try_human_essentials("ok cool", []) is not None
+    assert try_human_essentials("?", []) is not None
+    assert try_human_essentials("tell me something interesting", []) is not None
+    r_sh = try_human_essentials("give me a shorter version", [{"role": "user", "content": "q"}, {"role": "assistant", "content": "First key point here. Second extra detail here."}])
+    assert r_sh and "First key point here." in r_sh["reply"] and "Second extra" not in r_sh["reply"]
+
+    # Static coding smoke test rejects class self.<dict>.append() and class-only draft for function prompt
+    bad_cls = (
+        "class JSON:\n"
+        "    def __init__(self):\n"
+        "        self._tokens: dict = {}\n"
+        "    def fetch(self, k):\n"
+        "        self._tokens.append(k)\n"
+    )
+    ok_cls, _, reason_cls = _build_general_python_smoke_tests(bad_cls, "write a python function to fetch JSON")
+    assert ok_cls is False and "append" in reason_cls
+
+    # Office, symptoms, 1984 novel, and Chernobyl extraction
+    assert _extract_search_topic("what are the symptoms of dehydration") == "dehydration"
+    assert _wikipedia_search_candidates("who is the prime minister of the United Kingdom")[0] == "Prime Minister of the United Kingdom"
+    assert _wikipedia_search_candidates("who wrote 1984")[0] == "1984 novel"
+
+
+

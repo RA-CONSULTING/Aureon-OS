@@ -22,9 +22,93 @@ import datetime as _dt
 import math
 import operator
 import re
+import secrets
+import string
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 Turn = Dict[str, str]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Fast, non-destructive typo & casual spelling normalizer (protects code/quotes/URLs)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_TYPO_MAP: Dict[str, str] = {
+    "teh": "the",
+    "wats": "what is",
+    "whos": "who is",
+    "wheres": "where is",
+    "hows": "how is",
+    "wether": "weather",
+    "weathr": "weather",
+    "liek": "like",
+    "minster": "minister",
+    "miniser": "minister",
+    "convet": "convert",
+    "convrt": "convert",
+    "pyhton": "python",
+    "pyton": "python",
+    "pytohn": "python",
+    "func": "function",
+    "strng": "string",
+    "palindrme": "palindrome",
+    "plz": "please",
+    "pls": "please",
+    "wt": "what",
+    "hw": "how",
+    "farenheit": "fahrenheit",
+    "faranheit": "fahrenheit",
+    "celcius": "celsius",
+    "temprature": "temperature",
+    "tempature": "temperature",
+    "calender": "calendar",
+    "enviroment": "environment",
+    "langauge": "language",
+    "definately": "definitely",
+    "seperate": "separate",
+    "recieve": "receive",
+    "diffrence": "difference",
+    "diference": "difference",
+    "belfst": "belfast",
+    "dubln": "dublin",
+    "londn": "london",
+    "javascrpt": "javascript",
+    "powershel": "powershell",
+    "sumarize": "summarize",
+    "explane": "explain",
+    "explian": "explain",
+    "calcualte": "calculate",
+    "calulate": "calculate",
+    "kilogrm": "kilogram",
+    "kilogrms": "kilograms",
+}
+_TYPO_WORD_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in _TYPO_MAP) + r")\b", re.I)
+
+
+def normalize_human_typos(text: str) -> str:
+    """Fix high-frequency everyday human typos outside code fences, quotes, URLs, and paths."""
+    raw = str(text or "")
+    if not raw or "```" in raw or len(raw) > 2500:
+        return raw
+    # Do not alter text containing explicit quoted code/paths/URLs inside those spans
+    parts = re.split(r"(`[^`]+`|https?://\S+|'[^']+'|\"[^\"]+\")", raw)
+    out: List[str] = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+            continue
+        def _repl(m: re.Match[str]) -> str:
+            w = m.group(0)
+            fixed = _TYPO_MAP.get(w.lower(), w)
+            if w.isupper() and len(w) > 1:
+                return fixed.upper()
+            if w[0].isupper():
+                return fixed[0].upper() + fixed[1:]
+            return fixed
+        fixed_part = _TYPO_WORD_RE.sub(_repl, part)
+        # "prime minister of uk" -> "prime minister of the United Kingdom"
+        fixed_part = re.sub(r"\b(prime\s+minister\s+of)\s+uk\b", r"\1 the United Kingdom", fixed_part, flags=re.I)
+        out.append(fixed_part)
+    return "".join(out)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Session profile memory (derived from the transcript itself — survives restarts of cognition)
@@ -603,6 +687,62 @@ _COMPOUND_CONVERT_RE = re.compile(
     r"(?:to|in|into|as)\s+([a-z/°][a-z/ ]{0,22}?)\s*$",
     re.I,
 )
+_REVERSE_COMPOUND_RE = re.compile(
+    r"how\s+many\s+([a-z/ ]{1,22}?)\s+(?:is|are|in)\s+"
+    r"(\d+(?:\.\d+)?)\s*(stone|stones|st|feet|foot|ft|pounds|pound|lbs|lb|hours|hour|hrs|hr)\s*"
+    r"(?:and\s+)?(\d+(?:\.\d+)?)\s*(pounds|pound|lbs|lb|inches|inch|in|ounces|ounce|oz|minutes|minute|mins|min)\s*$",
+    re.I,
+)
+_CURRENCY_ALIASES: Dict[str, str] = {
+    "gbp": "GBP", "£": "GBP", "pound": "GBP", "pounds": "GBP", "sterling": "GBP", "quid": "GBP",
+    "usd": "USD", "$": "USD", "dollar": "USD", "dollars": "USD", "us dollars": "USD",
+    "eur": "EUR", "€": "EUR", "euro": "EUR", "euros": "EUR",
+    "jpy": "JPY", "yen": "JPY",
+    "chf": "CHF", "franc": "CHF", "francs": "CHF",
+    "cad": "CAD", "aud": "AUD", "nzd": "NZD", "sek": "SEK", "nok": "NOK",
+    "dkk": "DKK", "pln": "PLN", "inr": "INR", "cny": "CNY", "mxn": "MXN", "brl": "BRL", "zar": "ZAR",
+}
+_FX_CONVERT_RE = re.compile(
+    r"(?:convert\s+|what(?:'?s|\s+is)\s+|how\s+much\s+is\s+)?"
+    r"([£$€])?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*([a-z]{3}|pounds?|dollars?|euros?|yen|quid|sterling)?\s+"
+    r"(?:to|in|into)\s+([a-z]{3}|pounds?|dollars?|euros?|yen|us\s+dollars?)\s*$",
+    re.I,
+)
+
+
+def handle_currency_conversion(last_user: str) -> Optional[str]:
+    text = last_user.strip().rstrip("?.! ")
+    m = _FX_CONVERT_RE.search(text)
+    if not m:
+        return None
+    sym_pre, amt_s, cur_a_raw, cur_b_raw = m.group(1), m.group(2), (m.group(3) or "").lower(), (m.group(4) or "").lower()
+    src_cur = _CURRENCY_ALIASES.get(cur_a_raw) or (_CURRENCY_ALIASES.get(sym_pre) if sym_pre else None)
+    dst_cur = _CURRENCY_ALIASES.get(cur_b_raw)
+    if not src_cur or not dst_cur:
+        return None
+    # Disambiguate mass "pounds" when converting to kg/g/oz/stone
+    if cur_a_raw in {"pound", "pounds"} and cur_b_raw in {"kg", "kilograms", "g", "grams", "oz", "ounces", "stone", "stones"}:
+        return None
+    amt = float(amt_s.replace(",", ""))
+    if src_cur == dst_cur:
+        return f"{amt:,.2f} {src_cur} is **{amt:,.2f} {dst_cur}**."
+    try:
+        from aureon_fusion.api_communion import get_json
+
+        url = f"https://api.frankfurter.dev/v1/latest?base={src_cur}&symbols={dst_cur}"
+        doc = get_json(url, ttl_s=600.0, timeout=8.0, min_host_interval=0.3)
+        if isinstance(doc, dict) and not doc.get("stale") and isinstance(doc.get("rates"), dict) and dst_cur in doc["rates"]:
+            rate = float(doc["rates"][dst_cur])
+            out = amt * rate
+            rdate = str(doc.get("date") or "latest")
+            return (
+                f"**{amt:,.2f} {src_cur} = {out:,.2f} {dst_cur}** "
+                f"(live ECB/Frankfurter rate: `1 {src_cur} = {rate:.4f} {dst_cur}`, ref date {rdate}).\n"
+                f"[Layer 01 frankfurter_ecb_fx | {url}]"
+            )
+    except Exception:
+        pass
+    return f"I couldn't reach the live ECB/Frankfurter exchange-rate feed for {src_cur}→{dst_cur} right now, so I won't guess the rate."
 _CONVERT_RE = re.compile(
     r"(?:convert\s+|what\s+is\s+|what'?s\s+|how\s+much\s+is\s+|how\s+many\s+[a-z/ ]+\s+(?:is|are|in)\s+)?"
     r"(-?\d+(?:\.\d+)?)\s*(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s+(?:to|in|into|as)\s+(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s*$",
@@ -624,10 +764,18 @@ def _norm_unit(u: str) -> str:
 
 def handle_unit_conversion(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
-    # 0. Compound imperial / mixed units ("5 stone 4 pounds to kilograms", "5 ft 10 in to cm")
+    # 0. Compound imperial / mixed units ("5 stone 4 pounds to kilograms", "how many kg is 12 stone 6 pounds")
     mc = _COMPOUND_CONVERT_RE.search(text)
     if mc:
         v1, u1, v2, u2, u_to = float(mc.group(1)), _norm_unit(mc.group(2)), float(mc.group(3)), _norm_unit(mc.group(4)), _norm_unit(mc.group(5))
+        f1, f2, ft = _UNIT_ALIASES.get(u1), _UNIT_ALIASES.get(u2), _UNIT_ALIASES.get(u_to)
+        if f1 and f2 and ft and f1[0] == f2[0] == ft[0]:
+            total_base = v1 * _LINEAR[f1[1]][1] + v2 * _LINEAR[f2[1]][1]
+            out = total_base / _LINEAR[ft[1]][1]
+            return f"{_fmt_num(v1)} {f1[1]} {_fmt_num(v2)} {f2[1]} is **{_fmt_num(round(out, 4))} {ft[1]}**."
+    mrc = _REVERSE_COMPOUND_RE.search(text)
+    if mrc:
+        u_to, v1, u1, v2, u2 = _norm_unit(mrc.group(1)), float(mrc.group(2)), _norm_unit(mrc.group(3)), float(mrc.group(4)), _norm_unit(mrc.group(5))
         f1, f2, ft = _UNIT_ALIASES.get(u1), _UNIT_ALIASES.get(u2), _UNIT_ALIASES.get(u_to)
         if f1 and f2 and ft and f1[0] == f2[0] == ft[0]:
             total_base = v1 * _LINEAR[f1[1]][1] + v2 * _LINEAR[f2[1]][1]
@@ -672,6 +820,193 @@ _JOKES = [
 _JOKE_RE = re.compile(r"\b(?:tell\s+me\s+(?:a|another)\s+(?:short\s+|quick\s+|funny\s+|good\s+)?joke|(?:got|know)\s+any\s+jokes|make\s+me\s+laugh|another\s+joke|say\s+something\s+funny)\b", re.I)
 _THANKS_RE = re.compile(r"^\s*(?:ok(?:ay)?[,!\s]+|cheers[,!\s]+|great[,!\s]+|brilliant[,!\s]+|perfect[,!\s]+)?(?:thanks|thank\s+you|thank\s+u|thx|ta|cheers)\b", re.I)
 _BYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+night|goodnight|see\s+you|see\s+ya|talk\s+(?:to\s+you\s+)?(?:later|soon)|that'?s\s+all(?:\s+for\s+now)?|thats\s+all(?:\s+for\s+now)?|i'?m\s+off)\b", re.I)
+_ACK_RE = re.compile(
+    r"^\s*(?:ok(?:ay)?(?:\s+(?:cool|great|nice|thanks|mate|then|got\s+it|sound))?|cool|nice(?:\s+one)?|"
+    r"sound(?:\s+mate)?|aye(?:\s+mate)?|got\s+it|fair\s+enough|makes\s+sense|brilliant|awesome|sweet|grand|lovely|spot\s+on)\s*[!.]*\s*$",
+    re.I,
+)
+_FUN_FACTS = [
+    "Octopuses have **three hearts**, **nine brains** (one central brain plus a mini-brain in each arm), and blue copper-based blood (haemocyanin).",
+    "A day on **Venus** (243 Earth days to rotate once) is longer than a **Venusian year** (225 Earth days to orbit the Sun).",
+    "Honey found in ancient Egyptian tombs over 3,000 years old is still edible because its low moisture and natural acidity prevent bacterial growth.",
+    "Neutron stars are so dense that a single teaspoon of neutron-star matter weighs roughly **a billion tonnes** on Earth.",
+    "Sharks are older than trees: shark fossils date back ~400–450 million years, whereas the earliest trees appeared ~350 million years ago.",
+    "Hot water can sometimes freeze faster than cold water under specific conditions — a real physical phenomenon called the **Mpemba effect**.",
+]
+_FUN_FACT_RE = re.compile(
+    r"\b(?:tell\s+me\s+(?:something\s+interesting|a\s+(?:fun|random|cool|interesting)\s+fact)|"
+    r"give\s+me\s+a\s+(?:fun|random|cool|interesting)\s+fact|random\s+fact|fun\s+fact)\b",
+    re.I,
+)
+
+
+def handle_ack_and_fun_fact(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    text = last_user.strip()
+    if re.fullmatch(r"[?!.,;:\s\-]+", text):
+        return "Looks like you just sent punctuation — what would you like help with?"
+    if _ACK_RE.match(text):
+        name = profile_from_history(prior).get("name")
+        who = f", {name}" if name else ""
+        return f"Got it{who} — what would you like to do next?"
+    if _FUN_FACT_RE.search(text):
+        told = sum(1 for t in prior if t.get("role") == "assistant" and any(f[:30] in str(t.get("content") or "") for f in _FUN_FACTS))
+        return _FUN_FACTS[told % len(_FUN_FACTS)]
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Deterministic string analyzers & cryptographic random / password utilities
+# ─────────────────────────────────────────────────────────────────────────────
+
+_COUNT_LETTER_RE = re.compile(
+    r"\bhow\s+many\s+['\"]?([a-z])['\"]?(?:'?s)?\s+(?:are\s+)?(?:there\s+)?in\s+(?:the\s+word\s+)?['\"]?([a-z'\-]+)['\"]?\s*\??$",
+    re.I,
+)
+_COUNT_WORDS_RE = re.compile(
+    r"\bhow\s+many\s+(words?|characters?|chars?|letters?)\s+(?:are\s+)?(?:in|does)\s+(?:this\s+(?:sentence|text|string|phrase|word)\s*[:\-–—]\s*|['\"])(.+?)['\"]?\s*\??$",
+    re.I,
+)
+_REVERSE_WORD_RE = re.compile(
+    r"^\s*(?:spell|reverse)\s+(?:the\s+word\s+)?['\"]?([A-Za-z0-9'\-]{2,40})['\"]?(?:\s+backwards?)?\s*\??$",
+    re.I,
+)
+_COMPOUND_INTEREST_RE = re.compile(
+    r"\b(?:invest|save|deposit|put)\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\s+at\s+(\d+(?:\.\d+)?)\s*%\s*"
+    r"(?:(simple|compound)\s+interest\s+)?(?:for|over)\s+(\d+(?:\.\d+)?)\s*(years?|yrs?|months?)",
+    re.I,
+)
+_SALARY_BREAKDOWN_RE = re.compile(
+    r"\b(?:how\s+much\s+is|what(?:'?s|\s+is)|convert|break\s+down)\s+([£$€])(\d+(?:,\d{3})*(?:\.\d+)?)\s*"
+    r"(?:a\s+year|per\s+year|annually|/yr|pa|p\.a\.|a\s+month|per\s+month|an\s+hour|per\s+hour|/hr)",
+    re.I,
+)
+
+
+def handle_string_random_and_finance(last_user: str) -> Optional[str]:
+    text = last_user.strip()
+    low = text.lower()
+
+    # 1. Exact letter count ("how many r's are in strawberry")
+    m_lt = _COUNT_LETTER_RE.search(text)
+    if m_lt:
+        ch, word = m_lt.group(1).lower(), m_lt.group(2)
+        cnt = sum(1 for c in word.lower() if c == ch)
+        marked = "".join(f"**{c}**" if c.lower() == ch else c for c in word)
+        return f"There {'is' if cnt == 1 else 'are'} **{cnt}** `{ch}`{'s' if cnt != 1 else ''} in **{word}** ({marked})."
+
+    # 2. Exact word / character count ("how many words are in this sentence: ...")
+    m_wc = _COUNT_WORDS_RE.search(text)
+    if m_wc:
+        kind = m_wc.group(1).lower()
+        body = m_wc.group(2).strip().strip("\"'")
+        words = re.findall(r"[A-Za-z0-9'\-]+", body)
+        chars_all = len(body)
+        chars_no_sp = len(body.replace(" ", ""))
+        letters = sum(1 for c in body if c.isalpha())
+        if kind.startswith("word"):
+            return f"That text has **{len(words)} words** ({chars_all} characters including spaces, {chars_no_sp} without spaces)."
+        if kind.startswith("letter"):
+            return f"That text has **{letters} letters** ({len(words)} words, {chars_all} total characters)."
+        return f"That text has **{chars_all} characters** ({chars_no_sp} excluding spaces, {len(words)} words)."
+
+    # 3. Reverse / spell backwards ("spell accommodation backwards")
+    m_rev = _REVERSE_WORD_RE.match(text)
+    if m_rev and ("backwards" in low or "backward" in low or low.startswith("reverse ")):
+        w = m_rev.group(1)
+        return f"`{w}` backwards is **`{w[::-1]}`**."
+
+    # 4. Coin flip, dice roll, random integer, strong password (cryptographic `secrets`)
+    if re.search(r"\b(?:flip|toss)\s+(?:a\s+)?coin\b", low):
+        side = secrets.choice(["Heads", "Tails"])
+        return f"Coin flip: **{side}**."
+
+    m_dice = re.search(r"\broll\s+(?:a\s+|(\d+)\s*)?(?:d(\d+)|(\d+)[- ]?sided\s+dic?e|dic?e|die)\b", low)
+    if m_dice:
+        n_dice = int(m_dice.group(1)) if m_dice.group(1) else 1
+        sides = int(m_dice.group(2) or m_dice.group(3) or 6)
+        n_dice = max(1, min(n_dice, 20))
+        sides = max(2, min(sides, 1000))
+        rolls = [secrets.randbelow(sides) + 1 for _ in range(n_dice)]
+        if n_dice == 1:
+            return f"Rolled a d{sides}: **{rolls[0]}**."
+        return f"Rolled {n_dice}d{sides}: **{rolls}** (total: **{sum(rolls)}**)."
+
+    m_rng = re.search(r"\b(?:pick|choose|give\s+me|generate)\s+(?:a\s+)?random\s+(?:number|int(?:eger)?)\s+between\s+(-?\d+)\s+and\s+(-?\d+)\b", low)
+    if m_rng:
+        lo, hi = int(m_rng.group(1)), int(m_rng.group(2))
+        if lo > hi:
+            lo, hi = hi, lo
+        val = lo + secrets.randbelow(hi - lo + 1)
+        return f"Random number between {lo} and {hi}: **{val}**."
+
+    if re.search(r"\b(?:generate|create|make|give\s+me)\s+(?:a\s+)?(?:strong|random|secure)?\s*(?:(\d+)[- ]?(?:char(?:acter)?|letter|digit)\s+)?password\b", low):
+        m_len = re.search(r"\b(\d{1,2})[- ]?(?:char(?:acter)?s?|letters?|digits?|long)\b", low)
+        length = max(8, min(int(m_len.group(1)) if m_len else 16, 64))
+        alphabet = string.ascii_letters + string.digits + "!@#$%^&*()-_=+"
+        # Guarantee at least one upper, lower, digit, and symbol
+        chars = [
+            secrets.choice(string.ascii_uppercase),
+            secrets.choice(string.ascii_lowercase),
+            secrets.choice(string.digits),
+            secrets.choice("!@#$%^&*()-_=+"),
+        ] + [secrets.choice(alphabet) for _ in range(length - 4)]
+        # Fisher-Yates cryptographic shuffle
+        for i in range(len(chars) - 1, 0, -1):
+            j = secrets.randbelow(i + 1)
+            chars[i], chars[j] = chars[j], chars[i]
+        pwd = "".join(chars)
+        return f"Here is a cryptographically random {length}-character password:\n\n`{pwd}`"
+
+    # 5. Compound / simple interest calculator
+    m_ci = _COMPOUND_INTEREST_RE.search(text)
+    if m_ci:
+        cur = m_ci.group(1) or "£"
+        principal = float(m_ci.group(2).replace(",", ""))
+        rate_pct = float(m_ci.group(3))
+        kind = (m_ci.group(4) or "compound").lower()
+        dur = float(m_ci.group(5))
+        t_years = dur / 12.0 if m_ci.group(6).lower().startswith("m") else dur
+        r = rate_pct / 100.0
+        if kind == "simple":
+            interest = principal * r * t_years
+            total = principal + interest
+            return (
+                f"With **simple interest**, {cur}{principal:,.2f} at {_fmt_num(rate_pct)}% for {_fmt_num(t_years)} years "
+                f"grows to **{cur}{total:,.2f}** (total interest: **{cur}{interest:,.2f}**)."
+            )
+        annual_total = principal * ((1.0 + r) ** t_years)
+        annual_int = annual_total - principal
+        monthly_total = principal * ((1.0 + r / 12.0) ** (12.0 * t_years))
+        return (
+            f"Investing **{cur}{principal:,.2f}** at **{_fmt_num(rate_pct)}% compound interest** for **{_fmt_num(t_years)} years**:\n"
+            f"- **Compounded annually:** **{cur}{annual_total:,.2f}** (interest earned: **{cur}{annual_int:,.2f}**)\n"
+            f"- **Compounded monthly:** **{cur}{monthly_total:,.2f}** (interest earned: **{cur}{monthly_total - principal:,.2f}**)"
+        )
+
+    # 6. Salary / rate breakdown ("how much is £45000 a year per month and per week")
+    m_sal = _SALARY_BREAKDOWN_RE.search(text)
+    if m_sal:
+        cur = m_sal.group(1)
+        val = float(m_sal.group(2).replace(",", ""))
+        unit_chunk = m_sal.group(0).lower()
+        if any(k in unit_chunk for k in ("year", "annually", "/yr", "pa", "p.a.")):
+            annual = val
+        elif "month" in unit_chunk:
+            annual = val * 12.0
+        else:
+            annual = val * 40.0 * 52.0
+        monthly = annual / 12.0
+        weekly = annual / 52.0
+        daily = weekly / 5.0
+        hourly = weekly / 40.0
+        return (
+            f"Gross breakdown for **{cur}{annual:,.2f}/year** (before tax, assuming 52 weeks / 40 hours per week):\n"
+            f"- **Per month:** **{cur}{monthly:,.2f}**\n"
+            f"- **Per week:** **{cur}{weekly:,.2f}**\n"
+            f"- **Per day (5-day week):** **{cur}{daily:,.2f}**\n"
+            f"- **Per hour (40h week):** **{cur}{hourly:,.2f}**"
+        )
+    return None
 
 
 def handle_joke(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
@@ -1176,7 +1511,8 @@ _FOLLOWUP_CITY_RE = re.compile(
 )
 _EXPLAIN_PREV_RE = re.compile(
     r"^\s*(?:can\s+you\s+|please\s+)?(?:explain|simplify|clarify|break\s+down|summarize)\s+(?:it|that|this)(?:\s+(?:simply|simpler|in\s+(?:plain\s+english|simple\s+terms)))?\s*\??$"
-    r"|^\s*what\s+does\s+(?:that|this|it)\s+mean\s*\??$",
+    r"|^\s*what\s+does\s+(?:that|this|it)\s+mean\s*\??$"
+    r"|^\s*(?:give\s+me\s+a\s+|make\s+(?:it|that)\s+)?(?:shorter(?:\s+version)?|brief(?:er)?\s+version|tldr|tl;dr|in\s+one\s+sentence)\s*\??$",
     re.I,
 )
 
@@ -1245,12 +1581,15 @@ def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Opt
         if best_sent and best_score >= 3:
             return f"From what we just covered: {best_sent}"
 
-    # 2. Explain/simplify the immediately preceding non-code answer (never look up Wikipedia "Explanation")
+    # 2. Explain/simplify/shorten the immediately preceding non-code answer (never look up Wikipedia "Explanation")
     if _EXPLAIN_PREV_RE.match(text) and prev_asst:
         cleaned = _clean_prev_answer_text(prev_asst)
         if not cleaned:
             return "There wasn't anything concrete in my last message to explain — tell me what topic or code you'd like me to break down."
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 12]
+        if re.search(r"\b(shorter|brief|tldr|tl;dr|one\s+sentence)\b", text, re.I):
+            short_s = sents[0] if sents else cleaned[:180]
+            return f"**Short version:** {short_s}"
         if sents:
             bullets = "\n".join(f"- {s}" for s in sents[:3])
             return f"In plain terms, based on what we just covered ({prev_user.strip()[:80]}):\n{bullets}"
@@ -1584,9 +1923,10 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
 
 def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     """Return {"reply", "handler", ...} for confidently-handled everyday turns, else None."""
-    text = (last_user or "").strip()
-    if not text or len(text) > 5000:
+    raw_text = (last_user or "").strip()
+    if not raw_text or len(raw_text) > 5000:
         return None
+    text = normalize_human_typos(raw_text)
     prior = [t for t in prior if t.get("role") in ("user", "assistant")]
 
     # Practical text transforms (summarize/rewrite/draft/haiku/live Wikivoyage/how-to) allow longer pasted text
@@ -1622,12 +1962,15 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
         ("profile_memory", lambda: handle_profile(text, prior)),
         ("datetime", lambda: handle_datetime(text)),
         ("weather_forecast", lambda: handle_weather_forecast(text)),
+        ("string_random_finance", lambda: handle_string_random_and_finance(text)),
+        ("currency_conversion", lambda: handle_currency_conversion(text)),
         ("reasoning_logic", lambda: handle_reasoning_and_logic(text)),
         ("unit_conversion", lambda: handle_unit_conversion(text)),
         ("arithmetic", lambda: handle_arithmetic(text)),
         ("joke", lambda: handle_joke(text, prior)),
         ("book_recommendation", lambda: handle_book_recommendation(text)),
         ("thanks_bye", lambda: handle_thanks_bye(text, prior)),
+        ("ack_and_fun_fact", lambda: handle_ack_and_fun_fact(text, prior)),
     ):
         reply = fn()
         if reply:

@@ -4884,7 +4884,8 @@ class SovereignAutonomousCognition:
                         or re.search(
                             r"(?:^\s*(?:who\s+(?:is|was|are|discovered|invented|won|wrote|painted|composed|built|created|founded|directed|designed|developed|sang|led|started)|"
                             r"what'?s\s+(?:the|a|an)\s+|"
-                            r"what\s+(?:is|are|was|were|caused|causes|makes?|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
+                            r"what\s+(?:is|are|was|were|happened|caused|causes|makes?|[a-z]+\s+(?:does|do|did|is|are|was|were))|"
+                            r"which\s+[a-z][a-z\s]{2,35}\b|"
                             r"tell\s+me\s+about|define|explain|describe|"
                             r"how\s+(?:does|do|is|are|did|can|far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy|wide|often)|"
                             r"where\s+(?:is|in|are|was|were|do|does)|"
@@ -5060,7 +5061,9 @@ class SovereignAutonomousCognition:
 
                         has_live_incumbent = bool(
                             unseen_verified_records
-                            and str(unseen_verified_records[0].get("snippet") or "").startswith(("Current incumbent:", "Capital:"))
+                            and str(unseen_verified_records[0].get("snippet") or "").startswith(
+                                ("Current incumbent:", "Capital:", "Official language:", "Atomic number:")
+                            )
                         )
                         if (is_weather_query or has_live_incumbent) and unseen_verified_records:
                             # Present verified live Open-Meteo telemetry or live officeholder infobox directly (zero neural corruption)
@@ -5134,8 +5137,8 @@ class SovereignAutonomousCognition:
                                 if re.search(r"\[(?:MOVE_LOCATION|TOOL_EVIDENCE|ASPD)\]|=\s*\w+\s*=", txt or ""):
                                     return True
                                 if re.search(
-                                    r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally|[a-z]{1,2}[!?,.:])|"
-                                    r"\b(?:what can i help you with|how can i help you)\b",
+                                    r"^(?:you got it|you can ask me|feel free to ask|standing by|you are online|ask me anything|i'm running locally|[a-z]{1,2}[!?,.:])|"
+                                    r"\b(?:what can i help you with|how can i help you|you can ask me about)\b",
                                     low_t,
                                 ):
                                     return True

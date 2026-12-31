@@ -142,7 +142,11 @@ class AutonomousToolUseOrchestrator:
                 _add("pytest_run_targeted", {"test_path": t_file}, f"Execute targeted pytest suite `{t_file}`")
                 continue
 
-            # 4. AST outline / read file lines / inspect file
+            # 4. AST outline / read file lines / inspect / summarize file
+            if any(k in low for k in ("summarize", "summarise", "explain", "describe", "inspect", "review", "analyze", "analyse")) and active_file:
+                _add("repo_ast_outline", {"path": active_file}, f"Extract AST class/function outline of `{active_file}`")
+                _add("read_file_lines", {"path": active_file, "start_line": 1, "end_line": 80}, f"Read opening lines of `{active_file}`")
+                continue
             if any(k in low for k in ("outline", "ast", "symbols", "classes and functions")) and active_file:
                 _add("repo_ast_outline", {"path": active_file}, f"Extract AST class/function outline of `{active_file}`")
                 continue
