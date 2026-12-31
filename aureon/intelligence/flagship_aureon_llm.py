@@ -1703,6 +1703,52 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
+        # Mode A6: Unified Full-Stack Multi-Tier SaaS / CRM Dream-Box Architect
+        if (
+            enable_on_the_fly
+            and intent_5wh is not None
+            and intent_5wh.what_intent_kind == "build_fullstack_app"
+        ):
+            from aureon.intelligence.fullstack_builder import materialize_and_backtest_fullstack_app
+
+            fs_res = materialize_and_backtest_fullstack_app(
+                last_user,
+                allow_network=self.allow_network,
+                history=prior_turns,
+            )
+            fs_reply = str(fs_res.get("reply") or "").strip()
+            fs_tools = [
+                "hnc_feedback_loop",
+                "toolchain_probe",
+                "fullstack_architect",
+                "code_security_auditor",
+                "live_backtest_runner",
+            ]
+            fs_sources = list(((fs_res.get("schematic") or {}).get("assimilated_knowledge") or {}).get("sources_used") or ["fullstack_architect"])
+            fs_fb = _emit_turn_5wh(fs_reply, "unified_5wh_fullstack_architect", fs_tools)
+            return {
+                "ok": bool(fs_res.get("ok")),
+                "blocked": bool(fs_res.get("blocked")),
+                "reply": fs_reply,
+                "mode": "unified_5wh_fullstack_architect",
+                "backend": self.resolve_active_backend(),
+                "context_meta": ctx_meta,
+                "tools_executed": fs_tools,
+                "fullstack_receipt": fs_res,
+                "system_schematic": fs_res.get("schematic") or turn_schematic,
+                "hnc_feedback": fs_fb,
+                "on_the_fly_receipt": {
+                    "triggered": True,
+                    "sources_used": fs_sources[:6],
+                    "tools_executed": fs_tools,
+                    "word_count": len(fs_reply.split()),
+                },
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "orders": 0,
+                "observation_only": True,
+                "borrowed_model_fallback": False,
+            }
+
         # Mode A4: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
         if (
             enable_on_the_fly

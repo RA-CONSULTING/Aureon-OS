@@ -713,6 +713,49 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
         ]
         return intent
 
+    # 5b. Multi-stack Full-Stack / SaaS Application Build (CRM, Inventory, Kanban, Billing, Python+Rust+Vite)
+    try:
+        from aureon.intelligence.fullstack_schematic import (
+            detect_fullstack_vertical,
+            is_fullstack_app_prompt,
+        )
+
+        is_fs = is_fullstack_app_prompt(raw)
+    except Exception:
+        is_fs = False
+    if is_fs:
+        v_spec = detect_fullstack_vertical(raw)
+        intent.what_intent_kind = "build_fullstack_app"
+        intent.what_deliverable_kind = "fullstack_saas_application"
+        intent.what_theme = str(v_spec["key"])
+        intent.what_subject = str(v_spec["title"])
+        intent.where_surface = "local_web_app_and_api"
+        intent.what_required_concepts = [str(v_spec["key"]), "sqlite", "backend", "frontend"]
+        intent.why_goal = "production_runnable_local_saas_app"
+        intent.needs_live_knowledge = True
+        intent.needs_lexicon_grammar = True
+        intent.needs_coding_engine = True
+        intent.needs_gui_window = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "toolchain_probe",
+            "dynamic_lexicon_encyclopedia",
+            "universal_open_source_hub",
+            "borg_replicator",
+            "fullstack_architect",
+            "code_security_auditor",
+            "live_backtest_runner",
+            "godel_prime_mycelia",
+        ]
+        intent.how_execution_plan = [
+            "Probe local toolchains (Python, SQLite, Node/Vite, Rust/Cargo) and self-audit knowledge gaps",
+            "Assimilate domain patterns via Layer 01 / Lexicon / Borg -> 64-bit Godel-Prime Mycelia",
+            f"Materialize multi-file `{v_spec['slug']}` backend (SQLite WAL + REST), Vite-ready SPA UI, and optional Rust crate",
+            "Run Stage-0 AST audit, JS syntax check, live HTTP CRUD + restart persistence back-test",
+        ]
+        return intent
+
     # 6. Interactive physics / astronomy / math / visual simulation (e.g. "code me a solar system")
     if _SIMULATION_BUILD_RE.search(raw):
         sim_key, sim_cls, sim_concepts = _detect_simulation_kind(raw)
@@ -1373,6 +1416,7 @@ def audit_output_against_5wh(
         "build_playable_game",
         "build_interactive_simulation",
         "build_interactive_app",
+        "build_fullstack_app",
         "build_code_or_algorithm",
         "hybrid_explain_and_code",
         "creative_writing",
@@ -1431,6 +1475,15 @@ def audit_output_against_5wh(
                 what_theme_ok = False
                 reasons.append(f"creative_subject_missing:{','.join(intent.what_required_concepts[:3])}")
                 repair_directive = f"Re-author story genuinely featuring `{intent.what_subject}`."
+
+    # 3d. Full-stack SaaS build MUST produce a real Breakdown Schematic + verified workspace & back-test
+    if intent.what_intent_kind == "build_fullstack_app" and (
+        "state/apps/" not in rep_low or "back-test" not in rep_low
+    ):
+        what_theme_ok = False
+        action_ok = False
+        reasons.append("fullstack_deliverable_missing:schematic_or_backtest")
+        repair_directive = "Materialize full-stack workspace under state/apps/ and execute automated CRUD + restart back-test."
 
     # 4. Action vs Wikipedia hijack check
     if intent.what_intent_kind == "launch_or_run_code" and (

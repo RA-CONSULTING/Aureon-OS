@@ -393,20 +393,29 @@ def run_production_selftest(engine: Any = None, *, quick: bool = False) -> Dict[
                 ("i want you to make me a cowboy shooter game that i can play", lambda r: ("class cowboyshootergame" in r["reply"].lower() and "class spaceshootergame" not in r["reply"].lower() and "def launch_gui_window" in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("code me a solar system", lambda r: ("class solarsystemsimulation" in r["reply"].lower() and "def launch_gui_window" in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("write me a story about a lighthouse keeper in Belfast during a storm", lambda r: ("belfast" in r["reply"].lower() and "coherence gamma anchored" not in r["reply"].lower() and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
+                ("build me a full CRM system as an app on my computer", lambda r: (r.get("mode") == "unified_5wh_fullstack_architect" and "aureon crm studio" in r["reply"].lower() and "8/8" in r["reply"] and "restart re-run persistence verified=`true`" in r["reply"].lower() and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("Run a codebase bug audit on aureon/cli", lambda r: (r.get("mode") == "unified_flagship_frontier_orchestrator" and "repo_codebase_bug_audit" in (r.get("tools_executed") or []))),
             ]
             statuses: List[str] = []
             all_ok = True
-            for idx, (q, pred) in enumerate(cases, 1):
-                eng.reset_session(f"st_p8_{idx}")
-                res = eng.complete([{"role": "user", "content": q}], max_tokens=512, peer_id=f"st_p8_{idx}")
-                rep = str(res.get("reply") or "")
-                scram, reason = has_scramble_or_deflection(q, rep)
-                passed = (not scram) and bool(pred(res))
-                if not passed:
-                    all_ok = False
-                fail_tag = reason or res.get("mode")
-                statuses.append(f"c{idx}={'PASS' if passed else f'FAIL({fail_tag})'}")
+            crm_app_dir = Path("state/apps/aureon_crm_app")
+            crm_existed_before = crm_app_dir.exists()
+            try:
+                for idx, (q, pred) in enumerate(cases, 1):
+                    eng.reset_session(f"st_p8_{idx}")
+                    res = eng.complete([{"role": "user", "content": q}], max_tokens=512, peer_id=f"st_p8_{idx}")
+                    rep = str(res.get("reply") or "")
+                    scram, reason = has_scramble_or_deflection(q, rep)
+                    passed = (not scram) and bool(pred(res))
+                    if not passed:
+                        all_ok = False
+                    fail_tag = reason or res.get("mode")
+                    statuses.append(f"c{idx}={'PASS' if passed else f'FAIL({fail_tag})'}")
+            finally:
+                if not crm_existed_before and crm_app_dir.exists():
+                    import shutil
+
+                    shutil.rmtree(crm_app_dir, ignore_errors=True)
             return all_ok, " ".join(statuses)
 
         _add_pillar(

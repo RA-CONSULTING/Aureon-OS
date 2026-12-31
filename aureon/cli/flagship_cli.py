@@ -1194,8 +1194,20 @@ def run_operational_repl(
 
         if low == "/play" or low.startswith("/play "):
             play_arg = line[5:].strip()
+            from aureon.intelligence.fullstack_builder import (
+                find_latest_fullstack_app_dir,
+                launch_fullstack_app_live,
+            )
             from aureon.intelligence.human_essentials import last_code_block, launch_verified_python_window
             from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+            # If no argument (or asking for the built CRM/SaaS app), check for a materialized full-stack app first
+            if not play_arg or any(k in play_arg.lower() for k in ("crm", "saas", "dashboard", "app")):
+                fs_dir = find_latest_fullstack_app_dir(history)
+                if fs_dir is not None and not play_arg:
+                    l_fs = launch_fullstack_app_live(fs_dir, user_request="/play fullstack app")
+                    console.print(Panel(Markdown(str(l_fs.get("summary") or "")), title="◆ Aureon Live Full-Stack Launcher", border_style="bright_green" if l_fs.get("ok") else "red"))
+                    continue
 
             code_to_play = ""
             slug_play = ""

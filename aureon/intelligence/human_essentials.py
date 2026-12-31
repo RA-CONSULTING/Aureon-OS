@@ -2396,11 +2396,38 @@ def launch_verified_python_window(
 
 
 def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
+    text = last_user.strip()
+    low = text.lower()
+    # Check if user wants to launch a recently materialized Full-Stack SaaS workspace live
+    if (
+        re.search(
+            r"\b(?:run|launch|open|start|show|execute)\b[^.?!]{0,45}"
+            r"\b(?:it|that|this|app|crm|saas|dashboard|server|live|browser|window)\b"
+            r"|\bshow\s+it\s+working\s+live\b",
+            low,
+        )
+        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain|build\s+me|create\s+a|make\s+me)\b", low)
+    ):
+        try:
+            from aureon.intelligence.fullstack_builder import (
+                find_latest_fullstack_app_dir,
+                launch_fullstack_app_live,
+            )
+
+            fs_dir = find_latest_fullstack_app_dir(list(prior))
+            if fs_dir is not None:
+                launched_fs = launch_fullstack_app_live(fs_dir, user_request=text)
+                return {
+                    "reply": str(launched_fs.get("summary") or "Full-stack app launch attempted."),
+                    "action": "launch_fullstack_live",
+                    "launch": launched_fs,
+                }
+        except Exception:
+            pass
+
     code = last_code_block(prior)
     if not code:
         return None
-    text = last_user.strip()
-    low = text.lower()
     if (
         re.search(
             r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,45}"
