@@ -1317,6 +1317,177 @@ def tool_compose_natural_voice_reply(
     }
 
 
+def _trim_to_clean_sentence(text: str) -> str:
+    txt = str(text or "").strip()
+    if not txt:
+        return ""
+    if txt[-1] in ".!?\"'":
+        return txt
+    m_last = max(txt.rfind("."), txt.rfind("!"), txt.rfind("?"))
+    if m_last >= max(40, len(txt) // 2):
+        return txt[: m_last + 1].strip()
+    return txt + "."
+
+
+def _compose_5wh_creative_story(
+    prompt: str,
+    fmt: str,
+    intent_5wh: Any,
+    org_brief: dict[str, Any],
+) -> tuple[str, str]:
+    """Compose a genuine, zero-telemetry 5W+H narrative grounded in live knowledge & lexical precision."""
+    protag = str(getattr(intent_5wh, "who_protagonist", "") or "").strip()
+    setting = str(getattr(intent_5wh, "where_setting", "") or "").strip()
+    atmosphere = str(getattr(intent_5wh, "when_atmosphere", "") or "").strip()
+    subject = str(getattr(intent_5wh, "what_subject", "") or "").strip()
+    req_concepts = [str(c).lower() for c in (getattr(intent_5wh, "what_required_concepts", None) or []) if c]
+    facts = [str(f).strip() for f in (org_brief.get("facts") or []) if str(f).strip()]
+    lex_notes = [str(x).strip() for x in (org_brief.get("lexical_notes") or []) if str(x).strip()]
+
+    # Clean evocative title rooted strictly in the user's subject
+    if subject and subject.lower() != "an original story":
+        clean_title_core = subject[:56].strip(" .?!").title()
+    elif protag and setting:
+        clean_title_core = f"The {protag.title()} of {setting.title()}"
+    else:
+        clean_title_core = "Lanterns Along the Breakwater"
+    if fmt == "book_chapter":
+        title = f"Chapter One: {clean_title_core}"
+    elif fmt == "screenplay_scene":
+        loc_up = (setting or "HARBOUR WALL").upper()[:36]
+        title = f"EXT. {loc_up} — {clean_title_core.upper()[:36]}"
+    else:
+        title = clean_title_core
+
+    # 1. Try local Aureon-7B with structured 5W+H brief (zero telemetry, strict anti-slop & subject check)
+    try:
+        from aureon.intelligence.hnc_feedback_loop import _UNSOLICITED_STORY_TELEMETRY_RE
+
+        brief_lines = [
+            f"Format: {fmt.replace('_', ' ')}",
+            f"WHO (protagonist): {protag or 'a resourceful central character'}",
+            f"WHERE (setting): {setting or 'a vivid physical setting'}",
+            f"WHEN (atmosphere): {atmosphere or 'late dusk turning to night'}",
+            f"WHAT (premise): {subject or prompt}",
+        ]
+        if facts:
+            brief_lines.append(f"Real-world grounding detail: {facts[0][:220]}")
+        if lex_notes:
+            brief_lines.append(f"Precise vocabulary cue: {lex_notes[0][:140]}")
+        ev_story = (
+            " ; ".join(brief_lines)
+            + ". Write original, vivid, grammatically clean fiction directly fulfilling the user's prompt. "
+            "NEVER mention Aureon, HNC, Lambda, Gamma, Ogham, telemetry, or system metrics. "
+            "Use concrete sensory details, natural dialogue, and a clear beginning, turning point, and ending."
+        )
+        neural = query_aureon_7b(
+            f"Write a {fmt.replace('_', ' ')}: {prompt}",
+            evidence_summary=ev_story,
+            max_tokens=420 if fmt != "poem" else 220,
+            temperature=0.55,
+        )
+        cand = _trim_to_clean_sentence(str(neural.get("text") or ""))
+        cand_low = cand.lower()
+        cand_words = re.findall(r"[A-Za-z']+", cand_low)
+        unique_ratio = (len(set(cand_words)) / max(1, len(cand_words))) if cand_words else 0.0
+        has_garble = (
+            "\ufffd" in cand
+            or bool(re.search(r"\b([a-zA-Z]{2,})\s+\1\s+\1\b", cand, re.I))
+            or bool(re.search(r"\b(\w+\s+\w+)(?:[\s,]+\1){2,}\b", cand, re.I))
+            or len(re.findall(r"[^\x20-\x7e\n—–‘’“”…éáíóúÉÁÍÓÚ]", cand)) > 3
+            or (len(cand_words) >= 35 and unique_ratio < 0.48)
+        )
+        from aureon.cli.production_selftest import has_scramble_or_deflection
+
+        scram_story, _ = has_scramble_or_deflection(prompt, cand)
+        min_words = 28 if fmt == "poem" else 75
+        banned_leaks = (
+            "you are aureon",
+            "gamma=",
+            "lambda_t",
+            "ogham",
+            "chirpbus",
+            "mycelia",
+            "tomás brennan",
+            "rain strikes the iron roof",
+            "call the lift",
+            "[layer 01",
+            "by la la",
+        )
+        concept_hit = (not req_concepts) or any(c in cand_low for c in req_concepts)
+        if (
+            neural.get("ok")
+            and len(cand.split()) >= min_words
+            and not has_garble
+            and not scram_story
+            and concept_hit
+            and audit_prose(cand).violation_count == 0
+            and not _UNSOLICITED_STORY_TELEMETRY_RE.search(cand)
+            and not any(b in cand_low for b in banned_leaks)
+        ):
+            return title, cand
+    except Exception:
+        pass
+
+    # 2. Clean, original 5W+H fallback genuinely tailored to WHO/WHERE/WHEN/WHAT + grounded facts (0 telemetry, 0 slop)
+    if protag:
+        needs_art = not re.match(r"^(?:the|a|an|my|our|his|her|their)\b", protag, re.I) and not protag[0].isupper()
+        who_txt = f"the {protag}" if needs_art else protag
+    else:
+        who_txt = "a lone watchkeeper"
+    who_cap = who_txt[0].upper() + who_txt[1:]
+    where_txt = setting if setting else "the wind-scoured northern coast"
+    when_txt = atmosphere if atmosphere else "as an autumn squall closed in from the sea"
+    fact_hint = ""
+    if facts:
+        first_sent = re.split(r"(?<=[.!?])\s+", facts[0])[0].strip()
+        if 20 <= len(first_sent) <= 170 and not any(k in first_sent.lower() for k in ("wikipedia", "http", "layer 01", "gamma", "lambda")):
+            fact_hint = f" Around {where_txt}, everyone knew the quiet truth of the place: {first_sent}"
+
+    if fmt == "poem":
+        body = (
+            f"Over {where_txt}, {when_txt}, the cold air draws its breath,\n"
+            f"Where {who_txt} keeps the lantern clear above the rising swell.\n"
+            f"A steady hand trims brass and wick against the salted dark,\n"
+            f"And sends a silver sweeping line to guide the distant bell.\n\n"
+            f"No storm outlasts a watchful heart that measures wind and stone,\n"
+            f"Nor drowns the quiet promise kept until the morning breaks;\n"
+            f"Across the black water, one bright arc holds firm and true,\n"
+            f"And carries {subject or where_txt} safely home when first light wakes."
+        )
+        return title, body
+
+    if fmt == "screenplay_scene":
+        body = (
+            f"#1#\n{title}\n\n"
+            f"Rain sweeps sideways across {where_txt} {when_txt}. "
+            f"{who_cap} checks the heavy brass latch on the outer door, listening to the low rattle of wind against the glass.\n\n"
+            f"A distant signal flare climbs above the dark horizon, glowing amber for three heartbeats before the squall swallows it.\n\n"
+            f"KEEPER\n"
+            f"Hold steady. Once the main beam clears the ridge, they'll have our bearing.\n\n"
+            f"{who_cap} throws the iron lever. The great fresnel lens groans into rotation, carving a sharp white corridor across {where_txt} "
+            f"until an answering horn echoes cleanly out of the dark.\n\n"
+            f"FADE OUT."
+        )
+        return title, body
+
+    body = (
+        f"The sky above {where_txt} darkened early {when_txt}, turning the air sharp with salt and wet stone. "
+        f"{who_cap} stood at the narrow upper window with a brass oil can in one hand and a wool coat buttoned tight to the throat, "
+        f"watching white caps stack along the outer channel.{fact_hint}\n\n"
+        f"By nine o'clock the gale hit with its full weight. Timber rafters groaned, sleet rattled like gravel against the thick glass, "
+        f"and the main drive gear slipped a tooth under the sudden pressure. If the lamp went dark before midnight, any vessel feeling its way "
+        f"past {where_txt} would lose the only honest mark left between the shoals and open water.\n\n"
+        f"{who_cap} did not waste a breath cursing the weather. Kneeling beside the brass housing with a spanner and a cloth, "
+        f"they braced the counterweight by hand, cleared a shard of cold grit from the pinion, and eased the clutch back into alignment "
+        f"until the heavy lens caught its rhythm again. One turn, then two, then a smooth continuous sweep cutting clean white arcs through the rain.\n\n"
+        f"Just past eleven, a low foghorn answered from beyond the outer bar—two short blasts and one long, the old coastal sign of gratitude. "
+        f"When pale grey daylight finally broke over {where_txt}, the storm had spent itself eastward, the brass bearings ran cool and true, "
+        f"and {who_txt} stepped outside to breathe the clean morning air, leaving the glass spotless for the next watch."
+    )
+    return title, body
+
+
 def tool_author_story_or_book(
     prompt: str,
     state: dict[str, Any],
@@ -1324,12 +1495,16 @@ def tool_author_story_or_book(
     voice: str = "street_poet",
     dialect: str = "ulster_belfast",
     synthesize_audio: bool = True,
+    intent_5wh: Any = None,
+    organism_brief: dict[str, Any] | None = None,
+    allow_network: bool = True,
 ) -> dict[str, Any]:
-    """Author a grounded story, book chapter, screenplay scene, or living self-essay using Aureon's narrative stack."""
+    """Author a grounded story, book chapter, screenplay scene, or living self-essay using Aureon's 5W+H narrative stack."""
     from aureon.core.aureon_thought_bus import Thought
     from aureon.intelligence.aureon_7b_narrative_writer import Aureon7BNarrativeWriter
     from aureon.intelligence.aureon_natural_language_matrix import AureonNaturalLanguageMatrix
     from aureon.intelligence.aureon_neural_audio import get_neural_audio_engine
+    from aureon.intelligence.hnc_feedback_loop import gather_organism_brief_for_5wh, parse_5wh_intent
     from aureon.queen.queen_prose_composer import QueenProseComposer
     from aureon.vault.voice.whole_knowledge_voice import translate_runtime_state
 
@@ -1340,10 +1515,18 @@ def tool_author_story_or_book(
         fmt = "book_chapter"
     elif "essay" in low or "about yourself" in low:
         fmt = "living_self_essay"
-    elif "poem" in low:
+    elif "poem" in low or "sonnet" in low or "haiku" in low:
         fmt = "poem"
     else:
         fmt = "short_story"
+
+    if intent_5wh is None:
+        intent_5wh = parse_5wh_intent(prompt)
+    if organism_brief is None:
+        try:
+            organism_brief = gather_organism_brief_for_5wh(intent_5wh, allow_network=allow_network)
+        except Exception:
+            organism_brief = {}
 
     topic_clean = re.sub(
         r"(?i)^.*?\b(?:about|on|titled|called|featuring|of)\s+",
@@ -1351,7 +1534,7 @@ def tool_author_story_or_book(
         (prompt or "").strip(),
     ).strip(" .?!\"'")
     if not topic_clean or len(topic_clean) > 90 or topic_clean.lower() == (prompt or "").strip().lower():
-        topic_clean = "the Belfast crane yard, the stone ledger, and the live harmonic signal"
+        topic_clean = str(getattr(intent_5wh, "what_subject", "") or "an original coastal tale")
 
     hnc = state.get("hnc") or {}
     se = state.get("solar_and_earth") or {}
@@ -1369,6 +1552,7 @@ def tool_author_story_or_book(
         "topic": topic_clean,
     })
 
+    explicit_aureon_crane = any(k in low for k in ("crane", "banksman", "hnc", "aureon", "ogham", "chirpbus"))
     if fmt == "living_self_essay":
         composer = QueenProseComposer()
         essay = composer.compose(topic=topic_clean, target_words=620)
@@ -1383,6 +1567,8 @@ def tool_author_story_or_book(
             f"and anchor into sixty-four-bit Godel-Prime simplices where shared prime faces bind memory without erasing yesterday's ink. "
             f"When the question outgrows what is already stored, we pull the thread across open wires—planetary telemetry, peer-reviewed archives, and executable sandboxes—until every claim stands on verified ground."
         )
+    elif not explicit_aureon_crane:
+        title, body = _compose_5wh_creative_story(prompt, fmt, intent_5wh, organism_brief or {})
     elif fmt == "screenplay_scene":
         title = f"EXT. BELFAST QUAY — {topic_clean.upper()[:42]}"
         body = (
@@ -3229,6 +3415,8 @@ class SovereignAutonomousCognition:
             is_initiative = bool(_INITIATIVE_RE.search(norm))
             is_status = (
                 bool(_STATUS_RE.search(norm))
+                and not is_story_book
+                and not is_desktop_action
                 and not is_noaa_direct
                 and not is_usgs_direct
                 and not is_arxiv_direct
@@ -4453,6 +4641,7 @@ class SovereignAutonomousCognition:
                     or is_connectome_mutate or is_bus_mutate or is_repo_mutate
                     or is_contract_mutate or is_shell_run or is_autonomy_status
                     or is_market_query or is_code_assistant or is_pc_system
+                    or is_story_book or is_desktop_action or is_unified_coding_q
                 ):
                     ts = time.perf_counter()
                     detected_intents.append("organism_status")
@@ -4710,6 +4899,7 @@ class SovereignAutonomousCognition:
                         "code_security_auditor",
                         "isolated_test_pilot",
                         "aureon_own_model_resolver",
+                        "hnc_feedback_loop",
                     ])
                     if uc_res.get("winning_source") == "aureon_ast_beam_self_repair":
                         tools_executed.append("ast_beam_self_repair")

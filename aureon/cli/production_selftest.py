@@ -391,6 +391,8 @@ def run_production_selftest(engine: Any = None, *, quick: bool = False) -> Dict[
                 ("who is gary leckey", lambda r: ("gary anthony leckey" in r["reply"].lower() and "ni696693" in r["reply"].lower())),
                 ("hi aureon its gary leckey how are you today", lambda r: ("gary" in r["reply"].lower() and "ni696693" not in r["reply"].lower() and "0009-0004-2792-4649" not in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("i want you to make me a cowboy shooter game that i can play", lambda r: ("class cowboyshootergame" in r["reply"].lower() and "class spaceshootergame" not in r["reply"].lower() and "def launch_gui_window" in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
+                ("code me a solar system", lambda r: ("class solarsystemsimulation" in r["reply"].lower() and "def launch_gui_window" in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
+                ("write me a story about a lighthouse keeper in Belfast during a storm", lambda r: ("belfast" in r["reply"].lower() and "coherence gamma anchored" not in r["reply"].lower() and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("Run a codebase bug audit on aureon/cli", lambda r: (r.get("mode") == "unified_flagship_frontier_orchestrator" and "repo_codebase_bug_audit" in (r.get("tools_executed") or []))),
             ]
             statuses: List[str] = []

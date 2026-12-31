@@ -1418,15 +1418,70 @@ class FlagshipAureonLLM:
         # Mode A: Multi-Turn 32K Session Transcript Recall ("what did I ask earlier?", "summarize our chat")
         prior_turns = [m for m in packed_msgs[:last_user_idx] if m["role"] in ("user", "assistant")] if last_user_idx > 0 else []
 
-        # Unified HNC 5W+H Cognitive Intent Parsing (WHO/WHAT/WHERE/WHEN/WHY/HOW)
+        # Unified HNC 5W+H Dream-Box Prompt Expander & Full System Schematic (WHO/WHAT/WHERE/WHEN/WHY/HOW)
         intent_5wh = None
+        org_brief: Dict[str, Any] | None = None
+        turn_schematic: Dict[str, Any] | None = None
         if last_user and enable_on_the_fly:
             try:
-                from aureon.intelligence.hnc_feedback_loop import parse_5wh_intent
+                from aureon.intelligence.hnc_feedback_loop import (
+                    expand_prompt_to_system_schematic,
+                    gather_organism_brief_for_5wh,
+                    parse_5wh_intent,
+                )
 
                 intent_5wh = parse_5wh_intent(last_user, prior_turns)
+                if intent_5wh.what_intent_kind in {
+                    "build_playable_game",
+                    "build_interactive_simulation",
+                    "build_interactive_app",
+                    "build_code_or_algorithm",
+                    "creative_writing",
+                    "hybrid_explain_and_code",
+                }:
+                    org_brief = gather_organism_brief_for_5wh(intent_5wh, allow_network=self.allow_network)
+                turn_schematic = expand_prompt_to_system_schematic(
+                    last_user,
+                    prior_turns,
+                    allow_network=False,
+                    intent=intent_5wh,
+                    knowledge_brief=org_brief or {},
+                ).to_dict()
             except Exception:
                 intent_5wh = None
+                org_brief = None
+                turn_schematic = None
+
+        def _emit_turn_5wh(
+            reply_str: str,
+            mode_str: str,
+            tools_seq: Sequence[str] = (),
+            coding_rec: Dict[str, Any] | None = None,
+        ) -> Dict[str, Any] | None:
+            if intent_5wh is None:
+                return None
+            try:
+                from aureon.intelligence.hnc_feedback_loop import (
+                    audit_output_against_5wh,
+                    emit_hnc_feedback_thought,
+                )
+
+                aud = audit_output_against_5wh(
+                    intent_5wh,
+                    reply_str,
+                    mode=mode_str,
+                    coding_receipt=coding_rec,
+                    tools_executed=tools_seq,
+                )
+                return emit_hnc_feedback_thought(
+                    intent_5wh,
+                    aud,
+                    iterations=1,
+                    knowledge_brief=org_brief,
+                    schematic=turn_schematic,
+                )
+            except Exception:
+                return None
 
         # Mode A0: Human Essentials — exact, verifiable everyday answers (personal memory, date/time,
         # arithmetic, unit conversion, jokes, topic recall, code follow-ups) before any neural guessing.
@@ -1440,23 +1495,7 @@ class FlagshipAureonLLM:
             if he and he.get("reply"):
                 he_mode = f"human_essentials_{he.get('handler')}"
                 he_reply = str(he["reply"])
-                he_feedback: Dict[str, Any] | None = None
-                if intent_5wh is not None:
-                    try:
-                        from aureon.intelligence.hnc_feedback_loop import (
-                            audit_output_against_5wh,
-                            emit_hnc_feedback_thought,
-                        )
-
-                        he_audit = audit_output_against_5wh(
-                            intent_5wh,
-                            he_reply,
-                            mode=he_mode,
-                            tools_executed=[f"human_essentials:{he.get('handler')}"],
-                        )
-                        he_feedback = emit_hnc_feedback_thought(intent_5wh, he_audit, iterations=1)
-                    except Exception:
-                        he_feedback = None
+                he_feedback = _emit_turn_5wh(he_reply, he_mode, [f"human_essentials:{he.get('handler')}"])
                 return {
                     "ok": True,
                     "reply": he_reply,
@@ -1588,6 +1627,7 @@ class FlagshipAureonLLM:
                 "context_meta": ctx_meta,
                 "tools_executed": tools_ran,
                 "orchestrator_receipt": orch_res,
+                "hnc_feedback": _emit_turn_5wh(md_reply, "unified_flagship_frontier_orchestrator", tools_ran),
                 "on_the_fly_receipt": {
                     "triggered": True,
                     "sources_used": layers_ran or ["unified_toolbox"],
@@ -1600,6 +1640,68 @@ class FlagshipAureonLLM:
                 "observation_only": True,
                 "borrowed_model_fallback": False,
             }
+
+        # Mode A5: Unified 5W+H Hybrid Explanation + Verified Code Creation
+        if (
+            enable_on_the_fly
+            and intent_5wh is not None
+            and intent_5wh.what_intent_kind == "hybrid_explain_and_code"
+        ):
+            from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+            code_res = run_unified_coding_engine(
+                last_user,
+                peer_id=peer_id,
+                allow_otf_network=self.allow_network,
+                intent_5wh=intent_5wh,
+                organism_brief=org_brief,
+            )
+            if code_res.get("ok") and code_res.get("verified_code"):
+                facts_hyb = list((org_brief or {}).get("facts") or [])
+                lex_hyb = list((org_brief or {}).get("lexical_notes") or [])
+                expl_bits: List[str] = []
+                if facts_hyb:
+                    expl_bits.append(facts_hyb[0])
+                elif lex_hyb:
+                    expl_bits.append(lex_hyb[0])
+                else:
+                    expl_bits.append(str(code_res.get("summary") or "Verified explanation and executable Python simulation."))
+                tp_hyb = code_res.get("test_pilot") or {}
+                hyb_reply = (
+                    "**Concept & Grounded Explanation:**\n"
+                    + " ".join(expl_bits)
+                    + f"\n\n**Verified Python Implementation** *(Stage-0 AST PASS · Test Pilot `{tp_hyb.get('tests_passed', 0)}/{tp_hyb.get('tests_total', 0)}`)*:\n\n"
+                    + f"```python\n{str(code_res['verified_code']).strip()}\n```\n\n"
+                    + str(code_res.get("summary") or "")
+                ).strip()
+                hyb_tools = [
+                    "hnc_feedback_loop",
+                    "unified_coding_engine",
+                    "code_security_auditor",
+                    "isolated_test_pilot",
+                ]
+                hyb_sources = list((org_brief or {}).get("sources_used") or ["unified_coding_engine"])
+                hyb_fb = _emit_turn_5wh(hyb_reply, "unified_5wh_hybrid_explain_and_code", hyb_tools, coding_rec=code_res)
+                return {
+                    "ok": True,
+                    "reply": hyb_reply,
+                    "mode": "unified_5wh_hybrid_explain_and_code",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": hyb_tools,
+                    "coding_receipt": code_res,
+                    "hnc_feedback": hyb_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": hyb_sources[:6],
+                        "tools_executed": hyb_tools,
+                        "word_count": len(hyb_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
 
         # Mode A4: Grounded Self-Governance, QueenConscience & Heart Charter Introspection
         if (
@@ -2155,24 +2257,43 @@ class FlagshipAureonLLM:
                         coding_receipt=coding_receipt,
                         tools_executed=tools_list,
                     )
-                # Repair 2: Playable themed game missed requested theme (e.g. stamped SpaceShooterGame for cowboy)
-                elif not fb_audit.get("what_theme_ok", True) and intent_5wh.what_intent_kind == "build_playable_game" and intent_5wh.theme_spec:
+                # Repair 2: Playable game, simulation, app, or open-ended code missed deliverable/theme or deflected
+                elif (
+                    (not fb_audit.get("what_theme_ok", True) or not fb_audit.get("action_ok", True))
+                    and intent_5wh.what_intent_kind in {
+                        "build_playable_game",
+                        "build_interactive_simulation",
+                        "build_interactive_app",
+                        "build_code_or_algorithm",
+                    }
+                ):
                     from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
 
-                    fb_repairs.append(str(fb_audit.get("repair_directive") or "theme_realign"))
+                    fb_repairs.append(str(fb_audit.get("repair_directive") or "creation_5wh_realign"))
                     re_code = run_unified_coding_engine(
                         effective_query,
                         peer_id=peer_id,
                         skip_llm_draft=True,
-                        allow_otf_network=False,
+                        allow_otf_network=self.allow_network,
+                        intent_5wh=intent_5wh,
+                        organism_brief=org_brief,
                     )
                     if re_code.get("ok") and re_code.get("verified_code"):
                         coding_receipt = re_code
-                        t_title = str(intent_5wh.theme_spec.get("title") or "Playable Game")
+                        t_title = str(
+                            (intent_5wh.theme_spec or {}).get("title")
+                            or intent_5wh.what_subject
+                            or "Verified Python Creation"
+                        )
+                        has_gui = "def launch_gui_window" in str(re_code["verified_code"])
+                        gui_tip = (
+                            "\n*(Type `/play` or ask **\"run it in a new window\"** to launch the interactive 60 FPS desktop window.)*"
+                            if has_gui
+                            else ""
+                        )
                         reply_txt = (
                             f"```python\n{str(re_code['verified_code']).strip()}\n```\n\n"
-                            f"{re_code.get('summary') or f'Synthesized and verified {t_title}.'}\n"
-                            f"*(Type `/play` or ask **\"run the game in a new window\"** to launch the interactive 60 FPS desktop window.)*"
+                            f"{re_code.get('summary') or f'Synthesized and verified {t_title}.'}{gui_tip}"
                         )
                         route_name = "unified_coding_hnc_aligned"
                         if "hnc_feedback_loop" not in tools_list:
@@ -2185,14 +2306,47 @@ class FlagshipAureonLLM:
                             coding_receipt=coding_receipt,
                             tools_executed=tools_list,
                         )
-                # Repair 3: Launch/run window request got hijacked by Wikipedia
+                # Repair 3: Creative writing leaked HNC telemetry, garbled prose, or missed requested subject
+                elif (
+                    (
+                        not fb_audit.get("what_theme_ok", True)
+                        or not fb_audit.get("action_ok", True)
+                        or not fb_audit.get("grammar_ok", True)
+                        or not fb_audit.get("scramble_ok", True)
+                    )
+                    and intent_5wh.what_intent_kind == "creative_writing"
+                ):
+                    from aureon.operator.sovereign_autonomous_cognition import (
+                        _compose_5wh_creative_story,
+                    )
+
+                    fb_repairs.append(str(fb_audit.get("repair_directive") or "creative_5wh_realign"))
+                    c_title, c_body = _compose_5wh_creative_story(
+                        effective_query,
+                        intent_5wh.what_theme or "short_story",
+                        intent_5wh,
+                        org_brief or {},
+                    )
+                    reply_txt = f"**{c_title}**\n\n{c_body}"
+                    route_name = "sovereign_story_author_hnc_aligned"
+                    if "hnc_feedback_loop" not in tools_list:
+                        tools_list.append("hnc_feedback_loop")
+                    fb_iters = 2
+                    fb_audit = audit_output_against_5wh(
+                        intent_5wh,
+                        reply_txt,
+                        mode=route_name,
+                        coding_receipt=coding_receipt,
+                        tools_executed=tools_list,
+                    )
+                # Repair 4: Launch/run window request got hijacked by Wikipedia
                 elif not fb_audit.get("action_ok", True) and intent_5wh.what_intent_kind == "launch_or_run_code":
-                    from aureon.intelligence.human_essentials import launch_verified_python_window
+                    from aureon.intelligence.human_essentials import handle_code_followup
 
                     fb_repairs.append(str(fb_audit.get("repair_directive") or "window_launch_realign"))
-                    launched = launch_verified_python_window(effective_query, prior_turns)
-                    if launched:
-                        reply_txt = launched
+                    launched_doc = handle_code_followup(effective_query, prior_turns)
+                    if launched_doc and launched_doc.get("reply"):
+                        reply_txt = str(launched_doc["reply"])
                         route_name = "human_essentials_window_launcher_hnc_aligned"
                         if "hnc_feedback_loop" not in tools_list:
                             tools_list.append("hnc_feedback_loop")
@@ -2209,6 +2363,8 @@ class FlagshipAureonLLM:
                     fb_audit,
                     iterations=fb_iters,
                     repairs_triggered=fb_repairs,
+                    knowledge_brief=org_brief,
+                    schematic=turn_schematic,
                 )
             except Exception:
                 hnc_feedback = None
@@ -2261,6 +2417,7 @@ class FlagshipAureonLLM:
             "tools_executed": tools_list,
             "coding_receipt": coding_receipt,
             "hnc_feedback": hnc_feedback,
+            "system_schematic": turn_schematic,
             "physics_receipt": cog_res.get("physics_compute"),
             "metacognition_receipt": cog_res.get("metacognitive_reasoning"),
             "story_receipt": cog_res.get("story_authored"),

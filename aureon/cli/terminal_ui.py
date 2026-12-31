@@ -838,7 +838,10 @@ def render_enhanced_turn_card(
         fb = res["hnc_feedback"] or {}
         fb_aligned = bool(fb.get("aligned", True))
         fb_iters = int(fb.get("iterations") or 1)
-        fb_label = f" ◉ 5W+H aligned{f' ({fb_iters}x)' if fb_iters > 1 else ''} " if fb_aligned else " ⚠ 5W+H drift "
+        schem = fb.get("system_schematic") or {}
+        organs_n = len(((schem.get("organ_wiring") or {}).get("active_organs")) or [])
+        org_bit = f" · {organs_n} organs" if organs_n else ""
+        fb_label = f" ◉ 5W+H schematic aligned{org_bit}{f' ({fb_iters}x)' if fb_iters > 1 else ''} " if fb_aligned else " ⚠ 5W+H drift "
         chips.append(Text(fb_label, style="bold bright_cyan" if fb_aligned else "bold yellow"))
     if rep.get("crystallized"):
         chips.append(Text(f" ✦ crystallized: {rep.get('category')} ", style="bright_magenta"))

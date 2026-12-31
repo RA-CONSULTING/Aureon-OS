@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
-"""Unified HNC 5W+H Closed-Loop Cognitive Feedback Spine for Aureon-OS.
+"""Unified HNC 5W+H Closed-Loop Cognitive Decomposition, Live-Organ Grounding & Feedback Spine.
 
-Interprets every user prompt across WHO / WHAT / WHERE / WHEN / WHY / HOW
-before dispatch, builds dynamic theme & organ plans, audits candidate outputs
-against the user's actual 5W+H intent (catching cold bio-on-greeting dumps,
-wrong-theme game templates, unverified code, and scramble/deflection drift),
-and emits closed-loop telemetry onto Aureon's ThoughtBus grounded in live HNC
-coherence (`orders=0`, `observation_only=True`, zero external cloud LLMs).
+Runs EVERY user prompt through a unified organism loop before and after execution:
+  1. **Decompose (5W+H)**: WHO (speaker, protagonist, audience), WHAT (deliverable kind,
+     subject, theme, required concepts), WHERE (setting & execution surface), WHEN
+     (temporal context & atmosphere), WHY (user goal), and HOW ("how do I do/make this?"
+     — selecting the exact Aureon organs, tools, skills, live knowledge streams,
+     grammatical/dictionary systems, physics compute, and coding/narrative studios).
+  2. **Ground (`gather_organism_brief_for_5wh`)**: Pulls concise real facts, definitions,
+     sensory vocabulary, matching validated skills/tools, and domain constants from
+     Aureon's live streaming knowledge stack, Dynamic Lexicon & Encyclopedia, 64-bit
+     Godel-Prime Mycelia, and 7-Layer Unified Toolbox BEFORE creating the artifact.
+  3. **Audit (`audit_output_against_5wh`)**: Monitors candidate outputs against the 5W+H
+     contract — catching ready-deflections, cold bio-on-greeting dumps, wrong-theme game
+     templates, telemetry leaks in fiction, missing code deliverables, Wikipedia hijacks,
+     unverified code, and grammatical/slop defects.
+  4. **Emit (`emit_hnc_feedback_thought`)**: Captures live HNC coherence (`Gamma`) and
+     publishes a structured `hnc.feedback.verified` Thought onto `ThoughtBus`
+     (`orders=0`, `observation_only=True`, zero external cloud LLMs).
 """
 
 from __future__ import annotations
@@ -19,8 +30,9 @@ except Exception:
     pass
 
 import re
+import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Sequence, Tuple
 
 
 @dataclass
@@ -36,13 +48,23 @@ class FiveWHIntent:
     who_protagonist: str = ""
     who_antagonists: str = ""
     what_intent_kind: str = "general_conversation"
+    what_deliverable_kind: str = "natural_language"
+    what_subject: str = ""
     what_theme: str = ""
     what_required_concepts: List[str] = field(default_factory=list)
     where_setting: str = ""
     where_surface: str = "terminal"
     when_temporal: str = "timeless"
+    when_atmosphere: str = ""
     why_goal: str = "direct_answer"
     how_organs: List[str] = field(default_factory=list)
+    how_execution_plan: List[str] = field(default_factory=list)
+    needs_live_knowledge: bool = False
+    needs_lexicon_grammar: bool = False
+    needs_physics_compute: bool = False
+    needs_coding_engine: bool = False
+    needs_creative_studio: bool = False
+    needs_gui_window: bool = False
     theme_spec: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -58,6 +80,8 @@ class FiveWHIntent:
             },
             "what": {
                 "intent_kind": self.what_intent_kind,
+                "deliverable_kind": self.what_deliverable_kind,
+                "subject": self.what_subject,
                 "theme": self.what_theme,
                 "required_concepts": list(self.what_required_concepts),
             },
@@ -65,9 +89,13 @@ class FiveWHIntent:
                 "setting": self.where_setting,
                 "surface": self.where_surface,
             },
-            "when": self.when_temporal,
+            "when": {
+                "temporal": self.when_temporal,
+                "atmosphere": self.when_atmosphere,
+            },
             "why": self.why_goal,
             "how_organs": list(self.how_organs),
+            "how_execution_plan": list(self.how_execution_plan),
         }
 
 
@@ -119,134 +147,134 @@ THEME_BLUEPRINTS: Dict[str, Dict[str, Any]] = {
         "enemy_singular": "Corsair",
         "enemy_plural": "Corsairs",
         "projectile": "Cannonball",
-        "setting": "ocean",
-        "sky_bg": "#0c1f3a",
-        "horizon_bg": "#155e75",
-        "ground_bg": "#0e4f6e",
-        "accent": "#fbbf24",
+        "setting": "high_seas",
+        "sky_bg": "#0b1e38",
+        "horizon_bg": "#154360",
+        "ground_bg": "#0f2c4c",
+        "accent": "#f59e0b",
         "player_color": "#92400e",
-        "enemy_color": "#dc2626",
-        "bullet_color": "#f8fafc",
-        "spark_color": "#fb923c",
-        "hud_label": "GOLD",
+        "enemy_color": "#7f1d1d",
+        "bullet_color": "#fbbf24",
+        "spark_color": "#f97316",
+        "hud_label": "PLUNDER",
         "life_glyph": "⚓ ",
-        "game_over_title": "SHIP SUNK — DAVY JONES' LOCKER",
-        "controls_hint": "WASD/Arrows · Space or Click: Fire Cannons · R: Restart · Esc: Quit",
-        "match_keywords": ("pirate", "buccaneer", "corsair", "galleon", "cannon", "high seas"),
+        "game_over_title": "SHIP SUNK — GAME OVER",
+        "controls_hint": "WASD/Arrows · Space or Click: Fire Cannon · R: Restart · Esc: Quit",
+        "match_keywords": ("pirate", "buccaneer", "corsair", "cannon", "galleon", "high seas", "ship battle"),
         "expected_terms": ("pirate", "cannon", "corsair"),
     },
     "zombie": {
         "key": "zombie",
-        "title": "Zombie Outbreak Survival Shooter",
+        "title": "Zombie Outbreak — Last Stand",
         "class_name": "ZombieShooterGame",
         "slug": "zombie_shooter_game",
         "protagonist": "Survivor",
         "enemy_singular": "Zombie",
         "enemy_plural": "Zombies",
-        "projectile": "PulseRound",
-        "setting": "apocalypse",
-        "sky_bg": "#0c130f",
-        "horizon_bg": "#1a2e22",
-        "ground_bg": "#1f2937",
+        "projectile": "Slug",
+        "setting": "ruined_city",
+        "sky_bg": "#0f1a12",
+        "horizon_bg": "#1c2e1f",
+        "ground_bg": "#27272a",
         "accent": "#84cc16",
         "player_color": "#38bdf8",
-        "enemy_color": "#4ade80",
-        "bullet_color": "#fde047",
+        "enemy_color": "#65a30d",
+        "bullet_color": "#fef08a",
         "spark_color": "#a3e635",
-        "hud_label": "KILLS",
-        "life_glyph": "♥ ",
+        "hud_label": "SURVIVAL",
+        "life_glyph": "✚ ",
         "game_over_title": "OVERRUN BY THE HORDE — GAME OVER",
         "controls_hint": "WASD/Arrows · Space or Click: Fire · R: Restart · Esc: Quit",
-        "match_keywords": ("zombie", "undead", "horde", "apocalypse"),
-        "expected_terms": ("zombie", "survivor"),
+        "match_keywords": ("zombie", "undead", "apocalypse", "horde", "infected"),
+        "expected_terms": ("zombie", "survivor", "horde"),
     },
     "knight": {
         "key": "knight",
-        "title": "Castle Siege — Knight vs. Dragons",
+        "title": "Citadel Siege — Knight vs. Dragons",
         "class_name": "KnightShooterGame",
         "slug": "knight_shooter_game",
         "protagonist": "Knight",
         "enemy_singular": "Dragon",
         "enemy_plural": "Dragons",
-        "projectile": "FlameArrow",
-        "setting": "castle",
-        "sky_bg": "#141126",
+        "projectile": "CrossbowBolt",
+        "setting": "medieval_citadel",
+        "sky_bg": "#1b1429",
         "horizon_bg": "#312e81",
-        "ground_bg": "#374151",
-        "accent": "#f59e0b",
-        "player_color": "#cbd5e1",
-        "enemy_color": "#ef4444",
-        "bullet_color": "#f97316",
-        "spark_color": "#fde047",
-        "hud_label": "HONOR",
-        "life_glyph": "⚔ ",
-        "game_over_title": "CASTLE FALLEN — GAME OVER",
-        "controls_hint": "WASD/Arrows · Space or Click: Fire Arrows · R: Restart · Esc: Quit",
-        "match_keywords": ("knight", "medieval", "dragon", "castle", "archer", "paladin"),
-        "expected_terms": ("knight", "dragon", "castle"),
-    },
-    "tank": {
-        "key": "tank",
-        "title": "Armored Tank Battle Arena",
-        "class_name": "TankShooterGame",
-        "slug": "tank_shooter_game",
-        "protagonist": "Commander Tank",
-        "enemy_singular": "EnemyTank",
-        "enemy_plural": "Enemy Tanks",
-        "projectile": "TankShell",
-        "setting": "battlefield",
-        "sky_bg": "#1c1917",
-        "horizon_bg": "#3f3f46",
         "ground_bg": "#44403c",
-        "accent": "#f59e0b",
-        "player_color": "#65a30d",
+        "accent": "#eab308",
+        "player_color": "#cbd5e1",
         "enemy_color": "#dc2626",
         "bullet_color": "#fde047",
         "spark_color": "#f97316",
+        "hud_label": "HONOR",
+        "life_glyph": "⚔ ",
+        "game_over_title": "CITADEL BREACHED — GAME OVER",
+        "controls_hint": "WASD/Arrows · Space or Click: Fire Bolt · R: Restart · Esc: Quit",
+        "match_keywords": ("knight", "medieval", "castle", "dragon", "archer", "crossbow", "citadel"),
+        "expected_terms": ("knight", "dragon", "citadel"),
+    },
+    "tank": {
+        "key": "tank",
+        "title": "Armored Frontline — Tank Battle",
+        "class_name": "TankShooterGame",
+        "slug": "tank_shooter_game",
+        "protagonist": "Tank Commander",
+        "enemy_singular": "Enemy Tank",
+        "enemy_plural": "Enemy Tanks",
+        "projectile": "ArmorShell",
+        "setting": "battlefield",
+        "sky_bg": "#1c1917",
+        "horizon_bg": "#44403c",
+        "ground_bg": "#57534e",
+        "accent": "#f59e0b",
+        "player_color": "#4d7c0f",
+        "enemy_color": "#991b1b",
+        "bullet_color": "#fde047",
+        "spark_color": "#fb923c",
         "hud_label": "SCORE",
         "life_glyph": "■ ",
         "game_over_title": "ARMOR DESTROYED — GAME OVER",
         "controls_hint": "WASD/Arrows · Space or Click: Fire Shell · R: Restart · Esc: Quit",
-        "match_keywords": ("tank", "panzer", "artillery", "armored"),
-        "expected_terms": ("tank", "shell"),
+        "match_keywords": ("tank", "armored", "artillery", "battlefield", "panzer"),
+        "expected_terms": ("tank", "shell", "armored"),
     },
     "wizard": {
         "key": "wizard",
-        "title": "Arcane Wizard Spell Duel",
+        "title": "Arcane Spire — Wizard Spell Duel",
         "class_name": "WizardShooterGame",
         "slug": "wizard_shooter_game",
         "protagonist": "Wizard",
-        "enemy_singular": "Wraith",
-        "enemy_plural": "Wraiths",
-        "projectile": "Fireball",
-        "setting": "arcane_tower",
-        "sky_bg": "#140b29",
+        "enemy_singular": "Shadow Wraith",
+        "enemy_plural": "Shadow Wraiths",
+        "projectile": "ArcaneBolt",
+        "setting": "arcane_spire",
+        "sky_bg": "#130b2e",
         "horizon_bg": "#3b0764",
         "ground_bg": "#1e1b4b",
         "accent": "#c084fc",
-        "player_color": "#a855f7",
-        "enemy_color": "#f43f5e",
-        "bullet_color": "#38bdf8",
+        "player_color": "#818cf8",
+        "enemy_color": "#e11d48",
+        "bullet_color": "#67e8f9",
         "spark_color": "#e879f9",
-        "hud_label": "MANA",
+        "hud_label": "MANA SCORE",
         "life_glyph": "✦ ",
-        "game_over_title": "TOWER BREACHED — GAME OVER",
-        "controls_hint": "WASD/Arrows · Space or Click: Cast Spell · R: Restart · Esc: Quit",
-        "match_keywords": ("wizard", "mage", "sorcerer", "magic", "spell", "fireball"),
-        "expected_terms": ("wizard", "spell", "fireball"),
+        "game_over_title": "SPIRE SHATTERED — GAME OVER",
+        "controls_hint": "WASD/Arrows · Space or Click: Cast Bolt · R: Restart · Esc: Quit",
+        "match_keywords": ("wizard", "mage", "magic", "spell", "sorcerer", "witch", "arcane"),
+        "expected_terms": ("wizard", "arcane", "spell"),
     },
     "ninja": {
         "key": "ninja",
-        "title": "Shadow Ninja Shuriken Showdown",
+        "title": "Shadow Dojo — Ninja Shuriken Defense",
         "class_name": "NinjaShooterGame",
         "slug": "ninja_shooter_game",
         "protagonist": "Ninja",
         "enemy_singular": "Ronin",
         "enemy_plural": "Ronin",
         "projectile": "Shuriken",
-        "setting": "dojo_night",
-        "sky_bg": "#090d16",
-        "horizon_bg": "#1e1b4b",
+        "setting": "moonlit_dojo",
+        "sky_bg": "#090d1a",
+        "horizon_bg": "#1e293b",
         "ground_bg": "#1f2937",
         "accent": "#f43f5e",
         "player_color": "#e2e8f0",
@@ -289,43 +317,13 @@ THEME_BLUEPRINTS: Dict[str, Dict[str, Any]] = {
 
 _GENERIC_THEME_STOP = frozenset(
     {
-        "a",
-        "an",
-        "the",
-        "simple",
-        "basic",
-        "fun",
-        "cool",
-        "nice",
-        "good",
-        "small",
-        "mini",
-        "quick",
-        "playable",
-        "interactive",
-        "python",
-        "2d",
-        "3d",
-        "ascii",
-        "gui",
-        "desktop",
-        "window",
-        "new",
-        "arcade",
-        "video",
-        "shooter",
-        "shotter",
-        "shooting",
-        "game",
-        "me",
-        "my",
-        "that",
-        "for",
-        "with",
-        "in",
-        "to",
-        "can",
-        "play",
+        "a", "an", "the", "simple", "basic", "fun", "cool", "nice", "good", "small", "mini",
+        "quick", "playable", "interactive", "python", "2d", "3d", "ascii", "gui", "desktop",
+        "window", "new", "arcade", "video", "shooter", "shotter", "shooting", "game", "me",
+        "my", "that", "for", "with", "in", "to", "can", "play", "build", "make", "code", "create",
+        "write", "simulate", "simulation", "simulator", "app", "application", "program", "script",
+        "working", "real", "live", "full", "complete", "short", "story", "tale", "poem", "about",
+        "of", "on", "during", "using", "from", "into", "over", "under", "through", "and", "or",
     }
 )
 
@@ -340,39 +338,10 @@ _SELF_INTRO_RE = re.compile(
 )
 _SELF_INTRO_STOP = frozenset(
     {
-        "how",
-        "what",
-        "whats",
-        "who",
-        "where",
-        "when",
-        "why",
-        "and",
-        "are",
-        "you",
-        "today",
-        "here",
-        "aureon",
-        "a",
-        "an",
-        "the",
-        "not",
-        "very",
-        "so",
-        "good",
-        "fine",
-        "great",
-        "back",
-        "ready",
-        "online",
-        "working",
-        "testing",
-        "trying",
-        "looking",
-        "building",
-        "making",
-        "going",
-        "just",
+        "how", "what", "whats", "who", "where", "when", "why", "and", "are", "you", "today",
+        "here", "aureon", "a", "an", "the", "not", "very", "so", "good", "fine", "great",
+        "back", "ready", "online", "working", "testing", "trying", "looking", "building",
+        "making", "going", "just",
     }
 )
 _BIO_ASK_RE = re.compile(
@@ -385,14 +354,63 @@ _HOW_ARE_YOU_RE = re.compile(
     r"\b(?:how\s+are\s+you(?:\s+(?:doing|today|mate|feeling))?|how'?s\s+it\s+going|how\s+are\s+things|you\s+alright)\b",
     re.I,
 )
+_CREATIVE_WRITE_RE = re.compile(
+    r"\b(?:write|tell|author|compose|draft|create|narrate)\b[^.?!]{0,55}"
+    r"\b(?:story|short\s+story|tale|fable|book|chapter|novel|screenplay|scene|poem|sonnet|haiku|essay|prose|narrative|monologue)\b",
+    re.I,
+)
+_HYBRID_EXPLAIN_RE = re.compile(
+    r"\b(?:explain|describe|what\s+is|how\s+does|teach\s+me)\b",
+    re.I,
+)
+_CODE_SIGNAL_RE = re.compile(
+    r"\b(?:code|python|script|function|class|program|implement|simulate|simulation|simulator)\b",
+    re.I,
+)
+_SIMULATION_BUILD_RE = re.compile(
+    r"\b(?:code|program|build|make|create|write|develop|design|simulate|model|visualize|animate)\b[^.?!]{0,85}"
+    r"\b(?:solar\s+system|planetary\s+system|orbits?|orbital\s+sim\w*|planets?|pendulum|double\s+pendulum|"
+    r"bouncing\s+balls?|physics\s+(?:sim\w*|sandbox|engine)|gravity\s+(?:sim\w*|sandbox)|n[- ]?body|"
+    r"game\s+of\s+life|conway(?:'?s)?|cellular\s+automaton|mandelbrot|fractal|particle\s+(?:sim\w*|system|sandbox)|"
+    r"wave\s+(?:sim\w*|interference)|ecosystem|boids|flocking|bell\s+state|simulation|simulator|visualizer)\b",
+    re.I,
+)
+_APP_BUILD_RE = re.compile(
+    r"\b(?:code|program|build|make|create|write|develop|design)\b[^.?!]{0,75}"
+    r"\b(?:calculator(?:\s+app)?|stopwatch|timer|countdown|analog(?:ue)?\s+clock|digital\s+clock|clock\s+app|"
+    r"todo(?:\s+app)?|to-do(?:\s+app)?|drawing\s+app|paint\s+app|sketchpad|unit\s+converter\s+app|pomodoro|desktop\s+app)\b",
+    re.I,
+)
 _GAME_BUILD_RE = re.compile(
-    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,70}"
-    r"\b(?:game|shooter|shotter|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout)\b",
+    r"\b(?:build|make|create|write|code|develop|design|generate|give\s+me)\b[^.?!]{0,75}"
+    r"\b(?:game|shooter|shotter|arcade|snake|tic[- ]?tac[- ]?toe|pong|breakout|brick\s*breaker|arkanoid|"
+    r"racing|car\s+game|driving\s+game|platformer|runner\s+game|side[- ]?scroller|jump\s+game)\b",
+    re.I,
+)
+_OPEN_CODE_ME_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+you\s+to\s+)?"
+    r"(?:code|program)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|the\s+)?([A-Za-z0-9][^.?!]{2,110})",
     re.I,
 )
 _LAUNCH_WINDOW_RE = re.compile(
-    r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,40}\b(?:it|that|this|game|code|script|app|program|window)\b"
+    r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,40}\b(?:it|that|this|game|sim\w*|app|code|script|program|window|solar\s+system|calculator)\b"
     r"|\bin\s+a\s+(?:new\s+)?window\b",
+    re.I,
+)
+_LEXICAL_QUERY_RE = re.compile(
+    r"\b(?:define|definition\s+of|etymology|synonyms?\s+(?:for|of)|antonyms?\s+(?:for|of)|"
+    r"rhymes?\s+with|spell|spelling\s+of|meaning\s+of|grammar|difference\s+between)\b",
+    re.I,
+)
+_READY_DEFLECTION_RE = re.compile(
+    r"(?:local\s+aureon\s+7b\s+and\s+all\s+harness\s+tools\s+are\s+online|"
+    r"i'?m\s+online\s+and\s+ready(?:\s+whenever\s+you\s+are)?\.?\s*what\s+can\s+i\s+(?:do\s+for|help)\s+you|"
+    r"what\s+can\s+i\s+help\s+you\s+with\s*\?\s*$)",
+    re.I,
+)
+_UNSOLICITED_STORY_TELEMETRY_RE = re.compile(
+    r"(?:coherence\s+gamma\s+anchored|lambda\s+steady\s+at|thirty-two\s+notched\s+wavepacket|"
+    r"thirty-six\s+carrier\s+slots|prime-indexed\s+memory\s+graph|aureon'?s\s+console\s+kept\s+quiet\s+time)",
     re.I,
 )
 
@@ -435,16 +453,13 @@ def build_custom_theme_spec(theme_noun: str) -> Dict[str, Any]:
 def detect_game_theme(prompt: str) -> Dict[str, Any]:
     """Extract the exact user-requested game theme blueprint from natural language."""
     low = (prompt or "").lower()
-    # 1. Explicit non-space themed blueprints take priority over generic "shooter"
     for key, bp in THEME_BLUEPRINTS.items():
         if key == "space":
             continue
         if any(kw in low for kw in bp["match_keywords"]):
             return dict(bp)
-    # 2. Explicit space/rocket/asteroid keywords
     if any(kw in low for kw in THEME_BLUEPRINTS["space"]["match_keywords"]):
         return dict(THEME_BLUEPRINTS["space"])
-    # 3. Dynamic noun extraction before "shooter" / "game" (e.g. "dinosaur shooter game", "viking battle game")
     m_dyn = re.search(
         r"\b([a-z]{3,18})\s+(?:shooter|shotter|shooting|battle|combat|defender|survival|arcade)\s*(?:game)?\b",
         low,
@@ -471,11 +486,91 @@ def _extract_speaker_name(prompt: str) -> str:
     return " ".join(kept)
 
 
+def _extract_content_concepts(text: str, limit: int = 6) -> List[str]:
+    words = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", text or "")
+    out: List[str] = []
+    for w in words:
+        wl = w.lower()
+        if wl in _GENERIC_THEME_STOP or wl in _SELF_INTRO_STOP or wl in {"please", "could", "would", "want", "need", "give", "show"}:
+            continue
+        if wl not in out:
+            out.append(wl)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _extract_story_5wh(raw: str) -> Tuple[str, str, str, str, str, List[str]]:
+    """Extract (format, subject, protagonist, setting, atmosphere, required_concepts) for creative writing."""
+    low = (raw or "").lower()
+    if "screenplay" in low or "scene" in low:
+        fmt = "screenplay_scene"
+    elif "book" in low or "chapter" in low or "novel" in low:
+        fmt = "book_chapter"
+    elif "essay" in low or "about yourself" in low:
+        fmt = "living_self_essay"
+    elif "poem" in low or "sonnet" in low or "haiku" in low:
+        fmt = "poem"
+    else:
+        fmt = "short_story"
+
+    m_about = re.search(
+        r"\b(?:about|featuring|set\s+in|titled|called|of)\s+(.+?)\s*$",
+        raw.strip(" .?!"),
+        re.I,
+    )
+    subject = m_about.group(1).strip(" .?!\"'") if m_about else ""
+
+    setting = ""
+    m_in = re.search(r"\b(?:in|at|on|across|aboard)\s+([A-Za-z][A-Za-z'\-]+(?:\s+[A-Za-z][A-Za-z'\-]+){0,2})", subject or raw, re.I)
+    if m_in:
+        cand_loc = re.sub(r"\b(?:during|while|with|who|that|where|after|before)\b.*$", "", m_in.group(1), flags=re.I).strip(" ,.")
+        if cand_loc and cand_loc.lower() not in _GENERIC_THEME_STOP:
+            setting = cand_loc
+
+    atmosphere = ""
+    m_when = re.search(r"\b(during\s+[^,.;!?]{3,36}|at\s+(?:dawn|dusk|midnight|night|sunset)|in\s+(?:winter|autumn|1\d{3}|20\d{2}))", raw, re.I)
+    if m_when:
+        atmosphere = m_when.group(1).strip()
+
+    protagonist = ""
+    if subject:
+        lead = re.split(r"\b(?:in|at|on|during|while|who|under|across|aboard)\b", subject, maxsplit=1, flags=re.I)[0].strip(" ,.")
+        lead = re.sub(r"^(?:a|an|the)\s+", "", lead, flags=re.I).strip()
+        if lead and len(lead.split()) <= 5:
+            protagonist = lead
+
+    concepts = _extract_content_concepts(subject, limit=6) if subject else []
+    return fmt, subject, protagonist, setting, atmosphere, concepts
+
+
+def _detect_simulation_kind(raw: str) -> Tuple[str, str, List[str]]:
+    """Classify interactive simulation type -> (sim_key, class_name, required_concepts)."""
+    low = (raw or "").lower()
+    if any(k in low for k in ("solar system", "planetary system", "planets", "orbital sim")):
+        return "solar_system", "SolarSystemSimulation", ["sun", "earth", "mars", "orbit"]
+    if "pendulum" in low:
+        return "pendulum", "PendulumSimulation", ["pendulum", "gravity", "angle"]
+    if any(k in low for k in ("bouncing ball", "physics sandbox", "gravity sim", "gravity sandbox", "particle")):
+        return "physics_sandbox", "PhysicsSandboxSimulation", ["gravity", "velocity", "bounce"]
+    if any(k in low for k in ("game of life", "conway", "cellular automaton")):
+        return "game_of_life", "GameOfLifeSimulation", ["grid", "cell", "generation"]
+    if any(k in low for k in ("bell state", "quantum", "qubit")):
+        return "quantum_bell_state", "BellStateSimulation", ["quantum", "bell", "state"]
+    if any(k in low for k in ("fractal", "mandelbrot")):
+        return "fractal", "MandelbrotVisualizer", ["mandelbrot", "fractal", "complex"]
+    if any(k in low for k in ("wave", "interference")):
+        return "wave_interference", "WaveSimulation", ["wave", "amplitude", "frequency"]
+    concepts = _extract_content_concepts(raw, limit=5)
+    slug = concepts[0] if concepts else "interactive"
+    return slug, f"{slug.capitalize()}Simulation", concepts or ["simulation"]
+
+
 def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = None) -> FiveWHIntent:
-    """Decompose a user prompt + prior turns into structured WHO / WHAT / WHERE / WHEN / WHY / HOW."""
+    """Decompose ANY user prompt + prior turns into structured WHO / WHAT / WHERE / WHEN / WHY / HOW."""
     raw = str(prompt or "").strip()
     low = raw.lower()
-    _ = history  # reserved for multi-turn disambiguation
+    _ = history
 
     intent = FiveWHIntent(raw_prompt=raw)
 
@@ -499,46 +594,217 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
     elif re.search(r"\b(?:1\d{3}|history|when\s+did|was\s+built|ancient)\b", low):
         intent.when_temporal = "historical"
 
-    # ── WHERE ────────────────────────────────────────────────────────────────
-    if re.search(r"\bin\s+a\s+(?:new\s+)?window\b|\bdesktop\s+window\b|\bplayable\b", low):
+    # ── WHERE (surface baseline) ─────────────────────────────────────────────
+    if re.search(r"\bin\s+a\s+(?:new\s+)?window\b|\bdesktop\s+window\b|\bplayable\b|\binteractive\b|\bgui\b", low):
         intent.where_surface = "gui_window"
     elif re.search(r"\b(?:aureon|scripts|tests)/[A-Za-z0-9_./-]+\.py\b|\bcodebase\b|\brepo\b", low):
         intent.where_surface = "repo_file"
 
     # ── WHAT / WHY / HOW ─────────────────────────────────────────────────────
-    if has_greet_lead and (asks_how_are_you or speaker_name) and not _GAME_BUILD_RE.search(raw) and not is_bio_ask:
+    # 1. Personal greeting & self-intro check-in
+    if (
+        has_greet_lead
+        and (asks_how_are_you or speaker_name)
+        and not _GAME_BUILD_RE.search(raw)
+        and not _SIMULATION_BUILD_RE.search(raw)
+        and not _APP_BUILD_RE.search(raw)
+        and not _CREATIVE_WRITE_RE.search(raw)
+        and not _OPEN_CODE_ME_RE.match(raw)
+        and not is_bio_ask
+    ):
         intent.what_intent_kind = "personal_greeting_checkin"
+        intent.what_deliverable_kind = "natural_language"
         intent.why_goal = "warm_personal_greeting_and_status"
         intent.how_organs = ["hnc_field", "self_governance", "session_profile_memory", "aureon_7b"]
+        intent.how_execution_plan = [
+            "Recognize speaker identity and retain in session memory",
+            "Answer personal check-in directly with live HNC readiness",
+            "Suppress third-person biography boilerplate",
+        ]
         if speaker_name:
             intent.what_required_concepts = [speaker_name.split()[0].lower()]
         return intent
 
+    # 2. Third-person biography query
     if intent.who_is_third_person_bio_query:
         intent.what_intent_kind = "biography_query"
+        intent.what_deliverable_kind = "natural_language"
+        intent.what_subject = raw
         intent.why_goal = "grounded_creator_biography"
         intent.how_organs = ["self_governance", "sovereign_identity"]
+        intent.how_execution_plan = ["Return verified creator biography with ORCID and company identifiers"]
         return intent
 
+    # 3. Launch / run existing artifact in a new window
+    if _LAUNCH_WINDOW_RE.search(raw) and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|code\s+me|build\s+me|make\s+me)\b", low):
+        intent.what_intent_kind = "launch_or_run_code"
+        intent.what_deliverable_kind = "window_launch"
+        intent.where_surface = "gui_window"
+        intent.why_goal = "execute_verified_artifact"
+        intent.needs_gui_window = True
+        intent.how_organs = ["self_governance", "code_security_auditor", "window_launcher"]
+        intent.how_execution_plan = [
+            "Extract latest verified Python artifact from 32K session context",
+            "Pass Stage-0 AST security audit and materialize under state/apps/",
+            "Launch interactive desktop window via governed launcher",
+        ]
+        return intent
+
+    # 4. Creative storytelling, poems, screenplays, chapters
+    if _CREATIVE_WRITE_RE.search(raw) and not re.search(r"\b(?:python|code|function|class|script|algorithm)\b", low):
+        fmt, subj, protag, setting, atmo, concepts = _extract_story_5wh(raw)
+        intent.what_intent_kind = "creative_writing"
+        intent.what_deliverable_kind = "creative_narrative"
+        intent.what_theme = fmt
+        intent.what_subject = subj or "an original story"
+        intent.who_protagonist = protag
+        intent.where_setting = setting
+        intent.where_surface = "story_artifact"
+        intent.when_atmosphere = atmo
+        intent.what_required_concepts = concepts
+        intent.why_goal = "original_creative_narrative"
+        intent.needs_live_knowledge = bool(subj)
+        intent.needs_lexicon_grammar = True
+        intent.needs_creative_studio = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "universal_open_source_hub",
+            "dynamic_lexicon_encyclopedia",
+            "aureon_7b_narrative_writer",
+            "aureon_anti_slop_gate",
+            "neural_audio_tts",
+        ]
+        intent.how_execution_plan = [
+            f"Decompose 5W+H story elements (format={fmt}, who={protag or 'protagonist'}, where={setting or 'scene'})",
+            "Ground setting & vocabulary via live streaming knowledge and dynamic lexicon",
+            "Author original narrative cleanly without unsolicited telemetry leakage",
+            "Audit prose through anti-slop, grammar, and 5-gate acoustic-prosodic verifier",
+        ]
+        return intent
+
+    # 5. Hybrid explain + code request (e.g. "explain quantum entanglement and give me python code to simulate a bell state")
+    if _HYBRID_EXPLAIN_RE.search(raw) and _CODE_SIGNAL_RE.search(raw) and re.search(r"\band\b", low):
+        sim_key, _sim_cls, sim_concepts = _detect_simulation_kind(raw)
+        concepts = list(dict.fromkeys([*_extract_content_concepts(raw, limit=5), *sim_concepts]))[:6]
+        intent.what_intent_kind = "hybrid_explain_and_code"
+        intent.what_deliverable_kind = "hybrid_explanation_and_code"
+        intent.what_theme = sim_key
+        intent.what_subject = raw
+        intent.what_required_concepts = concepts
+        intent.why_goal = "grounded_explanation_and_verified_code"
+        intent.needs_live_knowledge = True
+        intent.needs_lexicon_grammar = True
+        intent.needs_coding_engine = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "universal_open_source_hub",
+            "dynamic_lexicon_encyclopedia",
+            "coding_workforce",
+            "code_security_auditor",
+            "isolated_test_pilot",
+        ]
+        intent.how_execution_plan = [
+            "Pull live verified explanation from knowledge hub and dynamic lexicon",
+            "Synthesize matching Python implementation via coding organism",
+            "Verify code in Stage-0 AST security auditor and isolated Test Pilot",
+            "Fuse clear explanation + verified executable code into one coherent response",
+        ]
+        return intent
+
+    # 6. Interactive physics / astronomy / math / visual simulation (e.g. "code me a solar system")
+    if _SIMULATION_BUILD_RE.search(raw):
+        sim_key, sim_cls, sim_concepts = _detect_simulation_kind(raw)
+        intent.what_intent_kind = "build_interactive_simulation"
+        intent.what_deliverable_kind = "interactive_simulation"
+        intent.what_theme = sim_key
+        intent.what_subject = sim_key.replace("_", " ")
+        intent.where_setting = sim_key
+        intent.where_surface = "gui_window"
+        intent.what_required_concepts = sim_concepts
+        intent.why_goal = "verified_interactive_simulation"
+        intent.needs_live_knowledge = True
+        intent.needs_physics_compute = True
+        intent.needs_coding_engine = True
+        intent.needs_gui_window = True
+        intent.theme_spec = {"key": sim_key, "class_name": sim_cls, "expected_terms": tuple(sim_concepts)}
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "universal_open_source_hub",
+            "sovereign_physics_compute",
+            "coding_workforce",
+            "code_security_auditor",
+            "isolated_test_pilot",
+            "window_launcher",
+        ]
+        intent.how_execution_plan = [
+            f"Ground real physical parameters for `{intent.what_subject}` from live knowledge & physics constants",
+            f"Synthesize headless model + 60 FPS interactive tkinter GUI (`{sim_cls}`)",
+            "Verify physics invariants and safety via Stage-0 AST + isolated Test Pilot",
+            "Return launchable artifact ready for `/play` or new desktop window",
+        ]
+        return intent
+
+    # 7. Playable arcade / themed game
     if _GAME_BUILD_RE.search(raw):
         intent.what_intent_kind = "build_playable_game"
+        intent.what_deliverable_kind = "playable_game"
         intent.why_goal = "playable_interactive_experience"
         intent.where_surface = "gui_window"
+        intent.needs_coding_engine = True
+        intent.needs_gui_window = True
         if "snake" in low and "snake_case" not in low:
             intent.what_theme = "snake"
+            intent.what_subject = "snake arcade game"
             intent.where_setting = "arcade_grid"
             intent.who_protagonist = "Snake"
             intent.what_required_concepts = ["snake"]
         elif any(k in low for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
             intent.what_theme = "tic_tac_toe"
+            intent.what_subject = "tic tac toe"
             intent.where_setting = "board_3x3"
             intent.who_protagonist = "Player X"
             intent.who_antagonists = "Minimax AI"
             intent.what_required_concepts = ["tic", "minimax"]
+        elif any(k in low for k in ("pong", "table tennis", "paddle ball")):
+            intent.what_theme = "pong"
+            intent.what_subject = "pong arcade game"
+            intent.where_setting = "arcade_court"
+            intent.who_protagonist = "Player Paddle"
+            intent.who_antagonists = "AI Paddle"
+            intent.what_required_concepts = ["pong", "paddle", "ball"]
+            intent.theme_spec = {"key": "pong", "class_name": "PongGame", "title": "Pong Arcade Showdown", "expected_terms": ("pong", "paddle", "ball")}
+        elif any(k in low for k in ("breakout", "brick breaker", "brick-breaker", "arkanoid")):
+            intent.what_theme = "breakout"
+            intent.what_subject = "breakout brick breaker"
+            intent.where_setting = "brick_wall"
+            intent.who_protagonist = "Paddle"
+            intent.who_antagonists = "Bricks"
+            intent.what_required_concepts = ["breakout", "brick", "paddle"]
+            intent.theme_spec = {"key": "breakout", "class_name": "BreakoutGame", "title": "Breakout Brick-Breaker", "expected_terms": ("breakout", "brick", "paddle")}
+        elif any(k in low for k in ("racing", "race car", "car game", "driving game", "f1", "grand prix")):
+            intent.what_theme = "racing"
+            intent.what_subject = "arcade racing game"
+            intent.where_setting = "highway_circuit"
+            intent.who_protagonist = "Race Car"
+            intent.who_antagonists = "Rival Traffic"
+            intent.what_required_concepts = ["racing", "car", "lane"]
+            intent.theme_spec = {"key": "racing", "class_name": "RacingGame", "title": "Turbo Highway Racing", "expected_terms": ("racing", "car", "lane")}
+        elif any(k in low for k in ("platformer", "jump game", "mario", "runner game", "side scroller", "side-scroller")):
+            intent.what_theme = "platformer"
+            intent.what_subject = "arcade platformer game"
+            intent.where_setting = "sky_platforms"
+            intent.who_protagonist = "Runner"
+            intent.who_antagonists = "Hazards"
+            intent.what_required_concepts = ["platform", "jump", "gravity"]
+            intent.theme_spec = {"key": "platformer", "class_name": "PlatformerGame", "title": "Skyline Platformer", "expected_terms": ("platform", "jump", "gravity")}
         else:
             bp = detect_game_theme(raw)
             intent.theme_spec = bp
             intent.what_theme = str(bp["key"])
+            intent.what_subject = str(bp["title"])
             intent.where_setting = str(bp["setting"])
             intent.who_protagonist = str(bp["protagonist"])
             intent.who_antagonists = str(bp["enemy_plural"])
@@ -552,35 +818,517 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             "isolated_test_pilot",
             "godel_prime_mycelia",
         ]
+        intent.how_execution_plan = [
+            f"Map game theme `{intent.what_theme}` to protagonist/setting/mechanics",
+            "Synthesize 60 FPS interactive tkinter + headless Python engine",
+            "Verify gameplay & safety via Stage-0 AST + isolated Test Pilot",
+        ]
         return intent
 
-    if _LAUNCH_WINDOW_RE.search(raw) and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is)\b", low):
-        intent.what_intent_kind = "launch_or_run_code"
+    # 8. Interactive desktop app / utility (calculator, clock, timer, todo, etc.)
+    if _APP_BUILD_RE.search(raw):
+        app_key = (
+            "calculator"
+            if "calculator" in low
+            else (
+                "todo"
+                if any(k in low for k in ("todo", "to-do", "task manager", "checklist"))
+                else (
+                    "timer"
+                    if any(k in low for k in ("stopwatch", "timer", "countdown", "pomodoro", "clock"))
+                    else "app"
+                )
+            )
+        )
+        concepts = _extract_content_concepts(raw, limit=5) or [app_key]
+        intent.what_intent_kind = "build_interactive_app"
+        intent.what_deliverable_kind = "interactive_app"
+        intent.what_theme = app_key
+        intent.what_subject = app_key
         intent.where_surface = "gui_window"
-        intent.why_goal = "execute_verified_artifact"
-        intent.how_organs = ["self_governance", "code_security_auditor", "window_launcher"]
+        intent.what_required_concepts = concepts
+        intent.why_goal = "verified_interactive_app"
+        intent.needs_coding_engine = True
+        intent.needs_gui_window = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "coding_workforce",
+            "code_security_auditor",
+            "isolated_test_pilot",
+            "window_launcher",
+        ]
+        intent.how_execution_plan = [
+            f"Design safe zero-eval `{app_key}` backend + interactive tkinter GUI",
+            "Verify behavior via Stage-0 AST security audit + isolated Test Pilot",
+        ]
         return intent
 
+    # 9. Code repair / debugging
     if re.search(r"\b(?:fix|repair|debug)\b", low) and ("```" in raw or ".py" in low):
         intent.what_intent_kind = "repair_code"
+        intent.what_deliverable_kind = "verified_code"
         intent.why_goal = "verified_code_repair"
+        intent.needs_coding_engine = True
         intent.how_organs = ["hnc_field", "self_governance", "ast_beam_self_repair", "isolated_test_pilot"]
+        intent.how_execution_plan = [
+            "Isolate failing assertions and run bounded AST beam-search self-repair",
+            "Verify repaired code passes all assertions without altering tests",
+        ]
         return intent
 
-    if re.search(r"\b(?:write|implement|create|build|code)\b[^.?!]{0,40}\b(?:python|function|class|algorithm|script)\b", low):
+    # 10. Open-ended "code me <X>" or Python function/class/script/algorithm build
+    m_open_code = _OPEN_CODE_ME_RE.match(raw)
+    if m_open_code or re.search(
+        r"\b(?:write|implement|create|build|code|program|develop)\b[^.?!]{0,65}\b(?:python|function|class|algorithm|script|module)\b",
+        low,
+    ):
+        subj = m_open_code.group(1).strip(" .?!") if m_open_code else raw
+        concepts = _extract_content_concepts(subj, limit=6)
         intent.what_intent_kind = "build_code_or_algorithm"
+        intent.what_deliverable_kind = "verified_code"
+        intent.what_subject = subj
+        intent.what_required_concepts = concepts
         intent.why_goal = "verified_code_artifact"
-        intent.how_organs = ["hnc_field", "self_governance", "coding_workforce", "isolated_test_pilot"]
+        intent.needs_live_knowledge = bool(m_open_code)
+        intent.needs_coding_engine = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "universal_open_source_hub",
+            "coding_workforce",
+            "aureon_7b_coding_hat",
+            "code_security_auditor",
+            "isolated_test_pilot",
+        ]
+        intent.how_execution_plan = [
+            f"Decompose requirements for `{subj[:64]}` and gather live domain grounding",
+            "Generate Python artifact and audit through Stage-0 AST + Test Pilot",
+        ]
         return intent
 
+    # 11. Repo / tool / selftest orchestration
     if re.search(r"\b(?:audit|selftest|self-test|pytest|ruff|git\s+(?:status|diff)|outline)\b", low):
         intent.what_intent_kind = "tool_or_repo_action"
+        intent.what_deliverable_kind = "tool_execution"
         intent.why_goal = "verified_tool_execution"
         intent.how_organs = ["self_governance", "unified_toolbox", "tool_use_orchestrator"]
+        intent.how_execution_plan = ["Select matching governed tools from 7-Layer Unified Toolbox and execute"]
+        return intent
+
+    # 12. Grammatical / dictionary / lexical query
+    if _LEXICAL_QUERY_RE.search(raw):
+        intent.what_intent_kind = "lexical_or_grammar_query"
+        intent.what_deliverable_kind = "natural_language"
+        intent.what_subject = raw
+        intent.why_goal = "precise_lexical_and_grammatical_answer"
+        intent.needs_lexicon_grammar = True
+        intent.how_organs = ["hnc_field", "dynamic_lexicon_encyclopedia", "live_topological_world_memory"]
+        intent.how_execution_plan = ["Query Dynamic Dictionary, Wiktionary, and Datamuse lexical graph"]
+        return intent
+
+    # 13. General knowledge / live streaming world data
+    if re.search(r"^\s*(?:who|what|where|when|why|how)\b|\b(?:weather|forecast|news|earthquake|capital|formula)\b", low):
+        intent.what_intent_kind = "knowledge_or_live_data"
+        intent.what_deliverable_kind = "natural_language"
+        intent.what_subject = raw
+        intent.what_required_concepts = _extract_content_concepts(raw, limit=5)
+        intent.why_goal = "grounded_factual_answer"
+        intent.needs_live_knowledge = True
+        intent.needs_lexicon_grammar = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "universal_open_source_hub",
+            "dynamic_lexicon_encyclopedia",
+            "live_topological_world_memory",
+            "aureon_7b",
+        ]
+        intent.how_execution_plan = [
+            "Query live Layer 01 streaming knowledge and 64-bit Godel-Prime Mycelia",
+            "Verify terminology via Dynamic Lexicon and synthesize concise grounded answer",
+        ]
         return intent
 
     intent.how_organs = ["hnc_field", "self_governance", "sovereign_cognition", "aureon_7b"]
+    intent.how_execution_plan = ["Evaluate through Sovereign Cognition and HNC coherence loop"]
     return intent
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Live Organism Grounding Brief (Knowledge Hub + Lexicon + Skills + Physics)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_DOMAIN_PHYSICS_FACTS: Dict[str, List[str]] = {
+    "solar_system": [
+        "Kepler's Third Law: orbital period T (years) = sqrt(a^3) where a is semi-major axis in AU (1 AU = 149,597,870.7 km).",
+        "8 planets in order from the Sun: Mercury (0.387 AU, 88.0d), Venus (0.723 AU, 224.7d), Earth (1.000 AU, 365.25d + Moon), Mars (1.524 AU, 687.0d), Jupiter (5.204 AU, 11.86y), Saturn (9.582 AU, 29.45y, rings), Uranus (19.201 AU, 84.02y), Neptune (30.047 AU, 164.8y).",
+    ],
+    "pendulum": [
+        "Nonlinear simple pendulum ODE: d^2(theta)/dt^2 = -(g / L) * sin(theta) - damping * omega, with g = 9.80665 m/s^2.",
+        "Small-angle period: T = 2 * pi * sqrt(L / g); total mechanical energy E = 0.5*m*(L*omega)^2 + m*g*L*(1 - cos(theta)).",
+    ],
+    "physics_sandbox": [
+        "Symplectic Euler kinematics: v(t+dt) = v(t) + g*dt, x(t+dt) = x(t) + v(t+dt)*dt with elastic restitution e in (0, 1].",
+    ],
+    "game_of_life": [
+        "Conway's Game of Life (B3/S23): live cell survives with 2 or 3 live neighbors; dead cell becomes alive with exactly 3 live neighbors.",
+    ],
+    "quantum_bell_state": [
+        "Maximally entangled Bell state |Phi+> = (|00> + |11>) / sqrt(2) created via Hadamard on qubit 0 followed by CNOT(0->1).",
+    ],
+}
+
+
+def gather_organism_brief_for_5wh(
+    intent: FiveWHIntent,
+    *,
+    allow_network: bool = True,
+) -> Dict[str, Any]:
+    """Engage Aureon's live knowledge, grammatical lexicon, skills, toolbox & physics BEFORE creation."""
+    t0 = time.perf_counter()
+    facts: List[str] = []
+    lexical_notes: List[str] = []
+    matched_skills: List[str] = []
+    matched_tools: List[str] = []
+    sources_used: List[str] = []
+
+    # 1. Domain physics / mathematical invariants (instant, exact)
+    if intent.what_theme in _DOMAIN_PHYSICS_FACTS:
+        facts.extend(_DOMAIN_PHYSICS_FACTS[intent.what_theme])
+        sources_used.append("sovereign_physics_constants")
+
+    # 2. 64-bit Godel-Prime Topological World Memory (instant, 0 network)
+    query_topic = (intent.where_setting or intent.what_subject or intent.raw_prompt)[:120]
+    if query_topic and (intent.needs_live_knowledge or intent.needs_creative_studio):
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            hits = get_live_topological_world_memory().query_world_memory(query_topic, top_k=2, reinforce_on_hit=False)
+            for h in hits:
+                snip = str(h.get("snippet") or "").strip()
+                if snip and len(snip) >= 24:
+                    facts.append(snip[:260])
+                    src = str(h.get("source") or "godel_prime_mycelia")
+                    if src not in sources_used:
+                        sources_used.append(src)
+        except Exception:
+            pass
+
+    # 3. Dynamic Dictionary, Grammar & Encyclopedia (disk cache always; live Layer 01 when allow_network=True)
+    if intent.needs_lexicon_grammar or intent.needs_live_knowledge:
+        try:
+            from aureon.intelligence.dynamic_lexicon_encyclopedia import get_dynamic_lexicon
+
+            lex = get_dynamic_lexicon()
+            # Vocabulary / definition grounding for top 2 subject concepts
+            for kw in intent.what_required_concepts[:2]:
+                if len(kw) < 4:
+                    continue
+                entry = lex._cache.get("words", {}).get(kw.lower())
+                if entry is None and allow_network:
+                    entry = lex.lookup_word(kw)
+                if isinstance(entry, dict):
+                    meanings = entry.get("meanings") or []
+                    if meanings and isinstance(meanings[0], dict):
+                        pos = meanings[0].get("pos") or "term"
+                        defs = meanings[0].get("definitions") or []
+                        syns = meanings[0].get("synonyms") or []
+                        if defs:
+                            syn_txt = f" (synonyms: {', '.join(syns[:3])})" if syns else ""
+                            lexical_notes.append(f"{kw} ({pos}): {str(defs[0])[:140]}{syn_txt}")
+                            if "dynamic_lexicon" not in sources_used:
+                                sources_used.append("dynamic_lexicon")
+
+            # Live encyclopedia grounding for setting / primary subject when allowed
+            enc_target = intent.where_setting or intent.what_subject
+            if enc_target and allow_network and len(facts) < 3:
+                enc = lex.lookup_encyclopedia(enc_target, deep=False)
+                if isinstance(enc, dict) and enc.get("extract"):
+                    facts.append(str(enc["extract"])[:320])
+                    sources_used.append(f"encyclopedia:{enc.get('title', enc_target)}")
+        except Exception:
+            pass
+
+    # 4. Match validated Skills & 7-Layer Unified Toolbox capabilities relevant to 5W+H
+    match_tokens = set(intent.what_required_concepts) | {intent.what_theme, intent.what_deliverable_kind}
+    match_tokens = {t.lower() for t in match_tokens if t and len(t) >= 3}
+    if match_tokens:
+        try:
+            from aureon.cli.skill_engine import get_flagship_skill_engine
+
+            sk_info = get_flagship_skill_engine().list_skills()
+            for sk in (sk_info.get("skills") or [])[:60]:
+                nm = str(sk.get("name") or "")
+                desc = str(sk.get("description") or "").lower()
+                if any(tok in nm.lower() or tok in desc for tok in match_tokens):
+                    matched_skills.append(nm)
+                    if len(matched_skills) >= 3:
+                        break
+        except Exception:
+            pass
+        try:
+            from aureon.cli.unified_toolbox import get_unified_toolbox
+
+            tb = get_unified_toolbox(refresh_skills=False)
+            for item in tb.list_tools()[:130]:
+                tn = str(item.get("name") or "")
+                td = str(item.get("description") or "").lower()
+                if any(tok in tn.lower() or tok in td for tok in match_tokens):
+                    matched_tools.append(tn)
+                    if len(matched_tools) >= 4:
+                        break
+        except Exception:
+            pass
+
+    summary_lines: List[str] = []
+    if facts:
+        summary_lines.append("Grounded Facts: " + " | ".join(facts[:3]))
+    if lexical_notes:
+        summary_lines.append("Lexical Precision: " + " ; ".join(lexical_notes[:2]))
+    if matched_skills:
+        summary_lines.append("Matched Skills: " + ", ".join(matched_skills))
+    if matched_tools:
+        summary_lines.append("Matched Tools: " + ", ".join(matched_tools))
+
+    return {
+        "subject": intent.what_subject,
+        "facts": facts[:4],
+        "lexical_notes": lexical_notes[:3],
+        "matched_skills": matched_skills,
+        "matched_tools": matched_tools,
+        "sources_used": sources_used[:6],
+        "grounding_summary": "\n".join(summary_lines),
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Dream-Box Prompt Expander -> Full System Schematic
+# ─────────────────────────────────────────────────────────────────────────────
+
+_ACTION_VERB_SET = frozenset(
+    {
+        "build", "make", "create", "code", "program", "write", "implement", "design", "develop",
+        "simulate", "model", "visualize", "animate", "run", "launch", "open", "play", "execute",
+        "fix", "repair", "debug", "refactor", "test", "audit", "explain", "describe", "define",
+        "compare", "convert", "calculate", "compute", "summarize", "compose", "author", "tell",
+    }
+)
+
+
+@dataclass
+class SystemSchematic:
+    """Full expanded system schematic synthesized from a raw user prompt."""
+
+    raw_prompt: str
+    expanded_specification: str
+    five_wh: Dict[str, Any]
+    parsed_grammar: Dict[str, Any]
+    knowledge_plan: Dict[str, Any]
+    organ_wiring: Dict[str, Any]
+    architecture_blueprint: Dict[str, Any]
+    verification_contract: List[str]
+    elapsed_ms: int = 0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "schema": "aureon.dreambox_system_schematic.v1",
+            "raw_prompt": self.raw_prompt,
+            "expanded_specification": self.expanded_specification,
+            "five_wh": self.five_wh,
+            "parsed_grammar": self.parsed_grammar,
+            "knowledge_plan": self.knowledge_plan,
+            "organ_wiring": self.organ_wiring,
+            "architecture_blueprint": self.architecture_blueprint,
+            "verification_contract": list(self.verification_contract),
+            "elapsed_ms": self.elapsed_ms,
+        }
+
+
+def _extract_grammar_tokens(prompt: str, lexical_notes: Sequence[str] = ()) -> Dict[str, Any]:
+    """Parse action verbs, key nouns/concepts, and lexical definitions from the user prompt."""
+    tokens = re.findall(r"[A-Za-z][A-Za-z0-9'\-]{1,}", prompt or "")
+    verbs: List[str] = []
+    nouns: List[str] = []
+    for tok in tokens:
+        tl = tok.lower()
+        if tl in _ACTION_VERB_SET and tl not in verbs:
+            verbs.append(tl)
+        elif (
+            len(tl) >= 3
+            and tl not in _GENERIC_THEME_STOP
+            and tl not in _SELF_INTRO_STOP
+            and tl not in _ACTION_VERB_SET
+            and tl not in {"please", "could", "would", "want", "need", "give", "show", "using", "into"}
+            and tl not in nouns
+        ):
+            nouns.append(tl)
+    return {
+        "action_verbs": verbs[:6],
+        "key_nouns": nouns[:8],
+        "lexical_definitions": list(lexical_notes)[:3],
+    }
+
+
+def expand_prompt_to_system_schematic(
+    prompt: str,
+    history: Sequence[Dict[str, str]] | None = None,
+    *,
+    allow_network: bool = True,
+    intent: FiveWHIntent | None = None,
+    knowledge_brief: Dict[str, Any] | None = None,
+) -> SystemSchematic:
+    """Dream-Box Prompt Expander: expand ANY user prompt into a complete System Schematic.
+
+    Unifies 5W+H intent decomposition, grammatical/dictionary noun extraction, live knowledge
+    grounding, 7-layer tool & skill matching, architectural blueprinting, and back-test contract.
+    """
+    t0 = time.perf_counter()
+    w5 = intent or parse_5wh_intent(prompt, history)
+    brief = knowledge_brief
+    if brief is None and (
+        w5.needs_live_knowledge
+        or w5.needs_lexicon_grammar
+        or w5.needs_creative_studio
+        or w5.needs_coding_engine
+    ):
+        try:
+            brief = gather_organism_brief_for_5wh(w5, allow_network=allow_network)
+        except Exception:
+            brief = {}
+    brief = brief or {}
+
+    grammar = _extract_grammar_tokens(w5.raw_prompt, brief.get("lexical_notes") or ())
+
+    # Target symbol & architectural blueprint
+    target_sym = str((w5.theme_spec or {}).get("class_name") or "")
+    if not target_sym and w5.needs_coding_engine:
+        subj_tok = (w5.what_theme or (grammar["key_nouns"][0] if grammar["key_nouns"] else "Aureon")).capitalize()
+        target_sym = f"{re.sub(r'[^A-Za-z0-9]', '', subj_tok)}Engine"
+
+    core_components: List[str] = []
+    user_controls = "Terminal / Natural Language"
+    if w5.what_intent_kind == "build_playable_game":
+        core_components = [
+            f"Headless game state engine (`{target_sym or 'GameEngine'}`)",
+            "Deterministic `step()` physics, scoring & collision resolution",
+            "60 FPS `tkinter` Canvas desktop window (`launch_gui_window`)",
+            "ASCII fallback renderer (`render_ascii`) + demo loop (`simulate_demo`)",
+        ]
+        user_controls = str((w5.theme_spec or {}).get("controls_hint") or "WASD/Arrows · Space/Click · R:Restart · Esc:Quit")
+    elif w5.what_intent_kind == "build_interactive_simulation":
+        core_components = [
+            f"First-principles simulation model (`{target_sym or 'Simulation'}`)",
+            "Verified physical/mathematical step integrator & telemetry invariants",
+            "60 FPS interactive `tkinter` Canvas visualizer (`launch_gui_window`)",
+            "ASCII summary renderer + deterministic demo check",
+        ]
+        user_controls = "Mouse Click: Inspect/Interact · Space: Pause · +/-: Speed · R: Reset · Esc: Quit"
+    elif w5.what_intent_kind == "build_interactive_app":
+        core_components = [
+            f"Zero-eval safe backend engine (`{target_sym or 'AppEngine'}`)",
+            "Interactive `tkinter` desktop GUI (`launch_gui_window`)",
+            "Structured state/history tracking",
+        ]
+        user_controls = "GUI buttons + keyboard shortcuts · Esc: Quit"
+    elif w5.what_intent_kind == "creative_writing":
+        core_components = [
+            f"5W+H story structure (WHO={w5.who_protagonist or 'protagonist'}, WHERE={w5.where_setting or 'setting'}, WHEN={w5.when_atmosphere or 'atmosphere'})",
+            "Live knowledge & dynamic lexicon sensory grounding",
+            "5-Gate Real Acoustic-Prosodic & anti-slop verifier + optional neural TTS",
+        ]
+        user_controls = "Readable prose + saved markdown manuscript under state/authored_stories/"
+    elif w5.what_intent_kind == "hybrid_explain_and_code":
+        core_components = [
+            "Concise grounded concept explanation",
+            f"Verified executable Python implementation (`{target_sym or 'Simulation'}`)",
+            "Stage-0 AST security + Test Pilot back-test",
+        ]
+    else:
+        core_components = list(w5.how_execution_plan or ["Direct grounded response via Sovereign Cognition"])
+
+    # Verification & back-test contract
+    verification_contract: List[str] = [
+        "Zero scramble, zero gibberish, zero ready-deflection",
+        "Strict WHO/WHAT/WHERE/WHEN/WHY/HOW intent alignment (`aligned == True`)",
+    ]
+    if w5.needs_coding_engine:
+        verification_contract.extend([
+            "Stage-0 AST security audit PASS (zero forbidden imports, zero eval/exec)",
+            "Isolated Subprocess Test Pilot 100% assertion PASS",
+        ])
+    if w5.needs_gui_window:
+        verification_contract.append("Contains runnable `def launch_gui_window` compatible with `/play` and window launcher")
+    if w5.needs_creative_studio:
+        verification_contract.extend([
+            "Zero unsolicited HNC/Aureon telemetry leakage in creative prose",
+            "Anti-slop (`slop_violations == 0`) & grammatical coherence PASS",
+        ])
+
+    expanded_spec = (
+        f"[DREAM-BOX SYSTEM SCHEMATIC] "
+        f"INTENT={w5.what_intent_kind} | DELIVERABLE={w5.what_deliverable_kind} | "
+        f"SUBJECT={w5.what_subject or w5.raw_prompt[:64]} | "
+        f"VERBS={','.join(grammar['action_verbs']) or 'assist'} | "
+        f"NOUNS={','.join(grammar['key_nouns'][:5]) or 'general'} | "
+        f"SURFACE={w5.where_surface} | "
+        f"ORGANS={','.join(w5.how_organs[:6])} | "
+        f"KNOWLEDGE_SOURCES={','.join(brief.get('sources_used') or ['local_organism'])}"
+    )
+
+    return SystemSchematic(
+        raw_prompt=w5.raw_prompt,
+        expanded_specification=expanded_spec,
+        five_wh=w5.to_dict(),
+        parsed_grammar=grammar,
+        knowledge_plan={
+            "sources_queried": list(brief.get("sources_used") or []),
+            "facts_grounded": list(brief.get("facts") or []),
+            "lexical_notes": list(brief.get("lexical_notes") or []),
+        },
+        organ_wiring={
+            "active_organs": list(w5.how_organs),
+            "matched_skills": list(brief.get("matched_skills") or []),
+            "matched_tools": list(brief.get("matched_tools") or []),
+            "execution_steps": list(w5.how_execution_plan),
+        },
+        architecture_blueprint={
+            "deliverable_kind": w5.what_deliverable_kind,
+            "target_symbol": target_sym,
+            "rendering_surface": w5.where_surface,
+            "core_components": core_components,
+            "user_controls": user_controls,
+        },
+        verification_contract=verification_contract,
+        elapsed_ms=int((time.perf_counter() - t0) * 1000),
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Closed-Loop Output Verification & Grammatical / Anti-Slop Audit
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def audit_grammar_and_prose_quality(text: str, *, is_code: bool = False) -> Tuple[bool, List[str]]:
+    """Fast deterministic grammar, coherence, entropy, and fence-hygiene check."""
+    rep = str(text or "").strip()
+    issues: List[str] = []
+    if not rep:
+        return False, ["empty_output"]
+    if "\ufffd" in rep:
+        issues.append("corrupted_unicode_replacement_char")
+    if rep.count("```") % 2 != 0:
+        issues.append("unclosed_markdown_code_fence")
+    if not is_code:
+        if re.search(r"\b([a-zA-Z]{2,})\s+\1\s+\1\b", rep, re.I):
+            issues.append("word_stutter_repetition")
+        if re.search(r"\b(\w+\s+\w+)(?:[\s,]+\1){2,}\b", rep, re.I):
+            issues.append("phrase_stutter_repetition")
+        words = re.findall(r"[A-Za-z']+", rep.lower())
+        if len(words) >= 40 and (len(set(words)) / len(words)) < 0.38:
+            issues.append("degenerate_low_lexical_diversity")
+    return len(issues) == 0, issues
 
 
 def audit_output_against_5wh(
@@ -605,7 +1353,7 @@ def audit_output_against_5wh(
     if scram:
         reasons.append(f"scramble_or_deflection:{scram_reason}")
 
-    # 2. WHO check: personal greeting must NOT dump a cold third-person ORCID biography or call user "Aureon"
+    # 2. WHO check: personal greeting must NOT dump cold third-person ORCID bio or call user "Aureon"
     who_ok = True
     if intent.what_intent_kind == "personal_greeting_checkin":
         if "orcid" in rep_low and "ni696693" in rep_low and "is the creator of" in rep_low:
@@ -617,8 +1365,26 @@ def audit_output_against_5wh(
             reasons.append("who_mismatch:called_user_aureon")
             repair_directive = "Greet the user warmly as Aureon without calling the user 'Aureon'."
 
-    # 3. WHAT / THEME check: themed playable game MUST actually match the requested theme!
+    # 3. WHAT / THEME / DELIVERABLE check across ALL creation types
     what_theme_ok = True
+    action_ok = True
+
+    creation_kinds = {
+        "build_playable_game",
+        "build_interactive_simulation",
+        "build_interactive_app",
+        "build_code_or_algorithm",
+        "hybrid_explain_and_code",
+        "creative_writing",
+        "repair_code",
+    }
+    if intent.what_intent_kind in creation_kinds and _READY_DEFLECTION_RE.search(rep) and len(rep) < 220:
+        action_ok = False
+        what_theme_ok = False
+        reasons.append(f"action_deflection:ready_stub_on_{intent.what_intent_kind}")
+        repair_directive = f"Execute full creation pipeline for `{intent.what_intent_kind}` instead of a ready deflection."
+
+    # 3a. Playable game theme fidelity
     if intent.what_intent_kind == "build_playable_game" and intent.what_theme not in {"", "space", "snake", "tic_tac_toe"}:
         bp = intent.theme_spec or build_custom_theme_spec(intent.what_theme)
         expected_terms = tuple(bp.get("expected_terms") or (intent.what_theme,))
@@ -632,8 +1398,41 @@ def audit_output_against_5wh(
                 f"(`{bp.get('class_name')}`, `{bp.get('title')}`) instead of generic space shooter."
             )
 
+    # 3b. Code / simulation / interactive app MUST actually contain executable Python matching the subject
+    if intent.what_intent_kind in {
+        "build_interactive_simulation",
+        "build_interactive_app",
+        "build_code_or_algorithm",
+        "hybrid_explain_and_code",
+    }:
+        has_python_code = bool(re.search(r"\b(?:def\s+[A-Za-z_]\w*\s*\(|class\s+[A-Z]\w*)", rep))
+        if not has_python_code:
+            what_theme_ok = False
+            action_ok = False
+            reasons.append(f"missing_code_deliverable:{intent.what_intent_kind}")
+            repair_directive = f"Run unified coding organism to synthesize and verify Python code for `{intent.what_subject}`."
+        elif intent.what_intent_kind == "build_interactive_simulation" and intent.what_required_concepts:
+            matched_c = sum(1 for c in intent.what_required_concepts if c.lower() in rep_low)
+            if matched_c == 0 or ("class spaceshootergame" in rep_low and intent.what_theme != "space"):
+                what_theme_ok = False
+                reasons.append(f"simulation_theme_mismatch:{intent.what_theme}")
+                repair_directive = f"Synthesize verified interactive simulation faithfully modeling `{intent.what_subject}`."
+
+    # 3c. Creative writing: must honor the user's subject/setting and NEVER leak unsolicited HNC telemetry!
+    if intent.what_intent_kind == "creative_writing":
+        user_asked_hnc = any(k in intent.raw_prompt.lower() for k in ("hnc", "aureon", "crane", "gamma", "lambda", "ogham", "yourself"))
+        if not user_asked_hnc and _UNSOLICITED_STORY_TELEMETRY_RE.search(rep):
+            what_theme_ok = False
+            reasons.append("creative_telemetry_leak:unsolicited_hnc_template")
+            repair_directive = "Re-author original story grounded strictly in the user's WHO/WHERE/WHAT with zero HNC telemetry."
+        if intent.what_required_concepts:
+            matched_story_c = sum(1 for c in intent.what_required_concepts if c.lower() in rep_low)
+            if matched_story_c == 0:
+                what_theme_ok = False
+                reasons.append(f"creative_subject_missing:{','.join(intent.what_required_concepts[:3])}")
+                repair_directive = f"Re-author story genuinely featuring `{intent.what_subject}`."
+
     # 4. Action vs Wikipedia hijack check
-    action_ok = True
     if intent.what_intent_kind == "launch_or_run_code" and (
         "microsoft windows" in rep_low or "wikipedia_rest_api" in rep_low or "deep_reasoning_wikipedia_full" in rep_low
     ):
@@ -650,7 +1449,15 @@ def audit_output_against_5wh(
             verification_ok = False
             reasons.append(f"verification_incomplete:sec={sec_ok},tp={tp_ok}")
 
-    checks = [scramble_ok, who_ok, what_theme_ok, action_ok, verification_ok]
+    # 6. Grammatical & structural quality check
+    grammar_ok, g_issues = audit_grammar_and_prose_quality(
+        rep,
+        is_code=intent.needs_coding_engine or ("```python" in rep_low),
+    )
+    if not grammar_ok:
+        reasons.extend(f"grammar_or_structure:{gi}" for gi in g_issues)
+
+    checks = [scramble_ok, who_ok, what_theme_ok, action_ok, verification_ok, grammar_ok]
     score = round(sum(1 for c in checks if c) / len(checks), 3)
     aligned = all(checks)
     return {
@@ -661,6 +1468,7 @@ def audit_output_against_5wh(
         "action_ok": action_ok,
         "verification_ok": verification_ok,
         "scramble_ok": scramble_ok,
+        "grammar_ok": grammar_ok,
         "mismatch_reasons": reasons,
         "repair_directive": repair_directive,
         "mode": mode,
@@ -674,8 +1482,10 @@ def emit_hnc_feedback_thought(
     *,
     iterations: int = 1,
     repairs_triggered: Sequence[str] = (),
+    knowledge_brief: Dict[str, Any] | None = None,
+    schematic: SystemSchematic | Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
-    """Capture lightweight HNC coherence and publish closed-loop 5W+H feedback receipt on ThoughtBus."""
+    """Capture lightweight HNC coherence and publish closed-loop 5W+H schematic receipt on ThoughtBus."""
     hnc_gamma: float | None = None
     try:
         from aureon.core.hnc_llm_gears import capture_organism
@@ -690,14 +1500,27 @@ def emit_hnc_feedback_thought(
     except Exception:
         pass
 
+    schem_dict = schematic.to_dict() if isinstance(schematic, SystemSchematic) else (dict(schematic) if isinstance(schematic, dict) else None)
+    if schem_dict is None:
+        schem_dict = expand_prompt_to_system_schematic(
+            intent.raw_prompt,
+            allow_network=False,
+            intent=intent,
+            knowledge_brief=knowledge_brief or {},
+        ).to_dict()
+
     receipt: Dict[str, Any] = {
-        "schema": "aureon.hnc_5wh_feedback.v1",
+        "schema": "aureon.hnc_5wh_feedback.v2",
         "five_wh": intent.to_dict(),
+        "system_schematic": schem_dict,
         "iterations": int(iterations),
         "repairs_triggered": list(repairs_triggered),
         "aligned": bool(audit.get("aligned")),
         "alignment_score": float(audit.get("alignment_score") or 0.0),
         "mismatch_reasons": list(audit.get("mismatch_reasons") or []),
+        "knowledge_sources": list((knowledge_brief or {}).get("sources_used") or []),
+        "matched_skills": list((knowledge_brief or {}).get("matched_skills") or []),
+        "matched_tools": list((knowledge_brief or {}).get("matched_tools") or []),
         "hnc_gamma": hnc_gamma,
         "verdict": "ALIGNED_VERIFIED" if audit.get("aligned") else "NEEDS_REVIEW",
         "orders": 0,
@@ -720,10 +1543,14 @@ def emit_hnc_feedback_thought(
 
 __all__ = [
     "FiveWHIntent",
+    "SystemSchematic",
     "THEME_BLUEPRINTS",
+    "audit_grammar_and_prose_quality",
     "audit_output_against_5wh",
     "build_custom_theme_spec",
     "detect_game_theme",
     "emit_hnc_feedback_thought",
+    "expand_prompt_to_system_schematic",
+    "gather_organism_brief_for_5wh",
     "parse_5wh_intent",
 ]

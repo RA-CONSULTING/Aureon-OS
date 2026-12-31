@@ -42,6 +42,7 @@ class CodingSpec:
     constraints: List[str] = field(default_factory=list)
     memory_topics: List[str] = field(default_factory=list)
     theme_spec: Dict[str, Any] = field(default_factory=dict)
+    organism_brief: Dict[str, Any] = field(default_factory=dict)
 
 
 _FENCED_CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -271,6 +272,24 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
     ):
         return "safe_ast_expression_compiler", 5
 
+    # Tier 3: Interactive Physics, Astronomy, Quantum & Desktop App Simulations (pure-stdlib + 60 FPS tkinter)
+    if any(k in hay for k in ("solar system", "planetary system", "orbital sim", "orrery")):
+        return "solar_system_simulation", 3
+    if "pendulum" in hay and any(k in hay for k in ("sim", "code", "build", "make", "create", "physics", "python")):
+        return "pendulum_simulation", 3
+    if any(k in hay for k in ("bouncing ball", "physics sandbox", "gravity sim", "gravity sandbox")):
+        return "physics_sandbox_simulation", 3
+    if any(k in hay for k in ("game of life", "conway", "cellular automaton")):
+        return "game_of_life_simulation", 3
+    if any(k in hay for k in ("bell state", "entangled", "quantum")) and any(k in hay for k in ("sim", "code", "python", "circuit", "qubit")):
+        return "quantum_bell_state_simulation", 3
+    if "calculator" in hay and any(k in hay for k in ("app", "gui", "window", "code me", "make me", "build me", "can use")):
+        return "interactive_calculator_app", 3
+    if any(k in hay for k in ("stopwatch", "countdown timer", "pomodoro", "timer app", "clock app")) and any(k in hay for k in ("app", "gui", "code", "build", "make", "create")):
+        return "interactive_timer_app", 3
+    if any(k in hay for k in ("todo app", "to-do app", "task manager", "checklist app", "todo list app")) or ("todo" in hay and any(k in hay for k in ("build", "make", "code", "create", "app"))):
+        return "interactive_todo_app", 3
+
     # Tier 3: Playable Interactive Game Engines (pure-stdlib, deterministic Test-Pilot verified)
     if (
         "snake" in hay
@@ -281,6 +300,14 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "snake_grid_game", 3
     if any(k in hay for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
         return "tic_tac_toe_game", 3
+    if any(k in hay for k in ("pong", "table tennis", "paddle ball")) and any(k in hay for k in ("game", "build", "make", "code", "create", "play")):
+        return "pong_arcade_game", 3
+    if any(k in hay for k in ("breakout", "brick breaker", "brick-breaker", "arkanoid")):
+        return "breakout_arcade_game", 3
+    if any(k in hay for k in ("racing", "race car", "car game", "driving game", "grand prix")) and any(k in hay for k in ("game", "build", "make", "code", "create", "play")):
+        return "racing_arcade_game", 3
+    if any(k in hay for k in ("platformer", "jump game", "side scroller", "side-scroller", "runner game", "mario")):
+        return "platformer_arcade_game", 3
     if any(k in hay for k in ("shooter", "shotter", "space invader", "invaders", "galaga", "asteroid", "astriod", "rocket", "spaceship")) or (
         "game" in hay and any(k in hay for k in ("build", "make", "create", "write", "code", "develop", "simple", "arcade", "mini", "2d"))
     ):
@@ -3685,6 +3712,28 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
 
 def synthesize_parametric_solution(spec: CodingSpec) -> Dict[str, Any] | None:
     """Synthesize a complexity-optimal, signature-adapted Python implementation for `spec`."""
+    from aureon.intelligence.coding_simulation_kernels import (
+        SIMULATION_FAMILIES,
+        synthesize_simulation_kernel,
+    )
+
+    if spec.problem_family in SIMULATION_FAMILIES:
+        sim_out = synthesize_simulation_kernel(
+            spec.problem_family,
+            spec.raw_prompt,
+            class_hint=spec.class_names[0] if spec.class_names else "",
+            organism_brief=spec.organism_brief,
+        )
+        if sim_out is not None:
+            code, primary_symbol, summary = sim_out
+            return {
+                "ok": True,
+                "problem_family": spec.problem_family,
+                "tier": spec.tier,
+                "primary_symbol": primary_symbol,
+                "code": code.strip() + "\n",
+                "summary": summary,
+            }
     builder = _KERNEL_BUILDERS.get(spec.problem_family)
     if builder is None:
         return None
@@ -3716,6 +3765,15 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
     fam = spec.problem_family
     if sym == fam and not spec.function_names and not spec.class_names:
         sym = ""
+
+    from aureon.intelligence.coding_simulation_kernels import (
+        SIMULATION_FAMILIES,
+        build_simulation_verification_tests,
+    )
+
+    if fam in SIMULATION_FAMILIES:
+        blocks.extend(build_simulation_verification_tests(fam, sym))
+        return "\n".join(blocks).strip()
 
     if fam == "reverse_list":
         fn = sym or "reverse_list"

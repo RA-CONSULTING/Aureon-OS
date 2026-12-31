@@ -176,10 +176,17 @@ _UNIFIED_CODING_RE = re.compile(
     r"circularringbuffer|verifiedmerkleconsistentrouter)\b"
     r"|\b(?:can\s+you\s+)?(?:build|make|create|code|write|develop|program)\b[^.?!]{0,65}"
     r"\b(?:(?:me|be|us)\s+)?(?:a\s+|an\s+)?(?:simple\s+|mini\s+|2d\s+|terminal\s+|ascii\s+|arcade\s+|space\s+|python\s+|playable\s+)*"
-    r"(?:game|shooter(?:\s+game)?|shotter(?:\s+game)?|space\s+invaders?|arcade\s+game|snake(?:\s+game)?|tic[- ]?tac[- ]?toe|pong|rpg|calculator(?:\s+app)?|todo\s+app)\b"
+    r"(?:game|shooter(?:\s+game)?|shotter(?:\s+game)?|space\s+invaders?|arcade\s+game|snake(?:\s+game)?|tic[- ]?tac[- ]?toe|"
+    r"pong|breakout|brick\s*breaker|arkanoid|racing(?:\s+game)?|car\s+game|driving\s+game|platformer|runner\s+game|side[- ]?scroller|"
+    r"rpg|calculator(?:\s+app)?|stopwatch|timer(?:\s+app)?|countdown|pomodoro|todo(?:\s+app)?|to-do(?:\s+app)?|task\s+manager)\b"
+    r"|\b(?:code|program|build|make|create|write|develop|design|simulate|visualize|animate)\b[^.?!]{0,85}"
+    r"\b(?:solar\s+system|planetary\s+system|orbital\s+sim\w*|pendulum|bouncing\s+balls?|physics\s+(?:sim\w*|sandbox|engine)|"
+    r"gravity\s+(?:sim\w*|sandbox)|game\s+of\s+life|conway(?:'?s)?|cellular\s+automaton|mandelbrot|fractal|"
+    r"bell\s+state|particle\s+(?:sim\w*|sandbox)|simulation|simulator|visualizer)\b"
+    r"|^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+you\s+to\s+)?(?:code|program)\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|the\s+)?[a-z0-9]"
     r"|\b(?:fix|repair|debug|patch)\b[^.?!]{0,90}\b(?:bug|bugs|broken|failing|python|function|class|binary_search|max_subarray|ring\s*buffer|circularringbuffer|code)\b"
     r"|\bfrom\s+(?:your\s+)?verified\s+code\s+memory\b"
-    r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,60}\b(?:in|using|with)\s+python\b"
+    r"|\b(?:write|implement|code|create|make|build|develop|give\s+me|show\s+me)\b[^.?!]{0,90}\b(?:in|using|with)\s+python\b"
     r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,45}\b(?:a\s+)?(?:function|script|code|class)\b[^.?!]{0,60}\b(?:to|that|for)\b"
     r"|\b(?:write|implement|code|create|make|give\s+me|show\s+me)\b[^.?!]{0,40}\b(?:fizz\s*buzz|reverse\s+(?:a\s+)?(?:strings?|lists?|arrays?)|"
     r"flatten\s+(?:a\s+)?(?:nested\s+)?list|remove\s+duplicates?|anagrams?|gcd|lcm|roman\s+numerals?|caesar\s+cipher|"
@@ -960,11 +967,14 @@ def run_unified_coding_engine(
     peer_id: str = "operator",
     skip_llm_draft: bool = False,
     allow_otf_network: bool = True,
+    intent_5wh: Any = None,
+    organism_brief: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Run Aureon-OS's unified coding organism pipeline:
-    Internal Aureon-7B `coding_lora` Knowledge Hat -> On-The-Fly Layer 01 & Stdlib Expansion
-    -> Multi-Bug AST Beam-Search Self-Repair -> Compositional Expander / CodeArchitect
-    -> Isolated Subprocess Test Pilot -> 64-bit Godel-Prime Code Mycelia + Replay Crystallizer.
+    5W+H Decomposition & Live Organism Grounding -> Internal Aureon-7B `coding_lora` Knowledge Hat
+    -> On-The-Fly Layer 01 & Stdlib Expansion -> Multi-Bug AST Beam-Search Self-Repair
+    -> Compositional Expander / Simulation & CodeArchitect -> Isolated Subprocess Test Pilot
+    -> Closed-Loop HNC 5W+H Alignment Monitor -> 64-bit Godel-Prime Code Mycelia + Replay Crystallizer.
     """
     started = time.perf_counter()
     raw_prompt = str(prompt or "").strip()
@@ -973,18 +983,34 @@ def run_unified_coding_engine(
 
     query_llm = llm_query_fn or _default_llm_code_query
 
-    # Stage 1: HNC Field, 5W+H Intent Decomposition & 9-Role Coding Workforce Routing
+    # Stage 1: HNC Field, 5W+H Dream-Box System Schematic, Live Organism Brief & 9-Role Coding Workforce Routing
     brain_route, workforce_roles = _resolve_coding_brain_and_workforce()
     from aureon.intelligence.hnc_feedback_loop import (
         audit_output_against_5wh,
         emit_hnc_feedback_thought,
+        expand_prompt_to_system_schematic,
+        gather_organism_brief_for_5wh,
         parse_5wh_intent,
     )
 
-    intent_5wh = parse_5wh_intent(raw_prompt)
+    if intent_5wh is None:
+        intent_5wh = parse_5wh_intent(raw_prompt)
+    if organism_brief is None and getattr(intent_5wh, "needs_live_knowledge", False):
+        try:
+            organism_brief = gather_organism_brief_for_5wh(intent_5wh, allow_network=allow_otf_network)
+        except Exception:
+            organism_brief = None
+    schematic = expand_prompt_to_system_schematic(
+        raw_prompt,
+        allow_network=False,
+        intent=intent_5wh,
+        knowledge_brief=organism_brief or {},
+    )
     spec = parse_coding_spec(raw_prompt)
     if intent_5wh.theme_spec and not spec.theme_spec:
         spec.theme_spec = dict(intent_5wh.theme_spec)
+    if organism_brief:
+        spec.organism_brief = dict(organism_brief)
     _publish_thought(
         "coding_engine.task.started",
         {
@@ -1105,8 +1131,19 @@ def run_unified_coding_engine(
     # 4a. Layer 1: Direct local Aureon-7B `coding_lora` Knowledge Hat pass
     last_failure_diag = ""
     if not winning_source and not skip_llm_draft:
-        draft_budget = 1024 if (spec.problem_family.endswith("_game") or "class" in raw_prompt.lower() or "game" in raw_prompt.lower()) else 640
-        llm_res = query_llm(raw_prompt, max_tokens=draft_budget)
+        draft_budget = 1024 if (
+            spec.problem_family.endswith(("_game", "_simulation", "_app"))
+            or "class" in raw_prompt.lower()
+            or "game" in raw_prompt.lower()
+            or "simulat" in raw_prompt.lower()
+        ) else 640
+        brief_ctx = str((organism_brief or {}).get("grounding_summary") or "").strip()
+        schem_line = schematic.expanded_specification
+        llm_prompt = (
+            f"{raw_prompt}\n\n{schem_line}"
+            + (f"\n[AUREON 5W+H ORGANISM BRIEF]\n{brief_ctx[:480]}" if brief_ctx else "")
+        )
+        llm_res = query_llm(llm_prompt, max_tokens=draft_budget)
         active_knowledge_hat = str(llm_res.get("active_knowledge_hat") or "coding")
         llm_draft_meta = {
             "called": True,
@@ -1306,6 +1343,39 @@ def run_unified_coding_engine(
                 test_pilot = tp
                 summary_text = "Synthesized by local aureon-7b-v65k after traceback-guided retry."
 
+    # 4f. Open-ended interactive simulation fallback grounded in live OrganismKnowledgeBrief
+    if (
+        not winning_source
+        and spec.problem_family == "general_python"
+        and getattr(intent_5wh, "what_intent_kind", "") in ("build_interactive_simulation", "build_interactive_app", "build_code_or_algorithm")
+        and (
+            getattr(intent_5wh, "needs_gui_window", False)
+            or re.match(r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+you\s+to\s+)?(?:code|program)\s+(?:me|us)\b", raw_prompt, re.I)
+        )
+    ):
+        dyn_spec = CodingSpec(
+            raw_prompt=raw_prompt,
+            mode="synthesize_code",
+            problem_family="dynamic_interactive_simulation",
+            tier=3,
+            class_names=list(spec.class_names),
+            organism_brief=dict(organism_brief or {"subject": getattr(intent_5wh, "what_subject", "")}),
+        )
+        dyn_synth = synthesize_parametric_solution(dyn_spec)
+        if dyn_synth is not None:
+            cand_dyn = dyn_synth["code"]
+            sym_dyn = dyn_synth["primary_symbol"]
+            ts_dyn = build_verification_tests_for_spec(dyn_spec, primary_symbol=sym_dyn)
+            sec_dyn = audit_code_security(cand_dyn)
+            tp_dyn = run_isolated_python_verification(cand_dyn, ts_dyn, timeout_s=6.0) if sec_dyn["ok"] else {"ok": False}
+            if sec_dyn.get("ok") and tp_dyn.get("ok"):
+                winning_source = "aureon_5wh_dynamic_simulation_architect"
+                verified_code = cand_dyn
+                primary_symbol = sym_dyn
+                security_audit = sec_dyn
+                test_pilot = tp_dyn
+                summary_text = dyn_synth["summary"]
+
     ok = bool(verified_code and security_audit.get("ok") and test_pilot.get("ok"))
     # Closed-loop HNC 5W+H alignment monitor & auto-repair if theme mismatched
     fb_iters = 1
@@ -1340,7 +1410,14 @@ def run_unified_coding_engine(
                     mode=winning_source,
                     coding_receipt={"security_audit": security_audit, "test_pilot": test_pilot},
                 )
-    hnc_feedback = emit_hnc_feedback_thought(intent_5wh, fb_audit, iterations=fb_iters, repairs_triggered=fb_repairs)
+    hnc_feedback = emit_hnc_feedback_thought(
+        intent_5wh,
+        fb_audit,
+        iterations=fb_iters,
+        repairs_triggered=fb_repairs,
+        knowledge_brief=organism_brief,
+        schematic=schematic,
+    )
     code_sha = hashlib.sha256(verified_code.encode("utf-8")).hexdigest()[:16] if verified_code else ""
 
     # Stage 5: Organism Persistence, SafeCodeControl, ContractStack, Godel-Prime Mycelia & Replay Crystallization

@@ -2268,7 +2268,29 @@ def launch_verified_python_window(
     # Infer clean filename slug
     raw_slug = slug_hint
     if not raw_slug:
-        if "class CowboyShooterGame" in code_to_run:
+        if "class SolarSystemSimulation" in code_to_run:
+            raw_slug = "solar_system_simulation"
+        elif "class PendulumSimulation" in code_to_run:
+            raw_slug = "pendulum_simulation"
+        elif "class PhysicsSandboxSimulation" in code_to_run:
+            raw_slug = "physics_sandbox_simulation"
+        elif "class GameOfLifeSimulation" in code_to_run:
+            raw_slug = "game_of_life_simulation"
+        elif "class CalculatorApp" in code_to_run:
+            raw_slug = "calculator_app"
+        elif "class TimerClockApp" in code_to_run:
+            raw_slug = "timer_clock_app"
+        elif "class TodoManagerApp" in code_to_run:
+            raw_slug = "todo_manager_app"
+        elif "class PongGame" in code_to_run:
+            raw_slug = "pong_arcade_game"
+        elif "class BreakoutGame" in code_to_run:
+            raw_slug = "breakout_arcade_game"
+        elif "class RacingGame" in code_to_run:
+            raw_slug = "racing_arcade_game"
+        elif "class PlatformerGame" in code_to_run:
+            raw_slug = "platformer_arcade_game"
+        elif "class CowboyShooterGame" in code_to_run:
             raw_slug = "cowboy_shooter_game"
         elif "class SpaceShooterGame" in code_to_run:
             raw_slug = "rocket_asteroids_game"
@@ -2291,7 +2313,29 @@ def launch_verified_python_window(
     app_path.write_text(disk_code, encoding="utf-8")
     rel_path = app_path.relative_to(REPO_ROOT).as_posix()
 
-    if "class CowboyShooterGame" in code_to_run:
+    if "class SolarSystemSimulation" in code_to_run:
+        controls = "**Controls:** Click any planet to inspect telemetry · `Space` Pause/Resume · `+`/`-` Time Warp · `T` Trails · `L` Labels · `Z`/`X` Zoom · `R` Reset · `Esc` Quit"
+    elif "class PendulumSimulation" in code_to_run:
+        controls = "**Controls:** Click canvas to set starting angle · `Space` Pause/Resume · `R` Reset · `Esc` Quit"
+    elif "class PhysicsSandboxSimulation" in code_to_run:
+        controls = "**Controls:** Click anywhere to spawn balls · `Space` Pause/Resume · `R` Reset · `Esc` Quit"
+    elif "class GameOfLifeSimulation" in code_to_run:
+        controls = "**Controls:** Click cells to toggle · `Space` Pause/Resume · `G` Glider · `R` Randomize · `C` Clear · `Esc` Quit"
+    elif "class CalculatorApp" in code_to_run:
+        controls = "**Controls:** Click keypad buttons or type expressions + `Enter` to evaluate (zero-`eval` AST engine) · `Esc` Quit"
+    elif "class TimerClockApp" in code_to_run:
+        controls = "**Controls:** Click `Start`, `Pause`, `Reset` buttons · `Esc` Quit"
+    elif "class TodoManagerApp" in code_to_run:
+        controls = "**Controls:** Type a task + `Enter` to add · `Toggle` complete · `Delete` remove · `Esc` Quit"
+    elif "class PongGame" in code_to_run:
+        controls = "**Controls:** `W`/`S` or `Up`/`Down` arrows to move paddle · `R` Reset · `Esc` Quit"
+    elif "class BreakoutGame" in code_to_run:
+        controls = "**Controls:** `A`/`D` or `Left`/`Right` arrows to bounce ball · `R` Restart · `Esc` Quit"
+    elif "class RacingGame" in code_to_run:
+        controls = "**Controls:** `A`/`D` or `Left`/`Right` switch lanes · `W`/`S` boost/brake · `R` Restart · `Esc` Quit"
+    elif "class PlatformerGame" in code_to_run:
+        controls = "**Controls:** `A`/`D` or `Left`/`Right` move · `Space`/`W`/`Up` jump · `R` Reset · `Esc` Quit"
+    elif "class CowboyShooterGame" in code_to_run:
         controls = "**Controls:** `Arrow keys` or `WASD` to move Sheriff · `Space` or `Left-Click` to aim & shoot outlaws · `R` to reload/restart · `Esc` to quit"
     elif "class SpaceShooterGame" in code_to_run:
         controls = "**Controls:** `Arrow keys` or `WASD` to fly · `Space` to fire twin plasma lasers · `R` to restart · `Esc` to quit"
@@ -2300,7 +2344,7 @@ def launch_verified_python_window(
     elif "class TicTacToeGame" in code_to_run:
         controls = "**Controls:** Click any square to play `X` vs Minimax AI · `Reset Game` button · `Esc` to quit"
     elif is_gui:
-        controls = "**Controls:** `Arrow keys` or `WASD` to move · `Space` or `Left-Click` to fire · `R` to restart · `Esc` to quit"
+        controls = "**Controls:** Click to interact · `Space` Pause/Action · `R` Reset · `Esc` Quit"
     else:
         controls = f"**Saved script:** `{rel_path}`"
 
@@ -2359,12 +2403,13 @@ def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
     low = text.lower()
     if (
         re.search(
-            r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,40}\b(?:it|that|this|game|code|script|app|program|window)\b"
+            r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,45}"
+            r"\b(?:it|that|this|game|sim\w*|solar\s+system|pendulum|sandbox|calculator|timer|stopwatch|todo|pong|breakout|racing|platformer|visualizer|code|script|app|program|window)\b"
             r"|\bin\s+a\s+(?:new\s+)?window\b",
             low,
         )
-        and (_REF_RE.search(text) or any(k in low for k in ("game", "window", "play")))
-        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain)\b", low)
+        and (_REF_RE.search(text) or any(k in low for k in ("game", "window", "play", "sim", "solar", "calculator", "pendulum", "sandbox", "timer", "todo", "pong", "breakout", "racing", "platformer", "app")))
+        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain|code\s+me|build\s+me|make\s+me)\b", low)
     ):
         launched = launch_verified_python_window(code, user_request=text)
         return {"reply": str(launched.get("summary") or "Window launch attempted."), "action": "launch_window", "launch": launched}
