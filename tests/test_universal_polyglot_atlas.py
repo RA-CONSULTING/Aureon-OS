@@ -133,3 +133,18 @@ def test_full_end_to_end_11_family_polyglot_mb_build_and_flagship_atlas_query(
     assert r_list["mode"] == "universal_language_atlas_report"
     assert "73" in r_list["reply"] or "Universal Polyglot Language Atlas" in r_list["reply"]
     assert (r_list.get("hnc_feedback") or {}).get("aligned") is True
+
+    # End-to-end Flagship plural unseen-language learning ("learn Forth and Smalltalk programming languages")
+    r_lrn = llm.complete([{"role": "user", "content": "learn Forth and Smalltalk programming languages"}], peer_id="test_atlas_lrn")
+    lrn_str = str((r_lrn.get("polyglot_receipt") or {}).get("project_dir") or "").strip()
+    apps_base = Path("state/apps").resolve()
+    lrn_dir = Path(lrn_str).resolve() if lrn_str else None
+    try:
+        assert r_lrn["ok"] is True
+        assert r_lrn["mode"] == "polyglot_language_learning"
+        learned_keys = {p["key"] for p in ((r_lrn.get("polyglot_receipt") or {}).get("profiles") or [])}
+        assert "forth" in learned_keys and "smalltalk" in learned_keys
+        assert lrn_dir is not None and lrn_dir.is_dir()
+    finally:
+        if lrn_dir is not None and lrn_dir != apps_base and str(lrn_dir).startswith(str(apps_base)):
+            shutil.rmtree(lrn_dir, ignore_errors=True)

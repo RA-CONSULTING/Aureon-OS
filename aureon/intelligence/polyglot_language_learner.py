@@ -1214,7 +1214,7 @@ def synthesize_polyglot_stack(
 
 _LEARN_LANG_PROMPT_RE = re.compile(
     r"\b(?:learn|teach\s+yourself|pick\s+up|master|assimilate)\s+"
-    r"(?:the\s+)?([a-z][a-z0-9+#-]{1,18})(?:\s+(?:programming\s+)?language)?\b",
+    r"(?:the\s+)?([a-z][a-z0-9+#-]{1,18})(?:\s+(?:programming\s+|coding\s+)?languages?)?\b",
     re.I,
 )
 
@@ -1282,13 +1282,14 @@ def is_standalone_learn_language_prompt(prompt: str) -> bool:
     if not m:
         return False
     cand = re.sub(r"[^a-z0-9+#]+", "", m.group(1).lower())
-    return cand in _LANG_TOKEN_MAP or cand in _DYNAMIC_LANG_HINTS or bool(re.search(r"\blanguage\b", raw, re.I))
+    return cand in _LANG_TOKEN_MAP or cand in _DYNAMIC_LANG_HINTS or bool(re.search(r"\blanguages?\b", raw, re.I))
 
 
 def handle_standalone_learn_language(prompt: str, *, allow_network: bool = False) -> Dict[str, Any]:
     """Learn one or more requested programming languages, crystallize to Mycelia, and build a verified starter module."""
-    langs = detect_requested_languages(prompt, system_kind="app", scale_tier="kb")
-    for m in _LEARN_LANG_PROMPT_RE.finditer(prompt or ""):
+    cleaned = re.sub(r"\s+(?:programming|coding)?\s*languages?\b", "", str(prompt or ""), flags=re.I).strip()
+    langs = detect_requested_languages(cleaned, system_kind="app", scale_tier="kb")
+    for m in _LEARN_LANG_PROMPT_RE.finditer(cleaned):
         cand = re.sub(r"[^a-z0-9+#]+", "", m.group(1).lower())
         key = _LANG_TOKEN_MAP.get(cand, re.sub(r"[^a-z0-9]+", "", cand))
         if key and key not in langs:

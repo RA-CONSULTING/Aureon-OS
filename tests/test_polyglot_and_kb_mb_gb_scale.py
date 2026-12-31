@@ -160,14 +160,16 @@ def test_flagship_standalone_learn_language_mode(monkeypatch: pytest.MonkeyPatch
 
     llm = FlagshipAureonLLM(allow_network=False, auto_crystallize=False)
     created: Path | None = None
+    apps_base = Path("state/apps").resolve()
     try:
         r = llm.complete([{"role": "user", "content": "learn Elixir programming language"}], peer_id="test_learn_ex")
         assert r["ok"] is True
         assert r["mode"] == "polyglot_language_learning"
         assert "Elixir" in r["reply"]
-        created = Path(str((r.get("polyglot_receipt") or {}).get("project_dir") or ""))
-        assert created.is_dir()
+        c_str = str((r.get("polyglot_receipt") or {}).get("project_dir") or "").strip()
+        created = Path(c_str).resolve() if c_str else None
+        assert created is not None and created.is_dir()
         assert (created / "polyglot_elixir" / "core.ex").is_file()
     finally:
-        if created is not None and created.is_dir():
+        if created is not None and created != apps_base and str(created).startswith(str(apps_base)):
             shutil.rmtree(created, ignore_errors=True)

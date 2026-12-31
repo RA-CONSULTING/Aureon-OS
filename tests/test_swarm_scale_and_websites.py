@@ -157,6 +157,7 @@ def test_flagship_end_to_end_website_build_scale_inspect_and_live_launch(monkeyp
     reg = Path("state/creation_registry.jsonl")
     reg_bak = reg.read_text(encoding="utf-8") if reg.is_file() else None
     created: Path | None = None
+    apps_base = Path("state/apps").resolve()
     llm = FlagshipAureonLLM(allow_network=False, auto_crystallize=False)
     try:
         hist: list[dict[str, str]] = [
@@ -168,8 +169,9 @@ def test_flagship_end_to_end_website_build_scale_inspect_and_live_launch(monkeyp
         assert (r1.get("hnc_feedback") or {}).get("aligned") is True
         assert (r1.get("scale_telemetry") or {}).get("active_layers_count", 0) >= 6
         assert (r1.get("swarm_assembly") or {}).get("drones_count", 0) >= 6
-        created = Path(str((r1.get("website_receipt") or {}).get("project_dir") or ""))
-        assert created.is_dir()
+        c_str = str((r1.get("website_receipt") or {}).get("project_dir") or "").strip()
+        created = Path(c_str).resolve() if c_str else None
+        assert created is not None and created.is_dir()
         assert (created / "scale_manifest.json").is_file()
         hist.append({"role": "assistant", "content": r1["reply"]})
 
@@ -188,7 +190,7 @@ def test_flagship_end_to_end_website_build_scale_inspect_and_live_launch(monkeyp
         assert r3["ok"] is True
         assert created.name in r3["reply"].replace("\\", "/")
     finally:
-        if created is not None and created.is_dir():
+        if created is not None and created != apps_base and str(created).startswith(str(apps_base)):
             shutil.rmtree(created, ignore_errors=True)
         if reg_bak is not None:
             reg.write_text(reg_bak, encoding="utf-8")
