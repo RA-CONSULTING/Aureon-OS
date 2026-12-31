@@ -1858,12 +1858,42 @@ class FlagshipAureonLLM:
                         "borrowed_model_fallback": False,
                     }
 
-        # Mode A6d: Autonomous Polyglot Language Learning & Crystallization
+        # Mode A6d: Universal Polyglot Language Atlas Query & Autonomous Language Learning
         if enable_on_the_fly and last_user:
             from aureon.intelligence.polyglot_language_learner import (
+                format_universal_language_atlas_report,
                 handle_standalone_learn_language,
+                is_list_languages_prompt,
                 is_standalone_learn_language_prompt,
             )
+
+            if is_list_languages_prompt(last_user):
+                at_res = format_universal_language_atlas_report()
+                at_reply = str(at_res.get("reply") or "").strip()
+                at_tools = ["universal_language_atlas", "polyglot_language_learner"]
+                at_fb = _emit_turn_5wh(at_reply, "universal_language_atlas_report", at_tools)
+                return {
+                    "ok": True,
+                    "blocked": False,
+                    "reply": at_reply,
+                    "mode": "universal_language_atlas_report",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": at_tools,
+                    "polyglot_receipt": at_res,
+                    "system_schematic": turn_schematic,
+                    "hnc_feedback": at_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["universal_language_atlas"],
+                        "tools_executed": at_tools,
+                        "word_count": len(at_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
 
             if is_standalone_learn_language_prompt(last_user):
                 lr_res = handle_standalone_learn_language(last_user, allow_network=self.allow_network)

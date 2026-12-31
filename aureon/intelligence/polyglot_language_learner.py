@@ -45,181 +45,43 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
+from aureon.intelligence.universal_language_atlas import (
+    FAMILY_LABELS,
+    UNIVERSAL_LANGUAGE_ATLAS,
+    build_alias_lookup,
+    emit_idiomatic_language_files,
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LEARNED_LANGS_PATH = REPO_ROOT / "state" / "learned_languages.json"
 
-# Canonical multi-language specification catalog
+# 12 core native languages always hot-loaded without dynamic learning overhead;
+# ALL other 61 Atlas languages + any 74th+ unseen language learn & crystallize on demand!
+_CORE_BUILTIN_KEYS = {
+    "python",
+    "javascript",
+    "typescript",
+    "rust",
+    "cpp",
+    "go",
+    "glsl",
+    "wgsl",
+    "sql",
+    "lua",
+    "zig",
+    "csharp",
+}
 KNOWN_LANGUAGES: Dict[str, Dict[str, Any]] = {
-    "python": {
-        "name": "Python",
-        "ext": ".py",
-        "compiler": "python",
-        "manifest": "pyproject.toml",
-        "comment": "#",
-        "paradigm": "dynamic_oop_systems",
-        "install_hint": "winget install Python.Python.3.12",
-    },
-    "javascript": {
-        "name": "JavaScript (ES2022)",
-        "ext": ".js",
-        "compiler": "node",
-        "manifest": "package.json",
-        "comment": "//",
-        "paradigm": "event_driven_es_module",
-        "install_hint": "winget install OpenJS.NodeJS.LTS",
-    },
-    "typescript": {
-        "name": "TypeScript",
-        "ext": ".ts",
-        "compiler": "tsc",
-        "manifest": "tsconfig.json",
-        "comment": "//",
-        "paradigm": "typed_frontend_sdk",
-        "install_hint": "npm install -g typescript",
-    },
-    "rust": {
-        "name": "Rust",
-        "ext": ".rs",
-        "compiler": "cargo",
-        "manifest": "Cargo.toml",
-        "comment": "//",
-        "paradigm": "systems_memory_safe",
-        "install_hint": "winget install Rustlang.Rustup",
-    },
-    "cpp": {
-        "name": "C++20",
-        "ext": ".cpp",
-        "compiler": "g++",
-        "manifest": "CMakeLists.txt",
-        "comment": "//",
-        "paradigm": "systems_native_simd",
-        "install_hint": "winget install BrechtSanders.WinLibs.POSIX.UCRT",
-    },
-    "go": {
-        "name": "Go",
-        "ext": ".go",
-        "compiler": "go",
-        "manifest": "go.mod",
-        "comment": "//",
-        "paradigm": "concurrent_microservice",
-        "install_hint": "winget install GoLang.Go",
-    },
-    "glsl": {
-        "name": "GLSL (WebGL2 Shaders)",
-        "ext": ".glsl",
-        "compiler": "glslangValidator",
-        "manifest": "shaders/manifest.json",
-        "comment": "//",
-        "paradigm": "gpu_shader_pbr",
-        "install_hint": "WebGL2 browser GPU compiler (built-in)",
-    },
-    "wgsl": {
-        "name": "WGSL (WebGPU Compute/Render)",
-        "ext": ".wgsl",
-        "compiler": "naga",
-        "manifest": "shaders/webgpu_pipeline.json",
-        "comment": "//",
-        "paradigm": "gpu_compute_shader",
-        "install_hint": "WebGPU browser Dawn/wgpu compiler (built-in)",
-    },
-    "sql": {
-        "name": "SQL (SQLite WAL / FTS5)",
-        "ext": ".sql",
-        "compiler": "sqlite3",
-        "manifest": "database/schema.sql",
-        "comment": "--",
-        "paradigm": "relational_analytics",
-        "install_hint": "Python stdlib sqlite3 (built-in)",
-    },
-    "lua": {
-        "name": "Lua 5.4 (Modding & Scripting)",
-        "ext": ".lua",
-        "compiler": "lua",
-        "manifest": "scripts_lua/mod_manifest.json",
-        "comment": "--",
-        "paradigm": "embedded_scripting",
-        "install_hint": "winget install DEVCOM.Lua",
-    },
-    "zig": {
-        "name": "Zig",
-        "ext": ".zig",
-        "compiler": "zig",
-        "manifest": "build.zig",
-        "comment": "//",
-        "paradigm": "systems_comptime",
-        "install_hint": "winget install zig.zig",
-    },
-    "csharp": {
-        "name": "C# (.NET 8)",
-        "ext": ".cs",
-        "compiler": "dotnet",
-        "manifest": "EngineCore.csproj",
-        "comment": "//",
-        "paradigm": "managed_oop_engine",
-        "install_hint": "winget install Microsoft.DotNet.SDK.8",
-    },
+    k: dict(UNIVERSAL_LANGUAGE_ATLAS[k])
+    for k in _CORE_BUILTIN_KEYS
+    if k in UNIVERSAL_LANGUAGE_ATLAS
 }
-
-# Extended dynamic language discovery signatures (learned on-the-fly & crystallized on demand!)
-_DYNAMIC_LANG_HINTS: Dict[str, Dict[str, str]] = {
-    "elixir": {"name": "Elixir", "ext": ".ex", "compiler": "elixir", "manifest": "mix.exs", "comment": "#", "paradigm": "functional_actor_beam", "install_hint": "winget install ElixirLang.Elixir"},
-    "julia": {"name": "Julia", "ext": ".jl", "compiler": "julia", "manifest": "Project.toml", "comment": "#", "paradigm": "scientific_jit", "install_hint": "winget install Julialang.Julia"},
-    "nim": {"name": "Nim", "ext": ".nim", "compiler": "nim", "manifest": "engine.nimble", "comment": "#", "paradigm": "systems_compiled", "install_hint": "winget install NimLang.Nim"},
-    "odin": {"name": "Odin", "ext": ".odin", "compiler": "odin", "manifest": "ols.json", "comment": "//", "paradigm": "data_oriented_game_systems", "install_hint": "winget install GingerBill.Odin"},
-    "gleam": {"name": "Gleam", "ext": ".gleam", "compiler": "gleam", "manifest": "gleam.toml", "comment": "//", "paradigm": "typed_functional_beam", "install_hint": "winget install Gleam.Gleam"},
-    "haskell": {"name": "Haskell", "ext": ".hs", "compiler": "ghc", "manifest": "package.yaml", "comment": "--", "paradigm": "pure_functional", "install_hint": "winget install Haskell.GHCup"},
-    "kotlin": {"name": "Kotlin", "ext": ".kt", "compiler": "kotlinc", "manifest": "build.gradle.kts", "comment": "//", "paradigm": "jvm_modern_oop", "install_hint": "winget install JetBrains.Kotlin.Compiler"},
-    "swift": {"name": "Swift", "ext": ".swift", "compiler": "swiftc", "manifest": "Package.swift", "comment": "//", "paradigm": "compiled_protocol_oop", "install_hint": "winget install Swift.Toolchain"},
-    "solidity": {"name": "Solidity", "ext": ".sol", "compiler": "solc", "manifest": "foundry.toml", "comment": "//", "paradigm": "smart_contract_evm", "install_hint": "npm install -g solc"},
-    "ruby": {"name": "Ruby", "ext": ".rb", "compiler": "ruby", "manifest": "Gemfile", "comment": "#", "paradigm": "dynamic_oop_dsl", "install_hint": "winget install RubyInstallerTeam.Ruby.3.3"},
-    "scala": {"name": "Scala 3", "ext": ".scala", "compiler": "scalac", "manifest": "build.sbt", "comment": "//", "paradigm": "jvm_functional_oop", "install_hint": "winget install Coursier.Coursier"},
-    "mojo": {"name": "Mojo", "ext": ".mojo", "compiler": "mojo", "manifest": "mojoproject.toml", "comment": "#", "paradigm": "ai_simd_systems", "install_hint": "curl -s https://get.modular.com | sh"},
-    "erlang": {"name": "Erlang", "ext": ".erl", "compiler": "erlc", "manifest": "rebar.config", "comment": "%", "paradigm": "fault_tolerant_actor", "install_hint": "winget install Erlang.ErlangOTP"},
-    "fortran": {"name": "Fortran 2018", "ext": ".f90", "compiler": "gfortran", "manifest": "fpm.toml", "comment": "!", "paradigm": "hpc_numerical_array", "install_hint": "winget install BrechtSanders.WinLibs.POSIX.UCRT"},
-    "vlang": {"name": "V", "ext": ".v", "compiler": "v", "manifest": "v.mod", "comment": "//", "paradigm": "fast_compiled_systems", "install_hint": "git clone https://github.com/vlang/v"},
-    "carbon": {"name": "Carbon", "ext": ".carbon", "compiler": "carbon", "manifest": "BUILD.bazel", "comment": "//", "paradigm": "cpp_successor_systems", "install_hint": "https://github.com/carbon-language/carbon-lang"},
+_DYNAMIC_LANG_HINTS: Dict[str, Dict[str, Any]] = {
+    k: dict(v)
+    for k, v in UNIVERSAL_LANGUAGE_ATLAS.items()
+    if k not in _CORE_BUILTIN_KEYS
 }
-
-_LANG_TOKEN_MAP: Dict[str, str] = {
-    "python": "python",
-    "javascript": "javascript",
-    "typescript": "typescript",
-    "ts": "typescript",
-    "rust": "rust",
-    "c++": "cpp",
-    "cpp": "cpp",
-    "cplusplus": "cpp",
-    "golang": "go",
-    "go": "go",
-    "glsl": "glsl",
-    "wgsl": "wgsl",
-    "webgpu": "wgsl",
-    "webgl": "glsl",
-    "shader": "glsl",
-    "shaders": "glsl",
-    "sql": "sql",
-    "sqlite": "sql",
-    "lua": "lua",
-    "zig": "zig",
-    "c#": "csharp",
-    "csharp": "csharp",
-    "dotnet": "csharp",
-    "elixir": "elixir",
-    "julia": "julia",
-    "nim": "nim",
-    "odin": "odin",
-    "gleam": "gleam",
-    "haskell": "haskell",
-    "kotlin": "kotlin",
-    "swift": "swift",
-    "solidity": "solidity",
-    "ruby": "ruby",
-    "scala": "scala",
-    "mojo": "mojo",
-    "erlang": "erlang",
-    "fortran": "fortran",
-    "vlang": "vlang",
-}
+_LANG_TOKEN_MAP: Dict[str, str] = build_alias_lookup()
 
 
 def load_learned_languages(store_path: Path | None = None) -> Dict[str, Dict[str, Any]]:
@@ -247,13 +109,30 @@ def detect_requested_languages(prompt: str, *, system_kind: str = "game", scale_
     low = raw.lower()
     langs: List[str] = []
 
-    # 1. Explicit language mentions (handle C++ and C# cleanly!)
-    if re.search(r"\bc\+\+\b|\bcpp\b", low):
+    # 1. Explicit language mentions across ALL 73 Atlas languages + arbitrary unseen languages!
+    _ambiguous_short = {"c", "go", "ts", "js", "py", "sv", "c++", "c#", "f#", "r", "d", "v", "move", "spark", "lean", "metal", "swift", "shell", "shader", "shaders"}
+    if re.search(r"\bc\+\+\b|\bcpp\b|\bcplusplus\b", low):
         langs.append("cpp")
     if re.search(r"\bc#\b|\bcsharp\b|\bdotnet\b", low):
         langs.append("csharp")
+    if re.search(r"\bf#\b|\bfsharp\b", low):
+        langs.append("fsharp")
+    if re.search(r"\b(?:in\s+[Cc]|using\s+[Cc]|with\s+[Cc]|c11|c17|c99|c\s+language)\b|(?:,\s*|\band\s+)C(?=\s*,|\s+and\b|\s*$)", raw):
+        langs.append("c")
+    if re.search(r"\b(?:in\s+r|using\s+r|with\s+r|r\s+language|rstudio)\b", low):
+        langs.append("rlang")
+    if re.search(r"\b(?:move\s+(?:contract|language|smart)|using\s+move|with\s+move|aptos\s+move)\b", low):
+        langs.append("move")
+    if re.search(r"\b(?:lean\s*4|using\s+lean|lean\s+prover|lean\s+language)\b", low):
+        langs.append("lean")
+    if re.search(r"\b(?:metal\s+shad\w*|msl|apple\s+metal|using\s+metal)\b", low):
+        langs.append("metal")
+    if re.search(r"\b(?:swift|swiftc)\b", low) and not re.search(r"\bswift(?:ly|ness)\b", low):
+        langs.append("swift")
+    if re.search(r"\b(?:glsl|webgl|shaders?)\b", low):
+        langs.append("glsl")
     for tok, key in _LANG_TOKEN_MAP.items():
-        if tok in ("c++", "c#", "go", "ts"):
+        if tok in _ambiguous_short:
             continue
         if re.search(rf"\b{re.escape(tok)}\b", low):
             langs.append(key)
@@ -263,11 +142,33 @@ def detect_requested_languages(prompt: str, *, system_kind: str = "game", scale_
     ) or re.search(r"\bGo\b", raw):
         langs.append("go")
 
-    # Also detect arbitrary "learn <lang>" or "using <unknown_lang> language"
+    # Also detect arbitrary unseen languages: "learn <X>", "using <X> language", "with <X>, <Y>, and <Z>"
     for m in re.finditer(r"\b(?:learn|using|in|with)\s+([a-z][a-z0-9+#-]{1,18})\s+(?:language|lang|programming\s+language)\b", low):
         cand = re.sub(r"[^a-z0-9]+", "", m.group(1))
-        if cand and cand not in ("the", "this", "that", "all", "new", "any", "coding"):
+        if cand and cand not in ("the", "this", "that", "all", "new", "any", "coding", "every", "different"):
             langs.append(_LANG_TOKEN_MAP.get(cand, cand))
+    # Detect comma-listed languages after "using/with/learn" (e.g. "using Rust, Crystal, and Pony")
+    m_list = re.search(r"\b(?:using|in\s+languages?|learn)\s+([A-Za-z0-9+#,.\s&-]{3,420})$", raw.strip(" .?!"), re.I)
+    if m_list:
+        stop_words = {
+            "and", "or", "with", "the", "a", "an", "for", "to", "of", "in", "on", "all", "new", "big", "game",
+            "app", "saas", "website", "system", "code", "coding", "language", "languages", "programming", "backend",
+            "frontend", "engine", "service", "dashboard", "core", "sdk", "vite", "sonar", "oxygen", "kraken",
+            "textures", "models", "soundtrack", "polyglot", "stage", "stages", "build", "me", "my",
+        }
+        for part in re.split(r"[,&]|\band\b", m_list.group(1), flags=re.I):
+            tok = part.strip().lower()
+            if not tok or " " in tok or tok in stop_words:
+                continue
+            clean_tok = re.sub(r"[^a-z0-9+#]+", "", tok)
+            if not clean_tok or clean_tok in stop_words:
+                continue
+            mapped = _LANG_TOKEN_MAP.get(clean_tok)
+            if mapped:
+                langs.append(mapped)
+            elif len(clean_tok) >= 3 and re.match(r"^[a-z][a-z0-9]+$", clean_tok):
+                # Brand-new unseen language outside the 73-language Atlas!
+                langs.append(clean_tok)
 
     # 2. Polyglot / multi-language / big-scale architectural expansion
     wants_polyglot = bool(
@@ -1051,7 +952,6 @@ def _emit_learned_language_module(profile: Dict[str, Any], title: str, slug: str
     """Synthesize an authentic idiomatic module + build manifest for ANY dynamically learned language."""
     key = profile["key"]
     ext = profile["ext"]
-    cm = profile.get("comment", "//")
     manifest = profile.get("manifest", f"{key}.toml")
     mod_dir = f"polyglot_{key}"
     cls = re.sub(r"[^A-Za-z0-9]", "", title.title())[:24] or "AureonModule"
@@ -1148,17 +1048,7 @@ normalizeMetric val ceilingVal
   | otherwise = min 1.0 (max 0.0 (val / ceilingVal))
 """
     else:
-        src = f"""{cm} Aureon Learned-Language Module ({profile['name']}) — {title} ({slug})
-{cm} Paradigm: {profile['paradigm']} · Compiler: {profile['compiler']}
-{cm} Learned from: {profile['source']}
-
-module {cls}Core {{
-    constant SYSTEM_SLUG = "{slug}"
-    function compute_domain_score(base_value, multiplier) {{
-        return base_value * multiplier
-    }}
-}}
-"""
+        return emit_idiomatic_language_files(profile, title=title, slug=slug)
 
     manifest_body = json.dumps(
         {
@@ -1181,7 +1071,7 @@ module {cls}Core {{
 
 
 def _verify_polyglot_file(compiler: str, path: Path) -> str:
-    """Run real syntax/compile verification when the target compiler is installed locally."""
+    """Run real syntax/compile verification whenever the target runtime/compiler is installed locally."""
     if compiler == "sqlite3":
         import sqlite3
 
@@ -1192,11 +1082,21 @@ def _verify_polyglot_file(compiler: str, path: Path) -> str:
             return "VERIFIED (sqlite3 DDL execute PASS)"
         except Exception as exc:
             return f"FAIL (sqlite3: {exc})"
+    if compiler == "powershell" and path.suffix.lower() == ".ps1" and shutil.which("powershell"):
+        ps_cmd = (
+            f"$err=$null; [void][System.Management.Automation.Language.Parser]::ParseFile("
+            f"'{str(path)}', [ref]$null, [ref]$err); if ($err.Count -eq 0) {{ exit 0 }} else {{ exit 1 }}"
+        )
+        p = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True, timeout=10, check=False)
+        return "VERIFIED (PowerShell AST parser PASS)" if p.returncode == 0 else "WARN (PowerShell syntax check)"
     if not shutil.which(compiler):
         return f"SYNTHESIZED (local `{compiler}` absent — ready when installed)"
     if compiler == "g++":
         p = subprocess.run(["g++", "-std=c++20", "-fsyntax-only", str(path)], capture_output=True, text=True, timeout=10, check=False)
         return "COMPILED (g++ -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:80]}"
+    if compiler == "gcc":
+        p = subprocess.run(["gcc", "-std=c17", "-fsyntax-only", str(path)], capture_output=True, text=True, timeout=10, check=False)
+        return "COMPILED (gcc -fsyntax-only PASS)" if p.returncode == 0 else f"WARN: {(p.stderr or '')[:80]}"
     return f"COMPILER_PRESENT (`{compiler}`)"
 
 
@@ -1259,8 +1159,10 @@ def synthesize_polyglot_stack(
             file_map = _emit_zig_module(title, slug)
         elif lang_key == "csharp":
             file_map = _emit_csharp_module(title, slug)
-        else:
+        elif lang_key in ("elixir", "julia", "odin", "nim", "gleam", "solidity", "haskell"):
             file_map = _emit_learned_language_module(profile, title, slug)
+        else:
+            file_map = emit_idiomatic_language_files(profile, title=title, slug=slug, system_kind=system_kind)
 
         lang_files: List[str] = []
         verify_status = "SYNTHESIZED"
@@ -1315,6 +1217,57 @@ _LEARN_LANG_PROMPT_RE = re.compile(
     r"(?:the\s+)?([a-z][a-z0-9+#-]{1,18})(?:\s+(?:programming\s+)?language)?\b",
     re.I,
 )
+
+
+_LIST_LANGS_PROMPT_RE = re.compile(
+    r"\b(?:what|which|list|show(?:\s+me)?)\b[^.?!]{0,45}\b(?:coding\s+|programming\s+)?languages\b",
+    re.I,
+)
+
+
+def is_list_languages_prompt(prompt: str) -> bool:
+    """Return True when the user asks which programming/coding languages Aureon supports or has learned."""
+    return bool(_LIST_LANGS_PROMPT_RE.search(str(prompt or "")))
+
+
+def format_universal_language_atlas_report(store_path: Path | None = None) -> Dict[str, Any]:
+    """Summarize all 73+ Universal Atlas languages across 11 families + local compiler status + learned languages."""
+    by_fam: Dict[str, List[Dict[str, Any]]] = {}
+    ready_compilers: List[str] = []
+    for spec in UNIVERSAL_LANGUAGE_ATLAS.values():
+        fam = str(spec["family"])
+        by_fam.setdefault(fam, []).append(spec)
+        comp = str(spec["compiler"])
+        if (comp in ("sqlite3",) or shutil.which(comp)) and comp not in ready_compilers:
+            ready_compilers.append(comp)
+
+    learned = load_learned_languages(store_path)
+    lines: List[str] = [
+        f"## Aureon-OS Universal Polyglot Language Atlas ({len(UNIVERSAL_LANGUAGE_ATLAS)} Built-In Languages + On-the-Fly Learning)",
+        f"*11 Language Families · Local Live Verifiers Active Now: {', '.join(f'`{c}`' for c in sorted(ready_compilers))} · Persisted Learned Languages: `{len(learned)}`*",
+        "",
+    ]
+    for fam_key, fam_title in FAMILY_LABELS.items():
+        items = by_fam.get(fam_key) or []
+        names = ", ".join(f"`{it['name']}` (`{it['ext']}`)" for it in items)
+        lines.append(f"- **{fam_title} ({len(items)}):** {names}")
+    if learned:
+        extra = ", ".join(f"`{v.get('name', k)}` (`{v.get('ext', '')}`)" for k, v in learned.items())
+        lines.extend(["", f"- **Crystallized Learned Languages (`state/learned_languages.json` + 64-bit Mycelia):** {extra}"])
+    lines.extend([
+        "",
+        "*(Ask **`learn <any language>`** or include ANY language in a game/SaaS/app/website build — if Aureon hasn't seen it before, it learns its paradigm, crystallizes it into 64-bit Mycelia, and builds idiomatic modules immediately.)*",
+    ])
+    return {
+        "ok": True,
+        "total_atlas_languages": len(UNIVERSAL_LANGUAGE_ATLAS),
+        "families_count": len(FAMILY_LABELS),
+        "local_compilers_ready": sorted(ready_compilers),
+        "persisted_learned_count": len(learned),
+        "reply": "\n".join(lines),
+        "orders": 0,
+        "observation_only": True,
+    }
 
 
 def is_standalone_learn_language_prompt(prompt: str) -> bool:
@@ -1383,8 +1336,11 @@ def handle_standalone_learn_language(prompt: str, *, allow_network: bool = False
 
 __all__ = [
     "KNOWN_LANGUAGES",
+    "UNIVERSAL_LANGUAGE_ATLAS",
     "detect_requested_languages",
+    "format_universal_language_atlas_report",
     "handle_standalone_learn_language",
+    "is_list_languages_prompt",
     "is_standalone_learn_language_prompt",
     "learn_language_on_the_fly",
     "load_learned_languages",

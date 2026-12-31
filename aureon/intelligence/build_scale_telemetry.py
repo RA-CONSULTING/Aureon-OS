@@ -46,6 +46,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
+from aureon.intelligence.universal_language_atlas import (
+    UNIVERSAL_LANGUAGE_ATLAS,
+    build_extension_to_language_map,
+)
+
 _IGNORE_DIRS = {"__pycache__", "node_modules", ".git", "target", ".venv", "dist", ".pytest_cache"}
 _IGNORE_EXTS = {".db-wal", ".db-shm", ".pyc", ".pyo", ".ico"}
 
@@ -64,50 +69,14 @@ _DATABASE_EXTS: Dict[str, Tuple[str, str]] = {
     ".sqlite3": ("database_sqlite", "SQLite WAL + FTS5 Databases"),
 }
 
+# Single source of truth built directly from Universal 73-Language Atlas + 3D OBJ meshes
 _LANG_MAP: Dict[str, Tuple[str, str]] = {
-    ".js": ("javascript", "JavaScript (ES Modules)"),
-    ".mjs": ("javascript", "JavaScript (ES Modules)"),
-    ".ts": ("typescript", "TypeScript (Strict SDK)"),
-    ".tsx": ("typescript", "TypeScript JSX"),
-    ".py": ("python", "Python (Backend / Automation / Tests)"),
-    ".html": ("html", "HTML5 (Semantic Markup)"),
-    ".htm": ("html", "HTML5 (Semantic Markup)"),
-    ".css": ("css", "CSS3 (Layout & Design System)"),
-    ".rs": ("rust", "Rust (Native Systems Kernel)"),
-    ".cpp": ("cpp", "C++20 (Native SIMD Core)"),
-    ".hpp": ("cpp", "C++20 (Native SIMD Core)"),
-    ".h": ("cpp", "C++20 (Native SIMD Core)"),
-    ".go": ("go", "Go (Concurrent Microservice)"),
-    ".glsl": ("glsl", "GLSL (WebGL2 PBR Shaders)"),
-    ".wgsl": ("wgsl", "WGSL (WebGPU Compute Shaders)"),
-    ".sql": ("sql", "SQL (Relational DDL & Views)"),
-    ".lua": ("lua", "Lua 5.4 (Modding & Scripting)"),
-    ".zig": ("zig", "Zig (Comptime Systems Kernel)"),
-    ".cs": ("csharp", "C# (.NET 8 Engine Core)"),
-    ".csproj": ("config", "Build Configs & Manifests"),
+    **build_extension_to_language_map(),
     ".obj": ("asset_3d_mesh", "3D Meshes (glTF 2.0 GLB / OBJ)"),
-    ".ex": ("elixir", "Elixir (Learned — BEAM OTP)"),
-    ".jl": ("julia", "Julia (Learned — Numerical JIT)"),
-    ".nim": ("nim", "Nim (Learned — Compiled Systems)"),
-    ".odin": ("odin", "Odin (Learned — Data-Oriented)"),
-    ".gleam": ("gleam", "Gleam (Learned — Typed BEAM)"),
-    ".hs": ("haskell", "Haskell (Learned — Pure Functional)"),
-    ".kt": ("kotlin", "Kotlin (Learned — JVM OOP)"),
-    ".swift": ("swift", "Swift (Learned — Compiled)"),
-    ".sol": ("solidity", "Solidity (Learned — EVM Contract)"),
-    ".rb": ("ruby", "Ruby (Learned — Dynamic OOP)"),
-    ".scala": ("scala", "Scala (Learned — Functional OOP)"),
-    ".mojo": ("mojo", "Mojo (Learned — AI SIMD)"),
-    ".erl": ("erlang", "Erlang (Learned — Actor OTP)"),
-    ".f90": ("fortran", "Fortran (Learned — HPC Array)"),
-    ".v": ("vlang", "V (Learned — Systems)"),
-    ".json": ("config", "Build Configs & Manifests"),
-    ".toml": ("config", "Build Configs & Manifests"),
-    ".yaml": ("config", "Build Configs & Manifests"),
-    ".yml": ("config", "Build Configs & Manifests"),
-    ".mod": ("config", "Build Configs & Manifests"),
-    ".txt": ("config", "Build Configs & Manifests"),
-    ".md": ("docs", "Markdown Docs"),
+}
+_EXT_TO_LAYER: Dict[str, str] = {
+    str(spec["ext"]).lower(): str(spec.get("layer") or "L3")
+    for spec in UNIVERSAL_LANGUAGE_ATLAS.values()
 }
 
 _LAYER_ORDER: List[Tuple[str, str, str]] = [
@@ -160,34 +129,37 @@ def _classify_layer(rel_posix: str) -> str:
         )
     ):
         return "L1"
-    if low.startswith(("backend/", "go_service/")) or name.startswith("launch_"):
+    if low.startswith(("shaders/", "scripts_lua/", "cuda_kernels/")) or ext in (".glsl", ".wgsl", ".hlsl", ".metal", ".cu", ".lua"):
+        return "L4"
+    if low.startswith(("backend/", "go_service/", "java_service/", "scripts/", "deploy/")) or name.startswith("launch_"):
         return "L2"
-    if (
-        low.startswith(("rust_engine/", "cpp_core/", "ts_sdk/", "zig_core/", "csharp_core/", "polyglot_"))
-        or name in ("config.js", "levels.js", "world.js", "entities.js", "engine.js", "site_config.js", "router.js", "state.js", "app.js")
-        or low.endswith("/core.js")
-    ):
+    if low.startswith(("rtl/", "c_core/", "asm_core/", "wasm_core/", "rust_engine/", "cpp_core/", "ts_sdk/", "zig_core/", "csharp_core/", "fsharp_core/", "kotlin_core/", "scala_core/", "swift_core/", "fortran_hpc/", "polyglot_")):
         return "L3"
-    if (
-        low.startswith(("shaders/", "scripts_lua/"))
-        or ext in (".glsl", ".wgsl", ".lua")
-        or name.startswith("system_")
-        or name in (
-            "edition_systems.js",
-            "edition_features.js",
-            "archetype_module.js",
-            "rig.js",
-            "audio.js",
-            "components.js",
-            "forms_api.js",
-            "theme_motion.js",
-            "api_client.js",
-            "analytics.js",
-        )
+    if low.startswith(("proto/", "infra/", "database/")):
+        return "L1"
+    if low.startswith(("api/",)):
+        return "L2"
+    if low.startswith(("dart_ui/",)):
+        return "L5"
+    if name in ("config.js", "levels.js", "world.js", "entities.js", "engine.js", "site_config.js", "router.js", "state.js", "app.js") or low.endswith("/core.js"):
+        return "L3"
+    if name.startswith("system_") or name in (
+        "edition_systems.js",
+        "edition_features.js",
+        "archetype_module.js",
+        "rig.js",
+        "audio.js",
+        "components.js",
+        "forms_api.js",
+        "theme_motion.js",
+        "api_client.js",
+        "analytics.js",
     ):
         return "L4"
-    if ext in (".html", ".htm", ".css") or name in ("game.js", "renderer.js", "main.js"):
+    if ext in (".html", ".htm", ".css", ".scss") or name in ("game.js", "renderer.js", "main.js"):
         return "L5"
+    if ext in _EXT_TO_LAYER:
+        return _EXT_TO_LAYER[ext]
     if ext == ".json":
         return "L1"
     return "L4"
@@ -286,13 +258,20 @@ def _inspect_file_symbols(text: str, lang_key: str, rel_posix: str) -> Dict[str,
     elif lang_key == "go":
         sym["classes"] = len(re.findall(r"\btype\s+[A-Z][A-Za-z0-9_]*\s+struct\b", text))
         sym["functions"] = len(re.findall(r"\bfunc\s+[A-Za-z_][A-Za-z0-9_]*", text))
-    elif lang_key in ("glsl", "wgsl"):
+    elif lang_key in ("glsl", "wgsl", "hlsl", "metal", "cuda"):
         sym["shaders"] = 1
-        sym["functions"] = len(re.findall(r"\b(?:void|float|vec\d|fn)\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", text))
+        sym["functions"] = len(re.findall(r"\b(?:void|float\d?|vec\d|fn|__global__\s+void)\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", text))
     elif lang_key == "sql":
         sym["sql_tables"] = len(re.findall(r"CREATE\s+(?:VIRTUAL\s+)?(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?[a-zA-Z_][a-zA-Z0-9_]*", text, re.I))
-    elif lang_key in ("zig", "lua", "csharp", "elixir", "julia", "nim", "odin", "gleam", "solidity", "haskell"):
-        sym["functions"] = len(re.findall(r"\b(?:pub\s+fn|fn|function|def|proc|contract)\s+[A-Za-z_][A-Za-z0-9_.]*", text))
+    elif lang_key in ("systemverilog", "verilog", "vhdl", "chisel"):
+        sym["classes"] = len(re.findall(r"\b(?:module|entity|class)\s+[A-Za-z_][A-Za-z0-9_]*", text, re.I))
+    else:
+        sym["functions"] = len(
+            re.findall(
+                r"\b(?:pub\s+fn|fn|func|function|def|defn|defun|define|proc|sub|method|theorem|contract|module|type|message)\s+[A-Za-z_][A-Za-z0-9_.-]*",
+                text,
+            )
+        )
     return sym
 
 
