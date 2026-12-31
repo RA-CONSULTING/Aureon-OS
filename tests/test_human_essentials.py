@@ -62,7 +62,9 @@ def test_datetime_arithmetic_units_and_reasoning() -> None:
     fixed = dt.datetime(2026, 12, 30, 14, 5, tzinfo=dt.timezone.utc)
     assert "Wednesday 30 December 2026" in (handle_datetime("what's today's date", now=fixed) or "")
     assert "14:05" in (handle_datetime("what time is it", now=fixed) or "")
-    assert handle_datetime("what is the time in tokyo", now=fixed) is None
+    tokyo_now = handle_datetime("what is the time in tokyo", now=fixed) or ""
+    assert "23:05" in tokyo_now and "Tokyo" in tokyo_now
+    assert handle_datetime("what is the time in atlantis", now=fixed) is None
 
     assert "**391**" in (try_human_essentials("what is 17 times 23", []) or {})["reply"]
     assert "**10**" in (try_human_essentials("whats 12.5% of 80", []) or {})["reply"]
@@ -224,7 +226,131 @@ def test_knowledge_hygiene_status_and_greeting_guards() -> None:
     # Clean encyclopedia text removes IPA/empty pronunciation clutter
     assert _clean_encyclopedia_text("Obsidian (əb-SID-ee-ən ob-) is volcanic glass. Buoyancy (), or upthrust.") == "Obsidian is volcanic glass. Buoyancy, or upthrust."
 
-    # Tightened paraphrase fidelity catches prefix-truncated BPE garbles and mid-word cutoffs
+    # Tightened paraphrase fidelity catches prefix-truncated BPE garbles, mid-word cutoffs, and negation inversion
     assert _paraphrase_is_faithful("Electr field work: Field B is in the space with strength E gh/2.", "An electric field surrounds charged particles.") is False
     assert _paraphrase_is_faithful("The 1966 FIFA World Cup was the eth FIFA World Cup, the quadrenial football tourn after 90 minu", "The 1966 FIFA World Cup was the eighth FIFA World Cup, the quadrennial football tournament.") is False
+    assert _paraphrase_is_faithful("Sound travels in a vacuum as a pressure disturbance of a material medium.", "Sound cannot travel through a vacuum because it requires a material medium.") is False
+
+
+def test_profile_correction_world_clock_compound_units_and_budget() -> None:
+    # Profile location + occupation correction including "I'm an electrician"
+    t1 = [{"role": "user", "content": "my name is Mark and I work as a nurse in Cardiff"}]
+    t2 = t1 + [{"role": "assistant", "content": "ok"}, {"role": "user", "content": "actually I meant I'm a paramedic in Swansea"}]
+    r_job = try_human_essentials("what's my job and where do I live", t2)
+    assert r_job and "Swansea" in r_job["reply"] and "paramedic" in r_job["reply"]
+
+    t3 = [{"role": "user", "content": "my name is Sean and I'm an electrician in Derry"}]
+    r_an = try_human_essentials("what is my name and job", t3)
+    assert r_an and "Sean" in r_an["reply"] and "electrician" in r_an["reply"]
+
+    # Compound imperial units & currency tip/VAT
+    r_st = try_human_essentials("convert 5 stone 4 pounds to kilograms", [])
+    assert r_st and "33.5658 kg" in r_st["reply"]
+    r_ft = try_human_essentials("convert 5 feet 10 inches to cm", [])
+    assert r_ft and "177.8 cm" in r_ft["reply"]
+    r_tip = try_human_essentials("what is 15% tip on £47.60", [])
+    assert r_tip and "£7.14" in r_tip["reply"] and "£54.74" in r_tip["reply"]
+    r_vat = try_human_essentials("what is 20% VAT on £150", [])
+    assert r_vat and "VAT" in r_vat["reply"] and "£30.00" in r_vat["reply"] and "£180.00" in r_vat["reply"]
+
+    # Live world clock, time difference, countdown, day of week
+    r_tok = try_human_essentials("what time is it in Tokyo right now", [])
+    assert r_tok and "Tokyo" in r_tok["reply"] and "UTC+9" in r_tok["reply"]
+    r_diff = try_human_essentials("what is the time difference between London and New York", [])
+    assert r_diff and "ahead" in r_diff["reply"]
+    r_dow = try_human_essentials("what day of the week was 20 July 1969", [])
+    assert r_dow and "Sunday" in r_dow["reply"]
+    r_xmas = try_human_essentials("how many days until Christmas", [])
+    assert r_xmas and "Christmas Day" in r_xmas["reply"]
+
+    # Multi-turn budget scenario + % increase (both singular "goes up" and plural "go up") + savings timeline
+    b1_q = "I earn £3200, rent is £950, bills are £300, and food is £400. How much do I have left each month?"
+    b1 = try_human_essentials(b1_q, [])
+    assert b1 and "£1,550.00" in b1["reply"]
+    hist_b = [{"role": "user", "content": b1_q}, {"role": "assistant", "content": b1["reply"]}]
+    b2 = try_human_essentials("what if rent goes up by 10%?", hist_b)
+    assert b2 and "£1,045.00" in b2["reply"] and "£1,455.00" in b2["reply"]
+    hist_b += [{"role": "user", "content": "what if rent goes up by 10%?"}, {"role": "assistant", "content": b2["reply"]}]
+    b3 = try_human_essentials("how many months to save £10000 at that new rate?", hist_b)
+    assert b3 and "6.87 months" in b3["reply"] and "7 full months" in b3["reply"]
+
+    # Parallel machines & snail climb puzzles
+    r_m = try_human_essentials("if 5 machines take 5 minutes to make 5 widgets, how long do 100 machines take to make 100 widgets", [])
+    assert r_m and "5 minutes" in r_m["reply"]
+    r_sn = try_human_essentials("a snail climbs 3 metres up a 10-metre wall each day and slips back 2 metres each night. How many days to reach the top?", [])
+    assert r_sn and "8 days" in r_sn["reply"]
+
+
+def test_dev_assistant_practical_assistant_and_new_python_kernels() -> None:
+    # Practical text transforms, email drafts, haiku, ELI5
+    s = try_human_essentials(
+        "summarize this into 3 bullet points: Aureon-OS runs locally on an 8 GB GPU. "
+        "It uses 1.75-bit GPNC compression and 5-bit Ogham32. Independent tests confirm 9.14x weight reduction.",
+        [],
+    )
+    assert s and s["handler"] == "text_summarize" and s["reply"].count("\n- ") == 2
+
+    rw = try_human_essentials("rewrite this sentence more professionally: hey sorry im gonna be late cos my train got cancelled", [])
+    assert rw and "was cancelled" in rw["reply"] and "because" in rw["reply"]
+
+    em = try_human_essentials("write a short email to my dentist cancelling my appointment", [])
+    assert em and "cancel" in em["reply"].lower() and "Subject:" in em["reply"]
+
+    hk = try_human_essentials("write a haiku about rain in Belfast", [])
+    assert hk and len(hk["reply"].splitlines()) == 3 and "Belfast" in hk["reply"]
+
+    # Multi-language dev assistant (never sent into Python-only AST sandbox)
+    assert is_unified_coding_prompt("write a JavaScript function to debounce another function") is False
+    assert is_unified_coding_prompt("write a SQL query to find duplicate emails in a users table") is False
+    assert is_unified_coding_prompt("write a PowerShell command to find all .log files larger than 10MB") is False
+
+    r_sql = try_human_essentials("write a SQL query to find duplicate emails in a users table", [])
+    assert r_sql and "GROUP BY email" in r_sql["reply"] and "HAVING COUNT(*) > 1" in r_sql["reply"]
+    r_ps = try_human_essentials("write a PowerShell command to find all .log files larger than 10MB", [])
+    assert r_ps and "Get-ChildItem" in r_ps["reply"] and "10MB" in r_ps["reply"]
+    r_js = try_human_essentials("write a JavaScript function to debounce another function", [])
+    assert r_js and "function debounce" in r_js["reply"]
+    r_git = try_human_essentials("how do I undo my last git commit without losing my changes", [])
+    assert r_git and "git reset --soft HEAD~1" in r_git["reply"]
+    r_err = try_human_essentials("what does KeyError: 'name' mean in Python and how do I fix it", [])
+    assert r_err and "`KeyError: 'name'`" in r_err["reply"] and ".get('name'" in r_err["reply"]
+    r_bug = try_human_essentials("debug this python code: for i in range(len(items)): if items[i] % 2 == 0: items.remove(items[i])", [])
+    assert r_bug and "IndexError" in r_bug["reply"]
+    r_mdef = try_human_essentials("debug this python code: def append_item(val, items=[]): items.append(val); return items", [])
+    assert r_mdef and "`items=[]`" in r_mdef["reply"]
+    r_cmp = try_human_essentials("what is the difference between == and is in Python", [])
+    assert r_cmp and "value equality" in r_cmp["reply"] and "object identity" in r_cmp["reply"]
+    r_pt = try_human_essentials("write a pytest unit test for a function add(a, b)", [])
+    assert r_pt and "def test_add_" in r_pt["reply"]
+
+    # New verified Python kernels (including keyword-safe class name extraction for "class for a BankAccount")
+    for prompt, fam in (
+        ("write a python function to merge two sorted lists", "merge_sorted_lists"),
+        ("write a python script to read a CSV file and calculate the average of a column", "csv_column_average"),
+        ("write a python class for a BankAccount with deposit, withdraw, and balance", "bank_account_class"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True and res["problem_family"] == fam and res["test_pilot"]["ok"] is True
+
+
+def test_wikipedia_candidates_year_guard_and_metacognition_cleanliness() -> None:
+    from aureon.intelligence.unified_metacognitive_reasoner import decompose_conceptual_subqueries
+    from aureon_fusion.api_communion import _extract_search_topic, _wikipedia_search_candidates
+
+    # Yes/no subjects never eat leading 'A' ("Australia" -> not "ustralia") and generate real candidates
+    assert _extract_search_topic("is Australia a continent").startswith("Australia")
+    assert "Pluto" in _wikipedia_search_candidates("is Pluto a planet")
+    assert _wikipedia_search_candidates("who won the 1966 FIFA World Cup")[0] == "1966 FIFA World Cup"
+    assert _is_derivative_wiki_title("Capital punishment in Canada", "what is the capital of Canada") is True
+    assert _wikipedia_hit_is_relevant("who won the 2022 FIFA World Cup", "1966 FIFA World Cup", "England won in 1966.") is False
+
+    # Metacognition strips "pros and cons" (no Joy-Con!) and resolves buoyancy
+    sub_ev = decompose_conceptual_subqueries("compare electric cars vs hybrids pros and cons")
+    assert "Electric car" in sub_ev and "Hybrid vehicle" in sub_ev
+    sub_ship = decompose_conceptual_subqueries("why do steel ships float when a steel bolt sinks")
+    assert "Buoyancy" in sub_ship
+
+    # Clean encyclopedia text removes (US:, UK:; ...) stubs
+    assert _clean_encyclopedia_text("The tomato (US:, UK:; Solanum lycopersicum) is a plant.") == "The tomato (Solanum lycopersicum) is a plant."
+
 

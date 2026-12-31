@@ -167,21 +167,33 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
     if "trophic" in low or "keystone" in low:
         _add("Trophic cascade")
         _add("Keystone species")
-    if "ice" in low and "float" in low and "water" in low:
-        _add("Ice")
+    if ("ice" in low and "float" in low and "water" in low) or (
+        "float" in low and any(k in low for k in ("ship", "boat", "steel", "sink", "sinks", "bolt", "buoyan"))
+    ):
         _add("Buoyancy")
+        _add("Archimedes' principle")
     if any(k in low for k in ("c4", "cam", "crassulacean")) and any(k in low for k in ("rubisco", "photosynth", "photorespir", "arid", "c3")):
         _add("C4 carbon fixation")
         _add("Crassulacean acid metabolism")
 
     # 1b. Explicit "compare X and Y" / "difference between X and Y" / "X vs Y" pairs
+    # Strip trailing comparison modifiers ("pros and cons", "advantages and disadvantages") before splitting sides
+    clean_cmp_text = re.sub(
+        r"(?i)\b(?:pros\s+and\s+cons|advantages\s+and\s+disadvantages|benefits\s+and\s+drawbacks|"
+        r"like\s+i'?m\s+\d+(?:\s+years?\s+old)?|eli5|in\s+simple\s+terms)\b",
+        " ",
+        text,
+    )
+    clean_cmp_text = re.sub(r"\s+", " ", clean_cmp_text).strip(" ?.,")
+    m_domain = re.search(r"\bin\s+(Python|JavaScript|Java|Rust|Go|SQL|C\+\+|Linux|Windows)\b", clean_cmp_text, re.I)
+    domain_qual = m_domain.group(1) if m_domain else ""
     m_cmp = re.search(
         r"\b(?:compare|contrast|difference\s+between)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)\s+(?:and|vs\.?|versus|with)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,36}?)(?:\?|$|,|\.|in\b)",
-        text,
+        clean_cmp_text,
         re.I,
     ) or re.search(
         r"^\s*([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,30}?)\s+(?:vs\.?|versus)\s+([A-Za-z0-9][A-Za-z0-9\s\-+/#]{1,30}?)\s*\??$",
-        text,
+        clean_cmp_text,
         re.I,
     )
     if m_cmp:
@@ -204,10 +216,20 @@ def decompose_conceptual_subqueries(prompt: str, *, max_queries: int = 3) -> lis
             "rna": "RNA",
             "mitosis": "Mitosis",
             "meiosis": "Meiosis",
+            "electric car": "Electric car",
+            "electric cars": "Electric car",
+            "ev": "Electric vehicle",
+            "evs": "Electric vehicle",
+            "hybrid": "Hybrid vehicle",
+            "hybrids": "Hybrid vehicle",
+            "hybrid car": "Hybrid vehicle",
+            "hybrid cars": "Hybrid vehicle",
         }
         for raw_side in (m_cmp.group(1), m_cmp.group(2)):
             side = re.sub(r"^(?:the|a|an)\s+", "", raw_side.strip(), flags=re.I).strip()
             exp = _TECH_EXPANSIONS.get(side.lower(), side)
+            if domain_qual and domain_qual.lower() not in exp.lower():
+                exp = f"{domain_qual} {exp}"
             if len(exp) >= 3:
                 _add(exp)
 
@@ -255,9 +277,11 @@ def _rank_causal_passages(full_text: str, question: str, *, max_chars: int = 920
     if len(cleaned) <= max_chars:
         return cleaned
 
-    raw_sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 35]
+    from aureon_fusion.api_communion import _split_clean_sentences, _trim_to_complete_sentence
+
+    raw_sents = [s.strip() for s in _split_clean_sentences(cleaned) if len(s.strip()) >= 35]
     if not raw_sents:
-        return cleaned[:max_chars]
+        return _trim_to_complete_sentence(cleaned, max_chars)
 
     q_terms = {
         t.lower()
@@ -302,7 +326,7 @@ def _rank_causal_passages(full_text: str, question: str, *, max_chars: int = 920
             break
 
     chosen.sort(key=lambda pair: pair[0])
-    return " ".join(s for _, s in chosen)[:max_chars].strip()
+    return _trim_to_complete_sentence(" ".join(s for _, s in chosen), max_chars).strip()
 
 
 def _fetch_full_article_layer01(
@@ -679,14 +703,12 @@ def run_unified_metacognitive_reasoning(
     # Stage 3: KnowledgeInterpreter + ResearchMetacognition conceptual audit
     rm_audit = _run_research_metacognition_audit(clean_prompt, records)
 
-    # Distill crisp sentence-complete causal evidence for local aureon-7b-v65k (never chop mid-word!)
+    # Distill crisp sentence-complete causal evidence for local aureon-7b-v65k (never chop mid-sentence!)
+    from aureon_fusion.api_communion import _trim_to_complete_sentence
+
     def _trim_sentence(text: str, limit: int) -> str:
         t = re.sub(r"\s+", " ", (text or "")).strip()
-        if len(t) <= limit:
-            return t
-        cut = t[:limit]
-        last_dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
-        return (cut[: last_dot + 1] if last_dot >= int(limit * 0.55) else cut.rsplit(" ", 1)[0]).strip()
+        return _trim_to_complete_sentence(t, limit)
 
     is_multihop_synthesis = len(records) >= 2 and (is_mh_prompt or memory_hits_used >= 2)
     if is_multihop_synthesis:

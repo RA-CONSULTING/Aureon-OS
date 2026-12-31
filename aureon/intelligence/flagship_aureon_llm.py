@@ -108,9 +108,10 @@ _LONG_FORM_REQUEST_RE = re.compile(
 )
 
 _SESSION_RECALL_RE = re.compile(
-    r"\b(what\s+did\s+(?:i|we)\s+(?:just\s+)?(?:ask|say|talk\s+about|discuss)(?:\s+earlier|\s+so\s+far)?|"
-    r"summarize\s+(?:our|this|the)\s+(?:conversation|chat|session|discussion)|"
-    r"recap\s+(?:our|this|the)\s+(?:conversation|chat|session)|"
+    r"\b(what\s+(?:did|have)\s+(?:i|we)\s+(?:just\s+)?(?:ask|say|talk(?:ed)?\s+about|discuss(?:ed)?|cover(?:ed)?)(?:\s+earlier|\s+so\s+far)?|"
+    r"(?:summarize|summarise|recap)\s+(?:(?:our|this|the)\s+(?:conversation|chat|session|discussion)|"
+    r"what\s+we(?:'ve|\s+have)?\s+(?:talked\s+about|discussed|covered)(?:\s+so\s+far)?)|"
+    r"(?:give\s+me\s+a\s+)?summary\s+of\s+(?:our|this)\s+(?:conversation|chat|session)|"
     r"do\s+you\s+remember\s+what\s+(?:i|we)\s+(?:asked|said|discussed))\b",
     re.IGNORECASE,
 )
@@ -1521,7 +1522,8 @@ class FlagshipAureonLLM:
             and "[Attached File:" not in last_user
             and "### Autonomous Multi-Step Execution Report" not in last_user
             and re.search(
-                r"(?:\bruff\b|\bpytest\b|\bgit\s+(?:status|diff)\b|\brepo\s+tree\b|\bdirectory\s+tree\b|"
+                r"(?:\b(?:run|execute|check)\s+(?:ruff|pytest)\b|\bpytest\s+(?:tests/|-[a-z])|"
+                r"\b(?:run|check|show)\s+git\s+(?:status|diff)\b|^\s*git\s+(?:status|diff)\s*$|\brepo\s+tree\b|\bdirectory\s+tree\b|"
                 r"\b(?:outline|ast|read|show\s+lines\s+\d+.*of)\s+(?:aureon|scripts|tests|skills|docs|mcp|training)/|"
                 r"\btouch\s+module\s+aureon\.|"
                 r"\b(?:live\s+stack|stack\s+status|armed\s+(?:services|venues|exchanges)|listening\s+ports)\b|"

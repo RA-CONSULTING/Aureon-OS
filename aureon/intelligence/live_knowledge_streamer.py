@@ -533,6 +533,7 @@ class LiveTopologicalWorldMemory:
                 q_godel *= self.index.primes[aid]
 
             unique_terms = list(dict.fromkeys(terms))
+            q_years = re.findall(r"\b(?:1[5-9]\d{2}|20\d{2})\b", query or "")
             scored: list[tuple[float, int, dict[str, Any]]] = []
             for g, rec in self.records_by_godel.items():
                 shared_g = self.index.shared_face(q_godel, g)
@@ -543,6 +544,11 @@ class LiveTopologicalWorldMemory:
                 # Prevent 1-word drift collisions (e.g. "world" matching unrelated novels) on multi-term queries
                 if len(unique_terms) >= 2 and shared_n < 2 and not is_exact_face:
                     continue
+                # Never return a simplex for a different year when the user explicitly specified a 4-digit year
+                if q_years:
+                    rec_blob = f"{rec.get('title', '')} {rec.get('snippet', '')}"
+                    if not all(y in rec_blob for y in q_years):
+                        continue
                 cond_before = float(self.index.conductance.get(g, 0.0))
                 score = (shared_n + (0.5 if is_exact_face else 0.0)) * cond_before
                 out = dict(rec)

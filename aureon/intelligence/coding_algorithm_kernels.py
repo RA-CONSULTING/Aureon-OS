@@ -48,8 +48,7 @@ _DEF_SIG_RE = re.compile(
     re.IGNORECASE,
 )
 _CLASS_SIG_RE = re.compile(
-    r"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b",
-    re.IGNORECASE,
+    r"\bclass\s+(?:(?:for|called|named)\s+(?:a|an)?\s*)?([A-Z][A-Za-z0-9_]+)\b",
 )
 _ASSERT_LINE_RE = re.compile(r"^\s*(assert\s+.+)$", re.MULTILINE)
 _INLINE_ASSERT_RE = re.compile(r"`(assert\s+[^`]+)`")
@@ -283,6 +282,12 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "mean_median_mode", 1
     if "email" in hay and re.search(r"\b(valid|validate|validator|check)\b", hay):
         return "is_valid_email", 1
+    if "merge" in hay and "sorted" in hay and re.search(r"\b(lists?|arrays?)\b", hay):
+        return "merge_sorted_lists", 1
+    if "csv" in hay and re.search(r"\b(average|mean|column|parse|read|sum)\b", hay):
+        return "csv_column_average", 1
+    if ("bankaccount" in hay or "bank account" in hay) and re.search(r"\b(class|deposit|withdraw|balance)\b", hay):
+        return "bank_account_class", 1
     if "eratosthenes" in hay or "primes_up_to" in hay or "prime_factors" in hay or "prime factorization" in hay:
         return "primes_and_factors", 1
     if "merge_intervals" in hay or ("merge" in hay and "interval" in hay):
@@ -319,10 +324,12 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
             fn_names.append(name)
         if not ret_ann and m.group(3):
             ret_ann = m.group(3).strip().strip("`.,;")
+    import keyword as _kw
+
     cls_names: List[str] = []
     for m in _CLASS_SIG_RE.finditer(raw):
         name = m.group(1)
-        if name not in cls_names:
+        if name not in cls_names and not _kw.iskeyword(name) and name not in {"Python", "AST", "JSON", "CSV"}:
             cls_names.append(name)
 
     # Also inspect backticked PascalCase class names like `CachedRateLimitedStore(...)` or `LRUCache(...)`
@@ -2014,6 +2021,100 @@ def is_valid_email(email: str) -> bool:
     return code, target, "Regex-based email syntax validator rejecting consecutive dots and missing TLDs."
 
 
+def _kernel_merge_sorted_lists(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "merge_sorted_lists"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''from typing import Any, List
+
+
+def merge_sorted_lists(left: List[Any], right: List[Any]) -> List[Any]:
+    """Merge two ascending sorted lists into one new sorted list in O(n + m) time."""
+    out: List[Any] = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            out.append(left[i])
+            i += 1
+        else:
+            out.append(right[j])
+            j += 1
+    out.extend(left[i:])
+    out.extend(right[j:])
+    return out
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "O(n + m) two-pointer merge of two sorted lists without mutating either input."
+
+
+def _kernel_csv_column_average(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "csv_column_average"
+    target = spec.function_names[0] if spec.function_names else default_name
+    code = '''import csv
+import io
+from typing import TextIO, Union
+
+
+def csv_column_average(source: Union[str, TextIO], column: str) -> float:
+    """Calculate the arithmetic mean of numeric values in `column` from a CSV string or file-like stream.
+
+    Usage with a file on disk:
+        with open("data.csv", encoding="utf-8", newline="") as fh:
+            avg = csv_column_average(fh, "score")
+    """
+    stream = io.StringIO(source) if isinstance(source, str) else source
+    reader = csv.DictReader(stream)
+    if reader.fieldnames is None or column not in reader.fieldnames:
+        raise KeyError(f"Column {column!r} not found in CSV headers: {reader.fieldnames}")
+    total = 0.0
+    count = 0
+    for row in reader:
+        raw = (row.get(column) or "").strip()
+        if not raw:
+            continue
+        total += float(raw)
+        count += 1
+    if count == 0:
+        raise ValueError(f"No numeric values found in column {column!r}")
+    return total / count
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Streaming `csv.DictReader` column averager supporting file handles and CSV strings (skipping blank cells)."
+
+
+def _kernel_bank_account_class(spec: CodingSpec) -> Tuple[str, str, str]:
+    default_name = "BankAccount"
+    target = spec.class_names[0] if spec.class_names else default_name
+    code = '''class BankAccount:
+    """Simple bank account supporting validated deposits, withdrawals, and balance checks."""
+
+    def __init__(self, owner: str = "Account Holder", initial_balance: float = 0.0) -> None:
+        if initial_balance < 0:
+            raise ValueError("Initial balance cannot be negative")
+        self.owner = owner
+        self._balance = float(initial_balance)
+
+    @property
+    def balance(self) -> float:
+        return self._balance
+
+    def deposit(self, amount: float) -> float:
+        if amount <= 0:
+            raise ValueError("Deposit amount must be positive")
+        self._balance += float(amount)
+        return self._balance
+
+    def withdraw(self, amount: float) -> float:
+        if amount <= 0:
+            raise ValueError("Withdrawal amount must be positive")
+        if amount > self._balance:
+            raise ValueError("Insufficient funds")
+        self._balance -= float(amount)
+        return self._balance
+'''
+    code = rename_primary_symbol_ast(code, default_name, target)
+    return code, target, "Validated `BankAccount` class with `deposit`, `withdraw`, read-only `balance`, and overdraft/negative-amount checks."
+
+
 _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "reverse_list": _kernel_reverse_list,
     "reverse_string": _kernel_reverse_string,
@@ -2030,6 +2131,9 @@ _KERNEL_BUILDERS: Dict[str, Callable[[CodingSpec], Tuple[str, str, str]]] = {
     "second_largest": _kernel_second_largest,
     "mean_median_mode": _kernel_mean_median_mode,
     "is_valid_email": _kernel_is_valid_email,
+    "merge_sorted_lists": _kernel_merge_sorted_lists,
+    "csv_column_average": _kernel_csv_column_average,
+    "bank_account_class": _kernel_bank_account_class,
     "arcade_shooter_game": _kernel_arcade_shooter_game,
     "snake_grid_game": _kernel_snake_grid_game,
     "tic_tac_toe_game": _kernel_tic_tac_toe_game,
@@ -2164,6 +2268,26 @@ def build_verification_tests_for_spec(spec: CodingSpec, primary_symbol: str = ""
             f'assert {fn}("alice@example.com") is True',
             f'assert {fn}("not-an-email") is False',
             f'assert {fn}("bad..dot@example.com") is False',
+        ])
+    elif fam == "merge_sorted_lists":
+        fn = sym or "merge_sorted_lists"
+        blocks.extend([
+            f"assert {fn}([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]",
+            f"assert {fn}([], [1, 2]) == [1, 2]",
+            f"assert {fn}([1, 2, 2], [2, 3]) == [1, 2, 2, 2, 3]",
+        ])
+    elif fam == "csv_column_average":
+        fn = sym or "csv_column_average"
+        blocks.extend([
+            f'_csv = "name,score\\nAlice,10\\nBob,20\\nCara,\\nDan,30\\n"; assert {fn}(_csv, "score") == 20.0',
+            f'try:\n    {fn}("a,b\\n1,2\\n", "missing")\n    raise AssertionError("expected KeyError")\nexcept KeyError:\n    pass',
+        ])
+    elif fam == "bank_account_class":
+        cls = sym or "BankAccount"
+        blocks.extend([
+            f'_acc = {cls}("Mark", 100.0)',
+            "assert _acc.deposit(50.0) == 150.0 and _acc.withdraw(40.0) == 110.0 and _acc.balance == 110.0",
+            'try:\n    _acc.withdraw(500.0)\n    raise AssertionError("expected ValueError on overdraft")\nexcept ValueError:\n    pass',
         ])
     elif fam == "reverse_string":
         fn = sym or "reverse_string"

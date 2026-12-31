@@ -265,7 +265,8 @@ _IDENTITY_RE = re.compile(
 )
 _CREATOR_BIO_RE = re.compile(
     r"\b(gary(?:\s+anthony)?\s+leckey|gaxlec|0009-0004-2792-4649|"
-    r"aureon\s+zorza(?:\s+technologies)?|aureon\s+institute|r\s*&\s*a\s+consulting|ni696693)\b",
+    r"aureon\s+zorza(?:\s+technologies)?|aureon\s+institute|r\s*&\s*a\s+consulting|ni696693|"
+    r"who\s+(?:created|made|built|founded|authored|designed|developed)\s+(?:aureon(?:[-\s]?os)?|this\s+os))\b",
     re.I,
 )
 _CHARTER_GOVERNANCE_RE = re.compile(
@@ -2197,6 +2198,15 @@ def _paraphrase_is_faithful(text: str, evidence: str, *, min_coverage: float = 0
     if re.search(r",,|[a-z]{2}\d{2}%|\b\d{1,3}-\d{2}-\d{2}T|\b[a-z]{1,2}\s+[a-z]{1,2}/\d", stripped):
         return False
     ev_low = evidence.lower()
+    # Negation polarity guard: reject paraphrases that drop "cannot / not / flightless" and flip the truth
+    if (
+        re.search(r"\b(?:cannot|can't|does\s+not|do\s+not|did\s+not|unable\s+to|impossible\s+to|flightless)\b", ev_low)
+        and not re.search(
+            r"\b(?:not|no|never|cannot|can't|couldn't|doesn't|don't|didn't|isn't|aren't|won't|unable|impossible|without|neither|nor|flightless)\b",
+            stripped.lower(),
+        )
+    ):
+        return False
     ev_nums = {_norm_number_token(n) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", ev_low)}
     for n in re.findall(r"\d[\d,]*(?:\.\d+)?", stripped):
         nn = _norm_number_token(n)
@@ -3015,10 +3025,19 @@ class SovereignAutonomousCognition:
             is_wildfire_or_hazard_history = bool(
                 re.search(r"\b(wildfires?|bushfires?|forest\s+fires?|great\s+fire\s+of|fire\s+history|fire\s+regime|disaster\s+history)\b", low_norm)
             )
+            is_text_transform = bool(
+                re.match(
+                    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?"
+                    r"(?:summarize|summarise|shorten|condense|rewrite|rephrase|paraphrase|proofread|polish)\s+(?:this|the\s+following|that)\b",
+                    low_norm,
+                )
+            )
             is_weather_query = bool(
                 re.search(r"\b(weather|forecast|temperature|wind\s+speed|humidity|raining|snowing)\b", low_norm)
                 and not re.search(
-                    r"\b(space\s+weather|solar\s+wind|geomagnetic|noaa|swpc|kp\s+index|carnot|kelvin|schrodinger|relativity)\b",
+                    r"\b(space\s+weather|solar\s+wind|geomagnetic|noaa|swpc|kp\s+index|carnot|kelvin|schrodinger|relativity|"
+                    r"difference\s+between|compare|contrast|\bvs\.?\b|versus|climate|what\s+is\s+(?:weather|humidity|temperature)|"
+                    r"how\s+does\s+(?:weather|humidity|temperature)\s+work|define\s+(?:weather|humidity|temperature))\b",
                     low_norm,
                 )
             )
@@ -3045,7 +3064,7 @@ class SovereignAutonomousCognition:
                 re.search(r"\b(nominatim|openstreetmap|giant'?s\s+causeway|country\s+profile|where\s+is\s+the\s+iss|international\s+space\s+station|close[- ]approach\s+asteroids?|jpl\s+cad)\b", low_norm)
             )
             is_lang_primary_art_q = bool(
-                re.search(r"\b(ipa\s+phonetics?|dictionary\s+definition|define\s+epistemology|wikisource|magna\s+carta|art\s+institute\s+of\s+chicago|starry\s+night|tvmaze)\b", low_norm)
+                re.search(r"\b(ipa\s+phonetics?|dictionary\s+definition|define\s+epistemology|wikisource|magna\s+carta|art\s+institute\s+of\s+chicago|tvmaze)\b", low_norm)
             )
             is_fx_grid_sports_q = bool(
                 re.search(r"\b(ecb\s+exchange|ecb\s+frankfurter|ecb\s+fx|frankfurter|usd\s+to\s+eur|national\s+grid|carbon\s+intensity|generation\s+mix|premier\s+league\s+scoreboard|espn\s+scoreboard|espn\s+english)\b", low_norm)
@@ -3142,8 +3161,8 @@ class SovereignAutonomousCognition:
                     low_norm,
                 )
             )
-            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and (is_gpnc_cuda_specific or not is_hnc_research_citation_q) and not is_unified_coding_q
-            is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q
+            is_hnc_v2 = bool(_HNC_V2_GPNC_RE.search(norm)) and (is_gpnc_cuda_specific or not is_hnc_research_citation_q) and not is_unified_coding_q and not is_text_transform
+            is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q and not is_text_transform
             is_creator_bio = bool(
                 _CREATOR_BIO_RE.search(norm)
                 and not is_unified_coding_q
@@ -3151,6 +3170,7 @@ class SovereignAutonomousCognition:
                 and not is_shell_run
                 and not is_hnc_research_citation_q
                 and not is_hnc_v2
+                and not is_text_transform
             )
             is_charter_gov = bool(
                 _CHARTER_GOVERNANCE_RE.search(norm)
@@ -3201,7 +3221,11 @@ class SovereignAutonomousCognition:
                 and not is_unified_coding_q
                 and not is_repo_mutate
             )
-            is_pc_system = bool(_PC_SYSTEM_RE.search(norm)) and not is_desktop_action
+            is_pc_system = (
+                bool(_PC_SYSTEM_RE.search(norm))
+                and not is_desktop_action
+                and not re.search(r"\btime\s+(?:is\s+it\s+)?in\s+[a-z]", low_norm)
+            )
             is_smalltalk = bool(_SMALLTALK_FOLLOWUP_RE.search(norm))
             is_wiki_explicit = bool(_WIKI_RE.search(norm)) and not (
                 is_greeting
@@ -4676,7 +4700,11 @@ class SovereignAutonomousCognition:
                     is_hnc_research_turn = False
                     is_unseen_knowledge_turn = False
                     wants_fresh_live = bool(
-                        re.search(r"\b(right\s+now|latest|recent|today|current|live|newest|24h)\b", low_norm)
+                        re.search(
+                            r"\b(right\s+now|latest|recent|today|current|live|newest|24h)\b|"
+                            r"^\s*who\s+is\s+(?:the\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|chancellor|pope|ceo|taoiseach|first\s+minister)\b",
+                            low_norm,
+                        )
                     )
                     if not is_smalltalk:
                         references_prior_memory = bool(
@@ -4861,11 +4889,13 @@ class SovereignAutonomousCognition:
                             r"how\s+(?:does|do|is|are|did|can|far|big|large|old|tall|high|long|many|much|deep|hot|cold|fast|heavy|wide|often)|"
                             r"where\s+(?:is|in|are|was|were|do|does)|"
                             r"when\s+(?:was|did|does|is|were)|why\s+(?:is|are|do|does|did|was|were)|"
+                            r"(?:is|are|was|were)\s+(?!you\b|your\b|i\b|my\b|we\b|this\b|that\b|there\b|it\b)(?:(?:a|an|the)\s+)?[a-z][a-z0-9'\-]{2,25}(?:\s+[a-z0-9'\-]{2,20}){0,2}\s+(?:(?:a|an|the)\s+)?[a-z]{3,25}\b|"
+                            r"(?:can|do|does|did)\s+(?:a|an|the)?\s*(?!you\b|i\b|we\b|my\b)[a-z]{3,20}\s+[a-z]{3,20}|"
                             r"compare|contrast|difference\s+between|history\s+of|find\s+the)\b)"
                             r"|\b(arxiv|preprint|recent\s+paper|latest\s+paper|paper\s+on|solar\s+wind|kp\s+index|noaa|swpc|usgs|earthquake|eonet|gbif)\b",
                             low_norm,
                         )
-                    ) and not is_bare_pronoun_followup and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
+                    ) and not is_bare_pronoun_followup and not is_text_transform and not re.search(r"\b(you|your|yourself|aureon|this\s+system|rain\s+strikes)\b", low_norm)
 
                     # Unified Deep Reasoning & Metacognitive Layer (MetacognitionMonitor + SwarmSearchFabric +
                     # ResearchMetacognition + KnowledgeInterpreter + Full-Article Causal Extraction + 5-W Mirror + 7B)
@@ -5028,8 +5058,12 @@ class SovereignAutonomousCognition:
                             except Exception:
                                 pass
 
-                        if is_weather_query and unseen_verified_records:
-                            # Present verified live Open-Meteo telemetry directly (zero neural corruption of timestamps/°C/humidity)
+                        has_live_incumbent = bool(
+                            unseen_verified_records
+                            and str(unseen_verified_records[0].get("snippet") or "").startswith(("Current incumbent:", "Capital:"))
+                        )
+                        if (is_weather_query or has_live_incumbent) and unseen_verified_records:
+                            # Present verified live Open-Meteo telemetry or live officeholder infobox directly (zero neural corruption)
                             cite_block = "\n".join(
                                 f"[Layer 01 {r['source']} | {r['title']} | "
                                 f"Godel={r.get('godel_id')} | D={float(r.get('conductance') or 0):.3f} | "
@@ -5039,12 +5073,22 @@ class SovereignAutonomousCognition:
                             cand_conv = "\n".join(
                                 f"{r['title']}: {r['snippet']}" for r in unseen_verified_records[:2]
                             ) + f"\n{cite_block}"
-                            neural = {"ok": True, "model": "open_meteo_layer01_direct", "text": cand_conv, "elapsed_ms": 0}
+                            neural = {
+                                "ok": True,
+                                "model": "open_meteo_layer01_direct" if is_weather_query else "wikipedia_incumbent_layer01_direct",
+                                "text": cand_conv,
+                                "elapsed_ms": 0,
+                            }
                         else:
+                            # Strip coding-sandbox refusal boilerplate from prior history so one unverified coding turn never contaminates subsequent turns
+                            clean_prior = [
+                                m for m in prior_history
+                                if "couldn't verify a working python solution" not in str(m.get("content") or "").lower()
+                            ]
                             neural = query_aureon_7b(
                                 norm,
                                 evidence_summary=" | ".join(conv_ev_parts),
-                                history=prior_history if not is_unseen_knowledge_turn else [],
+                                history=clean_prior if not is_unseen_knowledge_turn else [],
                                 voice=active_voice,
                                 dialect=active_dialect,
                                 max_tokens=560 if is_hnc_research_turn else (180 if is_unseen_knowledge_turn else 96),
@@ -5053,7 +5097,7 @@ class SovereignAutonomousCognition:
                             tools_executed.append("aureon_7b_conversation")
                             cand_conv = (neural.get("text") or "").strip()
                         # Grounding hygiene & Neuro-Symbolic Factual Fidelity Gate for live Layer 01 unseen knowledge
-                        if is_unseen_knowledge_turn and unseen_verified_records and not is_weather_query:
+                        if is_unseen_knowledge_turn and unseen_verified_records and not is_weather_query and not has_live_incumbent:
                             if "zenodo" not in (" ".join(conv_ev_parts)).lower():
                                 cand_conv = re.sub(
                                     r"^(?:Peer-reviewed\s+reference:[^\n.]{0,300}\.\s*)+",
@@ -5089,7 +5133,11 @@ class SovereignAutonomousCognition:
                                     return True
                                 if re.search(r"\[(?:MOVE_LOCATION|TOOL_EVIDENCE|ASPD)\]|=\s*\w+\s*=", txt or ""):
                                     return True
-                                if re.search(r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally)", low_t):
+                                if re.search(
+                                    r"^(?:you got it|standing by|you are online|ask me anything|i'm running locally|[a-z]{1,2}[!?,.:])|"
+                                    r"\b(?:what can i help you with|how can i help you)\b",
+                                    low_t,
+                                ):
                                     return True
                                 # Reject pure question echoes (e.g. "When was the Eiffel Tower built?")
                                 q_words = {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", norm)}
@@ -5215,6 +5263,12 @@ class SovereignAutonomousCognition:
                             bool((is_unseen_knowledge_turn and unseen_verified_records) or is_weather_query)
                             and len(cand_conv) >= 4
                         )
+                        # Universal repetition-loop guard on ungrounded freeform 7B turns (never emit "as as as as...")
+                        if cand_conv and not has_grounded_cand and re.search(
+                            r"(\b\w{1,12}\b)(?:[\s,;:-]+\1){3,}|(.{2,6})\2{5,}",
+                            cand_conv.lower(),
+                        ):
+                            cand_conv = ""
                         if (
                             (neural.get("ok") and len(cand_conv) >= 4)
                             or has_grounded_cand

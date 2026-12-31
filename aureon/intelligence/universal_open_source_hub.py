@@ -1079,7 +1079,7 @@ class UniversalOpenSourceHub:
                 "live_streams": [],
                 "multi_perspective": True,
             }
-        if re.search(r"\b(art\s+institute\s+of\s+chicago|starry\s+night|tvmaze|broadcast\s+history)\b", low):
+        if re.search(r"\b(art\s+institute\s+of\s+chicago|tvmaze|broadcast\s+history)\b", low):
             return {
                 "domain": "arts_culture_media",
                 "rest_sources": ["arts_culture"],

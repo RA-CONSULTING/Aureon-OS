@@ -51,10 +51,17 @@ _LOC_STMT_RE = re.compile(
     re.I,
 )
 _JOB_STMT_RE = re.compile(
-    r"\b(?:i\s+work\s+as|i'?m\s+a|im\s+a|i\s+am\s+a|i\s+work\s+(?:at|for))\s+(?:an?\s+)?([A-Za-z][A-Za-z'\-]+(?:\s+[A-Za-z][A-Za-z'\-]+){0,3})",
+    r"\b(?:i\s+work\s+as|i'?m\s+an?|im\s+an?|i\s+am\s+an?|i\s+work\s+(?:at|for))\s+(?:an?\s+)?([A-Za-z][A-Za-z'\-]+(?:\s+[A-Za-z][A-Za-z'\-]+){0,3})",
     re.I,
 )
-_WORK_LOC_RE = re.compile(r"\b(?:work|working|based|live|living)\b[^.,;!?]{0,40}?\bin\s+([A-Za-z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})", re.I)
+_WORK_LOC_RE = re.compile(
+    r"\b(?:work|working|based|live|living|paramedic|nurse|doctor|teacher|engineer|developer|student|chef|driver|lawyer|accountant|designer|manager|scientist|researcher|builder|plumber|electrician)\b[^.,;!?]{0,40}?\bin\s+([A-Za-z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})",
+    re.I,
+)
+_JOB_WITH_LOC_RE = re.compile(
+    r"\b(?:i'?m|im|i\s+am|i\s+work\s+as)\s+(?:an?\s+)?([A-Za-z][A-Za-z'\-]+(?:\s+[A-Za-z][A-Za-z'\-]+){0,2})\s+in\s+([A-Za-z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})",
+    re.I,
+)
 _STOP_TAIL = {
     "and", "but", "so", "because", "who", "what", "whats", "where", "how", "can", "could", "please",
     "now", "today", "tonight", "right", "thanks", "mate", "too", "also", "then", "with", "if",
@@ -102,10 +109,16 @@ def extract_profile_from_text(text: str) -> Dict[str, str]:
             else:
                 prof["occupation"] = job.lower()
     if "location" not in prof:
+        m_jl = _JOB_WITH_LOC_RE.search(text or "")
+        if m_jl:
+            loc = _trim_phrase(m_jl.group(2))
+            if loc and loc.lower() not in {"the", "a", "an", "my", "it", "this", "that", "python", "java", "c", "sql"}:
+                prof["location"] = _titlecase(loc)
+    if "location" not in prof:
         m = _WORK_LOC_RE.search(text or "")
         if m:
             loc = _trim_phrase(m.group(1))
-            if loc and loc.lower() not in {"the", "a", "an", "my", "it", "this", "that"}:
+            if loc and loc.lower() not in {"the", "a", "an", "my", "it", "this", "that", "python", "java", "c", "sql"}:
                 prof["location"] = _titlecase(loc)
     return prof
 
@@ -121,7 +134,10 @@ def profile_from_history(turns: Sequence[Turn]) -> Dict[str, str]:
 _IS_QUESTION_RE = re.compile(r"\?\s*$|^\s*(?:who|what|whats|what's|where|when|why|how|do|does|did|can|could|is|are|will|would)\b", re.I)
 _ASK_NAME_RE = re.compile(r"\b(?:what(?:'?s|\s+is)\s+my\s+name|do\s+you\s+(?:know|remember)\s+my\s+name|who\s+am\s+i)\b", re.I)
 _ASK_LOC_RE = re.compile(r"\b(?:where\s+do\s+i\s+live|where\s+am\s+i\s+from|where\s+(?:do|did)\s+i\s+(?:say|tell\s+you)\s+i\s+live|do\s+you\s+(?:know|remember)\s+where\s+i\s+(?:live|am\s+from))\b", re.I)
-_ASK_JOB_RE = re.compile(r"\b(?:what\s+do\s+i\s+do(?:\s+for\s+(?:a\s+living|work))?|what(?:'?s|\s+is)\s+my\s+job)\b", re.I)
+_ASK_JOB_RE = re.compile(
+    r"\b(?:what\s+do\s+i\s+do(?:\s+for\s+(?:a\s+living|work))?|what(?:'?s|\s+is)\s+my\s+(?:(?:name|location)\s+and\s+)?job|my\s+name\s+and\s+(?:my\s+)?job)\b",
+    re.I,
+)
 
 
 def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
@@ -182,15 +198,221 @@ _DATE_RE = re.compile(
     re.I,
 )
 _TIME_RE = re.compile(r"\b(?:what(?:'?s|\s+is)\s+the\s+time|what\s+time\s+is\s+it|current\s+time|time\s+(?:is\s+it\s+)?now)\b", re.I)
-_TIME_ELSEWHERE_RE = re.compile(r"\btime\s+(?:is\s+it\s+)?in\s+[A-Za-z]", re.I)
+_TIME_IN_CITY_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time|what\s+time\s+is\s+it|current\s+time)\s+in\s+([A-Za-z][A-Za-z .'\-]{1,32}?)(?:\s+right\s+now|\s+now|\s+today)?\s*\??$",
+    re.I,
+)
+_TIME_DIFF_RE = re.compile(
+    r"\btime\s+difference\s+between\s+([A-Za-z][A-Za-z .'\-]{1,28}?)\s+and\s+([A-Za-z][A-Za-z .'\-]{1,28}?)\s*\??$",
+    re.I,
+)
+_DAYS_UNTIL_RE = re.compile(
+    r"\bhow\s+many\s+days\s+(?:until|till|to|left\s+until|left\s+till|before)\s+([A-Za-z0-9 ,'\-]+?)\s*\??$",
+    re.I,
+)
+_DAY_OF_WEEK_RE = re.compile(
+    r"\bwhat\s+day(?:\s+of\s+the\s+week)?\s+(?:was|is|will)\s+([A-Za-z0-9 ,'\-]+?)(?:\s+be)?\s*\??$",
+    re.I,
+)
+
+_CITY_TIMEZONES: Dict[str, Tuple[str, str]] = {
+    "london": ("London", "Europe/London"),
+    "belfast": ("Belfast", "Europe/London"),
+    "edinburgh": ("Edinburgh", "Europe/London"),
+    "cardiff": ("Cardiff", "Europe/London"),
+    "swansea": ("Swansea", "Europe/London"),
+    "manchester": ("Manchester", "Europe/London"),
+    "uk": ("the UK", "Europe/London"),
+    "dublin": ("Dublin", "Europe/Dublin"),
+    "cork": ("Cork", "Europe/Dublin"),
+    "paris": ("Paris", "Europe/Paris"),
+    "berlin": ("Berlin", "Europe/Berlin"),
+    "madrid": ("Madrid", "Europe/Madrid"),
+    "rome": ("Rome", "Europe/Rome"),
+    "amsterdam": ("Amsterdam", "Europe/Amsterdam"),
+    "zurich": ("Zurich", "Europe/Zurich"),
+    "athens": ("Athens", "Europe/Athens"),
+    "istanbul": ("Istanbul", "Europe/Istanbul"),
+    "moscow": ("Moscow", "Europe/Moscow"),
+    "cairo": ("Cairo", "Africa/Cairo"),
+    "johannesburg": ("Johannesburg", "Africa/Johannesburg"),
+    "lagos": ("Lagos", "Africa/Lagos"),
+    "dubai": ("Dubai", "Asia/Dubai"),
+    "mumbai": ("Mumbai", "Asia/Kolkata"),
+    "delhi": ("New Delhi", "Asia/Kolkata"),
+    "new delhi": ("New Delhi", "Asia/Kolkata"),
+    "india": ("India", "Asia/Kolkata"),
+    "bangkok": ("Bangkok", "Asia/Bangkok"),
+    "singapore": ("Singapore", "Asia/Singapore"),
+    "hong kong": ("Hong Kong", "Asia/Hong_Kong"),
+    "beijing": ("Beijing", "Asia/Shanghai"),
+    "shanghai": ("Shanghai", "Asia/Shanghai"),
+    "seoul": ("Seoul", "Asia/Seoul"),
+    "tokyo": ("Tokyo", "Asia/Tokyo"),
+    "japan": ("Japan", "Asia/Tokyo"),
+    "sydney": ("Sydney", "Australia/Sydney"),
+    "melbourne": ("Melbourne", "Australia/Melbourne"),
+    "perth": ("Perth", "Australia/Perth"),
+    "auckland": ("Auckland", "Pacific/Auckland"),
+    "new york": ("New York", "America/New_York"),
+    "nyc": ("New York", "America/New_York"),
+    "boston": ("Boston", "America/New_York"),
+    "miami": ("Miami", "America/New_York"),
+    "washington": ("Washington, D.C.", "America/New_York"),
+    "toronto": ("Toronto", "America/Toronto"),
+    "ottawa": ("Ottawa", "America/Toronto"),
+    "montreal": ("Montreal", "America/Toronto"),
+    "chicago": ("Chicago", "America/Chicago"),
+    "dallas": ("Dallas", "America/Chicago"),
+    "denver": ("Denver", "America/Denver"),
+    "los angeles": ("Los Angeles", "America/Los_Angeles"),
+    "san francisco": ("San Francisco", "America/Los_Angeles"),
+    "seattle": ("Seattle", "America/Los_Angeles"),
+    "vancouver": ("Vancouver", "America/Vancouver"),
+    "mexico city": ("Mexico City", "America/Mexico_City"),
+    "sao paulo": ("São Paulo", "America/Sao_Paulo"),
+    "buenos aires": ("Buenos Aires", "America/Argentina/Buenos_Aires"),
+    "utc": ("UTC", "UTC"),
+    "gmt": ("GMT", "UTC"),
+}
+
+_MONTH_MAP = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
+
+
+def _resolve_city_tz(city_raw: str) -> Optional[Tuple[str, Any]]:
+    key = re.sub(r"\s+", " ", (city_raw or "").strip().lower())
+    key = re.sub(r"\s+(?:right\s+now|now|today|currently|at\s+the\s+moment)$", "", key).strip()
+    key = re.sub(r"^the\s+", "", key).strip()
+    entry = _CITY_TIMEZONES.get(key)
+    if not entry:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        return entry[0], ZoneInfo(entry[1])
+    except Exception:
+        return None
+
+
+def _parse_calendar_target(phrase: str, today: _dt.date) -> Optional[Tuple[str, _dt.date]]:
+    low = re.sub(r"\s+", " ", phrase.strip().lower().rstrip("?.!"))
+    fixed_holidays = {
+        "christmas": ("Christmas Day", 12, 25),
+        "christmas day": ("Christmas Day", 12, 25),
+        "xmas": ("Christmas Day", 12, 25),
+        "christmas eve": ("Christmas Eve", 12, 24),
+        "new year": ("New Year's Day", 1, 1),
+        "new years": ("New Year's Day", 1, 1),
+        "new year's day": ("New Year's Day", 1, 1),
+        "new year's eve": ("New Year's Eve", 12, 31),
+        "halloween": ("Halloween", 10, 31),
+        "valentine's day": ("Valentine's Day", 2, 14),
+        "valentines day": ("Valentine's Day", 2, 14),
+        "st patrick's day": ("St Patrick's Day", 3, 17),
+        "st patricks day": ("St Patrick's Day", 3, 17),
+    }
+    if low in fixed_holidays:
+        lbl, mon, day = fixed_holidays[low]
+        cand = _dt.date(today.year, mon, day)
+        if cand < today:
+            cand = _dt.date(today.year + 1, mon, day)
+        return lbl, cand
+    # "20 July 1969" or "July 20, 1969" or "15 March"
+    m_dmy = re.fullmatch(r"(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:,?\s+(\d{4}))?", low)
+    if m_dmy and m_dmy.group(2) in _MONTH_MAP:
+        d, m, y = int(m_dmy.group(1)), _MONTH_MAP[m_dmy.group(2)], int(m_dmy.group(3)) if m_dmy.group(3) else today.year
+        try:
+            cand = _dt.date(y, m, d)
+            if not m_dmy.group(3) and cand < today:
+                cand = _dt.date(y + 1, m, d)
+            return cand.strftime("%d %B %Y"), cand
+        except ValueError:
+            return None
+    m_mdy = re.fullmatch(r"([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?", low)
+    if m_mdy and m_mdy.group(1) in _MONTH_MAP:
+        m, d, y = _MONTH_MAP[m_mdy.group(1)], int(m_mdy.group(2)), int(m_mdy.group(3)) if m_mdy.group(3) else today.year
+        try:
+            cand = _dt.date(y, m, d)
+            if not m_mdy.group(3) and cand < today:
+                cand = _dt.date(y + 1, m, d)
+            return cand.strftime("%d %B %Y"), cand
+        except ValueError:
+            return None
+    return None
 
 
 def handle_datetime(last_user: str, now: Optional[_dt.datetime] = None) -> Optional[str]:
+    now = now or _dt.datetime.now().astimezone()
+    today = now.date()
+
+    # 1. Live world clock ("what time is it in Tokyo right now")
+    m_city = _TIME_IN_CITY_RE.search(last_user.strip())
+    if m_city:
+        resolved = _resolve_city_tz(m_city.group(1))
+        if resolved:
+            label, tzinfo = resolved
+            there = now.astimezone(tzinfo)
+            off = there.utcoffset() or _dt.timedelta(0)
+            off_h = off.total_seconds() / 3600.0
+            off_str = f"UTC{off_h:+.0f}" if off_h.is_integer() else f"UTC{off_h:+.1f}"
+            return (
+                f"It's currently **{there.strftime('%H:%M')}** ({there.strftime('%I:%M %p').lstrip('0')}) "
+                f"in **{label}** ({there.tzname() or off_str}, {off_str}) — "
+                f"**{there.strftime('%A')} {there.day} {there.strftime('%B %Y')}**."
+            )
+
+    # 2. Time-zone difference between two cities
+    m_diff = _TIME_DIFF_RE.search(last_user.strip())
+    if m_diff:
+        r1 = _resolve_city_tz(m_diff.group(1))
+        r2 = _resolve_city_tz(m_diff.group(2))
+        if r1 and r2:
+            t1, t2 = now.astimezone(r1[1]), now.astimezone(r2[1])
+            diff_h = ((t2.utcoffset() or _dt.timedelta(0)) - (t1.utcoffset() or _dt.timedelta(0))).total_seconds() / 3600.0
+            if abs(diff_h) < 1e-6:
+                return f"**{r1[0]}** and **{r2[0]}** are currently on the **same time** ({t1.strftime('%H:%M')})."
+            ahead = r2[0] if diff_h > 0 else r1[0]
+            behind = r1[0] if diff_h > 0 else r2[0]
+            hrs = abs(diff_h)
+            hrs_s = f"{int(hrs)} hour{'s' if int(hrs) != 1 else ''}" if hrs.is_integer() else f"{hrs:.1f} hours"
+            return (
+                f"**{ahead}** is currently **{hrs_s} ahead** of **{behind}** "
+                f"({r1[0]}: **{t1.strftime('%H:%M')}**, {r2[0]}: **{t2.strftime('%H:%M')}**)."
+            )
+
+    # 3. Calendar countdown ("how many days until Christmas")
+    m_until = _DAYS_UNTIL_RE.search(last_user.strip())
+    if m_until:
+        parsed = _parse_calendar_target(m_until.group(1), today)
+        if parsed:
+            lbl, target = parsed
+            delta = (target - today).days
+            if delta == 0:
+                return f"**Today is {lbl}** ({target.strftime('%A %d %B %Y')})!"
+            return (
+                f"There {'is' if delta == 1 else 'are'} **{delta} day{'s' if delta != 1 else ''}** until "
+                f"**{lbl}** ({target.strftime('%A')} {target.day} {target.strftime('%B %Y')}), "
+                f"counting from today ({today.strftime('%d %B %Y')})."
+            )
+
+    # 4. Day of week for a historical or future date ("what day of the week was 20 July 1969")
+    m_dow = _DAY_OF_WEEK_RE.search(last_user.strip())
+    if m_dow and re.search(r"\d{4}", m_dow.group(1)):
+        parsed = _parse_calendar_target(m_dow.group(1), today)
+        if parsed:
+            _lbl, target = parsed
+            tense = "was a" if target < today else ("is a" if target == today else "will be a")
+            return f"{target.day} {target.strftime('%B %Y')} {tense} **{target.strftime('%A')}**."
+
     wants_date = bool(_DATE_RE.search(last_user))
-    wants_time = bool(_TIME_RE.search(last_user)) and not _TIME_ELSEWHERE_RE.search(last_user)
+    wants_time = bool(_TIME_RE.search(last_user)) and not _TIME_IN_CITY_RE.search(last_user)
     if not (wants_date or wants_time):
         return None
-    now = now or _dt.datetime.now().astimezone()
     tz = now.tzname() or "local time"
     date_str = f"{now.strftime('%A')} {now.day} {now.strftime('%B %Y')}"
     time_str = now.strftime("%H:%M")
@@ -266,11 +488,36 @@ def _fmt_num(v: float) -> str:
 def handle_arithmetic(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
     low = text.lower()
-    # percentages: "15% of 200", "15 percent of 200"
-    m = re.fullmatch(r"(?:what(?:'?s|\s+is)\s+|calculate\s+|whats\s+)?(-?\d+(?:\.\d+)?)\s*(?:%|percent|per\s+cent)\s+of\s+(-?\d+(?:\.\d+)?)", low)
+    # Currency-aware tip / VAT / tax: "what is 15% tip on £47.60", "20% vat on $100"
+    m_tip = re.search(
+        r"(?:what(?:'?s|\s+is)\s+(?:a\s+|an\s+|the\s+)?|calculate\s+(?:a\s+)?|whats\s+(?:a\s+)?)?"
+        r"(\d+(?:\.\d+)?)\s*(?:%|percent|per\s+cent)\s+(tip|vat|tax|service\s+charge|markup|interest)\s+(?:on|of|for)\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)",
+        low,
+    )
+    if m_tip:
+        pct = float(m_tip.group(1))
+        kind_raw = m_tip.group(2)
+        kind = "VAT" if kind_raw.lower() == "vat" else kind_raw
+        cur = m_tip.group(3) or ""
+        base = float(m_tip.group(4).replace(",", ""))
+        extra = base * pct / 100.0
+        total = base + extra
+        return (
+            f"A **{_fmt_num(pct)}% {kind}** on {cur}{base:,.2f} is **{cur}{extra:,.2f}** "
+            f"(bringing the total to **{cur}{total:,.2f}**)."
+        )
+    # percentages: "15% of 200", "15 percent of £200"
+    m = re.fullmatch(
+        r"(?:what(?:'?s|\s+is)\s+|calculate\s+|whats\s+)?(-?\d+(?:\.\d+)?)\s*(?:%|percent|per\s+cent)\s+of\s+([£$€])?(-?\d+(?:,\d{3})*(?:\.\d+)?)",
+        low,
+    )
     if m:
-        a, b = float(m.group(1)), float(m.group(2))
-        return f"{_fmt_num(a)}% of {_fmt_num(b)} is **{_fmt_num(a * b / 100.0)}**."
+        a = float(m.group(1))
+        cur = m.group(2) or ""
+        b = float(m.group(3).replace(",", ""))
+        res = a * b / 100.0
+        res_fmt = f"{cur}{res:,.2f}" if cur else _fmt_num(res)
+        return f"{_fmt_num(a)}% of {cur}{_fmt_num(b)} is **{res_fmt}**."
     m = re.fullmatch(r"(?:what(?:'?s|\s+is)\s+(?:the\s+)?|calculate\s+(?:the\s+)?|whats\s+(?:the\s+)?)?square\s+root\s+of\s+(\d+(?:\.\d+)?)", low)
     if m:
         a = float(m.group(1))
@@ -349,6 +596,13 @@ def _from_celsius(v: float, u: str) -> float:
     return v if u == "C" else v * 9 / 5 + 32 if u == "F" else v + 273.15
 
 
+_COMPOUND_CONVERT_RE = re.compile(
+    r"(?:convert\s+|what\s+is\s+|what'?s\s+|how\s+much\s+is\s+)?"
+    r"(\d+(?:\.\d+)?)\s*(stone|stones|st|feet|foot|ft|pounds|pound|lbs|lb|hours|hour|hrs|hr)\s*"
+    r"(?:and\s+)?(\d+(?:\.\d+)?)\s*(pounds|pound|lbs|lb|inches|inch|in|ounces|ounce|oz|minutes|minute|mins|min)\s+"
+    r"(?:to|in|into|as)\s+([a-z/°][a-z/ ]{0,22}?)\s*$",
+    re.I,
+)
 _CONVERT_RE = re.compile(
     r"(?:convert\s+|what\s+is\s+|what'?s\s+|how\s+much\s+is\s+|how\s+many\s+[a-z/ ]+\s+(?:is|are|in)\s+)?"
     r"(-?\d+(?:\.\d+)?)\s*(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s+(?:to|in|into|as)\s+(?:degrees?\s+)?([a-z/°][a-z/ ]{0,22}?)\s*$",
@@ -358,6 +612,10 @@ _HOW_MANY_RE = re.compile(
     r"how\s+many\s+([a-z/ ]{1,22}?)\s+(?:are\s+)?(?:in|is)\s+(-?\d+(?:\.\d+)?)\s*([a-z/ ]{1,22}?)\s*$",
     re.I,
 )
+# time (seconds) for compound duration conversions
+_reg("time", "seconds", 1.0, "second", "sec", "secs", "s")
+_reg("time", "minutes", 60.0, "minute", "min", "mins")
+_reg("time", "hours", 3600.0, "hour", "hr", "hrs")
 
 
 def _norm_unit(u: str) -> str:
@@ -366,6 +624,16 @@ def _norm_unit(u: str) -> str:
 
 def handle_unit_conversion(last_user: str) -> Optional[str]:
     text = last_user.strip().rstrip("?.! ")
+    # 0. Compound imperial / mixed units ("5 stone 4 pounds to kilograms", "5 ft 10 in to cm")
+    mc = _COMPOUND_CONVERT_RE.search(text)
+    if mc:
+        v1, u1, v2, u2, u_to = float(mc.group(1)), _norm_unit(mc.group(2)), float(mc.group(3)), _norm_unit(mc.group(4)), _norm_unit(mc.group(5))
+        f1, f2, ft = _UNIT_ALIASES.get(u1), _UNIT_ALIASES.get(u2), _UNIT_ALIASES.get(u_to)
+        if f1 and f2 and ft and f1[0] == f2[0] == ft[0]:
+            total_base = v1 * _LINEAR[f1[1]][1] + v2 * _LINEAR[f2[1]][1]
+            out = total_base / _LINEAR[ft[1]][1]
+            return f"{_fmt_num(v1)} {f1[1]} {_fmt_num(v2)} {f2[1]} is **{_fmt_num(round(out, 4))} {ft[1]}**."
+
     m = _CONVERT_RE.search(text)
     if m:
         val, u_from, u_to = float(m.group(1)), _norm_unit(m.group(2)), _norm_unit(m.group(3))
@@ -551,6 +819,8 @@ def _explain_function(fn: ast.AST) -> str:
         if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Slice) and isinstance(n.slice.step, ast.UnaryOp):
             behaviours.append("uses Python's slice `[::-1]` to walk the sequence backwards, which reverses it")
             break
+    if any(isinstance(n, ast.Assert) for n in ast.walk(fn)):
+        behaviours.append("checks assertions to verify expected outputs")
     if any(isinstance(n, ast.Raise) for n in ast.walk(fn)):
         behaviours.append("raises an error for invalid input")
     rets = [n for n in ast.walk(fn) if isinstance(n, ast.Return) and n.value is not None]
@@ -911,6 +1181,23 @@ _EXPLAIN_PREV_RE = re.compile(
 )
 
 
+_PRONOUN_FACT_FOLLOWUP_RE = re.compile(
+    r"^\s*(when|where|who|how|why)\s+(?:did|was|were|is|does|do)\s+(he|she|they|it)\s+([^?.!]{2,60})\??$",
+    re.I,
+)
+
+
+def _clean_prev_answer_text(raw: str) -> str:
+    cleaned = re.sub(r"\[Layer 01[^\]]*\]", "", raw or "")
+    cleaned = re.sub(r"\[Verified by Aureon[^\]]*\]", "", cleaned)
+    cleaned = re.sub(r"```.*?```", "", cleaned, flags=re.S)
+    cleaned = re.sub(r"(?m)^#{1,6}\s+.*$", "", cleaned)
+    cleaned = re.sub(r"\*\*Matched `SKILL\.md` Guides:\*\*.*", "", cleaned)
+    cleaned = re.sub(r"\*\*Goal:\*\*.*", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
 def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
     if not prior:
         return None
@@ -934,13 +1221,36 @@ def handle_conversational_followup(last_user: str, prior: Sequence[Turn]) -> Opt
             except Exception:
                 pass
 
+    # 1b. Pronoun factual follow-up ("when did he invent it?", "where was he working?")
+    m_pro = _PRONOUN_FACT_FOLLOWUP_RE.match(text)
+    if m_pro and prev_asst:
+        qword, _pron, rest = m_pro.group(1).lower(), m_pro.group(2).lower(), m_pro.group(3).lower()
+        clean_prev = _clean_prev_answer_text(prev_asst)
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean_prev) if len(s.strip()) >= 15]
+        rest_toks = [w for w in re.findall(r"[a-z]{3,}", rest) if w not in {"the", "that", "this", "with", "from", "time"}]
+        best_sent = ""
+        best_score = -1
+        for s in sents:
+            s_low = s.lower()
+            sc = sum(2 for t in rest_toks if t[:5] in s_low)
+            if qword == "when" and re.search(r"\b(?:1\d{3}|20\d{2})\b", s):
+                sc += 4
+            elif qword == "where" and re.search(r"\b(?:at|in)\s+[A-Z][A-Za-z]{2,}\b", s):
+                sc += 3
+            elif qword == "who" and re.search(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\b", s):
+                sc += 3
+            if sc > best_score:
+                best_score = sc
+                best_sent = s
+        if best_sent and best_score >= 3:
+            return f"From what we just covered: {best_sent}"
+
     # 2. Explain/simplify the immediately preceding non-code answer (never look up Wikipedia "Explanation")
     if _EXPLAIN_PREV_RE.match(text) and prev_asst:
-        cleaned = re.sub(r"\[Layer 01[^\]]*\]", "", prev_asst)
-        cleaned = re.sub(r"\[Verified by Aureon[^\]]*\]", "", cleaned).strip()
+        cleaned = _clean_prev_answer_text(prev_asst)
         if not cleaned:
             return "There wasn't anything concrete in my last message to explain — tell me what topic or code you'd like me to break down."
-        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", cleaned)) if len(s.strip()) >= 12]
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 12]
         if sents:
             bullets = "\n".join(f"- {s}" for s in sents[:3])
             return f"In plain terms, based on what we just covered ({prev_user.strip()[:80]}):\n{bullets}"
@@ -985,9 +1295,197 @@ _SPLIT_BILL_RE = re.compile(
 )
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Multi-Turn Budget / Numerical Scenario Working-Memory Ledger
+# ─────────────────────────────────────────────────────────────────────────────
+
+_INCOME_RE = re.compile(
+    r"\b(?:i\s+earn|income(?:\s+is)?|salary(?:\s+is)?|make|bring\s+home|take\s+home)\s+(?:about\s+)?([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
+    re.I,
+)
+_EXPENSE_ITEM_RE = re.compile(
+    r"\b([a-z][a-z ]{1,20}?)\s+(?:is|are|costs?)\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
+    re.I,
+)
+_EXPENSE_SKIP = {"i", "it", "income", "salary", "pay", "budget", "rate", "total", "savings", "goal", "target", "that", "this", "which", "what"}
+_BUDGET_DELTA_PCT_RE = re.compile(
+    r"\b(?:what\s+if|suppose|if)\s+(?:my\s+)?([a-z][a-z ]{1,20}?)\s+(go(?:es)?\s+up|increases?|rises?|go(?:es)?\s+down|decreases?|drops?|falls?)\s+by\s+(\d+(?:\.\d+)?)\s*(?:%|\bpercent\b)",
+    re.I,
+)
+_BUDGET_DELTA_ABS_RE = re.compile(
+    r"\b(?:what\s+if|suppose|if)\s+(?:my\s+)?([a-z][a-z ]{1,20}?)\s+(go(?:es)?\s+up|increases?|rises?|go(?:es)?\s+down|decreases?|drops?|falls?)\s+by\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
+    re.I,
+)
+_SAVE_GOAL_RE = re.compile(
+    r"\bhow\s+many\s+(months?|weeks?|years?)\s+(?:to|will\s+it\s+take\s+to|would\s+it\s+take\s+to)\s+save\s+([£$€])?(\d+(?:,\d{3})*(?:\.\d+)?)\b",
+    re.I,
+)
+
+
+def _extract_budget_state(turns: Sequence[Turn]) -> Dict[str, Any]:
+    state: Dict[str, Any] = {"income": None, "currency": "£", "expenses": {}}
+    for t in turns:
+        if t.get("role") != "user":
+            continue
+        txt = str(t.get("content") or "")
+        m_inc = _INCOME_RE.search(txt)
+        if m_inc:
+            if m_inc.group(1):
+                state["currency"] = m_inc.group(1)
+            state["income"] = float(m_inc.group(2).replace(",", ""))
+        for m_exp in _EXPENSE_ITEM_RE.finditer(txt):
+            label = re.sub(r"^(?:my|and|the|monthly|weekly)\s+", "", m_exp.group(1).strip().lower()).strip()
+            if not label or label in _EXPENSE_SKIP or len(label.split()) > 2:
+                continue
+            if m_exp.group(2):
+                state["currency"] = m_exp.group(2)
+            state["expenses"][label] = float(m_exp.group(3).replace(",", ""))
+        # Apply any prior what-if delta mutations in sequence
+        m_dp = _BUDGET_DELTA_PCT_RE.search(txt)
+        if m_dp and state["expenses"]:
+            item = m_dp.group(1).strip().lower()
+            if item in state["expenses"]:
+                pct = float(m_dp.group(3))
+                sign = 1.0 if re.search(r"up|increas|ris", m_dp.group(2), re.I) else -1.0
+                state["expenses"][item] = round(state["expenses"][item] * (1.0 + sign * pct / 100.0), 2)
+        else:
+            m_da = _BUDGET_DELTA_ABS_RE.search(txt)
+            if m_da and state["expenses"]:
+                item = m_da.group(1).strip().lower()
+                if item in state["expenses"]:
+                    amt = float(m_da.group(4).replace(",", ""))
+                    sign = 1.0 if re.search(r"up|increas|ris", m_da.group(2), re.I) else -1.0
+                    state["expenses"][item] = round(max(0.0, state["expenses"][item] + sign * amt), 2)
+    return state
+
+
+def handle_budget_and_followup(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    text = last_user.strip()
+    low = text.lower()
+
+    # Case 1: Fresh budget setup + leftover question in the current turn
+    m_inc = _INCOME_RE.search(text)
+    if m_inc and re.search(r"\b(left|leftover|remaining|spare|save|surplus|budget)\b", low):
+        st = _extract_budget_state([{"role": "user", "content": text}])
+        if st["income"] is not None and st["expenses"]:
+            cur = st["currency"]
+            tot_exp = sum(st["expenses"].values())
+            left = st["income"] - tot_exp
+            breakdown = " + ".join(f"{k} ({cur}{v:,.2f})" for k, v in st["expenses"].items())
+            return (
+                f"With income of **{cur}{st['income']:,.2f}** and expenses of **{cur}{tot_exp:,.2f}** "
+                f"({breakdown}), you have **{cur}{left:,.2f}** left each month."
+            )
+
+    # Case 2: Follow-up percentage/absolute change ("what if rent goes up by 10%?")
+    m_dp = _BUDGET_DELTA_PCT_RE.search(text)
+    m_da = _BUDGET_DELTA_ABS_RE.search(text) if not m_dp else None
+    if (m_dp or m_da) and prior:
+        st = _extract_budget_state(prior)
+        if st["income"] is not None and st["expenses"]:
+            cur = st["currency"]
+            if m_dp:
+                item = m_dp.group(1).strip().lower()
+                if item in st["expenses"]:
+                    old_val = st["expenses"][item]
+                    pct = float(m_dp.group(3))
+                    up = bool(re.search(r"up|increas|ris", m_dp.group(2), re.I))
+                    delta = round(old_val * pct / 100.0, 2)
+                    new_val = round(old_val + delta if up else max(0.0, old_val - delta), 2)
+                    st["expenses"][item] = new_val
+                    tot_exp = sum(st["expenses"].values())
+                    left = st["income"] - tot_exp
+                    verb = "increases" if up else "decreases"
+                    return (
+                        f"If **{item}** {verb} by {_fmt_num(pct)}% ({'+' if up else '-'}{cur}{delta:,.2f}), "
+                        f"**{item}** becomes **{cur}{new_val:,.2f}** (total expenses: **{cur}{tot_exp:,.2f}**), "
+                        f"leaving you **{cur}{left:,.2f}** per month."
+                    )
+            elif m_da:
+                item = m_da.group(1).strip().lower()
+                if item in st["expenses"]:
+                    old_val = st["expenses"][item]
+                    amt = float(m_da.group(4).replace(",", ""))
+                    up = bool(re.search(r"up|increas|ris", m_da.group(2), re.I))
+                    new_val = round(old_val + amt if up else max(0.0, old_val - amt), 2)
+                    st["expenses"][item] = new_val
+                    tot_exp = sum(st["expenses"].values())
+                    left = st["income"] - tot_exp
+                    return (
+                        f"Updating **{item}** from {cur}{old_val:,.2f} to **{cur}{new_val:,.2f}** brings total expenses to "
+                        f"**{cur}{tot_exp:,.2f}**, leaving **{cur}{left:,.2f}** per month."
+                    )
+
+    # Case 3: Savings timeline follow-up ("how many months to save £10000 at that new rate?")
+    m_sav = _SAVE_GOAL_RE.search(text)
+    if m_sav and prior:
+        st = _extract_budget_state(prior)
+        if st["income"] is not None and st["expenses"]:
+            cur = m_sav.group(2) or st["currency"]
+            goal = float(m_sav.group(3).replace(",", ""))
+            monthly = st["income"] - sum(st["expenses"].values())
+            if monthly <= 0:
+                return f"At your current rate ({cur}{monthly:,.2f}/month), expenses meet or exceed income, so you wouldn't reach {cur}{goal:,.2f} without cutting costs or increasing income."
+            exact_months = goal / monthly
+            full_months = math.ceil(exact_months)
+            return (
+                f"At **{cur}{monthly:,.2f}/month**, saving **{cur}{goal:,.2f}** takes **{exact_months:.2f} months** "
+                f"— so **{full_months} full months** (`{cur}{goal:,.2f} ÷ {cur}{monthly:,.2f}`)."
+            )
+    return None
+
+
+_PARALLEL_MACHINES_RE = re.compile(
+    r"\bif\s+(\d+(?:\.\d+)?)\s+([a-z]+)\s+takes?\s+(\d+(?:\.\d+)?)\s+(minutes?|mins?|hours?|hrs?|seconds?|secs?|days?)\s+to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+([a-z]+)"
+    r".{0,40}how\s+long\s+(?:does|do|would|will)\s+(\d+(?:\.\d+)?)\s+[a-z]+\s+take\s+to\s+(?:make|produce|build|print)\s+(\d+(?:\.\d+)?)\s+[a-z]+",
+    re.I,
+)
+_SNAIL_CLIMB_RE = re.compile(
+    r"\bclimbs?\s+(\d+(?:\.\d+)?)\s*(metres?|meters?|m|feet|ft)\s+up\s+a\s+(\d+(?:\.\d+)?)[- ]?(?:metres?|meters?|m|feet|ft)\s+(?:wall|well|pole|tree)"
+    r".{0,40}(?:slips?|slides?|falls?)\s+(?:back\s+|down\s+)?(\d+(?:\.\d+)?)\s*(?:metres?|meters?|m|feet|ft)",
+    re.I,
+)
+
+
 def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
     text = last_user.strip()
     low = text.lower()
+
+    # 0a. Parallel rate / machines-widgets word problem
+    m_pm = _PARALLEL_MACHINES_RE.search(text)
+    if m_pm:
+        n1, workers, t1, unit, w1, items, n2, w2 = (
+            float(m_pm.group(1)), m_pm.group(2), float(m_pm.group(3)), m_pm.group(4),
+            float(m_pm.group(5)), m_pm.group(6), float(m_pm.group(7)), float(m_pm.group(8)),
+        )
+        if w1 > 0 and n2 > 0:
+            per_item_time = t1 * n1 / w1
+            ans = per_item_time * (w2 / n2)
+            return (
+                f"**{_fmt_num(ans)} {unit}**. Each machine takes {_fmt_num(per_item_time)} {unit} to make 1 {items.rstrip('s')}, "
+                f"so {_fmt_num(n2)} {workers} working in parallel produce {_fmt_num(w2)} {items} in **{_fmt_num(ans)} {unit}**."
+            )
+
+    # 0b. Climb-and-slip progress puzzle (snail on a wall)
+    m_sn = _SNAIL_CLIMB_RE.search(text)
+    if m_sn:
+        up, unit, height, slip = float(m_sn.group(1)), m_sn.group(2), float(m_sn.group(3)), float(m_sn.group(4))
+        if up >= height:
+            return f"**1 day** — it climbs {_fmt_num(up)} {unit} on day 1 and reaches the top before nightfall."
+        net = up - slip
+        if net <= 0:
+            return f"It will never reach the top because it climbs {_fmt_num(up)} {unit} and slips back {_fmt_num(slip)} {unit} (zero or negative net daily progress)."
+        before_last = height - up
+        prior_days = math.ceil(before_last / net)
+        total_days = prior_days + 1
+        start_pos = prior_days * net
+        sing_u = unit[:-1] if unit.endswith("s") and len(unit) > 2 else ("foot" if unit == "feet" else unit)
+        net_u = sing_u if abs(net - 1.0) < 1e-9 else unit
+        return (
+            f"**{total_days} days** (not {math.ceil(height / net)}). "
+            f"It nets {_fmt_num(net)} {net_u}/day, so after {prior_days} full days and nights it sits at **{_fmt_num(start_pos)} {unit}**; "
+            f"during **day {total_days}**, it climbs {_fmt_num(up)} {unit} to reach the **{_fmt_num(height)}-{sing_u}** top and doesn't slip back."
+        )
 
     # 1. Categorical syllogism (All A are B, All B are C -> Are all A C? / Are all C A?)
     m_syl = _SYLLOGISM_RE.search(text)
@@ -1087,14 +1585,38 @@ def handle_reasoning_and_logic(last_user: str) -> Optional[str]:
 def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     """Return {"reply", "handler", ...} for confidently-handled everyday turns, else None."""
     text = (last_user or "").strip()
-    if not text or len(text) > 400 or "```" in text:
+    if not text or len(text) > 5000:
         return None
     prior = [t for t in prior if t.get("role") in ("user", "assistant")]
+
+    # Practical text transforms (summarize/rewrite/draft/haiku/live Wikivoyage/how-to) allow longer pasted text
+    try:
+        from aureon.intelligence.practical_assistant import try_practical_assistant
+
+        prac = try_practical_assistant(text)
+        if prac and prac.get("reply"):
+            return prac
+    except Exception:
+        pass
+
+    # Multi-language dev, git, pytest generator, Python error diagnostics & bare-snippet bug catcher
+    try:
+        from aureon.intelligence.dev_assistant import try_dev_assistant
+
+        dev = try_dev_assistant(text)
+        if dev and dev.get("reply"):
+            return dev
+    except Exception:
+        pass
+
+    if len(text) > 500 or "```" in text:
+        return None
 
     code_res = handle_code_followup(text, prior)
     if code_res:
         return {**code_res, "handler": f"code_followup_{code_res.get('action')}"}
     for handler_name, fn in (
+        ("budget_scenario", lambda: handle_budget_and_followup(text, prior)),
         ("conversational_followup", lambda: handle_conversational_followup(text, prior)),
         ("topic_recall", lambda: handle_topic_recall(text, prior)),
         ("profile_memory", lambda: handle_profile(text, prior)),

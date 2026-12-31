@@ -74,6 +74,7 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
         "bisect",
         "collections",
         "copy",
+        "csv",
         "dataclasses",
         "decimal",
         "enum",
@@ -81,6 +82,7 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
         "functools",
         "hashlib",
         "heapq",
+        "io",
         "itertools",
         "json",
         "math",
@@ -195,6 +197,14 @@ def is_unified_coding_prompt(prompt: str) -> bool:
     text = str(prompt or "").strip()
     if not text or _NON_CODING_EXCLUSION_RE.search(text):
         return False
+    # Never send explicit non-Python language requests (JS, SQL, PowerShell, Bash, Git, etc.) into the Python-only AST sandbox
+    try:
+        from aureon.intelligence.dev_assistant import is_non_python_dev_request
+
+        if is_non_python_dev_request(text):
+            return False
+    except Exception:
+        pass
     if _UNIFIED_CODING_RE.search(text):
         return True
     # Explicit fenced Python code paired with fix/repair/test/assert verbs

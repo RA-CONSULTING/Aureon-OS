@@ -825,6 +825,23 @@ def _extract_search_topic(query: str) -> str:
     import re as _re
 
     query = _normalize_common_aliases(query)
+    # Strip audience/style tails ("like I'm 10 years old", "ELI5", "pros and cons") before keyword extraction
+    query = _re.sub(
+        r"(?i)\b(?:like\s+i'?m\s+(?:five|ten|\d+)(?:\s+years?\s+old)?|like\s+a\s+\d+[- ]year[- ]old|"
+        r"eli5|for\s+(?:kids|a\s+child|beginners)|in\s+(?:plain\s+english|simple\s+words)|"
+        r"pros\s+and\s+cons|advantages\s+and\s+disadvantages)\b",
+        " ",
+        query,
+    )
+    # For factual yes/no or either-or questions ("is a tomato a fruit or a vegetable"), isolate the subject cleanly
+    m_either = _re.match(
+        r"^\s*(?:is|are|was|were)\s+(?:a|an|the)?\s*([A-Za-z][A-Za-z0-9'\- ]{1,35}?)\s+(?:a|an)\s+[A-Za-z][A-Za-z\- ]{1,25}\s+or\s+(?:a|an)?\s*[A-Za-z][A-Za-z\- ]{1,25}\s*\??$",
+        query.strip(),
+        _re.I,
+    )
+    if m_either:
+        return m_either.group(1).strip()
+
     cleaned = _re.sub(
         r"(?i)\b(please|can\s+you|could\s+you|tell\s+me\s+about|what\s+is|what\s+are|what\s+was|what\s+were|what\s+causes?|"
         r"what\s+are\s+the\s+symptoms\s+of|how\s+do\s+i|how\s+to|"
@@ -840,6 +857,7 @@ def _extract_search_topic(query: str) -> str:
         " ",
         query or "",
     )
+    cleaned = _re.sub(r"^(?:is|are|was|were|can|do|does|did)\s+(?:(?:a|an|the)\s+)?", "", cleaned.strip(), flags=_re.I)
     cleaned = _re.sub(r"[^A-Za-z0-9\s\-+.]", " ", cleaned)
     cleaned = _re.sub(r"\s+", " ", cleaned).strip()
     cleaned = _re.sub(r"(?i)^(?:a|an)\s+", "", cleaned)
@@ -885,13 +903,46 @@ def _clean_encyclopedia_text(text: str) -> str:
     # Remove IPA phonetic brackets like [tuʁ ɛfɛl] or respelling parentheticals like (əb-SID-ee-ən ob-)
     t = _re.sub(r"\[[^\]]{1,60}[ˈˌəɛɪɔʊʌɑæʃʒθðŋʁɲɾ][^\]]{0,60}\]", "", t)
     t = _re.sub(r"\([^)]{0,45}[ˈˌəɛɪɔʊʌɑæʃʒθðŋ][^\)]{0,45}\)", "", t)
-    # Remove empty/half-empty parenthetical pronunciation stubs: "()", "(; )", "( ; )", "(; DNA)" -> "(DNA)"
+    # Remove empty/half-empty parenthetical pronunciation stubs: "()", "(; )", "( ; )", "(US:, UK:; Solanum...)" -> "(Solanum...)"
+    t = _re.sub(r"\(\s*(?:(?:US|UK|UK/US|US/UK)\s*:\s*[,;]?\s*)+", "(", t)
     t = _re.sub(r"\(\s*[;,: ]*\s*\)", "", t)
     t = _re.sub(r"\(\s*[;,]+\s*", "(", t)
     t = _re.sub(r"\s*[;,]+\s*\)", ")", t)
     t = _re.sub(r"\s+([,.;:!?])", r"\1", t)
     t = _re.sub(r"\s{2,}", " ", t)
     return t.strip()
+
+
+def _split_clean_sentences(text: str) -> list[str]:
+    """Split prose into sentences without breaking on abbreviations like i.e., e.g., Dr., St., U.S., c., No."""
+    import re as _re
+
+    protected = _re.sub(
+        r"\b(i\.e|e\.g|Dr|Mr|Mrs|Ms|Prof|St|vs|etc|U\.S|U\.K|No|c)\.",
+        lambda m: m.group(1).replace(".", "\x00") + "\x00",
+        text or "",
+    )
+    parts = [p.replace("\x00", ".").strip() for p in _re.split(r"(?<=[.!?])\s+", protected) if p.strip()]
+    return parts
+
+
+def _trim_to_complete_sentence(text: str, max_chars: int) -> str:
+    if len(text) <= max_chars:
+        return text
+    sents = _split_clean_sentences(text)
+    if not sents:
+        return text[:max_chars].rstrip(" ,;:-(")
+    kept: list[str] = []
+    used = 0
+    for s in sents:
+        add_len = len(s) + (1 if kept else 0)
+        if used + add_len > max_chars:
+            break
+        kept.append(s)
+        used += add_len
+    if kept:
+        return " ".join(kept).strip()
+    return sents[0][:max_chars].rstrip(" ,;:-(")
 
 
 def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 1350) -> str:
@@ -901,9 +952,9 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
     text = _clean_encyclopedia_text(extract)
     if len(text) <= max_chars:
         return text
-    sents = [s.strip() for s in _re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+    sents = _split_clean_sentences(text)
     if len(sents) <= 2:
-        return text[:max_chars]
+        return _trim_to_complete_sentence(text, max_chars)
     q_low = (query or "").lower()
     q_terms = {
         t.lower()
@@ -915,6 +966,7 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
     wants_who = bool(_re.match(r"^\s*who\s+(?:discovered|invented|wrote|painted|composed|built|created|founded|won|directed)\b", q_low))
     wants_when = bool(_re.match(r"^\s*when\s+(?:was|did|were)\b", q_low))
     wants_why = bool(_re.match(r"^\s*(?:why|what\s+causes?)\b", q_low))
+    m_or = _re.search(r"\b([a-z]{3,})\s+or\s+(?:a|an)?\s*([a-z]{3,})\b", q_low)
     chosen_idx = [0]
     if len(sents) >= 2 and not wants_who:
         chosen_idx.append(1)
@@ -934,6 +986,8 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
             hits += 2
         if wants_why and _re.search(r"\b(because|caused\s+by|due\s+to|result\s+of|occurs?\s+when|mechanism)\b", low_s):
             hits += 2
+        if m_or and m_or.group(1) in low_s and m_or.group(2) in low_s:
+            hits += 5
         if hits > 0:
             scored.append((hits, -idx))
     scored.sort(reverse=True)
@@ -949,7 +1003,7 @@ def _select_relevant_sentences(extract: str, query: str, *, max_chars: int = 135
             chosen_idx.append(idx)
             used_len += len(sents[idx]) + 1
     chosen_idx.sort()
-    return " ".join(sents[i] for i in chosen_idx)[:max_chars]
+    return _trim_to_complete_sentence(" ".join(sents[i] for i in chosen_idx), max_chars)
 
 
 def _wikipedia_search_candidates(query: str) -> list[str]:
@@ -976,22 +1030,32 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
     clean_q = " ".join((query or "").split()).strip(" ?.!,'\"")
     # 0. Direct short title/event queries (e.g., "Great Fire of 1910", "2023 Canadian wildfires") go directly
     if clean_q and len(clean_q.split()) <= 5 and not _re.match(
-        r"^(?:who|what|where|when|why|how|tell|explain|describe|define|find|list|give|compare)\b",
+        r"^(?:who|what|where|when|why|how|is|are|was|were|does|do|did|can|tell|explain|describe|define|find|list|give|compare)\b",
         clean_q,
         _re.I,
     ):
         return [clean_q]
-    # 1. High-signal technical / alphanumeric identifiers first (e.g., "CRISPR-Cas9", "GW150914", "LIGO")
-    tech = [
-        tok for tok in _re.findall(r"\b(?:[A-Z]{2,}[A-Za-z0-9\-]*|[A-Za-z]+-[A-Za-z0-9]+|[A-Z]+[0-9]{3,})\b", query or "")
-        if tok.lower() not in {"what", "where", "when", "nobel", "prize", "chemistry", "physics"}
-        and not _re.fullmatch(r"[IVX]+", tok)
-    ]
-    if tech:
-        joined_tech = " ".join(dict.fromkeys(tech))[:80]
-        if joined_tech not in cands:
-            cands.append(joined_tech)
-    # 2. Multi-word capitalized proper noun phrases (preserving years like "of 1910", excluding generic award phrases)
+    # 0a. Concise yes/no factual questions ("is Pluto a planet", "is Australia a continent", "does sound travel in space")
+    m_yn = _re.match(
+        r"^\s*(?:is|are|was|were)\s+(?:(?:a|an|the)\s+)?([A-Za-z][A-Za-z0-9'\-]{2,24})\s+(?:(?:a|an|the)\s+)?[A-Za-z]",
+        clean_q,
+        _re.I,
+    )
+    if m_yn:
+        subj = m_yn.group(1).strip()
+        if subj.lower() not in {"there", "this", "that", "it"}:
+            cands.append(subj.capitalize() if subj.islower() else subj)
+    if _re.match(r"^\s*(?:does|can)\s+sound\s+travel\s+in\s+(?:outer\s+)?space\b", clean_q, _re.I):
+        cands.extend(["Sound", "Outer space"])
+    # 0b. Explicit year + proper-noun event phrases FIRST (e.g., "1966 FIFA World Cup", "2024 Summer Olympics")
+    for m_yr in _re.finditer(
+        r"\b((?:1\d{3}|20\d{2})\s+[A-Z][A-Za-z0-9\-]+(?:\s+(?:(?:of|in|the)\s+)?[A-Z][A-Za-z0-9\-]+){1,4})\b",
+        query or "",
+    ):
+        yr_phrase = m_yr.group(1).strip()
+        if yr_phrase not in cands:
+            cands.append(yr_phrase)
+    # 1. Multi-word capitalized proper noun phrases (preserving years like "of 1910", excluding generic award phrases)
     for m in _re.finditer(
         r"\b([A-Z][A-Za-z0-9\-]+(?:\s+(?:(?:of|in|the)\s+)?(?:[A-Z][A-Za-z0-9\-]+|[IVX]+|[0-9]{4}|crater|telescope|model|event|fire|wildfires?)){1,4})\b",
         query or "",
@@ -1003,6 +1067,17 @@ def _wikipedia_search_candidates(query: str) -> list[str]:
             continue
         if phrase not in cands:
             cands.append(phrase)
+    # 2. High-signal technical / alphanumeric identifiers (e.g., "CRISPR-Cas9", "GW150914", "LIGO")
+    # Only promote ahead of multi-word phrases if NOT already subsumed by a longer proper-noun candidate (e.g. "FIFA" inside "1966 FIFA World Cup")
+    tech = [
+        tok for tok in _re.findall(r"\b(?:[A-Z]{2,}[A-Za-z0-9\-]*|[A-Za-z]+-[A-Za-z0-9]+|[A-Z]+[0-9]{3,})\b", query or "")
+        if tok.lower() not in {"what", "where", "when", "nobel", "prize", "chemistry", "physics", "uk", "us", "usa"}
+        and not _re.fullmatch(r"[IVX]+", tok)
+    ]
+    if tech:
+        joined_tech = " ".join(dict.fromkeys(tech))[:80]
+        if joined_tech not in cands and not any(joined_tech in c for c in cands):
+            cands.insert(0, joined_tech)
     # 3. Cleaned topic (top 3 words, top 2 words, then first distinctive word)
     topic = _extract_search_topic(query)
     words = [w for w in topic.split() if len(w) >= 3]
@@ -1050,6 +1125,11 @@ def _wikipedia_hit_is_relevant(query: str, title: str, extract: str) -> bool:
     title_low = title.lower()
     lead_low = f"{title} {extract[:360]}".lower()
 
+    # If the user asked about a specific 4-digit year (e.g. "2022 FIFA World Cup"), reject hits missing that year
+    q_years = _re.findall(r"\b(?:1[5-9]\d{2}|20\d{2})\b", q_clean)
+    if q_years and not any(y in f"{title} {extract[:1200]}" for y in q_years):
+        return False
+
     # Strict entity match for person / biography queries ("who is <Name>", "tell me about <Name>")
     if _re.match(r"^\s*(?:who\s+(?:is|was|are)|tell\s+me\s+about)\b", q_clean, _re.I) and 1 <= len(raw_toks) <= 3:
         lead_person = f"{title} {extract[:300]}".lower()
@@ -1089,6 +1169,8 @@ def _is_derivative_wiki_title(title: str, query: str) -> bool:
         return True
     if "replicas" in t_low or "derivatives" in t_low:
         return not any(k in q_low for k in ("replica", "derivative", "copy", "copies"))
+    if "capital punishment" in t_low and not any(k in q_low for k in ("punishment", "death penalty", "execution", "hanging")):
+        return True
     # Pop-culture adaptations (e.g. "Romeo + Juliet" 1996 film vs "Romeo and Juliet" play)
     if " + " in (title or "") and "+" not in (query or ""):
         return True
@@ -1134,6 +1216,68 @@ def _is_unrequested_media_extract(extract: str, query: str) -> bool:
     )
 
 
+def _fetch_wikipedia_incumbent_note(title: str, query: str, *, ttl_s: float = 300.0, timeout: float = DEFAULT_TIMEOUT) -> str:
+    """Pull live structured infobox facts (current officeholder or capital city) from Wikipedia rvsection=0."""
+    import re as _re
+
+    q_low = (query or "").lower()
+    wants_incumbent = bool(
+        _re.search(
+            r"^\s*who\s+is\s+(?:the\s+)?(?:current\s+)?(?:prime\s+minister|president|king|queen|monarch|mayor|governor|chancellor|pope|ceo|chief\s+executive|secretary[- ]general|taoiseach|first\s+minister|speaker)\b",
+            q_low,
+        )
+    )
+    wants_capital = bool(_re.search(r"\bcapital(?:\s+city)?\s+of\b", q_low))
+    if not (wants_incumbent or wants_capital):
+        return ""
+    rev_url = (
+        "https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0"
+        f"&redirects=1&titles={quote_plus(title)}&format=json"
+    )
+    rev_doc = get_json(rev_url, ttl_s=ttl_s, timeout=timeout, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.25)
+    if not isinstance(rev_doc, dict) or rev_doc.get("stale"):
+        return ""
+    wikitext = ""
+    for pg in (((rev_doc.get("query") or {}).get("pages")) or {}).values():
+        revs = pg.get("revisions") if isinstance(pg, dict) else None
+        if isinstance(revs, list) and revs and isinstance(revs[0], dict):
+            wikitext = str(revs[0].get("*") or "")
+            break
+    if not wikitext:
+        return ""
+    if wants_capital:
+        m_cap = _re.search(r"(?mi)^\|\s*capital\s*=\s*(.+)$", wikitext)
+        if not m_cap:
+            return ""
+        raw_c = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", m_cap.group(1))
+        raw_c = _re.sub(r"\{\{[^}]+\}\}", "", raw_c)
+        raw_c = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_c)
+        raw_c = _re.sub(r"<[^>]+>", "", raw_c)
+        cap_name = " ".join(raw_c.split()).strip(" ,;|*")
+        if cap_name and len(cap_name) <= 60:
+            return f"Capital: **{cap_name}**. "
+        return ""
+    m_inc = _re.search(r"(?mi)^\|\s*(?:incumbent|officeholder|leader_name1|ceo)\s*=\s*(.+)$", wikitext)
+    if not m_inc:
+        return ""
+    raw_val = m_inc.group(1).strip()
+    # Strip wiki markup: [[Andy Burnham]] -> Andy Burnham, [[Name|Display]] -> Display, {{...}} / <ref>...</ref>
+    raw_val = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|<!--.*?-->", "", raw_val)
+    raw_val = _re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", raw_val)
+    raw_val = _re.sub(r"\{\{[^}]+\}\}", "", raw_val)
+    raw_val = _re.sub(r"<[^>]+>", "", raw_val)
+    incumbent = " ".join(raw_val.split()).strip(" ,;|")
+    if not incumbent or len(incumbent) > 90:
+        return ""
+    m_since = _re.search(r"(?mi)^\|\s*(?:incumbent_since|incumbentsince|since)\s*=\s*(.+)$", wikitext)
+    since_clean = ""
+    if m_since:
+        sv = _re.sub(r"<ref[^>]*>.*?</ref>|<ref[^/]*/>|\{\{[^}]+\}\}|\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", m_since.group(1))
+        since_clean = " ".join(sv.split()).strip(" ,;|")
+    since_bit = f" (in office since {since_clean})" if since_clean and len(since_clean) <= 45 else ""
+    return f"Current incumbent: **{incumbent}**{since_bit}. "
+
+
 def _fetch_wikipedia_layer01(
     query: str,
     *,
@@ -1149,6 +1293,7 @@ def _fetch_wikipedia_layer01(
     import re as _re_why
 
     is_demographics_q = any(c.startswith("Demographics of ") for c in candidates)
+    is_capital_q = bool(_re_why.search(r"\bcapital(?:\s+city)?\s+of\b", query or "", _re_why.I))
     topic_single = _extract_search_topic(query).strip()
     is_single_noun_why = bool(
         not is_demographics_q
@@ -1174,12 +1319,14 @@ def _fetch_wikipedia_layer01(
         else:
             candidates = [full_q] + [c for c in candidates if c != full_q]
     observed_at = _utc_now_iso()
-    # Direct exact-title MediaWiki lookup for concise title, single-noun why, or demographics queries
-    if len(candidates) == 1 or is_demographics_q or is_single_noun_why:
+    # Direct exact-title MediaWiki lookup for concise title, single-noun why, capital-of, or demographics queries
+    if len(candidates) == 1 or is_demographics_q or is_single_noun_why or is_capital_q:
         if is_demographics_q:
             direct_titles = [c for c in candidates[:3] if c.startswith("Demographics of ")] or [candidates[0]]
             if len(candidates) >= 3:
                 direct_titles.append(candidates[2])
+        elif is_capital_q:
+            direct_titles = [candidates[0]]
         elif is_single_noun_why:
             sing = (
                 topic_single[:-2]
@@ -1213,9 +1360,13 @@ def _fetch_wikipedia_layer01(
                         if extract and (
                             direct_title.startswith("Demographics of ")
                             or is_demographics_q
+                            or is_capital_q
                             or is_single_noun_why
                             or _wikipedia_hit_is_relevant(query, resolved_title, extract)
                         ):
+                            inc_note = _fetch_wikipedia_incumbent_note(resolved_title, query, ttl_s=ttl_s, timeout=timeout)
+                            if inc_note:
+                                extract = inc_note + extract
                             res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
                             return [
                                 {
@@ -1298,7 +1449,7 @@ def _fetch_wikipedia_layer01(
                 )
             )
             if extract and (
-                (_re_why.match(r"^\s*(?:why|how\s+(?:far|big|old|tall|long|many|much|deep|hot|cold|fast|heavy|high))\b", query or "", _re_why.I)
+                (_re_why.match(r"^\s*(?:why|does|can|do|how\s+(?:far|big|old|tall|long|many|much|deep|hot|cold|fast|heavy|high))\b", query or "", _re_why.I)
                  and not _wikipedia_hit_is_relevant(query, resolved_title, extract))
                 or (_is_qty_q and (not _has_qty_measure or not any(t in extract.lower() for t in _quantity_terms(query))))
             ):
@@ -1315,6 +1466,9 @@ def _fetch_wikipedia_layer01(
                             break
             if not extract or _is_unrequested_media_extract(extract, query) or not _wikipedia_hit_is_relevant(query, resolved_title, extract):
                 continue
+            inc_note = _fetch_wikipedia_incumbent_note(resolved_title, query, ttl_s=ttl_s, timeout=timeout)
+            if inc_note:
+                extract = inc_note + extract
             res_encoded = _quote(resolved_title.replace(" ", "_"), safe="")
             pinned_url = f"https://en.wikipedia.org/wiki/{res_encoded}"
             records.append(

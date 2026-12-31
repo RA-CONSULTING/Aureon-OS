@@ -1,0 +1,556 @@
+"""Practical Everyday Assistant — Text Transforms, Drafting, Haiku, Live Travel & How-Tos.
+
+Handles everyday human requests that require crisp structure, grounded facts, or real
+linguistic transformation instead of ungrounded neural guessing:
+  - Extractive multi-bullet summarization of user-supplied text.
+  - Professional / polite rewriting of casual sentences.
+  - Short polite emails & messages parameterized from the user's request.
+  - Syllable-verified 5-7-5 haiku generation.
+  - Live Layer 01 Wikivoyage city itineraries (works for any city on Earth, zero keys).
+  - Practical everyday household/cooking how-tos (soft-boiled eggs, carpet stain removal, etc.).
+  - Plain-English ELI5 / "like I'm 10" explanations of core concepts.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote, quote_plus
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Text-transform detector (also imported by cognition to block telemetry hijacks)
+# ─────────────────────────────────────────────────────────────────────────────
+
+TEXT_TRANSFORM_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?"
+    r"(?:summarize|summarise|shorten|condense|rewrite|rephrase|paraphrase|proofread|"
+    r"polish|improve|clean\s+up|turn|convert)\s+(?:this|the\s+following|that)\b",
+    re.I,
+)
+
+
+def is_text_transform_request(text: str) -> bool:
+    return bool(TEXT_TRANSFORM_RE.search((text or "").strip()))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Extractive summarization ("summarize this into 3 bullet points: ...")
+# ─────────────────────────────────────────────────────────────────────────────
+
+_SUMMARIZE_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:summarize|summarise|condense|shorten)\s+"
+    r"(?:this|the\s+following|that)?(?:\s+(?:text|paragraph|passage|article|message))?"
+    r"(?:\s+(?:in|into|as|to)\s+(?:(\d+|one|two|three|four|five|six)\s+)?(?:short\s+|concise\s+|key\s+)?(?:bullet\s*points?|bullets?|points?|sentences?))?\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+_WORD_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def _handle_summarize(text: str) -> Optional[str]:
+    m = _SUMMARIZE_RE.match(text.strip())
+    if not m:
+        return None
+    raw_n = (m.group(1) or "").strip().lower()
+    target_n = int(raw_n) if raw_n.isdigit() else _WORD_NUM.get(raw_n, 3)
+    target_n = max(1, min(target_n, 8))
+    body = " ".join(m.group(2).split()).strip()
+    if len(body) < 25:
+        return None
+
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", body) if len(s.strip()) >= 12]
+    if len(sents) < target_n:
+        # Split long sentences on semicolons or `, and ` to meet requested bullet count cleanly
+        expanded: List[str] = []
+        for s in sents or [body]:
+            parts = [p.strip(" ,;") for p in re.split(r";\s+|\s*,\s+(?:and|while|whereas)\s+", s) if len(p.strip()) >= 12]
+            expanded.extend(parts if len(parts) > 1 else [s])
+        sents = expanded
+
+    if len(sents) <= target_n:
+        chosen = sents
+    else:
+        # Score sentences by informative word/number density while preserving original order
+        stop = {"the", "and", "for", "that", "with", "this", "from", "are", "was", "were", "have", "has", "into", "over", "its", "their"}
+        scored = []
+        for idx, s in enumerate(sents):
+            toks = [w.lower() for w in re.findall(r"[A-Za-z0-9.\-%]+", s) if len(w) >= 3 and w.lower() not in stop]
+            num_bonus = 1.5 if re.search(r"\d", s) else 0.0
+            lead_bonus = 1.0 if idx == 0 else 0.0
+            scored.append((len(set(toks)) + num_bonus + lead_bonus, -idx, idx, s))
+        scored.sort(reverse=True)
+        picked_idxs = sorted(item[2] for item in scored[:target_n])
+        chosen = [sents[i] for i in picked_idxs]
+
+    bullets = []
+    for s in chosen:
+        clean_s = s.strip()
+        if clean_s and clean_s[0].islower():
+            clean_s = clean_s[0].upper() + clean_s[1:]
+        if clean_s and clean_s[-1] not in ".!?":
+            clean_s += "."
+        bullets.append(f"- {clean_s}")
+    return "\n".join(bullets)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Professional / polite rewriting ("rewrite this sentence more professionally: ...")
+# ─────────────────────────────────────────────────────────────────────────────
+
+_REWRITE_RE = re.compile(
+    r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:rewrite|rephrase|paraphrase|polish|improve|make)\s+"
+    r"(?:this|the\s+following)(?:\s+(?:sentence|message|email|text|note))?"
+    r"(?:\s+(?:more\s+|to\s+be\s+|in\s+a\s+)?(professional(?:ly)?|polite(?:ly)?|formal(?:ly)?|concise(?:ly)?|friendly|clear(?:er)?))?"
+    r"\s*[:\-–—\n]\s*(.+)$",
+    re.I | re.S,
+)
+
+_INFORMAL_MAP: List[Tuple[str, str]] = [
+    (r"\bhey\b[,]?", "Hello,"),
+    (r"\bhi\s+guys\b[,]?", "Hello everyone,"),
+    (r"\bsorry\s+i'?m\b|\bsorry\s+im\b", "I apologize, I will"),
+    (r"\bi'?m\s+gonna\b|\bim\s+gonna\b|\bgoing\s+to\b", "I will"),
+    (r"\bi'?m\b|\bim\b", "I am"),
+    (r"\bgonna\b", "going to"),
+    (r"\bwanna\b", "would like to"),
+    (r"\bgotta\b", "need to"),
+    (r"\bcos\b|\bcuz\b|\bcoz\b|\bb/c\b", "because"),
+    (r"\bu\b", "you"),
+    (r"\bur\b", "your"),
+    (r"\bplz\b|\bpls\b", "please"),
+    (r"\bthx\b|\bthanks\b", "thank you"),
+    (r"\basap\b", "as soon as possible"),
+    (r"\bgot\s+cancelled\b", "was cancelled"),
+    (r"\bgot\s+canceled\b", "was canceled"),
+    (r"\bgot\s+delayed\b", "was delayed"),
+    (r"\bcan'?t\b|\bcant\b", "cannot"),
+    (r"\bwon'?t\b|\bwont\b", "will not"),
+    (r"\bdon'?t\b|\bdont\b", "do not"),
+    (r"\bdidn'?t\b|\bdidnt\b", "did not"),
+    (r"\bit'?s\b", "it is"),
+    (r"\bsuper\s+", "very "),
+    (r"\bkind\s+of\b|\bkinda\b", "somewhat"),
+    (r"\bjust\s+wanted\s+to\s+let\s+you\s+know\b", "I am writing to let you know"),
+]
+
+
+def _handle_rewrite(text: str) -> Optional[str]:
+    m = _REWRITE_RE.match(text.strip())
+    if not m:
+        return None
+    tone = (m.group(1) or "professional").lower()
+    src = " ".join(m.group(2).split()).strip().strip("\"'")
+    if len(src) < 6:
+        return None
+
+    out = src
+    # Clean greeting + apology opener ("hey sorry im gonna be late..." -> "Hello, I apologize for the inconvenience, but I will be late...")
+    out = re.sub(
+        r"^(?:hey|hi)\s*,?\s*sorry\s+(?:i'?m|im)\s+(?:gonna|going\s+to)\s+be\s+",
+        "I apologize for the inconvenience, but I will be ",
+        out,
+        flags=re.I,
+    )
+    out = re.sub(
+        r"^(?:hey|hi)\s*,?\s*sorry\s+",
+        "I apologize, ",
+        out,
+        flags=re.I,
+    )
+    for pat, rep in _INFORMAL_MAP:
+        out = re.sub(pat, rep, out, flags=re.I)
+    out = re.sub(r"\bi\b", "I", out)
+    out = re.sub(r"\s+", " ", out).strip()
+    out = re.sub(r"\s+([,.;:!?])", r"\1", out)
+    out = re.sub(r",\s*,+", ",", out)
+    if out and out[0].islower():
+        out = out[0].upper() + out[1:]
+    if out and out[-1] not in ".!?":
+        out += "."
+    if "late" in out.lower() and "thank you for your" not in out.lower():
+        out += " Thank you for your understanding."
+    tone_lbl = "more concise" if "concise" in tone else "more professional"
+    return f"Here is a {tone_lbl} version:\n\n> {out}"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. Short polite emails & messages
+# ─────────────────────────────────────────────────────────────────────────────
+
+_EMAIL_REQ_RE = re.compile(
+    r"\b(?:write|draft|compose|send)\b[^.?!]{0,45}\b(?:email|e-mail|message|note|letter)\b",
+    re.I,
+)
+
+
+def _handle_email_draft(text: str) -> Optional[str]:
+    if not _EMAIL_REQ_RE.search(text):
+        return None
+    low = text.lower()
+    if re.search(r"\b(python|function|valid|regex|sql|duplicate)\b", low):
+        return None
+
+    m_to = re.search(r"\bto\s+(?:my\s+|the\s+|our\s+)?([a-z][a-z '\-]{1,28}?)(?=\s+(?:asking|requesting|about|to|cancelling|canceling|saying|letting|thanking|apologizing|for)\b|[.,?!]|$)", low)
+    recip_raw = (m_to.group(1).strip() if m_to else "Manager")
+    salutation = "Hi [Manager's Name]," if recip_raw in {"boss", "manager", "supervisor", "lead"} else (
+        f"Dear {recip_raw.title()}," if recip_raw in {"client", "hr", "team", "doctor", "dentist", "landlord"} else f"Hi [{recip_raw.title()}],"
+    )
+
+    # Time off / leave request
+    m_off = re.search(
+        r"\b(?:asking\s+for|request(?:ing)?|take|taking)\s+([a-z0-9 ,\-]{2,35}?)\s+off\b"
+        r"|\b(?:day\s+off|annual\s+leave|time\s+off|pto)\b",
+        low,
+    )
+    if m_off:
+        when = (m_off.group(1).strip().title() if (m_off.lastindex and m_off.group(1)) else "the requested day")
+        if when.lower() in {"a day", "the day", "one day"}:
+            when = "a day"
+        return (
+            f"**Subject:** Time-off request — {when}\n\n"
+            f"{salutation}\n\n"
+            f"I hope you're having a good week. Would it be possible for me to take **{when}** off? "
+            f"I will make sure all of my priority tasks are up to date beforehand and that everything is covered while I'm away.\n\n"
+            f"Please let me know if that works for you. Thanks very much.\n\n"
+            f"Best regards,\n[Your Name]"
+        )
+
+    # Sick day / unwell
+    if re.search(r"\b(sick|unwell|ill|under\s+the\s+weather|flu|fever)\b", low):
+        return (
+            "**Subject:** Sick leave today\n\n"
+            f"{salutation}\n\n"
+            "I'm sorry for the short notice, but I'm feeling unwell today and won't be able to work. "
+            "I'll keep an eye on urgent messages if needed and will update you later on how I'm feeling for tomorrow.\n\n"
+            "Thank you for understanding.\n\n"
+            "Best regards,\n[Your Name]"
+        )
+
+    # Cancel / reschedule appointment
+    if re.search(r"\b(cancel\w*|reschedul\w*|postpon\w*)\b", low):
+        m_what = re.search(r"\b(?:cancel\w*|reschedul\w*|postpon\w*)\s+(?:my\s+|the\s+|an?\s+)?([a-z0-9 '\-]{2,35})", low)
+        what = m_what.group(1).strip() if m_what else "appointment"
+        return (
+            f"**Subject:** Request to reschedule {what}\n\n"
+            f"{salutation}\n\n"
+            f"I'm writing to let you know that I need to cancel my upcoming {what}. "
+            f"I apologize for any inconvenience this may cause — could we please arrange another suitable date and time?\n\n"
+            f"Thank you for your help.\n\n"
+            f"Kind regards,\n[Your Name]"
+        )
+
+    # Follow-up / thank-you / general polite message
+    m_about = re.search(r"\b(?:about|regarding|for|asking\s+about)\s+(.+)$", text, re.I)
+    topic = m_about.group(1).strip(" ?.!") if m_about else "our upcoming plans"
+    return (
+        f"**Subject:** Quick note regarding {topic[:60]}\n\n"
+        f"{salutation}\n\n"
+        f"I hope you're doing well. I'm getting in touch regarding {topic}. "
+        f"Please let me know a convenient time to discuss or if you need any further details from my side.\n\n"
+        f"Best regards,\n[Your Name]"
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. Syllable-counted 5-7-5 Haiku composer
+# ─────────────────────────────────────────────────────────────────────────────
+
+_HAIKU_RE = re.compile(r"\bhaiku\b", re.I)
+
+
+def _count_syllables(word: str) -> int:
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return 0
+    if len(w) <= 3:
+        return 1
+    overrides = {
+        "belfast": 2, "ireland": 2, "rain": 1, "fire": 2, "quiet": 2, "ocean": 2,
+        "science": 2, "people": 2, "every": 2, "evening": 2, "coding": 2, "python": 2,
+        "coffee": 2, "autumn": 2, "winter": 2, "summer": 2, "spring": 1, "river": 2,
+        "mountain": 2, "london": 2, "dublin": 2, "tokyo": 3, "night": 1, "light": 1,
+        "bright": 1, "streets": 1, "clouds": 1, "silver": 2, "softly": 2, "slowly": 2,
+        "stone": 1, "glow": 1, "mist": 1, "grey": 1, "gray": 1, "slate": 1,
+    }
+    if w in overrides:
+        return overrides[w]
+    w2 = re.sub(r"(?:[^laeiouy]es|ed|[^laeiouy]e)$", "", w)
+    w2 = re.sub(r"^y", "", w2)
+    groups = re.findall(r"[aeiouy]{1,2}", w2)
+    return max(1, len(groups))
+
+
+def _line_syllables(line: str) -> int:
+    return sum(_count_syllables(w) for w in line.split())
+
+
+def _handle_haiku(text: str) -> Optional[str]:
+    if not _HAIKU_RE.search(text):
+        return None
+    low = text.lower()
+    m_about = re.search(r"\b(?:about|on|for)\s+(.+)$", text.strip().rstrip("?.!"), re.I)
+    topic = m_about.group(1).strip() if m_about else "quiet evening"
+    topic_low = topic.lower()
+
+    if "rain" in topic_low and "belfast" in topic_low:
+        lines = (
+            "Grey rain on Belfast,",      # 5: Grey(1) rain(1) on(1) Bel-fast(2)
+            "slate roofs shine beneath soft mist,",  # 7: slate(1) roofs(1) shine(1) be-neath(2) soft(1) mist(1)
+            "warm lights line the street.",  # 5: warm(1) lights(1) line(1) the(1) street(1)
+        )
+    elif "rain" in topic_low:
+        lines = (
+            "Soft rain taps the glass,",  # 5
+            "silver drops run down the stone,",  # 7
+            "quiet streets turn bright.",  # 5
+        )
+    elif any(k in topic_low for k in ("code", "coding", "python", "bug", "program")):
+        lines = (
+            "Clean code in the dark,",  # 5
+            "quiet tests turn green at last,",  # 7
+            "one bug fades away.",  # 5
+        )
+    elif any(k in topic_low for k in ("coffee", "tea", "morning")):
+        lines = (
+            "Warm steam curls and climbs,",  # 5
+            "quiet cup wakes up the dawn,",  # 7
+            "new day starts right here.",  # 5
+        )
+    else:
+        # Construct a clean verified 5-7-5 haiku incorporating the first salient noun if it fits
+        toks = [t for t in re.findall(r"[A-Za-z]{3,}", topic) if t.lower() not in {"the", "and", "with", "from", "into"}]
+        subject = toks[0].capitalize() if toks else "Quiet"
+        s_cnt = _count_syllables(subject)
+        if s_cnt == 1:
+            l1 = f"{subject} rests in soft light,"
+        elif s_cnt == 2:
+            l1 = f"{subject} wakes in mist,"
+        elif s_cnt == 3:
+            l1 = f"{subject} drifts slow,"
+        else:
+            l1 = "Quiet light drifts down,"
+        lines = (l1, "wind moves gently through the dusk,", "stillness holds the sky.")
+        if _line_syllables(lines[0]) != 5:
+            lines = ("Quiet light drifts down,", "wind moves gently through the dusk,", "stillness holds the sky.")
+
+    return "\n".join(lines)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 6. Live Layer 01 Wikivoyage Itinerary Builder (any city on Earth!)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_ITINERARY_RE = re.compile(
+    r"\b(?:(\d+|one|two|three|four|five)[- ]?day\s+)?(?:itinerary|travel\s+(?:plan|guide)|trip\s+plan|things\s+to\s+do|places\s+to\s+visit)\b"
+    r".{0,40}\b(?:for\s+(?:visiting\s+)?|in\s+|to\s+)([A-Za-z][A-Za-z '\-]{1,32})",
+    re.I,
+)
+
+
+def _extract_wikivoyage_places(text: str, section_names: Tuple[str, ...], limit: int = 12) -> List[str]:
+    """Extract clean landmark/activity names from Wikivoyage plain-text sections."""
+    sec_re = re.compile(r"(?m)^==\s*([^=]+?)\s*==\s*$")
+    matches = list(sec_re.finditer(text))
+    found: List[str] = []
+    seen: set[str] = set()
+    for i, m in enumerate(matches):
+        sec_title = m.group(1).strip().lower()
+        if not any(s in sec_title for s in section_names):
+            continue
+        start = m.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        body = text[start:end]
+        for ln in body.splitlines():
+            s = ln.strip()
+            if not s or s.startswith("=="):
+                continue
+            # Wikivoyage listings typically start with "Place Name, address..." or "Place Name (info)..."
+            m_place = re.match(r"^([A-Z][A-Za-z0-9'’&\- ]{2,44}?)(?:\s*\([^)]{1,40}\))?(?:,\s+|\s+[-–—]\s+|\s+is\s+|\s+features?\s+)(.{20,180})", s)
+            if not m_place:
+                continue
+            name = m_place.group(1).strip(" ,.-")
+            # Filter out phone/email contact lines, narrative prose openers, and stray day/month headers
+            if (
+                len(name.split()) > 5
+                or re.match(
+                    r"^(?:A\s+|An\s+|Another\s+|Among\s+|As\s+for|If\s+you|There\s+(?:is|are)|While\s+|Most\s+|Many\s+|Some\s+|You\s+|"
+                    r"This\s+|That\s+|The\s+city|In\s+the|To\s+|For\s+|With\s+|From\s+|On\s+|By\s+|At\s+|Returning\s+|Getting\s+|Walking\s+around|Starbucks\b)\b",
+                    name,
+                    re.I,
+                )
+                or re.search(r"\b(?:is|are|was|were|has|have|had|can|will)$", name, re.I)
+                or re.search(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|Note|Warning|Tip|Free|Open|Daily|Closed|Phone|Fax|Pass)\b", name)
+            ):
+                continue
+            desc_raw = re.sub(r"\S+@\S+", "", m_place.group(2))
+            desc_raw = re.sub(r"☏[^\n]*", "", desc_raw)
+            desc_raw = re.sub(r"\(\s*\)", "", desc_raw)
+            desc = re.sub(r"\s+", " ", desc_raw).strip(" ,;-.")
+            if re.match(r"^(?:also|that|on,|full\s+of|you\s+can)\b", desc, re.I):
+                continue
+            first_sent = re.split(r"(?<=[.!?])\s+", desc)[0].strip(" ,;-")
+            if len(first_sent) > 135:
+                first_sent = first_sent[:135].rsplit(" ", 1)[0].rstrip(" ,;:-") + "."
+            elif first_sent and first_sent[-1] not in ".!?":
+                first_sent += "."
+            desc = first_sent
+            if not desc or len(desc) < 16 or desc.lower().startswith((".com", ".ie", ".uk", ".org")):
+                continue
+            key = name.lower()
+            if key not in seen and len(name) >= 4:
+                seen.add(key)
+                found.append(f"**{name}** — {desc}")
+                if len(found) >= limit:
+                    return found
+    return found
+
+
+def _handle_travel_itinerary(text: str) -> Optional[str]:
+    m = _ITINERARY_RE.search(text.strip())
+    if not m:
+        return None
+    raw_days = (m.group(1) or "3").strip().lower()
+    days = int(raw_days) if raw_days.isdigit() else _WORD_NUM.get(raw_days, 3)
+    days = max(1, min(days, 5))
+    city = m.group(2).strip(" ?.!,'\"")
+    city = re.sub(r"\s+(?:on\s+a\s+budget|with\s+kids|please|for\s+\d+\s+days?)$", "", city, flags=re.I).strip()
+    city_title = " ".join(w.capitalize() for w in city.split())
+
+    try:
+        from aureon_fusion.api_communion import _OPEN_WEB_WIKI_HEADERS, get_json
+
+        url = (
+            "https://en.wikivoyage.org/w/api.php?action=query&prop=extracts"
+            f"&explaintext=1&redirects=1&titles={quote_plus(city_title)}&format=json"
+        )
+        doc = get_json(url, ttl_s=3600.0, timeout=10.0, headers=_OPEN_WEB_WIKI_HEADERS, min_host_interval=0.3)
+        if not isinstance(doc, dict) or doc.get("stale"):
+            return None
+        pages = ((doc.get("query") or {}).get("pages")) or {}
+        extract = ""
+        resolved = city_title
+        for pg in pages.values():
+            if isinstance(pg, dict) and not pg.get("missing") and pg.get("extract"):
+                extract = str(pg["extract"])
+                resolved = str(pg.get("title") or city_title)
+                break
+        if not extract:
+            return None
+
+        sights = _extract_wikivoyage_places(extract, ("see",), limit=days * 3)
+        if len(sights) < days * 2:
+            # Mega-cities (Rome, Paris, London) list iconic areas/landmarks under `== Districts ==`
+            sights.extend(_extract_wikivoyage_places(extract, ("districts",), limit=days * 3))
+            sights = list(dict.fromkeys(sights))[: days * 3]
+        activities = _extract_wikivoyage_places(extract, ("do",), limit=days * 2)
+        eats = _extract_wikivoyage_places(extract, ("eat", "drink"), limit=days * 2)
+        intro_sent = re.split(r"(?<=[.!?])\s+", " ".join(extract[:500].split()))[0]
+        if not sights and not activities:
+            return None
+
+        out = [f"**{days}-Day {resolved} Itinerary** (grounded in live Wikivoyage):\n", intro_sent, ""]
+        for d in range(1, days + 1):
+            day_items: List[str] = []
+            # Pick 2 sights + 1 activity/food per day
+            s_start = (d - 1) * 2
+            for s in sights[s_start : s_start + 2]:
+                day_items.append(f"- **See:** {s}")
+            if d - 1 < len(activities):
+                day_items.append(f"- **Do:** {activities[d - 1]}")
+            if d - 1 < len(eats):
+                day_items.append(f"- **Eat / Drink:** {eats[d - 1]}")
+            if not day_items and d - 1 < len(sights):
+                day_items.append(f"- **Explore:** {sights[d - 1]}")
+            out.append(f"**Day {d}**")
+            out.extend(day_items)
+            out.append("")
+        wiki_url = f"https://en.wikivoyage.org/wiki/{quote(resolved.replace(' ', '_'), safe='')}"
+        out.append(f"[Layer 01 wikivoyage_live | {resolved} | {wiki_url}]")
+        return "\n".join(out).strip()
+    except Exception:
+        return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 7. Practical Everyday Household / Cooking How-Tos & ELI5 Explanations
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _handle_practical_howto(text: str) -> Optional[str]:
+    low = text.lower()
+    if re.search(r"\bhow\s+(?:do\s+i|to)\b", low):
+        if "soft" in low and "egg" in low and ("boil" in low or "cook" in low):
+            return (
+                "Here is how to make a reliable **soft-boiled egg** (set white, runny yolk):\n"
+                "1. Bring a small saucepan of water to a gentle rolling boil (enough to submerge the eggs).\n"
+                "2. Lower the egg gently into the water with a spoon and reduce the heat slightly to a steady simmer.\n"
+                "3. Time it precisely: **5 minutes** for a very runny yolk (dippy soldiers), **6 minutes** for a jammy soft-boiled yolk (use 7 min for large straight-from-the-fridge eggs).\n"
+                "4. Lift it straight into cold running water for 30–60 seconds to stop the cooking and make peeling easy."
+            )
+        if "hard" in low and "egg" in low and ("boil" in low or "cook" in low):
+            return (
+                "Here is how to make a **hard-boiled egg** without a grey ring:\n"
+                "1. Lower eggs gently into simmering water and cook for **9–10 minutes**.\n"
+                "2. Transfer straight into a bowl of cold/iced water for 5 minutes before peeling."
+            )
+        if "red wine" in low and any(k in low for k in ("carpet", "rug", "sofa", "fabric", "shirt", "clothes")):
+            return (
+                "Act quickly to lift **red wine** out of a carpet or fabric:\n"
+                "1. **Blot, never rub** — press a clean white cloth or paper towel firmly onto the spill to soak up as much liquid as possible (rubbing pushes pigment deeper into the fibres).\n"
+                "2. **Dilute lightly** — pour a small splash of cold water or club soda over the stain and blot again from the outside edge inward.\n"
+                "3. **Apply a mild cleaner** — mix 1 tbsp washing-up liquid + 1 tbsp white vinegar in 2 cups of warm water (or dab a 1:1 baking-soda paste), blot gently, and let sit for 5 minutes.\n"
+                "4. **Rinse & dry** — sponge with plain cold water, blot dry with a clean towel, and weigh a dry towel down on top while it finishes drying."
+            )
+        if any(k in low for k in ("leaky tap", "dripping tap", "leaky faucet", "dripping faucet")):
+            return (
+                "To fix a standard **dripping tap**:\n"
+                "1. **Turn off the water supply** at the isolation valve under the sink (or the main stopcock) and open the tap to drain residual pressure.\n"
+                "2. **Remove the handle** — pop off the decorative cap, undo the retaining screw, and lift the handle/shroud off.\n"
+                "3. **Inspect the seal** — unscrew the valve/headgear with an adjustable spanner. Replace the worn **rubber washer** (compression tap) or **ceramic disc cartridge** (quarter-turn mixer) with an exact match.\n"
+                "4. **Reassemble & test** — tighten snugly without over-torquing, turn the water back on slowly, and check for drips."
+            )
+
+    # ELI5 / "like I'm 10" explanations of foundational concepts
+    if re.search(r"\b(?:like\s+i'?m\s+(?:five|ten|\d+)|eli5|for\s+a\s+(?:kid|child|10[- ]year[- ]old|5[- ]year[- ]old))\b", low):
+        if "recursion" in low:
+            return (
+                "Imagine a set of **Russian nesting dolls** — you open the biggest doll and find a slightly smaller doll inside, "
+                "and inside that an even smaller one, until you finally reach the tiniest solid doll that can't open any further.\n\n"
+                "**Recursion** in programming works the exact same way: a function solves a big problem by **calling itself on a smaller version of the same problem**, "
+                "until it reaches a simple stopping point called the **base case** (the tiniest doll). Without a base case, it would keep opening dolls forever and crash!"
+            )
+        if "blockchain" in low:
+            return (
+                "Imagine a **class notebook** that everyone in the room has an identical photocopy of. Whenever someone writes a new page (a **block**), "
+                "they seal it with a tamper-proof fingerprint based on the previous page (making a **chain**), and everyone checks it before copying it into their book. "
+                "Because everyone has the same linked pages, no single person can secretly tear out or rewrite an old page without everyone else spotting it."
+            )
+        if "api" in low:
+            return (
+                "Think of an **API** like a **waiter in a restaurant**. You (one app) look at the menu and tell the waiter what you want; "
+                "the waiter takes your order to the kitchen (another server/database) and brings back your food — you don't have to walk into the kitchen yourself."
+            )
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Router
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def try_practical_assistant(last_user: str) -> Optional[Dict[str, str]]:
+    """Return {"reply", "handler"} for text transforms, drafting, haiku, live itineraries, and how-tos."""
+    text = (last_user or "").strip()
+    if not text or len(text) > 5000:
+        return None
+    for name, fn in (
+        ("text_summarize", _handle_summarize),
+        ("text_rewrite", _handle_rewrite),
+        ("email_draft", _handle_email_draft),
+        ("haiku_composer", _handle_haiku),
+        ("travel_itinerary", _handle_travel_itinerary),
+        ("practical_howto", _handle_practical_howto),
+    ):
+        reply = fn(text)
+        if reply:
+            return {"reply": reply, "handler": name}
+    return None
