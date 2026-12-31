@@ -123,6 +123,16 @@ _IM_NAME_RE = re.compile(
     r"(?:^|[\s,.!])(?:i'?m|im|i\s+am)\s+([A-Za-z][a-z'\-]{1,20})(?=\s*(?:,|\.|!|;|$|\band\b|\bfrom\b|\bi\b))",
     re.I,
 )
+# "hi aureon its gary leckey how are you" / "hello it's Sarah"
+_GREETING_ITS_NAME_RE = re.compile(
+    r"^\s*(?:hi|hello|hey|hiya|howdy|yo|alright|morning|good\s+(?:morning|afternoon|evening))\b"
+    r"[^.?!]{0,28}\b(?:it'?s|its|this\s+is)\s+([A-Za-z][A-Za-z'\-]{1,22}(?:\s+[A-Za-z][A-Za-z'\-]{1,22})?)",
+    re.I,
+)
+_HOW_ARE_YOU_CHECKIN_RE = re.compile(
+    r"\b(?:how\s+are\s+you|how'?s\s+it\s+going|how\s+are\s+things|how\s+you\s+doing)\b",
+    re.I,
+)
 _NOT_NAME_WORDS = {
     "tired", "fine", "good", "ok", "okay", "great", "back", "here", "hungry", "bored", "ready", "done", "sorry",
     "sure", "happy", "sad", "busy", "lost", "confused", "new", "home", "out", "in", "cold", "hot", "sick", "well",
@@ -173,6 +183,12 @@ def extract_profile_from_text(text: str) -> Dict[str, str]:
         name = _trim_phrase(m.group(1))
         if name and name.split()[0].lower() not in _NOT_NAMES:
             prof["name"] = _titlecase(name)
+    if "name" not in prof:
+        m = _GREETING_ITS_NAME_RE.search(text or "")
+        if m:
+            name = _trim_phrase(m.group(1))
+            if name and name.split()[0].lower() not in _NOT_NAME_WORDS and name.split()[0].lower() not in _NOT_NAMES:
+                prof["name"] = _titlecase(name)
     if "name" not in prof:
         m = _IM_NAME_RE.search(text or "")
         if m and m.group(1).lower() not in _NOT_NAME_WORDS and m.group(1).lower() not in _NOT_NAMES:
@@ -239,7 +255,7 @@ _ASK_JOB_RE = re.compile(
 def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
     prof = profile_from_history(prior)
     new = extract_profile_from_text(last_user)
-    is_question = bool(_IS_QUESTION_RE.search(last_user))
+    is_question = bool(_IS_QUESTION_RE.search(last_user)) or bool(_HOW_ARE_YOU_CHECKIN_RE.search(last_user))
 
     if new and not is_question:
         merged = {**prof, **new}
@@ -2252,7 +2268,9 @@ def launch_verified_python_window(
     # Infer clean filename slug
     raw_slug = slug_hint
     if not raw_slug:
-        if "class SpaceShooterGame" in code_to_run:
+        if "class CowboyShooterGame" in code_to_run:
+            raw_slug = "cowboy_shooter_game"
+        elif "class SpaceShooterGame" in code_to_run:
             raw_slug = "rocket_asteroids_game"
         elif "class SnakeGame" in code_to_run:
             raw_slug = "snake_arcade_game"
@@ -2273,12 +2291,16 @@ def launch_verified_python_window(
     app_path.write_text(disk_code, encoding="utf-8")
     rel_path = app_path.relative_to(REPO_ROOT).as_posix()
 
-    if "class SpaceShooterGame" in code_to_run:
+    if "class CowboyShooterGame" in code_to_run:
+        controls = "**Controls:** `Arrow keys` or `WASD` to move Sheriff · `Space` or `Left-Click` to aim & shoot outlaws · `R` to reload/restart · `Esc` to quit"
+    elif "class SpaceShooterGame" in code_to_run:
         controls = "**Controls:** `Arrow keys` or `WASD` to fly · `Space` to fire twin plasma lasers · `R` to restart · `Esc` to quit"
     elif "class SnakeGame" in code_to_run:
         controls = "**Controls:** `Arrow keys` or `WASD` to steer · `R` to restart · `Esc` to quit"
     elif "class TicTacToeGame" in code_to_run:
         controls = "**Controls:** Click any square to play `X` vs Minimax AI · `Reset Game` button · `Esc` to quit"
+    elif is_gui:
+        controls = "**Controls:** `Arrow keys` or `WASD` to move · `Space` or `Left-Click` to fire · `R` to restart · `Esc` to quit"
     else:
         controls = f"**Saved script:** `{rel_path}`"
 

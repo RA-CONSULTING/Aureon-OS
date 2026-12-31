@@ -259,11 +259,20 @@ def test_clip_live_markdown_preview_bounds_tall_code_stream() -> None:
     from aureon.cli.terminal_ui import _clip_live_markdown_preview
 
     tall_code = "```python\n" + "\n".join(f"x_{i} = {i}" for i in range(140)) + "\n```"
-    clipped = _clip_live_markdown_preview(tall_code, max_lines=16)
+    clipped = _clip_live_markdown_preview(tall_code, max_lines=16, width=100)
     lines = clipped.splitlines()
     assert len(lines) <= 20
     assert "streaming (" in lines[0]
     assert clipped.count("```") % 2 == 0
     assert "x_139 = 139" in clipped
+
+    # Wide wrapped lines (160 chars at width=80 -> 3 visual rows per line) must also stay bounded
+    wide_code = "```python\n" + "\n".join(f"line_{i} = '" + ("A" * 145) + "'" for i in range(40)) + "\n```"
+    clipped_wide = _clip_live_markdown_preview(wide_code, max_lines=14, width=80)
+    inner_w = max(24, 80 - 10)
+    wrapped_rows = sum(max(1, (len(ln) + inner_w - 1) // inner_w) for ln in clipped_wide.splitlines())
+    assert wrapped_rows <= 18
+    assert clipped_wide.count("```") % 2 == 0
+    assert "line_39" in clipped_wide
 
 

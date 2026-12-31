@@ -278,6 +278,12 @@ _USER_INTRO_RE = re.compile(
     r"\b(?:my\s+name\s+is|call\s+me|i\s+am|i'?m)\s+([A-Z][a-z]{1,22}(?:\s+[A-Z][a-z]{1,22}){0,2})\b",
     re.I,
 )
+_GREETING_SELF_INTRO_RE = re.compile(
+    r"^\s*(?:hi|hello|hey|hiya|howdy|yo|alright|morning|good\s+(?:morning|afternoon|evening))\b"
+    r"[^.?!]{0,28}\b(?:it'?s|its|this\s+is|i'?m|i\s+am|my\s+name\s+is)\s+"
+    r"([A-Za-z][a-z'\-]{1,22}(?:\s+[A-Za-z][a-z'\-]{1,22}){0,2})\b",
+    re.I,
+)
 _USER_NAME_QUERY_RE = re.compile(
     r"\b(?:what(?:'?s|\s+is)\s+my\s+name|what\s+my\s+name\s+(?:is|was)|who\s+am\s+i|"
     r"(?:do\s+you\s+)?(?:know|remember|recall)\b[^.?!]{0,30}\b(?:my\s+name|who\s+i\s+am))\b",
@@ -2994,15 +3000,15 @@ class SovereignAutonomousCognition:
 
             low_norm = norm.lower()
             is_user_name_query = bool(_USER_NAME_QUERY_RE.search(norm))
-            # Capture user name introductions naturally across turns ("I am Gary Leckey", "My name is Alice")
+            # Capture user name introductions naturally across turns ("I am Gary Leckey", "hi aureon its gary leckey")
             user_intro_name: str | None = None
-            m_intro = None if is_user_name_query else _USER_INTRO_RE.search(raw)
+            m_intro = None if is_user_name_query else (_GREETING_SELF_INTRO_RE.search(raw) or _USER_INTRO_RE.search(raw))
             if m_intro:
                 cand_words = [w for w in m_intro.group(1).strip().split() if w.lower() not in _NOT_A_PERSON_NAME]
-                # Stop at trailing question words ("i am gary leckey whats your name")
+                # Stop at trailing question words ("i am gary leckey whats your name", "its gary leckey how are you")
                 filtered_words: list[str] = []
                 for cw in cand_words:
-                    if cw.lower() in {"what", "whats", "who", "whos", "how", "and", "can", "tell", "write", "explain"}:
+                    if cw.lower() in {"what", "whats", "who", "whos", "how", "hows", "and", "can", "tell", "write", "explain", "today", "mate", "buddy"}:
                         break
                     filtered_words.append(cw)
                 if filtered_words:
@@ -3015,6 +3021,22 @@ class SovereignAutonomousCognition:
                 and not _IDENTITY_RE.search(norm)
                 and not is_user_name_query
                 and "?" not in raw
+            )
+            is_personal_greeting_checkin = bool(
+                re.match(
+                    r"^\s*(?:hi|hello|hey|hiya|howdy|yo|alright|morning|good\s+(?:morning|afternoon|evening))\b",
+                    norm,
+                    re.I,
+                )
+                and (
+                    bool(user_intro_name)
+                    or bool(re.search(r"\b(?:how\s+are\s+you|how'?s\s+it\s+going|how\s+are\s+things|how\s+you\s+doing)\b", low_norm))
+                )
+                and not re.search(
+                    r"\b(?:who\s+(?:is|was|created|made|built|founded)|tell\s+me\s+about|biography|orcid|ni696693|"
+                    r"write|build|make|create|code|implement|weather|forecast|news|price|calculate|explain|what\s+is)\b",
+                    low_norm,
+                )
             )
             is_greeting = bool(_GREETING_RE.match(norm))
             is_voice_check = bool(_VOICE_CHECK_RE.search(norm))
@@ -3187,6 +3209,8 @@ class SovereignAutonomousCognition:
             is_hnc_explain = bool(_HNC_EXPLAIN_RE.search(norm)) and not is_hnc_v2 and not is_hnc_research_citation_q and not is_unified_coding_q and not is_text_transform
             is_creator_bio = bool(
                 _CREATOR_BIO_RE.search(norm)
+                and not is_personal_greeting_checkin
+                and not is_pure_user_intro
                 and not is_unified_coding_q
                 and not is_repo_mutate
                 and not is_shell_run
@@ -3281,19 +3305,45 @@ class SovereignAutonomousCognition:
             story_result: dict[str, Any] | None = None
             desktop_result: dict[str, Any] | None = None
 
-            if is_greeting:
+            if is_greeting or is_personal_greeting_checkin:
                 ts = time.perf_counter()
-                detected_intents.append("greeting")
+                detected_intents.append("personal_greeting_checkin" if is_personal_greeting_checkin else "greeting")
                 count = self._greeting_counts.get(peer_id, 0) + 1
                 self._greeting_counts[peer_id] = count
                 route = "sovereign_greeting"
                 tools_executed.extend(["neural_audio_status", "sense_organism"])
+                if is_personal_greeting_checkin:
+                    tools_executed.append("hnc_feedback_loop")
                 if active_voice in _STYLIZED_VOICES:
                     nv = tool_compose_natural_voice_reply(
                         norm, state, voice=active_voice, dialect=active_dialect, kind="greeting"
                     )
                     sources_cited.append("aureon/intelligence/aureon_natural_language_matrix.py")
                     segments.append(nv["reply"])
+                elif is_personal_greeting_checkin:
+                    hnc = state["hnc"]
+                    gamma_val = hnc.get("coherence_gamma")
+                    gamma_str = f"{float(gamma_val):.3f}" if isinstance(gamma_val, (int, float)) else "nominal"
+                    speaker_name = user_intro_name or remembered_user_name or ""
+                    first_name = speaker_name.split()[0] if speaker_name else ""
+                    asked_how = bool(re.search(r"\b(?:how\s+are\s+you|how'?s\s+it\s+going|how\s+are\s+things|how\s+you\s+doing)\b", low_norm))
+                    if first_name:
+                        personal_reply = (
+                            f"Good to hear from you, {first_name}! "
+                            + (
+                                f"I'm doing great today — running 100% locally with HNC coherence steady "
+                                f"(Gamma={gamma_str}), and my coding, tools, and memory systems are all ready. "
+                                if asked_how
+                                else "I'm online and running 100% locally with all systems ready. "
+                            )
+                            + "What would you like to build or work on?"
+                        )
+                    else:
+                        personal_reply = (
+                            f"Doing great today — I'm online and running 100% locally with HNC coherence steady "
+                            f"(Gamma={gamma_str}) and all tools ready. What can I help you with?"
+                        )
+                    segments.append(f"{prefix}{personal_reply}" if prefix else personal_reply)
                 else:
                     hnc = state["hnc"]
                     ev_greet = (

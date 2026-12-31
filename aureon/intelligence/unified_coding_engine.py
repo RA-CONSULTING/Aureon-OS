@@ -973,9 +973,18 @@ def run_unified_coding_engine(
 
     query_llm = llm_query_fn or _default_llm_code_query
 
-    # Stage 1: HNC Field & 9-Role Coding Workforce Routing
+    # Stage 1: HNC Field, 5W+H Intent Decomposition & 9-Role Coding Workforce Routing
     brain_route, workforce_roles = _resolve_coding_brain_and_workforce()
+    from aureon.intelligence.hnc_feedback_loop import (
+        audit_output_against_5wh,
+        emit_hnc_feedback_thought,
+        parse_5wh_intent,
+    )
+
+    intent_5wh = parse_5wh_intent(raw_prompt)
     spec = parse_coding_spec(raw_prompt)
+    if intent_5wh.theme_spec and not spec.theme_spec:
+        spec.theme_spec = dict(intent_5wh.theme_spec)
     _publish_thought(
         "coding_engine.task.started",
         {
@@ -1094,8 +1103,10 @@ def run_unified_coding_engine(
                 )
 
     # 4a. Layer 1: Direct local Aureon-7B `coding_lora` Knowledge Hat pass
+    last_failure_diag = ""
     if not winning_source and not skip_llm_draft:
-        llm_res = query_llm(raw_prompt, max_tokens=440)
+        draft_budget = 1024 if (spec.problem_family.endswith("_game") or "class" in raw_prompt.lower() or "game" in raw_prompt.lower()) else 640
+        llm_res = query_llm(raw_prompt, max_tokens=draft_budget)
         active_knowledge_hat = str(llm_res.get("active_knowledge_hat") or "coding")
         llm_draft_meta = {
             "called": True,
@@ -1107,24 +1118,39 @@ def run_unified_coding_engine(
         cand_code = extract_python_code(str(llm_res.get("text") or ""))
         if cand_code:
             sec = audit_code_security(cand_code)
-            if sec["ok"]:
+            if not sec["ok"]:
+                last_failure_diag = f"Security AST violations: {sec.get('violations')}"
+            else:
                 effective_tests = test_suite
                 smoke_ok = True
                 if not effective_tests.strip() and spec.problem_family == "general_python":
                     smoke_ok, smoke_tests, _smoke_reason = _build_general_python_smoke_tests(cand_code, raw_prompt)
                     if smoke_ok:
                         effective_tests = smoke_tests
+                    else:
+                        last_failure_diag = f"Static smoke check rejected draft: {_smoke_reason}"
                 if smoke_ok:
                     tp = run_isolated_python_verification(cand_code, effective_tests, timeout_s=5.0)
                     if tp["ok"] and tp["tests_total"] > 0:
-                        winning_source = "aureon_7b_coding_hat_direct"
-                        verified_code = cand_code.strip() + "\n"
-                        security_audit = sec
-                        test_pilot = tp
-                        summary_text = (
-                            "Generated directly by local aureon-7b-v65k (`coding` Knowledge Hat) "
-                            "and verified in Aureon's isolated Test Pilot."
+                        theme_chk = audit_output_against_5wh(
+                            intent_5wh,
+                            cand_code,
+                            mode="aureon_7b_coding_hat_direct",
+                            coding_receipt={"security_audit": sec, "test_pilot": tp},
                         )
+                        if theme_chk.get("what_theme_ok", True):
+                            winning_source = "aureon_7b_coding_hat_direct"
+                            verified_code = cand_code.strip() + "\n"
+                            security_audit = sec
+                            test_pilot = tp
+                            summary_text = (
+                                "Generated directly by local aureon-7b-v65k (`coding` Knowledge Hat) "
+                                "and verified in Aureon's isolated Test Pilot."
+                            )
+                        else:
+                            last_failure_diag = str(theme_chk.get("repair_directive") or "5W+H theme mismatch")
+                    else:
+                        last_failure_diag = f"Test Pilot failures: {tp.get('failures')}"
 
     # 4b. Layer 2: On-The-Fly Stdlib Introspection + Live Layer 01 Algorithm Spec Acquisition
     if spec.problem_family in ON_THE_FLY_FAMILIES or spec.mode == "compose_from_memory":
@@ -1245,14 +1271,15 @@ def run_unified_coding_engine(
                 test_pilot = tp
                 summary_text = synth["summary"]
 
-    # 4e. Traceback-guided retry on local 7B if open-ended general Python task
+    # 4e. Closed-loop traceback-guided retry on local 7B if open-ended general Python task
     if not winning_source and not skip_llm_draft:
+        diag_note = f"\nPrevious attempt failed verification with: {last_failure_diag[:320]}\nFix that exact issue.\n" if last_failure_diag else "\n"
         retry_prompt = (
-            f"{raw_prompt}\n\n"
+            f"{raw_prompt}{diag_note}\n"
             "Return ONLY a single syntactically valid Python code block (` ```python ... ``` `) "
             "using only Python standard library modules."
         )
-        llm_retry = query_llm(retry_prompt, max_tokens=420)
+        llm_retry = query_llm(retry_prompt, max_tokens=960)
         cand_retry = extract_python_code(str(llm_retry.get("text") or ""))
         if cand_retry:
             sec = audit_code_security(cand_retry)
@@ -1280,6 +1307,40 @@ def run_unified_coding_engine(
                 summary_text = "Synthesized by local aureon-7b-v65k after traceback-guided retry."
 
     ok = bool(verified_code and security_audit.get("ok") and test_pilot.get("ok"))
+    # Closed-loop HNC 5W+H alignment monitor & auto-repair if theme mismatched
+    fb_iters = 1
+    fb_repairs: List[str] = []
+    fb_audit = audit_output_against_5wh(
+        intent_5wh,
+        verified_code,
+        mode=winning_source or "coding_engine",
+        coding_receipt={"security_audit": security_audit, "test_pilot": test_pilot},
+    )
+    if ok and not fb_audit.get("what_theme_ok", True) and intent_5wh.theme_spec:
+        fb_repairs.append(str(fb_audit.get("repair_directive") or "theme_realign"))
+        spec.theme_spec = dict(intent_5wh.theme_spec)
+        synth_fix = synthesize_parametric_solution(spec)
+        if synth_fix is not None:
+            cand_fix = synth_fix["code"]
+            sym_fix = synth_fix["primary_symbol"]
+            ts_fix = build_verification_tests_for_spec(spec, primary_symbol=sym_fix)
+            sec_fix = audit_code_security(cand_fix)
+            tp_fix = run_isolated_python_verification(cand_fix, ts_fix, timeout_s=6.0) if sec_fix["ok"] else {"ok": False}
+            if sec_fix.get("ok") and tp_fix.get("ok"):
+                verified_code = cand_fix
+                primary_symbol = sym_fix
+                security_audit = sec_fix
+                test_pilot = tp_fix
+                summary_text = synth_fix["summary"]
+                winning_source = "aureon_hnc_feedback_resynthesized"
+                fb_iters = 2
+                fb_audit = audit_output_against_5wh(
+                    intent_5wh,
+                    verified_code,
+                    mode=winning_source,
+                    coding_receipt={"security_audit": security_audit, "test_pilot": test_pilot},
+                )
+    hnc_feedback = emit_hnc_feedback_thought(intent_5wh, fb_audit, iterations=fb_iters, repairs_triggered=fb_repairs)
     code_sha = hashlib.sha256(verified_code.encode("utf-8")).hexdigest()[:16] if verified_code else ""
 
     # Stage 5: Organism Persistence, SafeCodeControl, ContractStack, Godel-Prime Mycelia & Replay Crystallization
@@ -1429,6 +1490,7 @@ def run_unified_coding_engine(
         "governance_receipts": governance_receipts,
         "mycelia_recall": mycelia_recall,
         "mycelia_fold": mycelia_fold,
+        "hnc_feedback": hnc_feedback,
         "elapsed_ms": total_ms,
         "orders": 0,
         "observation_only": True,

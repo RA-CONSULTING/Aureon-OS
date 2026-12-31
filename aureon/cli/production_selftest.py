@@ -389,6 +389,8 @@ def run_production_selftest(engine: Any = None, *, quick: bool = False) -> Dict[
                 ("Give me 3 practical tips for debugging a flaky async Python test.", lambda r: ("async" in r["reply"].lower() and ("event loop" in r["reply"].lower() or "await" in r["reply"].lower() or "deterministic" in r["reply"].lower()))),
                 ("I'm feeling overwhelmed with a huge codebase refactor. How should I break it down safely as a senior developer?", lambda r: ("test" in r["reply"].lower() and ("slice" in r["reply"].lower() or "strangler" in r["reply"].lower() or "incremental" in r["reply"].lower()))),
                 ("who is gary leckey", lambda r: ("gary anthony leckey" in r["reply"].lower() and "ni696693" in r["reply"].lower())),
+                ("hi aureon its gary leckey how are you today", lambda r: ("gary" in r["reply"].lower() and "ni696693" not in r["reply"].lower() and "0009-0004-2792-4649" not in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
+                ("i want you to make me a cowboy shooter game that i can play", lambda r: ("class cowboyshootergame" in r["reply"].lower() and "class spaceshootergame" not in r["reply"].lower() and "def launch_gui_window" in r["reply"] and bool((r.get("hnc_feedback") or {}).get("aligned", True)))),
                 ("Run a codebase bug audit on aureon/cli", lambda r: (r.get("mode") == "unified_flagship_frontier_orchestrator" and "repo_codebase_bug_audit" in (r.get("tools_executed") or []))),
             ]
             statuses: List[str] = []

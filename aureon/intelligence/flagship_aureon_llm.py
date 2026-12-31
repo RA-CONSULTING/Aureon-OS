@@ -1418,6 +1418,16 @@ class FlagshipAureonLLM:
         # Mode A: Multi-Turn 32K Session Transcript Recall ("what did I ask earlier?", "summarize our chat")
         prior_turns = [m for m in packed_msgs[:last_user_idx] if m["role"] in ("user", "assistant")] if last_user_idx > 0 else []
 
+        # Unified HNC 5W+H Cognitive Intent Parsing (WHO/WHAT/WHERE/WHEN/WHY/HOW)
+        intent_5wh = None
+        if last_user and enable_on_the_fly:
+            try:
+                from aureon.intelligence.hnc_feedback_loop import parse_5wh_intent
+
+                intent_5wh = parse_5wh_intent(last_user, prior_turns)
+            except Exception:
+                intent_5wh = None
+
         # Mode A0: Human Essentials — exact, verifiable everyday answers (personal memory, date/time,
         # arithmetic, unit conversion, jokes, topic recall, code follow-ups) before any neural guessing.
         if last_user and enable_on_the_fly:
@@ -1428,17 +1438,37 @@ class FlagshipAureonLLM:
             except Exception:
                 he = None
             if he and he.get("reply"):
+                he_mode = f"human_essentials_{he.get('handler')}"
+                he_reply = str(he["reply"])
+                he_feedback: Dict[str, Any] | None = None
+                if intent_5wh is not None:
+                    try:
+                        from aureon.intelligence.hnc_feedback_loop import (
+                            audit_output_against_5wh,
+                            emit_hnc_feedback_thought,
+                        )
+
+                        he_audit = audit_output_against_5wh(
+                            intent_5wh,
+                            he_reply,
+                            mode=he_mode,
+                            tools_executed=[f"human_essentials:{he.get('handler')}"],
+                        )
+                        he_feedback = emit_hnc_feedback_thought(intent_5wh, he_audit, iterations=1)
+                    except Exception:
+                        he_feedback = None
                 return {
                     "ok": True,
-                    "reply": str(he["reply"]),
-                    "mode": f"human_essentials_{he.get('handler')}",
+                    "reply": he_reply,
+                    "mode": he_mode,
                     "backend": "deterministic_local",
                     "context_meta": ctx_meta,
                     "tools_executed": [f"human_essentials:{he.get('handler')}"],
+                    "hnc_feedback": he_feedback,
                     "on_the_fly_receipt": {
                         "triggered": True,
                         "sources_used": ["32k_session_memory" if he.get("handler") in ("profile_memory", "topic_recall") else "human_essentials"],
-                        "word_count": len(str(he["reply"]).split()),
+                        "word_count": len(he_reply.split()),
                     },
                     "elapsed_ms": int((time.perf_counter() - started) * 1000),
                     "orders": 0,
@@ -2035,6 +2065,7 @@ class FlagshipAureonLLM:
         # Synchronize external multi-turn messages & user introductions into SovereignAutonomousCognition
         if prior_turns:
             from aureon.operator.sovereign_autonomous_cognition import (
+                _GREETING_SELF_INTRO_RE,
                 _NOT_A_PERSON_NAME,
                 _USER_INTRO_RE,
                 _USER_NAME_QUERY_RE,
@@ -2046,12 +2077,12 @@ class FlagshipAureonLLM:
                 ]
                 for pm in prior_turns:
                     if pm["role"] == "user" and not _USER_NAME_QUERY_RE.search(pm["content"]):
-                        m_in = _USER_INTRO_RE.search(pm["content"])
+                        m_in = _GREETING_SELF_INTRO_RE.search(pm["content"]) or _USER_INTRO_RE.search(pm["content"])
                         if m_in:
                             c_words = [w for w in m_in.group(1).strip().split() if w.lower() not in _NOT_A_PERSON_NAME]
                             f_words: List[str] = []
                             for cw in c_words:
-                                if cw.lower() in {"what", "whats", "who", "whos", "how", "and", "can", "tell", "write", "explain"}:
+                                if cw.lower() in {"what", "whats", "who", "whos", "how", "hows", "and", "can", "tell", "write", "explain", "today", "mate", "buddy"}:
                                     break
                                 f_words.append(cw)
                             if f_words:
@@ -2084,13 +2115,110 @@ class FlagshipAureonLLM:
         sources_list = list(cog_res.get("sources_cited") or [])
         tools_list = list(cog_res.get("tools_executed") or [])
         backend_label = str((cog_res.get("aureon_7b") or {}).get("model") or self.resolve_active_backend())
+        coding_receipt = cog_res.get("unified_coding")
+
+        # Closed-Loop HNC 5W+H Verification & Bounded Auto-Correction
+        hnc_feedback: Dict[str, Any] | None = None
+        if enable_on_the_fly and intent_5wh is not None:
+            try:
+                from aureon.intelligence.hnc_feedback_loop import (
+                    audit_output_against_5wh,
+                    emit_hnc_feedback_thought,
+                )
+
+                fb_iters = 1
+                fb_repairs: List[str] = []
+                fb_audit = audit_output_against_5wh(
+                    intent_5wh,
+                    reply_txt,
+                    mode=route_name,
+                    coding_receipt=coding_receipt,
+                    tools_executed=tools_list,
+                )
+                # Repair 1: Personal greeting / self-introduction accidentally returned a cold third-person bio
+                if not fb_audit.get("who_ok", True) and intent_5wh.what_intent_kind == "personal_greeting_checkin":
+                    fb_repairs.append(str(fb_audit.get("repair_directive") or "personal_greeting_realign"))
+                    first_nm = intent_5wh.who_speaker.split()[0] if intent_5wh.who_speaker else ""
+                    reply_txt = (
+                        f"Good to hear from you{f', {first_nm}' if first_nm else ''}! "
+                        "I'm doing great today — running 100% locally with HNC coherence steady and all tools, coding, "
+                        "and memory organs ready. What would you like to build or work on?"
+                    )
+                    route_name = "sovereign_greeting_hnc_aligned"
+                    if "hnc_feedback_loop" not in tools_list:
+                        tools_list.append("hnc_feedback_loop")
+                    fb_iters = 2
+                    fb_audit = audit_output_against_5wh(
+                        intent_5wh,
+                        reply_txt,
+                        mode=route_name,
+                        coding_receipt=coding_receipt,
+                        tools_executed=tools_list,
+                    )
+                # Repair 2: Playable themed game missed requested theme (e.g. stamped SpaceShooterGame for cowboy)
+                elif not fb_audit.get("what_theme_ok", True) and intent_5wh.what_intent_kind == "build_playable_game" and intent_5wh.theme_spec:
+                    from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+                    fb_repairs.append(str(fb_audit.get("repair_directive") or "theme_realign"))
+                    re_code = run_unified_coding_engine(
+                        effective_query,
+                        peer_id=peer_id,
+                        skip_llm_draft=True,
+                        allow_otf_network=False,
+                    )
+                    if re_code.get("ok") and re_code.get("verified_code"):
+                        coding_receipt = re_code
+                        t_title = str(intent_5wh.theme_spec.get("title") or "Playable Game")
+                        reply_txt = (
+                            f"```python\n{str(re_code['verified_code']).strip()}\n```\n\n"
+                            f"{re_code.get('summary') or f'Synthesized and verified {t_title}.'}\n"
+                            f"*(Type `/play` or ask **\"run the game in a new window\"** to launch the interactive 60 FPS desktop window.)*"
+                        )
+                        route_name = "unified_coding_hnc_aligned"
+                        if "hnc_feedback_loop" not in tools_list:
+                            tools_list.append("hnc_feedback_loop")
+                        fb_iters = 2
+                        fb_audit = audit_output_against_5wh(
+                            intent_5wh,
+                            reply_txt,
+                            mode=route_name,
+                            coding_receipt=coding_receipt,
+                            tools_executed=tools_list,
+                        )
+                # Repair 3: Launch/run window request got hijacked by Wikipedia
+                elif not fb_audit.get("action_ok", True) and intent_5wh.what_intent_kind == "launch_or_run_code":
+                    from aureon.intelligence.human_essentials import launch_verified_python_window
+
+                    fb_repairs.append(str(fb_audit.get("repair_directive") or "window_launch_realign"))
+                    launched = launch_verified_python_window(effective_query, prior_turns)
+                    if launched:
+                        reply_txt = launched
+                        route_name = "human_essentials_window_launcher_hnc_aligned"
+                        if "hnc_feedback_loop" not in tools_list:
+                            tools_list.append("hnc_feedback_loop")
+                        fb_iters = 2
+                        fb_audit = audit_output_against_5wh(
+                            intent_5wh,
+                            reply_txt,
+                            mode=route_name,
+                            coding_receipt=coding_receipt,
+                            tools_executed=tools_list,
+                        )
+                hnc_feedback = emit_hnc_feedback_thought(
+                    intent_5wh,
+                    fb_audit,
+                    iterations=fb_iters,
+                    repairs_triggered=fb_repairs,
+                )
+            except Exception:
+                hnc_feedback = None
 
         long_meta: Dict[str, Any] = {"expanded": False}
         if (
             enable_on_the_fly
             and wants_long
             and route_name not in ("authority_guard_hold", "sovereign_desktop_action")
-            and not cog_res.get("unified_coding")
+            and not coding_receipt
             and len(reply_txt.split()) < target_words
         ):
             reply_txt, long_meta = self._compose_long_form_supplement(
@@ -2116,7 +2244,7 @@ class FlagshipAureonLLM:
                 reply_txt,
                 route=route_name,
                 on_the_fly_receipt=otf_out,
-                coding_receipt=cog_res.get("unified_coding"),
+                coding_receipt=coding_receipt,
                 physics_receipt=cog_res.get("physics_compute"),
                 replay_path=self.replay_path,
             )
@@ -2131,7 +2259,8 @@ class FlagshipAureonLLM:
             "backend": backend_label,
             "context_meta": ctx_meta,
             "tools_executed": tools_list,
-            "coding_receipt": cog_res.get("unified_coding"),
+            "coding_receipt": coding_receipt,
+            "hnc_feedback": hnc_feedback,
             "physics_receipt": cog_res.get("physics_compute"),
             "metacognition_receipt": cog_res.get("metacognitive_reasoning"),
             "story_receipt": cog_res.get("story_authored"),
@@ -2187,6 +2316,7 @@ class FlagshipAureonLLM:
                 "context_meta": res.get("context_meta"),
                 "on_the_fly_receipt": res.get("on_the_fly_receipt"),
                 "coding_receipt": res.get("coding_receipt"),
+                "hnc_feedback": res.get("hnc_feedback"),
                 "replay_receipt": res.get("replay_receipt"),
             },
         }

@@ -834,6 +834,12 @@ def render_enhanced_turn_card(
         tp = (res["coding_receipt"] or {}).get("test_pilot") or {}
         if tp:
             chips.append(Text(f" ✓ test_pilot: {tp.get('tests_passed', 0)}/{tp.get('tests_total', 0)} ", style="bold bright_green"))
+    if res.get("hnc_feedback"):
+        fb = res["hnc_feedback"] or {}
+        fb_aligned = bool(fb.get("aligned", True))
+        fb_iters = int(fb.get("iterations") or 1)
+        fb_label = f" ◉ 5W+H aligned{f' ({fb_iters}x)' if fb_iters > 1 else ''} " if fb_aligned else " ⚠ 5W+H drift "
+        chips.append(Text(fb_label, style="bold bright_cyan" if fb_aligned else "bold yellow"))
     if rep.get("crystallized"):
         chips.append(Text(f" ✦ crystallized: {rep.get('category')} ", style="bright_magenta"))
 
@@ -869,15 +875,38 @@ def render_enhanced_turn_card(
     console.print()
 
 
-def _clip_live_markdown_preview(text: str, max_lines: int) -> str:
-    """Keep Rich.Live streaming preview within terminal viewport height so transient=True clears cleanly on Windows."""
+def _clip_live_markdown_preview(text: str, max_lines: int, *, width: int = 100) -> str:
+    """Keep Rich.Live streaming preview strictly within wrapped visual rows so transient=True clears cleanly on Windows."""
     limit = max(6, int(max_lines))
+    inner_width = max(24, int(width) - 10)
     lines = (text or "").splitlines()
-    if len(lines) <= limit:
+    if not lines:
         return (text or "") + " ▍"
-    hidden = len(lines) - limit
-    head = lines[:-limit]
-    tail = lines[-limit:]
+
+    def _visual_rows(ln: str) -> int:
+        return max(1, (len(ln) + inner_width - 1) // inner_width)
+
+    total_rows = sum(_visual_rows(ln) for ln in lines)
+    if total_rows <= limit:
+        return (text or "") + " ▍"
+
+    # Walk bottom-up counting wrapped visual rows, reserving 2 rows for header + code fence
+    budget = max(4, limit - 2)
+    used = 0
+    keep_count = 0
+    for ln in reversed(lines):
+        r = _visual_rows(ln)
+        if keep_count > 0 and used + r > budget:
+            break
+        used += r
+        keep_count += 1
+        if used >= budget:
+            break
+
+    keep_count = max(1, keep_count)
+    hidden = len(lines) - keep_count
+    head = lines[:-keep_count]
+    tail = lines[-keep_count:]
     fence_lines = [ln.strip() for ln in head if ln.strip().startswith("```")]
     in_code_block = (len(fence_lines) % 2) == 1
     if in_code_block:
@@ -919,7 +948,9 @@ def stream_turn_with_live_panel(
     chunks: List[str] = []
     final_meta: Dict[str, Any] = {}
     usage_meta: Dict[str, Any] = {}
-    max_preview_lines = max(8, int(getattr(console.size, "height", 28) or 28) - 10)
+    term_h = int(getattr(console.size, "height", 28) or 28)
+    term_w = int(getattr(console.size, "width", 100) or 100)
+    max_preview_lines = max(6, term_h - 11)
 
     with Live(
         Panel(
@@ -939,7 +970,7 @@ def stream_turn_with_live_panel(
                 cur_txt = "".join(chunks)
                 elapsed_s = time.perf_counter() - t0
                 w_count = len(cur_txt.split())
-                preview_md = _clip_live_markdown_preview(cur_txt, max_preview_lines)
+                preview_md = _clip_live_markdown_preview(cur_txt, max_preview_lines, width=term_w)
                 live.update(
                     Panel(
                         Markdown(preview_md),
@@ -972,6 +1003,7 @@ def stream_turn_with_live_panel(
         "context_meta": ctx_meta,
         "on_the_fly_receipt": otf,
         "coding_receipt": final_meta.get("coding_receipt"),
+        "hnc_feedback": final_meta.get("hnc_feedback"),
         "replay_receipt": final_meta.get("replay_receipt"),
         "tools_executed": otf.get("tools_executed") or [],
         "elapsed_ms": elapsed_ms,

@@ -41,6 +41,7 @@ class CodingSpec:
     inline_assertions: List[str] = field(default_factory=list)
     constraints: List[str] = field(default_factory=list)
     memory_topics: List[str] = field(default_factory=list)
+    theme_spec: Dict[str, Any] = field(default_factory=dict)
 
 
 _FENCED_CODE_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -538,6 +539,15 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
     if "merkle" in low:
         memory_topics.append("MerkleTree")
 
+    theme_spec: Dict[str, Any] = {}
+    if family == "arcade_shooter_game":
+        try:
+            from aureon.intelligence.hnc_feedback_loop import detect_game_theme
+
+            theme_spec = detect_game_theme(raw)
+        except Exception:
+            theme_spec = {}
+
     return CodingSpec(
         raw_prompt=raw,
         mode=mode,
@@ -551,6 +561,7 @@ def parse_coding_spec(prompt: str) -> CodingSpec:
         inline_assertions=assertions,
         constraints=constraints,
         memory_topics=memory_topics,
+        theme_spec=theme_spec,
     )
 
 
@@ -1576,7 +1587,546 @@ class CachedRateLimitedStore:
     return code, target, "Composes O(1) LRU cache with lock-protected token-bucket rate limiter."
 
 
+def _build_themed_arcade_shooter_code(theme: Dict[str, Any], target_cls: str) -> Tuple[str, str, str]:
+    """Synthesize a custom-themed playable 60 FPS tkinter + headless arcade shooter (Cowboy, Pirate, Knight, Zombie, or any custom theme)."""
+    t_key = str(theme.get("key") or "custom")
+    title = str(theme.get("title") or f"{t_key.capitalize()} Showdown Arcade")
+    cls_name = target_cls or str(theme.get("class_name") or f"{t_key.capitalize()}ShooterGame")
+    protag = str(theme.get("protagonist") or t_key.capitalize())
+    enemy_pl = str(theme.get("enemy_plural") or "Enemies")
+    proj_name = str(theme.get("projectile") or "Shot")
+    sky_bg = str(theme.get("sky_bg") or "#2b140d")
+    horizon_bg = str(theme.get("horizon_bg") or "#7c2d12")
+    ground_bg = str(theme.get("ground_bg") or "#b4692e")
+    accent = str(theme.get("accent") or "#fbbf24")
+    player_col = str(theme.get("player_color") or "#d97706")
+    enemy_col = str(theme.get("enemy_color") or "#b91c1c")
+    bullet_col = str(theme.get("bullet_color") or "#fde047")
+    spark_col = str(theme.get("spark_color") or "#fb923c")
+    hud_label = str(theme.get("hud_label") or "SCORE")
+    life_glyph = str(theme.get("life_glyph") or "★ ")
+    go_title = str(theme.get("game_over_title") or "GAME OVER")
+    controls_hint = str(theme.get("controls_hint") or "WASD/Arrows · Space or Click: Shoot · R: Restart · Esc: Quit")
+    is_cowboy = t_key == "cowboy"
+    max_ammo = 6 if is_cowboy else 12
+
+    code = f'''from dataclasses import dataclass, field
+import random
+from typing import List, Tuple
+
+
+@dataclass
+class Projectile:
+    x: int
+    y: int
+
+
+@dataclass
+class Enemy:
+    x: int
+    y: int
+    hp: int = 1
+
+
+@dataclass
+class {cls_name}:
+    """Playable 2D {title} engine ({protag} vs. {enemy_pl}) — deterministic headless core + 60 FPS tkinter GUI."""
+
+    width: int = 15
+    height: int = 10
+    seed: int = 42
+    player_x: int = 7
+    lives: int = 3
+    score: int = 0
+    tick: int = 0
+    game_over: bool = False
+    theme: str = {t_key!r}
+    bullets: List[Projectile] = field(default_factory=list)
+    enemies: List[Enemy] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self._rng = random.Random(self.seed)
+        self.player_x = max(0, min(self.width - 1, self.width // 2))
+        if not self.enemies:
+            self.spawn_enemy(x=self.player_x, y=0)
+
+    def spawn_enemy(self, x: int | None = None, y: int = 0) -> Enemy:
+        col = self._rng.randint(0, self.width - 1) if x is None else max(0, min(self.width - 1, int(x)))
+        enemy = Enemy(x=col, y=max(0, min(self.height - 2, int(y))))
+        self.enemies.append(enemy)
+        return enemy
+
+    def _resolve_hits(self) -> int:
+        hits = 0
+        surviving_bullets: List[Projectile] = []
+        for b in self.bullets:
+            hit_target = None
+            for e in self.enemies:
+                if e.x == b.x and e.y == b.y:
+                    hit_target = e
+                    break
+            if hit_target is not None:
+                hit_target.hp -= 1
+                if hit_target.hp <= 0:
+                    self.enemies.remove(hit_target)
+                    self.score += 10
+                hits += 1
+            else:
+                surviving_bullets.append(b)
+        self.bullets = surviving_bullets
+        return hits
+
+    def step(self, action: str = "stay") -> dict[str, int | bool]:
+        """Advance one frame: action in {{'left', 'right', 'fire', 'stay'}}."""
+        if self.game_over:
+            return {{"tick": self.tick, "score": self.score, "lives": self.lives, "game_over": True}}
+
+        self.tick += 1
+        act = (action or "stay").strip().lower()
+        if act in ("left", "a"):
+            self.player_x = max(0, self.player_x - 1)
+        elif act in ("right", "d"):
+            self.player_x = min(self.width - 1, self.player_x + 1)
+        elif act in ("fire", "shoot", "space"):
+            self.bullets.append(Projectile(x=self.player_x, y=self.height - 2))
+
+        self._resolve_hits()
+        self.bullets = [Projectile(b.x, b.y - 1) for b in self.bullets if b.y > 0]
+        self._resolve_hits()
+
+        if self.tick % 2 == 0:
+            next_enemies: List[Enemy] = []
+            for e in self.enemies:
+                ny = e.y + 1
+                if ny >= self.height - 1:
+                    self.lives -= 1
+                    if self.lives <= 0:
+                        self.lives = 0
+                        self.game_over = True
+                else:
+                    next_enemies.append(Enemy(x=e.x, y=ny, hp=e.hp))
+            self.enemies = next_enemies
+            self._resolve_hits()
+
+        if not self.game_over and (self.tick % 3 == 0 or not self.enemies):
+            self.spawn_enemy()
+
+        return {{
+            "tick": self.tick,
+            "score": self.score,
+            "lives": self.lives,
+            "enemies": len(self.enemies),
+            "bullets": len(self.bullets),
+            "game_over": self.game_over,
+        }}
+
+    def render_ascii(self) -> str:
+        """Render the current {title} arena and HUD as an ASCII frame."""
+        grid = [["." for _ in range(self.width)] for _ in range(self.height)]
+        for e in self.enemies:
+            if 0 <= e.y < self.height and 0 <= e.x < self.width:
+                grid[e.y][e.x] = "O"
+        for b in self.bullets:
+            if 0 <= b.y < self.height and 0 <= b.x < self.width:
+                grid[b.y][b.x] = "*"
+        grid[self.height - 1][self.player_x] = "^"
+        border = "+" + ("-" * self.width) + "+"
+        hud = f"SCORE: {{self.score:04d}}  LIVES: {{self.lives}}  TICK: {{self.tick}}  [{title}]"
+        rows = [hud, border] + ["|" + "".join(r) + "|" for r in grid] + [border]
+        return "\\n".join(rows)
+
+    def simulate_demo(self, ticks: int = 20) -> Tuple[int, str]:
+        """Run an autonomous demo tracking incoming {enemy_pl} and firing {proj_name}s."""
+        for _ in range(max(1, int(ticks))):
+            if self.game_over:
+                break
+            if self.enemies:
+                nearest = max(self.enemies, key=lambda e: e.y)
+                if nearest.x < self.player_x:
+                    act = "left"
+                elif nearest.x > self.player_x:
+                    act = "right"
+                else:
+                    act = "fire"
+            else:
+                act = "fire"
+            self.step(act)
+        return self.score, self.render_ascii()
+
+
+def launch_gui_window() -> None:
+    """Open a playable 60 FPS {title} arcade window using stdlib tkinter."""
+    import math
+    import tkinter as tk
+
+    W, H = 720, 660
+    HORIZON_Y = 175
+    IS_COWBOY = {is_cowboy!r}
+    MAX_AMMO = {max_ammo}
+    root = tk.Tk()
+    root.title("Aureon Arcade — {title}")
+    root.configure(bg={sky_bg!r})
+    root.resizable(False, False)
+    canvas = tk.Canvas(root, width=W, height=H, bg={sky_bg!r}, highlightthickness=0)
+    canvas.pack()
+
+    rng = random.Random()
+    keys: set[str] = set()
+    state: dict[str, object] = {{}}
+    cacti_x = [70, 175, 560, 650]
+    tumbleweeds = [{{"x": rng.uniform(0, W), "y": rng.uniform(HORIZON_Y + 45, H - 150), "vx": rng.uniform(1.1, 2.4), "r": rng.randint(8, 13)}} for _ in range(4)]
+
+    def _spawn_foe(wave: int) -> dict[str, object]:
+        fast = rng.random() < min(0.45, 0.15 + wave * 0.05)
+        return {{
+            "x": rng.uniform(48.0, W - 48.0),
+            "y": HORIZON_Y + rng.uniform(-10.0, 20.0),
+            "vx": rng.uniform(-1.5, 1.5) * (1.3 if fast else 1.0),
+            "vy": rng.uniform(1.2, 2.2) + wave * 0.18 + (0.7 if fast else 0.0),
+            "hp": 1 if fast else (2 if wave >= 3 and rng.random() < 0.35 else 1),
+            "max_hp": 1,
+            "r": 18.0,
+            "fast": fast,
+            "shoot_cd": rng.randint(70, 150),
+        }}
+
+    def _reset() -> None:
+        state.clear()
+        state.update(
+            {{
+                "px": W / 2.0,
+                "py": H - 82.0,
+                "aim_x": W / 2.0,
+                "aim_y": HORIZON_Y + 40.0,
+                "score": 0,
+                "lives": 3,
+                "wave": 1,
+                "ammo": MAX_AMMO,
+                "reload_timer": 0,
+                "cooldown": 0,
+                "invuln": 0,
+                "frame": 0,
+                "game_over": False,
+                "shots": [],
+                "enemy_shots": [],
+                "foes": [_spawn_foe(1) for _ in range(4)],
+                "sparks": [],
+            }}
+        )
+
+    def _burst(x: float, y: float, color: str = {spark_col!r}, count: int = 12) -> None:
+        sparks = state["sparks"]
+        assert isinstance(sparks, list)
+        for _ in range(count):
+            ang = rng.uniform(0, math.tau)
+            spd = rng.uniform(1.6, 5.2)
+            sparks.append({{"x": x, "y": y, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd, "life": rng.randint(10, 22), "color": color}})
+
+    def _fire_towards(tx: float, ty: float) -> None:
+        if bool(state.get("game_over")):
+            return
+        if int(state["cooldown"]) > 0 or int(state["reload_timer"]) > 0:  # type: ignore[arg-type]
+            return
+        ammo = int(state["ammo"])  # type: ignore[arg-type]
+        if ammo <= 0:
+            state["reload_timer"] = 26
+            return
+        px, py = float(state["px"]), float(state["py"])  # type: ignore[arg-type]
+        dx, dy = tx - px, ty - (py - 16.0)
+        dist = math.hypot(dx, dy) or 1.0
+        spd = 13.5
+        shots: list[dict[str, float]] = state["shots"]  # type: ignore[assignment]
+        shots.append({{"x": px, "y": py - 18.0, "vx": (dx / dist) * spd, "vy": (dy / dist) * spd}})
+        _burst(px, py - 20.0, {bullet_col!r}, 5)
+        state["ammo"] = ammo - 1
+        state["cooldown"] = 8
+        if ammo - 1 <= 0:
+            state["reload_timer"] = 26
+
+    def _on_key_down(ev: tk.Event) -> None:
+        ks = (ev.keysym or "").lower()
+        keys.add(ks)
+        if ks == "r":
+            if bool(state.get("game_over")):
+                _reset()
+            elif int(state.get("ammo", 0)) < MAX_AMMO and int(state.get("reload_timer", 0)) == 0:  # type: ignore[arg-type]
+                state["reload_timer"] = 22
+        elif ks == "escape":
+            root.destroy()
+
+    def _on_key_up(ev: tk.Event) -> None:
+        keys.discard((ev.keysym or "").lower())
+
+    def _on_mouse_move(ev: tk.Event) -> None:
+        state["aim_x"] = float(ev.x)
+        state["aim_y"] = float(ev.y)
+
+    def _on_click(ev: tk.Event) -> None:
+        state["aim_x"] = float(ev.x)
+        state["aim_y"] = float(ev.y)
+        _fire_towards(float(ev.x), float(ev.y))
+
+    root.bind("<KeyPress>", _on_key_down)
+    root.bind("<KeyRelease>", _on_key_up)
+    canvas.bind("<Motion>", _on_mouse_move)
+    canvas.bind("<Button-1>", _on_click)
+    _reset()
+
+    def _draw_backdrop(frame: int) -> None:
+        # Sky & sunset horizon band
+        canvas.create_rectangle(0, 0, W, HORIZON_Y, fill={sky_bg!r}, outline="")
+        canvas.create_rectangle(0, HORIZON_Y - 58, W, HORIZON_Y, fill={horizon_bg!r}, outline="")
+        canvas.create_rectangle(0, HORIZON_Y, W, H, fill={ground_bg!r}, outline="")
+        if IS_COWBOY:
+            # High-noon / desert sunset sun, mesas, saloon roof, cacti & rolling tumbleweeds
+            canvas.create_oval(W // 2 - 44, HORIZON_Y - 76, W // 2 + 44, HORIZON_Y + 12, fill="#f59e0b", outline="#fde047", width=2)
+            canvas.create_polygon(0, HORIZON_Y, 45, HORIZON_Y - 42, 130, HORIZON_Y - 42, 165, HORIZON_Y, fill="#451a03", outline="")
+            canvas.create_polygon(520, HORIZON_Y, 555, HORIZON_Y - 52, 665, HORIZON_Y - 52, 720, HORIZON_Y, fill="#451a03", outline="")
+            # Saloon silhouette on left horizon
+            canvas.create_rectangle(210, HORIZON_Y - 54, 305, HORIZON_Y, fill="#3b1d0d", outline="#78350f")
+            canvas.create_text(257, HORIZON_Y - 40, text="SALOON", fill="#fde047", font=("Consolas", 9, "bold"))
+            for cx in cacti_x:
+                cy = HORIZON_Y + 30
+                canvas.create_rectangle(cx - 5, cy - 28, cx + 5, cy + 12, fill="#166534", outline="#14532d")
+                canvas.create_rectangle(cx - 16, cy - 18, cx - 5, cy - 11, fill="#166534", outline="")
+                canvas.create_rectangle(cx - 16, cy - 26, cx - 10, cy - 11, fill="#166534", outline="")
+                canvas.create_rectangle(cx + 5, cy - 14, cx + 16, cy - 7, fill="#166534", outline="")
+                canvas.create_rectangle(cx + 10, cy - 22, cx + 16, cy - 7, fill="#166534", outline="")
+            for tw in tumbleweeds:
+                tw["x"] = (float(tw["x"]) + float(tw["vx"])) % (W + 40) - 20
+                tx, ty, tr = float(tw["x"]), float(tw["y"]), float(tw["r"])
+                canvas.create_oval(tx - tr, ty - tr, tx + tr, ty + tr, outline="#78350f", width=2)
+                canvas.create_line(tx - tr + 2, ty, tx + tr - 2, ty, fill="#92400e")
+        else:
+            # Generic horizon grid lines for themed arenas
+            for gx in range(0, W, 60):
+                canvas.create_line(gx, HORIZON_Y, gx, H, fill={horizon_bg!r}, stipple="gray25")
+
+    def _draw_player(px: float, py: float, frame: int) -> None:
+        if IS_COWBOY:
+            # Sheriff boots, duster coat, gold star badge, head & iconic Stetson cowboy hat
+            canvas.create_rectangle(px - 10, py + 8, px - 3, py + 22, fill="#451a03", outline="")
+            canvas.create_rectangle(px + 3, py + 8, px + 10, py + 22, fill="#451a03", outline="")
+            canvas.create_polygon(px - 15, py + 12, px - 11, py - 8, px + 11, py - 8, px + 15, py + 12, fill={player_col!r}, outline="#fef3c7", width=2)
+            canvas.create_oval(px - 3, py - 2, px + 3, py + 4, fill="#fde047", outline="")  # Sheriff star
+            canvas.create_oval(px - 8, py - 22, px + 8, py - 6, fill="#fed7aa", outline="#78350f")
+            # Stetson cowboy hat
+            canvas.create_oval(px - 20, py - 24, px + 20, py - 15, fill="#78350f", outline="#fde047", width=1)
+            canvas.create_rectangle(px - 11, py - 33, px + 11, py - 20, fill="#92400e", outline="#fde047", width=1)
+            # Six-shooter revolver barrel pointed upward
+            canvas.create_rectangle(px + 10, py - 18, px + 15, py - 4, fill="#cbd5e1", outline="#334155")
+        else:
+            canvas.create_polygon(px, py - 22, px - 16, py + 14, px + 16, py + 14, fill={player_col!r}, outline={accent!r}, width=2)
+            canvas.create_oval(px - 5, py - 6, px + 5, py + 4, fill={accent!r}, outline="")
+
+    def _draw_foe(fx: float, fy: float, fast: bool) -> None:
+        if IS_COWBOY:
+            # Outlaw with dark hat, red bandana & dual pistols
+            canvas.create_polygon(fx - 13, fy + 14, fx - 10, fy - 6, fx + 10, fy - 6, fx + 13, fy + 14, fill="#292524" if not fast else "#7f1d1d", outline="#fca5a5")
+            canvas.create_oval(fx - 7, fy - 18, fx + 7, fy - 4, fill="#fed7aa", outline="#451a03")
+            canvas.create_polygon(fx - 8, fy - 7, fx + 8, fy - 7, fx, fy + 3, fill={enemy_col!r}, outline="")  # Red bandit bandana
+            canvas.create_oval(fx - 17, fy - 22, fx + 17, fy - 14, fill="#1c1917", outline="#ef4444")
+            canvas.create_rectangle(fx - 9, fy - 29, fx + 9, fy - 18, fill="#1c1917", outline="#ef4444")
+        else:
+            canvas.create_oval(fx - 16, fy - 16, fx + 16, fy + 16, fill={enemy_col!r}, outline={accent!r}, width=2)
+            canvas.create_oval(fx - 5, fy - 5, fx + 5, fy + 5, fill="#0f172a", outline="")
+
+    def _tick() -> None:
+        canvas.delete("all")
+        frame = int(state["frame"]) + 1  # type: ignore[arg-type]
+        state["frame"] = frame
+        _draw_backdrop(frame)
+
+        game_over = bool(state["game_over"])
+        px, py = float(state["px"]), float(state["py"])  # type: ignore[arg-type]
+        shots: list[dict[str, float]] = state["shots"]  # type: ignore[assignment]
+        enemy_shots: list[dict[str, float]] = state["enemy_shots"]  # type: ignore[assignment]
+        foes: list[dict[str, object]] = state["foes"]  # type: ignore[assignment]
+        sparks: list[dict[str, object]] = state["sparks"]  # type: ignore[assignment]
+
+        if not game_over:
+            spd_p = 6.0
+            if "left" in keys or "a" in keys:
+                px = max(28.0, px - spd_p)
+            if "right" in keys or "d" in keys:
+                px = min(W - 28.0, px + spd_p)
+            if "up" in keys or "w" in keys:
+                py = max(HORIZON_Y + 90.0, py - spd_p)
+            if "down" in keys or "s" in keys:
+                py = min(H - 42.0, py + spd_p)
+            state["px"], state["py"] = px, py
+
+            if int(state["cooldown"]) > 0:  # type: ignore[arg-type]
+                state["cooldown"] = int(state["cooldown"]) - 1  # type: ignore[arg-type]
+            if int(state["reload_timer"]) > 0:  # type: ignore[arg-type]
+                rt = int(state["reload_timer"]) - 1  # type: ignore[arg-type]
+                state["reload_timer"] = rt
+                if rt == 0:
+                    state["ammo"] = MAX_AMMO
+            if int(state["invuln"]) > 0:  # type: ignore[arg-type]
+                state["invuln"] = int(state["invuln"]) - 1  # type: ignore[arg-type]
+
+            if "space" in keys:
+                _fire_towards(px, 0.0)
+
+            # Advance player shots
+            shots[:] = [s for s in shots if -20 < s["x"] < W + 20 and -20 < s["y"] < H + 20]
+            for s in shots:
+                s["x"] += s["vx"]
+                s["y"] += s["vy"]
+
+            # Advance enemy shots
+            enemy_shots[:] = [s for s in enemy_shots if -20 < s["x"] < W + 20 and -20 < s["y"] < H + 20]
+            for es in enemy_shots:
+                es["x"] += es["vx"]
+                es["y"] += es["vy"]
+
+            wave = 1 + int(state["score"]) // 200  # type: ignore[arg-type]
+            state["wave"] = wave
+            spawn_rate = max(26, 62 - wave * 4)
+            if frame % spawn_rate == 0 or len(foes) < min(10, 3 + wave):
+                foes.append(_spawn_foe(wave))
+
+            kept_foes: list[dict[str, object]] = []
+            for foe in foes:
+                fx = float(foe["x"]) + float(foe["vx"])  # type: ignore[arg-type]
+                fy = float(foe["y"]) + float(foe["vy"])  # type: ignore[arg-type]
+                if fx < 26.0 or fx > W - 26.0:
+                    foe["vx"] = -float(foe["vx"])  # type: ignore[arg-type]
+                    fx = max(26.0, min(W - 26.0, fx))
+                foe["x"], foe["y"] = fx, fy
+
+                # Outlaws occasionally shoot back on higher waves
+                scd = int(foe["shoot_cd"]) - 1  # type: ignore[arg-type]
+                if scd <= 0 and fy < py - 90:
+                    dx_e, dy_e = px - fx, py - fy
+                    de = math.hypot(dx_e, dy_e) or 1.0
+                    enemy_shots.append({{"x": fx, "y": fy + 10.0, "vx": (dx_e / de) * 4.8, "vy": (dy_e / de) * 4.8}})
+                    scd = max(65, rng.randint(105, 180) - wave * 6)
+                foe["shoot_cd"] = scd
+
+                # Check bullet hits
+                hit_s = None
+                for s in shots:
+                    if (s["x"] - fx) ** 2 + (s["y"] - fy) ** 2 <= 24.0 ** 2:
+                        hit_s = s
+                        break
+                if hit_s is not None:
+                    shots.remove(hit_s)
+                    foe["hp"] = int(foe["hp"]) - 1  # type: ignore[arg-type]
+                    if int(foe["hp"]) <= 0:  # type: ignore[arg-type]
+                        state["score"] = int(state["score"]) + (35 if bool(foe["fast"]) else 25)  # type: ignore[arg-type]
+                        _burst(fx, fy, {spark_col!r}, 16)
+                        continue
+                    _burst(fx, fy, {bullet_col!r}, 6)
+
+                # Breach or player collision
+                if fy > H - 20.0:
+                    if int(state["invuln"]) == 0:  # type: ignore[arg-type]
+                        state["lives"] = max(0, int(state["lives"]) - 1)  # type: ignore[arg-type]
+                        state["invuln"] = 45
+                        if int(state["lives"]) <= 0:  # type: ignore[arg-type]
+                            state["game_over"] = True
+                    continue
+                if int(state["invuln"]) == 0 and (px - fx) ** 2 + (py - fy) ** 2 <= 30.0 ** 2:  # type: ignore[arg-type]
+                    _burst(px, py, "#ef4444", 20)
+                    state["lives"] = max(0, int(state["lives"]) - 1)  # type: ignore[arg-type]
+                    state["invuln"] = 70
+                    if int(state["lives"]) <= 0:  # type: ignore[arg-type]
+                        state["game_over"] = True
+                    continue
+                kept_foes.append(foe)
+            foes[:] = kept_foes
+
+            if int(state["invuln"]) == 0:  # type: ignore[arg-type]
+                for es in list(enemy_shots):
+                    if (es["x"] - px) ** 2 + (es["y"] - py) ** 2 <= 18.0 ** 2:
+                        enemy_shots.remove(es)
+                        _burst(px, py, "#ef4444", 18)
+                        state["lives"] = max(0, int(state["lives"]) - 1)  # type: ignore[arg-type]
+                        state["invuln"] = 65
+                        if int(state["lives"]) <= 0:  # type: ignore[arg-type]
+                            state["game_over"] = True
+                        break
+
+        for foe in foes:
+            _draw_foe(float(foe["x"]), float(foe["y"]), bool(foe["fast"]))  # type: ignore[arg-type]
+
+        for s in shots:
+            canvas.create_oval(s["x"] - 3, s["y"] - 5, s["x"] + 3, s["y"] + 5, fill={bullet_col!r}, outline="#ffffff")
+        for es in enemy_shots:
+            canvas.create_oval(es["x"] - 4, es["y"] - 4, es["x"] + 4, es["y"] + 4, fill="#ef4444", outline="#fca5a5")
+
+        alive_sparks: list[dict[str, object]] = []
+        for sp in sparks:
+            sp["x"] = float(sp["x"]) + float(sp["vx"])  # type: ignore[arg-type]
+            sp["y"] = float(sp["y"]) + float(sp["vy"])  # type: ignore[arg-type]
+            sp["life"] = int(sp["life"]) - 1  # type: ignore[arg-type]
+            if int(sp["life"]) > 0:  # type: ignore[arg-type]
+                alive_sparks.append(sp)
+                sx, sy = float(sp["x"]), float(sp["y"])  # type: ignore[arg-type]
+                canvas.create_oval(sx - 2, sy - 2, sx + 2, sy + 2, fill=str(sp["color"]), outline="")
+        sparks[:] = alive_sparks
+
+        if not game_over and (int(state["invuln"]) == 0 or (frame // 4) % 2 == 0):  # type: ignore[arg-type]
+            _draw_player(px, py, frame)
+
+        # Aim crosshair
+        ax_m, ay_m = float(state["aim_x"]), float(state["aim_y"])  # type: ignore[arg-type]
+        canvas.create_oval(ax_m - 7, ay_m - 7, ax_m + 7, ay_m + 7, outline={accent!r}, width=1)
+        canvas.create_line(ax_m - 10, ay_m, ax_m + 10, ay_m, fill={accent!r})
+        canvas.create_line(ax_m, ay_m - 10, ax_m, ay_m + 10, fill={accent!r})
+
+        # Top HUD bar
+        canvas.create_rectangle(0, 0, W, 38, fill="#1c110b" if IS_COWBOY else "#0f172a", outline="")
+        ammo_txt = "RELOADING..." if int(state["reload_timer"]) > 0 else ("●" * int(state["ammo"]) + "○" * (MAX_AMMO - int(state["ammo"])))  # type: ignore[arg-type]
+        canvas.create_text(
+            14, 19, anchor="w",
+            text=f"{hud_label}: {{int(state['score']):04d}}   WAVE: {{int(state['wave'])}}   AMMO: {{ammo_txt}}   LIVES: {{{life_glyph!r} * int(state['lives'])}}",
+            fill={accent!r}, font=("Consolas", 11, "bold"),
+        )
+        canvas.create_text(W - 12, H - 14, anchor="e", text={controls_hint!r}, fill="#fef3c7", font=("Consolas", 9, "bold"))
+
+        if game_over:
+            canvas.create_rectangle(110, H // 2 - 75, W - 110, H // 2 + 75, fill="#1c110b", outline={accent!r}, width=2)
+            canvas.create_text(W // 2, H // 2 - 26, text={go_title!r}, fill="#f87171", font=("Consolas", 15, "bold"))
+            canvas.create_text(W // 2, H // 2 + 8, text=f"Final {hud_label}: {{int(state['score']):,}}", fill={accent!r}, font=("Consolas", 14, "bold"))
+            canvas.create_text(W // 2, H // 2 + 42, text="Press R to Play Again  ·  Esc to Quit", fill="#fef3c7", font=("Consolas", 11))
+
+        root.after(16, _tick)
+
+    root.lift()
+    root.attributes("-topmost", True)
+    root.after(300, lambda: root.attributes("-topmost", False))
+    root.focus_force()
+    _tick()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    launch_gui_window()
+'''
+    summary = (
+        f"Playable 60 FPS tkinter **{title}** arcade game (`{cls_name}`) featuring {protag} vs. {enemy_pl} "
+        f"with smooth WASD/Arrow movement, Spacebar & mouse-click aiming/shooting, reload chamber, sparks, and headless Test-Pilot verification."
+    )
+    return code, cls_name, summary
+
+
 def _kernel_arcade_shooter_game(spec: CodingSpec) -> Tuple[str, str, str]:
+    theme = dict(spec.theme_spec or {})
+    if not theme:
+        try:
+            from aureon.intelligence.hnc_feedback_loop import detect_game_theme
+
+            theme = detect_game_theme(spec.raw_prompt)
+        except Exception:
+            theme = {"key": "space"}
+    t_key = str(theme.get("key") or "space")
+    if t_key != "space":
+        target = spec.class_names[0] if spec.class_names else str(theme.get("class_name") or f"{t_key.capitalize()}ShooterGame")
+        return _build_themed_arcade_shooter_code(theme, target)
+
     default_name = "SpaceShooterGame"
     target = spec.class_names[0] if spec.class_names else default_name
     code = '''from dataclasses import dataclass, field
