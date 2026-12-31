@@ -84,6 +84,7 @@ CORE_SUBSYSTEM_MODULES: List[str] = [
     "aureon.cli.borg_replicator",
     "aureon.cli.production_selftest",
     "aureon.intelligence.flagship_aureon_llm",
+    "aureon.intelligence.autonomous_cli_dispatcher",
     "aureon.intelligence.polyglot_language_learner",
     "aureon.intelligence.universal_language_atlas",
     "aureon.intelligence.fullstack_schematic",

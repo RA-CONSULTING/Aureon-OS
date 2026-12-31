@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""Universal Natural-Language CLI Autonomy Dispatcher for Aureon-OS (`aureon/intelligence/autonomous_cli_dispatcher.py`).
+
+Bridges plain-English human prompts (including casual phrasing and typos) directly to every
+production Aureon-OS organ so a human can operate the entire OS through the CLI without needing
+memorized slash commands or external AI assistants:
+
+  1. System-Wide Deep Coding Audit & Auto-Debug (`run_deep_system_audit`, `auto_fix_safe_findings`)
+  2. Local 28-Compiler Inventory, Version Probe & Live Compilation Verification (`probe_local_toolchains`, `probe_compiler_versions`)
+  3. Advanced Sovereign Studio Web UI Live Launcher (`SovereignStudioServer` singleton)
+  4. Fast 10-Organ Doctor & 8-Pillar Production Selftest (`run_doctor`, `run_production_selftest`)
+  5. Stage-0 Guarded Git Status / Recent Commits / Diff / Codebase Search / Safe File Read / AST Outline / Tree / Built Apps
+  6. Plain-English Compiled Polyglot Software Builder (`orchestrate_swarm_system_build` + `compile_workspace_native_binaries`)
+
+Observation-only (`orders=0`, `observation_only=True`, zero external cloud LLMs).
+"""
+
+from __future__ import annotations
+
+try:
+    from aureon.core.aureon_baton_link import link_system as _baton_link
+
+    _baton_link(__name__)
+except Exception:
+    pass
+
+import os
+import re
+import subprocess
+import threading
+import time
+import webbrowser
+from pathlib import Path
+from typing import Any, Dict, List
+
+from aureon.cli.context_loader import REPO_ROOT, load_safe_context_file
+from aureon.intelligence.human_essentials import normalize_human_typos
+
+_STUDIO_LOCK = threading.Lock()
+_STUDIO_SERVER: Any = None
+_STUDIO_URL: str = ""
+
+
+def _ensure_studio_web_running(engine: Any) -> Dict[str, Any]:
+    global _STUDIO_SERVER, _STUDIO_URL
+    from aureon.cli.studio_web_ui import SovereignStudioServer
+
+    with _STUDIO_LOCK:
+        if _STUDIO_SERVER is not None and _STUDIO_URL:
+            return {"ok": True, "url": _STUDIO_URL, "already_running": True}
+        try:
+            srv = SovereignStudioServer(engine, host="127.0.0.1", port=17430)
+            url = srv.start()
+        except OSError:
+            srv = SovereignStudioServer(engine, host="127.0.0.1", port=0)
+            url = srv.start()
+        _STUDIO_SERVER = srv
+        _STUDIO_URL = url
+        if os.environ.get("AUREON_DISABLE_WINDOW_SPAWN") != "1":
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
+        return {"ok": True, "url": url, "already_running": False}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Intent Matchers (evaluated on typo-normalized plain-English human prompts)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_DEEP_AUDIT_RE = re.compile(
+    r"\b(?:(?:full|deep|system[- ]?wide|entire|whole)\s+(?:coding\s+|codebase\s+|os\s+)?(?:audit|debug|bug\s+audit|code\s+audit)|"
+    r"(?:run|do|perform|start)\s+(?:a\s+|an\s+|the\s+)?(?:full\s+|deep\s+|system[- ]?wide\s+)?(?:coding\s+|codebase\s+|os\s+)?(?:audit|bug\s+scan)|"
+    r"(?:audit|debug|scan)\s+(?:the\s+)?(?:entire|whole|full)\s+(?:aureon(?:\s*os)?|codebase|repo|repository|os)|"
+    r"(?:check|scan)\s+(?:if\s+there\s+are\s+)?(?:any\s+)?bugs\s+in\s+(?:aureon|scripts|tests))\b",
+    re.I,
+)
+
+_COMPILER_QUERY_RE = re.compile(
+    r"\b(?:what|which|list|show|check|verify|do\s+i\s+have|does\s+(?:my|this)\s+(?:pc|machine|computer|system)\s+have|"
+    r"can\s+you\s+check\s+(?:if|what))\b[^.?!]{0,90}\b(?:compilers?|toolchains?|rustc|gcc|g\+\+|clang|zig|dotnet|javac)\b"
+    r"|\b(?:compilers?|toolchains?)\s+(?:do\s+i\s+have|are\s+installed|installed|status|ready|check|verify)\b",
+    re.I,
+)
+
+_STUDIO_UI_RE = re.compile(
+    r"\b(?:open|launch|start|boot|show|run)\b[^.?!]{0,55}\b(?:(?:sovereign\s+)?studio\s+(?:web\s+)?ui|"
+    r"(?:sovereign\s+)?studio\s+dashboard|web\s+(?:ui|dashboard|cockpit|studio|portal)|aureon\s+studio)\b",
+    re.I,
+)
+
+_SELFTEST_DOCTOR_RE = re.compile(
+    r"\b(?:(?:full\s+)?health\s+check\s+(?:and\s+)?(?:self[- ]?test|selftest|diagnostics?)|"
+    r"(?:run|do|perform|execute)\s+(?:a\s+|your\s+)?(?:full\s+)?(?:self[- ]?test|selftest|doctor|health\s+check|diagnostics?)|"
+    r"check\s+all\s+(?:your\s+)?organs|test\s+yourself|are\s+all\s+your\s+organs\s+(?:working|healthy|ready))\b",
+    re.I,
+)
+
+_GIT_STATUS_RE = re.compile(
+    r"\b(?:git\s+(?:status|log|commits?|diff|branch)|recent\s+commits|latest\s+commits|"
+    r"what(?:'?s|\s+is)\s+changed\s+in\s+(?:git|the\s+repo)|show\s+(?:me\s+)?(?:the\s+)?git\s+status)\b",
+    re.I,
+)
+
+_REPO_SEARCH_RE = re.compile(
+    r"\b(?:search|grep|find)\s+(?:the\s+|in\s+the\s+)?(?:codebase|repo|repository|project|aureon)\s+(?:for\s+)?[`'\"]?([A-Za-z0-9_./:-]{2,80})[`'\"]?",
+    re.I,
+)
+
+_REPO_READ_RE = re.compile(
+    r"\b(?:read|open|show|view|inspect|cat|print)\s+(?:file\s+)?[`'\"]?((?:aureon|scripts|tests|skills|docs)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)[`'\"]?"
+    r"(?:\s+(?:lines?\s+)?(\d+)\s*(?:to|-|:)\s*(\d+))?",
+    re.I,
+)
+
+_LIST_BUILT_APPS_RE = re.compile(
+    r"\b(?:list|show|what)\b[^.?!]{0,40}\b(?:built\s+(?:apps|games|systems|projects)|generated\s+(?:apps|games|systems)|state/apps)\b",
+    re.I,
+)
+
+_COMPILED_POLYGLOT_BUILD_RE = re.compile(
+    r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
+    r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
+    re.I,
+)
+
+_EXPLICIT_NATIVE_LANG_RE = re.compile(
+    r"(?:(?<![a-z0-9_])c\+\+(?![a-z0-9_])|(?<![a-z0-9_])c#(?![a-z0-9_])|"
+    r"\b(?:rust|golang|zig|odin|gleam|elixir|erlang|fortran|assembly|nasm|java|typescript|julia|native\s+binar(?:y|ies)|compile\s+(?:the\s+)?native)\b|"
+    r"\b(?:using|with|in|and)\s+Go\b)",
+    re.I,
+)
+
+
+def _format_audit_markdown(rep: Dict[str, Any], *, fixed_info: Dict[str, Any] | None = None) -> str:
+    hs = int(rep.get("health_score") or 0)
+    sev = rep.get("by_severity") or {}
+    imp = rep.get("subsystem_imports") or {}
+    comp = rep.get("compilers") or {}
+    lines = [
+        f"## Aureon 5-Stage Deep System-Wide Coding Audit (`{hs}/100` — {'CLEAN' if rep.get('clean') else 'FINDINGS DETECTED'})",
+        f"- **Scope:** `{rep.get('scope')}` · **{int(rep.get('files_scanned') or 0):,}** Python files · **{int(rep.get('total_loc') or 0):,}** LOC",
+        f"- **Findings:** `CRITICAL: {sev.get('CRITICAL', 0)}` · `HIGH: {sev.get('HIGH', 0)}` · `MEDIUM: {sev.get('MEDIUM', 0)}` (total `{rep.get('total_issues', 0)}`)",
+        f"- **Core Subsystem Live Imports:** `{imp.get('passed', 0)}/{imp.get('total', 0)}` modules imported cleanly",
+        f"- **Native Compilers Ready:** `{comp.get('installed_count', 0)}/{comp.get('total_probed', 0)}` local toolchains (`{comp.get('atlas_languages_total', 73)}`-language Atlas)",
+        f"- **Cryptographic SHA-256 Receipt:** `{str(rep.get('receipt_sha256') or '')[:32]}...` ({rep.get('elapsed_ms', 0)}ms)",
+    ]
+    if fixed_info:
+        lines.append(
+            f"- **Autonomous Auto-Fix Delta:** repaired `{fixed_info.get('fixed_count', 0)}` mechanical finding(s) "
+            f"(`{fixed_info.get('before_issues', 0)} -> {fixed_info.get('after_issues', 0)}`)"
+        )
+    findings = list(rep.get("findings") or [])
+    if findings:
+        lines.append("\n### Top Findings")
+        for f in findings[:12]:
+            lines.append(f"- **[{f.get('severity')}] `{f.get('code')}`** `{f.get('path')}:{f.get('line')}` — {f.get('message')}")
+    else:
+        lines.append("\nAll audited Python files passed AST syntax, runtime bug, shadowing, and security checks with **0 issues**.")
+    return "\n".join(lines)
+
+
+def _handle_deep_audit(norm_text: str) -> Dict[str, Any]:
+    from aureon.cli.deep_system_auditor import auto_fix_safe_findings, run_deep_system_audit
+
+    scope = ""
+    m_sc = re.search(r"\b((?:aureon|scripts|tests)(?:/[A-Za-z0-9_./-]+)?)\b", norm_text)
+    if m_sc and m_sc.group(1).lower() not in ("aureon", "aureon-os"):
+        scope = m_sc.group(1)
+    wants_fix = bool(re.search(r"\b(?:and\s+fix|auto[- ]?fix|repair\s+(?:them|all|any)|fix\s+(?:them|all|any|bugs))\b", norm_text, re.I))
+    if wants_fix:
+        fx = auto_fix_safe_findings(scope=scope)
+        rep = fx.get("after_audit") or fx
+        reply = _format_audit_markdown(rep, fixed_info=fx)
+    else:
+        rep = run_deep_system_audit(scope=scope, save_receipt=(not scope))
+        reply = _format_audit_markdown(rep)
+    return {
+        "ok": bool(rep.get("ok")),
+        "mode": "aureon_deep_system_audit",
+        "reply": reply,
+        "tools": ["deep_system_auditor", "ruff_bug_scanner", "subsystem_import_matrix"],
+        "sources": ["aureon/cli/deep_system_auditor.py", "state/system_audit_receipt.json"],
+        "extra": {"audit_receipt": rep},
+    }
+
+
+def _handle_compilers_query(norm_text: str) -> Dict[str, Any]:
+    from aureon.cli.studio_web_ui import probe_compiler_versions
+    from aureon.intelligence.fullstack_schematic import probe_local_toolchains
+
+    tc = probe_local_toolchains()
+    vers = probe_compiler_versions()
+    ready = sorted(k for k, v in tc.items() if v.get("installed"))
+
+    # Check if user asked about specific compilers (e.g., rust, go, zig)
+    lang_aliases = {
+        "rust": ("rustc", "cargo"),
+        "go": ("go",),
+        "zig": ("zig",),
+        "c++": ("g++", "clang"),
+        "cpp": ("g++", "clang"),
+        "gcc": ("gcc", "g++"),
+        "clang": ("clang",),
+        "java": ("javac",),
+        "dotnet": ("dotnet",),
+        "c#": ("dotnet",),
+        "elixir": ("elixir",),
+        "gleam": ("gleam",),
+        "odin": ("odin",),
+        "julia": ("julia",),
+        "typescript": ("tsc",),
+        "lua": ("lua",),
+        "ruby": ("ruby",),
+        "php": ("php",),
+        "perl": ("perl",),
+        "python": ("python",),
+        "node": ("node",),
+        "deno": ("deno",),
+        "bun": ("bun",),
+    }
+    low = norm_text.lower()
+    asked: List[str] = []
+    for k, bins in lang_aliases.items():
+        if re.search(rf"(?<![a-z0-9_]){re.escape(k)}(?![a-z0-9_])", low):
+            for b in bins:
+                if b not in asked:
+                    asked.append(b)
+
+    lines = [f"## Local Native Compilers & Toolchains — **`{len(ready)}/{len(tc)}` Ready**"]
+    if asked:
+        lines.append("\n### Requested Compilers")
+        for b in asked:
+            info = tc.get(b) or {}
+            status = "**READY**" if info.get("installed") else "absent"
+            ver = vers.get(b, "installed" if info.get("installed") else "not found")
+            lines.append(f"- **`{b}`**: {status} — `{ver}` (`{info.get('path') or '—'}`)")
+
+    lines.append("\n### Full Installed Toolchain Inventory")
+    for b in ready:
+        ver = vers.get(b, "installed")
+        lines.append(f"- **`{b}`** — `{ver}`")
+
+    if re.search(r"\b(?:verify|test|prove|compile\s+check)\b", low):
+        import tempfile
+
+        from aureon.intelligence.polyglot_language_learner import synthesize_polyglot_stack
+
+        with tempfile.TemporaryDirectory(prefix="aureon_nl_comp_") as td:
+            syn = synthesize_polyglot_stack(
+                Path(td),
+                prompt="Build with Rust, C++, C, C#, Go, Zig, TypeScript, Lua, Ruby, PHP, Perl, Java, Elixir, Erlang, Gleam, Odin, Julia, Fortran, Assembly, R, PowerShell, and SQL",
+                title="Aureon Live Compiler Check",
+                slug="aureon_nl_comp",
+                system_kind="saas",
+                scale_tier="kb",
+                allow_network=False,
+            )
+        built = syn.get("languages_built") or []
+        passed = sum(1 for x in built if "PASS" in str(x.get("verification") or ""))
+        lines.append(f"\n### Live Multi-Language Compile Proof: **`{passed}/{len(built)}` PASS**")
+        for x in built[:12]:
+            lines.append(f"- `{x['key']}`: {x['verification']}")
+
+    return {
+        "ok": True,
+        "mode": "local_compilers_inspector",
+        "reply": "\n".join(lines),
+        "tools": ["toolchain_probe", "compiler_version_probe"],
+        "sources": ["aureon/intelligence/fullstack_schematic.py", "aureon/cli/studio_web_ui.py"],
+        "extra": {"compilers_ready": ready, "versions": vers},
+    }
+
+
+def _handle_studio_web_ui(engine: Any) -> Dict[str, Any]:
+    res = _ensure_studio_web_running(engine)
+    url = res["url"]
+    reply = (
+        f"## Aureon Advanced Sovereign Studio Web UI — **ONLINE**\n"
+        f"- **Live Local URL:** `{url}`\n"
+        f"- **Status:** {'Already running on this session' if res.get('already_running') else 'Started fresh local server (zero external CDNs, CSP nonce hardened)'}\n"
+        f"- **6 Interactive Workspaces:** Sovereign Cockpit · 32K Chat & Console · Polyglot Software Forge (KB→MB→GB + Native Compilation) · "
+        f"5-Stage OS Deep Audit & Debug Center · 28 Native Compilers Matrix · Built Systems & 7-Layer Arsenal Explorer.\n"
+        f"\nOpen `{url}` in any browser (or run `aureon.cmd studio` from PowerShell anytime)."
+    )
+    return {
+        "ok": True,
+        "mode": "sovereign_studio_web_launcher",
+        "reply": reply,
+        "tools": ["sovereign_studio_web_ui"],
+        "sources": ["aureon/cli/studio_web_ui.py"],
+        "extra": {"studio_url": url},
+    }
+
+
+def _handle_selftest_doctor(engine: Any, norm_text: str) -> Dict[str, Any]:
+    from aureon.cli.flagship_cli import run_doctor
+    from aureon.cli.production_selftest import run_production_selftest
+
+    t0 = time.perf_counter()
+    doc = run_doctor(engine)
+    organs = doc.get("checks") or doc.get("organs") or []
+    org_ok = sum(1 for o in organs if o.get("ok"))
+    wants_selftest = bool(re.search(r"\b(?:selftest|self[- ]?test|full\s+health|test\s+yourself|certify)\b", norm_text, re.I))
+    st: Dict[str, Any] | None = run_production_selftest(engine, quick=True) if wants_selftest else None
+
+    lines = [
+        f"## Aureon-OS Live Diagnostics & Self-Test (`{int((time.perf_counter() - t0) * 1000)}ms`)",
+        f"- **10-Organ Doctor:** **`{org_ok}/{len(organs)}` organs healthy** · backend=`{doc.get('active_backend')}`",
+    ]
+    if st:
+        lines.append(
+            f"- **8-Pillar Production Self-Test:** **`{st.get('passed_pillars', 0)}/{st.get('total_pillars', 8)}` pillars** · "
+            f"**`{st.get('passed_checks', 0)}/{st.get('total_checks', 13)}` checks PASS**"
+        )
+        for p in st.get("pillars") or []:
+            lines.append(f"  - `{'PASS' if p.get('ok') else 'FAIL'}` **{p.get('title')}** ({p.get('passed')}/{p.get('total')})")
+    else:
+        for o in organs:
+            lines.append(f"  - `{'OK' if o.get('ok') else 'WARN'}` **{o.get('name')}** — {o.get('detail', '')}")
+
+    return {
+        "ok": bool(doc.get("ok")) and (st is None or bool(st.get("ok"))),
+        "mode": "sovereign_selftest_doctor",
+        "reply": "\n".join(lines),
+        "tools": ["run_doctor", *(["production_selftest"] if st else [])],
+        "sources": ["aureon/cli/flagship_cli.py", "aureon/cli/production_selftest.py"],
+        "extra": {"doctor": doc, "selftest": st},
+    }
+
+
+def _handle_git_status() -> Dict[str, Any]:
+    from aureon.cli.repo_ops import repo_git_status
+
+    st = repo_git_status()
+    log_p = subprocess.run(
+        ["git", "log", "-n", "8", "--oneline"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=8,
+        check=False,
+    )
+    commits = [ln.strip() for ln in (log_p.stdout or "").splitlines() if ln.strip()]
+    lines = [
+        "## Git Repository Status & Recent Commits",
+        f"- **Branch:** `{st.get('branch')}` · **HEAD:** `{st.get('head')}`",
+        f"- **Working Tree:** `{st.get('changed_count', 0)}` modified/untracked file(s)" + (" (clean)" if not st.get("changed_count") else ""),
+    ]
+    for e in (st.get("entries") or [])[:15]:
+        lines.append(f"  - `{e.get('status')}` `{e.get('path')}`")
+    if commits:
+        lines.append("\n### Recent Commits")
+        for c in commits:
+            lines.append(f"- `{c}`")
+    return {
+        "ok": bool(st.get("ok")),
+        "mode": "sovereign_repo_git_status",
+        "reply": "\n".join(lines),
+        "tools": ["repo_git_status"],
+        "sources": ["aureon/cli/repo_ops.py"],
+        "extra": {"git_status": st, "recent_commits": commits},
+    }
+
+
+def _handle_repo_search(pattern: str) -> Dict[str, Any]:
+    from aureon.cli.repo_ops import repo_search
+
+    res = repo_search(pattern, target_path="aureon", max_hits=20)
+    if not (res.get("hits") or []):
+        res = repo_search(pattern, target_path=".", max_hits=20)
+    hits = res.get("hits") or []
+    lines = [f"## Codebase Search for `{pattern}` — **{len(hits)} match(es)**"]
+    if not hits:
+        lines.append("No matching lines found across tracked repository files (Stage-0 sensitive paths excluded).")
+    for h in hits[:15]:
+        lines.append(f"- `{h['path']}:{h['line']}` — `{h['snippet']}`")
+    return {
+        "ok": bool(res.get("ok")),
+        "mode": "sovereign_repo_search",
+        "reply": "\n".join(lines),
+        "tools": ["repo_search"],
+        "sources": [h["path"] for h in hits[:4]] or ["aureon/cli/repo_ops.py"],
+        "extra": {"search_result": res},
+    }
+
+
+def _handle_repo_read(rel_path: str, start_line: int | None, end_line: int | None) -> Dict[str, Any]:
+    loaded = load_safe_context_file(rel_path, max_bytes=120_000)
+    if not loaded.get("ok"):
+        return {
+            "ok": False,
+            "blocked": bool(loaded.get("blocked")),
+            "mode": "sovereign_repo_read_blocked" if loaded.get("blocked") else "sovereign_repo_read_error",
+            "reply": f"Could not read `{rel_path}`: {loaded.get('error')}",
+            "tools": ["load_safe_context_file"],
+            "sources": [],
+            "extra": {},
+        }
+    all_lines = str(loaded.get("content") or "").splitlines()
+    s_i = max(1, start_line or 1)
+    e_i = min(len(all_lines), end_line or min(len(all_lines), s_i + 60))
+    excerpt = "\n".join(f"{idx:4d} | {all_lines[idx - 1]}" for idx in range(s_i, e_i + 1))
+    ext = Path(rel_path).suffix.lstrip(".") or "text"
+    reply = f"## `{loaded.get('display_path')}` (lines {s_i}–{e_i} of {len(all_lines)})\n\n```{ext}\n{excerpt}\n```"
+    return {
+        "ok": True,
+        "mode": "sovereign_repo_read",
+        "reply": reply,
+        "tools": ["load_safe_context_file"],
+        "sources": [str(loaded.get("display_path") or rel_path)],
+        "extra": {},
+    }
+
+
+def _handle_list_built_apps() -> Dict[str, Any]:
+    from aureon.cli.studio_web_ui import list_built_software_apps
+
+    apps = list_built_software_apps()
+    lines = [f"## Aureon Generated Software Workspaces (`state/apps/` — **{len(apps)}** projects)"]
+    for a in apps[:20]:
+        exts = ", ".join(f"{k}({v})" for k, v in (a.get("extensions") or [])[:4])
+        lines.append(f"- **`{a['slug']}`** — `{a['human_size']}` · `{a['file_count']}` files · {exts} · updated `{a['modified_utc']}`")
+    if not apps:
+        lines.append("No workspaces built yet — ask me to build any game, SaaS platform, or multi-language system!")
+    return {
+        "ok": True,
+        "mode": "sovereign_built_apps_inventory",
+        "reply": "\n".join(lines),
+        "tools": ["list_built_software_apps"],
+        "sources": ["state/apps"],
+        "extra": {"apps": apps},
+    }
+
+
+def _handle_compiled_polyglot_build(raw_prompt: str, allow_network: bool) -> Dict[str, Any]:
+    from aureon.cli.studio_web_ui import compile_workspace_native_binaries
+    from aureon.intelligence.swarm_system_builder import orchestrate_swarm_system_build
+
+    res = orchestrate_swarm_system_build(raw_prompt, allow_network=allow_network)
+    native_bins: List[Dict[str, Any]] = []
+    if res.get("ok") and res.get("project_dir"):
+        native_bins = compile_workspace_native_binaries(res["project_dir"])
+        res["native_binaries"] = native_bins
+
+    st = res.get("scale_telemetry") or {}
+    tot = st.get("totals") or {}
+    bins_ok = sum(1 for b in native_bins if b.get("ok"))
+    lines = [
+        f"## Aureon Native-Compiled Polyglot Software Build — **`{res.get('slug')}`**",
+        f"- **Workspace:** `{res.get('project_dir')}`",
+        f"- **Scale & Architecture:** `{tot.get('total_human', '0 B')}` · `{int(tot.get('code_lines') or 0):,}` LOC · "
+        f"`{st.get('active_layers_count', 0)}/7` architecture layers · `{st.get('code_types_count', 0)}` code/file types",
+    ]
+    if native_bins:
+        lines.append(f"- **Compiled Native Binaries:** **`{bins_ok}/{len(native_bins)}` PASS**")
+        for b in native_bins:
+            lines.append(f"  - `{'PASS' if b.get('ok') else 'FAIL'}` **{b.get('language')}** — {b.get('detail')}")
+    bt = res.get("backtest_receipt") or {}
+    if bt:
+        lines.append(f"- **Live Back-Test:** `{bt.get('backtest_passed', 0)}/{bt.get('backtest_total', 0)}` checks PASS")
+    return {
+        "ok": bool(res.get("ok")),
+        "mode": "sovereign_compiled_polyglot_builder",
+        "reply": "\n".join(lines),
+        "tools": ["swarm_system_builder", "polyglot_language_learner", "native_binary_compiler"],
+        "sources": [str(res.get("project_dir") or "state/apps")],
+        "extra": {"build_receipt": res, "native_binaries": native_bins, "scale_telemetry": st},
+    }
+
+
+def try_autonomous_cli_dispatch(
+    raw_prompt: str,
+    engine: Any,
+    *,
+    allow_network: bool = False,
+) -> Dict[str, Any] | None:
+    """Dispatch plain-English human operational requests directly to real Aureon-OS subsystems."""
+    text = (raw_prompt or "").strip()
+    if not text or len(text) > 1200 or "### Attached File:" in text or "### Autonomous Multi-Step Execution Report" in text:
+        return None
+    norm = normalize_human_typos(text)
+
+    # 1. System-Wide Deep Coding Audit & Auto-Debug
+    if _DEEP_AUDIT_RE.search(norm):
+        return _handle_deep_audit(norm)
+
+    # 2. Sovereign Studio Web UI Launcher
+    if _STUDIO_UI_RE.search(norm):
+        return _handle_studio_web_ui(engine)
+
+    # 3. Installed Compilers Check / Verification (including typos like "compiers")
+    if _COMPILER_QUERY_RE.search(norm) and not re.search(r"\bwhat\s+(?:coding\s+|programming\s+)?languages\s+do\s+you\s+support\b", norm, re.I):
+        return _handle_compilers_query(norm)
+
+    # 4. Fast Self-Diagnostics / Doctor / Production Selftest
+    if _SELFTEST_DOCTOR_RE.search(norm):
+        return _handle_selftest_doctor(engine, norm)
+
+    # 5. Git Status & Recent Commits
+    if _GIT_STATUS_RE.search(norm) and not re.search(r"\b(?:write|explain|how\s+do\s+i|tutorial)\b", norm, re.I):
+        return _handle_git_status()
+
+    # 6. Codebase Search
+    m_search = _REPO_SEARCH_RE.search(norm)
+    if m_search:
+        return _handle_repo_search(m_search.group(1).strip())
+
+    # 7. Safe Workspace File Read (`read aureon/cli/repo_ops.py lines 1 to 25`)
+    m_read = _REPO_READ_RE.search(text)
+    if m_read and not re.search(r"\b(?:fix|repair|refactor|edit|modify)\b", norm, re.I):
+        s_ln = int(m_read.group(2)) if m_read.group(2) else None
+        e_ln = int(m_read.group(3)) if m_read.group(3) else None
+        return _handle_repo_read(m_read.group(1), s_ln, e_ln)
+
+    # 8. List Built Software Workspaces
+    if _LIST_BUILT_APPS_RE.search(norm):
+        return _handle_list_built_apps()
+
+    # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
+    #    or builds a multi-language native service/microservice not claimed by Mode A6 CRM/SaaS architect)
+    wants_native_compile = bool(
+        re.search(r"\b(?:compile\s+(?:the\s+)?(?:native|binar(?:y|ies)|executables?)|native\s+binar(?:y|ies)|build\s+and\s+compile)\b", norm, re.I)
+    )
+    if _COMPILED_POLYGLOT_BUILD_RE.search(norm) and _EXPLICIT_NATIVE_LANG_RE.search(norm) and wants_native_compile:
+        return _handle_compiled_polyglot_build(norm, allow_network=allow_network)
+
+    return None
+
+
+__all__ = ["try_autonomous_cli_dispatch"]

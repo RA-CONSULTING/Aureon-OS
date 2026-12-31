@@ -372,7 +372,18 @@ def orchestrate_swarm_system_build(
 
         if is_website_prompt(prompt):
             kind = "website"
-        elif is_fullstack_app_prompt(prompt):
+        elif is_fullstack_app_prompt(prompt) or (
+            re.search(
+                r"\b(?:service|microservice|backend|api|gateway|pipeline|telemetry|analytics|quant|platform|server|daemon|worker|database|warehouse|erp|crm|saas)\b",
+                prompt,
+                re.I,
+            )
+            and not re.search(
+                r"\b(?:game|shooter|arcade|platformer|fighting|brawler|racing|tower\s+defen[cs]e|stealth|snake|pong|breakout|spiderman|boss|gameplay)\b",
+                prompt,
+                re.I,
+            )
+        ):
             kind = "saas"
         else:
             kind = "game"

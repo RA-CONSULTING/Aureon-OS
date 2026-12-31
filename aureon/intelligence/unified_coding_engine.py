@@ -899,7 +899,13 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
         nm = arg.arg.lower()
         if "tuple" in ann or nm in {"rgb", "color", "coords", "point"}:
             return "(255, 87, 51)" if variant == 1 else "(16, 32, 64)"
-        if "list" in ann or "sequence" in ann or nm in {"items", "nums", "lst", "arr", "values", "matrix", "words"}:
+        if (
+            "list" in ann
+            or "sequence" in ann
+            or nm in {"items", "nums", "lst", "arr", "values", "matrix", "words", "xs", "ys", "numbers", "scores", "seq", "series", "elems", "elements"}
+            or f"sum({nm})" in cand_code
+            or f"len({nm})" in cand_code
+        ):
             if "str" in ann or nm == "words":
                 return '["a", "b", "c"]' if variant == 1 else '["x", "y"]'
             return "[1, 2, 3]" if variant == 1 else "[10, 25, 40, 55]"
@@ -943,7 +949,7 @@ def _build_general_python_smoke_tests(cand_code: str, prompt: str) -> Tuple[bool
         )
         if m_emp:
             empty_chk = f"\nassert {fn.name}([]) == {m_emp.group(1)}"
-        elif "zerodivision" in low_p:
+        else:
             empty_chk = f"\nassert {fn.name}([]) in (0, 0.0, None)"
     if req_args:
         return (

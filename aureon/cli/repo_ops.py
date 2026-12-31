@@ -44,7 +44,10 @@ _SKIP_DIRS = frozenset(
 
 
 def _ensure_inside_repo(raw_path: str) -> Tuple_Path_Or_Err:
-    resolved = resolve_user_path(raw_path or ".")
+    clean_raw = (raw_path or "").strip()
+    if clean_raw in ("", "."):
+        return REPO_ROOT, "."
+    resolved = resolve_user_path(clean_raw)
     try:
         rel = resolved.relative_to(REPO_ROOT)
     except ValueError:

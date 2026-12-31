@@ -64,7 +64,7 @@ _VERSION_PROBES: Dict[str, List[str]] = {
     "lua": ["lua", "-v"],
     "ruby": ["ruby", "--version"],
     "php": ["php", "--version"],
-    "perl": ["perl", "-e", 'print "v$^V"'],
+    "perl": ["perl", "-e", 'print "$^V"'],
     "tsc": ["tsc", "--version"],
     "deno": ["deno", "--version"],
     "bun": ["bun", "--version"],
@@ -98,7 +98,8 @@ def probe_compiler_versions() -> Dict[str, str]:
 
 def compile_workspace_native_binaries(project_dir: str | Path) -> List[Dict[str, Any]]:
     """Compile real native executables, object files, and unit-test binaries inside an Aureon build workspace."""
-    root = Path(project_dir).resolve()
+    raw_p = Path(project_dir)
+    root = raw_p.resolve() if (raw_p.is_absolute() or raw_p.exists()) else (REPO_ROOT / raw_p).resolve()
     bin_dir = root / "bin_native"
     bin_dir.mkdir(parents=True, exist_ok=True)
     receipts: List[Dict[str, Any]] = []

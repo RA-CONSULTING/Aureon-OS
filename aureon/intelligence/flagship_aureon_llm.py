@@ -1585,6 +1585,47 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
+        # Mode A2b: Universal Natural-Language CLI Autonomy Dispatcher
+        # Routes plain-English OS audit/debug, 28-compiler checks, Studio Web UI launch, fast selftest/doctor,
+        # Stage-0 git/search/read repo ops, built-app inspection, and compiled polyglot builds directly to live organs.
+        if enable_on_the_fly and last_user:
+            try:
+                from aureon.intelligence.autonomous_cli_dispatcher import try_autonomous_cli_dispatch
+
+                auto_res = try_autonomous_cli_dispatch(last_user, self, allow_network=self.allow_network)
+            except Exception:
+                auto_res = None
+            if auto_res and auto_res.get("reply"):
+                a_reply = str(auto_res["reply"]).strip()
+                a_mode = str(auto_res.get("mode") or "sovereign_autonomous_cli")
+                a_tools = list(auto_res.get("tools") or ["autonomous_cli_dispatcher"])
+                a_sources = list(auto_res.get("sources") or ["aureon/intelligence/autonomous_cli_dispatcher.py"])
+                a_fb = _emit_turn_5wh(a_reply, a_mode, a_tools)
+                out_doc: Dict[str, Any] = {
+                    "ok": bool(auto_res.get("ok", True)),
+                    "blocked": bool(auto_res.get("blocked", False)),
+                    "reply": a_reply,
+                    "mode": a_mode,
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": a_tools,
+                    "system_schematic": turn_schematic,
+                    "hnc_feedback": a_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": a_sources,
+                        "tools_executed": a_tools,
+                        "word_count": len(a_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+                if isinstance(auto_res.get("extra"), dict):
+                    out_doc.update(auto_res["extra"])
+                return out_doc
+
         # Mode A3: Automatic Frontier CLI Natural-Language Tool, Repo, Stack & Borg-Skill Orchestration
         # Evaluated BEFORE conversational Q&A modes so file paths like `aureon/cli/self_governance.py` execute tools!
         if (

@@ -84,15 +84,20 @@ def extract_python_code(text: str) -> str:
             start_idx = idx
             break
     if start_idx is None:
-        # Also support inline single-line `def foo(...): return ...` preceded by natural text
+        # Also support inline single-line `def foo(...): return ...` preceded/followed by natural text
         m_inline = re.search(r"\b(def\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?:\s*[^\n`]+)", raw)
         if m_inline:
             cand = m_inline.group(1).strip()
-            try:
-                tree = ast.parse(cand)
-                return ast.unparse(tree)
-            except SyntaxError:
-                pass
+            # Progressively trim trailing English explanation words until valid Python AST parses
+            tokens = cand.split()
+            for cut in range(len(tokens), 1, -1):
+                attempt = " ".join(tokens[:cut]).rstrip(".,;?")
+                try:
+                    tree = ast.parse(attempt)
+                    if tree.body and isinstance(tree.body[0], ast.FunctionDef):
+                        return ast.unparse(tree)
+                except SyntaxError:
+                    continue
         return ""
     buf: List[str] = []
     for ln in lines[start_idx:]:

@@ -34,10 +34,42 @@ Turn = Dict[str, str]
 
 _TYPO_MAP: Dict[str, str] = {
     "teh": "the",
+    "wat": "what",
+    "wut": "what",
     "wats": "what is",
     "whos": "who is",
     "wheres": "where is",
     "hows": "how is",
+    "u": "you",
+    "ur": "your",
+    "chek": "check",
+    "chekc": "check",
+    "compiers": "compilers",
+    "compliers": "compilers",
+    "compier": "compiler",
+    "complier": "compiler",
+    "ruts": "rust",
+    "buid": "build",
+    "buld": "build",
+    "biuld": "build",
+    "langauges": "languages",
+    "languags": "languages",
+    "scirpt": "script",
+    "scritp": "script",
+    "javascirpt": "javascript",
+    "typsecript": "typescript",
+    "capitol": "capital",
+    "frnace": "france",
+    "githbu": "github",
+    "audti": "audit",
+    "deubg": "debug",
+    "selftets": "selftest",
+    "stduio": "studio",
+    "dashbord": "dashboard",
+    "dashbaord": "dashboard",
+    "instal": "install",
+    "instaled": "installed",
+    "instlled": "installed",
     "wether": "weather",
     "weathr": "weather",
     "liek": "like",
@@ -186,6 +218,8 @@ _NOT_NAME_WORDS = {
     "sure", "happy", "sad", "busy", "lost", "confused", "new", "home", "out", "in", "cold", "hot", "sick", "well",
     "alright", "grand", "stuck", "curious", "interested", "excited", "annoyed", "angry", "late", "early", "free",
     "working", "testing", "trying", "looking", "going", "just", "not", "still", "also", "so", "very", "really",
+    "five", "four", "six", "seven", "eight", "nine", "ten", "twelve", "old", "young", "building", "using",
+    "making", "coding", "running", "asking", "learning", "wondering", "writing", "creating", "developing",
 }
 _LOC_STMT_RE = re.compile(
     r"\b(?:i\s+live\s+in|i'?m\s+living\s+in|i\s+am\s+living\s+in|i'?m\s+from|i\s+am\s+from|i\s+come\s+from|i'?m\s+based\s+in|i\s+am\s+based\s+in)\s+"
@@ -208,7 +242,20 @@ _STOP_TAIL = {
     "and", "but", "so", "because", "who", "what", "whats", "where", "how", "can", "could", "please",
     "now", "today", "tonight", "right", "thanks", "mate", "too", "also", "then", "with", "if",
 }
-_NOT_NAMES = {"here", "back", "fine", "good", "ok", "okay", "great", "not", "just", "testing", "trying", "looking", "from", "in", "a", "an", "the"}
+_NOT_NAMES = {
+    "here", "back", "fine", "good", "ok", "okay", "great", "not", "just", "testing", "trying", "looking",
+    "from", "in", "a", "an", "the", "five", "ten", "building", "using", "working", "coding",
+}
+
+_PROJECT_STMT_RE = re.compile(
+    r"\b(?:i(?:'?m|\s+am)?\s+(?:building|working\s+on|developing|creating|making)|my\s+project\s+is)\s+(?:an?\s+)?([^.!?\n]{3,90})",
+    re.I,
+)
+_PROG_LANG_STMT_RE = re.compile(
+    r"\b(?:in|using|with)\s+(Python|Rust|C\+\+|C#|Go|Golang|Zig|TypeScript|JavaScript|Java|Elixir|Erlang|Gleam|Odin|Julia|Fortran|Lua|Ruby|PHP|Perl|Kotlin|Swift|Haskell|SQL)\b",
+    re.I,
+)
+_ELI5_GUARD_RE = re.compile(r"\b(?:like\s+i(?:'?m|\s+am)|as\s+if\s+i(?:'?m|\s+am)|explain\b[^.?!]{0,60}\blike\s+i)\b", re.I)
 
 
 def _trim_phrase(raw: str) -> str:
@@ -237,10 +284,29 @@ def extract_profile_from_text(text: str) -> Dict[str, str]:
             name = _trim_phrase(m.group(1))
             if name and name.split()[0].lower() not in _NOT_NAME_WORDS and name.split()[0].lower() not in _NOT_NAMES:
                 prof["name"] = _titlecase(name)
-    if "name" not in prof:
+    if "name" not in prof and not _ELI5_GUARD_RE.search(text or ""):
         m = _IM_NAME_RE.search(text or "")
         if m and m.group(1).lower() not in _NOT_NAME_WORDS and m.group(1).lower() not in _NOT_NAMES:
             prof["name"] = m.group(1).capitalize()
+    _is_action_cmd = bool(
+        re.search(
+            r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|hey\s+aureon[,\s]+|hi\s+aureon[,\s]+)?"
+            r"(?:build|create|make|develop|forge|code|write|fix|repair|debug|audit|compile|run|open|launch|search|read|explain|define|calculate|convert|show|check|list|start)\b",
+            text or "",
+            re.I,
+        )
+    )
+    if not _is_action_cmd:
+        m_proj = _PROJECT_STMT_RE.search(text or "")
+        if m_proj:
+            proj_clean = re.sub(r"\s+(?:in|using|with)\s+(?:Python|Rust|C\+\+|C#|Go|Golang|Zig|TypeScript|JavaScript|Java|Elixir|Lua|Ruby|PHP|Perl|Julia|Kotlin|Swift|SQL)\b.*$", "", m_proj.group(1), flags=re.I).strip(" .,!?")
+            if proj_clean and len(proj_clean) >= 3:
+                prof["project"] = proj_clean
+        m_lang = _PROG_LANG_STMT_RE.search(text or "")
+        if m_lang and re.search(r"\b(?:i(?:'?m|\s+am)|my\s+project|i\s+use|i\s+code)\b", text or "", re.I):
+            raw_lg = m_lang.group(1).strip()
+            canon_lg = {"golang": "Go", "javascript": "JavaScript", "typescript": "TypeScript", "c++": "C++", "c#": "C#", "php": "PHP", "sql": "SQL"}.get(raw_lg.lower(), raw_lg.capitalize())
+            prof["language"] = canon_lg
     m = _LOC_STMT_RE.search(text or "")
     if m:
         loc = _trim_phrase(m.group(1))
@@ -298,18 +364,41 @@ _ASK_JOB_RE = re.compile(
     r"my\s+name\s+and\s+(?:my\s+)?(?:job|role))\b",
     re.I,
 )
+_ASK_LANG_RE = re.compile(
+    r"\b(?:what|which)\s+(?:programming\s+|coding\s+)?language\s+(?:did\s+i\s+(?:say|mention|tell\s+you)|am\s+i\s+using)\b",
+    re.I,
+)
+_ASK_PROJECT_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is)\s+(?:the\s+project\s+i(?:'?m|\s+am)|my\s+project)|what\s+(?:am\s+i|did\s+i\s+say\s+i(?:'?m|\s+am))\s+(?:building|working\s+on|developing))\b",
+    re.I,
+)
 
 
 def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
+    if _ELI5_GUARD_RE.search(last_user or ""):
+        return None
     prof = profile_from_history(prior)
     new = extract_profile_from_text(last_user)
     is_question = bool(_IS_QUESTION_RE.search(last_user)) or bool(_HOW_ARE_YOU_CHECKIN_RE.search(last_user))
+    is_imperative_task = bool(
+        re.search(
+            r"\b(?:build\s+me|make\s+me|create\s+me|code\s+me|write\s+me|compile\s+the|run\s+a|audit\s+the|search\s+the)\b",
+            last_user or "",
+            re.I,
+        )
+    )
 
-    if new and not is_question:
+    if new and not is_question and not is_imperative_task:
         merged = {**prof, **new}
         bits: List[str] = []
         if "name" in new:
             bits.append(f"Nice to meet you, {new['name']}!")
+        if "project" in new and "language" in new:
+            bits.append(f"I'll remember that you're building **{new['project']}** in **{new['language']}**.")
+        elif "project" in new:
+            bits.append(f"I'll remember that you're building **{new['project']}**.")
+        elif "language" in new:
+            bits.append(f"Got it — you're using **{new['language']}**.")
         if "occupation" in new and "location" in new:
             bits.append(f"I'll remember that you work as {('an ' if new['occupation'][:1] in 'aeiou' else 'a ')}{new['occupation']} in {new['location']}.")
         elif "location" in new:
@@ -326,11 +415,22 @@ def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
     asks_name = bool(_ASK_NAME_RE.search(last_user))
     asks_loc = bool(_ASK_LOC_RE.search(last_user))
     asks_job = bool(_ASK_JOB_RE.search(last_user))
-    if not (asks_name or asks_loc or asks_job):
+    asks_lang = bool(_ASK_LANG_RE.search(last_user))
+    asks_proj = bool(_ASK_PROJECT_RE.search(last_user))
+    if not (asks_name or asks_loc or asks_job or asks_lang or asks_proj):
         return None
     parts: List[str] = []
     if asks_name:
         parts.append(f"Your name is **{prof['name']}**." if prof.get("name") else "You haven't told me your name yet in this session — what should I call you?")
+    if asks_lang:
+        parts.append(
+            f"You said you're using **{prof['language']}**."
+            + (f" (for **{prof['project']}**)" if prof.get("project") and not asks_proj else "")
+            if prof.get("language")
+            else "You haven't mentioned a programming language yet in this session."
+        )
+    if asks_proj:
+        parts.append(f"You told me you're building **{prof['project']}**." if prof.get("project") else "You haven't told me what project you're building yet.")
     if asks_loc:
         parts.append(
             f"You told me you live in **{prof['location']}**." if prof.get("location") else "You haven't told me where you live yet in this session."
@@ -346,6 +446,73 @@ def handle_profile(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
         else:
             parts.append("You haven't told me what you do yet.")
     return " ".join(parts)
+
+
+_WORLD_CAPITALS: Dict[str, Tuple[str, str]] = {
+    "france": ("France", "Paris"),
+    "uk": ("the United Kingdom", "London"),
+    "united kingdom": ("the United Kingdom", "London"),
+    "england": ("England", "London"),
+    "scotland": ("Scotland", "Edinburgh"),
+    "wales": ("Wales", "Cardiff"),
+    "northern ireland": ("Northern Ireland", "Belfast"),
+    "ireland": ("Ireland", "Dublin"),
+    "germany": ("Germany", "Berlin"),
+    "spain": ("Spain", "Madrid"),
+    "italy": ("Italy", "Rome"),
+    "portugal": ("Portugal", "Lisbon"),
+    "netherlands": ("the Netherlands", "Amsterdam"),
+    "belgium": ("Belgium", "Brussels"),
+    "switzerland": ("Switzerland", "Bern"),
+    "austria": ("Austria", "Vienna"),
+    "poland": ("Poland", "Warsaw"),
+    "sweden": ("Sweden", "Stockholm"),
+    "norway": ("Norway", "Oslo"),
+    "denmark": ("Denmark", "Copenhagen"),
+    "finland": ("Finland", "Helsinki"),
+    "greece": ("Greece", "Athens"),
+    "turkey": ("Turkey", "Ankara"),
+    "ukraine": ("Ukraine", "Kyiv"),
+    "russia": ("Russia", "Moscow"),
+    "usa": ("the United States", "Washington, D.C."),
+    "us": ("the United States", "Washington, D.C."),
+    "united states": ("the United States", "Washington, D.C."),
+    "america": ("the United States", "Washington, D.C."),
+    "canada": ("Canada", "Ottawa"),
+    "mexico": ("Mexico", "Mexico City"),
+    "brazil": ("Brazil", "Brasília"),
+    "argentina": ("Argentina", "Buenos Aires"),
+    "japan": ("Japan", "Tokyo"),
+    "china": ("China", "Beijing"),
+    "south korea": ("South Korea", "Seoul"),
+    "india": ("India", "New Delhi"),
+    "australia": ("Australia", "Canberra"),
+    "new zealand": ("New Zealand", "Wellington"),
+    "egypt": ("Egypt", "Cairo"),
+    "south africa": ("South Africa", "Pretoria (administrative), Cape Town (legislative), and Bloemfontein (judicial)"),
+    "nigeria": ("Nigeria", "Abuja"),
+    "kenya": ("Kenya", "Nairobi"),
+    "saudi arabia": ("Saudi Arabia", "Riyadh"),
+    "uae": ("the United Arab Emirates", "Abu Dhabi"),
+    "israel": ("Israel", "Jerusalem"),
+    "singapore": ("Singapore", "Singapore"),
+}
+_CAPITAL_ASK_RE = re.compile(
+    r"\b(?:what(?:'?s|\s+is)\s+the\s+capital(?:\s+city)?\s+of|capital(?:\s+city)?\s+of)\s+(?:the\s+)?([A-Za-z][A-Za-z\s.'-]{1,30}?)\s*\??$",
+    re.I,
+)
+
+
+def handle_world_capitals(text: str) -> Optional[str]:
+    m = _CAPITAL_ASK_RE.search((text or "").strip())
+    if not m:
+        return None
+    key = re.sub(r"\s+", " ", m.group(1).strip().lower()).strip(" .?!")
+    hit = _WORLD_CAPITALS.get(key)
+    if not hit:
+        return None
+    country, cap = hit
+    return f"The capital of {country} is **{cap}**."
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3347,6 +3514,7 @@ def try_human_essentials(last_user: str, prior: Sequence[Turn]) -> Optional[Dict
         ("conversational_followup", lambda: handle_conversational_followup(text, prior)),
         ("topic_recall", lambda: handle_topic_recall(text, prior)),
         ("profile_memory", lambda: handle_profile(text, prior)),
+        ("world_capitals", lambda: handle_world_capitals(text)),
         ("datetime", lambda: handle_datetime(text)),
         ("city_distance", lambda: handle_city_distance(text)),
         ("weather_forecast", lambda: handle_weather_forecast(text)),

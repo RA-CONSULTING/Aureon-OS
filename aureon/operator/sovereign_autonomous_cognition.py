@@ -3186,11 +3186,13 @@ class SovereignAutonomousCognition:
 
             low_norm = norm.lower()
             is_user_name_query = bool(_USER_NAME_QUERY_RE.search(norm))
+            is_eli5_analogy = bool(re.search(r"\b(?:like\s+i(?:'?m|\s+am)|as\s+if\s+i(?:'?m|\s+am)|eli5)\b", low_norm))
             # Capture user name introductions naturally across turns ("I am Gary Leckey", "hi aureon its gary leckey")
             user_intro_name: str | None = None
-            m_intro = None if is_user_name_query else (_GREETING_SELF_INTRO_RE.search(raw) or _USER_INTRO_RE.search(raw))
+            m_intro = None if (is_user_name_query or is_eli5_analogy) else (_GREETING_SELF_INTRO_RE.search(raw) or _USER_INTRO_RE.search(raw))
             if m_intro:
-                cand_words = [w for w in m_intro.group(1).strip().split() if w.lower() not in _NOT_A_PERSON_NAME]
+                _age_words = {"five", "four", "six", "seven", "eight", "nine", "ten", "twelve", "old", "young"}
+                cand_words = [w for w in m_intro.group(1).strip().split() if w.lower() not in _NOT_A_PERSON_NAME and w.lower() not in _age_words]
                 # Stop at trailing question words ("i am gary leckey whats your name", "its gary leckey how are you")
                 filtered_words: list[str] = []
                 for cw in cand_words:
@@ -3515,7 +3517,17 @@ class SovereignAutonomousCognition:
                     speaker_name = user_intro_name or remembered_user_name or ""
                     first_name = speaker_name.split()[0] if speaker_name else ""
                     asked_how = bool(re.search(r"\b(?:how\s+are\s+you|how'?s\s+it\s+going|how\s+are\s+things|how\s+you\s+doing)\b", low_norm))
-                    if first_name:
+                    asked_caps = bool(re.search(r"\b(?:what\s+can\s+you\s+do|your\s+capabilities|how\s+can\s+you\s+help|what\s+do\s+you\s+do)\b", low_norm))
+                    if asked_caps:
+                        cap_summary = (
+                            "I'm **Aureon**, running 100% locally on your machine with zero external cloud LLMs. "
+                            "Directly from this CLI (or via `aureon.cmd studio` in your browser), I can:\n"
+                            "- **Build & Natively Compile Multi-Language Software (KB → MB → GB):** games, SaaS platforms, dashboards, and native binaries across **28 installed compilers** (Rust, C++20, C17, Go, Zig, .NET 9, Java 21, Elixir, Gleam, Odin, Julia, Fortran, TypeScript, SQL, and a 73-language Polyglot Atlas).\n"
+                            "- **Audit & Debug the Entire Aureon-OS:** 5-stage Deep System Coding Audit across 3,057+ files, 25 subsystem imports, AST self-repair, and Stage-0 secret-guarded git/repo operations.\n"
+                            "- **Compute, Knowledge & Memory:** First-principles SymPy/SciPy physics, exact math/units, live Dynamic Dictionary & Encyclopedia, 32K multi-turn memory, Obsidian Vault, and Mycelial P2P Spore Mesh + SporeBook."
+                        )
+                        personal_reply = f"Good to hear from you{f', {first_name}' if first_name else ''}! {cap_summary}"
+                    elif first_name:
                         personal_reply = (
                             f"Good to hear from you, {first_name}! "
                             + (
