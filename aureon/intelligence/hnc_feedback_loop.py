@@ -494,7 +494,9 @@ _HIGH_GRAPHICS_RE = re.compile(
     re.I,
 )
 _MULTILEVEL_RE = re.compile(
-    r"\b(?:multi[- ]?level|multilevel|multiple\s+levels?|multi[- ]?stage|with\s+levels|campaign|boss\s+fights?|progressive\s+levels?)\b",
+    r"\b(?:multi[- ]?level|multilevel|multiple\s+levels?|multi[- ]?stage|with\s+levels|campaign|boss\s+fights?|"
+    r"progressive\s+levels?|big\s+(?:game|system)|large\s+(?:game|system)|full[- ]?scale|to\s+scale|"
+    r"in\s+stages|swarm\s+(?:build|built|game)|complex\s+layers)\b",
     re.I,
 )
 _FIGHTING_GAME_RE = re.compile(
@@ -882,6 +884,50 @@ def parse_5wh_intent(prompt: str, history: Sequence[Dict[str, str]] | None = Non
             "Synthesize matching Python implementation via coding organism",
             "Verify code in Stage-0 AST security auditor and isolated Test Pilot",
             "Fuse clear explanation + verified executable code into one coherent response",
+        ]
+        return intent
+
+    # 5a. Multi-Layer Interactive Swarm Website Build (startup, ecommerce, portfolio, hospitality, custom website)
+    try:
+        from aureon.intelligence.website_swarm_builder import (
+            detect_website_archetype,
+            is_website_prompt,
+        )
+
+        is_web = is_website_prompt(raw) and not re.search(
+            r"\b(?:crm|kanban|erp|inventory\s+management|saas\s+(?:app|dashboard|platform))\b",
+            low,
+        )
+    except Exception:
+        is_web = False
+    if is_web:
+        w_spec = detect_website_archetype(raw)
+        intent.what_intent_kind = "build_website"
+        intent.what_deliverable_kind = "multi_layer_website"
+        intent.what_theme = str(w_spec["key"])
+        intent.what_subject = str(w_spec["title"])
+        intent.where_surface = "local_web_app_and_api"
+        intent.what_required_concepts = [str(w_spec["key"]), "html", "css", "sqlite"]
+        intent.why_goal = "production_runnable_multi_layer_website"
+        intent.needs_live_knowledge = True
+        intent.needs_coding_engine = True
+        intent.needs_gui_window = True
+        intent.wants_staged_studio = True
+        intent.how_organs = [
+            "hnc_field",
+            "self_governance",
+            "swarm_system_builder",
+            "website_swarm_builder",
+            "build_scale_telemetry",
+            "creation_novelty_guard",
+            "code_security_auditor",
+            "live_backtest_runner",
+        ]
+        intent.how_execution_plan = [
+            f"Decompose 5W+H schematic & archetype (`{w_spec['key']}`) for `{w_spec['title']}`",
+            "Dispatch 6 Specialist Swarm Builder Drones across 3 staged parallel waves (L1–L6)",
+            "Verify every cross-layer HTML/JS/API puzzle seam, Stage-0 AST, 7 ES modules & 8/8 HTTP restart back-test",
+            "Compute exact on-disk Build-Scale, Code Types & Complex Layer Stack telemetry (`scale_manifest.json`)",
         ]
         return intent
 
@@ -1653,6 +1699,7 @@ def audit_output_against_5wh(
         "build_interactive_simulation",
         "build_interactive_app",
         "build_fullstack_app",
+        "build_website",
         "build_code_or_algorithm",
         "hybrid_explain_and_code",
         "creative_writing",
@@ -1712,14 +1759,14 @@ def audit_output_against_5wh(
                 reasons.append(f"creative_subject_missing:{','.join(intent.what_required_concepts[:3])}")
                 repair_directive = f"Re-author story genuinely featuring `{intent.what_subject}`."
 
-    # 3d. Full-stack SaaS build MUST produce a real Breakdown Schematic + verified workspace & back-test
-    if intent.what_intent_kind == "build_fullstack_app" and (
+    # 3d. Full-stack SaaS / Website build MUST produce a real workspace + verified back-test
+    if intent.what_intent_kind in ("build_fullstack_app", "build_website") and (
         "state/apps/" not in rep_low or "back-test" not in rep_low
     ):
         what_theme_ok = False
         action_ok = False
-        reasons.append("fullstack_deliverable_missing:schematic_or_backtest")
-        repair_directive = "Materialize full-stack workspace under state/apps/ and execute automated CRUD + restart back-test."
+        reasons.append(f"{intent.what_intent_kind}_deliverable_missing:workspace_or_backtest")
+        repair_directive = "Materialize multi-layer workspace under state/apps/ and execute automated HTTP + restart back-test."
 
     # 4. Action vs Wikipedia hijack check
     if intent.what_intent_kind == "launch_or_run_code" and (

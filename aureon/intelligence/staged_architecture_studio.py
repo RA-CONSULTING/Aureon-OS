@@ -913,7 +913,17 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
     (base_dir / "blueprint.json").write_text(json.dumps(blueprint_manifest, indent=2), encoding="utf-8")
     (base_dir / "schematic.json").write_text(json.dumps(blueprint_manifest, indent=2), encoding="utf-8")
 
-    ok_all = bool(sec["ok"] and all_js_ok and bt_ok and not novelty.is_carbon_copy)
+    from aureon.intelligence.swarm_system_builder import finalize_workspace_swarm_and_scale
+
+    scale_report, swarm_report, scale_md = finalize_workspace_swarm_and_scale(
+        base_dir,
+        system_kind="game",
+        title=title,
+        elapsed_ms=int((time.perf_counter() - t0) * 1000),
+    )
+    seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))
+
+    ok_all = bool(sec["ok"] and all_js_ok and bt_ok and seams_ok and not novelty.is_carbon_copy)
     if sec["ok"] and all_js_ok and bt_ok:
         record_creation(
             kind="gpu_game",
@@ -964,6 +974,8 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         f"### Multi-Level Campaign ({len(level_names)} Progressive Stages)",
         lv_bullets,
         "",
+        scale_md,
+        "",
         f"- **Architecture & Graphics:** {ue5_note}",
         f"- **Modular ES Layers ({total_js_count} verified JS modules):** " + ", ".join(f"`frontend/{m}`" for m in module_rel_list),
         f"- **Controls:** {controls_hint}",
@@ -989,6 +1001,8 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         "modules": module_rel_list,
         "stages": stage_log,
         "schematic": blueprint_manifest,
+        "scale_telemetry": scale_report,
+        "swarm_assembly": swarm_report,
         "novelty_audit": novelty.to_dict(),
         "backtest_receipt": {
             "security_audit_ok": sec["ok"],

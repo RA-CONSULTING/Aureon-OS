@@ -1750,6 +1750,8 @@ class FlagshipAureonLLM:
                 "context_meta": ctx_meta,
                 "tools_executed": fs_tools,
                 "fullstack_receipt": fs_res,
+                "scale_telemetry": fs_res.get("scale_telemetry"),
+                "swarm_assembly": fs_res.get("swarm_assembly"),
                 "system_schematic": fs_res.get("schematic") or turn_schematic,
                 "hnc_feedback": fs_fb,
                 "on_the_fly_receipt": {
@@ -1763,6 +1765,98 @@ class FlagshipAureonLLM:
                 "observation_only": True,
                 "borrowed_model_fallback": False,
             }
+
+        # Mode A6b: Multi-Layer Swarm Interactive Website Builder
+        if (
+            enable_on_the_fly
+            and intent_5wh is not None
+            and intent_5wh.what_intent_kind == "build_website"
+        ):
+            from aureon.intelligence.website_swarm_builder import build_swarm_website
+
+            web_res = build_swarm_website(
+                last_user,
+                prior_turns=prior_turns,
+            )
+            web_reply = str(web_res.get("reply") or "").strip()
+            web_tools = [
+                "hnc_feedback_loop",
+                "swarm_system_builder",
+                "website_swarm_builder",
+                "build_scale_telemetry",
+                "creation_novelty_guard",
+                "code_security_auditor",
+                "live_backtest_runner",
+            ]
+            if web_res.get("launch_receipt"):
+                web_tools.append("launch_fullstack_app_live")
+            web_fb = _emit_turn_5wh(
+                web_reply,
+                "unified_5wh_swarm_website_builder",
+                web_tools,
+                novelty_rec=web_res.get("novelty_audit"),
+            )
+            return {
+                "ok": bool(web_res.get("ok")),
+                "blocked": bool(web_res.get("blocked")),
+                "reply": web_reply,
+                "mode": "unified_5wh_swarm_website_builder",
+                "backend": self.resolve_active_backend(),
+                "context_meta": ctx_meta,
+                "tools_executed": web_tools,
+                "website_receipt": web_res,
+                "scale_telemetry": web_res.get("scale_telemetry"),
+                "swarm_assembly": web_res.get("swarm_assembly"),
+                "system_schematic": turn_schematic,
+                "hnc_feedback": web_fb,
+                "on_the_fly_receipt": {
+                    "triggered": True,
+                    "sources_used": ["website_swarm_builder", web_res.get("project_dir") or "state/apps"],
+                    "tools_executed": web_tools,
+                    "word_count": len(web_reply.split()),
+                },
+                "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                "orders": 0,
+                "observation_only": True,
+                "borrowed_model_fallback": False,
+            }
+
+        # Mode A6c: Live On-Disk Build-Scale & Complex Layer-Stack Inspection
+        if enable_on_the_fly and last_user:
+            from aureon.intelligence.swarm_system_builder import (
+                inspect_latest_build_scale,
+                is_build_scale_inspection_prompt,
+            )
+
+            if is_build_scale_inspection_prompt(last_user):
+                sc_res = inspect_latest_build_scale(prior_turns)
+                if sc_res is not None:
+                    sc_reply = str(sc_res.get("reply") or "").strip()
+                    sc_tools = ["build_scale_telemetry", "swarm_system_builder"]
+                    sc_fb = _emit_turn_5wh(sc_reply, "live_build_scale_telemetry", sc_tools)
+                    return {
+                        "ok": True,
+                        "blocked": False,
+                        "reply": sc_reply,
+                        "mode": "live_build_scale_telemetry",
+                        "backend": self.resolve_active_backend(),
+                        "context_meta": ctx_meta,
+                        "tools_executed": sc_tools,
+                        "scale_telemetry": sc_res.get("scale_telemetry"),
+                        "swarm_assembly": sc_res.get("swarm_assembly"),
+                        "system_schematic": turn_schematic,
+                        "hnc_feedback": sc_fb,
+                        "on_the_fly_receipt": {
+                            "triggered": True,
+                            "sources_used": [sc_res.get("project_dir") or "state/apps"],
+                            "tools_executed": sc_tools,
+                            "word_count": len(sc_reply.split()),
+                        },
+                        "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                        "orders": 0,
+                        "observation_only": True,
+                        "borrowed_model_fallback": False,
+                    }
 
         # Mode A7: Prompt-Time Compositional ECS Architecture Compiler & 6-Stage GPU Game Studio
         # Compiles genuinely distinct spatial topologies, parametric rigs & composable ECS modules!
@@ -1809,6 +1903,8 @@ class FlagshipAureonLLM:
                 "context_meta": ctx_meta,
                 "tools_executed": gpu_tools,
                 "gpu_game_receipt": gpu_res,
+                "scale_telemetry": gpu_res.get("scale_telemetry"),
+                "swarm_assembly": gpu_res.get("swarm_assembly"),
                 "system_schematic": gpu_res.get("schematic") or turn_schematic,
                 "hnc_feedback": gpu_fb,
                 "on_the_fly_receipt": {

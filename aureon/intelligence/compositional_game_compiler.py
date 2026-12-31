@@ -851,7 +851,17 @@ export const ECS_DIRECTOR_{m_tag} = {{
         else:
             bt_err = (p_bt.stderr or p_bt.stdout or "backtest_failed")[:240]
 
-    ok_all = bool(sec["ok"] and js_chk["ok"] and bt_ok and not novelty.is_carbon_copy)
+    from aureon.intelligence.swarm_system_builder import finalize_workspace_swarm_and_scale
+
+    scale_report, swarm_report, scale_md = finalize_workspace_swarm_and_scale(
+        base_dir,
+        system_kind="game",
+        title=title,
+        elapsed_ms=int((time.perf_counter() - t0) * 1000),
+    )
+    seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))
+
+    ok_all = bool(sec["ok"] and js_chk["ok"] and bt_ok and seams_ok and not novelty.is_carbon_copy)
     if sec["ok"] and js_chk["ok"] and bt_ok:
         record_creation(
             kind="gpu_game",
@@ -886,6 +896,8 @@ export const ECS_DIRECTOR_{m_tag} = {{
         f"### Multi-Stage Campaign ({len(level_names)} Zones / Waves)",
         lv_bullets,
         "",
+        scale_md,
+        "",
         f"- **Dynamically Compiled ECS ES Modules ({len(mod_list)} verified):** " + ", ".join(f"`frontend/{m}`" for m in mod_list),
         f"- **Controls:** {bp_cfg['controls_hint']}",
         f"- **Novelty & Anti-Clone Audit:** {nov_line}",
@@ -912,6 +924,8 @@ export const ECS_DIRECTOR_{m_tag} = {{
         "levels": level_names,
         "modules": mod_list,
         "schematic": manifest,
+        "scale_telemetry": scale_report,
+        "swarm_assembly": swarm_report,
         "novelty_audit": novelty.to_dict(),
         "backtest_receipt": {
             "security_audit_ok": sec["ok"],

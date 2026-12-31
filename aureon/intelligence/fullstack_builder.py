@@ -1692,7 +1692,17 @@ def materialize_and_backtest_fullstack_app(
     if wants_live_now and sec["ok"] and bt_ok:
         launch_receipt = launch_fullstack_app_live(base_dir, user_request=prompt)
 
-    ok_all = bool(sec["ok"] and js_ok and bt_ok and not novelty.is_carbon_copy)
+    from aureon.intelligence.swarm_system_builder import finalize_workspace_swarm_and_scale
+
+    scale_report, swarm_report, scale_md = finalize_workspace_swarm_and_scale(
+        base_dir,
+        system_kind="saas",
+        title=str(schematic.vertical["title"]),
+        elapsed_ms=int((time.perf_counter() - t0) * 1000),
+    )
+    seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))
+
+    ok_all = bool(sec["ok"] and js_ok and bt_ok and seams_ok and not novelty.is_carbon_copy)
     if sec["ok"] and js_ok and bt_ok:
         record_creation(
             kind="fullstack_app",
@@ -1718,7 +1728,7 @@ def materialize_and_backtest_fullstack_app(
         + (f", closest prior `{novelty.closest_prior_slug}` at `{sim_pct}%` similarity (< 85% carbon-copy gate)." if novelty.closest_prior_slug else ", first original creation.")
         + (f"\n- **Edition Differentiation:** {variant.get('feature_summary')}" if edition >= 2 else "")
     )
-    reply_md = reply_md + nov_footer
+    reply_md = reply_md + "\n\n" + scale_md + nov_footer
 
     # Publish ThoughtBus receipt
     try:
@@ -1753,6 +1763,8 @@ def materialize_and_backtest_fullstack_app(
         "project_dir": schematic.project_rel_dir,
         "files_written": files_written,
         "schematic": schem_doc,
+        "scale_telemetry": scale_report,
+        "swarm_assembly": swarm_report,
         "novelty_audit": novelty.to_dict(),
         "backtest_receipt": backtest_receipt,
         "launch_receipt": launch_receipt,
