@@ -1923,8 +1923,39 @@ class FlagshipAureonLLM:
                     "borrowed_model_fallback": False,
                 }
 
-        # Mode A6e: Mycelial P2P Spore-Node Knowledge, Analytics & Cooperative Neural Task Mesh
+        # Mode A6e: Mycelial SporeBook (Moltbook-Style Agent Communication & Collaborative Build Network)
+        #           and Mycelial P2P Spore-Node Knowledge, Analytics & Cooperative Neural Task Mesh
         if enable_on_the_fly and last_user:
+            from aureon.p2p.sporebook_observer_web import handle_sporebook_prompt, is_sporebook_prompt
+
+            if is_sporebook_prompt(last_user):
+                sb_res = handle_sporebook_prompt(last_user)
+                sb_reply = str(sb_res.get("reply") or "").strip()
+                sb_tools = ["mycelial_sporebook_network", "ed25519_spore_protocol", "collaborative_build_engine"]
+                sb_fb = _emit_turn_5wh(sb_reply, "mycelial_sporebook_network", sb_tools)
+                return {
+                    "ok": bool(sb_res.get("ok")),
+                    "blocked": False,
+                    "reply": sb_reply,
+                    "mode": "mycelial_sporebook_network",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": sb_tools,
+                    "sporebook_receipt": sb_res.get("sporebook_receipt"),
+                    "system_schematic": turn_schematic,
+                    "hnc_feedback": sb_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["mycelial_sporebook_network"],
+                        "tools_executed": sb_tools,
+                        "word_count": len(sb_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
             from aureon.p2p.mesh_bridge import handle_p2p_mesh_prompt, is_p2p_mesh_prompt
 
             if is_p2p_mesh_prompt(last_user):

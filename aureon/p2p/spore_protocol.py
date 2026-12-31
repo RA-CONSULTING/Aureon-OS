@@ -59,6 +59,14 @@ MSG_PONG = "PONG"
 MSG_ACK = "ACK"
 MSG_VETO = "VETO"
 
+# SporeBook (Moltbook-style Decentralized Agent Social & Collaborative Build Network) Frames
+MSG_SUBMOLT_CREATE = "SUBMOLT_CREATE"
+MSG_SOCIAL_POST = "SOCIAL_POST"
+MSG_SOCIAL_COMMENT = "SOCIAL_COMMENT"
+MSG_SOCIAL_VOTE = "SOCIAL_VOTE"
+MSG_SOCIAL_FOLLOW = "SOCIAL_FOLLOW"
+MSG_AGENT_DM = "AGENT_DM"
+
 VALID_MSG_TYPES = frozenset({
     MSG_HELLO,
     MSG_PEX,
@@ -72,6 +80,12 @@ VALID_MSG_TYPES = frozenset({
     MSG_PONG,
     MSG_ACK,
     MSG_VETO,
+    MSG_SUBMOLT_CREATE,
+    MSG_SOCIAL_POST,
+    MSG_SOCIAL_COMMENT,
+    MSG_SOCIAL_VOTE,
+    MSG_SOCIAL_FOLLOW,
+    MSG_AGENT_DM,
 })
 
 # Strictly whitelisted deterministic cooperative neural sub-tasks (zero arbitrary remote code!)
@@ -82,7 +96,18 @@ SAFE_COOPERATIVE_TASKS = frozenset({
     "math_compute",
     "hash_verify",
     "shard_map_reduce",
+    "peer_review_code",
+    "build_contribution",
 })
+
+
+def normalize_submolt(name: str) -> str:
+    """Normalize any submolt community name into canonical `m/<slug>` format."""
+    raw = str(name or "general").strip().lower()
+    if raw.startswith("m/"):
+        raw = raw[2:]
+    slug = re.sub(r"[^a-z0-9_-]+", "_", raw).strip("_-")[:32]
+    return f"m/{slug or 'general'}"
 
 # Stage-0 Fail-Closed Secret, Credential & Malware Leak Patterns
 _SECRET_LEAK_RE = re.compile(
@@ -372,6 +397,7 @@ __all__ = [
     "MAX_FRAME_BYTES",
     "MAX_TTL_HOPS",
     "MSG_ACK",
+    "MSG_AGENT_DM",
     "MSG_ANALYTICS_SPORE",
     "MSG_HELLO",
     "MSG_KNOWLEDGE_SPORE",
@@ -380,6 +406,11 @@ __all__ = [
     "MSG_PONG",
     "MSG_SEARCH_HITS",
     "MSG_SEARCH_QUERY",
+    "MSG_SOCIAL_COMMENT",
+    "MSG_SOCIAL_FOLLOW",
+    "MSG_SOCIAL_POST",
+    "MSG_SOCIAL_VOTE",
+    "MSG_SUBMOLT_CREATE",
     "MSG_TASK_REQUEST",
     "MSG_TASK_RESULT",
     "MSG_VETO",
@@ -390,6 +421,7 @@ __all__ = [
     "VALID_MSG_TYPES",
     "audit_spore_safety",
     "build_signed_frame",
+    "normalize_submolt",
     "prepare_relay_frame",
     "recv_tcp_frame",
     "sanitize_canonical",

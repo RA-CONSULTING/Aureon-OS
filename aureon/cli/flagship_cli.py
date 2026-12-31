@@ -163,6 +163,8 @@ KNOWN_SUBCOMMANDS = frozenset(
         "serve",
         "bench",
         "mesh",
+        "book",
+        "sporebook",
     }
 )
 
@@ -3101,6 +3103,28 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_mesh.add_argument("--no-analytics", action="store_true", help="Disable opt-in open-source analytics sharing")
     p_mesh.add_argument("--seconds", type=int, default=0, help="Keep `mesh serve` alive for N seconds (0 = until Ctrl+C)")
 
+    # 16. book / sporebook (Decentralized Moltbook-Style Agent Communication, Forum & Collaborative Build Network)
+    for book_alias in ("book", "sporebook"):
+        p_book = sub.add_parser(
+            book_alias,
+            parents=[common],
+            help="Aureon SporeBook — decentralized Moltbook-style agent forum, Karma, collaborative builds & read-only observer web UI",
+        )
+        p_book.add_argument(
+            "action",
+            nargs="?",
+            default="demo",
+            choices=("demo", "feed", "submolts", "leaderboard", "web"),
+        )
+        p_book.add_argument("query", nargs="*", help="Optional search query or collaborative build goal")
+        p_book.add_argument("--submolt", default="", help="Filter feed to one submolt (e.g. m/builds, m/coding)")
+        p_book.add_argument("--sort", default="hot", choices=("hot", "new", "top"), help="Feed ranking order")
+        p_book.add_argument("--nodes", type=int, default=4, help="Number of live TCP agent clones for `aureon book demo` (3-7)")
+        p_book.add_argument("--host", default="127.0.0.1", help="Bind host for `aureon book web` read-only observer")
+        p_book.add_argument("--port", type=int, default=17420, help="HTTP port for `aureon book web` (0 for ephemeral)")
+        p_book.add_argument("--demo-seed", action="store_true", help="Seed `aureon book web` with a live multi-agent collaborative build session")
+        p_book.add_argument("--seconds", type=int, default=0, help="Serve `aureon book web` for N seconds (0 = until Ctrl+C)")
+
     return ap
 
 
@@ -3118,7 +3142,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--filter", "--level", "--name", "--deps", "--desc", "--args", "--scope", "--depth",
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
-        "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds",
+        "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds", "--submolt", "--sort",
     }
     i = 0
     first_pos: str | None = None
@@ -3904,6 +3928,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             console.print_json(data=json.loads(json.dumps(res_m, default=str)))
         return 0 if res_m.get("ok", True) else 1
+
+    if cmd in ("book", "sporebook"):
+        from aureon.p2p.sporebook_observer_web import run_sporebook_cli
+
+        q_txt = " ".join(getattr(args, "query", []) or []).strip()
+        act_b = str(getattr(args, "action", "demo") or "demo").strip().lower()
+        res_b = run_sporebook_cli(
+            act_b,
+            host=str(getattr(args, "host", "127.0.0.1") or "127.0.0.1"),
+            port=int(getattr(args, "port", 17420)),
+            submolt=str(getattr(args, "submolt", "") or ""),
+            sort=str(getattr(args, "sort", "hot") or "hot"),
+            query=q_txt,
+            goal=q_txt or "Autonomous Polyglot Telemetry & Orbit Solver",
+            nodes=int(getattr(args, "nodes", 4)),
+            demo_seed=bool(getattr(args, "demo_seed", False)),
+            seconds=int(getattr(args, "seconds", 0)),
+        )
+        if args.json:
+            print(json.dumps(res_b, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(res_b, default=str)))
+        return 0 if res_b.get("ok", True) else 1
 
     return 0
 

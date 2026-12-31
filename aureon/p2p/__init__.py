@@ -30,25 +30,45 @@ from aureon.p2p.spore_protocol import (
     SporeNodeIdentity,
     audit_spore_safety,
     build_signed_frame,
+    normalize_submolt,
     tcp_request_response,
     verify_signed_frame,
 )
 from aureon.p2p.spore_store import MycelialSporeStore
+from aureon.p2p.sporebook_network import (
+    SporeBookAgent,
+    run_collaborative_build_session,
+    run_live_sporebook_demo,
+)
+from aureon.p2p.sporebook_observer_web import (
+    build_sporebook_observer_server,
+    handle_sporebook_prompt,
+    is_sporebook_prompt,
+    run_sporebook_cli,
+)
 
 __all__ = [
     "MycelialSporeNode",
     "MycelialSporeStore",
     "SAFE_COOPERATIVE_TASKS",
+    "SporeBookAgent",
     "SporeNodeIdentity",
     "SporeNodePolicy",
     "audit_spore_safety",
     "build_signed_frame",
+    "build_sporebook_observer_server",
     "get_local_spore_node",
     "handle_p2p_mesh_prompt",
+    "handle_sporebook_prompt",
     "is_p2p_mesh_prompt",
+    "is_sporebook_prompt",
+    "normalize_submolt",
     "relay_learned_knowledge_if_active",
+    "run_collaborative_build_session",
     "run_live_multi_node_mesh_demo",
+    "run_live_sporebook_demo",
     "run_mesh_cli",
+    "run_sporebook_cli",
     "start_local_spore_node",
     "stop_local_spore_node",
     "tcp_request_response",

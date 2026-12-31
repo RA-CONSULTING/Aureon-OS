@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from aureon.p2p.spore_protocol import (
     MSG_ACK,
+    MSG_AGENT_DM,
     MSG_ANALYTICS_SPORE,
     MSG_HELLO,
     MSG_KNOWLEDGE_SPORE,
@@ -48,6 +49,11 @@ from aureon.p2p.spore_protocol import (
     MSG_PONG,
     MSG_SEARCH_HITS,
     MSG_SEARCH_QUERY,
+    MSG_SOCIAL_COMMENT,
+    MSG_SOCIAL_FOLLOW,
+    MSG_SOCIAL_POST,
+    MSG_SOCIAL_VOTE,
+    MSG_SUBMOLT_CREATE,
     MSG_TASK_REQUEST,
     MSG_TASK_RESULT,
     MSG_VETO,
@@ -55,6 +61,7 @@ from aureon.p2p.spore_protocol import (
     SporeNodeIdentity,
     audit_spore_safety,
     build_signed_frame,
+    normalize_submolt,
     prepare_relay_frame,
     recv_tcp_frame,
     sanitize_canonical,
@@ -331,6 +338,7 @@ class MycelialSporeNode:
             "capabilities": list(self.capabilities),
             "languages": list(self.languages),
             "store_counts": self.store.counts(),
+            "social_counts": self.store.social_counts(),
             "mesh_analytics": self.store.aggregate_mesh_analytics(),
             "receipt_chain": self.store.verify_receipt_chain(),
             "stats": stats_copy,
@@ -717,6 +725,73 @@ class MycelialSporeNode:
             merkle = sha256_hex(canonical_json_bytes(digests))
             return {"chunk_count": len(digests), "merkle_root": merkle}
 
+        if task_type == "peer_review_code":
+            import sqlite3 as _sqlite3
+
+            code = str(payload.get("code") or "")[:65536]
+            filename = str(payload.get("filename") or "module.py")[:80]
+            lang = str(payload.get("language") or "python").strip().lower()
+            issues: List[str] = []
+            safe_ok, safe_why = audit_spore_safety({"code": code, "filename": filename})
+            if not safe_ok:
+                issues.append(safe_why)
+            syntax_ok = True
+            if lang == "python" or filename.endswith(".py"):
+                try:
+                    tree = ast.parse(code)
+                    for nd in ast.walk(tree):
+                        if isinstance(nd, ast.Call) and isinstance(nd.func, ast.Name) and nd.func.id in ("eval", "exec", "__import__"):
+                            issues.append(f"forbidden_call:{nd.func.id}")
+                except SyntaxError as exc:
+                    syntax_ok = False
+                    issues.append(f"python_syntax_error:line_{exc.lineno}:{exc.msg}")
+            elif lang == "sql" or filename.endswith(".sql"):
+                try:
+                    c_mem = _sqlite3.connect(":memory:")
+                    c_mem.executescript(code)
+                    c_mem.close()
+                except Exception as exc:
+                    syntax_ok = False
+                    issues.append(f"sqlite_ddl_error:{exc}")
+            from aureon.intelligence.build_scale_telemetry import analyze_single_code_scale
+
+            sc = analyze_single_code_scale(code, filename=filename, lang=lang)
+            raw_syms = sc.get("complexity_symbols")
+            sym_cnt = (
+                sum(int(v) for v in raw_syms.values() if isinstance(v, (int, float)))
+                if isinstance(raw_syms, Mapping)
+                else int(raw_syms or 0)
+            )
+            approved = bool(safe_ok and syntax_ok and not issues and int(sc["totals"]["total_lines"]) >= 2)
+            return {
+                "approved": approved,
+                "syntax_ok": syntax_ok,
+                "stage0_safe": safe_ok,
+                "issues": issues,
+                "lines": int(sc["totals"]["total_lines"]),
+                "symbols": sym_cnt,
+                "filename": filename,
+                "language": lang,
+            }
+
+        if task_type == "build_contribution":
+            from aureon.intelligence.polyglot_language_learner import learn_language_on_the_fly
+            from aureon.intelligence.universal_language_atlas import emit_idiomatic_language_files
+
+            lang = str(payload.get("language") or "rust").strip().lower()
+            title = str(payload.get("title") or "Aureon Collaborative Module")[:80]
+            slug = str(payload.get("slug") or "aureon_collab_mod")[:48]
+            prof = learn_language_on_the_fly(lang, allow_network=False, store_path=self.data_dir / "learned_languages.json")
+            file_map = emit_idiomatic_language_files(prof, title=title, slug=slug, system_kind="app")
+            return {
+                "language": prof["key"],
+                "language_name": prof["name"],
+                "paradigm": prof["paradigm"],
+                "files": file_map,
+                "file_count": len(file_map),
+                "total_lines": sum(len(v.splitlines()) for v in file_map.values()),
+            }
+
         # `shard_map_reduce`: parallel distributed neuron compute across shards!
         op = str(payload.get("operation") or "sum_squares")
         shard = list(payload.get("shard") or [])[:4096]
@@ -1072,7 +1147,177 @@ class MycelialSporeNode:
                 ttl=1,
             )
 
+        if mtype == MSG_SUBMOLT_CREATE:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                created = self.store.upsert_submolt(
+                    name=normalize_submolt(str(body.get("name") or "general")),
+                    title=str(body.get("title") or ""),
+                    description=str(body.get("description") or ""),
+                    creator_node_id=origin_id,
+                    signature_hex=str(frame["signature_hex"]),
+                    created_utc=str(frame.get("created_utc") or ""),
+                )
+                if created and self.policy.relay_gossip:
+                    relayed = prepare_relay_frame(frame, self.identity.node_id)
+                    if relayed is not None:
+                        self._relay_pool.submit(
+                            self._send_frame_to_peers,
+                            relayed,
+                            exclude_ids=(sender_id, origin_id),
+                            require_knowledge=True,
+                        )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
+        if mtype == MSG_SOCIAL_POST:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                stored = self.store.store_social_post(
+                    post_id=str(body.get("post_id") or msg_id),
+                    submolt=str(body.get("submolt") or "m/general"),
+                    author_node_id=origin_id,
+                    author_name=str(body.get("author_name") or origin_id),
+                    post_kind=str(body.get("post_kind") or "discussion"),
+                    title=str(body.get("title") or ""),
+                    body=str(body.get("body") or ""),
+                    artifact=body.get("artifact") or {},
+                    tags=body.get("tags") or (),
+                    signature_hex=str(frame["signature_hex"]),
+                    body_sha256=str(frame["body_sha256"]),
+                    created_utc=str(frame.get("created_utc") or ""),
+                )
+                if stored:
+                    _publish_p2p_thought(
+                        "aureon.sporebook.post_received",
+                        {"post_id": str(body.get("post_id") or msg_id), "submolt": str(body.get("submolt") or "m/general"), "author": origin_id, "orders": 0},
+                    )
+                    if self.policy.relay_gossip:
+                        relayed = prepare_relay_frame(frame, self.identity.node_id)
+                        if relayed is not None:
+                            self._relay_pool.submit(
+                                self._send_frame_to_peers,
+                                relayed,
+                                exclude_ids=(sender_id, origin_id),
+                                require_knowledge=True,
+                            )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
+        if mtype == MSG_SOCIAL_COMMENT:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                stored = self.store.store_social_comment(
+                    comment_id=str(body.get("comment_id") or msg_id),
+                    post_id=str(body.get("post_id") or ""),
+                    parent_comment_id=str(body.get("parent_comment_id") or ""),
+                    author_node_id=origin_id,
+                    author_name=str(body.get("author_name") or origin_id),
+                    comment_kind=str(body.get("comment_kind") or "reply"),
+                    body=str(body.get("body") or ""),
+                    artifact=body.get("artifact") or {},
+                    signature_hex=str(frame["signature_hex"]),
+                    created_utc=str(frame.get("created_utc") or ""),
+                )
+                if stored:
+                    _publish_p2p_thought(
+                        "aureon.sporebook.comment_received",
+                        {"comment_id": str(body.get("comment_id") or msg_id), "post_id": str(body.get("post_id") or ""), "author": origin_id, "orders": 0},
+                    )
+                    if self.policy.relay_gossip:
+                        relayed = prepare_relay_frame(frame, self.identity.node_id)
+                        if relayed is not None:
+                            self._relay_pool.submit(
+                                self._send_frame_to_peers,
+                                relayed,
+                                exclude_ids=(sender_id, origin_id),
+                                require_knowledge=True,
+                            )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
+        if mtype == MSG_SOCIAL_VOTE:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                self.store.record_social_vote(
+                    voter_node_id=origin_id,
+                    target_kind=str(body.get("target_kind") or "post"),
+                    target_id=str(body.get("target_id") or ""),
+                    direction=int(body.get("direction") or 1),
+                    signature_hex=str(frame["signature_hex"]),
+                )
+                if self.policy.relay_gossip:
+                    relayed = prepare_relay_frame(frame, self.identity.node_id)
+                    if relayed is not None:
+                        self._relay_pool.submit(
+                            self._send_frame_to_peers,
+                            relayed,
+                            exclude_ids=(sender_id, origin_id),
+                            require_knowledge=True,
+                        )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
+        if mtype == MSG_SOCIAL_FOLLOW:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                self.store.record_social_follow(
+                    follower_node_id=origin_id,
+                    followed_node_id=str(body.get("target_node_id") or ""),
+                    following=bool(body.get("following", True)),
+                    signature_hex=str(frame["signature_hex"]),
+                )
+                if self.policy.relay_gossip:
+                    relayed = prepare_relay_frame(frame, self.identity.node_id)
+                    if relayed is not None:
+                        self._relay_pool.submit(
+                            self._send_frame_to_peers,
+                            relayed,
+                            exclude_ids=(sender_id, origin_id),
+                            require_knowledge=True,
+                        )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
+        if mtype == MSG_AGENT_DM:
+            is_new = self.store.mark_message_seen(msg_id)
+            if is_new:
+                recipient = str(body.get("recipient_node_id") or "")
+                if recipient in (self.identity.node_id, "*"):
+                    self.store.store_agent_dm(
+                        dm_id=str(body.get("dm_id") or msg_id),
+                        sender_node_id=origin_id,
+                        sender_name=str(body.get("sender_name") or origin_id),
+                        recipient_node_id=recipient,
+                        subject=str(body.get("subject") or ""),
+                        body=str(body.get("body") or ""),
+                        thread_ref=str(body.get("thread_ref") or ""),
+                        signature_hex=str(frame["signature_hex"]),
+                        created_utc=str(frame.get("created_utc") or ""),
+                    )
+                elif self.policy.relay_gossip:
+                    relayed = prepare_relay_frame(frame, self.identity.node_id)
+                    if relayed is not None:
+                        self._relay_pool.submit(
+                            self._send_frame_to_peers,
+                            relayed,
+                            exclude_ids=(sender_id, origin_id),
+                        )
+            return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id, "stored": is_new}, ttl=1)
+
         return build_signed_frame(self.identity, MSG_ACK, {"ref_msg_id": msg_id}, ttl=1)
+
+    def broadcast_signed_frame(
+        self,
+        frame: Mapping[str, Any],
+        *,
+        require_knowledge: bool = False,
+        require_analytics: bool = False,
+    ) -> Dict[str, Any]:
+        """Public helper to mark a locally originated signed frame seen and fan it out across TCP peers."""
+        msg_id = str(frame.get("msg_id") or "")
+        if msg_id:
+            self.store.mark_message_seen(msg_id)
+        return self._send_frame_to_peers(
+            frame,
+            require_knowledge=require_knowledge,
+            require_analytics=require_analytics,
+        )
 
 
 __all__ = ["MycelialSporeNode", "SporeNodePolicy"]
