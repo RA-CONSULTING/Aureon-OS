@@ -241,6 +241,170 @@ COMPETITOR_CATALOG: Dict[str, List[Dict[str, Any]]] = {
             ],
             "weaknesses_we_beat": "Steep Rust learning curve vs Aureon auto-compiling Rust + WebGL2 together",
         },
+        {
+            "name": "Phaser & itch.io Indie Leaders",
+            "category": "Instant Browser Arcade & Action Platform",
+            "url": "https://phaser.io",
+            "typical_monthly_gbp": 0,
+            "pricing_note": "Open-Source HTML5/WebGL benchmark",
+            "signature_strengths": [
+                "Responsive arcade physics, boss waves & instant replayability",
+                "Zero-download browser play & keyboard/mouse controls",
+            ],
+            "weaknesses_we_beat": "Manual hand-coding per game vs prompt-time ECS + native C++/Rust/Zig synthesis",
+        },
+    ],
+    "simulation_science": [
+        {
+            "name": "PhET Interactive Simulations",
+            "category": "Physics, Orbital & STEM Interactive Labs",
+            "url": "https://phet.colorado.edu",
+            "typical_monthly_gbp": 0,
+            "pricing_note": "University benchmark interactive labs",
+            "signature_strengths": [
+                "Real-time parameter sliders, visual vectors & live readouts",
+                "Accurate first-principles Newtonian/Keplerian/quantum math",
+            ],
+            "weaknesses_we_beat": "Fixed pre-built catalog vs Aureon synthesizing any custom simulation on demand",
+        },
+        {
+            "name": "Desmos & GeoGebra",
+            "category": "Interactive Math & Graphing Engines",
+            "url": "https://www.desmos.com",
+            "typical_monthly_gbp": 0,
+            "pricing_note": "Interactive scientific visualization standard",
+            "signature_strengths": [
+                "Smooth 60 FPS interactive plotting & real-time sliders",
+                "Clean dark/light educational UI with zero friction",
+            ],
+            "weaknesses_we_beat": "Cloud browser tool without local compiled C++/Rust physics kernels or SQLite logs",
+        },
+        {
+            "name": "Observable",
+            "category": "Reactive Data & Scientific Notebooks",
+            "url": "https://observablehq.com",
+            "typical_monthly_gbp": 120,
+            "pricing_note": "£20–£120+/mo team seats",
+            "signature_strengths": [
+                "Reactive interactive charts & live data exploration",
+                "Shareable visual dashboards & exports",
+            ],
+            "weaknesses_we_beat": "Cloud SaaS pricing vs 100% local sovereign offline scientific desktop studio",
+        },
+    ],
+    "ai_developer_tool": [
+        {
+            "name": "Cursor & VS Code",
+            "category": "AI Coding IDE & Developer Studio",
+            "url": "https://www.cursor.com",
+            "typical_monthly_gbp": 160,
+            "pricing_note": "£16–£160+/mo per team + API token burn",
+            "signature_strengths": [
+                "Fast codebase indexing, multi-file edits & Ctrl+K commands",
+                "Integrated terminal, linting & test execution",
+            ],
+            "weaknesses_we_beat": "Cloud LLM token rent & external code telemetry vs 100% local Aureon-7B + 28 compilers",
+        },
+        {
+            "name": "Supabase",
+            "category": "Developer Backend, Auth & SQL Studio",
+            "url": "https://supabase.com",
+            "typical_monthly_gbp": 200,
+            "pricing_note": "£20–£450+/mo cloud database & compute",
+            "signature_strengths": [
+                "Instant REST/Realtime API over relational SQL",
+                "Built-in SQL table inspector & API explorer",
+            ],
+            "weaknesses_we_beat": "Cloud hosting lock-in vs zero-ops local SQLite WAL + Go/Rust native gateways",
+        },
+        {
+            "name": "Postman",
+            "category": "API Testing & Developer Console",
+            "url": "https://www.postman.com",
+            "typical_monthly_gbp": 120,
+            "pricing_note": "£12–£39/user/mo cloud workspace",
+            "signature_strengths": [
+                "Interactive REST endpoint runner & JSON response inspector",
+                "Automated test assertions & environment variables",
+            ],
+            "weaknesses_we_beat": "Cloud account requirement vs embedded local API console inside every Aureon build",
+        },
+    ],
+    "mobile_consumer_app": [
+        {
+            "name": "Notion",
+            "category": "All-in-One Workspace, Notes & Databases",
+            "url": "https://www.notion.so",
+            "typical_monthly_gbp": 120,
+            "pricing_note": "£8–£18/user/mo + AI add-on",
+            "signature_strengths": [
+                "Clean blocks, relational views, Kanban & Ctrl+K search",
+                "Fast filtering, templates & cross-linked pages",
+            ],
+            "weaknesses_we_beat": "Cloud-only slow offline sync & per-seat AI rent vs instant local SQLite ownership",
+        },
+        {
+            "name": "Cal.com",
+            "category": "Open-Source Scheduling & Booking App",
+            "url": "https://cal.com",
+            "typical_monthly_gbp": 95,
+            "pricing_note": "£12–£95+/mo team booking",
+            "signature_strengths": [
+                "Frictionless booking flows, availability & reminders",
+                "Clean dark/light UI & webhook integrations",
+            ],
+            "weaknesses_we_beat": "Separate booking silo vs unified member/booking/billing local app",
+        },
+        {
+            "name": "Obsidian",
+            "category": "Local-First Knowledge Vault",
+            "url": "https://obsidian.md",
+            "typical_monthly_gbp": 40,
+            "pricing_note": "Free local / paid commercial & sync",
+            "signature_strengths": [
+                "100% local Markdown/data ownership & graph recall",
+                "Command palette & instant full-text search",
+            ],
+            "weaknesses_we_beat": "Note tool only — lacks live SQLite REST API, native compiled engines & Borg assimilation",
+        },
+    ],
+    "p2p_mesh_network": [
+        {
+            "name": "IPFS & libp2p",
+            "category": "Content-Addressed P2P Data Network",
+            "url": "https://ipfs.tech",
+            "typical_monthly_gbp": 0,
+            "pricing_note": "Open-Source protocol benchmark",
+            "signature_strengths": [
+                "SHA-256 content addressing & peer gossip discovery",
+                "Resilient decentralized data sharing without central servers",
+            ],
+            "weaknesses_we_beat": "No built-in AI skill assimilation or cooperative neural task dispatch like Aureon Spore Mesh",
+        },
+        {
+            "name": "Syncthing",
+            "category": "Encrypted Peer-to-Peer Sync",
+            "url": "https://syncthing.net",
+            "typical_monthly_gbp": 0,
+            "pricing_note": "Open-Source P2P benchmark",
+            "signature_strengths": [
+                "Direct peer-to-peer authenticated sync with zero cloud intermediary",
+                "Clean local web observer UI",
+            ],
+            "weaknesses_we_beat": "File sync only — Aureon SporeBook adds FTS5 knowledge spores, QA peer review & Karma",
+        },
+        {
+            "name": "Tailscale",
+            "category": "Zero-Config Encrypted Mesh Networking",
+            "url": "https://tailscale.com",
+            "typical_monthly_gbp": 60,
+            "pricing_note": "Free personal / £6–£18/user/mo teams",
+            "signature_strengths": [
+                "Zero-config peer discovery & direct encrypted peer tunnels",
+                "Node status telemetry & fine-grained ACL governance",
+            ],
+            "weaknesses_we_beat": "Network transport only — Aureon combines signed knowledge spores, Borg recall & cooperative task swarms",
+        },
     ],
 }
 
@@ -263,8 +427,65 @@ BEAT_THE_COMPETITION_BLUEPRINTS: Dict[str, List[Dict[str, str]]] = {
     "game": [
         {"feature": "Multi-Language Compiled Physics (Rust/C++20/Zig) + WebGL2/WGSL", "beats": "Generic HTML5 Canvas clones", "detail": "Real compiled native math/physics paired with 60 FPS GPU shaders and procedural Web Audio SFX"},
         {"feature": "Procedural MB-Scale PBR Textures, 3D GLB/OBJ & Persistent SQLite Saves", "beats": "Single-file browser demos", "detail": "Full studio asset pipeline with anti-clone novelty verification and live HTTP back-testing"},
+        {"feature": "Prompt-Time Compositional ECS Architecture + Live Blueprint Inspector", "beats": "Static template games", "detail": "Dynamic hero anatomy rigs, boss AI, weather atmosphere & 0% carbon-copy novelty verification"},
+    ],
+    "simulation_science": [
+        {"feature": "First-Principles Physics Engine + 60 FPS Interactive Parameter Controls", "beats": "Static plots & PhET fixed catalog", "detail": "Live play/pause/speed/gravity/zoom sliders paired with real orbital/quantum/wave mathematics"},
+        {"feature": "Local Compiled C++/Rust Numerical Core + Reproducible Data Export", "beats": "Cloud-only notebooks", "detail": "Zero cloud latency with Stage-0 AST verification and persistent experiment telemetry"},
+    ],
+    "ai_developer_tool": [
+        {"feature": "100% Local Sovereign AI + 28 Native Compilers (Zero Token Rent)", "beats": "Cursor, Postman & Cloud IDEs", "detail": "Full codebase AST audit, embedded API explorer, native compilation & cryptographic receipts offline"},
+        {"feature": "Borg Collective Reference Vault + On-the-Fly Skill Assimilation", "beats": "Stateless coding assistants", "detail": "Remembers every researched competitor, architecture pattern, and validated skill permanently"},
+    ],
+    "mobile_consumer_app": [
+        {"feature": "Local-First SQLite Ownership + Ctrl+K Instant Search & Dark/Light UI", "beats": "Notion, Cal.com & SaaS apps", "detail": "Zero monthly subscription rent with full CSV/JSON backup, booking/member forms & live charts"},
+        {"feature": "Automated Workflows & Native Compiled Speed Engines", "beats": "Basic consumer trackers", "detail": "Enterprise-grade automation triggers and Rust/C++ speed under a simple human-friendly UI"},
+    ],
+    "p2p_mesh_network": [
+        {"feature": "Signed Knowledge Spores + FTS5 Mesh Search + Cooperative Compute", "beats": "IPFS & Syncthing", "detail": "Peers relay newly learned languages, market dossiers, and verified code with Stage-0 QA peer review"},
     ],
 }
+
+
+def detect_market_domain(prompt: str, explicit_domain: str = "") -> str:
+    """Automatically classify ANY Aureon build prompt into the closest competitive market domain."""
+    exp = (explicit_domain or "").strip().lower()
+    alias_map = {
+        "saas": "saas_app",
+        "saas_app": "saas_app",
+        "fullstack": "saas_app",
+        "crm": "saas_app",
+        "erp": "saas_app",
+        "website": "website",
+        "site": "website",
+        "game": "game",
+        "gpu_game": "game",
+        "simulation": "simulation_science",
+        "simulation_science": "simulation_science",
+        "science": "simulation_science",
+        "ai_developer_tool": "ai_developer_tool",
+        "devtools": "ai_developer_tool",
+        "mobile_consumer_app": "mobile_consumer_app",
+        "consumer_app": "mobile_consumer_app",
+        "p2p_mesh_network": "p2p_mesh_network",
+        "p2p": "p2p_mesh_network",
+    }
+    if exp in alias_map and exp not in ("app", "auto", ""):
+        return alias_map[exp]
+    low = (prompt or "").lower()
+    if any(k in low for k in ("peer to peer", "p2p", "spore mesh", "sporebook", "decentralized network", "mesh node")):
+        return "p2p_mesh_network"
+    if any(k in low for k in ("solar system", "orrery", "pendulum", "physics sandbox", "bell state", "quantum sim", "simulation", "visualizer", "lorentz")):
+        return "simulation_science"
+    if any(k in low for k in ("game", "shooter", "brawler", "platformer", "racing", "tower defense", "stealth", "spider-man", "spiderman", "arcade", "boss")):
+        return "game"
+    if any(k in low for k in ("website", "storefront", "landing page", "portfolio", "e-commerce", "ecommerce", "bakery site", "restaurant site")):
+        return "website"
+    if any(k in low for k in ("ide", "developer tool", "cli studio", "api gateway", "code assistant", "compiler", "database studio", "devops")):
+        return "ai_developer_tool"
+    if any(k in low for k in ("gym", "fitness", "habit", "notes app", "booking app", "salon", "clinic", "personal finance", "todo", "workout")):
+        return "mobile_consumer_app"
+    return "saas_app"
 
 
 def extract_html_market_signals(raw_html: str) -> Dict[str, Any]:
@@ -352,6 +573,14 @@ def _scan_github_oss_leaders(domain: str, prompt: str) -> List[Dict[str, Any]]:
             q = "open source webgl game engine"
         elif domain == "website":
             q = "open source saas storefront template"
+        elif domain == "simulation_science":
+            q = "interactive physics simulation webgl"
+        elif domain == "ai_developer_tool":
+            q = "local ai coding agent cli"
+        elif domain == "mobile_consumer_app":
+            q = "open source booking notes productivity app"
+        elif domain == "p2p_mesh_network":
+            q = "peer to peer distributed knowledge mesh"
         elif any(k in low for k in ("erp", "invoice", "vat", "accounting")):
             q = "open source crm erp invoicing"
         else:
@@ -377,14 +606,29 @@ def _scan_github_oss_leaders(domain: str, prompt: str) -> List[Dict[str, Any]]:
 def scan_market_and_competitors(
     prompt: str,
     *,
-    domain: str = "saas_app",
+    domain: str = "auto",
     allow_network: bool = True,
     max_sites: int = 8,
+    assimilate_to_borg: bool = True,
+    borg_store_path: Any = None,
 ) -> Dict[str, Any]:
-    """Run live competitor website + GitHub OSS market research to power Aureon's System Schematic."""
+    """Run live competitor website + GitHub OSS market research AND Borg Collective assimilation/recall
+    to power EVERY Aureon-OS system build (SaaS, Websites, Games, Simulations, DevTools, Apps, P2P)."""
     t0 = time.perf_counter()
-    dom = domain if domain in COMPETITOR_CATALOG else "saas_app"
+    dom = detect_market_domain(prompt, domain)
+    if dom not in COMPETITOR_CATALOG:
+        dom = "saas_app"
     targets = list(COMPETITOR_CATALOG[dom])[: max(1, min(8, int(max_sites)))]
+
+    # Step 0: Borg Collective Pre-Recall — pull any previously assimilated competitor/OSS references!
+    borg_prior: Dict[str, Any] = {"total_in_vault": 0, "matches_count": 0, "matches": [], "reusable_signals": [], "reusable_oss": []}
+    if assimilate_to_borg:
+        try:
+            from aureon.cli.borg_replicator import BorgReplicatorEngine
+
+            borg_prior = BorgReplicatorEngine.recall_market_references(prompt, domain=dom, limit=4, store_path=borg_store_path)
+        except Exception:
+            pass
 
     scanned: List[Dict[str, Any]] = []
     oss_leaders: List[Dict[str, Any]] = []
@@ -415,10 +659,25 @@ def scan_market_and_competitors(
         ]
 
     live_ok_count = sum(1 for s in scanned if s.get("live_scanned"))
-    all_signals = sorted({sig for s in scanned for sig in (s.get("detected_signals") or [])})
+    # Merge fresh live signals with Borg's previously assimilated signals for this domain
+    all_signals = sorted(
+        {sig for s in scanned for sig in (s.get("detected_signals") or [])}
+        | set(borg_prior.get("reusable_signals") or [])
+    )
+    if not oss_leaders and borg_prior.get("reusable_oss"):
+        oss_leaders = list(borg_prior["reusable_oss"])[:5]
+
     monthly_stack_cost = sum(int(s.get("typical_monthly_gbp") or 0) for s in scanned[:5])
-    # Realistic replaced stack: 1 CRM Pro + 1 Accounting + 1 PM/Ops tool
-    replaced_monthly_gbp = 1450 if dom == "saas_app" else (259 if dom == "website" else 0)
+    replaced_map = {
+        "saas_app": 1450,
+        "website": 259,
+        "ai_developer_tool": 480,
+        "mobile_consumer_app": 215,
+        "simulation_science": 120,
+        "game": 0,
+        "p2p_mesh_network": 0,
+    }
+    replaced_monthly_gbp = replaced_map.get(dom, 0)
     annual_savings_gbp = replaced_monthly_gbp * 12
 
     beat_plan = list(BEAT_THE_COMPETITION_BLUEPRINTS.get(dom) or BEAT_THE_COMPETITION_BLUEPRINTS["saas_app"])
@@ -427,7 +686,7 @@ def scan_market_and_competitors(
         f"{dom}|{prompt}|{live_ok_count}|{len(oss_leaders)}|{utc_now}".encode()
     ).hexdigest()
 
-    return {
+    report: Dict[str, Any] = {
         "schema": "aureon.market_competitor_research.v1",
         "scanned_utc": utc_now,
         "domain": dom,
@@ -452,6 +711,36 @@ def scan_market_and_competitors(
         "orders": 0,
         "observation_only": True,
     }
+
+    # Step 2: Borg Collective Post-Assimilation — permanently archive references for future system builds!
+    borg_receipt: Dict[str, Any] = {
+        "enabled": bool(assimilate_to_borg),
+        "recalled_prior_matches": int(borg_prior.get("matches_count") or 0),
+        "recalled_vault_total": int(borg_prior.get("total_in_vault") or 0),
+        "assimilated_new": False,
+        "total_borg_references": int(borg_prior.get("total_in_vault") or 0),
+        "reference_id": "",
+        "mycelia_folded": False,
+    }
+    if assimilate_to_borg:
+        try:
+            from aureon.cli.borg_replicator import BorgReplicatorEngine
+
+            ass = BorgReplicatorEngine.assimilate_market_reference(report, store_path=borg_store_path)
+            if ass.get("ok"):
+                borg_receipt.update(
+                    {
+                        "reference_id": ass.get("reference_id", ""),
+                        "assimilated_new": bool(ass.get("assimilated_new")),
+                        "total_borg_references": int(ass.get("total_borg_references") or 0),
+                        "mycelia_folded": bool(ass.get("mycelia_folded")),
+                        "ledger_recorded": bool(ass.get("ledger_recorded")),
+                    }
+                )
+        except Exception:
+            pass
+    report["borg_assimilation"] = borg_receipt
+    return report
 
 
 def format_market_research_markdown(report: Dict[str, Any]) -> str:
@@ -491,6 +780,15 @@ def format_market_research_markdown(report: Dict[str, Any]) -> str:
         if oss_str:
             lines.append(f"\n- **Top Live GitHub OSS Benchmarks:** {oss_str}")
 
+    borg = report.get("borg_assimilation") or {}
+    if borg.get("enabled"):
+        lines.append(
+            f"- **Borg Collective Assimilation:** `ref={borg.get('reference_id') or 'indexed'}` · "
+            f"recalled `{borg.get('recalled_prior_matches', 0)}` prior reference(s) · "
+            f"vault now holds **`{borg.get('total_borg_references', 0)}`** permanent market/architecture reference(s) "
+            f"(Mycelia folded=`{borg.get('mycelia_folded', False)}`)"
+        )
+
     lines.append("\n### How Our Build Beats the Competition (Wired Directly Into the Schematic)")
     for b in beat[:8]:
         lines.append(f"  - **{b['feature']}** *(beats {b['beats']})* — {b['detail']}")
@@ -500,6 +798,7 @@ def format_market_research_markdown(report: Dict[str, Any]) -> str:
 __all__ = [
     "BEAT_THE_COMPETITION_BLUEPRINTS",
     "COMPETITOR_CATALOG",
+    "detect_market_domain",
     "extract_html_market_signals",
     "format_market_research_markdown",
     "scan_market_and_competitors",

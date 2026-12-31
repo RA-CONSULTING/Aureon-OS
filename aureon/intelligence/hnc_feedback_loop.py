@@ -1455,6 +1455,8 @@ class SystemSchematic:
     organ_wiring: Dict[str, Any]
     architecture_blueprint: Dict[str, Any]
     verification_contract: List[str]
+    market_research: Dict[str, Any] = field(default_factory=dict)
+    borg_references: Dict[str, Any] = field(default_factory=dict)
     elapsed_ms: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1468,6 +1470,8 @@ class SystemSchematic:
             "organ_wiring": self.organ_wiring,
             "architecture_blueprint": self.architecture_blueprint,
             "verification_contract": list(self.verification_contract),
+            "market_research": dict(self.market_research),
+            "borg_references": dict(self.borg_references),
             "elapsed_ms": self.elapsed_ms,
         }
 
@@ -1592,6 +1596,42 @@ def expand_prompt_to_system_schematic(
             "Anti-slop (`slop_violations == 0`) & grammatical coherence PASS",
         ])
 
+    # System-builds-wide Market Intelligence + Borg Collective Reference Assimilation
+    mkt_summary: Dict[str, Any] = {}
+    borg_refs: Dict[str, Any] = {}
+    sources_q = list(brief.get("sources_used") or [])
+    active_organs = list(w5.how_organs)
+    if w5.needs_coding_engine or w5.what_intent_kind.startswith(("build_", "create_", "code_", "generate_")):
+        try:
+            from aureon.intelligence.market_competitor_scanner import (
+                detect_market_domain,
+                scan_market_and_competitors,
+            )
+
+            dom = detect_market_domain(w5.raw_prompt, w5.what_deliverable_kind or "")
+            mkt_full = scan_market_and_competitors(
+                w5.raw_prompt,
+                domain=dom,
+                allow_network=False,
+                assimilate_to_borg=True,
+            )
+            mkt_summary = {
+                "domain": mkt_full.get("domain"),
+                "scan_mode": mkt_full.get("scan_mode"),
+                "competitors_total": int(mkt_full.get("competitors_total") or 0),
+                "aggregate_market_signals": list(mkt_full.get("aggregate_market_signals") or [])[:8],
+                "beat_the_competition_plan": list(mkt_full.get("beat_the_competition_plan") or [])[:5],
+            }
+            borg_refs = dict(mkt_full.get("borg_assimilation") or {})
+            if "borg_reference_vault" not in sources_q:
+                sources_q.append("borg_reference_vault")
+            if "market_competitor_scanner" not in active_organs:
+                active_organs.append("market_competitor_scanner")
+            if "borg_replicator" not in active_organs:
+                active_organs.append("borg_replicator")
+        except Exception:
+            pass
+
     expanded_spec = (
         f"[DREAM-BOX SYSTEM SCHEMATIC] "
         f"INTENT={w5.what_intent_kind} | DELIVERABLE={w5.what_deliverable_kind} | "
@@ -1599,8 +1639,10 @@ def expand_prompt_to_system_schematic(
         f"VERBS={','.join(grammar['action_verbs']) or 'assist'} | "
         f"NOUNS={','.join(grammar['key_nouns'][:5]) or 'general'} | "
         f"SURFACE={w5.where_surface} | "
-        f"ORGANS={','.join(w5.how_organs[:6])} | "
-        f"KNOWLEDGE_SOURCES={','.join(brief.get('sources_used') or ['local_organism'])}"
+        f"MARKET_DOMAIN={mkt_summary.get('domain', 'n/a')} | "
+        f"BORG_REFS={borg_refs.get('total_borg_references', 0)} | "
+        f"ORGANS={','.join(active_organs[:7])} | "
+        f"KNOWLEDGE_SOURCES={','.join(sources_q or ['local_organism'])}"
     )
 
     return SystemSchematic(
@@ -1609,12 +1651,12 @@ def expand_prompt_to_system_schematic(
         five_wh=w5.to_dict(),
         parsed_grammar=grammar,
         knowledge_plan={
-            "sources_queried": list(brief.get("sources_used") or []),
+            "sources_queried": sources_q,
             "facts_grounded": list(brief.get("facts") or []),
             "lexical_notes": list(brief.get("lexical_notes") or []),
         },
         organ_wiring={
-            "active_organs": list(w5.how_organs),
+            "active_organs": active_organs,
             "matched_skills": list(brief.get("matched_skills") or []),
             "matched_tools": list(brief.get("matched_tools") or []),
             "execution_steps": list(w5.how_execution_plan),
@@ -1627,6 +1669,8 @@ def expand_prompt_to_system_schematic(
             "user_controls": user_controls,
         },
         verification_contract=verification_contract,
+        market_research=mkt_summary,
+        borg_references=borg_refs,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
 

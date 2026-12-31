@@ -33,6 +33,7 @@ except Exception:
 
 import hashlib
 import json
+import os
 import re
 import time
 import uuid
@@ -580,6 +581,26 @@ class BorgReplicatorEngine:
         sources_consulted: List[str] = []
         network_permitted = allow_network and aperture == "full"
 
+        # 3A-0. Borg Permanent Market & Architecture Reference Vault (always available locally!)
+        try:
+            ref_recall = self.recall_market_references(goal, limit=4)
+            if ref_recall.get("matches"):
+                sources_consulted.append("borg_market_reference_vault")
+                for ref in ref_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_market_reference_vault",
+                            "title": f"[{ref.get('domain', 'general')}] {ref.get('prompt', '')[:70]}",
+                            "summary": (
+                                f"Competitors={ref.get('competitor_names', [])[:5]} | "
+                                f"Signals={ref.get('signals', [])[:8]} | "
+                                f"BeatPlan={ref.get('beat_features', [])[:4]}"
+                            ),
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -1093,6 +1114,252 @@ class BorgReplicatorEngine:
             )
         except Exception:
             pass
+
+    @staticmethod
+    def market_references_path(store_path: Path | None = None) -> Path:
+        if store_path is not None:
+            return Path(store_path)
+        env_p = os.environ.get("AUREON_BORG_MARKET_REFS_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_market_references.jsonl"
+
+    @classmethod
+    def assimilate_market_reference(
+        cls,
+        report: Dict[str, Any],
+        *,
+        store_path: Path | None = None,
+        write_ledger: bool = True,
+    ) -> Dict[str, Any]:
+        """Assimilate a Market & Competitor Research Dossier into Borg's permanent reference vault,
+        64-bit Gödel-Prime Mycelia, ThoughtBus, and optional P2P Spore Mesh for future system builds."""
+        prompt_str = str(report.get("prompt") or "")
+        if _HARD_WALL_RE.search(prompt_str):
+            return {"ok": False, "blocked": True, "reason": "outer_authority_wall"}
+
+        ref_file = cls.market_references_path(store_path)
+        ref_file.parent.mkdir(parents=True, exist_ok=True)
+        domain = str(report.get("domain") or "saas_app")
+        comps = list(report.get("competitors") or [])
+        oss = list(report.get("github_oss_leaders") or [])
+        beat = list(report.get("beat_the_competition_plan") or [])
+        signals = list(report.get("aggregate_market_signals") or [])
+        econ = dict(report.get("economics") or {})
+
+        comp_names = [str(c.get("name") or "") for c in comps if c.get("name")]
+        comp_urls = [str(c.get("url") or "") for c in comps if c.get("url")]
+        oss_repos = [
+            {"repo": str(r.get("repo") or ""), "stars": int(r.get("stars") or 0), "language": str(r.get("language") or "")}
+            for r in oss[:6]
+            if r.get("repo")
+        ]
+        beat_feats = [str(b.get("feature") or "") for b in beat if b.get("feature")]
+
+        fp_src = f"{domain}|{sorted(comp_names)}|{sorted(signals[:20])}|{sorted(beat_feats)}"
+        ref_id = "borg_ref_" + hashlib.sha256(fp_src.encode()).hexdigest()[:14]
+
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if ref_file.is_file():
+            for ln in ref_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("reference_id") or ""))
+                except Exception:
+                    continue
+
+        record = {
+            "schema": "aureon.borg_market_reference.v1",
+            "reference_id": ref_id,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "domain": domain,
+            "prompt": prompt_str[:260],
+            "scan_mode": str(report.get("scan_mode") or "offline_verified_baseline"),
+            "live_sites_scanned": int(report.get("live_sites_scanned") or 0),
+            "competitor_names": comp_names,
+            "competitor_urls": comp_urls,
+            "signals": signals[:30],
+            "github_oss_repos": oss_repos,
+            "beat_features": beat_feats,
+            "strengths_matrix": {
+                str(c.get("name")): list(c.get("signature_strengths") or [])[:4]
+                for c in comps[:8]
+                if c.get("name")
+            },
+            "gaps_we_beat": {
+                str(c.get("name")): str(c.get("weaknesses_we_beat") or "")
+                for c in comps[:8]
+                if c.get("name")
+            },
+            "economics": econ,
+            "receipt_sha256": str(report.get("receipt_sha256") or ""),
+        }
+
+        assimilated_new = False
+        if ref_id not in existing_ids:
+            with ref_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        # Fold into 5-bit Ogham32 + 36-channel OCDM ChirpBus + 64-bit Gödel-Prime Physarum Mycelia
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            pinned = next(
+                (u for u in comp_urls if u.startswith(("http://", "https://"))),
+                "https://github.com/RA-CONSULTING/Aureon-OS",
+            )
+            lwm_res = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_market_assimilator",
+                    "pinned_url": pinned,
+                    "title": f"Borg Competitive Reference [{domain}]: {', '.join(comp_names[:4])}",
+                    "snippet": (
+                        f"Domain={domain} | Signals={', '.join(signals[:12])} | "
+                        f"Beat={', '.join(beat_feats[:5])} | "
+                        f"OSS={', '.join(r['repo'] for r in oss_repos[:3])}"
+                    ),
+                    "observedAt": record["assimilated_utc"],
+                    "retrievedAt": record["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_res.get("ok"))
+        except Exception:
+            pass
+
+        # Auditable Controlled Assimilation Ledger entry (only when new & not inside isolated skill-only proof)
+        ledger_recorded = False
+        if write_ledger and assimilated_new and store_path is None:
+            try:
+                lp = assimilation_ledger_path()
+                lp.parent.mkdir(parents=True, exist_ok=True)
+                ledger_row = {
+                    "schema": "aureon.assimilated_knowledge.v1",
+                    "kind": "borg_market_reference",
+                    "reference_id": ref_id,
+                    "domain": domain,
+                    "competitors": comp_names[:8],
+                    "signals_count": len(signals),
+                    "github_oss_count": len(oss_repos),
+                    "assimilated_utc": record["assimilated_utc"],
+                    "receipt_sha256": record["receipt_sha256"],
+                    "orders": 0,
+                    "observation_only": True,
+                }
+                with lp.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(ledger_row, ensure_ascii=False) + "\n")
+                ledger_recorded = True
+            except Exception:
+                pass
+
+        # Publish on ThoughtBus + optional P2P Spore Mesh auto-relay if a local node is running
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_replicator",
+                    topic="aureon.borg.market_reference_assimilated",
+                    payload={
+                        "reference_id": ref_id,
+                        "domain": domain,
+                        "assimilated_new": assimilated_new,
+                        "competitors_count": len(comp_names),
+                        "signals_count": len(signals),
+                        "total_borg_references": total_rows,
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "reference_id": ref_id,
+            "assimilated_new": assimilated_new,
+            "already_in_collective": not assimilated_new,
+            "total_borg_references": total_rows,
+            "vault_path": str(ref_file),
+            "mycelia_folded": mycelia_folded,
+            "ledger_recorded": ledger_recorded,
+        }
+
+    @classmethod
+    def recall_market_references(
+        cls,
+        query: str = "",
+        *,
+        domain: str = "",
+        limit: int = 5,
+        store_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Query Borg's permanent Market & Architecture Reference Vault for reusable competitor intelligence."""
+        ref_file = cls.market_references_path(store_path)
+        if not ref_file.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": [], "reusable_signals": [], "reusable_oss": []}
+
+        rows: List[Dict[str, Any]] = []
+        for ln in ref_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, row in enumerate(rows):
+            score = 0
+            if domain and str(row.get("domain") or "") == domain:
+                score += 6
+            hay = " ".join(
+                [
+                    str(row.get("domain") or ""),
+                    str(row.get("prompt") or ""),
+                    " ".join(row.get("competitor_names") or []),
+                    " ".join(row.get("signals") or []),
+                    " ".join(row.get("beat_features") or []),
+                ]
+            ).lower()
+            score += sum(2 for tok in q_tokens if tok in hay)
+            if score > 0 or not (query or domain):
+                scored.append((score, idx, row))
+
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        reusable_signals = sorted({s for r in top for s in (r.get("signals") or [])})[:24]
+        seen_oss: set[str] = set()
+        reusable_oss: List[Dict[str, Any]] = []
+        for r in top:
+            for repo_item in (r.get("github_oss_repos") or []):
+                rn = str(repo_item.get("repo") or "")
+                if rn and rn not in seen_oss:
+                    seen_oss.add(rn)
+                    reusable_oss.append(repo_item)
+
+        return {
+            "ok": True,
+            "vault_path": str(ref_file),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+            "reusable_signals": reusable_signals,
+            "reusable_oss": reusable_oss[:8],
+        }
 
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:

@@ -29,6 +29,7 @@ try:
 except Exception:
     pass
 
+import json
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -211,9 +212,61 @@ def finalize_workspace_swarm_and_scale(
     execution_mode: str = "staged_parallel_waves",
     elapsed_ms: int = 0,
 ) -> tuple[Dict[str, Any], Dict[str, Any], str]:
-    """Run polyglot language learning + KB/MB/GB procedural asset drones, measure exact on-disk scale, and persist `scale_manifest.json`."""
+    """Run market+Borg drone, polyglot language learning + KB/MB/GB procedural asset drones, measure exact on-disk scale, and persist `scale_manifest.json`."""
     root = Path(project_dir)
     extra_drones: List[Dict[str, Any]] = []
+    mkt_summary: Dict[str, Any] = {}
+
+    if prompt and system_kind in ("game", "saas", "website", "app"):
+        try:
+            mkt_path = root / "market_research.json"
+            tm = time.perf_counter()
+            if mkt_path.is_file():
+                mkt_doc = json.loads(mkt_path.read_text(encoding="utf-8"))
+            else:
+                from aureon.intelligence.market_competitor_scanner import (
+                    detect_market_domain,
+                    scan_market_and_competitors,
+                )
+
+                mkt_domain = detect_market_domain(prompt, system_kind)
+                mkt_doc = scan_market_and_competitors(
+                    prompt,
+                    domain=mkt_domain,
+                    allow_network=allow_network,
+                    assimilate_to_borg=True,
+                )
+                mkt_path.write_text(json.dumps(mkt_doc, indent=2), encoding="utf-8")
+            borg_rec = dict(mkt_doc.get("borg_assimilation") or {})
+            mkt_summary = {
+                "domain": mkt_doc.get("domain"),
+                "scan_mode": mkt_doc.get("scan_mode"),
+                "competitors_scanned": int(mkt_doc.get("competitors_total") or 0),
+                "live_competitors_reached": int(mkt_doc.get("live_sites_scanned") or 0),
+                "github_oss_leaders": len(mkt_doc.get("github_oss_leaders") or []),
+                "borg_reference_id": borg_rec.get("reference_id") or "",
+                "borg_vault_total": int(borg_rec.get("total_borg_references") or 0),
+            }
+            extra_drones.append({
+                "drone_id": "drone_market_borg_researcher",
+                "layer": "L1",
+                "wave": 1,
+                "piece": (
+                    f"Market competitor scan ({mkt_doc.get('domain', system_kind)}) + "
+                    f"Borg reference assimilation ({mkt_summary['borg_vault_total']} vault refs)"
+                ),
+                "status": "PASS",
+                "files": ["market_research.json"],
+                "files_count": 1,
+                "lines": len(mkt_path.read_text(encoding="utf-8", errors="ignore").splitlines()) if mkt_path.is_file() else 0,
+                "detail": (
+                    f"{mkt_summary['live_competitors_reached']}/{mkt_summary['competitors_scanned']} live sites, "
+                    f"{mkt_summary['github_oss_leaders']} OSS repos, borg_ref={mkt_summary['borg_reference_id']}"
+                ),
+                "elapsed_ms": int((time.perf_counter() - tm) * 1000),
+            })
+        except Exception:
+            pass
 
     if enable_polyglot_and_assets and prompt and system_kind in ("game", "saas", "website", "app"):
         from aureon.intelligence.polyglot_language_learner import synthesize_polyglot_stack
@@ -349,6 +402,7 @@ def finalize_workspace_swarm_and_scale(
         "drones_count": len(drones_clean),
         "ok": all(d["status"] == "PASS" for d in drones_clean) and bool((scale_report.get("puzzle_seams") or {}).get("ok", True)),
         "elapsed_ms": int(elapsed_ms),
+        "market_research_summary": mkt_summary,
         "drones": drones_clean,
     }
     write_scale_manifest(root, scale_report, swarm_report=swarm_report)
@@ -392,7 +446,12 @@ def orchestrate_swarm_system_build(
     if kind == "website":
         from aureon.intelligence.website_swarm_builder import build_swarm_website
 
-        return build_swarm_website(prompt, prior_turns=list(prior_turns or []), output_root=output_root)
+        return build_swarm_website(
+            prompt,
+            prior_turns=list(prior_turns or []),
+            output_root=output_root,
+            allow_network=allow_network,
+        )
     if kind in ("saas", "fullstack", "app"):
         from aureon.intelligence.fullstack_builder import materialize_and_backtest_fullstack_app
 
@@ -409,6 +468,7 @@ def orchestrate_swarm_system_build(
         prompt,
         prior_turns=list(prior_turns or []),
         output_root=output_root,
+        allow_network=allow_network,
     )
 
 

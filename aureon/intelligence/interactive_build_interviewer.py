@@ -668,10 +668,19 @@ def _format_round_2_followup(sess: BuildInterviewSession) -> str:
 
 def _ensure_session_market_research(sess: BuildInterviewSession, *, allow_network: bool = False) -> Dict[str, Any]:
     if not sess.market_research or (allow_network and sess.market_research.get("scan_mode") != "live_web_and_github"):
-        from aureon.intelligence.market_competitor_scanner import scan_market_and_competitors
+        from aureon.intelligence.market_competitor_scanner import (
+            detect_market_domain,
+            scan_market_and_competitors,
+        )
 
         q_ctx = " ".join([sess.initial_prompt, sess.brand_or_title, sess.trading_name, *sess.features[:6]]).strip()
-        sess.market_research = scan_market_and_competitors(q_ctx, domain=sess.domain, allow_network=allow_network)
+        dom = detect_market_domain(q_ctx, sess.domain)
+        sess.market_research = scan_market_and_competitors(
+            q_ctx,
+            domain=dom,
+            allow_network=allow_network,
+            assimilate_to_borg=True,
+        )
     return sess.market_research
 
 
@@ -774,6 +783,12 @@ def _execute_confirmed_build(sess: BuildInterviewSession, *, allow_network: bool
             lines.append(f"  - `{'PASS' if b.get('ok') else 'FAIL'}` **{b.get('language')}** — {b.get('detail')}")
     if bt:
         lines.append(f"- **Live Back-Test Verification:** `{bt.get('backtest_passed', 0)}/{bt.get('backtest_total', 0)}` checks PASS")
+    borg_info = mkt.get("borg_assimilation") or {}
+    if borg_info:
+        lines.append(
+            f"- **Borg Reference Vault:** Assimilated `{mkt.get('domain', sess.domain)}` blueprint "
+            f"(`{borg_info.get('reference_id', 'ref')}` · `{borg_info.get('total_borg_references', 0)}` total Borg references)"
+        )
     lines.append(
         "\n*You can inspect every file and compiled binary visually via `aureon.cmd studio` (Tab 6 · Built Systems), "
         "or ask me to launch it in a new window!*"
@@ -783,7 +798,14 @@ def _execute_confirmed_build(sess: BuildInterviewSession, *, allow_network: bool
         "ok": bool(res.get("ok")),
         "mode": "interactive_build_interview_completed",
         "reply": "\n".join(lines),
-        "tools": ["interactive_build_interviewer", "swarm_system_builder", "polyglot_language_learner", "native_binary_compiler"],
+        "tools": [
+            "interactive_build_interviewer",
+            "market_competitor_scanner",
+            "borg_replicator",
+            "swarm_system_builder",
+            "polyglot_language_learner",
+            "native_binary_compiler",
+        ],
         "sources": [str(res.get("project_dir") or "state/apps")],
         "extra": {
             "interview_schematic": sch,

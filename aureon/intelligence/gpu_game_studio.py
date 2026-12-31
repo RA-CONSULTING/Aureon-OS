@@ -60,6 +60,7 @@ from urllib.parse import urlparse
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = APP_ROOT / "frontend"
+MARKET_RESEARCH_PATH = APP_ROOT / "market_research.json"
 
 _MIME = {{
     ".html": "text/html; charset=utf-8",
@@ -142,6 +143,10 @@ def create_server(host: str = "127.0.0.1", port: int = 0, db_path: str | Path | 
                 return
             if path == "/api/highscores":
                 self._send_json(HTTPStatus.OK, {{"ok": True, "scores": store.top_scores()}})
+                return
+            if path == "/api/market-research":
+                mr = json.loads(MARKET_RESEARCH_PATH.read_text(encoding="utf-8")) if MARKET_RESEARCH_PATH.is_file() else {{}}
+                self._send_json(HTTPStatus.OK, {{"ok": True, "market_research": mr}})
                 return
             rel = path.lstrip("/") or "index.html"
             if ".." in rel:
@@ -1737,6 +1742,7 @@ def build_and_verify_gpu_game(
     intent_5wh: Any = None,
     output_root: Path | None = None,
     prior_turns: List[Dict[str, str]] | None = None,
+    allow_network: bool = False,
 ) -> Dict[str, Any]:
     """Synthesize a unique Theme x Genre GPU-accelerated desktop game, verify not a carbon copy, back-test, and launch."""
     from aureon.cli.self_governance import get_self_governance_engine
@@ -1969,6 +1975,20 @@ def build_and_verify_gpu_game(
         "engine_honesty_note": ue5_note,
         "novelty_audit": novelty.to_dict(),
     }
+    from aureon.intelligence.market_competitor_scanner import (
+        format_market_research_markdown,
+        scan_market_and_competitors,
+    )
+
+    mkt_rep = scan_market_and_competitors(
+        prompt,
+        domain="game",
+        allow_network=allow_network,
+        assimilate_to_borg=True,
+    )
+    schematic["market_domain"] = mkt_rep.get("domain")
+    schematic["borg_assimilation"] = mkt_rep.get("borg_assimilation")
+    (base_dir / "market_research.json").write_text(json.dumps(mkt_rep, indent=2), encoding="utf-8")
     (base_dir / "schematic.json").write_text(json.dumps(schematic, indent=2), encoding="utf-8")
 
     sec = _audit_py([srv_py, bt_py, launch_py])
@@ -2031,6 +2051,8 @@ def build_and_verify_gpu_game(
         f"- **Stage-0 Security AST Audit:** `{'PASS' if sec['ok'] else 'FAIL'}`",
         f"- **JavaScript Verification (`node --check`):** `{js_status}`",
         f"- **Live HTTP + SQLite High-Score Restart Back-Test:** `{'PASS' if bt_ok else 'FAIL'}` (`{bt_passed}/{bt_total}` assertions)",
+        "",
+        format_market_research_markdown(mkt_rep),
     ]
     if launch_rec:
         lines.extend(["", f"**Live Window Status:** {launch_rec.get('summary')}"])
@@ -2047,6 +2069,8 @@ def build_and_verify_gpu_game(
         "title": title,
         "project_dir": rel_dir,
         "schematic": schematic,
+        "market_research": mkt_rep,
+        "borg_assimilation": mkt_rep.get("borg_assimilation"),
         "novelty_audit": novelty.to_dict(),
         "backtest_receipt": {
             "security_audit_ok": sec["ok"],

@@ -418,6 +418,7 @@ from backend.database import WebsiteDatabase
 FRONTEND_DIR = APP_ROOT / "frontend"
 BLUEPRINT_PATH = APP_ROOT / "blueprint.json"
 SCALE_PATH = APP_ROOT / "scale_manifest.json"
+MARKET_RESEARCH_PATH = APP_ROOT / "market_research.json"
 
 _MIME = {{
     ".html": "text/html; charset=utf-8",
@@ -486,6 +487,10 @@ def create_server(host: str, port: int, db_path: str | Path) -> ThreadingHTTPSer
             if path == "/api/scale":
                 sc = json.loads(SCALE_PATH.read_text(encoding="utf-8")) if SCALE_PATH.is_file() else {{}}
                 self._send_json(HTTPStatus.OK, {{"ok": True, "scale": sc}})
+                return
+            if path == "/api/market-research":
+                mr = json.loads(MARKET_RESEARCH_PATH.read_text(encoding="utf-8")) if MARKET_RESEARCH_PATH.is_file() else {{}}
+                self._send_json(HTTPStatus.OK, {{"ok": True, "market_research": mr}})
                 return
             self._serve_file("index.html" if path in ("", "/") else path)
 
@@ -2339,10 +2344,22 @@ def build_swarm_website(
     *,
     prior_turns: List[Dict[str, str]] | None = None,
     output_root: Path | None = None,
+    allow_network: bool = False,
 ) -> Dict[str, Any]:
-    """Assemble a complete multi-layer interactive website via 6 parallel-staged Swarm Builder Drones."""
+    """Assemble a complete multi-layer interactive website via parallel-staged Swarm Builder Drones + Market/Borg Intelligence."""
+    from aureon.intelligence.market_competitor_scanner import (
+        format_market_research_markdown,
+        scan_market_and_competitors,
+    )
+
     t0 = time.perf_counter()
     spec = detect_website_archetype(prompt)
+    mkt_rep = scan_market_and_competitors(
+        prompt,
+        domain="website",
+        allow_network=allow_network,
+        assimilate_to_borg=True,
+    )
     apps_root = Path(output_root) if output_root is not None else (REPO_ROOT / "state" / "apps")
     apps_root.mkdir(parents=True, exist_ok=True)
 
@@ -2389,10 +2406,13 @@ def build_swarm_website(
             "archetype": spec["key"],
             "title": spec["title"],
             "project_dir": rel_dir,
+            "market_domain": mkt_rep.get("domain"),
+            "borg_assimilation": mkt_rep.get("borg_assimilation"),
         }
         (base_dir / "blueprint.json").write_text(json.dumps(bp, indent=2), encoding="utf-8")
         (base_dir / "schematic.json").write_text(json.dumps(bp, indent=2), encoding="utf-8")
-        return {"ok": True, "files": ["backend/__init__.py", "backend/database.py", "blueprint.json", "schematic.json"]}
+        (base_dir / "market_research.json").write_text(json.dumps(mkt_rep, indent=2), encoding="utf-8")
+        return {"ok": True, "files": ["backend/__init__.py", "backend/database.py", "blueprint.json", "schematic.json", "market_research.json"]}
 
     def _drone_core_router() -> Dict[str, Any]:
         (base_dir / "frontend" / "js" / "site_config.js").write_text(_render_site_config_js(spec, theme, edition, tag), encoding="utf-8")
@@ -2499,6 +2519,7 @@ def build_swarm_website(
         title=spec["title"],
         prompt=prompt,
         slug=slug,
+        allow_network=allow_network,
         drones_override=swarm_exec["drones"],
         execution_mode="staged_parallel_waves",
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
@@ -2540,6 +2561,8 @@ def build_swarm_website(
         "",
         scale_md,
         "",
+        format_market_research_markdown(mkt_rep),
+        "",
         "### Verification & Persistence Receipt",
         f"- **Novelty & Anti-Clone Audit:** {nov_line}",
         f"- **Stage-0 Security AST Audit:** `{'PASS' if qa_out.get('security_audit_ok') else 'FAIL'}` · **ES Modules (`node --check`):** `{qa_out.get('js_syntax_status', 'PASS')}`",
@@ -2560,6 +2583,8 @@ def build_swarm_website(
         "project_dir": rel_dir,
         "scale_telemetry": scale_report,
         "swarm_assembly": swarm_report,
+        "market_research": mkt_rep,
+        "borg_assimilation": mkt_rep.get("borg_assimilation"),
         "novelty_audit": novelty.to_dict(),
         "backtest_receipt": qa_out,
         "launch_receipt": launch_rec,

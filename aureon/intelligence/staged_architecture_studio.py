@@ -65,6 +65,7 @@ from urllib.parse import urlparse
 APP_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = APP_ROOT / "frontend"
 BLUEPRINT_PATH = APP_ROOT / "blueprint.json"
+MARKET_RESEARCH_PATH = APP_ROOT / "market_research.json"
 
 _MIME = {{
     ".html": "text/html; charset=utf-8",
@@ -149,6 +150,10 @@ def create_server(host: str = "127.0.0.1", port: int = 0, db_path: str | Path | 
             if path == "/api/blueprint":
                 bp = json.loads(BLUEPRINT_PATH.read_text(encoding="utf-8")) if BLUEPRINT_PATH.is_file() else {{}}
                 self._send_json(HTTPStatus.OK, {{"ok": True, "blueprint": bp}})
+                return
+            if path == "/api/market-research":
+                mr = json.loads(MARKET_RESEARCH_PATH.read_text(encoding="utf-8")) if MARKET_RESEARCH_PATH.is_file() else {{}}
+                self._send_json(HTTPStatus.OK, {{"ok": True, "market_research": mr}})
                 return
             if path == "/api/highscores":
                 self._send_json(HTTPStatus.OK, {{"ok": True, "scores": store.top_scores()}})
@@ -520,6 +525,7 @@ def build_staged_game_architecture(
     intent_5wh: Any = None,
     output_root: Path | None = None,
     prior_turns: List[Dict[str, str]] | None = None,
+    allow_network: bool = False,
 ) -> Dict[str, Any]:
     """Execute the full 6-Stage Modular Architecture Build Pipeline for any game prompt."""
     from aureon.cli.self_governance import get_self_governance_engine
@@ -533,6 +539,10 @@ def build_staged_game_architecture(
         build_custom_theme_spec,
         detect_game_theme,
         parse_5wh_intent,
+    )
+    from aureon.intelligence.market_competitor_scanner import (
+        format_market_research_markdown,
+        scan_market_and_competitors,
     )
 
     t0 = time.perf_counter()
@@ -883,6 +893,15 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         "novelty_audit": novelty.to_dict(),
         "engine_honesty_note": ue5_note,
     }
+    mkt_rep = scan_market_and_competitors(
+        prompt,
+        domain="game",
+        allow_network=allow_network,
+        assimilate_to_borg=True,
+    )
+    blueprint_manifest["market_domain"] = mkt_rep.get("domain")
+    blueprint_manifest["borg_assimilation"] = mkt_rep.get("borg_assimilation")
+    (base_dir / "market_research.json").write_text(json.dumps(mkt_rep, indent=2), encoding="utf-8")
     (base_dir / "blueprint.json").write_text(json.dumps(blueprint_manifest, indent=2), encoding="utf-8")
     (base_dir / "schematic.json").write_text(json.dumps(blueprint_manifest, indent=2), encoding="utf-8")
 
@@ -921,6 +940,7 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         title=title,
         prompt=prompt,
         slug=slug,
+        allow_network=allow_network,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
     seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))
@@ -978,6 +998,8 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         "",
         scale_md,
         "",
+        format_market_research_markdown(mkt_rep),
+        "",
         f"- **Architecture & Graphics:** {ue5_note}",
         f"- **Modular ES Layers ({total_js_count} verified JS modules):** " + ", ".join(f"`frontend/{m}`" for m in module_rel_list),
         f"- **Controls:** {controls_hint}",
@@ -1003,6 +1025,8 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         "modules": module_rel_list,
         "stages": stage_log,
         "schematic": blueprint_manifest,
+        "market_research": mkt_rep,
+        "borg_assimilation": mkt_rep.get("borg_assimilation"),
         "scale_telemetry": scale_report,
         "swarm_assembly": swarm_report,
         "novelty_audit": novelty.to_dict(),

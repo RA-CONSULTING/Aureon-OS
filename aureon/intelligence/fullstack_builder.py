@@ -291,6 +291,7 @@ from database import AppDatabase
 APP_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = APP_ROOT / "frontend"
 SCHEMATIC_PATH = APP_ROOT / "schematic.json"
+MARKET_RESEARCH_PATH = APP_ROOT / "market_research.json"
 
 _MIME = {{
     ".html": "text/html; charset=utf-8",
@@ -361,6 +362,10 @@ def create_server(
             if path == "/api/schematic":
                 schem = json.loads(SCHEMATIC_PATH.read_text(encoding="utf-8")) if SCHEMATIC_PATH.is_file() else {{}}
                 self._send_json(HTTPStatus.OK, {{"ok": True, "schematic": schem}})
+                return
+            if path == "/api/market-research":
+                mr = json.loads(MARKET_RESEARCH_PATH.read_text(encoding="utf-8")) if MARKET_RESEARCH_PATH.is_file() else {{}}
+                self._send_json(HTTPStatus.OK, {{"ok": True, "market_research": mr}})
                 return
             if path == "/api/records":
                 q = (qs.get("q") or [""])[0]

@@ -999,6 +999,25 @@ class UnifiedToolbox:
                 ["borg", "assimilation", "ledger", "provenance"],
             ),
             (
+                "borg_recall_references",
+                "Query Borg's assimilated Market, Competitor & Architecture Reference Vault (`state/borg_market_references.jsonl`) for reusable features, signals, and OSS benchmarks.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "Search topic, domain, or capability"},
+                        "domain": {"type": "string", "description": "Optional domain filter (saas_app, website, game, simulation_science, ai_developer_tool, mobile_consumer_app, p2p_mesh_network)"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_market_references(
+                    str(a.get("query") or ""),
+                    domain=str(a.get("domain") or ""),
+                    limit=int(a.get("limit", 5)),
+                ),
+                ["borg", "market", "competitor", "references", "recall", "assimilation"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},

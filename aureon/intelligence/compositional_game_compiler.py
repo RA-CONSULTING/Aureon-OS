@@ -680,6 +680,7 @@ def compile_prompt_time_game(
     intent_5wh: Any = None,
     output_root: Path | None = None,
     prior_turns: List[Dict[str, str]] | None = None,
+    allow_network: bool = False,
 ) -> Dict[str, Any]:
     """Compile a genuinely unique, prompt-time multi-layer ECS game architecture (zero static 1-template stamping)."""
     from aureon.cli.self_governance import get_self_governance_engine
@@ -690,6 +691,10 @@ def compile_prompt_time_game(
     )
     from aureon.intelligence.gpu_game_studio import launch_gpu_game_live
     from aureon.intelligence.hnc_feedback_loop import parse_5wh_intent
+    from aureon.intelligence.market_competitor_scanner import (
+        format_market_research_markdown,
+        scan_market_and_competitors,
+    )
 
     w5 = intent_5wh or parse_5wh_intent(prompt)
     ecs = analyze_prompt_to_ecs_graph(prompt, intent_5wh=w5)
@@ -701,6 +706,7 @@ def compile_prompt_time_game(
             intent_5wh=w5,
             output_root=output_root,
             prior_turns=prior_turns,
+            allow_network=allow_network,
         )
 
     t0 = time.perf_counter()
@@ -849,6 +855,15 @@ export const ECS_DIRECTOR_{m_tag} = {{
         "stages_completed": 6,
         "novelty_audit": novelty.to_dict(),
     }
+    mkt_rep = scan_market_and_competitors(
+        prompt,
+        domain="game",
+        allow_network=allow_network,
+        assimilate_to_borg=True,
+    )
+    manifest["market_domain"] = mkt_rep.get("domain")
+    manifest["borg_assimilation"] = mkt_rep.get("borg_assimilation")
+    (base_dir / "market_research.json").write_text(json.dumps(mkt_rep, indent=2), encoding="utf-8")
     (base_dir / "blueprint.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (base_dir / "schematic.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -875,6 +890,7 @@ export const ECS_DIRECTOR_{m_tag} = {{
         title=title,
         prompt=prompt,
         slug=slug,
+        allow_network=allow_network,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
     seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))
@@ -916,6 +932,8 @@ export const ECS_DIRECTOR_{m_tag} = {{
         "",
         scale_md,
         "",
+        format_market_research_markdown(mkt_rep),
+        "",
         f"- **Dynamically Compiled ECS ES Modules ({len(mod_list)} verified):** " + ", ".join(f"`frontend/{m}`" for m in mod_list),
         f"- **Controls:** {bp_cfg['controls_hint']}",
         f"- **Novelty & Anti-Clone Audit:** {nov_line}",
@@ -942,6 +960,8 @@ export const ECS_DIRECTOR_{m_tag} = {{
         "levels": level_names,
         "modules": mod_list,
         "schematic": manifest,
+        "market_research": mkt_rep,
+        "borg_assimilation": mkt_rep.get("borg_assimilation"),
         "scale_telemetry": scale_report,
         "swarm_assembly": swarm_report,
         "novelty_audit": novelty.to_dict(),
