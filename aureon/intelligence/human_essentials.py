@@ -1813,7 +1813,11 @@ def handle_topic_recall(last_user: str, prior: Sequence[Turn]) -> Optional[str]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 _CODE_BLOCK_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.S | re.I)
-_REF_RE = re.compile(r"\b(it|that|this|the\s+(?:code|function|script|class|program)|your\s+code|that\s+(?:code|function|script)|this\s+(?:code|function|script))\b", re.I)
+_REF_RE = re.compile(
+    r"\b(it|that|this|the\s+(?:code|function|script|class|program|game|app)|your\s+(?:code|game|app)|"
+    r"that\s+(?:code|function|script|game|app)|this\s+(?:code|function|script|game|app))\b",
+    re.I,
+)
 _EXPLAIN_RE = re.compile(
     r"\b(explain|walk\s+me\s+through|what\s+does\s+(?:it|that|this|the\s+code|the\s+function|that\s+code|this\s+code|that\s+function|this\s+function|that\s+script|the\s+script)\s+do|"
     r"how\s+does\s+(?:it|that|this)\s+(?:code\s+|function\s+)?work|break\s+(?:it|that|this)\s+down)\b",
@@ -1826,7 +1830,7 @@ _MODIFY_RE = re.compile(
 )
 
 
-def last_code_block(prior: Sequence[Turn], *, max_assistant_turns: int = 3) -> Optional[str]:
+def last_code_block(prior: Sequence[Turn], *, max_assistant_turns: int = 6) -> Optional[str]:
     seen_assistant = 0
     for t in reversed(prior):
         if t.get("role") != "assistant":
@@ -2177,12 +2181,194 @@ def _generate_verified_pytest_for_prior_code(code: str) -> Optional[str]:
     return None
 
 
+def launch_verified_python_window(
+    code: str,
+    *,
+    user_request: str,
+    slug_hint: str = "",
+) -> Dict[str, Any]:
+    """Self-governed, Stage-0 AST-audited launcher that saves & opens verified Python games/apps in a new desktop window."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from aureon.cli.self_governance import get_self_governance_engine
+    from aureon.intelligence.unified_coding_engine import REPO_ROOT, audit_code_security
+
+    gov = get_self_governance_engine().evaluate(
+        user_request,
+        tool_name="launch_verified_python_window",
+        effect="local_mutation",
+    )
+    if not gov.get("may_act"):
+        return {
+            "ok": False,
+            "blocked": True,
+            "error": str(gov.get("reason") or "Blocked by self-governance"),
+            "summary": f"Self-governance held window launch: {gov.get('reason')}",
+        }
+
+    code_to_run = (code or "").strip() + "\n"
+    upgraded_gui = False
+    # Auto-upgrade older headless game classes from session history to their full playable tkinter GUI editions
+    if "def launch_gui_window" not in code_to_run:
+        try:
+            from aureon.intelligence.coding_algorithm_kernels import (
+                CodingSpec,
+                _kernel_arcade_shooter_game,
+                _kernel_snake_grid_game,
+                _kernel_tic_tac_toe_game,
+            )
+
+            if "class SpaceShooterGame" in code_to_run:
+                code_to_run, _, _ = _kernel_arcade_shooter_game(
+                    CodingSpec(raw_prompt=user_request, problem_family="arcade_shooter_game", tier=3)
+                )
+                upgraded_gui = True
+            elif "class SnakeGame" in code_to_run:
+                code_to_run, _, _ = _kernel_snake_grid_game(
+                    CodingSpec(raw_prompt=user_request, problem_family="snake_grid_game", tier=3)
+                )
+                upgraded_gui = True
+            elif "class TicTacToeGame" in code_to_run:
+                code_to_run, _, _ = _kernel_tic_tac_toe_game(
+                    CodingSpec(raw_prompt=user_request, problem_family="tic_tac_toe_game", tier=3)
+                )
+                upgraded_gui = True
+        except Exception:
+            pass
+
+    sec = audit_code_security(code_to_run)
+    if not sec.get("ok"):
+        viols = ", ".join(sec.get("violations") or ["security_audit_failed"])
+        return {
+            "ok": False,
+            "blocked": True,
+            "error": f"Stage-0 code security audit blocked launch ({viols})",
+            "summary": f"Refused to launch unverified code in a new window (Stage-0 AST audit failed: `{viols}`).",
+        }
+
+    # Infer clean filename slug
+    raw_slug = slug_hint
+    if not raw_slug:
+        if "class SpaceShooterGame" in code_to_run:
+            raw_slug = "rocket_asteroids_game"
+        elif "class SnakeGame" in code_to_run:
+            raw_slug = "snake_arcade_game"
+        elif "class TicTacToeGame" in code_to_run:
+            raw_slug = "tic_tac_toe_game"
+        else:
+            m_sym = re.search(r"^(?:class|def)\s+([A-Za-z_][A-Za-z0-9_]*)", code_to_run, re.M)
+            raw_slug = m_sym.group(1).lower() if m_sym else "aureon_app"
+    slug = re.sub(r"[^a-z0-9_]+", "_", raw_slug.lower()).strip("_") or "aureon_app"
+    apps_dir = REPO_ROOT / "state" / "apps"
+    apps_dir.mkdir(parents=True, exist_ok=True)
+    app_path = apps_dir / f"{slug}.py"
+
+    is_gui = ("import tkinter" in code_to_run) or ("def launch_gui_window" in code_to_run)
+    disk_code = code_to_run.rstrip() + "\n"
+    if not is_gui and 'if __name__ == "__main__":' not in disk_code:
+        disk_code += '\nif __name__ == "__main__":\n    print("Script loaded cleanly.")\n    input("\\nPress Enter to close...")\n'
+    app_path.write_text(disk_code, encoding="utf-8")
+    rel_path = app_path.relative_to(REPO_ROOT).as_posix()
+
+    if "class SpaceShooterGame" in code_to_run:
+        controls = "**Controls:** `Arrow keys` or `WASD` to fly · `Space` to fire twin plasma lasers · `R` to restart · `Esc` to quit"
+    elif "class SnakeGame" in code_to_run:
+        controls = "**Controls:** `Arrow keys` or `WASD` to steer · `R` to restart · `Esc` to quit"
+    elif "class TicTacToeGame" in code_to_run:
+        controls = "**Controls:** Click any square to play `X` vs Minimax AI · `Reset Game` button · `Esc` to quit"
+    else:
+        controls = f"**Saved script:** `{rel_path}`"
+
+    if os.environ.get("AUREON_DISABLE_WINDOW_SPAWN") == "1":
+        upg_note = " (auto-upgraded to full 60 FPS `tkinter` arcade GUI)" if upgraded_gui else ""
+        summary = (
+            f"Prepared verified Python {'GUI window' if is_gui else 'console app'}{upg_note} at **`{rel_path}`** "
+            f"(dry-run spawn suppressed by `AUREON_DISABLE_WINDOW_SPAWN=1`).\n{controls}"
+        )
+        return {
+            "ok": True,
+            "spawned": False,
+            "dry_run": True,
+            "is_gui": is_gui,
+            "upgraded_gui": upgraded_gui,
+            "path": rel_path,
+            "pid": None,
+            "summary": summary,
+        }
+
+    py_exec = Path(sys.executable)
+    if is_gui and sys.platform.startswith("win"):
+        pyw = py_exec.with_name("pythonw.exe")
+        launch_cmd = [str(pyw if pyw.is_file() else py_exec), str(app_path)]
+        proc = subprocess.Popen(launch_cmd, cwd=str(apps_dir), close_fds=True)
+    elif sys.platform.startswith("win"):
+        create_console = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+        launch_cmd = [str(py_exec), str(app_path)]
+        proc = subprocess.Popen(launch_cmd, cwd=str(apps_dir), creationflags=create_console)
+    else:
+        launch_cmd = [str(py_exec), str(app_path)]
+        proc = subprocess.Popen(launch_cmd, cwd=str(apps_dir), close_fds=True)
+
+    upg_note = " (upgraded to full 60 FPS `tkinter` arcade GUI)" if upgraded_gui else ""
+    summary = (
+        f"Launched **`{rel_path}`**{upg_note} in a new {'desktop GUI' if is_gui else 'console'} window "
+        f"(PID `{proc.pid}`, Stage-0 AST security PASS).\n{controls}"
+    )
+    return {
+        "ok": True,
+        "spawned": True,
+        "dry_run": False,
+        "is_gui": is_gui,
+        "upgraded_gui": upgraded_gui,
+        "path": rel_path,
+        "pid": proc.pid,
+        "summary": summary,
+    }
+
+
 def handle_code_followup(last_user: str, prior: Sequence[Turn]) -> Optional[Dict[str, Any]]:
     code = last_code_block(prior)
     if not code:
         return None
     text = last_user.strip()
     low = text.lower()
+    if (
+        re.search(
+            r"\b(?:run|launch|open|start|play|execute|pop\s+open)\b[^.?!]{0,40}\b(?:it|that|this|game|code|script|app|program|window)\b"
+            r"|\bin\s+a\s+(?:new\s+)?window\b",
+            low,
+        )
+        and (_REF_RE.search(text) or any(k in low for k in ("game", "window", "play")))
+        and not re.search(r"\b(?:how\s+do\s+i|how\s+to|what\s+is|explain)\b", low)
+    ):
+        launched = launch_verified_python_window(code, user_request=text)
+        return {"reply": str(launched.get("summary") or "Window launch attempted."), "action": "launch_window", "launch": launched}
+    m_save = re.search(
+        r"\bsave\s+(?:it|that|this|the\s+(?:game|code|script|app))\s+(?:to|as)\s+['\"`]?([A-Za-z0-9_.\-/\\]+\.py)['\"`]?",
+        text,
+        re.I,
+    )
+    if m_save:
+        from pathlib import Path
+        from aureon.intelligence.unified_coding_engine import REPO_ROOT, audit_code_security
+
+        sec = audit_code_security(code)
+        if not sec.get("ok"):
+            return {"reply": "Refused to save unverified code (Stage-0 security audit failed).", "action": "save_blocked"}
+        fname = Path(m_save.group(1)).name
+        apps_dir = REPO_ROOT / "state" / "apps"
+        apps_dir.mkdir(parents=True, exist_ok=True)
+        out_p = apps_dir / fname
+        out_p.write_text(code.rstrip() + "\n", encoding="utf-8")
+        rel_p = out_p.relative_to(REPO_ROOT).as_posix()
+        return {
+            "reply": f"Saved verified code to **`{rel_p}`**. Run `python {rel_p}` or say **`run it in a new window`** to launch it.",
+            "action": "save",
+            "path": rel_p,
+        }
     if re.search(r"\b(?:time\s+(?:and\s+space\s+)?complexity|space\s+complexity|big[- ]?o)\b", low) and (
         _REF_RE.search(text) or any(k in low for k in ("function", "code", "algorithm", "solution"))
     ):

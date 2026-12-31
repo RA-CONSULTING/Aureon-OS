@@ -1192,6 +1192,40 @@ def run_operational_repl(
             _run_code_command(console, task_txt)
             continue
 
+        if low == "/play" or low.startswith("/play "):
+            play_arg = line[5:].strip()
+            from aureon.intelligence.human_essentials import last_code_block, launch_verified_python_window
+            from aureon.intelligence.unified_coding_engine import run_unified_coding_engine
+
+            code_to_play = ""
+            slug_play = ""
+            if play_arg:
+                with console.status(f"[bold cyan]Synthesizing & Test-Pilot verifying `{play_arg[:50]}`...[/bold cyan]"):
+                    r_pl = run_unified_coding_engine(play_arg, skip_llm_draft=False, allow_otf_network=False)
+                code_to_play = str(r_pl.get("verified_code") or "")
+                slug_play = str(r_pl.get("primary_symbol") or r_pl.get("problem_family") or "")
+            else:
+                code_to_play = last_code_block(history) or ""
+                if not code_to_play:
+                    r_pl = run_unified_coding_engine(
+                        "build a playable rocket ship asteroids game",
+                        skip_llm_draft=True,
+                        allow_otf_network=False,
+                    )
+                    code_to_play = str(r_pl.get("verified_code") or "")
+                    slug_play = "rocket_asteroids_game"
+            if not code_to_play:
+                console.print("[yellow]No verified game/code available to launch — try `/play rocket asteroids game`.[/yellow]")
+            else:
+                l_rec = launch_verified_python_window(
+                    code_to_play,
+                    user_request=play_arg or "launch game in a new window",
+                    slug_hint=slug_play,
+                )
+                border_pl = "bright_green" if l_rec.get("ok") else "red"
+                console.print(Panel(Markdown(str(l_rec.get("summary") or l_rec.get("error") or "")), title="◆ Aureon Playable Window Launcher", border_style=border_pl))
+            continue
+
         if low.startswith("/fix "):
             rest = line[5:].strip()
             apply_in_place = False

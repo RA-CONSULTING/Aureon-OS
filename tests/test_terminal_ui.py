@@ -254,3 +254,16 @@ def test_frontier_file_edit_shell_and_natural_language_orchestration(tmp_path: P
     assert "endpoints" in sv_doc
     assert "hnc_live_field" in sv_doc
 
+
+def test_clip_live_markdown_preview_bounds_tall_code_stream() -> None:
+    from aureon.cli.terminal_ui import _clip_live_markdown_preview
+
+    tall_code = "```python\n" + "\n".join(f"x_{i} = {i}" for i in range(140)) + "\n```"
+    clipped = _clip_live_markdown_preview(tall_code, max_lines=16)
+    lines = clipped.splitlines()
+    assert len(lines) <= 20
+    assert "streaming (" in lines[0]
+    assert clipped.count("```") % 2 == 0
+    assert "x_139 = 139" in clipped
+
+

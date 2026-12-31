@@ -83,6 +83,16 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_ASSISTANT_ACTION_CMD_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:(?:can|could|will|would)\s+you\s+(?:please\s+)?)?"
+    r"(?:run|launch|open|start|play|execute|save|export|close|stop|restart|"
+    r"build|make|create|write|code|fix|repair|edit|patch|install|show|render|display)\b"
+    r"|\bin\s+a\s+(?:new\s+)?window\b"
+    r"|\b(?:run|launch|open|play|start|execute|save)\s+(?:it|that|this|the\s+(?:game|code|script|app|program|function))\b",
+    re.I,
+)
+
+
 def is_multihop_synthesis_prompt(prompt: str) -> bool:
     """Detect comparative, cross-ecosystem, or multi-hop synthesis queries over multiple concepts."""
     text = (prompt or "").strip()
@@ -90,6 +100,8 @@ def is_multihop_synthesis_prompt(prompt: str) -> bool:
     if len(text) < 18:
         return False
     if re.search(r"\b(how\s+are\s+you|who\s+are\s+you|your\s+name|rain\s+strikes)\b", low):
+        return False
+    if _ASSISTANT_ACTION_CMD_RE.search(text):
         return False
     return bool(
         re.search(
@@ -108,8 +120,10 @@ def is_complex_conceptual_prompt(prompt: str) -> bool:
     low = text.lower()
     if len(text) < 16:
         return False
-    # Exclude self-referential greetings/chitchat about Aureon itself
+    # Exclude self-referential greetings/chitchat and assistant-directed action/execution commands
     if re.search(r"\b(how\s+are\s+you|who\s+are\s+you|your\s+name|rain\s+strikes)\b", low):
+        return False
+    if _ASSISTANT_ACTION_CMD_RE.search(text):
         return False
     if is_multihop_synthesis_prompt(text):
         return True

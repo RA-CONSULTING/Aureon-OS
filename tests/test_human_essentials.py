@@ -1156,6 +1156,47 @@ def test_pass28_compound_math_dual_units_lexicon_eli5_and_senior_dev_guidance(tm
     assert r_ref is not None and "strangler fig" in r_ref["reply"].lower() and "characterization" in r_ref["reply"].lower()
 
 
+def test_game_window_launch_followup_auto_upgrade_and_anti_wikipedia_hijack(monkeypatch) -> None:
+    from pathlib import Path
+    from aureon.intelligence.unified_coding_engine import REPO_ROOT
+    from aureon.intelligence.unified_metacognitive_reasoner import is_complex_conceptual_prompt
+
+    monkeypatch.setenv("AUREON_DISABLE_WINDOW_SPAWN", "1")
+
+    # 1. Assistant action requests must never trigger conceptual/Wikipedia lookup ("Microsoft Windows" hijack)
+    assert is_complex_conceptual_prompt("can you run the game in a new window") is False
+    assert is_complex_conceptual_prompt("open it in a new window") is False
+    assert is_complex_conceptual_prompt("launch the rocket game") is False
+
+    # 2. Follow-up "can you run the game in a new window" auto-upgrades an older headless SpaceShooterGame and saves GUI app
+    legacy_headless_game = (
+        "```python\n"
+        "class SpaceShooterGame:\n"
+        "    def step(self, action='stay'):\n"
+        "        return {'score': 0}\n"
+        "```"
+    )
+    prior_turns = [
+        {"role": "user", "content": "can you build me a playable rocket ship game were you have to blow up astriods"},
+        {"role": "assistant", "content": legacy_headless_game},
+    ]
+    saved_path: Path | None = None
+    try:
+        res = try_human_essentials("can you run the game in a new window", prior_turns)
+        assert res is not None
+        assert res["handler"] == "code_followup_launch_window"
+        assert "Microsoft Windows" not in res["reply"]
+        assert "rocket_asteroids_game.py" in res["reply"]
+        saved_path = REPO_ROOT / "state" / "apps" / "rocket_asteroids_game.py"
+        assert saved_path.is_file()
+        disk_src = saved_path.read_text(encoding="utf-8")
+        assert "def launch_gui_window" in disk_src and "import tkinter as tk" in disk_src
+    finally:
+        if saved_path is not None:
+            saved_path.unlink(missing_ok=True)
+
+
+
 
 
 

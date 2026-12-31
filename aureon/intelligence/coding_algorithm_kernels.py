@@ -280,7 +280,7 @@ def _classify_problem_family(prompt: str, fn_names: Sequence[str], cls_names: Se
         return "snake_grid_game", 3
     if any(k in hay for k in ("tic tac toe", "tic-tac-toe", "tictactoe")):
         return "tic_tac_toe_game", 3
-    if any(k in hay for k in ("shooter", "shotter", "space invader", "invaders", "galaga", "asteroids")) or (
+    if any(k in hay for k in ("shooter", "shotter", "space invader", "invaders", "galaga", "asteroid", "astriod", "rocket", "spaceship")) or (
         "game" in hay and any(k in hay for k in ("build", "make", "create", "write", "code", "develop", "simple", "arcade", "mini", "2d"))
     ):
         return "arcade_shooter_game", 3
@@ -1723,9 +1723,277 @@ class SpaceShooterGame:
                 act = "fire"
             self.step(act)
         return self.score, self.render_ascii()
+
+
+def launch_gui_window() -> None:
+    """Open a playable 60 FPS Rocket Ship vs. Asteroids arcade window using stdlib tkinter."""
+    import math
+    import tkinter as tk
+
+    W, H = 640, 720
+    root = tk.Tk()
+    root.title("Aureon Arcade — Rocket Ship vs. Asteroids")
+    root.configure(bg="#070b19")
+    root.resizable(False, False)
+    canvas = tk.Canvas(root, width=W, height=H, bg="#070b19", highlightthickness=0)
+    canvas.pack()
+
+    rng = random.Random()
+    stars = [(rng.randint(0, W), rng.randint(0, H), rng.uniform(0.6, 2.6)) for _ in range(75)]
+    keys: set[str] = set()
+    state: dict[str, object] = {}
+
+    def _make_asteroid(size: int = 3, x: float | None = None, y: float | None = None) -> dict[str, object]:
+        radius = {3: 32.0, 2: 20.0, 1: 12.0}.get(size, 20.0)
+        ax = rng.uniform(radius + 10, W - radius - 10) if x is None else x
+        ay = -radius if y is None else y
+        vx = rng.uniform(-1.9, 1.9) * (1.25 if size < 3 else 1.0)
+        vy = rng.uniform(1.4, 2.8) + (3 - size) * 0.65
+        verts = []
+        n_pts = 9
+        for i in range(n_pts):
+            ang = (2.0 * math.pi * i) / n_pts
+            r = radius * rng.uniform(0.76, 1.18)
+            verts.append((ang, r))
+        return {
+            "x": ax,
+            "y": ay,
+            "vx": vx,
+            "vy": vy,
+            "r": radius,
+            "size": size,
+            "angle": rng.uniform(0, math.tau),
+            "spin": rng.uniform(-0.06, 0.06),
+            "verts": verts,
+        }
+
+    def _reset() -> None:
+        state.clear()
+        state.update(
+            {
+                "px": W / 2.0,
+                "py": H - 82.0,
+                "score": 0,
+                "lives": 3,
+                "wave": 1,
+                "cooldown": 0,
+                "invuln": 0,
+                "frame": 0,
+                "game_over": False,
+                "lasers": [],
+                "asteroids": [_make_asteroid(3, y=rng.uniform(-220, -40)) for _ in range(5)],
+                "sparks": [],
+            }
+        )
+
+    def _explode(x: float, y: float, color: str = "#fbbf24", count: int = 14) -> None:
+        sparks = state["sparks"]
+        assert isinstance(sparks, list)
+        for _ in range(count):
+            ang = rng.uniform(0, math.tau)
+            spd = rng.uniform(1.5, 5.5)
+            sparks.append(
+                {
+                    "x": x,
+                    "y": y,
+                    "vx": math.cos(ang) * spd,
+                    "vy": math.sin(ang) * spd,
+                    "life": rng.randint(12, 24),
+                    "color": color,
+                }
+            )
+
+    def _on_key_down(ev: tk.Event) -> None:
+        ks = (ev.keysym or "").lower()
+        keys.add(ks)
+        if ks == "r":
+            _reset()
+        elif ks == "escape":
+            root.destroy()
+
+    def _on_key_up(ev: tk.Event) -> None:
+        keys.discard((ev.keysym or "").lower())
+
+    root.bind("<KeyPress>", _on_key_down)
+    root.bind("<KeyRelease>", _on_key_up)
+    _reset()
+
+    def _tick() -> None:
+        canvas.delete("all")
+        # Parallax deep-space starfield
+        for idx, (sx, sy, spd) in enumerate(stars):
+            ny = (sy + spd) % H
+            stars[idx] = (sx, ny, spd)
+            col = "#cbd5e1" if spd > 1.8 else "#475569"
+            sz = 2 if spd > 2.0 else 1
+            canvas.create_oval(sx, ny, sx + sz, ny + sz, fill=col, outline="")
+
+        frame = int(state["frame"]) + 1  # type: ignore[arg-type]
+        state["frame"] = frame
+        game_over = bool(state["game_over"])
+        px = float(state["px"])  # type: ignore[arg-type]
+        py = float(state["py"])  # type: ignore[arg-type]
+        lasers: list[dict[str, float]] = state["lasers"]  # type: ignore[assignment]
+        asteroids: list[dict[str, object]] = state["asteroids"]  # type: ignore[assignment]
+        sparks: list[dict[str, object]] = state["sparks"]  # type: ignore[assignment]
+
+        if not game_over:
+            spd_p = 6.2
+            if "left" in keys or "a" in keys:
+                px = max(24.0, px - spd_p)
+            if "right" in keys or "d" in keys:
+                px = min(W - 24.0, px + spd_p)
+            if "up" in keys or "w" in keys:
+                py = max(H * 0.45, py - spd_p)
+            if "down" in keys or "s" in keys:
+                py = min(H - 36.0, py + spd_p)
+            state["px"], state["py"] = px, py
+
+            cd = max(0, int(state["cooldown"]) - 1)  # type: ignore[arg-type]
+            if ("space" in keys) and cd == 0:
+                lasers.append({"x": px - 9.0, "y": py - 20.0, "vy": -11.5})
+                lasers.append({"x": px + 9.0, "y": py - 20.0, "vy": -11.5})
+                cd = 7
+            state["cooldown"] = cd
+
+            if int(state["invuln"]) > 0:  # type: ignore[arg-type]
+                state["invuln"] = int(state["invuln"]) - 1  # type: ignore[arg-type]
+
+            # Advance plasma lasers
+            alive_lasers: list[dict[str, float]] = []
+            for b in lasers:
+                b["y"] += b["vy"]
+                if b["y"] > -15:
+                    alive_lasers.append(b)
+            lasers[:] = alive_lasers
+
+            # Advance asteroids & spawn new waves
+            wave = 1 + int(state["score"]) // 250  # type: ignore[arg-type]
+            state["wave"] = wave
+            spawn_rate = max(22, 54 - wave * 4)
+            if frame % spawn_rate == 0 or len(asteroids) < min(12, 4 + wave):
+                asteroids.append(_make_asteroid(rng.choice([2, 3, 3])))
+
+            for ast_obj in asteroids:
+                ast_obj["x"] = float(ast_obj["x"]) + float(ast_obj["vx"])  # type: ignore[arg-type]
+                ast_obj["y"] = float(ast_obj["y"]) + float(ast_obj["vy"])  # type: ignore[arg-type]
+                ast_obj["angle"] = float(ast_obj["angle"]) + float(ast_obj["spin"])  # type: ignore[arg-type]
+                r_a = float(ast_obj["r"])  # type: ignore[arg-type]
+                if float(ast_obj["x"]) < r_a or float(ast_obj["x"]) > W - r_a:  # type: ignore[arg-type]
+                    ast_obj["vx"] = -float(ast_obj["vx"])  # type: ignore[arg-type]
+
+            # Resolve laser -> asteroid collisions (splitting larger rocks into fragments!)
+            new_frags: list[dict[str, object]] = []
+            kept_asteroids: list[dict[str, object]] = []
+            for ast_obj in asteroids:
+                ax, ay, ar = float(ast_obj["x"]), float(ast_obj["y"]), float(ast_obj["r"])  # type: ignore[arg-type]
+                if ay > H + ar + 20:
+                    continue
+                hit_b = None
+                for b in lasers:
+                    if (b["x"] - ax) ** 2 + (b["y"] - ay) ** 2 <= (ar + 6.0) ** 2:
+                        hit_b = b
+                        break
+                if hit_b is not None:
+                    lasers.remove(hit_b)
+                    sz_cur = int(ast_obj["size"])  # type: ignore[arg-type]
+                    pts = {3: 20, 2: 35, 1: 50}.get(sz_cur, 20)
+                    state["score"] = int(state["score"]) + pts  # type: ignore[arg-type]
+                    _explode(ax, ay, "#fb923c" if sz_cur > 1 else "#38bdf8", 12 + sz_cur * 4)
+                    if sz_cur > 1:
+                        for dx_s in (-1.6, 1.6):
+                            frag = _make_asteroid(sz_cur - 1, x=ax + dx_s * 6, y=ay)
+                            frag["vx"] = dx_s + rng.uniform(-0.8, 0.8)
+                            new_frags.append(frag)
+                else:
+                    kept_asteroids.append(ast_obj)
+            asteroids[:] = kept_asteroids + new_frags
+
+            # Resolve asteroid -> rocket hull collision
+            if int(state["invuln"]) == 0:  # type: ignore[arg-type]
+                for ast_obj in list(asteroids):
+                    ax, ay, ar = float(ast_obj["x"]), float(ast_obj["y"]), float(ast_obj["r"])  # type: ignore[arg-type]
+                    if (px - ax) ** 2 + (py - ay) ** 2 <= (ar + 16.0) ** 2:
+                        asteroids.remove(ast_obj)
+                        _explode(px, py, "#ef4444", 24)
+                        lives_left = int(state["lives"]) - 1  # type: ignore[arg-type]
+                        state["lives"] = max(0, lives_left)
+                        state["invuln"] = 72
+                        if lives_left <= 0:
+                            state["game_over"] = True
+                        break
+
+        # Draw asteroids
+        for ast_obj in asteroids:
+            ax, ay, ang = float(ast_obj["x"]), float(ast_obj["y"]), float(ast_obj["angle"])  # type: ignore[arg-type]
+            pts_flat: list[float] = []
+            for v_ang, v_rad in ast_obj["verts"]:  # type: ignore[union-attr]
+                pts_flat.append(ax + math.cos(ang + v_ang) * v_rad)
+                pts_flat.append(ay + math.sin(ang + v_ang) * v_rad)
+            canvas.create_polygon(pts_flat, fill="#475569", outline="#94a3b8", width=2)
+
+        # Draw plasma lasers
+        for b in lasers:
+            canvas.create_rectangle(b["x"] - 2, b["y"] - 10, b["x"] + 2, b["y"] + 4, fill="#38bdf8", outline="#e0f2fe")
+
+        # Draw explosion sparks
+        alive_sparks: list[dict[str, object]] = []
+        for sp in sparks:
+            sp["x"] = float(sp["x"]) + float(sp["vx"])  # type: ignore[arg-type]
+            sp["y"] = float(sp["y"]) + float(sp["vy"])  # type: ignore[arg-type]
+            sp["life"] = int(sp["life"]) - 1  # type: ignore[arg-type]
+            if int(sp["life"]) > 0:  # type: ignore[arg-type]
+                alive_sparks.append(sp)
+                sx, sy = float(sp["x"]), float(sp["y"])  # type: ignore[arg-type]
+                canvas.create_oval(sx - 2, sy - 2, sx + 2, sy + 2, fill=str(sp["color"]), outline="")
+        sparks[:] = alive_sparks
+
+        # Draw rocket ship (blinks briefly during invulnerability)
+        if not game_over and (int(state["invuln"]) == 0 or (frame // 4) % 2 == 0):  # type: ignore[arg-type]
+            flame = 12 + (frame % 4) * 3
+            canvas.create_polygon(
+                px - 6, py + 14, px + 6, py + 14, px, py + 14 + flame,
+                fill="#f97316", outline="#fde047",
+            )
+            canvas.create_polygon(
+                px, py - 24, px - 16, py + 14, px - 6, py + 9, px + 6, py + 9, px + 16, py + 14,
+                fill="#e2e8f0", outline="#38bdf8", width=2,
+            )
+            canvas.create_oval(px - 4, py - 8, px + 4, py, fill="#38bdf8", outline="#bae6fd")
+
+        # HUD bar & controls hint
+        canvas.create_rectangle(0, 0, W, 38, fill="#0f172a", outline="")
+        canvas.create_text(
+            16, 19, anchor="w",
+            text=f"SCORE: {int(state['score']):05d}    WAVE: {int(state['wave'])}    LIVES: {'▲ ' * int(state['lives'])}",
+            fill="#38bdf8", font=("Consolas", 13, "bold"),
+        )
+        canvas.create_text(
+            W - 14, 19, anchor="e",
+            text="WASD/Arrows · Space: Fire · R: Restart · Esc: Quit",
+            fill="#94a3b8", font=("Consolas", 9),
+        )
+        if game_over:
+            canvas.create_rectangle(110, H // 2 - 75, W - 110, H // 2 + 75, fill="#0f172a", outline="#f97316", width=2)
+            canvas.create_text(W // 2, H // 2 - 26, text="HULL BREACHED — GAME OVER", fill="#f87171", font=("Consolas", 18, "bold"))
+            canvas.create_text(W // 2, H // 2 + 8, text=f"Final Score: {int(state['score']):,}", fill="#fde047", font=("Consolas", 14, "bold"))
+            canvas.create_text(W // 2, H // 2 + 42, text="Press R to Play Again  ·  Esc to Quit", fill="#cbd5e1", font=("Consolas", 11))
+
+        root.after(16, _tick)
+
+    root.lift()
+    root.attributes("-topmost", True)
+    root.after(300, lambda: root.attributes("-topmost", False))
+    root.focus_force()
+    _tick()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    launch_gui_window()
 '''
     code = rename_primary_symbol_ast(code, default_name, target)
-    return code, target, "Playable pure-Python 2D ASCII Space Shooter engine (`SpaceShooterGame`) with movement, laser projectiles, wave spawning, collision scoring, HUD rendering, and auto-demo."
+    return code, target, "Playable 60 FPS tkinter Rocket Ship vs. Asteroids arcade game + headless `SpaceShooterGame` engine (WASD/Arrows to fly, Space to fire plasma lasers, fracturing asteroids, sparks, R to restart)."
 
 
 def _kernel_snake_grid_game(spec: CodingSpec) -> Tuple[str, str, str]:
@@ -1795,9 +2063,70 @@ class SnakeGame:
             grid[y][x] = "@" if idx == 0 else "o"
         border = "+" + ("-" * self.width) + "+"
         return "\\n".join([f"SCORE: {self.score}  LEN: {len(self.snake)}", border] + ["|" + "".join(r) + "|" for r in grid] + [border])
+
+
+def launch_gui_window() -> None:
+    """Open a playable tkinter Snake arcade window."""
+    import tkinter as tk
+
+    cell = 28
+    cols, rows = 20, 16
+    game = SnakeGame(width=cols, height=rows, seed=random.randint(1, 99999))
+    pending_dir: list[Optional[str]] = [None]
+
+    root = tk.Tk()
+    root.title("Aureon Arcade — Snake")
+    root.configure(bg="#090d16")
+    root.resizable(False, False)
+    canvas = tk.Canvas(root, width=cols * cell, height=rows * cell + 36, bg="#090d16", highlightthickness=0)
+    canvas.pack()
+
+    key_map = {"up": "up", "w": "up", "down": "down", "s": "down", "left": "left", "a": "left", "right": "right", "d": "right"}
+
+    def _on_key(ev: tk.Event) -> None:
+        nonlocal game
+        ks = (ev.keysym or "").lower()
+        if ks in key_map:
+            pending_dir[0] = key_map[ks]
+        elif ks == "r":
+            game = SnakeGame(width=cols, height=rows, seed=random.randint(1, 99999))
+            pending_dir[0] = None
+        elif ks == "escape":
+            root.destroy()
+
+    root.bind("<KeyPress>", _on_key)
+
+    def _loop() -> None:
+        if not game.game_over:
+            game.step(pending_dir[0])
+            pending_dir[0] = None
+        canvas.delete("all")
+        canvas.create_rectangle(0, 0, cols * cell, 36, fill="#0f172a", outline="")
+        canvas.create_text(12, 18, anchor="w", text=f"SCORE: {game.score}   LEN: {len(game.snake)}", fill="#34d399", font=("Consolas", 13, "bold"))
+        canvas.create_text(cols * cell - 12, 18, anchor="e", text="WASD/Arrows · R: Restart · Esc: Quit", fill="#94a3b8", font=("Consolas", 9))
+        if game.food is not None:
+            fx, fy = game.food
+            canvas.create_oval(fx * cell + 4, fy * cell + 40, (fx + 1) * cell - 4, (fy + 1) * cell + 32, fill="#f43f5e", outline="#fda4af")
+        for idx, (sx, sy) in enumerate(game.snake):
+            col = "#34d399" if idx == 0 else "#10b981"
+            canvas.create_rectangle(sx * cell + 2, sy * cell + 38, (sx + 1) * cell - 2, (sy + 1) * cell + 34, fill=col, outline="#064e3b")
+        if game.game_over:
+            canvas.create_text(cols * cell // 2, rows * cell // 2 + 18, text=f"GAME OVER (Score {game.score}) — Press R", fill="#fde047", font=("Consolas", 15, "bold"))
+        root.after(115, _loop)
+
+    root.lift()
+    root.attributes("-topmost", True)
+    root.after(300, lambda: root.attributes("-topmost", False))
+    root.focus_force()
+    _loop()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    launch_gui_window()
 '''
     code = rename_primary_symbol_ast(code, default_name, target)
-    return code, target, "Playable pure-Python ASCII Snake engine (`SnakeGame`) with collision detection, food spawning, growth, and HUD rendering."
+    return code, target, "Playable tkinter desktop Snake game + headless `SnakeGame` engine (WASD/Arrows, collision detection, food growth, R to restart)."
 
 
 def _kernel_tic_tac_toe_game(spec: CodingSpec) -> Tuple[str, str, str]:
@@ -1864,9 +2193,74 @@ class TicTacToeGame:
     def render_ascii(self) -> str:
         rows = [f" {self.board[r]} | {self.board[r+1]} | {self.board[r+2]} " for r in (0, 3, 6)]
         return "\\n---+---+---\\n".join(rows)
+
+
+def launch_gui_window() -> None:
+    """Open a playable tkinter Tic-Tac-Toe window against unbeatable Minimax AI."""
+    import tkinter as tk
+
+    game = TicTacToeGame()
+    root = tk.Tk()
+    root.title("Aureon Arcade — Tic-Tac-Toe (Minimax AI)")
+    root.configure(bg="#0f172a")
+    root.resizable(False, False)
+
+    status_var = tk.StringVar(value="Your turn (X) — Click any square")
+    tk.Label(root, textvariable=status_var, fg="#38bdf8", bg="#0f172a", font=("Consolas", 12, "bold"), pady=10).pack()
+    grid_f = tk.Frame(root, bg="#0f172a", padx=12, pady=6)
+    grid_f.pack()
+    btns: list[tk.Button] = []
+
+    def _sync() -> None:
+        for i, b in enumerate(btns):
+            v = game.board[i]
+            b.config(text=v, fg="#38bdf8" if v == "X" else "#f97316")
+        w = game.winner()
+        if w:
+            status_var.set(f"{w} wins! Click Reset to play again.")
+        elif game.is_draw():
+            status_var.set("Draw! Click Reset to play again.")
+        else:
+            status_var.set(f"Turn: {game.current_player}")
+
+    def _click(idx: int) -> None:
+        if not game.play(idx):
+            return
+        _sync()
+        if game.winner() is None and not game.is_draw():
+            ai_mv = game.best_ai_move()
+            if ai_mv >= 0:
+                game.play(ai_mv)
+            _sync()
+
+    for i in range(9):
+        btn = tk.Button(
+            grid_f, text=" ", width=4, height=2, font=("Consolas", 24, "bold"),
+            bg="#1e293b", fg="#f8fafc", activebackground="#334155",
+            command=lambda idx=i: _click(idx),
+        )
+        btn.grid(row=i // 3, column=i % 3, padx=4, pady=4)
+        btns.append(btn)
+
+    def _reset() -> None:
+        nonlocal game
+        game = TicTacToeGame()
+        _sync()
+
+    tk.Button(root, text="Reset Game", command=_reset, bg="#38bdf8", fg="#0f172a", font=("Consolas", 11, "bold"), padx=12, pady=4).pack(pady=10)
+    root.bind("<Escape>", lambda _e: root.destroy())
+    root.lift()
+    root.attributes("-topmost", True)
+    root.after(300, lambda: root.attributes("-topmost", False))
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    launch_gui_window()
 '''
     code = rename_primary_symbol_ast(code, default_name, target)
-    return code, target, "Playable pure-Python Tic-Tac-Toe engine (`TicTacToeGame`) with optimal minimax AI and ASCII board rendering."
+    return code, target, "Playable tkinter Tic-Tac-Toe desktop window + headless `TicTacToeGame` engine with unbeatable minimax AI."
 
 
 def _kernel_reverse_string(spec: CodingSpec) -> Tuple[str, str, str]:

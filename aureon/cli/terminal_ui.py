@@ -869,6 +869,26 @@ def render_enhanced_turn_card(
     console.print()
 
 
+def _clip_live_markdown_preview(text: str, max_lines: int) -> str:
+    """Keep Rich.Live streaming preview within terminal viewport height so transient=True clears cleanly on Windows."""
+    limit = max(6, int(max_lines))
+    lines = (text or "").splitlines()
+    if len(lines) <= limit:
+        return (text or "") + " ▍"
+    hidden = len(lines) - limit
+    head = lines[:-limit]
+    tail = lines[-limit:]
+    fence_lines = [ln.strip() for ln in head if ln.strip().startswith("```")]
+    in_code_block = (len(fence_lines) % 2) == 1
+    if in_code_block:
+        open_fence = fence_lines[-1] if fence_lines else "```"
+        body = "\n".join(tail)
+        tail_fences = sum(1 for ln in tail if ln.strip().startswith("```"))
+        closer = "\n```" if (tail_fences % 2) == 0 else ""
+        return f"*… streaming ({hidden} lines above) …*\n{open_fence}\n{body}{closer}"
+    return f"*… streaming ({hidden} lines above) …*\n" + "\n".join(tail) + " ▍"
+
+
 def stream_turn_with_live_panel(
     console: Console,
     engine: Any,
@@ -881,7 +901,7 @@ def stream_turn_with_live_panel(
     theme: UITheme | None = None,
     compact: bool = False,
 ) -> Dict[str, Any]:
-    """Stream tokens live inside a Rich.Live panel when on an interactive TTY, then render the final Turn Card."""
+    """Stream tokens live inside a viewport-bounded Rich.Live panel on interactive TTYs, then render the final Turn Card."""
     th = theme or get_ui_theme()
     if not sys.stdout.isatty():
         res = engine.complete(messages, max_tokens=max_tokens, peer_id=peer_id)
@@ -899,6 +919,7 @@ def stream_turn_with_live_panel(
     chunks: List[str] = []
     final_meta: Dict[str, Any] = {}
     usage_meta: Dict[str, Any] = {}
+    max_preview_lines = max(8, int(getattr(console.size, "height", 28) or 28) - 10)
 
     with Live(
         Panel(
@@ -918,9 +939,10 @@ def stream_turn_with_live_panel(
                 cur_txt = "".join(chunks)
                 elapsed_s = time.perf_counter() - t0
                 w_count = len(cur_txt.split())
+                preview_md = _clip_live_markdown_preview(cur_txt, max_preview_lines)
                 live.update(
                     Panel(
-                        Markdown(cur_txt + " ▍"),
+                        Markdown(preview_md),
                         title=f"[{th.primary}]◆ Aureon Flagship · Live Stream[/{th.primary}]",
                         subtitle=f"[dim]{w_count} words · {elapsed_s:.1f}s[/dim]",
                         border_style=th.border,

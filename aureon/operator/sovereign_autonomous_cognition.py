@@ -3299,7 +3299,8 @@ class SovereignAutonomousCognition:
                     ev_greet = (
                         f"status=online; hnc_step={hnc.get('step')}; lambda_t={hnc.get('lambda_t')}; "
                         f"gamma={hnc.get('coherence_gamma')}; autonomy=full; neural_voice=kokoro_ready. "
-                        "Greet naturally in 1-2 short plain-English sentences without dumping raw metrics."
+                        "The user is greeting YOU (Aureon). Greet them back warmly as Aureon in 1-2 short plain-English sentences; "
+                        "NEVER call the user 'Aureon' and do not dump raw metrics."
                     )
                     neural = query_aureon_7b(
                         norm,
@@ -3311,6 +3312,17 @@ class SovereignAutonomousCognition:
                         temperature=0.0,
                     )
                     candidate = (neural.get("text") or "").strip()
+                    # Never echo "Hi Aureon!" back at the user when they greeted Aureon by name
+                    m_self_greet = re.match(
+                        r"^\s*(hi|hello|hey|good\s+(?:morning|afternoon|evening)),?\s+aureon\b([!.,]?)(.*)$",
+                        candidate,
+                        re.I | re.S,
+                    )
+                    if m_self_greet:
+                        user_addr = f" {remembered_user_name}" if remembered_user_name else ""
+                        punct = m_self_greet.group(2) or "!"
+                        rest_g = m_self_greet.group(3)
+                        candidate = f"{m_self_greet.group(1)}{user_addr}{punct}{rest_g}".strip()
                     bad_phrases = ("rain strikes the iron roof", "call the lift", "i heard you:", "what can you do for me")
                     if (
                         neural.get("ok")
@@ -4967,14 +4979,28 @@ class SovereignAutonomousCognition:
                                 or re.search(
                                     r"\b(paradox|theorems?|inequality|principle|impossibility|asymmetry|"
                                     r"why\s+(?:does|do|can|cannot|is|are)|what\s+breaks|demon|incompleteness|"
-                                    r"halting\s+problem|no[- ]signal|no[- ]communication|"
+                                    r"halting\s+problem|no[- ]signal|no[- ]communication|entangl|worldline|"
+                                    r"proper\s+time|relativ|quantum|causality|landauer|entropy|"
                                     r"mycorrhiz|wood\s+wide|cryptochrome|magnetoreception|chemosynth|hydrothermal|"
                                     r"zooxanthell|bleaching|trophic|keystone|rubisco|photorespiration|"
                                     r"symbiosis|mutualism|photosynth|compare|contrast|synthesize|difference\s+between|\bvs\.?\b)\b",
                                     low_norm,
                                 )
                             )
-                            if is_complex_conceptual_prompt(norm) and (not looks_external_knowledge or wants_deep_conceptual):
+                            is_assistant_action_req = bool(
+                                re.search(
+                                    r"^\s*(?:please\s+)?(?:(?:can|could|will|would)\s+you\s+(?:please\s+)?)?"
+                                    r"(?:run|launch|open|start|play|execute|save|export|close|stop|restart|"
+                                    r"build|make|create|write|code|fix|repair|edit|patch|install|show|render|display)\b"
+                                    r"|\bin\s+a\s+(?:new\s+)?window\b",
+                                    low_norm,
+                                )
+                            )
+                            if (
+                                not is_assistant_action_req
+                                and is_complex_conceptual_prompt(norm)
+                                and (looks_external_knowledge or wants_deep_conceptual)
+                            ):
                                 tm = time.perf_counter()
                                 mr = run_unified_metacognitive_reasoning(
                                     norm,

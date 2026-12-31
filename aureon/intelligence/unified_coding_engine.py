@@ -99,6 +99,7 @@ ALLOWED_STDLIB_IMPORTS = frozenset(
         "string",
         "threading",
         "time",
+        "tkinter",
         "typing",
         "uuid",
         "zlib",
@@ -1359,9 +1360,31 @@ def run_unified_coding_engine(
     if spec.problem_family.endswith("_game") and verified_code:
         save_name = f"{spec.problem_family}.py"
         reply_parts.append(
-            f"How to save & run: run `aureon code \"{raw_prompt}\" -o {save_name}` (or `/code` then `/write {save_name}`) "
-            f"and run `!python {save_name}` to watch the ASCII arcade demo or import `{primary_symbol}`."
+            f"How to play in a window: reply `run the game in a new window` (or type `/play` in chat) to launch the "
+            f"interactive desktop arcade window immediately, or run `aureon code \"{raw_prompt}\" -o {save_name}` "
+            f"and `python {save_name}`."
         )
+    if (
+        ok
+        and verified_code
+        and re.search(
+            r"\b(?:and\s+)?(?:run|open|launch|play|start)\s+(?:it|the\s+game|this|that)?\s*in\s+a\s+(?:new\s+)?window\b",
+            raw_prompt,
+            re.I,
+        )
+    ):
+        try:
+            from aureon.intelligence.human_essentials import launch_verified_python_window
+
+            launch_rec = launch_verified_python_window(
+                verified_code,
+                user_request=raw_prompt,
+                slug_hint=primary_symbol or spec.problem_family,
+            )
+            if launch_rec.get("ok") and launch_rec.get("summary"):
+                reply_parts.append(str(launch_rec["summary"]))
+        except Exception:
+            pass
     if mycelia_recall.get("hit"):
         recalled_titles = [str(h.get("title") or "") for h in (mycelia_recall.get("hits") or [])[:3]]
         reply_parts.append(

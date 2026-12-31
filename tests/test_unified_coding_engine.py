@@ -390,3 +390,22 @@ def test_pass28_merge_intervals_topo_sort_and_inline_average_repair() -> None:
     assert fn_avg([10, 20, 30]) == 20.0
 
 
+def test_playable_tkinter_arcade_game_kernels_and_security_audit() -> None:
+    for prompt, expected_cls, expected_fam in (
+        ("can you build me a playable rocket ship game were you have to blow up astriods", "SpaceShooterGame", "arcade_shooter_game"),
+        ("can you build me a simple snake game in python", "SnakeGame", "snake_grid_game"),
+        ("write a python tic tac toe game", "TicTacToeGame", "tic_tac_toe_game"),
+    ):
+        res = run_unified_coding_engine(prompt, skip_llm_draft=True, allow_otf_network=False)
+        assert res["ok"] is True
+        assert res["problem_family"] == expected_fam
+        assert res["security_audit"]["ok"] is True
+        assert res["test_pilot"]["ok"] is True
+        code = res["verified_code"]
+        assert f"class {expected_cls}" in code
+        assert "def launch_gui_window" in code
+        assert "import tkinter as tk" in code
+        assert 'if __name__ == "__main__":' in code
+
+
+

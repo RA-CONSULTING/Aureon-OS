@@ -411,5 +411,26 @@ def test_empty_ollama_env_normalization_and_grounded_weather_fallback(monkeypatc
     assert "Right, straight off the live board in Belfast" not in out["reply"]
 
 
+def test_greeting_hi_aureon_never_calls_user_aureon(monkeypatch: pytest.MonkeyPatch) -> None:
+    import aureon.operator.sovereign_autonomous_cognition as sac
+
+    monkeypatch.setattr(
+        sac,
+        "query_aureon_7b",
+        lambda *a, **kw: {
+            "ok": True,
+            "text": "Hi Aureon! I'm online and ready whenever you are. What can I help you with?",
+            "elapsed_ms": 5,
+            "model": "aureon-7b-v65k",
+        },
+    )
+    cog = sac.SovereignAutonomousCognition()
+    out = cog.reason("hi aureon", peer_id="test_greet_self_echo")
+    assert out["route"] == "sovereign_greeting"
+    assert not out["reply"].lower().startswith("hi aureon")
+    assert "online and ready" in out["reply"].lower()
+
+
+
 
 
