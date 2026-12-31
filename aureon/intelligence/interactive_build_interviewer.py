@@ -67,6 +67,7 @@ class BuildInterviewSession:
     user_notes: List[str] = field(default_factory=list)
     auto_languages: List[str] = field(default_factory=list)
     compile_native: bool = True
+    market_research: Dict[str, Any] = field(default_factory=dict)
 
     def to_schematic_dict(self) -> Dict[str, Any]:
         """Convert the accumulated human answers into a structured 7-Layer Aureon System Schematic."""
@@ -103,6 +104,7 @@ class BuildInterviewSession:
             "auto_languages": langs,
             "features": list(dict.fromkeys(self.features)) or self._default_features(),
             "layers": layers,
+            "market_research": dict(self.market_research or {}),
             "user_notes": list(self.user_notes),
         }
 
@@ -664,8 +666,21 @@ def _format_round_2_followup(sess: BuildInterviewSession) -> str:
     )
 
 
-def _format_schematic_confirmation(sess: BuildInterviewSession) -> str:
+def _ensure_session_market_research(sess: BuildInterviewSession, *, allow_network: bool = False) -> Dict[str, Any]:
+    if not sess.market_research or (allow_network and sess.market_research.get("scan_mode") != "live_web_and_github"):
+        from aureon.intelligence.market_competitor_scanner import scan_market_and_competitors
+
+        q_ctx = " ".join([sess.initial_prompt, sess.brand_or_title, sess.trading_name, *sess.features[:6]]).strip()
+        sess.market_research = scan_market_and_competitors(q_ctx, domain=sess.domain, allow_network=allow_network)
+    return sess.market_research
+
+
+def _format_schematic_confirmation(sess: BuildInterviewSession, *, allow_network: bool = False) -> str:
+    from aureon.intelligence.market_competitor_scanner import format_market_research_markdown
+
+    mkt = _ensure_session_market_research(sess, allow_network=allow_network)
     sch = sess.to_schematic_dict()
+    mkt_md = format_market_research_markdown(mkt)
     feat_lines = "\n".join(f"  - {f}" for f in sch["features"])
     layer_lines = "\n".join(f"  - **{ly['layer']}:** {ly['detail']}" for ly in sch["layers"])
     scale_desc = (
@@ -695,6 +710,7 @@ def _format_schematic_confirmation(sess: BuildInterviewSession) -> str:
         f"({'will compile real native binaries locally' if sch['compile_native'] else 'source synthesis'})\n\n"
         f"### Core Features\n{feat_lines}\n\n"
         f"### 7-Layer Architecture Blueprint\n{layer_lines}\n\n"
+        f"{mkt_md}\n\n"
         f"**Ready for Aureon to build, compile, and back-test this entire system?**\n"
         f"Reply **`build it`** (or **`yes`**) to start — or tell me anything you'd like to add or change first!"
     )
@@ -704,6 +720,7 @@ def _execute_confirmed_build(sess: BuildInterviewSession, *, allow_network: bool
     from aureon.cli.studio_web_ui import compile_workspace_native_binaries
     from aureon.intelligence.swarm_system_builder import orchestrate_swarm_system_build
 
+    mkt = _ensure_session_market_research(sess, allow_network=allow_network)
     sch = sess.to_schematic_dict()
     master_prompt = sess.compile_master_prompt()
     sys_kind = "game" if sess.domain == "game" else ("website" if sess.domain == "website" else "saas")
@@ -713,6 +730,7 @@ def _execute_confirmed_build(sess: BuildInterviewSession, *, allow_network: bool
         "brand_or_title": sch["title"],
         "metadata_file": sess.metadata_file,
         "features": list(sch["features"]),
+        "market_research": mkt,
         "company_profile": {
             k: v
             for k, v in {
@@ -872,9 +890,9 @@ def try_interactive_build_interview(
             return {
                 "ok": True,
                 "mode": "interactive_build_interview_schematic",
-                "reply": "Updated your schematic with those changes!\n\n" + _format_schematic_confirmation(active),
-                "tools": ["interactive_build_interviewer"],
-                "sources": ["aureon/intelligence/interactive_build_interviewer.py"],
+                "reply": "Updated your schematic with those changes!\n\n" + _format_schematic_confirmation(active, allow_network=allow_network),
+                "tools": ["interactive_build_interviewer", "market_competitor_scanner"],
+                "sources": ["aureon/intelligence/interactive_build_interviewer.py", "aureon/intelligence/market_competitor_scanner.py"],
                 "extra": {"interview_stage": "confirm_schematic", "interview_schematic": active.to_schematic_dict()},
             }
 
@@ -895,9 +913,9 @@ def try_interactive_build_interview(
         return {
             "ok": True,
             "mode": "interactive_build_interview_schematic",
-            "reply": _format_schematic_confirmation(active),
-            "tools": ["interactive_build_interviewer"],
-            "sources": ["aureon/intelligence/interactive_build_interviewer.py"],
+            "reply": _format_schematic_confirmation(active, allow_network=allow_network),
+            "tools": ["interactive_build_interviewer", "market_competitor_scanner"],
+            "sources": ["aureon/intelligence/interactive_build_interviewer.py", "aureon/intelligence/market_competitor_scanner.py"],
             "extra": {"interview_stage": "confirm_schematic", "interview_schematic": active.to_schematic_dict()},
         }
 

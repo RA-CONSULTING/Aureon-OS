@@ -319,6 +319,7 @@ class FullStackBreakdownSchematic:
     project_rel_dir: str
     include_rust_crate: bool
     include_vite_scaffold: bool
+    market_research: Dict[str, Any] = field(default_factory=dict)
     elapsed_ms: int = 0
     created_utc: str = field(default_factory=lambda: datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
@@ -345,6 +346,7 @@ class FullStackBreakdownSchematic:
             "project_rel_dir": self.project_rel_dir,
             "include_rust_crate": self.include_rust_crate,
             "include_vite_scaffold": self.include_vite_scaffold,
+            "market_research": self.market_research,
             "elapsed_ms": self.elapsed_ms,
         }
 
@@ -640,6 +642,10 @@ def build_fullstack_breakdown_schematic(
         ],
     }
 
+    from aureon.intelligence.market_competitor_scanner import scan_market_and_competitors
+
+    market_research = scan_market_and_competitors(raw, domain="saas_app", allow_network=allow_network)
+
     return FullStackBreakdownSchematic(
         raw_prompt=raw,
         vertical=vertical,
@@ -654,6 +660,7 @@ def build_fullstack_breakdown_schematic(
         project_rel_dir=project_rel_dir,
         include_rust_crate=include_rust,
         include_vite_scaffold=include_vite,
+        market_research=market_research,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
 
@@ -699,6 +706,10 @@ def format_breakdown_schematic_markdown(
     ]
     if schematic.include_rust_crate:
         lines.append("- **Rust Companion Crate (`rust_engine/`):** `Cargo.toml` + `src/main.rs` weighted pipeline forecast scorer with Rust unit tests.")
+    if schematic.market_research:
+        from aureon.intelligence.market_competitor_scanner import format_market_research_markdown
+
+        lines.extend(["", format_market_research_markdown(schematic.market_research)])
 
     if backtest_receipt:
         sec_ok = backtest_receipt.get("security_audit_ok")

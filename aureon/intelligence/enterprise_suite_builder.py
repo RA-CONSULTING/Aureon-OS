@@ -37,6 +37,34 @@ import re
 from pathlib import Path
 from typing import Any, Dict
 
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_css_addons as _pro_css_ext,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_db_extension_py as _pro_db_ext,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_dialogs_html as _pro_dialogs_html,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_js_addons as _pro_js_ext,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_server_routes_get_py as _pro_srv_get,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_server_routes_patch_py as _pro_srv_patch,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_server_routes_post_py as _pro_srv_post,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_sidebar_nav_html as _pro_nav_html,
+)
+from aureon.intelligence.enterprise_pro_extensions import (
+    render_pro_views_and_dialogs_html as _pro_views_html,
+)
+
 _ENTERPRISE_SUITE_RE = re.compile(
     r"\b(?:full\s+crm\s+saas|enterprise\s+(?:crm|business|suite|platform|os|saas)|"
     r"business\s+software(?:\s+solution|\s+suite)?|complete\s+(?:crm|business)\s+(?:saas|suite|software|platform)|"
@@ -955,7 +983,7 @@ class AppDatabase:
             "tasks": tasks,
             "activities": activities,
         }}
-'''
+''' + _pro_db_ext()
 
 
 def render_enterprise_server_py(spec: Dict[str, Any]) -> str:
@@ -1055,7 +1083,7 @@ def create_server(
             qs = parse_qs(parsed.query)
 
             if path == "/api/health":
-                self._send_json(HTTPStatus.OK, {{"ok": True, "app": {title!r}, "vertical": "enterprise_business_os", "modules": 10}})
+                self._send_json(HTTPStatus.OK, {{"ok": True, "app": {title!r}, "vertical": "enterprise_business_os", "modules": 12}})
                 return
             if path in ("/api/dashboard", "/api/suite"):
                 q = (qs.get("q") or [""])[0]
@@ -1102,6 +1130,7 @@ def create_server(
             if path == "/api/tasks":
                 self._send_json(HTTPStatus.OK, {{"ok": True, "tasks": db.list_tasks()}})
                 return
+{_pro_srv_get()}
             if path == "/api/activities":
                 self._send_json(HTTPStatus.OK, {{"ok": True, "activities": db.list_activities()}})
                 return
@@ -1157,6 +1186,7 @@ def create_server(
                 if path == "/api/tasks":
                     self._send_json(HTTPStatus.CREATED, {{"ok": True, "task": db.create_task(body)}})
                     return
+{_pro_srv_post()}
                 self._send_json(HTTPStatus.NOT_FOUND, {{"ok": False, "error": "unknown_route"}})
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {{"ok": False, "error": str(exc)}})
@@ -1202,6 +1232,7 @@ def create_server(
                     updated = db.toggle_task(tid)
                     self._send_json(HTTPStatus.OK if updated else HTTPStatus.NOT_FOUND, {{"ok": bool(updated), "task": updated}})
                     return
+{_pro_srv_patch()}
                 self._send_json(HTTPStatus.NOT_FOUND, {{"ok": False, "error": "unknown_route"}})
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {{"ok": False, "error": str(exc)}})
@@ -1316,6 +1347,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
         <button type="button" class="nav-item" data-view="system">
           <span class="nav-label">10. Schematic &amp; API</span><span class="nav-badge">7L</span>
         </button>
+{_pro_nav_html()}
       </nav>
 
       <div class="sidebar-foot">
@@ -1556,6 +1588,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
             </div>
           </div>
         </section>
+{_pro_views_html(spec)}
       </main>
     </div>
   </div>
@@ -1690,6 +1723,8 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
     </div>
   </dialog>
 
+{_pro_dialogs_html()}
+
   <script type="module" src="app.js"></script>
 </body>
 </html>
@@ -1698,7 +1733,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
 
 def render_enterprise_css() -> str:
     """Modern responsive light-dark() CSS design system with container-queried tables & modal scroll lock."""
-    return ''':root {
+    return _pro_css_ext() + ''':root {
   color-scheme: light dark;
   --bg: light-dark(#f1f5f9, #060a14);
   --surface: light-dark(#ffffff, #0e1628);
@@ -2470,8 +2505,7 @@ for (const btn of $$("[data-theme-set]")) {{
   }});
 }}
 
-loadDashboard();
-'''
+''' + _pro_js_ext()
 
 
 def render_enterprise_backtest_py(spec: Dict[str, Any]) -> str:
@@ -2505,7 +2539,7 @@ def _req(url: str, method: str = "GET", body: dict | None = None) -> tuple[int, 
 
 def run_backtest() -> dict:
     passed = 0
-    total = 14
+    total = 18
     with tempfile.TemporaryDirectory(prefix="aureon_ent_bt_", ignore_cleanup_errors=True) as tmp:
         db_file = Path(tmp) / "backtest.sqlite3"
 
@@ -2517,7 +2551,7 @@ def run_backtest() -> dict:
         t1.start()
         try:
             st, raw = _req(f"{{base1}}/api/health")
-            assert st == 200 and json.loads(raw)["modules"] == 10
+            assert st == 200 and json.loads(raw)["modules"] == 12
             passed += 1
 
             st, html_raw = _req(f"{{base1}}/")
@@ -2577,6 +2611,26 @@ def run_backtest() -> dict:
             task = json.loads(raw)["task"]
             st2, raw2 = _req(f"{{base1}}/api/tasks/{{task['id']}}", method="PATCH", body={{}})
             assert st == 201 and st2 == 200 and json.loads(raw2)["task"]["status"] == "Done"
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/workflows")
+            wfs = json.loads(raw)["workflows"]
+            assert st == 200 and len(wfs) >= 4
+            st_r, raw_r = _req(f"{{base1}}/api/workflows/{{wfs[0]['id']}}/run", method="POST", body={{}})
+            assert st_r == 200 and json.loads(raw_r)["workflow"]["run_count"] >= 1
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/accounts/360?q=Backtest")
+            a360 = json.loads(raw)
+            assert st == 200 and a360["summary"]["deals_count"] >= 1
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/forecast")
+            assert st == 200 and len(json.loads(raw)["forecast"]) == 6
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/market-research")
+            assert st == 200 and "market_research" in json.loads(raw)
             passed += 1
         finally:
             srv1.shutdown()

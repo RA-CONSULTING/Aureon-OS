@@ -1621,12 +1621,19 @@ def materialize_and_backtest_fullstack_app(
             mutations_applied=fs_mutations,
         )
 
+    mkt_doc = (
+        (build_context or {}).get("market_research")
+        if isinstance((build_context or {}).get("market_research"), dict) and (build_context or {}).get("market_research")
+        else (schematic.market_research or {})
+    )
     schem_doc = schematic.to_dict()
     schem_doc["edition"] = edition
     schem_doc["variant_id"] = variant_id
     schem_doc["variant_seed"] = variant_seed
     schem_doc["novelty_audit"] = novelty.to_dict()
+    schem_doc["market_research"] = mkt_doc
     (base_dir / "schematic.json").write_text(json.dumps(schem_doc, indent=2), encoding="utf-8")
+    (base_dir / "market_research.json").write_text(json.dumps(mkt_doc, indent=2), encoding="utf-8")
 
     db_py = base_dir / "backend" / "database.py"
     srv_py = base_dir / "backend" / "server.py"
@@ -1648,6 +1655,7 @@ def materialize_and_backtest_fullstack_app(
 
     files_written: List[str] = [
         "schematic.json",
+        "market_research.json",
         "backend/database.py",
         "backend/server.py",
         "frontend/index.html",

@@ -87,6 +87,8 @@ CORE_SUBSYSTEM_MODULES: List[str] = [
     "aureon.intelligence.autonomous_cli_dispatcher",
     "aureon.intelligence.interactive_build_interviewer",
     "aureon.intelligence.enterprise_suite_builder",
+    "aureon.intelligence.enterprise_pro_extensions",
+    "aureon.intelligence.market_competitor_scanner",
     "aureon.intelligence.polyglot_language_learner",
     "aureon.intelligence.universal_language_atlas",
     "aureon.intelligence.fullstack_schematic",

@@ -129,6 +129,6 @@ def test_guided_interview_company_metadata_and_live_tweak_and_build(tmp_path: Pa
     assert bt["security_audit_ok"] is True
     assert bt["js_syntax_ok"] is True
     assert bt["backtest_ok"] is True
-    assert bt["backtest_passed"] == 14 and bt["backtest_total"] == 14
+    assert bt["backtest_passed"] == 18 and bt["backtest_total"] == 18
     assert bt["restart_persistence_verified"] is True
     assert "FAIL" not in str(bt.get("rust_check", ""))
