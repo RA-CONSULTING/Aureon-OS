@@ -1858,6 +1858,41 @@ class FlagshipAureonLLM:
                         "borrowed_model_fallback": False,
                     }
 
+        # Mode A6d: Autonomous Polyglot Language Learning & Crystallization
+        if enable_on_the_fly and last_user:
+            from aureon.intelligence.polyglot_language_learner import (
+                handle_standalone_learn_language,
+                is_standalone_learn_language_prompt,
+            )
+
+            if is_standalone_learn_language_prompt(last_user):
+                lr_res = handle_standalone_learn_language(last_user, allow_network=self.allow_network)
+                lr_reply = str(lr_res.get("reply") or "").strip()
+                lr_tools = ["polyglot_language_learner", "godel_prime_mycelia"]
+                lr_fb = _emit_turn_5wh(lr_reply, "polyglot_language_learning", lr_tools)
+                return {
+                    "ok": True,
+                    "blocked": False,
+                    "reply": lr_reply,
+                    "mode": "polyglot_language_learning",
+                    "backend": self.resolve_active_backend(),
+                    "context_meta": ctx_meta,
+                    "tools_executed": lr_tools,
+                    "polyglot_receipt": lr_res,
+                    "system_schematic": turn_schematic,
+                    "hnc_feedback": lr_fb,
+                    "on_the_fly_receipt": {
+                        "triggered": True,
+                        "sources_used": ["polyglot_language_learner", lr_res.get("project_dir") or "state/apps"],
+                        "tools_executed": lr_tools,
+                        "word_count": len(lr_reply.split()),
+                    },
+                    "elapsed_ms": int((time.perf_counter() - started) * 1000),
+                    "orders": 0,
+                    "observation_only": True,
+                    "borrowed_model_fallback": False,
+                }
+
         # Mode A7: Prompt-Time Compositional ECS Architecture Compiler & 6-Stage GPU Game Studio
         # Compiles genuinely distinct spatial topologies, parametric rigs & composable ECS modules!
         if (

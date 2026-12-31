@@ -203,12 +203,95 @@ def finalize_workspace_swarm_and_scale(
     *,
     system_kind: str,
     title: str,
+    prompt: str = "",
+    slug: str = "",
+    allow_network: bool = False,
+    enable_polyglot_and_assets: bool = True,
     drones_override: List[Dict[str, Any]] | None = None,
     execution_mode: str = "staged_parallel_waves",
     elapsed_ms: int = 0,
 ) -> tuple[Dict[str, Any], Dict[str, Any], str]:
-    """Compute exact on-disk Scale Telemetry + Swarm Drone Ledger, persist `scale_manifest.json`, and format Markdown."""
+    """Run polyglot language learning + KB/MB/GB procedural asset drones, measure exact on-disk scale, and persist `scale_manifest.json`."""
     root = Path(project_dir)
+    extra_drones: List[Dict[str, Any]] = []
+
+    if enable_polyglot_and_assets and prompt and system_kind in ("game", "saas", "website", "app"):
+        from aureon.intelligence.polyglot_language_learner import synthesize_polyglot_stack
+        from aureon.intelligence.procedural_scale_pipeline import (
+            detect_requested_scale_spec,
+            synthesize_procedural_scale_pack,
+        )
+
+        scale_spec = detect_requested_scale_spec(prompt)
+        use_slug = slug or root.name
+
+        def _run_poly() -> tuple[str, Dict[str, Any], int]:
+            tp = time.perf_counter()
+            out = synthesize_polyglot_stack(
+                root,
+                prompt=prompt,
+                title=title,
+                slug=use_slug,
+                system_kind=system_kind,
+                scale_tier=scale_spec["tier"],
+                allow_network=allow_network,
+            )
+            return "poly", out, int((time.perf_counter() - tp) * 1000)
+
+        def _run_assets() -> tuple[str, Dict[str, Any], int]:
+            ta = time.perf_counter()
+            out = synthesize_procedural_scale_pack(
+                root,
+                prompt=prompt,
+                title=title,
+                slug=use_slug,
+                system_kind=system_kind,
+            )
+            return "assets", out, int((time.perf_counter() - ta) * 1000)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_poly = pool.submit(_run_poly)
+            f_assets = pool.submit(_run_assets)
+            _, poly_out, poly_ms = f_poly.result()
+            _, asset_out, asset_ms = f_assets.result()
+
+        poly_files = list(poly_out.get("files") or [])
+        if poly_files:
+            poly_lines = sum(
+                len((root / f).read_text(encoding="utf-8", errors="ignore").splitlines())
+                for f in poly_files
+                if (root / f).is_file()
+            )
+            langs_names = [str(x.get("name") or x.get("key")) for x in (poly_out.get("languages_built") or [])]
+            learned_n = len(poly_out.get("newly_learned") or [])
+            extra_drones.append({
+                "drone_id": "drone_polyglot_learner",
+                "layer": "L3/L4",
+                "wave": 2,
+                "piece": f"Polyglot multi-language modules ({', '.join(langs_names[:6])})" + (f" + {learned_n} newly learned" if learned_n else ""),
+                "status": "PASS" if poly_out.get("ok") else "FAIL",
+                "files": poly_files,
+                "files_count": len(poly_files),
+                "lines": poly_lines,
+                "detail": f"{len(langs_names)} language(s), {learned_n} newly learned",
+                "elapsed_ms": poly_ms,
+            })
+
+        asset_files = list(asset_out.get("files") or [])
+        if asset_files:
+            extra_drones.append({
+                "drone_id": "drone_procedural_assets",
+                "layer": "L6",
+                "wave": 2,
+                "piece": f"KB→MB→GB procedural PBR textures, 3D GLB/OBJ meshes, WAV audio & SQLite data ({asset_out.get('tier', 'kb').upper()} · {asset_out.get('total_mb', 0):.2f} MB)",
+                "status": "PASS" if asset_out.get("ok") else "FAIL",
+                "files": asset_files,
+                "files_count": len(asset_files),
+                "lines": 0,
+                "detail": f"{asset_out.get('assets_count', 0)} verified assets, integrity={asset_out.get('integrity', {}).get('ok')}",
+                "elapsed_ms": asset_ms,
+            })
+
     scale_report = analyze_project_scale(root, system_kind=system_kind, title=title)
 
     if drones_override is not None:
@@ -227,15 +310,16 @@ def finalize_workspace_swarm_and_scale(
             }
             for d in drones_override
         ]
+        drones_clean.extend(extra_drones)
     else:
-        # Derive exact specialist-drone assembly ledger from the materialized layer stack
         _drone_meta = {
-            "L1": ("drone_schema_architect", "Data schema, blueprints, manifests & build configs"),
-            "L2": ("drone_backend_api", "Threaded HTTP/REST server, SQLite API & native launchers"),
-            "L3": ("drone_core_engine", "Core world/domain physics, multi-level state & routing"),
-            "L4": ("drone_systems_mechanics", "Composable ECS mechanics, rigs, Web Audio & services"),
-            "L5": ("drone_ui_presentation", "Semantic HTML5, CSS3 design system & Canvas/3D renderer"),
-            "L6": ("drone_qa_integrator", "Stage-0 AST security, syntax checks & live HTTP back-tests"),
+            "L1": ("drone_schema_architect", "SQL DDL, SQLite WAL/FTS5 warehouses, blueprints & manifests"),
+            "L2": ("drone_backend_api", "Threaded HTTP/REST server, Go microservices & native launchers"),
+            "L3": ("drone_core_engine", "Core world/domain physics, Rust/C++/TS/Zig & learned-language kernels"),
+            "L4": ("drone_systems_mechanics", "Composable ECS mechanics, GLSL/WGSL PBR shaders, Lua mods & services"),
+            "L5": ("drone_ui_presentation", "Semantic HTML5, CSS3 design system & Canvas/WebGL2 renderer"),
+            "L6": ("drone_procedural_assets", "Procedural PBR textures, 3D GLB/OBJ meshes, WAV audio & world chunks"),
+            "L7": ("drone_qa_integrator", "Stage-0 AST security, syntax checks & live HTTP restart back-tests"),
         }
         drones_clean = []
         for idx, ly in enumerate(scale_report.get("layer_stack") or [], start=1):
@@ -246,13 +330,13 @@ def finalize_workspace_swarm_and_scale(
             drones_clean.append({
                 "drone_id": did,
                 "layer": lid,
-                "wave": 1 if lid in ("L1", "L3") else (2 if lid in ("L2", "L4", "L5") else 3),
+                "wave": 1 if lid in ("L1", "L3") else (2 if lid in ("L2", "L4", "L5", "L6") else 3),
                 "piece": piece,
                 "status": "PASS",
                 "files": list(ly.get("files") or []),
                 "files_count": int(ly["files_count"]),
                 "lines": int(ly["total_lines"]),
-                "detail": f"{ly['files_count']} file(s), {ly['total_lines']} lines",
+                "detail": f"{ly['files_count']} file(s), {ly.get('human_size', '0 B')}, {ly['total_lines']} lines",
                 "elapsed_ms": 0,
             })
 
@@ -359,6 +443,7 @@ def inspect_latest_build_scale(prior_turns: Sequence[Dict[str, str]] | None = No
         target_dir,
         system_kind="workspace_inspection",
         title=target_dir.name,
+        enable_polyglot_and_assets=False,
     )
     rel = str(target_dir.relative_to(REPO_ROOT)).replace("\\", "/") if str(target_dir.resolve()).startswith(str(REPO_ROOT.resolve())) else str(target_dir).replace("\\", "/")
     reply = f"## Live Build Scale Audit — `{rel}/`\n\n{scale_md}"

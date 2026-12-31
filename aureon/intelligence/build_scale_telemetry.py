@@ -1,29 +1,31 @@
 #!/usr/bin/env python3
-"""Universal Build-Scale Telemetry, Code-Type Accounting, Layer-Stack Mapper & Puzzle Seam Verifier.
+"""Universal KB -> MB -> GB Build-Scale Telemetry, Polyglot Accounting, 7-Layer Mapper & Seam Verifier.
 
-Computes 100% real, on-disk structural accounting for EVERY system Aureon-OS builds —
-whether a multi-layer GPU Game, a Full-Stack SaaS Platform, a Desktop/Web App, or a
-Multi-Page Interactive Website:
+Computes 100% real, on-disk structural & footprint accounting for EVERY system Aureon-OS
+builds — Games, Full-Stack SaaS Platforms, Desktop/Web Apps, and Interactive Websites —
+spanning the full scale continuum from KB prototypes to MB studio packs to GB enterprise/AAA
+architectures:
 
-  1. Exact Code Accounting (scanned directly from materialized files on disk):
-       - Total files, total lines, executable non-blank/non-comment LOC, comment lines,
-         blank lines, bytes, and KB.
-       - Per-language / code-type breakdown (JavaScript ES Modules, Python, HTML5, CSS3,
-         Rust, SQL, Config/JSON/TOML) with file counts, LOC, % share, and KB.
-  2. Structural Complexity Accounting (AST + static lexical analysis):
-       - Classes, functions, ES exports/imports, REST API routes, SQLite tables,
-         HTML5 landmarks, CSS rule blocks, and automated test assertions.
-  3. 6-Layer Complex Architecture Stack Mapping (L1 -> L6):
-       - L1: Persistence, Data Schema & Blueprints
-       - L2: Backend Server, REST API & Native Compute
-       - L3: Core World, Domain Engine & Routing
-       - L4: Composable Systems, Mechanics, Audio & Services
-       - L5: UI, Graphics Renderer, Markup & Design System
-       - L6: Security, Verification & Live Back-Tests
-  4. Puzzle Seam Integrity Verification (`verify_puzzle_seams`):
-       - Verifies that every HTML `<script>`/`<link>` asset path resolves on disk,
-         every JS relative ES `import` resolves to an existing module whose exports match,
-         and every frontend `/api/...` fetch call binds to a real backend route.
+  1. Transparent Footprint Split (KB / MB / GB):
+       - Source Code (exact files, lines, non-blank/non-comment LOC, bytes across ALL languages
+         including Python, JS, TS, Rust, C++20, Go, GLSL, WGSL, SQL, Lua, Zig, C#, HTML5, CSS3,
+         and any dynamically learned language)
+       - Procedural 3D / Texture / Audio Assets (`.png`, `.bmp`, `.glb`, `.obj`, `.wav`, `.bin`)
+       - Indexed SQLite Databases (`.db`, `.sqlite`)
+  2. Structural Complexity Accounting (AST + static lexical parsing):
+       - Classes, functions, ES exports/imports, REST API routes, SQL tables, HTML5 landmarks,
+         CSS3 rules, shader entrypoints, and test assertions.
+  3. 7-Layer Complex Architecture Stack (`L1 -> L7`):
+       - L1: Persistence, SQL DDL, Data Warehouse & Blueprints
+       - L2: Backend Server, REST API & Polyglot Microservices
+       - L3: Core World, Domain, Routing & Native Compute Kernels
+       - L4: Composable Systems, Shaders, Mechanics & Services
+       - L5: UI, Graphics Renderer & Responsive Design System
+       - L6: Procedural Assets, 3D Meshes, PBR Textures & Studio Audio
+       - L7: Security, Polyglot Tests & Live Restart Back-Tests
+  4. Cross-Layer Puzzle Seam Integrity (`verify_puzzle_seams`):
+       - HTML relative asset links, ES module relative imports/exports, AND Frontend->Backend
+         REST API bindings (`fetch("/api/...")` and helper wrappers like `api("/api/...")`).
 
 Observation-only (`orders=0`, `observation_only=True`, zero external cloud LLMs).
 """
@@ -45,58 +47,131 @@ from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
 _IGNORE_DIRS = {"__pycache__", "node_modules", ".git", "target", ".venv", "dist", ".pytest_cache"}
-_IGNORE_EXTS = {".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3", ".pyc", ".pyo", ".png", ".jpg", ".ico", ".wasm"}
+_IGNORE_EXTS = {".db-wal", ".db-shm", ".pyc", ".pyo", ".ico"}
+
+_BINARY_ASSET_EXTS: Dict[str, Tuple[str, str]] = {
+    ".png": ("asset_texture", "PBR Textures (PNG/BMP)"),
+    ".bmp": ("asset_texture", "PBR Textures (PNG/BMP)"),
+    ".jpg": ("asset_texture", "PBR Textures (PNG/BMP)"),
+    ".glb": ("asset_3d_mesh", "3D Meshes (glTF 2.0 GLB / OBJ)"),
+    ".wav": ("asset_audio", "Studio Audio (PCM WAV)"),
+    ".bin": ("asset_world_chunk", "3D World / Spatial Field Chunks (AURF BIN)"),
+}
+
+_DATABASE_EXTS: Dict[str, Tuple[str, str]] = {
+    ".db": ("database_sqlite", "SQLite WAL + FTS5 Databases"),
+    ".sqlite": ("database_sqlite", "SQLite WAL + FTS5 Databases"),
+    ".sqlite3": ("database_sqlite", "SQLite WAL + FTS5 Databases"),
+}
 
 _LANG_MAP: Dict[str, Tuple[str, str]] = {
     ".js": ("javascript", "JavaScript (ES Modules)"),
     ".mjs": ("javascript", "JavaScript (ES Modules)"),
-    ".ts": ("typescript", "TypeScript"),
+    ".ts": ("typescript", "TypeScript (Strict SDK)"),
     ".tsx": ("typescript", "TypeScript JSX"),
     ".py": ("python", "Python (Backend / Automation / Tests)"),
     ".html": ("html", "HTML5 (Semantic Markup)"),
     ".htm": ("html", "HTML5 (Semantic Markup)"),
     ".css": ("css", "CSS3 (Layout & Design System)"),
-    ".rs": ("rust", "Rust (Native Compute Crate)"),
-    ".sql": ("sql", "SQL (Relational Schema)"),
-    ".json": ("config", "JSON / TOML (Blueprints & Manifests)"),
-    ".toml": ("config", "JSON / TOML (Blueprints & Manifests)"),
-    ".yaml": ("config", "Config (YAML)"),
-    ".yml": ("config", "Config (YAML)"),
+    ".rs": ("rust", "Rust (Native Systems Kernel)"),
+    ".cpp": ("cpp", "C++20 (Native SIMD Core)"),
+    ".hpp": ("cpp", "C++20 (Native SIMD Core)"),
+    ".h": ("cpp", "C++20 (Native SIMD Core)"),
+    ".go": ("go", "Go (Concurrent Microservice)"),
+    ".glsl": ("glsl", "GLSL (WebGL2 PBR Shaders)"),
+    ".wgsl": ("wgsl", "WGSL (WebGPU Compute Shaders)"),
+    ".sql": ("sql", "SQL (Relational DDL & Views)"),
+    ".lua": ("lua", "Lua 5.4 (Modding & Scripting)"),
+    ".zig": ("zig", "Zig (Comptime Systems Kernel)"),
+    ".cs": ("csharp", "C# (.NET 8 Engine Core)"),
+    ".csproj": ("config", "Build Configs & Manifests"),
+    ".obj": ("asset_3d_mesh", "3D Meshes (glTF 2.0 GLB / OBJ)"),
+    ".ex": ("elixir", "Elixir (Learned — BEAM OTP)"),
+    ".jl": ("julia", "Julia (Learned — Numerical JIT)"),
+    ".nim": ("nim", "Nim (Learned — Compiled Systems)"),
+    ".odin": ("odin", "Odin (Learned — Data-Oriented)"),
+    ".gleam": ("gleam", "Gleam (Learned — Typed BEAM)"),
+    ".hs": ("haskell", "Haskell (Learned — Pure Functional)"),
+    ".kt": ("kotlin", "Kotlin (Learned — JVM OOP)"),
+    ".swift": ("swift", "Swift (Learned — Compiled)"),
+    ".sol": ("solidity", "Solidity (Learned — EVM Contract)"),
+    ".rb": ("ruby", "Ruby (Learned — Dynamic OOP)"),
+    ".scala": ("scala", "Scala (Learned — Functional OOP)"),
+    ".mojo": ("mojo", "Mojo (Learned — AI SIMD)"),
+    ".erl": ("erlang", "Erlang (Learned — Actor OTP)"),
+    ".f90": ("fortran", "Fortran (Learned — HPC Array)"),
+    ".v": ("vlang", "V (Learned — Systems)"),
+    ".json": ("config", "Build Configs & Manifests"),
+    ".toml": ("config", "Build Configs & Manifests"),
+    ".yaml": ("config", "Build Configs & Manifests"),
+    ".yml": ("config", "Build Configs & Manifests"),
+    ".mod": ("config", "Build Configs & Manifests"),
+    ".txt": ("config", "Build Configs & Manifests"),
     ".md": ("docs", "Markdown Docs"),
 }
 
 _LAYER_ORDER: List[Tuple[str, str, str]] = [
-    ("L1", "Persistence, Schema & Blueprints", "SQLite WAL schemas, seed data, manifests & build configs"),
-    ("L2", "Backend Server, API & Native Compute", "Threaded HTTP/REST servers, launchers & optional Rust crates"),
-    ("L3", "Core World, Domain & Routing Engine", "Config, multi-level worlds, entity physics, state & SPA router"),
-    ("L4", "Composable Systems, Mechanics & Services", "Atomic ECS systems, rigs, Web Audio, forms/API & edition layers"),
-    ("L5", "UI, Graphics Renderer & Design System", "Semantic HTML5, responsive CSS3, Canvas/3D renderer & entry UI"),
-    ("L6", "Security, QA & Live Back-Tests", "Automated live HTTP + SQLite restart persistence verification"),
+    ("L1", "Persistence, SQL DDL, Warehouse & Blueprints", "SQLite WAL/FTS5 warehouses, SQL schemas, manifests & build configs"),
+    ("L2", "Backend Server, REST API & Polyglot Services", "Threaded HTTP/REST servers, Go gateways & local launchers"),
+    ("L3", "Core World, Domain & Native Compute Kernels", "Core simulation/routing, Rust/C++/Zig/C#/TS SDK & learned-language kernels"),
+    ("L4", "Composable Systems, Shaders & Mechanics", "Atomic ECS systems, GLSL/WGSL PBR/compute shaders, Lua mods, forms & audio"),
+    ("L5", "UI, Graphics Renderer & Design System", "Semantic HTML5, responsive CSS3, Canvas/WebGL2 renderer & entry UI"),
+    ("L6", "Procedural Assets, 3D Meshes, Textures & Audio", "PBR texture atlases, glTF 2.0/OBJ 3D meshes, studio WAV stems & terrain chunks"),
+    ("L7", "Security, Polyglot Tests & Live Back-Tests", "Automated live HTTP + SQLite restart persistence & polyglot test suites"),
 ]
+
+
+def format_human_bytes(n_bytes: int) -> str:
+    """Format exact bytes cleanly as B / KB / MB / GB."""
+    b = max(0, int(n_bytes))
+    if b >= 1024 * 1024 * 1024:
+        return f"{b / (1024.0 ** 3):.2f} GB"
+    if b >= 1024 * 1024:
+        return f"{b / (1024.0 ** 2):.2f} MB"
+    if b >= 1024:
+        return f"{b / 1024.0:.1f} KB"
+    return f"{b} B"
 
 
 def _classify_layer(rel_posix: str) -> str:
     low = rel_posix.lower()
     name = Path(low).name
-    if low.startswith("tests/") or name.startswith("test_"):
+    ext = Path(low).suffix
+    if low.startswith("tests/") or name.startswith("test_") or name.endswith("_test.go") or "/tests/" in low:
+        return "L7"
+    if low.startswith("assets/") or ext in _BINARY_ASSET_EXTS or ext == ".obj":
         return "L6"
     if (
-        name in ("database.py", "blueprint.json", "schematic.json", "scale_manifest.json", "package.json", "vite.config.js", "cargo.toml")
-        or name.endswith(".sql")
-        or name.endswith(".toml")
+        ext in _DATABASE_EXTS
+        or ext in (".sql", ".toml", ".csproj")
+        or name in (
+            "database.py",
+            "blueprint.json",
+            "schematic.json",
+            "scale_manifest.json",
+            "polyglot_manifest.json",
+            "package.json",
+            "vite.config.js",
+            "tsconfig.json",
+            "cargo.toml",
+            "go.mod",
+            "cmakelists.txt",
+            "language_profile.json",
+        )
     ):
         return "L1"
-    if low.startswith("rust_engine/") or name.endswith(".rs"):
-        return "L4"
-    if low.startswith("backend/") or name.startswith("launch_"):
+    if low.startswith(("backend/", "go_service/")) or name.startswith("launch_"):
         return "L2"
     if (
-        name in ("config.js", "levels.js", "world.js", "entities.js", "engine.js", "site_config.js", "router.js", "state.js", "app.js")
+        low.startswith(("rust_engine/", "cpp_core/", "ts_sdk/", "zig_core/", "csharp_core/", "polyglot_"))
+        or name in ("config.js", "levels.js", "world.js", "entities.js", "engine.js", "site_config.js", "router.js", "state.js", "app.js")
         or low.endswith("/core.js")
     ):
         return "L3"
     if (
-        name.startswith("system_")
+        low.startswith(("shaders/", "scripts_lua/"))
+        or ext in (".glsl", ".wgsl", ".lua")
+        or name.startswith("system_")
         or name in (
             "edition_systems.js",
             "edition_features.js",
@@ -111,9 +186,9 @@ def _classify_layer(rel_posix: str) -> str:
         )
     ):
         return "L4"
-    if name.endswith((".html", ".htm", ".css")) or name in ("game.js", "renderer.js", "main.js"):
+    if ext in (".html", ".htm", ".css") or name in ("game.js", "renderer.js", "main.js"):
         return "L5"
-    if low.endswith(".json"):
+    if ext == ".json":
         return "L1"
     return "L4"
 
@@ -130,11 +205,11 @@ def _count_lines_by_lang(text: str, lang_key: str) -> Tuple[int, int, int, int]:
         if not s:
             blank += 1
             continue
-        if lang_key == "python":
+        if lang_key in ("python", "elixir", "julia", "nim", "ruby", "mojo"):
             if s.startswith("#"):
                 comment += 1
                 continue
-        elif lang_key in ("javascript", "typescript", "css", "rust"):
+        elif lang_key in ("javascript", "typescript", "css", "rust", "cpp", "go", "glsl", "wgsl", "zig", "csharp", "odin", "gleam", "kotlin", "swift", "solidity", "scala", "vlang"):
             if in_block:
                 comment += 1
                 if "*/" in s:
@@ -152,7 +227,7 @@ def _count_lines_by_lang(text: str, lang_key: str) -> Tuple[int, int, int, int]:
             if s.startswith("<!--"):
                 comment += 1
                 continue
-        elif lang_key == "sql" and s.startswith("--"):
+        elif lang_key in ("sql", "lua", "haskell") and s.startswith("--"):
             comment += 1
             continue
     code = max(0, total - blank - comment)
@@ -160,7 +235,7 @@ def _count_lines_by_lang(text: str, lang_key: str) -> Tuple[int, int, int, int]:
 
 
 def _inspect_file_symbols(text: str, lang_key: str, rel_posix: str) -> Dict[str, int]:
-    """Parse real structural symbols (classes, functions, exports, routes, SQL tables, assertions)."""
+    """Parse real structural symbols across Python, JS/TS, Rust, C++, Go, Shaders, SQL, HTML, CSS."""
     sym: Dict[str, int] = {
         "classes": 0,
         "functions": 0,
@@ -170,6 +245,7 @@ def _inspect_file_symbols(text: str, lang_key: str, rel_posix: str) -> Dict[str,
         "sql_tables": 0,
         "html_landmarks": 0,
         "css_rules": 0,
+        "shaders": 0,
         "test_assertions": 0,
     }
     if lang_key == "python":
@@ -182,33 +258,53 @@ def _inspect_file_symbols(text: str, lang_key: str, rel_posix: str) -> Dict[str,
                     sym["functions"] += 1
         except SyntaxError:
             pass
-        sym["sql_tables"] = len(re.findall(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[a-zA-Z_][a-zA-Z0-9_]*", text, re.I))
+        sym["sql_tables"] = len(re.findall(r"CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[a-zA-Z_][a-zA-Z0-9_]*", text, re.I))
         if "server.py" in rel_posix.lower():
             routes = set(re.findall(r'["\'](/api/[a-zA-Z0-9_./-]+)["\']', text))
             sym["api_routes"] = len(routes)
         if rel_posix.lower().startswith("tests/") or Path(rel_posix).name.startswith("test_"):
             sym["test_assertions"] = len(re.findall(r"\b(?:assert\s+|record\(|check\()", text))
     elif lang_key in ("javascript", "typescript"):
-        sym["classes"] = len(re.findall(r"\bclass\s+[A-Z][A-Za-z0-9_]*", text))
+        sym["classes"] = len(re.findall(r"\b(?:class|interface)\s+[A-Z][A-Za-z0-9_]*", text))
         sym["functions"] = len(re.findall(r"\b(?:export\s+)?(?:async\s+)?function\s+[A-Za-z_$][A-Za-z0-9_$]*", text)) + len(
             re.findall(r"\bconst\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=\s*(?:async\s*)?\([^)]*\)\s*=>", text)
         )
-        sym["es_exports"] = len(re.findall(r"^\s*export\s+(?:default\s+|function|async\s+function|const|let|class|\{)", text, re.M))
+        sym["es_exports"] = len(re.findall(r"^\s*export\s+(?:default\s+|function|async\s+function|const|let|class|interface|type|\{)", text, re.M))
         sym["es_imports"] = len(re.findall(r"^\s*import\s+.+?\s+from\s+[\"']", text, re.M))
     elif lang_key == "html":
-        sym["html_landmarks"] = len(re.findall(r"<(?:header|nav|main|section|article|aside|footer|dialog|canvas|form|table)\b", text, re.I))
+        sym["html_landmarks"] = len(re.findall(r"<(?:header|nav|main|section|article|aside|footer|dialog|canvas|form|table|search)\b", text, re.I))
     elif lang_key == "css":
         sym["css_rules"] = len(re.findall(r"[^{}@/\n][^{}\n]*\{", text))
     elif lang_key == "rust":
         sym["classes"] = len(re.findall(r"\b(?:pub\s+)?(?:struct|enum)\s+[A-Z][A-Za-z0-9_]*", text))
         sym["functions"] = len(re.findall(r"\b(?:pub\s+)?fn\s+[a-z_][a-zA-Z0-9_]*", text))
         sym["test_assertions"] = len(re.findall(r"\bassert(?:_eq|_ne)?!", text))
+    elif lang_key == "cpp":
+        sym["classes"] = len(re.findall(r"\b(?:class|struct)\s+[A-Z][A-Za-z0-9_]*", text))
+        sym["functions"] = len(re.findall(r"\b[A-Za-z_][A-Za-z0-9_:<>]*\s+[A-Za-z_][A-Za-z0-9_:]*\s*\([^;]*\)\s*(?:const|noexcept)?\s*\{", text))
+        sym["test_assertions"] = len(re.findall(r"\bassert\s*\(", text))
+    elif lang_key == "go":
+        sym["classes"] = len(re.findall(r"\btype\s+[A-Z][A-Za-z0-9_]*\s+struct\b", text))
+        sym["functions"] = len(re.findall(r"\bfunc\s+[A-Za-z_][A-Za-z0-9_]*", text))
+    elif lang_key in ("glsl", "wgsl"):
+        sym["shaders"] = 1
+        sym["functions"] = len(re.findall(r"\b(?:void|float|vec\d|fn)\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", text))
+    elif lang_key == "sql":
+        sym["sql_tables"] = len(re.findall(r"CREATE\s+(?:VIRTUAL\s+)?(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?[a-zA-Z_][a-zA-Z0-9_]*", text, re.I))
+    elif lang_key in ("zig", "lua", "csharp", "elixir", "julia", "nim", "odin", "gleam", "solidity", "haskell"):
+        sym["functions"] = len(re.findall(r"\b(?:pub\s+fn|fn|function|def|proc|contract)\s+[A-Za-z_][A-Za-z0-9_.]*", text))
     return sym
 
 
-def _classify_scale_tier(total_lines: int, active_layers: int, code_type_count: int) -> Tuple[str, str]:
-    if total_lines >= 3000 and active_layers >= 5:
-        return "MEGA_SCALE", "Mega-Scale Multi-Layer Architecture"
+def _classify_scale_tier(total_bytes: int, total_lines: int, active_layers: int, code_type_count: int) -> Tuple[str, str]:
+    gb = 1024 * 1024 * 1024
+    mb = 1024 * 1024
+    if total_bytes >= gb:
+        return "GB_AAA_ENTERPRISE", "Gigabyte-Scale Studio / Enterprise Architecture"
+    if total_bytes >= 100 * mb:
+        return "HEAVY_MB_STUDIO", "Heavy Multi-Hundred-MB Studio Suite"
+    if total_bytes >= mb and active_layers >= 5:
+        return "MB_PRODUCTION_SUITE", "Megabyte-Scale Polyglot Production Suite"
     if total_lines >= 1600 and active_layers >= 5:
         return "FULL_SCALE_PRODUCTION", "Full-Scale Production Suite"
     if total_lines >= 800 and active_layers >= 4:
@@ -219,7 +315,7 @@ def _classify_scale_tier(total_lines: int, active_layers: int, code_type_count: 
 
 
 def verify_puzzle_seams(project_dir: str | Path) -> Dict[str, Any]:
-    """Verify every puzzle seam connects cleanly across HTML assets, ES imports/exports, and REST APIs."""
+    """Verify every cross-layer puzzle seam connects cleanly across HTML assets, ES imports/exports, and REST APIs."""
     root = Path(project_dir)
     if not root.is_dir():
         return {"ok": False, "seams_checked": 0, "seams_passed": 0, "broken_seams": ["missing_project_dir"]}
@@ -266,7 +362,6 @@ def verify_puzzle_seams(project_dir: str | Path) -> Dict[str, Any]:
             if target not in export_cache:
                 export_cache[target] = target.read_text(encoding="utf-8", errors="ignore")
             target_src = export_cache[target]
-            # Verify named imports `{ a, b }` actually exist as exports in the target module
             m_named = re.search(r"\{([^}]+)\}", clause)
             missing_syms: List[str] = []
             if m_named:
@@ -286,7 +381,7 @@ def verify_puzzle_seams(project_dir: str | Path) -> Dict[str, Any]:
                 seams_passed += 1
                 js_imports.append(f"{rel_js} -> {spec}")
 
-    # 3. Frontend fetch('/api/...') -> Backend `backend/server.py` route seams
+    # 3. Frontend REST API seams (`fetch("/api/...")` AND wrapper calls like `api("/api/...")`)
     srv_file = root / "backend" / "server.py"
     if srv_file.is_file():
         srv_src = srv_file.read_text(encoding="utf-8", errors="ignore")
@@ -295,7 +390,7 @@ def verify_puzzle_seams(project_dir: str | Path) -> Dict[str, Any]:
             if any(part in _IGNORE_DIRS for part in js_file.parts):
                 continue
             txt = js_file.read_text(encoding="utf-8", errors="ignore")
-            for ep in re.findall(r"""fetch\(\s*[`"'](/api/[a-zA-Z0-9_.-]+)""", txt):
+            for ep in re.findall(r"""\b(?:fetch|fetchJson|api|apiFetch|requestJson)\(\s*[`"'](/api/[a-zA-Z0-9_.-]+)""", txt):
                 if ep in seen_apis:
                     continue
                 seen_apis.add(ep)
@@ -324,7 +419,7 @@ def analyze_project_scale(
     system_kind: str = "system",
     title: str = "",
 ) -> Dict[str, Any]:
-    """Scan a materialized project directory on disk and compute exact LOC, code types, layers & seams."""
+    """Scan a materialized project directory on disk and compute exact KB/MB/GB footprint, LOC, polyglot types & 7 layers."""
     root = Path(project_dir)
     files_detail: List[Dict[str, Any]] = []
     by_lang: Dict[str, Dict[str, Any]] = {}
@@ -338,19 +433,33 @@ def analyze_project_scale(
             "code_lines": 0,
             "bytes": 0,
             "kb": 0.0,
+            "human_size": "0 B",
             "pct_lines": 0.0,
+            "pct_bytes": 0.0,
             "files": [],
         }
         for lid, lname, lrole in _LAYER_ORDER
     }
     totals = {
         "files_count": 0,
+        "source_files_count": 0,
+        "asset_files_count": 0,
+        "database_files_count": 0,
         "total_lines": 0,
         "code_lines": 0,
         "comment_lines": 0,
         "blank_lines": 0,
+        "source_bytes": 0,
+        "assets_bytes": 0,
+        "database_bytes": 0,
         "total_bytes": 0,
         "total_kb": 0.0,
+        "total_mb": 0.0,
+        "total_gb": 0.0,
+        "source_human": "0 B",
+        "assets_human": "0 B",
+        "database_human": "0 B",
+        "total_human": "0 B",
     }
     symbols_total: Dict[str, int] = {
         "classes": 0,
@@ -361,6 +470,7 @@ def analyze_project_scale(
         "sql_tables": 0,
         "html_landmarks": 0,
         "css_rules": 0,
+        "shaders": 0,
         "test_assertions": 0,
     }
 
@@ -374,19 +484,46 @@ def analyze_project_scale(
             if ext in _IGNORE_EXTS:
                 continue
             rel_posix = str(p.relative_to(root)).replace("\\", "/")
-            # Do not double-count scale_manifest.json itself if already written from a previous scan
             if rel_posix == "scale_manifest.json":
                 continue
+
             try:
-                raw_bytes = p.read_bytes()
-                text = raw_bytes.decode("utf-8", errors="ignore")
+                n_bytes = int(p.stat().st_size)
             except Exception:
                 continue
-            lang_key, lang_label = _LANG_MAP.get(ext, ("other", f"Other ({ext or 'text'})"))
             layer_id = _classify_layer(rel_posix)
-            t_lines, c_lines, cm_lines, bl_lines = _count_lines_by_lang(text, lang_key)
-            n_bytes = len(raw_bytes)
-            sym = _inspect_file_symbols(text, lang_key, rel_posix)
+
+            is_binary_asset = ext in _BINARY_ASSET_EXTS
+            is_db_file = ext in _DATABASE_EXTS
+            is_obj_mesh = ext == ".obj"
+
+            t_lines = c_lines = cm_lines = bl_lines = 0
+            sym: Dict[str, int] = {}
+
+            if is_binary_asset:
+                lang_key, lang_label = _BINARY_ASSET_EXTS[ext]
+                totals["asset_files_count"] += 1
+                totals["assets_bytes"] += n_bytes
+            elif is_db_file:
+                lang_key, lang_label = _DATABASE_EXTS[ext]
+                totals["database_files_count"] += 1
+                totals["database_bytes"] += n_bytes
+            else:
+                lang_key, lang_label = _LANG_MAP.get(ext, (ext.lstrip(".") or "other", f"Code ({ext or 'text'})"))
+                if is_obj_mesh:
+                    totals["asset_files_count"] += 1
+                    totals["assets_bytes"] += n_bytes
+                else:
+                    totals["source_files_count"] += 1
+                    totals["source_bytes"] += n_bytes
+                    # Read text cleanly only for non-giant source files
+                    if n_bytes <= 8 * 1024 * 1024:
+                        try:
+                            text = p.read_text(encoding="utf-8", errors="ignore")
+                            t_lines, c_lines, cm_lines, bl_lines = _count_lines_by_lang(text, lang_key)
+                            sym = _inspect_file_symbols(text, lang_key, rel_posix)
+                        except Exception:
+                            pass
 
             files_detail.append({
                 "path": rel_posix,
@@ -396,7 +533,7 @@ def analyze_project_scale(
                 "total_lines": t_lines,
                 "code_lines": c_lines,
                 "bytes": n_bytes,
-                "kb": round(n_bytes / 1024.0, 2),
+                "human_size": format_human_bytes(n_bytes),
                 "symbols": {k: v for k, v in sym.items() if v > 0},
             })
 
@@ -414,12 +551,15 @@ def analyze_project_scale(
                 by_lang[lang_key] = {
                     "language": lang_key,
                     "label": lang_label,
+                    "is_asset_or_db": bool(is_binary_asset or is_db_file or is_obj_mesh),
                     "files_count": 0,
                     "total_lines": 0,
                     "code_lines": 0,
                     "bytes": 0,
                     "kb": 0.0,
+                    "human_size": "0 B",
                     "pct_lines": 0.0,
+                    "pct_bytes": 0.0,
                     "files": [],
                 }
             lg = by_lang[lang_key]
@@ -437,28 +577,61 @@ def analyze_project_scale(
             ly["files"].append(rel_posix)
 
     totals["total_kb"] = round(totals["total_bytes"] / 1024.0, 2)
-    denom = max(1, totals["total_lines"])
+    totals["total_mb"] = round(totals["total_bytes"] / (1024.0 * 1024.0), 3)
+    totals["total_gb"] = round(totals["total_bytes"] / (1024.0 ** 3), 4)
+    totals["source_human"] = format_human_bytes(totals["source_bytes"])
+    totals["assets_human"] = format_human_bytes(totals["assets_bytes"])
+    totals["database_human"] = format_human_bytes(totals["database_bytes"])
+    totals["total_human"] = format_human_bytes(totals["total_bytes"])
 
-    code_types_sorted = sorted(by_lang.values(), key=lambda x: (-x["total_lines"], x["language"]))
-    for lg in code_types_sorted:
-        lg["kb"] = round(lg["bytes"] / 1024.0, 2)
-        lg["pct_lines"] = round((lg["total_lines"] / denom) * 100.0, 1)
+    denom_lines = max(1, totals["total_lines"])
+    denom_bytes = max(1, totals["total_bytes"])
+
+    code_types_sorted = sorted(
+        [x for x in by_lang.values() if not x["is_asset_or_db"]],
+        key=lambda x: (-x["total_lines"], x["language"]),
+    )
+    asset_types_sorted = sorted(
+        [x for x in by_lang.values() if x["is_asset_or_db"]],
+        key=lambda x: (-x["bytes"], x["language"]),
+    )
+    for bucket in (code_types_sorted, asset_types_sorted):
+        for lg in bucket:
+            lg["kb"] = round(lg["bytes"] / 1024.0, 2)
+            lg["human_size"] = format_human_bytes(lg["bytes"])
+            lg["pct_lines"] = round((lg["total_lines"] / denom_lines) * 100.0, 1)
+            lg["pct_bytes"] = round((lg["bytes"] / denom_bytes) * 100.0, 1)
 
     layers_list: List[Dict[str, Any]] = []
     active_layers = 0
     for lid, _lname, _lrole in _LAYER_ORDER:
         ly = by_layer[lid]
         ly["kb"] = round(ly["bytes"] / 1024.0, 2)
-        ly["pct_lines"] = round((ly["total_lines"] / denom) * 100.0, 1)
+        ly["human_size"] = format_human_bytes(ly["bytes"])
+        ly["pct_lines"] = round((ly["total_lines"] / denom_lines) * 100.0, 1)
+        ly["pct_bytes"] = round((ly["bytes"] / denom_bytes) * 100.0, 1)
         if ly["files_count"] > 0:
             active_layers += 1
         layers_list.append(ly)
 
     seams = verify_puzzle_seams(root)
-    tier_code, tier_label = _classify_scale_tier(totals["total_lines"], active_layers, len(code_types_sorted))
+    tier_code, tier_label = _classify_scale_tier(
+        totals["total_bytes"],
+        totals["total_lines"],
+        active_layers,
+        len(code_types_sorted),
+    )
+
+    polyglot_manifest: Dict[str, Any] = {}
+    pm_path = root / "polyglot_manifest.json"
+    if pm_path.is_file():
+        try:
+            polyglot_manifest = json.loads(pm_path.read_text(encoding="utf-8"))
+        except Exception:
+            polyglot_manifest = {}
 
     return {
-        "schema": "aureon.build_scale_telemetry.v1",
+        "schema": "aureon.build_scale_telemetry.v2",
         "measured_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "system_kind": system_kind,
         "title": title or root.name,
@@ -470,8 +643,11 @@ def analyze_project_scale(
         "total_layers_count": len(_LAYER_ORDER),
         "code_types_count": len(code_types_sorted),
         "code_types": code_types_sorted,
+        "asset_types_count": len(asset_types_sorted),
+        "asset_types": asset_types_sorted,
         "layer_stack": layers_list,
         "complexity_symbols": symbols_total,
+        "polyglot_summary": polyglot_manifest,
         "puzzle_seams": seams,
         "files": files_detail,
     }
@@ -483,9 +659,9 @@ def analyze_single_code_scale(code: str, *, filename: str = "app.py", lang: str 
     t_lines, c_lines, cm_lines, bl_lines = _count_lines_by_lang(text, lang)
     n_bytes = len(text.encode("utf-8"))
     sym = _inspect_file_symbols(text, lang, filename)
-    tier_code, tier_label = _classify_scale_tier(t_lines, 1, 1)
+    tier_code, tier_label = _classify_scale_tier(n_bytes, t_lines, 1, 1)
     return {
-        "schema": "aureon.build_scale_telemetry.v1",
+        "schema": "aureon.build_scale_telemetry.v2",
         "measured_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "system_kind": "single_module",
         "title": title or filename,
@@ -493,12 +669,24 @@ def analyze_single_code_scale(code: str, *, filename: str = "app.py", lang: str 
         "scale_tier_label": tier_label,
         "totals": {
             "files_count": 1,
+            "source_files_count": 1,
+            "asset_files_count": 0,
+            "database_files_count": 0,
             "total_lines": t_lines,
             "code_lines": c_lines,
             "comment_lines": cm_lines,
             "blank_lines": bl_lines,
+            "source_bytes": n_bytes,
+            "assets_bytes": 0,
+            "database_bytes": 0,
             "total_bytes": n_bytes,
             "total_kb": round(n_bytes / 1024.0, 2),
+            "total_mb": round(n_bytes / (1024.0 * 1024.0), 4),
+            "total_gb": round(n_bytes / (1024.0 ** 3), 6),
+            "source_human": format_human_bytes(n_bytes),
+            "assets_human": "0 B",
+            "database_human": "0 B",
+            "total_human": format_human_bytes(n_bytes),
         },
         "active_layers_count": 1,
         "total_layers_count": len(_LAYER_ORDER),
@@ -512,10 +700,13 @@ def analyze_single_code_scale(code: str, *, filename: str = "app.py", lang: str 
                 "code_lines": c_lines,
                 "bytes": n_bytes,
                 "kb": round(n_bytes / 1024.0, 2),
+                "human_size": format_human_bytes(n_bytes),
                 "pct_lines": 100.0,
                 "files": [filename],
             }
         ],
+        "asset_types_count": 0,
+        "asset_types": [],
         "layer_stack": [],
         "complexity_symbols": sym,
         "puzzle_seams": {"ok": True, "seams_checked": 0, "seams_passed": 0, "broken_seams": []},
@@ -532,7 +723,7 @@ def write_scale_manifest(
     """Persist exact `scale_manifest.json` inside the materialized build directory."""
     root = Path(project_dir)
     payload: Dict[str, Any] = {
-        "schema": "aureon.scale_manifest.v1",
+        "schema": "aureon.scale_manifest.v2",
         "scale_telemetry": scale_report,
     }
     if swarm_report is not None:
@@ -552,31 +743,36 @@ def format_scale_telemetry_markdown(
     *,
     swarm_report: Dict[str, Any] | None = None,
 ) -> str:
-    """Render a crisp, high-signal Build Scale, Code Types, Complex Layer Stack & Swarm Assembly section."""
+    """Render a crisp KB -> MB -> GB Build Scale, Polyglot Code Types, Assets, 7-Layer Stack & Swarm section."""
     tot = scale_report.get("totals") or {}
     sym = scale_report.get("complexity_symbols") or {}
     seams = scale_report.get("puzzle_seams") or {}
     tier_label = scale_report.get("scale_tier_label") or "Modular Build"
+    total_human = tot.get("total_human") or format_human_bytes(int(tot.get("total_bytes") or 0))
+    src_human = tot.get("source_human") or format_human_bytes(int(tot.get("source_bytes") or 0))
+    asset_human = tot.get("assets_human") or format_human_bytes(int(tot.get("assets_bytes") or 0))
+    db_human = tot.get("database_human") or format_human_bytes(int(tot.get("database_bytes") or 0))
 
     lines: List[str] = [
         "### Build Scale, Code Types & Complex Layer Stack",
         (
-            f"- **System Scale:** `{tier_label}` — **`{tot.get('files_count', 0)}` files** · "
-            f"**`{tot.get('total_lines', 0):,}` total lines** (`{tot.get('code_lines', 0):,}` code LOC) · "
-            f"**`{tot.get('total_kb', 0.0):.1f} KB`** · "
-            f"**`{scale_report.get('code_types_count', 0)}` code types** · "
-            f"**`{scale_report.get('active_layers_count', 0)}/{scale_report.get('total_layers_count', 6)}` architecture layers**"
+            f"- **System Scale:** `{tier_label}` — **`{total_human}` total** "
+            f"(Source Code `{src_human}` · Procedural 3D/Texture/Audio Assets `{asset_human}` · SQLite Data `{db_human}`) · "
+            f"**`{tot.get('files_count', 0)}` files** · **`{tot.get('total_lines', 0):,}` total lines** "
+            f"(`{tot.get('code_lines', 0):,}` code LOC) · **`{scale_report.get('code_types_count', 0)}` coding languages/types** · "
+            f"**`{scale_report.get('active_layers_count', 0)}/{scale_report.get('total_layers_count', 7)}` architecture layers**"
         ),
     ]
 
     sym_parts: List[str] = []
     for key, label in (
         ("functions", "functions"),
-        ("classes", "classes"),
+        ("classes", "classes/structs"),
         ("es_exports", "ES exports"),
         ("es_imports", "ES imports"),
+        ("shaders", "GPU shaders"),
         ("api_routes", "REST API routes"),
-        ("sql_tables", "SQLite tables"),
+        ("sql_tables", "SQL tables/views"),
         ("html_landmarks", "HTML5 landmarks"),
         ("css_rules", "CSS3 rules"),
         ("test_assertions", "test assertions"),
@@ -587,27 +783,48 @@ def format_scale_telemetry_markdown(
     if sym_parts:
         lines.append("- **Structural Complexity:** " + " · ".join(sym_parts))
 
-    # Code Types breakdown
+    # Polyglot Code Types breakdown
     code_types: Sequence[Dict[str, Any]] = scale_report.get("code_types") or []
     if code_types:
-        lines.append("- **Code Types Required & Built:**")
+        lines.append("- **Coding Languages & Source Types Built:**")
         for ct in code_types:
             lines.append(
                 f"  - **{ct['label']}**: `{ct['files_count']}` file(s) · `{ct['total_lines']:,}` lines "
-                f"(`{ct['code_lines']:,}` LOC, `{ct['pct_lines']:.1f}%`) · `{ct['kb']:.1f} KB`"
+                f"(`{ct['code_lines']:,}` LOC, `{ct['pct_lines']:.1f}%`) · `{ct['human_size']}`"
             )
 
-    # Complex Layer Stack (L1 -> L6)
+    # Procedural Assets & Database Storage breakdown
+    asset_types: Sequence[Dict[str, Any]] = scale_report.get("asset_types") or []
+    if asset_types:
+        lines.append("- **Procedural Assets & Indexed Data Footprint (`KB → MB → GB`):**")
+        for at in asset_types:
+            lines.append(
+                f"  - **{at['label']}**: `{at['files_count']}` file(s) · `{at['human_size']}` (`{at['pct_bytes']:.1f}%` of total disk footprint)"
+            )
+
+    # Dynamically Learned Languages (if any!)
+    poly = scale_report.get("polyglot_summary") or {}
+    learned_list = [x for x in (poly.get("languages") or []) if x.get("newly_learned")]
+    if learned_list:
+        lines.append("- **Languages Learned On-the-Fly & Crystallized into Mycelia:**")
+        for lr in learned_list:
+            gid = f" · Mycelia Gödel `{lr['mycelia_godel_id']}`" if lr.get("mycelia_godel_id") else ""
+            lines.append(
+                f"  - **`{lr['name']}`** (`{lr.get('paradigm', 'systems')}` · {lr.get('verification', 'SYNTHESIZED')}{gid})"
+            )
+
+    # Complex Layer Stack (L1 -> L7)
     layer_stack: Sequence[Dict[str, Any]] = scale_report.get("layer_stack") or []
     active_stack = [ly for ly in layer_stack if int(ly.get("files_count") or 0) > 0]
     if active_stack:
-        lines.append("- **Complex Layer Stack (`L1 → L6`):**")
+        lines.append(f"- **Complex Layer Stack (`L1 → L{scale_report.get('total_layers_count', 7)}`):**")
         for ly in active_stack:
-            flist = ", ".join(f"`{f}`" for f in (ly.get("files") or [])[:5])
-            extra = f" +{len(ly['files']) - 5} more" if len(ly.get("files") or []) > 5 else ""
+            flist = ", ".join(f"`{f}`" for f in (ly.get("files") or [])[:4])
+            extra = f" +{len(ly['files']) - 4} more" if len(ly.get("files") or []) > 4 else ""
+            pct_disp = float(ly["pct_bytes"]) if ly["layer_id"] == "L6" else float(ly["pct_lines"])
             lines.append(
-                f"  - **`{ly['layer_id']}` {ly['name']}** `{_bar(float(ly['pct_lines']))}` "
-                f"`{ly['total_lines']:,}` lines (`{ly['pct_lines']:.1f}%`, `{ly['files_count']}` files): {flist}{extra}"
+                f"  - **`{ly['layer_id']}` {ly['name']}** `{_bar(pct_disp)}` "
+                f"`{ly['human_size']}` · `{ly['total_lines']:,}` lines (`{ly['files_count']}` files): {flist}{extra}"
             )
 
     # Puzzle Seam Verification
@@ -620,7 +837,7 @@ def format_scale_telemetry_markdown(
         f"`{seams.get('api_bindings_count', 0)}` Frontend↔Backend REST API bindings)"
     )
 
-    # Swarm Puzzle-Assembly Drone Ledger (if orchestrated via SwarmSystemBuilder)
+    # Swarm Puzzle-Assembly Drone Ledger
     if swarm_report:
         drones: Sequence[Dict[str, Any]] = swarm_report.get("drones") or []
         if drones:
@@ -638,6 +855,7 @@ def format_scale_telemetry_markdown(
 __all__ = [
     "analyze_project_scale",
     "analyze_single_code_scale",
+    "format_human_bytes",
     "format_scale_telemetry_markdown",
     "verify_puzzle_seams",
     "write_scale_manifest",

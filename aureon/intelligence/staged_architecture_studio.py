@@ -919,6 +919,8 @@ export const ACTIVE_ENHANCEMENT_{mut_tag} = new EditionEnhancementSystem_{mut_ta
         base_dir,
         system_kind="game",
         title=title,
+        prompt=prompt,
+        slug=slug,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
     seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))

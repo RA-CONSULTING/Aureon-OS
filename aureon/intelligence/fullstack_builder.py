@@ -1698,6 +1698,9 @@ def materialize_and_backtest_fullstack_app(
         base_dir,
         system_kind="saas",
         title=str(schematic.vertical["title"]),
+        prompt=prompt,
+        slug=unique_slug,
+        allow_network=allow_network,
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
     )
     seams_ok = bool((scale_report.get("puzzle_seams") or {}).get("ok", True))

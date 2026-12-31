@@ -64,14 +64,14 @@ def test_swarm_website_builder_multi_archetype_scale_seams_and_editions(tmp_path
     w1 = build_swarm_website("build me an ecommerce storefront website for Belfast Streetwear", output_root=tmp_path)
     assert w1["ok"] is True
     assert w1["archetype"] == "ecommerce"
-    assert w1["swarm_assembly"]["drones_count"] == 6
+    assert w1["swarm_assembly"]["drones_count"] >= 6
     assert all(d["status"] == "PASS" for d in w1["swarm_assembly"]["drones"])
 
     st1 = w1["scale_telemetry"]
     assert st1["totals"]["files_count"] >= 12
     assert st1["totals"]["total_lines"] >= 900
     assert st1["code_types_count"] >= 5
-    assert st1["active_layers_count"] == 6
+    assert st1["active_layers_count"] >= 6
     assert st1["puzzle_seams"]["ok"] is True
     assert st1["puzzle_seams"]["broken_seams"] == []
     assert st1["puzzle_seams"]["html_refs_count"] >= 2
@@ -147,7 +147,7 @@ def test_universal_swarm_orchestrator_scale_telemetry_across_game_saas_and_websi
         output_root=tmp_path,
     )
     assert w["ok"] is True
-    assert w["scale_telemetry"]["active_layers_count"] == 6
+    assert w["scale_telemetry"]["active_layers_count"] >= 6
     assert w["scale_telemetry"]["puzzle_seams"]["ok"] is True
     assert "Swarm Puzzle Assembly" in w["reply"]
 
@@ -166,8 +166,8 @@ def test_flagship_end_to_end_website_build_scale_inspect_and_live_launch(monkeyp
         assert r1["ok"] is True
         assert r1["mode"] == "unified_5wh_swarm_website_builder"
         assert (r1.get("hnc_feedback") or {}).get("aligned") is True
-        assert (r1.get("scale_telemetry") or {}).get("active_layers_count") == 6
-        assert (r1.get("swarm_assembly") or {}).get("drones_count") == 6
+        assert (r1.get("scale_telemetry") or {}).get("active_layers_count", 0) >= 6
+        assert (r1.get("swarm_assembly") or {}).get("drones_count", 0) >= 6
         created = Path(str((r1.get("website_receipt") or {}).get("project_dir") or ""))
         assert created.is_dir()
         assert (created / "scale_manifest.json").is_file()

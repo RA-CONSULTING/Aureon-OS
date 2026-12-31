@@ -2493,6 +2493,8 @@ def build_swarm_website(
         base_dir,
         system_kind="website",
         title=spec["title"],
+        prompt=prompt,
+        slug=slug,
         drones_override=swarm_exec["drones"],
         execution_mode="staged_parallel_waves",
         elapsed_ms=int((time.perf_counter() - t0) * 1000),
