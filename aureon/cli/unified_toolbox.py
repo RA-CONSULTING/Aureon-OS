@@ -4733,6 +4733,103 @@ class UnifiedToolbox:
                 ["social_media", "status", "pipeline", "telemetry", "energy"],
             ),
             (
+                "mission_control_browse_live_web_leads",
+                "Browse official UK Government Contracts Finder OCDS, Find a Tender Service OCDS & Hugging Face live over HTTPS to discover real funded UK/NI buyer leads.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_live_revenue_mission_control",
+                    fromlist=["browse_live_web_for_revenue_leads"],
+                ).browse_live_web_for_revenue_leads(allow_live=bool(a.get("allow_live", True))),
+                ["mission_control", "leads", "web_browsing", "contracts_finder", "revenue"],
+            ),
+            (
+                "mission_control_run_live_cycle",
+                "Run one complete live Aureon Revenue Mission Control cycle: live UK web lead browsing, formal HTML outreach & Day-3/7 follow-ups, live Gmail Draft staging, SMTP proof with invisible BCC to Director & Obsidian sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "create_gmail_drafts": {"type": "boolean"},
+                        "send_live_proof_email": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_live_revenue_mission_control",
+                    fromlist=["run_live_mission_control_cycle"],
+                ).run_live_mission_control_cycle(
+                    allow_live=bool(a.get("allow_live", True)),
+                    create_gmail_drafts=bool(a.get("create_gmail_drafts", True)),
+                    send_live_proof_email=bool(a.get("send_live_proof_email", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["mission_control", "outreach", "revenue", "dashboard", "autopilot"],
+            ),
+            (
+                "mission_control_dispatch_live_outreach",
+                "Dispatch one approved formal HTML outreach email live via Home.pl SMTP 587 STARTTLS with automatic invisible BCC to gaxlec@gmail.com and automated Day-3/Day-7 follow-up scheduling.",
+                {
+                    "type": "object",
+                    "properties": {"email_id": {"type": "string"}, "allow_live_send": {"type": "boolean"}},
+                    "required": ["email_id"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_live_revenue_mission_control",
+                    fromlist=["dispatch_live_outreach_email"],
+                ).dispatch_live_outreach_email(
+                    email_id=str(a.get("email_id") or ""),
+                    allow_live_send=bool(a.get("allow_live_send", False)),
+                ),
+                ["mission_control", "smtp", "outreach", "followup", "email"],
+            ),
+            (
+                "mission_control_dashboard_state",
+                "Return real-time unified JSON telemetry powering Aureon Local PC Mission Control (`http://127.0.0.1:8788/`) across SumUp, live UK leads, outreach queue, decisions & social reach.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_live_revenue_mission_control",
+                    fromlist=["get_unified_live_dashboard_state"],
+                ).get_unified_live_dashboard_state(),
+                ["mission_control", "dashboard", "realtime", "telemetry"],
+            ),
+            (
+                "promo_release_build_assets_and_sync_github_hf",
+                "Have Aureon-OS generate RTX 5060 promotional banners, Kokoro-82M British promo audio spot, 1080p HD promo video teaser, en-GB Press Kit, upgrade GitHub README.md & align Hugging Face repos live.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "update_readme": {"type": "boolean"},
+                        "upload_huggingface": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_promotional_release_engine",
+                    fromlist=["run_sovereign_promotional_release_engine"],
+                ).run_sovereign_promotional_release_engine(
+                    allow_live=bool(a.get("allow_live", True)),
+                    update_readme=bool(a.get("update_readme", True)),
+                    upload_huggingface=bool(a.get("upload_huggingface", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["promo_release", "github", "readme", "huggingface", "promotional", "media"],
+            ),
+            (
+                "promo_release_status",
+                "Inspect the latest Aureon 2027 Promotional Studio, GitHub README & Hugging Face multi-repo sync report.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: (
+                    lambda p: __import__("json").loads(p.read_text(encoding="utf-8")) if p.is_file() else {"ok": True, "runs": 0}
+                )(
+                    __import__("aureon.intelligence.sovereign_promotional_release_engine", fromlist=["DEFAULT_PROMO_OUT"]).DEFAULT_PROMO_OUT
+                    / "latest_promotional_release_report.json"
+                ),
+                ["promo_release", "status", "github", "huggingface"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

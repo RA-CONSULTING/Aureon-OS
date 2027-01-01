@@ -419,6 +419,7 @@ def send_custom_domain_email(
     subject: str,
     body: str,
     html_body: str = "",
+    bcc: str = "",
     from_display_name: str = "Aureon Executive Office · R&A Consulting",
     reply_to: str = "",
     inline_images: Mapping[str, Path | str] | None = None,
@@ -496,14 +497,19 @@ def send_custom_domain_email(
         attached_files.append({"filename": p_att.name, "mime": f"{maintype}/{subtype}", "size_kb": round(len(raw) / 1024.0, 1)})
 
     ctx = ssl.create_default_context()
+    bcc_clean = str(bcc or "").strip()
+    to_addrs = [to]
+    if bcc_clean and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", bcc_clean) and bcc_clean.lower() != to.lower():
+        to_addrs.append(bcc_clean)
     try:
         with _open_smtp(cfg, ctx, timeout) as smtp:
             smtp.login(cfg["user"], cfg["password"])
-            smtp.send_message(msg)
+            smtp.send_message(msg, to_addrs=to_addrs)
         return {
             "ok": True,
             "action": "sent",
             "to": to,
+            "bcc_delivered": len(to_addrs) > 1,
             "subject": subject,
             "message_id": msg_id,
             "multipart_html": bool(html_body),

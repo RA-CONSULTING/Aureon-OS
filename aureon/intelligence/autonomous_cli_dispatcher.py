@@ -247,6 +247,19 @@ _SOCIAL_MEDIA_ENGINE_RE = re.compile(
     re.I,
 )
 
+_LIVE_MISSION_CONTROL_RE = re.compile(
+    r"\b(?:(?:live\s+)?(?:revenue\s+)?mission\s+control|real[- ]?time\s+(?:local\s+pc\s+)?dashboard|"
+    r"(?:watch|monitor)\s+(?:all\s+)?(?:its\s+)?decisions?\s+(?:in\s+)?real\s*time|"
+    r"(?:live\s+)?website\s+brows\w*\s+for\s+leads|cold\s+and\s+warm\s+emails?)\b",
+    re.I,
+)
+
+_PROMO_GITHUB_HF_SYNC_RE = re.compile(
+    r"\b(?:update\s+(?:the\s+)?git\s*hub\s+readme|align\s+(?:the\s+)?hugging\s*face|"
+    r"promotional\s+(?:material|assets?|kit|release)|sync\s+git\s*hub\s+(?:and|&)\s+hugging\s*face)\b",
+    re.I,
+)
+
 _EXECUTIVE_AUTOPILOT_BRIEFING_RE = re.compile(
     r"\b(?:(?:full\s+)?(?:executive\s+)?(?:auto[- ]?pilot|auto\s*piolt|autopilot)|"
     r"(?:voice\s+notes?\s+(?:and|or|of)\s+video\s+explainers?|video\s+explainer\s+briefing)|"
@@ -1120,6 +1133,48 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8MC. Live Real-Time Local PC Revenue Mission Control & UK Web Lead Browser
+    if _LIVE_MISSION_CONTROL_RE.search(norm):
+        from aureon.intelligence.sovereign_live_revenue_mission_control import run_live_mission_control_cycle
+
+        mc = run_live_mission_control_cycle(allow_live=allow_network, create_gmail_drafts=False, send_live_proof_email=False, sync_to_obsidian=False)
+        sm = mc['summary']
+        reply = (
+            f"## Aureon Live Revenue Mission Control — **{mc['verdict']}**\n"
+            f"- **Local PC Real-Time Dashboard:** `{mc['dashboard_url']}` (`scripts\\aureon_live_mission_control_server.py`)\n"
+            f"- **Live Browsed UK Leads:** `{sm['leads_total']}` leads (**£{sm['leads_pipeline_gbp']:,.0f}**) · `{sm['emails_total']}` formal HTML outreach packs\n"
+            f"- **Outbound Receipts:** `{sm['emails_dispatched_live']}` live SMTP sent (+BCC Director) · `{sm['emails_drafted_in_gmail']}` Gmail drafts · `{sm['followups_scheduled']}` Day-3/7 follow-ups"
+        )
+        return {
+            'ok': bool(mc.get('ok')),
+            'mode': 'sovereign_live_revenue_mission_control',
+            'reply': reply,
+            'tools': ['mission_control_run_live_cycle', 'mission_control_dashboard_state'],
+            'sources': [mc['dashboard_url']],
+            'extra': {'mission_control': mc},
+        }
+
+    # 8PR. Promotional Media Studio, GitHub README Upgrade & Hugging Face Multi-Repo Alignment
+    if _PROMO_GITHUB_HF_SYNC_RE.search(norm):
+        from aureon.intelligence.sovereign_promotional_release_engine import (
+            run_sovereign_promotional_release_engine,
+        )
+
+        pr = run_sovereign_promotional_release_engine(allow_live=allow_network, update_readme=True, upload_huggingface=False, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon 2027 Promotional Studio, GitHub README & Hugging Face Sync — **{pr['verdict']}**\n"
+            f"- **Promotional Media:** `3` RTX 5060 banners (`QC {pr['qc_gate']['mean_score']}/100`) · Voice MP3 (`{pr['audio_video']['voice_engine']}`) · 1080p Promo MP4 (`{pr['audio_video']['mp4_size_mb']} MB`)\n"
+            f"- **GitHub README:** `{pr['github_readme'].get('action')}` showcasing `{pr['total_tools_showcased']}` unified tools · Press Kit `{pr['press_kit']['writing_score']}/100` (`{pr['press_kit']['ai_screening_risk']}` AI Risk)"
+        )
+        return {
+            'ok': bool(pr.get('ok')),
+            'mode': 'sovereign_promotional_release_engine',
+            'reply': reply,
+            'tools': ['promo_release_build_assets_and_sync_github_hf'],
+            'sources': [str(pr['press_kit']['path'])],
+            'extra': {'promo_release': pr},
         }
 
     # 8SM. Sovereign Autonomous Social Media, Advertising, Monitoring, Reply & Outreach Engine

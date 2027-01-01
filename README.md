@@ -27,6 +27,31 @@
 
 How this project is reviewed, tested, and kept safe is described in [`docs/TRUST.md`](docs/TRUST.md).
 
+<!-- AUREON_PROMO_SHOWCASE_2027_START -->
+## 2027 Sovereign Platform Breakthroughs — 326 Unified Tools Across 7 Layers
+
+<div align="center">
+<img src="docs/media/aureon_os_v2027_hero_banner.png" alt="Aureon OS 2027 Sovereign Autonomous AI Operating System — 326 Unified Tools Across 7 System Layers" width="820" />
+</div>
+
+Since the previous release, **Aureon OS** (built in Belfast by **R&A Consulting and Brokerage Services Ltd**, Companies House `NI696693`, trading as **Aureon Zorza Technologies**) has evolved into a complete, inspectable, **100% local-first autonomous business, engineering, media, and research operating system** — with **326 unified tools** across **7 system layers**, **16 coordinated agent squads (`0` orphan tools)**, **28 local native compilers (`73`-language atlas)**, and **4,790+ open-weight downloads** on Hugging Face, requiring **zero external paid cloud LLMs**.
+
+| Enterprise & Engineering Capability | Local-First Architecture & Verified Proof |
+|---|---|
+| **Real-Time Local PC Mission Control (`http://127.0.0.1:8788/`)** | Live web dashboard streaming SHA-256 tamper-chained decisions across all 7 layers, interactive UK procurement lead browsing, 1-click SMTP dispatch, Gmail Draft staging & instant Kill-Switch. |
+| **Live UK Procurement & Web Lead Browser** | Queries official UK Government **Contracts Finder OCDS** & **Find a Tender Service (FTS)** APIs live over HTTPS to discover real funded UK/NI tenders, budgets, deadlines & buyer contacts. |
+| **Formal HTML Outreach & Day-3/Day-7 Follow-Up Sequencer** | Generates `en-GB` `LOW`-AI-risk corporate HTML outreach with `NI696693` signature, UK PECR compliance, real Gmail Draft staging, live Home.pl `SMTP 587 STARTTLS` delivery & automatic invisible Director BCC. |
+| **Sovereign Autonomous Social Media Engine** | Unifies LinkedIn (Personal + Company OAuth2 via Windows DPAPI Vault) & Hugging Face (`GaryLeckey` + `AureonZorza` — `15` live repos), RTX 5060 `1200x627`/`1080x1080` creatives, anti-spam listening & deduplicated live publishing. |
+| **Autonomous Website Building & Auto-Enhancer** | Benchmarks 24 WebTech & MarTech leaders live, updates `aureonzorzatechnologies.pl` (`58` pages, `100%` Schema.org JSON-LD, `0` static audit errors, `6/6` Desktop & Mobile Chrome QA viewports PASS) & mints commit-bound Home.pl ZIP releases. |
+| **Enterprise UK FRS 102 Accounting & SumUp Banking Rail** | Penny-exact SQLite double-entry General Ledger (`£0.00` trial balance variance, 1-penny tamper detection), HMRC MTD VAT, CT600, 20% RDEC, UK PAYE, and live SumUp Merchant API reconciliation & hosted checkout invoicing. |
+| **British English Grammar, Clarity & Anti-Slop Writing Suite** | Audits every email, tender, grant pack, website module, and social post to `en-GB` `94–98/100` (`LOW` AI-screening risk) before staging or publication. |
+| **RTX 5060 Neural Visual, Kokoro-82M Voice, Cinema, CAD & 1D–10D Studios** | Local `sd-turbo:cuda_fp16` image generation, `kokoro-82m` British voice mastering (`-14 LUFS`), 1080p/4K/8K cinema production, AutoCAD DXF / Revit IFC4 / STEP CAD-BIM, 3D foundry, and Universal Quality Control gating. |
+| **All-Systems 7-Layer Unified Autopilot Daemon** | Recurring autonomous heartbeat coordinating local `Aureon-7B` reasoning, 5-mailbox triage, body-level vendor spam filtering, Borg/64-bit Mycelia assimilation, Dual Obsidian vault sync, and Director voice + 1080p video briefings. |
+
+> **Evidence & Governance Boundary (2027-01-01):** Every tool count, static site audit, ledger variance, and Chrome QA check reflects repository-verified software runs and local tests under explicit Director governance. External customer adoption, third-party certification, and commercial claims remain strictly labelled per [`website/OWNER_CONTROL.md`](https://github.com/RA-CONSULTING/Aureon-OS/blob/main/website/OWNER_CONTROL.md). Inspect all 12 live platform modules at [aureonzorzatechnologies.pl/projects/aureon-os/capabilities/](https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/).
+
+<!-- AUREON_PROMO_SHOWCASE_2027_END -->
+
 ## Quick start in five minutes
 
 Aureon OS is **Production Ready** — complete with its built-in sovereign Aureon 7B + HNC v2 LLM, 46-organ runtime, and multi-venue execution router. For a zero-order evaluator check, clone `main`, leave exchange keys unset, and run the guarded smoke (`./install.sh --smoke`). That smoke keeps live trading off for that run. For full autonomous operation, run `scripts\launch\aureon-plug-live.cmd` / `./scripts/launch/aureon-plug-live.sh` or configure exchange keys in `.env` (there is a live route: an `.env` with exchange keys boots live).
