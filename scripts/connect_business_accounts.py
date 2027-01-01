@@ -78,8 +78,12 @@ def cmd_aureon_unified(*, custom: bool = False) -> int:
         remote_root = "/"
         print(f"  Server Host  : {host}")
         print(f"  Account      : {user}")
-        print(f"  Website Root : {remote_root} (FTPS implicit 990 · IMAP 993 · SMTP 465)\n")
-    password = getpass.getpass("Enter password for aureon@aureonzorzatechnologies.pl (hidden as you type): ").strip()
+        print(f"  Website Root : {remote_root} (FTPS implicit 990 · IMAP 143 STARTTLS · SMTP 587 STARTTLS)\n")
+    password = getpass.getpass("Enter the exact password you used on poczta.home.pl (hidden): ").strip()
+    confirm = getpass.getpass("Confirm password (hidden): ").strip()
+    if password != confirm:
+        print("Aborted: passwords did not match. Please run again.")
+        return 1
     if not all((host, user, remote_root, password)):
         print("Aborted: all fields are required.")
         return 1
@@ -102,9 +106,9 @@ def cmd_aureon_unified(*, custom: bool = False) -> int:
         username=user,
         fields={
             "BUSINESS_IMAP_HOST": host,
-            "BUSINESS_IMAP_PORT": "993",
+            "BUSINESS_IMAP_PORT": "143",
             "BUSINESS_SMTP_HOST": host,
-            "BUSINESS_SMTP_PORT": "465",
+            "BUSINESS_SMTP_PORT": "587",
             "BUSINESS_MAIL_USER": user,
             "BUSINESS_MAIL_PASSWORD": password,
         },
@@ -114,7 +118,7 @@ def cmd_aureon_unified(*, custom: bool = False) -> int:
     print("\n1. Verifying live FTPS (port 990 implicit, read-only PWD/NLST)...")
     p_ftp = SovereignCorporateWebsiteBridge.test_homepl_ftps_connection()
     print(json.dumps(p_ftp, indent=2))
-    print("\n2. Verifying live IMAP4_SSL (993) + SMTP_SSL (465)...")
+    print("\n2. Verifying live IMAP (143 STARTTLS) + SMTP (587 STARTTLS)...")
     p_mail = test_custom_domain_mailbox_connection(service="business_imap_smtp")
     print(json.dumps(p_mail, indent=2))
     return 0 if (p_ftp.get("ok") and p_mail.get("ok")) else 1
