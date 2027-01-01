@@ -21,11 +21,17 @@ try:
 except Exception:
     pass
 
+import email as email_stdlib
+import imaplib
 import re
 import shutil
+import smtplib
+import ssl
 import subprocess
 import tempfile
 import time
+from email.header import decode_header
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -230,6 +236,157 @@ def probe_custom_domain_mailbox_status() -> Dict[str, Any]:
     }
 
 
+def _decode_mime_header(raw: str) -> str:
+    parts = decode_header(str(raw or ""))
+    out: List[str] = []
+    for chunk, enc in parts:
+        if isinstance(chunk, bytes):
+            out.append(chunk.decode(enc or "utf-8", errors="replace"))
+        else:
+            out.append(str(chunk))
+    return "".join(out).strip()
+
+
+def _load_custom_mailbox_runtime() -> Dict[str, str] | None:
+    from aureon.integrations.business_website_and_vault_bridge import (
+        MAILBOX_REQUIRED_KEYS,
+        SovereignCredentialVault,
+    )
+
+    env = SovereignCredentialVault.load_runtime_env_for_service(
+        "business_imap_smtp",
+        allowed_keys=(*MAILBOX_REQUIRED_KEYS, "BUSINESS_IMAP_PORT", "BUSINESS_SMTP_PORT"),
+    )
+    if not all(str(env.get(k) or "").strip() for k in MAILBOX_REQUIRED_KEYS):
+        return None
+    return {
+        "imap_host": env["BUSINESS_IMAP_HOST"].strip(),
+        "imap_port": str(env.get("BUSINESS_IMAP_PORT") or "993").strip(),
+        "smtp_host": env["BUSINESS_SMTP_HOST"].strip(),
+        "smtp_port": str(env.get("BUSINESS_SMTP_PORT") or "465").strip(),
+        "user": env["BUSINESS_MAIL_USER"].strip(),
+        "password": env["BUSINESS_MAIL_PASSWORD"].strip(),
+    }
+
+
+def test_custom_domain_mailbox_connection(*, timeout: float = 12.0) -> Dict[str, Any]:
+    """Read-only live authentication check for custom-domain IMAP4_SSL & SMTP_SSL (from OS vault)."""
+    cfg = _load_custom_mailbox_runtime()
+    if cfg is None:
+        return {
+            "ok": False,
+            "configured": False,
+            "error": "Custom-domain mailbox not configured in Windows Credential Manager (AureonOS/Business/business_imap_smtp).",
+            "secrets_exposed": False,
+        }
+    ctx = ssl.create_default_context()
+    imap_ok = False
+    smtp_ok = False
+    inbox_count = 0
+    errors: List[str] = []
+    try:
+        with imaplib.IMAP4_SSL(cfg["imap_host"], int(cfg["imap_port"]), ssl_context=ctx, timeout=timeout) as imap:
+            imap.login(cfg["user"], cfg["password"])
+            typ, data = imap.select("INBOX", readonly=True)
+            if typ == "OK" and data and data[0]:
+                inbox_count = int(data[0].decode("ascii", errors="ignore") or 0)
+            imap_ok = True
+    except Exception as exc:
+        errors.append(f"IMAP: {type(exc).__name__}: {str(exc)[:120]}")
+
+    try:
+        with smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"]), context=ctx, timeout=timeout) as smtp:
+            smtp.login(cfg["user"], cfg["password"])
+            smtp_ok = True
+    except Exception as exc:
+        errors.append(f"SMTP: {type(exc).__name__}: {str(exc)[:120]}")
+
+    return {
+        "ok": imap_ok and smtp_ok,
+        "configured": True,
+        "imap_host": cfg["imap_host"],
+        "smtp_host": cfg["smtp_host"],
+        "imap_connected": imap_ok,
+        "smtp_connected": smtp_ok,
+        "inbox_messages_total": inbox_count,
+        "errors": errors,
+        "secrets_exposed": False,
+    }
+
+
+def monitor_custom_domain_inbox(*, max_messages: int = 15, timeout: float = 15.0) -> Dict[str, Any]:
+    """Read-only IMAP4_SSL monitor & priority triage for a custom-domain business mailbox."""
+    cfg = _load_custom_mailbox_runtime()
+    if cfg is None:
+        return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured.", "messages": []}
+    ctx = ssl.create_default_context()
+    rows: List[Dict[str, str]] = []
+    try:
+        with imaplib.IMAP4_SSL(cfg["imap_host"], int(cfg["imap_port"]), ssl_context=ctx, timeout=timeout) as imap:
+            imap.login(cfg["user"], cfg["password"])
+            imap.select("INBOX", readonly=True)
+            typ, data = imap.search(None, "ALL")
+            ids = (data[0].split() if (typ == "OK" and data and data[0]) else [])[-max(1, min(40, int(max_messages))):]
+            for mid in reversed(ids):
+                ft, fdata = imap.fetch(mid, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+                if ft != "OK" or not fdata or not isinstance(fdata[0], tuple):
+                    continue
+                msg = email_stdlib.message_from_bytes(fdata[0][1])
+                rows.append(
+                    triage_message(
+                        {
+                            "id": mid.decode("ascii", errors="ignore"),
+                            "from": _decode_mime_header(msg.get("From", ""))[:80],
+                            "subject": _decode_mime_header(msg.get("Subject", ""))[:120],
+                            "date": str(msg.get("Date", ""))[:40],
+                        }
+                    )
+                )
+    except Exception as exc:
+        return {"ok": False, "configured": True, "error": f"{type(exc).__name__}: {str(exc)[:160]}", "messages": []}
+
+    order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+    rows.sort(key=lambda m: order.get(m["priority"], 3))
+    return {
+        "ok": True,
+        "configured": True,
+        "imap_host": cfg["imap_host"],
+        "total": len(rows),
+        "high_priority": [m for m in rows if m["priority"] == "HIGH"],
+        "messages": rows,
+        "read_only": True,
+    }
+
+
+def send_custom_domain_email(*, to: str, subject: str, body: str, approved: bool = False, timeout: float = 20.0) -> Dict[str, Any]:
+    """Send from custom-domain mailbox via SMTP_SSL (fail-closed unless approved=True)."""
+    if not approved:
+        return {
+            "ok": False,
+            "blocked": True,
+            "action": "approval_required",
+            "error": "approved=True is required before sending outbound custom-domain email.",
+        }
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", str(to or "")):
+        return {"ok": False, "error": f"invalid recipient: {to!r}"}
+    cfg = _load_custom_mailbox_runtime()
+    if cfg is None:
+        return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured."}
+    msg = EmailMessage()
+    msg["From"] = cfg["user"]
+    msg["To"] = to
+    msg["Subject"] = str(subject)
+    msg.set_content(str(body or ""))
+    ctx = ssl.create_default_context()
+    try:
+        with smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"]), context=ctx, timeout=timeout) as smtp:
+            smtp.login(cfg["user"], cfg["password"])
+            smtp.send_message(msg)
+        return {"ok": True, "action": "sent", "to": to, "subject": subject, "approved_by_human": True, "secrets_exposed": False}
+    except Exception as exc:
+        return {"ok": False, "action": "failed", "error": f"{type(exc).__name__}: {str(exc)[:160]}", "secrets_exposed": False}
+
+
 def triage_and_summarize_inbox(
     *,
     query: str = "in:inbox",
@@ -288,11 +445,14 @@ __all__ = [
     "create_business_email_draft",
     "list_business_drafts",
     "monitor_business_inbox",
+    "monitor_custom_domain_inbox",
     "parse_message_table",
     "probe_custom_domain_mailbox_status",
     "read_business_email",
     "run_business_email_roundtrip_selftest",
     "send_business_email",
+    "send_custom_domain_email",
+    "test_custom_domain_mailbox_connection",
     "triage_and_summarize_inbox",
     "triage_message",
     "verify_email_received",

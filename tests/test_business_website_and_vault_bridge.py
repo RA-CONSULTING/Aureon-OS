@@ -70,3 +70,5 @@ def test_corporate_website_homepl_release_package_and_dry_run(tmp_path: Path):
     dep = SovereignCorporateWebsiteBridge.deploy_homepl_release_with_vault(rel["package_dir"], dry_run=False)
     assert dep["ok"] is False
     assert dep["remote_write_performed"] is False
+    ftps_chk = SovereignCorporateWebsiteBridge.test_homepl_ftps_connection()
+    assert ftps_chk["secrets_exposed"] is False

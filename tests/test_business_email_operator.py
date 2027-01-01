@@ -66,6 +66,16 @@ def test_send_requires_approval_else_draft():
     assert beo.send_business_email(to="bad", subject="x", body="y")["ok"] is False
 
 
+def test_custom_domain_mailbox_fails_closed_without_approval_or_vault():
+    blocked = beo.send_custom_domain_email(to="a@example.com", subject="Test", body="Hi", approved=False)
+    assert blocked["ok"] is False and blocked.get("blocked") is True
+    with patch.object(beo, "_load_custom_mailbox_runtime", return_value=None):
+        st = beo.test_custom_domain_mailbox_connection()
+        mon = beo.monitor_custom_domain_inbox()
+    assert st["ok"] is False and st["configured"] is False and st["secrets_exposed"] is False
+    assert mon["ok"] is False and mon["configured"] is False
+
+
 def test_all_business_email_and_website_tools_registered():
     tb = UnifiedToolbox(include_vm=True, include_legacy_integrations=True)
     summary = tb.summary()

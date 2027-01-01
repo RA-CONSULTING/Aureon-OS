@@ -375,6 +375,83 @@ class SovereignCorporateWebsiteBridge:
         }
 
     @staticmethod
+    def test_homepl_ftps_connection(*, timeout: float = 15.0) -> Dict[str, Any]:
+        """Read-only live FTPS connection test (PWD + root listing only; zero remote writes, zero secret logs)."""
+        import socket
+        import ssl
+        from ftplib import FTP_TLS
+
+        readiness = SovereignCorporateWebsiteBridge.homepl_ftps_readiness()
+        if not readiness["ready_for_live_ftps"]:
+            return {
+                "ok": False,
+                "configured": False,
+                "missing_keys": readiness["missing_keys"],
+                "error": "Home.pl FTPS credentials not configured in Windows Credential Manager or process env.",
+                "secrets_exposed": False,
+            }
+        env = SovereignCredentialVault.load_runtime_env_for_service("homepl_ftps", allowed_keys=HOMEPL_REQUIRED_KEYS)
+        host = env["HOMEPL_FTPS_HOST"].strip()
+        user = env["HOMEPL_FTPS_USER"].strip()
+        passwd = env["HOMEPL_FTPS_PASSWORD"].strip()
+        remote_root = env["HOMEPL_FTPS_REMOTE_ROOT"].strip()
+        port = int(env["HOMEPL_FTPS_PORT"].strip())
+        mode = env["HOMEPL_FTPS_MODE"].strip().lower()
+
+        ctx = ssl.create_default_context()
+        entries: List[str] = []
+        pwd = ""
+        try:
+            if mode == "implicit":
+                class _ImplicitFTPS(FTP_TLS):
+                    def connect(self, h: str = "", p: int = 0, t: float = -999, source_address: Any = None) -> str:
+                        if h:
+                            self.host = h
+                        if p > 0:
+                            self.port = p
+                        if t != -999:
+                            self.timeout = t
+                        raw = socket.create_connection((self.host, self.port), self.timeout, source_address)
+                        self.sock = self.context.wrap_socket(raw, server_hostname=self.host)
+                        self.af = self.sock.family
+                        self.file = self.sock.makefile("r", encoding=self.encoding)
+                        self.welcome = self.getresp()
+                        return self.welcome
+
+                ftps: FTP_TLS = _ImplicitFTPS(context=ctx)
+            else:
+                ftps = FTP_TLS(context=ctx)
+            ftps.connect(host, port, timeout=timeout)
+            ftps.login(user, passwd)
+            ftps.prot_p()
+            ftps.cwd(remote_root)
+            pwd = ftps.pwd()
+            entries = ftps.nlst()[:25]
+            ftps.quit()
+            return {
+                "ok": True,
+                "configured": True,
+                "host": host,
+                "port": port,
+                "mode": mode,
+                "remote_pwd": pwd,
+                "root_entries_sample": entries,
+                "remote_write_performed": False,
+                "secrets_exposed": False,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "configured": True,
+                "host": host,
+                "port": port,
+                "mode": mode,
+                "error": f"{type(exc).__name__}: {str(exc)[:180]}",
+                "remote_write_performed": False,
+                "secrets_exposed": False,
+            }
+
+    @staticmethod
     def homepl_ftps_readiness() -> Dict[str, Any]:
         """Inspect Home.pl FTPS deployment readiness from OS Vault + env (never guesses or leaks secrets)."""
         st = SovereignCredentialVault.service_status("homepl_ftps", required_keys=HOMEPL_REQUIRED_KEYS)
