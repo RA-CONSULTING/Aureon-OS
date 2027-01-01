@@ -3232,6 +3232,113 @@ class UnifiedToolbox:
                 ["3d", "text_to_3d", "image_to_3d", "foundry", "flagship"],
             ),
             (
+                "cinema8k_scan_leaders_live",
+                "Scan all 10 global 8K Cinema Camera, Rendering, AI Film & Mastering leaders live (RED V-RAPTOR 8K, ARRI ALEXA 65, UE5 MRQ 8K, RenderMan/Arnold, DaVinci 8K, Nuke, Veo/Sora/Runway, Kling/Luma, Topaz/NVIDIA NVENC 8K, Dolby EBU R128).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.cinematic_8k_market_intelligence",
+                    fromlist=["scan_8k_cinema_market_leaders_live"],
+                ).scan_8k_cinema_market_leaders_live(allow_network=bool(a.get("allow_network", True))),
+                ["8k", "cinema", "market_intel", "film"],
+            ),
+            (
+                "cinema8k_audit_parity",
+                "Honestly audit Aureon-OS across 20 Native 8K UHD-2 Cinematic Model capabilities (BEFORE -> AFTER parity & studio software rent replaced).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.cinematic_8k_market_intelligence",
+                    fromlist=["audit_aureon_vs_8k_cinema_leaders"],
+                ).audit_aureon_vs_8k_cinema_leaders(),
+                ["8k", "cinema", "parity", "audit"],
+            ),
+            (
+                "cinema8k_list_camera_profiles",
+                "List all 6 iconic 8K Cinema Camera & Film Stock Profiles (IMAX 70mm ACES, ARRI ALEXA 65 LogC4, RED V-RAPTOR 8K, Panavision 2.39:1 Anamorphic, Kodak 2383 Print, Silver-Gelatin 8K Noir).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: {
+                    "ok": True,
+                    "profiles": list(
+                        __import__("aureon.intelligence.sovereign_8k_cinematic_system", fromlist=["CINEMA_8K_CAMERA_PROFILES"]).CINEMA_8K_CAMERA_PROFILES.values()
+                    ),
+                },
+                ["8k", "camera", "lut", "aces", "optics"],
+            ),
+            (
+                "cinema8k_build_hero_model_and_udim",
+                "Build Aureon's high-subdivision 8K Cinema Hero 3D Model (glTF 2.0, Binary GLB, OpenUSD 24fps Sequencer) and native 7680x4320 UDIM Albedo texture.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_8k_cinematic_system",
+                    fromlist=["Sovereign8KHeroModelAndTextureEngine"],
+                ).Sovereign8KHeroModelAndTextureEngine.build_hero_model_and_8k_textures(
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_8k_cinematic_system"),
+                ),
+                ["8k", "hero_model", "udim", "openusd", "gltf"],
+            ),
+            (
+                "cinema8k_generate_6shot_director_edl",
+                "Generate a 6-shot 8K virtual cinema storyboard, physical CineCamera rig (lens mm, T-stop, 180-deg shutter) and CMX 3600 24fps EDL from a film prompt.",
+                {"type": "object", "properties": {"prompt": {"type": "string"}, "out_dir": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_8k_cinematic_system",
+                    fromlist=["Sovereign8KCinemaShotlistEngine"],
+                ).Sovereign8KCinemaShotlistEngine.build_6shot_director_package(
+                    str(a.get("prompt") or "An 8K IMAX sci-fi reveal of the Aureon Sovereign Quantum Core at dawn"),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_8k_cinematic_system"),
+                ),
+                ["8k", "shotlist", "storyboard", "edl", "director"],
+            ),
+            (
+                "cinema8k_render_still_and_1to1_loupe",
+                "Render a true native 8K (7680x4320 / 33.18 MP) ACES cinema still, 6-camera look-dev sheet, and 1:1 pixel-peep detail loupe proof.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: mod.Sovereign8KCinemaRenderer.render_8k_still_looks_loupe_and_video(
+                        d,
+                        shots=mod.Sovereign8KCinemaShotlistEngine.build_6shot_director_package("8K Still Look-Dev", d)["shots"],
+                        render_8k_mp4=False,
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_8k_cinematic_system", fromlist=["Sovereign8KCinemaRenderer", "Sovereign8KCinemaShotlistEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_8k_cinematic_system"),
+                ),
+                ["8k", "still", "loupe", "lookdev"],
+            ),
+            (
+                "cinema8k_render_hevc_nvenc_master_mp4",
+                "Stream native 8K UHD-2 (7680x4320 @ 24fps) frames directly to RTX hardware hevc_nvenc muxed with EBU R128 broadcast audio.",
+                {"type": "object", "properties": {"n_frames": {"type": "integer"}, "out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: mod.Sovereign8KCinemaRenderer.render_8k_still_looks_loupe_and_video(
+                        d,
+                        shots=mod.Sovereign8KCinemaShotlistEngine.build_6shot_director_package("8K HEVC NVENC Master", d)["shots"],
+                        render_8k_mp4=True,
+                        n_frames=int(a.get("n_frames") or 72),
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_8k_cinematic_system", fromlist=["Sovereign8KCinemaRenderer", "Sovereign8KCinemaShotlistEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_8k_cinematic_system"),
+                ),
+                ["8k", "hevc_nvenc", "video", "mastering"],
+            ),
+            (
+                "run_sovereign_8k_cinematic_system",
+                "Run Aureon's complete Native 8K UHD-2 (7680x4320) Cinematic Model System live (10-leader recon, hero model + 8K UDIM, 6 camera stocks, 6-shot EDL, 8K still + 1:1 loupe, 8K HEVC NVENC MP4, Universal QC, Chrome Studio, Obsidian & Borg).",
+                {"type": "object", "properties": {"prompt": {"type": "string"}, "n_frames": {"type": "integer"}, "render_8k_mp4": {"type": "boolean"}, "allow_network": {"type": "boolean"}, "capture_chrome": {"type": "boolean"}, "sync_to_obsidian": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_8k_cinematic_system",
+                    fromlist=["run_sovereign_8k_cinematic_system"],
+                ).run_sovereign_8k_cinematic_system(
+                    prompt=str(a.get("prompt") or "An 8K IMAX sci-fi reveal of the Aureon Sovereign Quantum Core orbiting above a reflective obsidian horizon at dawn"),
+                    render_8k_mp4=bool(a.get("render_8k_mp4", True)),
+                    n_frames=int(a.get("n_frames") or 72),
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["8k", "cinema", "model_system", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

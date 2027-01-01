@@ -4498,6 +4498,90 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def cinema_8k_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_8K_CINEMA_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_8k_cinematic_vault.jsonl"
+
+    @classmethod
+    def assimilate_8k_cinematic_system(
+        cls,
+        cinema_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Native 8K UHD-2 Cinematic Model System masters into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.cinema_8k_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        cid = f"c8k_{hashlib.sha256(f'cinema_8k|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "cinema_8k_id": cid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "parity_pct": float(cinema_summary.get("parity_pct") or 0.0),
+            "leaders_live_verified": int(cinema_summary.get("leaders_live_verified") or 0),
+            "resolution": str(cinema_summary.get("resolution") or "7680x4320"),
+            "encoder": str(cinema_summary.get("encoder") or "hevc_nvenc"),
+            "hero_triangles": int(cinema_summary.get("hero_triangles") or 0),
+            "qc_mean_score": float(cinema_summary.get("qc_mean_score") or 0.0),
+            "mp4_path": str(cinema_summary.get("mp4_path") or ""),
+            "studio_html": str(cinema_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_8k_cinematic_system",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Sovereign 8K UHD-2 Cinematic Model System Certified ({row['resolution']}, QC {row['qc_mean_score']}/100)",
+                    "snippet": f"Native 8K {row['encoder']} + {row['hero_triangles']} hero tris + 6 cinema camera stocks + EBU R128 audio",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_8k_cinematic_system",
+                    topic="aureon.cinema_8k.verified",
+                    payload={"cinema_8k_id": cid, "resolution": row["resolution"], "qc_mean_score": row["qc_mean_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "cinema_8k_id": cid, "assimilated": True, "total_masters": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_8k_cinematic_masters(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Native 8K Cinematic Model masters from Borg Vault."""
+        vpath = cls.cinema_8k_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

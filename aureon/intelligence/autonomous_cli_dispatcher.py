@@ -208,6 +208,12 @@ _ASSET_3D_FOUNDRY_RE = re.compile(
     re.I,
 )
 
+_CINEMA_8K_SYSTEM_RE = re.compile(
+    r"\b(?:(?:run|launch|render|create|produce|build)\s+(?:an?\s+|the\s+)?(?:sovereign\s+)?8k\s+(?:uhd[- ]?2\s+)?(?:cinematic|cinema|film|movie|video|model)|"
+    r"8k\s+cinematic\s+(?:model\s+)?(?:system|studio|master))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -970,6 +976,30 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_3d_asset_foundry"],
             "sources": [str((f3.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"asset_3d_foundry": f3},
+        }
+
+    # 8R. Sovereign Native 8K UHD-2 (7680x4320) Cinematic Model System
+    if _CINEMA_8K_SYSTEM_RE.search(norm):
+        from aureon.intelligence.sovereign_8k_cinematic_system import (
+            run_sovereign_8k_cinematic_system,
+        )
+
+        c8 = run_sovereign_8k_cinematic_system(prompt=norm, render_8k_mp4=True, n_frames=72, allow_network=allow_network, capture_chrome=False, sync_to_obsidian=False)
+        rm = c8["render_8k_master"]
+        vid = rm["video_8k_master"]
+        reply = (
+            f"## Aureon Sovereign 8K UHD-2 Cinematic Model System — **{c8['verdict']} ({c8['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **Native 8K Video Master:** `{vid['resolution']} @ {vid['fps']}fps` (`{vid['size_mb']} MB` via `{vid['encoder']}`) -> `{vid['mp4_path']}`\n"
+            f"- **Native 8K Still & Hero Model:** `{rm['still_8k_resolution']}` ({rm['still_8k_megapixels']} MP) + `{c8['hero_model_and_8k_udim']['hero_triangles']:,}`-tri glTF/GLB/OpenUSD + 8K UDIM Albedo\n"
+            f"- **6 Camera Stocks, EDL & QC:** `{c8['director_shotlist']['shots_count']}` shots (`{c8['director_shotlist']['edl_path']}`) · Universal QC `{c8['universal_qc_gate']['passed']}/{c8['universal_qc_gate']['total']}` ({c8['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(c8.get("ok")),
+            "mode": "sovereign_8k_cinematic_system",
+            "reply": reply,
+            "tools": ["run_sovereign_8k_cinematic_system"],
+            "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"cinema_8k_system": c8},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
