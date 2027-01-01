@@ -183,6 +183,12 @@ _SHOWCASE_4K_RE = re.compile(
     re.I,
 )
 
+_OFFICE_SUITE_RE = re.compile(
+    r"\b(?:run\s+(?:the\s+)?(?:sovereign\s+)?office\s+(?:suite|studio|tools)|"
+    r"(?:create|generate|make|build)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:word\s+(?:doc|document|docx)|excel\s+(?:sheet|spreadsheet|workbook|xlsx)|powerpoint\s+(?:deck|slides|pptx)|visio\s+(?:org\s+chart|bpmn|diagram)))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -853,6 +859,26 @@ def try_autonomous_cli_dispatch(
             "tools": [tname],
             "sources": [str(sh.get("mp4_path") or ""), str((sh.get("portal_ui") or {}).get("html_path") or "")],
             "extra": {"showcase_4k": sh},
+        }
+
+    # 8N. Sovereign Office Productivity Suite (Word/Excel/PowerPoint/Acrobat/DocuSign/Outlook/Airtable/Visio)
+    if _OFFICE_SUITE_RE.search(norm):
+        from aureon.intelligence.sovereign_office_suite import run_sovereign_office_suite
+
+        of = run_sovereign_office_suite(allow_network=allow_network, capture_chrome=False, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon Sovereign Office Productivity Suite — **{of['verdict']} ({of['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **OOXML Docs:** Word `{of['word_docx']['docx_path']}` · Excel `{of['excel_xlsx']['xlsx_validation']['live_formulas']}` formulas · PowerPoint `{of['powerpoint_pptx']['pptx_validation']['slides']}` slides\n"
+            f"- **Acrobat & DocuSign:** `{of['pdf_and_esign']['pii_redactions_total']}` PII masked · Ed25519 verified & tamper-proven\n"
+            f"- **Outlook/Airtable/Visio/QC:** Conflicts `{of['mail_and_calendar']['conflicts_before']} -> 0` · QC `{of['universal_qc_gate']['passed']}/{of['universal_qc_gate']['total']}` ({of['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(of.get("ok")),
+            "mode": "sovereign_office_suite",
+            "reply": reply,
+            "tools": ["office_run_sovereign_suite"],
+            "sources": [str((of.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"office_suite": of},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

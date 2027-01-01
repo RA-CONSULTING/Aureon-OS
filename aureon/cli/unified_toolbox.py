@@ -442,6 +442,150 @@ class UnifiedToolbox:
         except Exception:
             pass
 
+        office_specs = [
+            (
+                "office_scan_market_leaders_live",
+                "Scan the world's top 10 Office Productivity Suite leaders live (Microsoft Word/Excel/PowerPoint/Outlook/Visio, Google Workspace/Forms, Adobe Acrobat Pro, DocuSign, Notion & Airtable) and compute annual per-seat & team rent replaced.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.office_suite_market_intelligence",
+                    fromlist=["scan_office_market_leaders_live"],
+                ).scan_office_market_leaders_live(allow_network=bool(a.get("allow_network", True))),
+                ["office", "market_intel", "microsoft365", "workspace", "acrobat", "docusign"],
+            ),
+            (
+                "office_audit_parity",
+                "Honest BEFORE->AFTER introspection of Aureon-OS across 20 global Office Productivity capabilities (DOCX, XLSX formulas, PPTX, PDF redaction, Ed25519 e-Sign, ICS/EML, Airtable DB, Forms, Notion & Visio).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.office_suite_market_intelligence",
+                    fromlist=["audit_aureon_vs_office_leaders"],
+                ).audit_aureon_vs_office_leaders(),
+                ["office", "parity", "audit", "microsoft365"],
+            ),
+            (
+                "office_create_word_docx",
+                "Microsoft Word / Google Docs parity: generate native ISO/IEC 29500 .docx executive reports with styled headings & tables, batch Mail-Merge .docx letters & word-level Track-Changes redline diffs.",
+                {"type": "object", "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["create_word_docx_document"],
+                ).create_word_docx_document(
+                    title=str(a.get("title") or "Aureon-OS Sovereign Office Executive Report"),
+                    subtitle=str(a.get("subtitle") or "Prepared 100% Locally with Zero Cloud Subscriptions"),
+                ),
+                ["office", "word", "docx", "mail_merge", "track_changes"],
+            ),
+            (
+                "office_create_excel_workbook",
+                "Microsoft Excel / Google Sheets parity: build multi-sheet ISO/IEC 29500 .xlsx financial workbooks with LIVE <f> formulas (SUM, AVERAGE, IF), PMT/NPV math, Pivot-Table department aggregation & KPI dashboard PNG.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignExcelXLSXEngine", "DEFAULT_OFFICE_SUITE_OUT"],
+                ).SovereignExcelXLSXEngine.build_executive_financial_workbook(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT
+                ),
+                ["office", "excel", "xlsx", "formulas", "pivot", "npv"],
+            ),
+            (
+                "office_create_powerpoint_deck",
+                "Microsoft PowerPoint / Google Slides parity: author widescreen 16:9 OOXML .pptx executive board decks with speaker notes, synchronized printable PDF & 6-slide visual contact sheet.",
+                {"type": "object", "properties": {"title": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignPowerPointPPTXEngine"],
+                ).SovereignPowerPointPPTXEngine.build_executive_deck(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT,
+                    title=str(a.get("title") or "Aureon-OS Sovereign Office Suite — Board Deck"),
+                ),
+                ["office", "powerpoint", "pptx", "slides", "presentation"],
+            ),
+            (
+                "office_create_pdf_and_esign",
+                "Adobe Acrobat Pro + DocuSign parity: generate confidential watermarked PII-redacted PDFs (masking emails, UK phones, NI numbers & card digits) sealed with multi-party Ed25519 + SHA-256 cryptographic e-Signatures & fail-closed tamper proof.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignPDFAndESignEngine"],
+                ).SovereignPDFAndESignEngine.create_watermarked_redacted_pdf_and_esign(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT
+                ),
+                ["office", "pdf", "acrobat", "docusign", "esign", "ed25519", "pii_redaction"],
+            ),
+            (
+                "office_schedule_ics_and_eml",
+                "Microsoft Outlook & Google Calendar parity: generate RFC 5545 .ics recurring calendar invites (RRULE), detect & auto-resolve double-booking conflicts, create RFC 5322 .eml mail-merge drafts & triage inbox priority.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignMailAndCalendarEngine"],
+                ).SovereignMailAndCalendarEngine.schedule_with_conflict_resolution_and_eml(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT
+                ),
+                ["office", "outlook", "calendar", "ics", "eml", "scheduling"],
+            ),
+            (
+                "office_workspace_db_forms_minutes",
+                "Airtable / MS Access + Google Forms + Notion / OneNote parity: run typed relational SQLite tables with SQL computed margin formulas & Kanban views, typed survey NPS analytics & meeting action-item extraction.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignWorkspaceDBAndFormsEngine"],
+                ).SovereignWorkspaceDBAndFormsEngine.run_db_forms_and_minutes(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT
+                ),
+                ["office", "airtable", "sqlite", "forms", "nps", "notion", "minutes"],
+            ),
+            (
+                "office_create_visio_diagrams",
+                "Microsoft Visio / Miro / Lucidchart parity: generate publication-grade vector .svg, .png & .pdf Executive Org Charts and multi-lane BPMN Swimlane Process Flowcharts.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["SovereignVisioDiagramEngine"],
+                ).SovereignVisioDiagramEngine.render_org_and_bpmn_diagrams(
+                    __import__("aureon.intelligence.office_suite_market_intelligence", fromlist=["DEFAULT_OFFICE_SUITE_OUT"]).DEFAULT_OFFICE_SUITE_OUT
+                ),
+                ["office", "visio", "miro", "org_chart", "bpmn", "flowchart", "svg"],
+            ),
+            (
+                "office_run_sovereign_suite",
+                "Run Aureon's complete Sovereign Office Productivity Suite end-to-end: 10-leader market recon, 20-capability parity audit, Word .docx, Excel .xlsx, PowerPoint .pptx, Acrobat PII PDF + DocuSign Ed25519 e-Sign, Outlook .ics/.eml, Airtable/Forms/Notion, Visio diagrams, Universal QC Gate, Chrome Studio, Borg & Obsidian sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_office_suite",
+                    fromlist=["run_sovereign_office_suite"],
+                ).run_sovereign_office_suite(
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["office", "suite", "microsoft365", "workspace", "complete"],
+            ),
+        ]
+        for o_name, o_desc, o_schema, o_fn, o_tags in office_specs:
+            self.register(
+                UnifiedToolEntry(
+                    name=o_name,
+                    description=o_desc,
+                    layer="office",
+                    effect="read_only",
+                    input_schema=o_schema,
+                    handler=o_fn,
+                    tags=o_tags,
+                    origin="aureon.intelligence.sovereign_office_suite",
+                )
+            )
+
     def _load_azyra_layer(self) -> None:
         try:
             from aureon.inhouse_ai.tool_registry import ToolRegistry

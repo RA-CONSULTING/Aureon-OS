@@ -4159,6 +4159,89 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def office_suite_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_OFFICE_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_office_suite_vault.jsonl"
+
+    @classmethod
+    def assimilate_office_suite_pack(
+        cls,
+        office_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Office Productivity Suite builds into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.office_suite_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        oid = f"off_{hashlib.sha256(f'office|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "office_pack_id": oid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "parity_pct": float(office_summary.get("parity_pct") or 0.0),
+            "live_formulas": int(office_summary.get("live_formulas") or 0),
+            "slides_count": int(office_summary.get("slides_count") or 0),
+            "pii_redactions": int(office_summary.get("pii_redactions") or 0),
+            "esign_verified": bool(office_summary.get("esign_verified")),
+            "qc_mean_score": float(office_summary.get("qc_mean_score") or 0.0),
+            "studio_html": str(office_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_office_suite",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Sovereign Office Suite Certified ({row['parity_pct']}% Parity, QC {row['qc_mean_score']}/100)",
+                    "snippet": f"DOCX/XLSX({row['live_formulas']} formulas)/PPTX({row['slides_count']} slides) + Ed25519 eSign={row['esign_verified']} + PII redacted={row['pii_redactions']}",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_office_suite",
+                    topic="aureon.office_suite.created",
+                    payload={"office_pack_id": oid, "parity_pct": row["parity_pct"], "qc_mean_score": row["qc_mean_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "office_pack_id": oid, "assimilated": True, "total_packs": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_office_suite_packs(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall Sovereign Office Suite builds from Borg Vault."""
+        vpath = cls.office_suite_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

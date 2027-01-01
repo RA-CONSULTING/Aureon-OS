@@ -524,6 +524,36 @@ def inspect_code_and_document_qc(path: Path | str) -> Dict[str, Any]:
             defects.append("invalid_cnc_cam_gcode")
     elif ext == ".svg" and "<svg" not in raw.lower():
         defects.append("invalid_svg_vector_drawing")
+    elif ext == ".docx":
+        from aureon.intelligence.sovereign_office_suite import validate_docx_file
+
+        if not validate_docx_file(p).get("ok"):
+            defects.append("invalid_ooxml_docx")
+    elif ext == ".xlsx":
+        from aureon.intelligence.sovereign_office_suite import validate_xlsx_file
+
+        if not validate_xlsx_file(p).get("ok"):
+            defects.append("invalid_ooxml_xlsx")
+    elif ext == ".pptx":
+        from aureon.intelligence.sovereign_office_suite import validate_pptx_file
+
+        if not validate_pptx_file(p).get("ok"):
+            defects.append("invalid_ooxml_pptx")
+    elif ext == ".pdf":
+        from aureon.intelligence.sovereign_office_suite import validate_pdf_file
+
+        if not validate_pdf_file(p).get("ok"):
+            defects.append("invalid_pdf_document")
+    elif ext == ".ics":
+        from aureon.intelligence.sovereign_office_suite import validate_ics_file
+
+        if not validate_ics_file(p).get("ok"):
+            defects.append("invalid_rfc5545_ics")
+    elif ext == ".eml":
+        from aureon.intelligence.sovereign_office_suite import validate_eml_file
+
+        if not validate_eml_file(p).get("ok"):
+            defects.append("invalid_rfc5322_eml")
 
     score = round(max(0.0, 98.0 - 25.0 * len(defects)), 1)
     passed = not defects and score >= BENCHMARK_BY_CLASS["code_and_docs"]["industry_floor_score"]
