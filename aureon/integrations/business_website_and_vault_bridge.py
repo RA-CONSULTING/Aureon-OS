@@ -463,13 +463,13 @@ class SovereignCorporateWebsiteBridge:
         try:
             if mode == "implicit":
                 class _ImplicitFTPS(FTP_TLS):
-                    def connect(self, h: str = "", p: int = 0, t: float = -999, source_address: Any = None) -> str:
-                        if h:
-                            self.host = h
-                        if p > 0:
-                            self.port = p
-                        if t != -999:
-                            self.timeout = t
+                    def connect(self, host: str = "", port: int = 0, timeout: float = -999, source_address: Any = None) -> str:
+                        if host:
+                            self.host = host
+                        if port > 0:
+                            self.port = port
+                        if timeout != -999:
+                            self.timeout = timeout
                         raw = socket.create_connection((self.host, self.port), self.timeout, source_address)
                         self.sock = self.context.wrap_socket(raw, server_hostname=self.host)
                         self.af = self.sock.family
