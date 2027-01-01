@@ -300,7 +300,9 @@ def should_start_build_interview(raw_prompt: str) -> bool:
         r"\b(?:audit|debug|compilers?|selftest|doctor|git\s+status|search\s+the|read\s+aureon|"
         r"define\s+|explain\s+|what\s+is|who\s+is|capital\s+of|convert\s+|lorentz|black\s+hole|"
         r"write\s+(?:me\s+)?(?:a\s+)?(?:short\s+)?(?:story|poem|essay|python\s+function|function\s+)|"
-        r"open\s+the\s+sovereign\s+studio|spore\s*mesh|sporebook|obsidian)\b",
+        r"open\s+the\s+sovereign\s+studio|spore\s*mesh|sporebook|obsidian|"
+        r"compan(?:y|ies)\s+structur\w*|corporate\s+structur\w*|director\s+briefing|gaxlec|"
+        r"agent\s+ecosystem|company\s+(?:vm\s+)?(?:agent\s+)?fleet|business\s+emails?)\b",
         low,
     ):
         return False

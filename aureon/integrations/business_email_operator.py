@@ -209,7 +209,7 @@ def send_business_email(*, to: str, subject: str, body: str, approved: bool = Fa
 def verify_email_received(subject: str, *, timeout_sec: float = 30.0) -> Dict[str, Any]:
     """Poll the inbox until a message with this subject arrives."""
     t0 = time.time()
-    words = re.sub(r"[^A-Za-z0-9 ]+", " ", subject).strip()
+    words = re.sub(r"[^A-Za-z0-9_ ]+", " ", subject).strip()
     while time.time() - t0 < timeout_sec:
         ok, out, _ = _run(["readonly", "search", f"subject:({words}) in:inbox newer_than:1d", "--max", "3"])
         rows = parse_message_table(out) if ok else []

@@ -786,6 +786,34 @@ class UnifiedToolbox:
                 lambda _a: __import__("aureon.integrations.business_email_operator", fromlist=["run_business_email_roundtrip_selftest"]).run_business_email_roundtrip_selftest(),
                 ["office", "gmail", "selftest", "send", "receive", "monitor"],
             ),
+            (
+                "office_send_director_briefing",
+                "Send a structured Director-Level Executive Briefing from aureon@aureonzorzatechnologies.pl EXCLUSIVELY to the authorized Founder & Director inbox (gaxlec@gmail.com) via strict STARTTLS 587 and verify Gmail receipt.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "subject": {"type": "string"},
+                        "executive_summary": {"type": "string"},
+                        "action_items": {"type": "array", "items": {"type": "string"}},
+                        "verify_receipt": {"type": "boolean"},
+                        "allow_live_send": {"type": "boolean"},
+                    },
+                    "required": ["subject", "executive_summary"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.company_structure_system",
+                    fromlist=["send_director_executive_briefing"],
+                ).send_director_executive_briefing(
+                    subject=str(a.get("subject") or "Aureon-OS Director Executive Briefing"),
+                    executive_summary=str(a.get("executive_summary") or ""),
+                    action_items=list(a.get("action_items") or []),
+                    high_priority_inquiries=[],
+                    system_snapshot={},
+                    verify_receipt=bool(a.get("verify_receipt", True)),
+                    allow_live_send=bool(a.get("allow_live_send", True)),
+                ),
+                ["office", "director", "briefing", "gaxlec", "smtp", "business_email"],
+            ),
         ]:
             self.register(
                 UnifiedToolEntry(
@@ -3807,6 +3835,63 @@ class UnifiedToolbox:
                     sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
                 ),
                 ["agent_ecosystem", "competitors", "16_squads", "arsenal", "flagship"],
+            ),
+            (
+                "company_structure_scan_competitors_live",
+                "Probe all 10 global organizational benchmark leaders live over HTTPS (NVIDIA, Anthropic, OpenAI, Palantir, Stripe, Vercel, Databricks, Cloudflare, Google DeepMind, ServiceNow) for R&A Consulting corporate structure research.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.company_structure_system",
+                    fromlist=["scan_competitor_org_structures_live"],
+                ).scan_competitor_org_structures_live(allow_network=bool(a.get("allow_network", True))),
+                ["company_structure", "competitors", "market_research", "org_design", "live"],
+            ),
+            (
+                "company_structure_get_blueprint",
+                "Return R&A Consulting's complete 3-Tier, 6-Executive-Division Corporate Operating Structure, 6-process RACI Governance Matrix, and Director Communications Policy (aureon@aureonzorzatechnologies.pl -> gaxlec@gmail.com).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: (
+                    lambda m: {
+                        "ok": True,
+                        "divisions_count": len(m.CORPORATE_DIVISIONS),
+                        "divisions": m.CORPORATE_DIVISIONS,
+                        "raci_governance_matrix": m.RACI_GOVERNANCE_MATRIX,
+                        "director_comms_policy": m.DIRECTOR_COMMS_POLICY,
+                        "competitor_benchmarks_count": len(m.COMPETITOR_ORG_BENCHMARKS),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.company_structure_system",
+                        fromlist=["CORPORATE_DIVISIONS", "RACI_GOVERNANCE_MATRIX", "DIRECTOR_COMMS_POLICY", "COMPETITOR_ORG_BENCHMARKS"],
+                    )
+                ),
+                ["company_structure", "divisions", "raci", "director_comms", "blueprint"],
+            ),
+            (
+                "run_company_structure_and_director_briefing",
+                "Build, test, validate, and brief the Director on R&A Consulting's Competitor-Researched 6-Division Corporate Structure live across all systems (10-leader HTTPS research, 5-mailbox sweep, Home.pl website/FTPS check, 100% arsenal audit, live Director email aureon@ -> gaxlec@gmail.com, Universal QC, Chrome UI, Borg & Obsidian Note 29).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "allow_live_accounts": {"type": "boolean"},
+                        "send_director_email": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.company_structure_system",
+                    fromlist=["run_company_structure_and_director_briefing"],
+                ).run_company_structure_and_director_briefing(
+                    allow_network=bool(a.get("allow_network", True)),
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    send_director_email=bool(a.get("send_director_email", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["company_structure", "director", "briefing", "competitors", "flagship"],
             ),
             (
                 "live_stack_status",

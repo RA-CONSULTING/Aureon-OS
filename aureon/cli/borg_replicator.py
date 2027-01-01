@@ -4834,6 +4834,103 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def company_structure_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_COMPANY_STRUCTURE_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_company_structure_vault.jsonl"
+
+    @classmethod
+    def assimilate_company_structure_system(
+        cls,
+        org_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate competitor-researched Corporate Structure & Director Briefing snapshots into Borg + Mycelia."""
+        vpath = cls.company_structure_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        oid = f"org_{hashlib.sha256(f'company_org|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "structure_vault_id": oid,
+            "run_id": str(org_summary.get("run_id") or oid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "divisions_count": int(org_summary.get("divisions_count") or 6),
+            "competitors_verified": int(org_summary.get("competitors_verified") or 0),
+            "mailboxes_connected": int(org_summary.get("mailboxes_connected") or 0),
+            "total_tools": int(org_summary.get("total_tools") or 0),
+            "director_email_delivered": bool(org_summary.get("director_email_delivered", False)),
+            "qc_mean_score": float(org_summary.get("qc_mean_score") or 0.0),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "company_structure_system",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"R&A Consulting Corporate Structure Certified ({row['divisions_count']} Divisions · {row['total_tools']} tools)",
+                    "snippet": f"Competitors={row['competitors_verified']}/10 · Mailboxes={row['mailboxes_connected']}/5 · DirectorBriefed={row['director_email_delivered']} · QC={row['qc_mean_score']}/100",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="company_structure_system",
+                    topic="aureon.company_structure.assimilated",
+                    payload={
+                        "structure_vault_id": oid,
+                        "divisions_count": row["divisions_count"],
+                        "mailboxes_connected": row["mailboxes_connected"],
+                        "director_email_delivered": row["director_email_delivered"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "structure_vault_id": oid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_company_structures(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Competitor-Researched Company Structure records from Borg Vault."""
+        vpath = cls.company_structure_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

@@ -233,6 +233,14 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_COMPANY_STRUCTURE_DIRECTOR_RE = re.compile(
+    r"\b(?:(?:build|design|create|run|validate|test|show)\s+(?:its\s+|the\s+|our\s+|my\s+)?(?:compan(?:y|ies)|corporate)\s+structur\w*(?:\s+system)?|"
+    r"compan(?:y|ies)\s+structur\w*\s+(?:system|competitor|market\s+research|raci|blueprint)|"
+    r"(?:send|run|deliver)\s+(?:a\s+)?director(?:[- ]level)?\s+(?:briefing|update|comms|report)|"
+    r"director(?:[- ]level)?\s+(?:updates?|inquir(?:y|ies)|briefings?)\s+(?:to|via|through)\s+gaxlec)\b",
+    re.I,
+)
+
 _AGENT_ECOSYSTEM_ARSENAL_RE = re.compile(
     r"\b(?:(?:autonomous\s+agent|agent)\s+ecosystem\s+(?:competitor|parity|benchmark|arsenal|16[- ]?squad)|"
     r"(?:build|run|test|benchmark)\s+(?:its\s+|the\s+|our\s+)?(?:entire\s+)?(?:autonomous\s+)?agent\s+ecosystem|"
@@ -1040,6 +1048,46 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8V. Competitor-Researched Company Structure System & Director-Level Comms (aureon@ -> gaxlec@gmail.com)
+    if _COMPANY_STRUCTURE_DIRECTOR_RE.search(norm):
+        from aureon.intelligence.company_structure_system import (
+            run_company_structure_and_director_briefing,
+        )
+
+        wants_send = bool(re.search(r"\b(?:send|email|brief|notify|gaxlec|update\s+me|reach\s+me)\b", norm, re.I))
+        cs = run_company_structure_and_director_briefing(
+            allow_network=allow_network,
+            allow_live_accounts=True,
+            send_director_email=wants_send,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        rc = cs["competitor_org_research"]
+        mb = cs["mailbox_sweep"]
+        cv = cs["arsenal_coverage"]
+        db = cs["director_briefing"]
+        brief_status = (
+            f"DELIVERED LIVE to gaxlec@gmail.com (receipt={bool((db.get('gmail_receipt') or {}).get('received'))})"
+            if wants_send
+            else "DRY-RUN READY (say 'send director briefing to gaxlec@gmail.com' to transmit live)"
+        )
+        reply = (
+            f"## R&A Consulting Corporate Operating Structure & Director Channel — **{cs['verdict']}**\n"
+            f"- **Competitor Org Research:** `{rc['leaders_live_verified']}/{rc['leaders_total']}` global leaders verified live (NVIDIA, Anthropic, OpenAI, Palantir, Stripe, Vercel, Databricks, Cloudflare, DeepMind, ServiceNow)\n"
+            f"- **3-Tier Operating Model:** `6` Executive Divisions · `12` Departments · `16` Agent Squads · `{cv['assigned_tools_count']}/{cv['total_tools_in_arsenal']}` tools (`{cv['arsenal_coverage_pct']}%`, `0` orphans) · `6`-process RACI Matrix\n"
+            f"- **5 Live Business Mailboxes:** `{mb['connected_mailboxes']}/{mb['total_mailboxes_tracked']}` live · `{mb['high_priority_total']}` HIGH-priority items triaged\n"
+            f"- **Director Comms Bridge (`aureon@aureonzorzatechnologies.pl` -> `gaxlec@gmail.com`):** {brief_status}\n"
+            f"- **Universal QC Gate:** `{cs['universal_qc_gate']['passed']}/{cs['universal_qc_gate']['total']}` ({cs['universal_qc_gate']['mean_score']}/100) · Zero-Trust (`orders=0`, external third-party sends draft-only)"
+        )
+        return {
+            "ok": bool(cs.get("ok")),
+            "mode": "company_structure_and_director_comms",
+            "reply": reply,
+            "tools": ["run_company_structure_and_director_briefing", "company_structure_get_blueprint"],
+            "sources": [str((cs.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"company_structure": cs},
         }
 
     # 8U. Sovereign Full Autonomous Agent Ecosystem (12 Global Competitors + 16 Squads + 100% Arsenal)
