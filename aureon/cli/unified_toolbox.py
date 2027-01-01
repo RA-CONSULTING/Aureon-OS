@@ -1519,6 +1519,40 @@ class UnifiedToolbox:
                 ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
             ),
             (
+                "probe_live_strategy_connectors",
+                "Honestly probe every Aureon live execution connector (VM local_sandbox Chrome, Business OS REST API, Obsidian Dual Vaults, Ed25519 TCP Spore P2P, Public Macro/Git, Design Studio, and external Gmail/Drive connectors).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.connectors.live_strategy_connectors",
+                    fromlist=["probe_all_live_connectors"],
+                ).probe_all_live_connectors(),
+                ["connectors", "vm", "obsidian", "p2p", "health", "probe"],
+            ),
+            (
+                "run_autonomous_strategy_agent_fleet_live",
+                "Launch Aureon's 7 Specialist Autonomous Agents LIVE using an armed LocalSandbox VM Remote-Control Chrome session, real Business OS REST APIs, real Ed25519 TCP Spore P2P sockets, real Obsidian Vault check-offs, Live Operations Cockpit, and real screen-recorded MP4 video (zero fake steps, orders=0).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "enable_browser_vm": {"type": "boolean"},
+                        "record_live_video": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "sync_to_live_obsidian_vaults": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.autonomous_strategy_agent_fleet",
+                    fromlist=["run_autonomous_strategy_agent_fleet_live"],
+                ).run_autonomous_strategy_agent_fleet_live(
+                    enable_browser_vm=bool(a.get("enable_browser_vm", True)),
+                    record_live_video=bool(a.get("record_live_video", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                    sync_to_live_obsidian_vaults=bool(a.get("sync_to_live_obsidian_vaults", True)),
+                ),
+                ["agents", "vm", "remote_control", "connectors", "live_video", "automation", "obsidian"],
+            ),
+            (
                 "sync_obsidian_business_vault",
                 "Discover and index the user's live Obsidian Vault + Aureon's dedicated Obsidian Vault, extracting real company metadata, tags, frontmatter, and organism signals.",
                 {"type": "object", "properties": {}, "required": []},

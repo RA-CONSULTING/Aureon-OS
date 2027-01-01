@@ -3088,6 +3088,142 @@ class BorgReplicatorEngine:
         }
 
     @staticmethod
+    def live_agent_fleet_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_AGENT_FLEET_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_live_agent_fleet_vault.jsonl"
+
+    @classmethod
+    def assimilate_live_agent_fleet_run(
+        cls,
+        fleet_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate live autonomous 7-agent VM & connector execution receipts into Borg + 64-Bit Mycelia."""
+        vpath = cls.live_agent_fleet_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        rid = str(fleet_summary.get("run_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("run_id") or ""))
+                except Exception:
+                    continue
+
+        row = {
+            "schema": "aureon.borg_live_agent_fleet_run.v1",
+            "run_id": rid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "agents_passed": str(fleet_summary.get("agents_passed") or ""),
+            "vm_backend": str(fleet_summary.get("vm_backend") or "local_sandbox"),
+            "video_mp4": str(fleet_summary.get("video_mp4") or ""),
+            "video_duration_sec": float(fleet_summary.get("video_duration_sec") or 0.0),
+            "connectors_ready": int(fleet_summary.get("connectors_ready") or 0),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = rid not in existing_ids
+        if assimilated_new:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Live Agent Fleet Run [{rid}]: {row['agents_passed']} agents verified via {row['vm_backend']} | "
+                f"Connectors={row['connectors_ready']} | Real Video={row['video_duration_sec']}s"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "autonomous_strategy_agent_fleet",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Live Agent Fleet Run: {rid}",
+                    "snippet": snip[:500],
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="autonomous_strategy_agent_fleet",
+                    topic="aureon.agents.live_fleet_completed",
+                    payload={
+                        "run_id": rid,
+                        "agents_passed": row["agents_passed"],
+                        "video_duration_sec": row["video_duration_sec"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "run_id": rid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_fleet_runs": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_live_agent_fleet_runs(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall verified Live Agent Fleet & VM execution receipts from Borg."""
+        vpath = cls.live_agent_fleet_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        top = list(reversed(rows))[: max(1, int(limit))]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

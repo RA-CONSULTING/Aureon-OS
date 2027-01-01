@@ -36,9 +36,10 @@ from aureon.autonomous.vm_control.base import (
     VMController,
     VMAction,
 )
+from aureon.autonomous.vm_control.local_sandbox_backend import LocalSandboxVMController
 from aureon.autonomous.vm_control.simulated import SimulatedVMController
-from aureon.autonomous.vm_control.winrm_backend import WinRMVMController
 from aureon.autonomous.vm_control.ssh_backend import SSHVMController
+from aureon.autonomous.vm_control.winrm_backend import WinRMVMController
 
 logger = logging.getLogger("aureon.vm.dispatcher")
 
@@ -102,8 +103,10 @@ class VMControlDispatcher:
             controller = WinRMVMController(name=name, host=host, **kwargs)
         elif backend == "ssh":
             controller = SSHVMController(name=name, host=host, **kwargs)
+        elif backend == "local_sandbox":
+            controller = LocalSandboxVMController(name=name, host=host, **kwargs)
         else:
-            raise ValueError(f"Unknown backend: {backend}. Use: simulated | winrm | ssh")
+            raise ValueError(f"Unknown backend: {backend}. Use: simulated | winrm | ssh | local_sandbox")
 
         # Try to connect (backends gracefully fall back to stub)
         try:
