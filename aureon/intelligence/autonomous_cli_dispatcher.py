@@ -162,6 +162,11 @@ _PHOTO_VIDEO_PARITY_RE = re.compile(
     re.I,
 )
 
+_CREATE_3D_MODEL_RE = re.compile(
+    r"\b(?:create|generate|make|build|export)\s+(?:me\s+)?(?:a\s+)?3d\s+(?:model|mesh|asset|stl|gltf|obj)\b(?:\s+(?:named|called|of|for)\s+([A-Za-z0-9_ -]{2,48}))?",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -730,6 +735,31 @@ def try_autonomous_cli_dispatch(
             "tools": ["audit_aureon_vs_photo_video_editors"],
             "sources": ["aureon/intelligence/photo_video_market_intelligence.py"],
             "extra": {"photo_video_parity": au},
+        }
+
+    # 8J. Sovereign 3D Model Generator (`create a 3d model called ...`)
+    m_3d = _CREATE_3D_MODEL_RE.search(norm)
+    if m_3d and not re.search(r"\b3d\s+model\s+systems\b", norm, re.I):
+        from aureon.intelligence.sovereign_3d_voice_animation_studio import (
+            generate_3d_model_and_turntable,
+        )
+
+        raw_name = (m_3d.group(1) or "aureon_sovereign_core").strip()
+        slug = re.sub(r"[^a-z0-9]+", "_", raw_name.lower()).strip("_")[:36] or "aureon_sovereign_core"
+        r3d = generate_3d_model_and_turntable(model_name=slug, render_turntable_mp4=True)
+        reply = (
+            f"## Aureon Sovereign 3D Model Studio — **`{slug}`**\n"
+            f"- **Geometry:** `{r3d['vertices']}` vertices · `{r3d['triangles']}` triangles\n"
+            f"- **Exports:** OBJ `{r3d['obj_path']}` · Binary STL `{r3d['stl_path']}` · glTF 2.0 `{r3d['gltf_path']}`\n"
+            f"- **Renders:** 4-View Sheet `{r3d['render_4view_png']}` · 360° Turntable MP4 `{r3d['turntable_mp4']}`"
+        )
+        return {
+            "ok": bool(r3d.get("ok")),
+            "mode": "sovereign_3d_model_studio",
+            "reply": reply,
+            "tools": ["generate_3d_model_and_turntable"],
+            "sources": [str(r3d.get("gltf_path") or "")],
+            "extra": {"model_3d": r3d},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

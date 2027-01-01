@@ -3818,6 +3818,91 @@ class BorgReplicatorEngine:
         rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
+
+    @staticmethod
+    def media_3d_voice_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_3D_VOICE_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_3d_voice_anim_vault.jsonl"
+
+    @classmethod
+    def assimilate_3d_voice_media_creation(
+        cls,
+        creation_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate 3D Models (OBJ/STL/glTF), Voice Clone profiles, Motion Graphics & Media DNA into Borg + 64-Bit Mycelia."""
+        vpath = cls.media_3d_voice_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        cid = str(creation_summary.get("creation_id") or "")
+        if not cid:
+            cid = "c3d_" + hashlib.sha256(f"{creation_summary.get('gltf_path')}|{time.time_ns()}".encode()).hexdigest()[:12]
+        row = {
+            "creation_id": cid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "gltf_path": str(creation_summary.get("gltf_path") or ""),
+            "voice_profile": str(creation_summary.get("voice_profile") or ""),
+            "voice_similarity": float(creation_summary.get("voice_similarity") or 0.0),
+            "animation_mp4": str(creation_summary.get("animation_mp4") or ""),
+            "media_dna_json": str(creation_summary.get("media_dna_json") or ""),
+            "studio_html": str(creation_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_3d_voice_animation_studio",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"3D/Voice/Motion/Media Studio Verified ({cid})",
+                    "snippet": f"Exported OBJ/STL/glTF 2.0 + Voice Clone (sim={row['voice_similarity']:.3f}) + 24fps Motion Graphics + Media DNA",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_3d_voice_animation_studio",
+                    topic="aureon.3d_voice_media.created",
+                    payload={"creation_id": cid, "voice_similarity": row["voice_similarity"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "creation_id": cid, "assimilated": True, "total_creations": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_3d_voice_media_creations(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall 3D, Voice Cloner, Motion Animation & Media DNA creations from Borg Vault."""
+        vpath = cls.media_3d_voice_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""

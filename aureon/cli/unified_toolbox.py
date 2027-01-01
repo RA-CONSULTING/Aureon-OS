@@ -2285,6 +2285,122 @@ class UnifiedToolbox:
                 ["photo", "video", "editor", "suite", "photoshop", "davinci", "premiere"],
             ),
             (
+                "generate_3d_model_and_turntable",
+                "Generate parametric & Image-to-3D meshes exported to Wavefront OBJ+MTL, Binary STL (CAD/3D-print), Khronos glTF 2.0, 4-view Phong render sheet & 360° 24fps Turntable MP4.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "model_name": {"type": "string"},
+                        "relief_image_path": {"type": "string"},
+                        "render_turntable_mp4": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_voice_animation_studio",
+                    fromlist=["generate_3d_model_and_turntable"],
+                ).generate_3d_model_and_turntable(
+                    model_name=str(a.get("model_name") or "aureon_sovereign_core"),
+                    relief_image_path=str(a.get("relief_image_path") or "") or None,
+                    render_turntable_mp4=bool(a.get("render_turntable_mp4", True)),
+                ),
+                ["3d", "obj", "stl", "gltf", "blender", "cad", "turntable"],
+            ),
+            (
+                "clone_voice_and_speak",
+                "Consent-gated 100% local Voice Cloner: extract F0 pitch & 16-band spectral signature from reference WAV, persist `.voiceclone.json`, synthesize matched speech via Kokoro-82M + DSP transfer & report acoustic cosine similarity.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "reference_wav": {"type": "string"},
+                        "text": {"type": "string"},
+                        "profile_name": {"type": "string"},
+                        "authorized_owner_consent": {"type": "boolean"},
+                    },
+                    "required": ["reference_wav", "text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_voice_animation_studio",
+                    fromlist=["clone_voice_and_speak"],
+                ).clone_voice_and_speak(
+                    str(a.get("reference_wav") or ""),
+                    str(a.get("text") or ""),
+                    profile_name=str(a.get("profile_name") or "aureon_cloned_speaker"),
+                    authorized_owner_consent=bool(a.get("authorized_owner_consent", False)),
+                ),
+                ["voice_cloner", "tts", "audio", "kokoro", "acoustic"],
+            ),
+            (
+                "create_motion_graphics_animation",
+                "Render spring-eased kinetic typography, rotating 3D polyhedron, HUD radial arcs & particles to 24fps 1280x720 H.264 MP4 + portable Web Animated SVG.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "headline": {"type": "string"},
+                        "subheadline": {"type": "string"},
+                        "duration_sec": {"type": "number"},
+                        "fps": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_voice_animation_studio",
+                    fromlist=["create_motion_graphics_animation"],
+                ).create_motion_graphics_animation(
+                    headline=str(a.get("headline") or "AUREON SOVEREIGN STUDIO"),
+                    subheadline=str(a.get("subheadline") or "3D Models · Voice Cloner · Motion Graphics · Media Maker"),
+                    duration_sec=float(a.get("duration_sec") or 4.0),
+                    fps=int(a.get("fps") or 24),
+                ),
+                ["animation", "motion_graphics", "svg", "keyframes", "mp4"],
+            ),
+            (
+                "clone_media_dna_and_make_pack",
+                "Digital Media Style Cloner & Maker: extract 6-color Visual Media DNA from any reference asset and build original brand-matched 16:9 & 1:1 assets verified via anti-copy dHash Hamming distance.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "reference_image": {"type": "string"},
+                        "brand_title": {"type": "string"},
+                        "tagline": {"type": "string"},
+                    },
+                    "required": ["reference_image"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_voice_animation_studio",
+                    fromlist=["clone_media_dna_and_make_pack"],
+                ).clone_media_dna_and_make_pack(
+                    str(a.get("reference_image") or ""),
+                    brand_title=str(a.get("brand_title") or "AUREON ZORZA"),
+                    tagline=str(a.get("tagline") or "Own Your Whole Stack — Zero Cloud Subscriptions"),
+                ),
+                ["media_cloner", "brand_kit", "media_maker", "design", "dna"],
+            ),
+            (
+                "run_full_3d_voice_animation_maker_studio_live",
+                "Run all 4 sovereign creative engines live (3D OBJ/STL/glTF + Voice Cloner + 24fps Motion Graphics/SVG + Digital Media DNA Maker) -> Chrome Cockpit -> Borg + Obsidian Sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "synthesize_voice_clone": {"type": "boolean"},
+                        "render_turntable_mp4": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_voice_animation_studio",
+                    fromlist=["run_full_3d_voice_animation_maker_studio_live"],
+                ).run_full_3d_voice_animation_maker_studio_live(
+                    synthesize_voice_clone=bool(a.get("synthesize_voice_clone", True)),
+                    render_turntable_mp4=bool(a.get("render_turntable_mp4", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["3d", "voice_cloner", "animation", "media_cloner", "media_maker", "studio"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
