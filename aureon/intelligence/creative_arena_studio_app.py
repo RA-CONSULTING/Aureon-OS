@@ -116,10 +116,19 @@ STUDIO_HTML = r'''<!DOCTYPE html>
     .btn.primary { background: var(--primary); border-color: var(--primary); color: #051120; }
     .btn.purple { background: var(--purple); border-color: var(--purple); color: #ffffff; }
     .btn.success { background: var(--success); border-color: var(--success); color: #041610; }
-    .table-wrapper { overflow: auto; max-inline-size: 100%; container-type: inline-size; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .table-wrapper { overflow: auto; max-inline-size: 100%; max-block-size: min(560px, 75vh); container-type: inline-size; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+    caption { text-align: left; font-size: 0.8rem; color: var(--muted); padding-block-end: 0.5rem; font-weight: 600; }
     th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; position: sticky; top: 0; background: var(--surface); }
+    thead th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface); }
+    tbody th { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); font-weight: 700; }
+    @container (width < 640px) {
+      .league-table, .league-table thead, .league-table tbody, .league-table tr, .league-table th, .league-table td { display: block; }
+      .league-table thead { display: none; }
+      .league-table tr { margin-block-end: 0.9rem; border: 1px solid var(--border); border-radius: 10px; padding: 0.45rem; background: var(--surface-2); }
+      .league-table tbody th { position: sticky; inset-block-start: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+      .league-table td::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
+    }
     .pill { display: inline-block; padding: 0.14rem 0.52rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: rgba(52, 211, 153, 0.16); color: var(--success); }
     .pill.warn { background: rgba(245, 158, 11, 0.18); color: var(--accent); }
     .pill.info { background: rgba(56, 189, 248, 0.16); color: var(--primary); }
@@ -152,6 +161,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <button type="button" class="nav-btn" data-tab="camera"><span>4. Camera &amp; Artwork Studio</span><span class="badge">SVG</span></button>
         <button type="button" class="nav-btn" data-tab="video"><span>5. H.264 Video Studio</span><span class="badge">MP4</span></button>
         <button type="button" class="nav-btn" data-tab="v2t"><span>6. Video-to-Text Learner</span><span class="badge" id="b-v2t">STT</span></button>
+        <button type="button" class="nav-btn" data-tab="league"><span>7. 9-Clone Spore League</span><span class="badge" id="b-league">9xP2P</span></button>
       </nav>
       <div class="card" style="margin-top:auto;">
         <div class="kicker">SOVEREIGN STATUS</div>
@@ -289,6 +299,60 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         </div>
       </section>
 
+      <!-- TAB 7: 9-CLONE CORPORATE SPORE P2P BUSINESS WAR-GAME LEAGUE -->
+      <section class="view" id="tab-league" hidden>
+        <div class="panel hero">
+          <div class="kicker">9+ REAL ED25519 SPORE P2P BUSINESS CLONES · INTERNAL RIVALRY + P2P KNOWLEDGE SHARING VS. THE WORLD</div>
+          <h1>9-Clone Corporate Spore P2P League — Win the Internet</h1>
+          <p class="muted">Spawns 9–12 specialized corporate division clones on live Ed25519-signed TCP Spore P2P nodes. Clones compete internally on an Elo leaderboard AND jointly against World Internet incumbents while sharing breakthroughs over real Spore P2P &amp; SporeBook until collective P(Win Internet) &ge; 95%.</p>
+          <div class="row">
+            <input type="text" id="league-goal" class="grow" value="Aureon Zorza Technologies — Sovereign Fortune-500 AI Business OS">
+            <select id="league-count">
+              <option value="9" selected>9 Corporate Clones</option>
+              <option value="10">10 Corporate Clones</option>
+              <option value="11">11 Corporate Clones</option>
+              <option value="12">12 Corporate Clones</option>
+            </select>
+            <select id="league-rounds">
+              <option value="6">Up to 6 Rounds</option>
+              <option value="8" selected>Up to 8 Rounds</option>
+              <option value="10">Up to 10 Rounds</option>
+            </select>
+            <button type="button" class="btn success" id="btn-run-league">Launch 9-Clone Spore P2P League</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="league-kpis"></div>
+        <div class="panel">
+          <h2>Collective Win-the-Internet Probability P(Win Internet) &amp; 9-Node Coherence &Gamma; Curve</h2>
+          <div id="league-svg-host"></div>
+        </div>
+        <div class="panel">
+          <h2>9-Clone Internal Elo &amp; World Incumbent Dominance Leaderboard</h2>
+          <div tabindex="0" role="region" aria-labelledby="league-table-caption" class="table-wrapper">
+            <table class="league-table">
+              <caption id="league-table-caption">Live Ed25519 Spore P2P corporate division rankings vs. World Internet incumbents</caption>
+              <thead>
+                <tr>
+                  <th>Rank &amp; Clone</th>
+                  <th>Business Division</th>
+                  <th>Internal Elo</th>
+                  <th>World Incumbent Field</th>
+                  <th>Clone vs World</th>
+                  <th>P(Beat World)</th>
+                  <th>P2P Spores (Tx/Rx)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="league-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Live Ed25519-Signed Spore P2P Breakthrough Broadcast Stream</h2>
+          <div id="league-spores-cards" class="cards"></div>
+        </div>
+      </section>
+
       <!-- TAB 5: AUTOMATED H.264 VIDEO STUDIO -->
       <section class="view" id="tab-video" hidden>
         <div class="panel hero">
@@ -382,7 +446,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       const kg = $("#arena-kpis");
       kg.replaceChildren();
       for (const [k, v] of [
-        ["Verdict", rep.verdict || "DONE"],
+        ["Verdict", String(rep.verdict || "DONE").replaceAll("_", " ")],
         ["P(Alpha Wins)", `${Math.round((im.win_probability || 0) * 100)}% -> ${Math.round((fm.win_probability || 0) * 100)}%`],
         ["HNC Coherence Gamma", `${fm.hnc_coherence_gamma || 0}`],
         ["Ping-Pong Rounds", `${rep.rounds_executed || 0} rounds`],
@@ -622,6 +686,122 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       loadVideoLessonsVault();
     });
 
+    function renderLeagueCurve(rep) {
+      const host = $("#league-svg-host");
+      if (!host) return;
+      host.replaceChildren();
+      const pts = [{ r: 0, p: (rep.initial_metrics || {}).win_internet_probability || 0, g: (rep.initial_metrics || {}).hnc_coherence_gamma || 0 }];
+      for (const rd of (rep.round_history || [])) {
+        pts.push({ r: rd.round, p: (rd.metrics || {}).win_internet_probability || 0, g: (rd.metrics || {}).hnc_coherence_gamma || 0 });
+      }
+      const NS = "http://www.w3.org/2000/svg";
+      const W = 720, H = 200, padL = 52, padR = 24, padT = 18, padB = 34;
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.style.width = "100%";
+      svg.style.maxHeight = "210px";
+      const sx = (i) => padL + (i / Math.max(1, pts.length - 1)) * (W - padL - padR);
+      const sy = (v) => H - padB - Math.max(0, Math.min(1, v)) * (H - padT - padB);
+      const mkPath = (key, col) => {
+        const d = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sy(pt[key]).toFixed(1)}`).join(" ");
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", col);
+        p.setAttribute("stroke-width", "3.5");
+        return p;
+      };
+      const th = document.createElementNS(NS, "line");
+      th.setAttribute("x1", String(padL)); th.setAttribute("x2", String(W - padR));
+      th.setAttribute("y1", sy(0.95).toFixed(1)); th.setAttribute("y2", sy(0.95).toFixed(1));
+      th.setAttribute("stroke", "#34d399"); th.setAttribute("stroke-dasharray", "5 4"); th.setAttribute("opacity", "0.75");
+      svg.append(th, mkPath("p", "#34d399"), mkPath("g", "#38bdf8"));
+      pts.forEach((pt, i) => {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", sx(i).toFixed(1)); c.setAttribute("cy", sy(pt.p).toFixed(1)); c.setAttribute("r", "5"); c.setAttribute("fill", "#34d399");
+        const tx = document.createElementNS(NS, "text");
+        tx.setAttribute("x", sx(i).toFixed(1)); tx.setAttribute("y", String(H - 10)); tx.setAttribute("text-anchor", "middle");
+        tx.setAttribute("fill", "currentColor"); tx.setAttribute("font-size", "11");
+        tx.textContent = i === 0 ? "Init" : `R${pt.r} (${Math.round(pt.p * 100)}%)`;
+        svg.append(c, tx);
+      });
+      host.append(svg);
+    }
+
+    async function runSporeLeague() {
+      const kg = $("#league-kpis");
+      const tb = $("#league-tbody");
+      const spHost = $("#league-spores-cards");
+      if (kg) { kg.replaceChildren(); const b = el("div", "kpi"); b.append(el("span", "", "Status"), el("strong", "", "Booting 9+ Live Ed25519 Spore P2P Nodes...")); kg.append(b); }
+      const rep = await fetchJson("/api/league/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_goal: $("#league-goal").value,
+          num_clones: Number($("#league-count").value || 9),
+          max_rounds: Number($("#league-rounds").value || 8),
+          allow_network: false,
+        }),
+      });
+      const fm = rep.final_metrics || {};
+      const im = rep.initial_metrics || {};
+      const p2p = rep.spore_p2p_telemetry || {};
+      $("#b-league").textContent = `${Math.round((fm.win_internet_probability || 0) * 100)}%`;
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Verdict", String(rep.verdict || "DONE").replaceAll("_", " ")],
+        ["P(Win Internet)", `${Math.round((im.win_internet_probability || 0) * 100)}% -> ${Math.round((fm.win_internet_probability || 0) * 100)}%`],
+        ["Clones Beating World", `${fm.clones_beating_world || 0}/${rep.clone_count || 9} Divisions`],
+        ["HNC Coherence Gamma", String(fm.hnc_coherence_gamma || 0)],
+        ["Ed25519 P2P Spores", `${p2p.ed25519_signed_spores_broadcast || 0} Tx / ${p2p.verified_peer_spore_deliveries || 0} Rx`],
+        ["SHA-256 Receipt Chains", String(p2p.receipt_chains_valid || "0/9")],
+      ]) {
+        const box = el("div", "kpi");
+        box.append(el("span", "", k), el("strong", "", v));
+        kg.append(box);
+      }
+      renderLeagueCurve(rep);
+      tb.replaceChildren();
+      for (const row of (rep.clone_leaderboard || [])) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.setAttribute("scope", "row");
+        th.textContent = `#${row.internal_rank} ${row.name} (${String(row.node_id || "").slice(0, 14)})`;
+        const cells = [
+          ["Division", row.division],
+          ["Internal Elo", String(row.elo)],
+          ["World Incumbents", (row.world_incumbents || []).slice(0, 2).join(", ")],
+          ["Clone vs World", `${Math.round((row.score || 0) * 100)}% vs ${Math.round((row.world_score || 0) * 100)}%`],
+          ["P(Beat World)", `${Math.round((row.world_win_probability || 0) * 100)}%`],
+          ["P2P Spores", `${row.spores_shared || 0} Tx / ${row.spores_received || 0} Rx`],
+        ];
+        tr.append(th);
+        for (const [lbl, val] of cells) {
+          const td = document.createElement("td");
+          td.setAttribute("data-label", lbl);
+          td.textContent = val;
+          tr.append(td);
+        }
+        const tdSt = document.createElement("td");
+        tdSt.setAttribute("data-label", "Status");
+        tdSt.append(el("span", row.beats_world ? "pill" : "pill warn", row.beats_world ? "BEATS WORLD" : "CONTESTED"));
+        tr.append(tdSt);
+        tb.append(tr);
+      }
+      spHost.replaceChildren();
+      for (const sp of (rep.spore_broadcast_feed || []).slice(-12).reverse()) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill info", `R${sp.round} · Ed25519 ${sp.signature_prefix || ""} · ${sp.tcp_direct_acks || 0} TCP ACKs`),
+          el("strong", "", `${sp.division} (${sp.from_clone})`),
+          el("div", "muted", sp.breakthrough || ""),
+        );
+        spHost.append(c);
+      }
+    }
+
+    $("#btn-run-league").addEventListener("click", runSporeLeague);
+
     // Startup hydration
     (async function boot() {
       const st = await fetchJson("/api/health");
@@ -704,11 +884,15 @@ def create_creative_arena_server(
                         "market_vault": BorgReplicatorEngine.recall_market_references("", limit=8),
                         "arena_playbooks": BorgReplicatorEngine.recall_arena_playbooks("", limit=8),
                         "video_lessons": BorgReplicatorEngine.recall_video_lessons("", limit=8),
+                        "spore_league": BorgReplicatorEngine.recall_spore_league_playbooks("", limit=8),
                     },
                 )
                 return
             if path == "/api/borg/video-lessons":
                 self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_video_lessons("", limit=12))
+                return
+            if path == "/api/borg/spore-league":
+                self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_spore_league_playbooks("", limit=12))
                 return
             if path.startswith("/api/artifact/"):
                 fname = Path(path.split("/api/artifact/", 1)[1]).name
@@ -804,6 +988,20 @@ def create_creative_arena_server(
                         recursive=bool(body.get("recursive", False)),
                         limit=int(body.get("limit") or 5),
                         max_duration_sec=float(body["max_duration_sec"]) if body.get("max_duration_sec") is not None else 45.0,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/league/run":
+                    from aureon.intelligence.nine_clone_spore_league import (
+                        run_nine_clone_spore_p2p_league,
+                    )
+
+                    rep = run_nine_clone_spore_p2p_league(
+                        str(body.get("company_goal") or "Aureon Zorza Technologies — Sovereign Fortune-500 AI Business OS"),
+                        num_clones=int(body.get("num_clones") or 9),
+                        max_rounds=int(body.get("max_rounds") or 8),
+                        allow_network=bool(body.get("allow_network", False)),
+                        assimilate_to_borg=True,
                     )
                     self._send_json(HTTPStatus.OK, rep)
                     return

@@ -1169,6 +1169,47 @@ class UnifiedToolbox:
                 ["borg", "video", "lessons", "recall", "self_learning"],
             ),
             (
+                "nine_clone_spore_league",
+                "Boot at least 9 specialized company business clones on real Ed25519-signed Spore P2P nodes competing internally AND against World Internet incumbents while sharing breakthroughs over live TCP until Win-the-Internet convergence.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "company_goal": {"type": "string"},
+                        "num_clones": {"type": "integer", "description": "Number of company clones (minimum 9, up to 12)"},
+                        "max_rounds": {"type": "integer"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.nine_clone_spore_league",
+                    fromlist=["run_nine_clone_spore_p2p_league"],
+                ).run_nine_clone_spore_p2p_league(
+                    str(a.get("company_goal") or "Aureon Zorza Technologies — Sovereign Fortune-500 AI Business OS"),
+                    num_clones=int(a.get("num_clones") or 9),
+                    max_rounds=int(a.get("max_rounds") or 8),
+                    allow_network=bool(a.get("allow_network", False)),
+                ),
+                ["9_clone", "spore", "p2p", "ed25519", "league", "win_the_internet", "borg"],
+            ),
+            (
+                "borg_recall_spore_league",
+                "Recall prior 9-Clone Corporate Spore P2P Business League Win-the-Internet dossiers from Borg Vault.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_spore_league_playbooks(
+                    str(a.get("query") or ""),
+                    limit=int(a.get("limit") or 5),
+                ),
+                ["borg", "spore", "league", "9_clone", "recall"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},
