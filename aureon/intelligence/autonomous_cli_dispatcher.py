@@ -195,6 +195,12 @@ _VM_AUTONOMY_SUITE_RE = re.compile(
     re.I,
 )
 
+_RENDER_1_10D_STUDIO_RE = re.compile(
+    r"\b(?:(?:run|launch|open|build|create|render)\s+(?:the\s+)?(?:sovereign\s+)?(?:1[-_\s]*(?:to\s+)?10d|1d\s*[-–to]+\s*10d)\s+render\s+(?:studio|suite|engine)|"
+    r"render\s+(?:10d\s+dekeract|calabi[- ]?yau|e8\s+lie\s+group|4d\s+tesseract|1[-_\s]*(?:to\s+)?10d))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -907,6 +913,31 @@ def try_autonomous_cli_dispatch(
             "tools": ["vm_run_sovereign_autonomy_suite"],
             "sources": [str((vm.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"vm_autonomy_suite": vm},
+        }
+
+    # 8P. Sovereign 1D-10D Multi-Dimensional Render Studio
+    if _RENDER_1_10D_STUDIO_RE.search(norm):
+        from aureon.intelligence.sovereign_1_10d_render_studio import (
+            run_sovereign_1_10d_render_studio,
+        )
+
+        rd = run_sovereign_1_10d_render_studio(allow_network=allow_network, render_mp4=True, capture_chrome=False, sync_to_obsidian=False)
+        d3 = rd["dimensions"]["3d"]
+        d8 = rd["dimensions"]["8d"]
+        d10 = rd["dimensions"]["10d"]
+        reply = (
+            f"## Aureon Sovereign 1D–10D Render Studio — **{rd['verdict']} ({rd['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **1D–3D:** Harmonics/Splines · Substance PBR/SDF · 3D ACES Path Tracer (`{d3['rays_traced']:,}` rays · `6` AOVs · OpenUSD `.usda` + glTF 2.0)\n"
+            f"- **4D–9D:** 4D Tesseract · 5D Spectral Light-Field · 6D Hexeract/BRDF · 7D Stokes · **8D E8 (`{d8['e8_roots']}` roots · `{d8['e8_edges']:,}` edges)** · 9D Gaussian Splatting\n"
+            f"- **10D & Cinema:** **10D Dekeract (`{d10['vertices']:,}v / {d10['edges']:,}e`)** + `{d10['calabi_yau_sheets']}`-Sheet Calabi-Yau Quintic · 24fps MP4 `{rd['cinema_reel_mp4']['mp4_path']}` · QC `{rd['universal_qc_gate']['passed']}/{rd['universal_qc_gate']['total']}` ({rd['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(rd.get("ok")),
+            "mode": "sovereign_1_10d_render_studio",
+            "reply": reply,
+            "tools": ["run_sovereign_1_10d_render_studio"],
+            "sources": [str(rd.get("master_atlas_png") or ""), str((rd.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"render_1_10d_studio": rd},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

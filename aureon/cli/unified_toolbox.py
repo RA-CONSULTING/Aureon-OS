@@ -2979,6 +2979,117 @@ class UnifiedToolbox:
                 ["4k", "all_tools", "complete", "showcase", "arsenal", "reference", "explorer"],
             ),
             (
+                "render_1_10d_scan_leaders_live",
+                "Scan all 10 global 1D-10D Render Engine, Path-Tracing, VFX, Neural Splatting & Scientific N-D leaders live (UE5, Cycles, Houdini, RenderMan, Arnold, Octane, Substance, Omniverse, TouchDesigner, Wolfram).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.render_1_10d_market_intelligence",
+                    fromlist=["scan_render_1_10d_market_leaders_live"],
+                ).scan_render_1_10d_market_leaders_live(allow_network=bool(a.get("allow_network", True))),
+                ["render", "1d_10d", "market_intel", "3d", "vfx"],
+            ),
+            (
+                "render_1_10d_audit_parity",
+                "Honestly audit Aureon-OS across 20 sovereign 1D-10D Render Studio capabilities (BEFORE -> AFTER parity & studio license rent replaced).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.render_1_10d_market_intelligence",
+                    fromlist=["audit_aureon_vs_render_1_10d_leaders"],
+                ).audit_aureon_vs_render_1_10d_leaders(),
+                ["render", "1d_10d", "parity", "audit"],
+            ),
+            (
+                "render_1d_2d_pbr_and_sdf",
+                "Render 1D multi-harmonic NURBS/Fourier splines and 2D seamless Substance PBR maps (Albedo, Tangent Normal, Roughness, Height) + 2D Analytical SDF Shader.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: {
+                        "ok": True,
+                        "1d": mod.Sovereign1D2DProceduralMaterialEngine.render_1d_harmonic_and_spline(d),
+                        "2d": mod.Sovereign1D2DProceduralMaterialEngine.render_2d_pbr_and_sdf_suite(d),
+                    }
+                )(
+                    __import__("aureon.intelligence.sovereign_1_10d_render_studio", fromlist=["Sovereign1D2DProceduralMaterialEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_1_10d_render_studio"),
+                ),
+                ["render", "1d", "2d", "pbr", "sdf", "substance"],
+            ),
+            (
+                "render_3d_pbr_path_trace_and_aovs",
+                "Run Aureon's vectorized 3D ACES Filmic PBR Ray/Path Tracer outputting 6 Studio AOVs (Beauty, Albedo, Normals, Z-Depth, AO, Cryptomatte), OpenUSD .usda & glTF 2.0.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_1_10d_render_studio",
+                    fromlist=["Sovereign3DPathTracerAndAOVEngine"],
+                ).Sovereign3DPathTracerAndAOVEngine.render_3d_pbr_and_aovs(
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_1_10d_render_studio"),
+                    width=int(a.get("width") or 960),
+                    height=int(a.get("height") or 540),
+                ),
+                ["render", "3d", "path_tracing", "aov", "openusd", "gltf"],
+            ),
+            (
+                "render_4d_to_6d_hyper_spectral_brdf",
+                "Render 4D Tesseract SO(4), 5D Penteract + Plenoptic Spectral Dispersion Light-Field, and 6D Hexeract + GGX Hemispherical BRDF Lobe.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: {
+                        "ok": True,
+                        "4d": mod.Sovereign4D5D6DHyperSpacetimeEngine.render_4d_tesseract(d),
+                        "5d": mod.Sovereign4D5D6DHyperSpacetimeEngine.render_5d_spectral_lightfield(d),
+                        "6d": mod.Sovereign4D5D6DHyperSpacetimeEngine.render_6d_hexeract_and_brdf(d),
+                    }
+                )(
+                    __import__("aureon.intelligence.sovereign_1_10d_render_studio", fromlist=["Sovereign4D5D6DHyperSpacetimeEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_1_10d_render_studio"),
+                ),
+                ["render", "4d", "5d", "6d", "tesseract", "spectral", "brdf"],
+            ),
+            (
+                "render_7d_to_9d_e8_and_gaussian_splats",
+                "Render 7D Hepteract + Stokes Polarization, 8D Exact E8 Lie Group (240 Roots / 6,720 Edges) + Octeract, and 9D Enneract + Anisotropic 3D Gaussian Splatting.",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: {
+                        "ok": True,
+                        "7d": mod.Sovereign7D8D9DHyperPolytopeAndSplatEngine.render_7d_hepteract_and_stokes(d),
+                        "8d": mod.Sovereign7D8D9DHyperPolytopeAndSplatEngine.render_8d_e8_and_octeract(d),
+                        "9d": mod.Sovereign7D8D9DHyperPolytopeAndSplatEngine.render_9d_enneract_and_gaussian_splats(d),
+                    }
+                )(
+                    __import__("aureon.intelligence.sovereign_1_10d_render_studio", fromlist=["Sovereign7D8D9DHyperPolytopeAndSplatEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_1_10d_render_studio"),
+                ),
+                ["render", "7d", "8d", "9d", "e8", "gaussian_splatting"],
+            ),
+            (
+                "render_10d_dekeract_and_calabi_yau",
+                "Render exact 10D Dekeract (1,024 vertices / 5,120 edges, SO(10)) and 25-sheet parametric Calabi-Yau Quintic Manifold (z1^5 + z2^5 = 1).",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_1_10d_render_studio",
+                    fromlist=["Sovereign10DCalabiYauStringEngine"],
+                ).Sovereign10DCalabiYauStringEngine.render_10d_dekeract_and_calabi_yau(
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_1_10d_render_studio"),
+                ),
+                ["render", "10d", "dekeract", "calabi_yau", "string_theory"],
+            ),
+            (
+                "run_sovereign_1_10d_render_studio",
+                "Run Aureon's complete Sovereign 1D-10D Render Studio live (all 10 dimensions, 6 AOVs, OpenUSD, glTF 2.0, Master Atlas, 24fps MP4 reel, Live Interactive Chrome Studio, QC, Obsidian & Borg).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}, "render_mp4": {"type": "boolean"}, "capture_chrome": {"type": "boolean"}, "sync_to_obsidian": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_1_10d_render_studio",
+                    fromlist=["run_sovereign_1_10d_render_studio"],
+                ).run_sovereign_1_10d_render_studio(
+                    allow_network=bool(a.get("allow_network", True)),
+                    render_mp4=bool(a.get("render_mp4", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["render", "1d_10d", "studio", "flagship", "cinema"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
