@@ -1519,6 +1519,28 @@ class UnifiedToolbox:
                 ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
             ),
             (
+                "run_live_proof_of_claims_showcase",
+                "Execute ALL 8 Aureon-OS claims live (Follow-the-Money compass, 16-app Business OS 24-pt backtest + Chrome QA, 4 fresh native compilers Rust/C++20/Go/Zig, 12 live Ed25519 P2P clones, 8-act Human-Sizzle film, Whisper+OCR video self-learning, 4 live red-team attacks blocked) and emit a SHA-256 Merkle Proof Showroom & Proof-in-Action Reel MP4.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "render_proof_reel": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.live_proof_of_claims_runner",
+                    fromlist=["run_live_proof_of_claims_showcase"],
+                ).run_live_proof_of_claims_showcase(
+                    allow_network=bool(a.get("allow_network", False)),
+                    capture_chrome=bool(a.get("capture_chrome", False)),
+                    render_proof_reel=bool(a.get("render_proof_reel", True)),
+                ),
+                ["proof", "verification", "merkle", "compilers", "p2p", "red_team", "showcase"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},
