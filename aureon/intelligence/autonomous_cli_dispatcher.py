@@ -167,6 +167,11 @@ _CREATE_3D_MODEL_RE = re.compile(
     re.I,
 )
 
+_UNIVERSAL_QC_RE = re.compile(
+    r"\b(?:run\s+(?:universal\s+)?(?:quality\s+control|qc\s+sweep|asset\s+qc)|inspect\s+all\s+assets\s+quality|certify\s+all\s+assets)\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -760,6 +765,27 @@ def try_autonomous_cli_dispatch(
             "tools": ["generate_3d_model_and_turntable"],
             "sources": [str(r3d.get("gltf_path") or "")],
             "extra": {"model_3d": r3d},
+        }
+
+    # 8K. Universal Asset Quality Control Certification Sweep (`run quality control across all assets`)
+    if _UNIVERSAL_QC_RE.search(norm):
+        from aureon.intelligence.universal_quality_control_system import (
+            run_universal_asset_quality_control_sweep,
+        )
+
+        qc = run_universal_asset_quality_control_sweep(allow_network=allow_network, capture_chrome=False, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon Universal Quality Control — **{qc['verdict']} ({qc['overall_mean_score']}/100)**\n"
+            f"- **Assets Certified:** `{qc['assets_passed']}/{qc['assets_inspected']}` passed · `{qc['assets_beating_competitors']}/{qc['assets_inspected']}` beat top industry benchmarks\n"
+            f"- **SHA-256 Merkle Seal:** `{qc['merkle_seal_sha256'][:24]}...`"
+        )
+        return {
+            "ok": bool(qc.get("ok")),
+            "mode": "universal_quality_control",
+            "reply": reply,
+            "tools": ["run_universal_asset_quality_control_sweep"],
+            "sources": [str((qc.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"qc_report": qc},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

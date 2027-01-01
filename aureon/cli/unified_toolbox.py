@@ -2401,6 +2401,76 @@ class UnifiedToolbox:
                 ["3d", "voice_cloner", "animation", "media_cloner", "media_maker", "studio"],
             ),
             (
+                "scan_industry_qc_standards_live",
+                "Scan live public industry quality control standards (WCAG 2.2, Lighthouse/CWV, Netflix/SMPTE video, EBU R128 audio, Khronos glTF 2.0, OWASP/Ruff) across all 6 asset classes.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.qc_industry_standards_research",
+                    fromlist=["scan_industry_qc_standards_live"],
+                ).scan_industry_qc_standards_live(allow_network=bool(a.get("allow_network", True))),
+                ["qc", "standards", "wcag", "ebu_r128", "owasp", "gltf"],
+            ),
+            (
+                "inspect_any_asset_qc",
+                "Run real quantitative metrology QC on ANY Aureon asset (.png/.jpg, .mp4, .wav, .gltf/.stl/.obj, .html via Chrome, .py/.md/.edl/.srt/.fountain) and benchmark against industry floor & top competitors.",
+                {
+                    "type": "object",
+                    "properties": {"path": {"type": "string"}, "run_chrome": {"type": "boolean"}},
+                    "required": ["path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.universal_quality_control_system",
+                    fromlist=["inspect_any_asset_qc"],
+                ).inspect_any_asset_qc(str(a.get("path") or ""), run_chrome=bool(a.get("run_chrome", True))),
+                ["qc", "inspect", "metrology", "verification"],
+            ),
+            (
+                "auto_remediate_and_certify_asset",
+                "Closed-loop QC auto-remediation: inspect an image or audio asset, automatically sharpen/re-grade or normalize clipping headroom if below industry target, and re-certify.",
+                {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+                lambda a: __import__(
+                    "aureon.intelligence.universal_quality_control_system",
+                    fromlist=["auto_remediate_and_certify_asset"],
+                ).auto_remediate_and_certify_asset(str(a.get("path") or "")),
+                ["qc", "auto_remediate", "self_heal", "certification"],
+            ),
+            (
+                "qc_certification_gate_check",
+                "Fail-closed pre-release QC gate validating a batch of asset paths against minimum quality score & industry standards.",
+                {
+                    "type": "object",
+                    "properties": {"paths": {"type": "array", "items": {"type": "string"}}, "min_score": {"type": "number"}},
+                    "required": ["paths"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.universal_quality_control_system",
+                    fromlist=["qc_certification_gate_check"],
+                ).qc_certification_gate_check(list(a.get("paths") or []), min_score=float(a.get("min_score") or 80.0)),
+                ["qc", "gate", "release", "fail_closed"],
+            ),
+            (
+                "run_universal_asset_quality_control_sweep",
+                "Run full cross-studio Universal Asset Quality Control sweep across all 6 Aureon asset classes (Images, Videos, Audio, 3D Meshes, Chrome Web Studios, Code/Docs), compute SHA-256 Merkle Seal, render Chrome QC Dashboard & sync Borg + Obsidian.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.universal_quality_control_system",
+                    fromlist=["run_universal_asset_quality_control_sweep"],
+                ).run_universal_asset_quality_control_sweep(
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["qc", "universal", "certification", "merkle", "audit"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

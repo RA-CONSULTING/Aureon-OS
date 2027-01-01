@@ -3903,6 +3903,90 @@ class BorgReplicatorEngine:
         rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
+
+    @staticmethod
+    def qc_certifications_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_QC_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_qc_certifications_vault.jsonl"
+
+    @classmethod
+    def assimilate_qc_certification(
+        cls,
+        qc_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate SHA-256 Merkle Universal Asset QC Certifications into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.qc_certifications_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        seal = str(qc_summary.get("merkle_seal") or "") or hashlib.sha256(f"qc|{time.time_ns()}".encode()).hexdigest()
+        cid = f"qc_{seal[:12]}"
+        row = {
+            "cert_id": cid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "merkle_seal": seal,
+            "assets_inspected": int(qc_summary.get("assets_inspected") or 0),
+            "assets_passed": int(qc_summary.get("assets_passed") or 0),
+            "assets_beating_competitors": int(qc_summary.get("assets_beating_competitors") or 0),
+            "overall_mean_score": float(qc_summary.get("overall_mean_score") or 0.0),
+            "studio_html": str(qc_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "universal_quality_control_system",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Universal Asset QC Certified {row['overall_mean_score']}/100 ({row['assets_passed']}/{row['assets_inspected']})",
+                    "snippet": f"Merkle {seal[:16]}: {row['assets_beating_competitors']}/{row['assets_inspected']} assets beat top industry standards across 6 classes",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="universal_quality_control_system",
+                    topic="aureon.qc.certified",
+                    payload={"cert_id": cid, "overall_mean_score": row["overall_mean_score"], "assets_passed": row["assets_passed"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "cert_id": cid, "assimilated": True, "total_certifications": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_qc_certifications(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall SHA-256 Merkle Universal Asset QC Certifications from Borg Vault."""
+        vpath = cls.qc_certifications_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
