@@ -64,14 +64,22 @@ def cmd_status() -> int:
     return 0
 
 
-def cmd_aureon_unified() -> int:
+def cmd_aureon_unified(*, custom: bool = False) -> int:
     """One-step masked hookup for a unified home.pl E-mail + FTP account (e.g. aureon@aureonzorzatechnologies.pl)."""
     print("\n=== Aureon-OS Unified Home.pl E-mail + FTPS Setup (Windows DPAPI Vault) ===")
     print("Saves BOTH FTPS website publishing AND IMAP/SMTP email logins into OS-encrypted Windows Vault.\n")
-    host = _prompt("Home.pl Server Hostname", "serwer2636460.hosting-home.pl")
-    user = _prompt("E-mail + FTP Account Address", "aureon@aureonzorzatechnologies.pl")
-    remote_root = _prompt("Exact Website Document Root (verified `/` for aureonzorzatechnologies.pl)", "/")
-    password = getpass.getpass("Account Password (masked, never logged): ").strip()
+    if custom:
+        host = _prompt("Home.pl Server Hostname", "serwer2636460.hosting-home.pl")
+        user = _prompt("E-mail + FTP Account Address", "aureon@aureonzorzatechnologies.pl")
+        remote_root = _prompt("Exact Website Document Root (verified `/` for aureonzorzatechnologies.pl)", "/")
+    else:
+        host = "serwer2636460.hosting-home.pl"
+        user = "aureon@aureonzorzatechnologies.pl"
+        remote_root = "/"
+        print(f"  Server Host  : {host}")
+        print(f"  Account      : {user}")
+        print(f"  Website Root : {remote_root} (FTPS implicit 990 · IMAP 993 · SMTP 465)\n")
+    password = getpass.getpass("Enter password for aureon@aureonzorzatechnologies.pl (hidden as you type): ").strip()
     if not all((host, user, remote_root, password)):
         print("Aborted: all fields are required.")
         return 1
