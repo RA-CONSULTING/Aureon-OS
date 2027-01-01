@@ -415,7 +415,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S09_brand_design_marketing"
     if any(k in n for k in ("erp_", "billing_", "payroll", "capital_compass", "follow_the_money", "read_positions", "read_prices", "accounting_", "enterprise_accounting")):
         return "S08_finance_erp_risk"
-    if any(k in n for k in ("commerce_", "helpdesk", "agile_sprint", "workflow_dag", "commercial_ecosystem")):
+    if any(k in n for k in ("commerce_", "helpdesk", "agile_sprint", "workflow_dag", "commercial_ecosystem", "revenue_war_room")):
         return "S06_crm_sales_rpa"
     if any(k in n for k in ("vault", "governance", "security", "sha_256", "firewall")):
         return "S12_security_vault_trust"

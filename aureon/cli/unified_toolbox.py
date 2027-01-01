@@ -4258,6 +4258,68 @@ class UnifiedToolbox:
                 ["accounting", "frs102", "hmrc", "treasury", "big4", "flagship"],
             ),
             (
+                "revenue_war_room_scan_live_grants_and_tenders",
+                "Probe all 8 official UK, Northern Ireland & EU funding and procurement portals live over HTTPS (Find a Tender, Contracts Finder, eTendersNI, Innovate UK / UKRI, Invest NI, InterTradeIreland, EU Horizon Europe, Crown Commercial Service).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.live_autonomous_revenue_war_room",
+                    fromlist=["scan_live_grants_and_tenders_portals"],
+                ).scan_live_grants_and_tenders_portals(allow_network=bool(a.get("allow_network", True))),
+                ["revenue", "grants", "tenders", "ukri", "investni", "etendersni"],
+            ),
+            (
+                "revenue_war_room_prepare_outreach_and_bids",
+                "Generate all 6 verified en-GB LOW-AI-risk commercial bid, grant, tender & outreach packs (Inbound SRC Engineering reply, Innovate UK £150K, Invest NI £50K, eTendersNI £75K, 3-Touch B2B Sovereign AI Pilot £72K, InterTradeIreland £45K) strictly owner-gated before third-party dispatch.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.live_autonomous_revenue_war_room",
+                    fromlist=["generate_outreach_and_bid_packs"],
+                ).generate_outreach_and_bid_packs(),
+                ["revenue", "outreach", "bids", "grants", "tenders", "sales"],
+            ),
+            (
+                "revenue_war_room_get_cash_energy_pipeline",
+                "Inspect the persistent SQLite SovereignRevenuePipelineCRM ledger with SHA-256 tamper hashes, probability-weighted inflows by stream, and post-CT600 + 20% RDEC projected net bank cash-energy.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: (
+                    lambda m: m.SovereignRevenuePipelineCRM(m.DEFAULT_REVENUE_WAR_ROOM_OUT / "revenue_pipeline.sqlite3").pipeline_summary()
+                )(
+                    __import__(
+                        "aureon.intelligence.live_autonomous_revenue_war_room",
+                        fromlist=["SovereignRevenuePipelineCRM", "DEFAULT_REVENUE_WAR_ROOM_OUT"],
+                    )
+                ),
+                ["revenue", "crm", "pipeline", "cash_energy", "bank", "rdec"],
+            ),
+            (
+                "run_live_autonomous_revenue_war_room",
+                "Execute ALL 6 Executive Divisions & 16 Agent Squads live toward winning contracts, B2B sales, UK/NI/EU grants, and public sector tenders: probes 8 official portals, sweeps all 5 connected mailboxes, builds 6 en-GB LOW-AI-risk bid/outreach packs, projects net post-tax + RDEC bank cash-energy, stages an owner-gated Gmail review draft, runs Universal QC + Chrome War Room UI + Borg/Mycelia + Obsidian Note 34 + Director Action Pack Briefing.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "allow_live_accounts": {"type": "boolean"},
+                        "stage_gmail_review_draft": {"type": "boolean"},
+                        "send_director_action_pack": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.live_autonomous_revenue_war_room",
+                    fromlist=["run_live_autonomous_revenue_war_room"],
+                ).run_live_autonomous_revenue_war_room(
+                    allow_network=bool(a.get("allow_network", True)),
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    stage_gmail_review_draft=bool(a.get("stage_gmail_review_draft", True)),
+                    send_director_action_pack=bool(a.get("send_director_action_pack", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["revenue", "war_room", "grants", "tenders", "sales", "outreach", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
