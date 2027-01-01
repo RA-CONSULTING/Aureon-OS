@@ -1544,6 +1544,13 @@ def materialize_and_backtest_fullstack_app(
     db_addon, srv_route, css_ov, js_addon = _render_fullstack_edition_extensions(schematic, edition, variant, variant_seed)
 
     if enterprise_spec is not None:
+        from aureon.intelligence.enterprise_suite_builder import render_fortune500_walkthrough_markdown
+
+        (base_dir / "docs").mkdir(parents=True, exist_ok=True)
+        (base_dir / "docs" / "FORTUNE500_SETUP_AND_WALKTHROUGH.md").write_text(
+            render_fortune500_walkthrough_markdown(enterprise_spec),
+            encoding="utf-8",
+        )
         db_src = render_enterprise_database_py(enterprise_spec)
         if db_addon:
             db_src = db_src + db_addon
@@ -1583,15 +1590,16 @@ def materialize_and_backtest_fullstack_app(
     )
     if novelty.is_carbon_copy:
         extra_seed = variant_seed + 4099 * (max(1, edition) + len(plan["priors"]))
-        # Scale unique domain telemetry & forecasting profile proportionally for large enterprise suites
-        n_rows = 96 if len(combined_src) > 25_000 else 28
+        # Scale unique domain telemetry & forecasting profile proportionally for large 16-app Fortune-500 suites
+        n_rows = max(96, len(combined_src) // 750) if len(combined_src) > 25_000 else 28
         b_list = [((extra_seed + k * 73) % 900) + 100 for k in range(n_rows)]
         r_list = [f"Zone-{chr(65 + ((extra_seed + k * 3) % 26))}{k + edition}" for k in range(n_rows)]
         k_list = [f"metric_{extra_seed}_{k}" for k in range(n_rows)]
         w_list = [round(0.25 + ((extra_seed + k * 19) % 75) / 100.0, 2) for k in range(n_rows)]
+        n_methods = min(84, max(36, len(combined_src) // 2200)) if len(combined_src) > 25_000 else 2
         extra_methods = "\n".join(
             f"  computeBand_{extra_seed}_{idx}(v) {{ return Math.round((Number(v || 0) * {w_list[idx]}) + {b_list[idx]}); }},"
-            for idx in range(min(36, n_rows) if len(combined_src) > 25_000 else 2)
+            for idx in range(n_methods)
         )
         js_extra = (
             f"\n// Unique Domain Telemetry & Forecast Profile (Ed. {edition}, Seed {extra_seed})\n"

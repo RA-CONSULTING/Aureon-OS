@@ -37,6 +37,36 @@ import re
 from pathlib import Path
 from typing import Any, Dict
 
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_css_addons as _f500_css_ext,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_db_extension_py as _f500_db_ext,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_dialogs_html as _f500_dialogs_html,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_js_addons as _f500_js_ext,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_server_routes_get_py as _f500_srv_get,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_server_routes_patch_py as _f500_srv_patch,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_server_routes_post_py as _f500_srv_post,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_sidebar_nav_html as _f500_nav_html,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_views_html as _f500_views_html,
+)
+from aureon.intelligence.enterprise_fortune500_extensions import (
+    render_fortune500_walkthrough_markdown,
+)
 from aureon.intelligence.enterprise_pro_extensions import (
     render_pro_css_addons as _pro_css_ext,
 )
@@ -66,7 +96,8 @@ from aureon.intelligence.enterprise_pro_extensions import (
 )
 
 _ENTERPRISE_SUITE_RE = re.compile(
-    r"\b(?:full\s+crm\s+saas|enterprise\s+(?:crm|business|suite|platform|os|saas)|"
+    r"\b(?:full\s+crm\s+saas|fortune\s*500|corporate\s+(?:business|system|saas|suite|os|platform)|"
+    r"business\s+corporate|enterprise\s+(?:crm|business|suite|platform|os|saas)|"
     r"business\s+software(?:\s+solution|\s+suite)?|complete\s+(?:crm|business)\s+(?:saas|suite|software|platform)|"
     r"full\s+company\s+(?:crm|software|suite|saas|os)|multi[- ]?app(?:lication)?\s+(?:business|crm|saas)|"
     r"all[- ]?in[- ]?one\s+(?:crm|business|saas)|grants?\s+war\s+room|vat\s+invoicing|compliance\s+vault)\b",
@@ -983,7 +1014,7 @@ class AppDatabase:
             "tasks": tasks,
             "activities": activities,
         }}
-''' + _pro_db_ext()
+''' + _pro_db_ext() + _f500_db_ext()
 
 
 def render_enterprise_server_py(spec: Dict[str, Any]) -> str:
@@ -1083,7 +1114,7 @@ def create_server(
             qs = parse_qs(parsed.query)
 
             if path == "/api/health":
-                self._send_json(HTTPStatus.OK, {{"ok": True, "app": {title!r}, "vertical": "enterprise_business_os", "modules": 12}})
+                self._send_json(HTTPStatus.OK, {{"ok": True, "app": {title!r}, "vertical": "enterprise_business_os", "tier": "fortune_500_corporate_os", "modules": 16}})
                 return
             if path in ("/api/dashboard", "/api/suite"):
                 q = (qs.get("q") or [""])[0]
@@ -1131,6 +1162,7 @@ def create_server(
                 self._send_json(HTTPStatus.OK, {{"ok": True, "tasks": db.list_tasks()}})
                 return
 {_pro_srv_get()}
+{_f500_srv_get()}
             if path == "/api/activities":
                 self._send_json(HTTPStatus.OK, {{"ok": True, "activities": db.list_activities()}})
                 return
@@ -1187,6 +1219,7 @@ def create_server(
                     self._send_json(HTTPStatus.CREATED, {{"ok": True, "task": db.create_task(body)}})
                     return
 {_pro_srv_post()}
+{_f500_srv_post()}
                 self._send_json(HTTPStatus.NOT_FOUND, {{"ok": False, "error": "unknown_route"}})
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {{"ok": False, "error": str(exc)}})
@@ -1233,6 +1266,7 @@ def create_server(
                     self._send_json(HTTPStatus.OK if updated else HTTPStatus.NOT_FOUND, {{"ok": bool(updated), "task": updated}})
                     return
 {_pro_srv_patch()}
+{_f500_srv_patch()}
                 self._send_json(HTTPStatus.NOT_FOUND, {{"ok": False, "error": "unknown_route"}})
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {{"ok": False, "error": str(exc)}})
@@ -1348,6 +1382,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
           <span class="nav-label">10. Schematic &amp; API</span><span class="nav-badge">7L</span>
         </button>
 {_pro_nav_html()}
+{_f500_nav_html()}
       </nav>
 
       <div class="sidebar-foot">
@@ -1377,7 +1412,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
           <article class="hero-card">
             <div class="hero-top">
               <div>
-                <span class="eyebrow">AUREON-OS ENTERPRISE BUSINESS SUITE · 10 INTEGRATED APPLICATIONS</span>
+                <span class="eyebrow">AUREON-OS FORTUNE-500 CORPORATE SUITE · 16 INTEGRATED APPLICATIONS</span>
                 <h1 id="company-legal">{legal}</h1>
                 <p id="company-meta" class="hero-sub">Trading as {trading} · Reg {reg} · {spec["location"]}</p>
               </div>
@@ -1589,6 +1624,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
           </div>
         </section>
 {_pro_views_html(spec)}
+{_f500_views_html(spec)}
       </main>
     </div>
   </div>
@@ -1724,6 +1760,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
   </dialog>
 
 {_pro_dialogs_html()}
+{_f500_dialogs_html(spec)}
 
   <script type="module" src="app.js"></script>
 </body>
@@ -1733,7 +1770,7 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
 
 def render_enterprise_css() -> str:
     """Modern responsive light-dark() CSS design system with container-queried tables & modal scroll lock."""
-    return _pro_css_ext() + ''':root {
+    return _pro_css_ext() + _f500_css_ext() + ''':root {
   color-scheme: light dark;
   --bg: light-dark(#f1f5f9, #060a14);
   --surface: light-dark(#ffffff, #0e1628);
@@ -2505,7 +2542,7 @@ for (const btn of $$("[data-theme-set]")) {{
   }});
 }}
 
-''' + _pro_js_ext()
+''' + _pro_js_ext() + _f500_js_ext()
 
 
 def render_enterprise_backtest_py(spec: Dict[str, Any]) -> str:
@@ -2539,7 +2576,7 @@ def _req(url: str, method: str = "GET", body: dict | None = None) -> tuple[int, 
 
 def run_backtest() -> dict:
     passed = 0
-    total = 18
+    total = 24
     with tempfile.TemporaryDirectory(prefix="aureon_ent_bt_", ignore_cleanup_errors=True) as tmp:
         db_file = Path(tmp) / "backtest.sqlite3"
 
@@ -2551,7 +2588,7 @@ def run_backtest() -> dict:
         t1.start()
         try:
             st, raw = _req(f"{{base1}}/api/health")
-            assert st == 200 and json.loads(raw)["modules"] == 12
+            assert st == 200 and json.loads(raw)["modules"] == 16
             passed += 1
 
             st, html_raw = _req(f"{{base1}}/")
@@ -2632,6 +2669,39 @@ def run_backtest() -> dict:
             st, raw = _req(f"{{base1}}/api/market-research")
             assert st == 200 and "market_research" in json.loads(raw)
             passed += 1
+
+            # ── Fortune-500 Corporate Modules (Apps 13-16) ──
+            st, raw = _req(f"{{base1}}/api/governance")
+            gov = json.loads(raw)
+            assert st == 200 and len(gov["roles"]) >= 5 and gov["chain_integrity"]["ok"] is True
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/governance/audit", method="POST", body={{"action": "Backtest Board Sign-Off", "role": "CEO", "detail": "Automated SHA-256 chain test"}})
+            aud_res = json.loads(raw)
+            assert st == 201 and aud_res["chain_integrity"]["ok"] is True and aud_res["chain_integrity"]["tampered_blocks"] == 0
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/governance/verify-chain")
+            vc = json.loads(raw)
+            assert st == 200 and vc["ok"] is True and vc["verified_blocks"] >= 6
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/treasury?currency=EUR")
+            tr_eur = json.loads(raw)
+            st_t, raw_t = _req(f"{{base1}}/api/treasury", method="POST", body={{"entry_type": "Revenue", "category": "Backtest", "description": "Enterprise Q2 Subscription", "amount_gbp": 25000}})
+            assert st == 200 and tr_eur["currency"] == "EUR" and len(tr_eur["quarterly_pnl"]) == 6 and st_t == 201
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/okrs", method="POST", body={{"objective": "Backtest Fortune-500 OKR", "key_result": "100% pass", "department": "Executive", "progress_pct": 50}})
+            okr_id = json.loads(raw)["okr"]["id"]
+            st2, raw2 = _req(f"{{base1}}/api/okrs/{{okr_id}}", method="PATCH", body={{"delta": 20}})
+            assert st == 201 and st2 == 200 and json.loads(raw2)["okr"]["progress_pct"] == 70
+            passed += 1
+
+            st, raw = _req(f"{{base1}}/api/borg-vault")
+            bv = json.loads(raw)
+            assert st == 200 and bv["ok"] is True
+            passed += 1
         finally:
             srv1.shutdown()
             srv1.server_close()
@@ -2678,4 +2748,5 @@ __all__ = [
     "render_enterprise_html",
     "render_enterprise_js",
     "render_enterprise_server_py",
+    "render_fortune500_walkthrough_markdown",
 ]

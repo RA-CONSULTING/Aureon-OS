@@ -73,8 +73,9 @@ def test_guided_interview_includes_market_research_and_builds_12app_pro_suite(tm
     )
     assert res["ok"] is True, f"Build failed: {res.get('backtest_receipt')}"
     bt = res["backtest_receipt"]
-    assert bt["backtest_passed"] == 18 and bt["backtest_total"] == 18
+    assert bt["backtest_passed"] == 24 and bt["backtest_total"] == 24
     pdir = Path(res["project_dir"])
     assert (pdir / "market_research.json").is_file()
+    assert (pdir / "docs" / "FORTUNE500_SETUP_AND_WALKTHROUGH.md").is_file()
     saved_mkt = json.loads((pdir / "market_research.json").read_text(encoding="utf-8"))
     assert saved_mkt["competitors_total"] >= 6

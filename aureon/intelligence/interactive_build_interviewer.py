@@ -544,8 +544,8 @@ def _apply_user_answers_to_session(sess: BuildInterviewSession, raw_answer: str)
             or sess.metadata_file
             or sess.trading_name
             or sess.company_number
-            or re.search(r"\b(?:full\s+crm|enterprise|business\s+software|complete\s+crm|all[- ]?in[- ]?one|3c)\b", low)
-            or re.search(r"\b(?:full\s+crm|business\s+software|enterprise)\b", sess.initial_prompt.lower())
+            or re.search(r"\b(?:full\s+crm|fortune\s*500|corporate|enterprise|business\s+software|complete\s+crm|all[- ]?in[- ]?one|3c)\b", low)
+            or re.search(r"\b(?:full\s+crm|fortune\s*500|corporate|business\s+software|enterprise)\b", sess.initial_prompt.lower())
         ):
             sess.enterprise_suite = True
 
@@ -707,7 +707,7 @@ def _format_schematic_confirmation(sess: BuildInterviewSession, *, allow_network
     if sch.get("currency_code"):
         meta_bits.append(f"Currency `{sch['currency_code']}`")
     if sch.get("enterprise_suite"):
-        meta_bits.append("**10-App Unified Enterprise Business OS**")
+        meta_bits.append("**16-App Fortune-500 Corporate Business OS**")
     meta_line = f"- **Company & Suite Profile:** {' · '.join(meta_bits)}\n" if meta_bits else ""
     return (
         f"## Aureon Master Build Schematic — **`{sch['title']}`**\n"

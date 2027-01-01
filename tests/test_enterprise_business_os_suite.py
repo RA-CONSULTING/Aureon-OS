@@ -129,6 +129,7 @@ def test_guided_interview_company_metadata_and_live_tweak_and_build(tmp_path: Pa
     assert bt["security_audit_ok"] is True
     assert bt["js_syntax_ok"] is True
     assert bt["backtest_ok"] is True
-    assert bt["backtest_passed"] == 18 and bt["backtest_total"] == 18
+    assert bt["backtest_passed"] == 24 and bt["backtest_total"] == 24
     assert bt["restart_persistence_verified"] is True
+    assert (Path(res["project_dir"]) / "docs" / "FORTUNE500_SETUP_AND_WALKTHROUGH.md").is_file()
     assert "FAIL" not in str(bt.get("rust_check", ""))
