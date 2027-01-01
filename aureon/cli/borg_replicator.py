@@ -2510,7 +2510,7 @@ class BorgReplicatorEngine:
             "duration_sec": float((ap.get("mastering") or {}).get("duration_sec") or 0.0),
             "best_seo_title": str(seo.get("best_title") or "")[:200],
             "seo_score": float(seo.get("seo_readiness_score") or 0.0),
-            "primary_keywords": list(((seo.get("keywords") or {}).get("primary") or []))[:6],
+            "primary_keywords": list((seo.get("keywords") or {}).get("primary") or [])[:6],
             "orders": 0,
             "observation_only": True,
         }
@@ -3215,6 +3215,160 @@ class BorgReplicatorEngine:
             except Exception:
                 continue
         top = list(reversed(rows))[: max(1, int(limit))]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def generated_images_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_GENERATED_IMAGES_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_generated_images_vault.jsonl"
+
+    @classmethod
+    def assimilate_generated_image(
+        cls,
+        image_record: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate verified Sovereign Generated Images into Borg Collective + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.generated_images_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        iid = str(image_record.get("image_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("image_id") or ""))
+                except Exception:
+                    continue
+
+        row = {
+            "schema": "aureon.borg_generated_image.v1",
+            "image_id": iid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "prompt": str(image_record.get("prompt") or "")[:240],
+            "style_key": str(image_record.get("style_key") or ""),
+            "aspect_key": str(image_record.get("aspect_key") or ""),
+            "engine_used": str(image_record.get("engine_used") or ""),
+            "seed": int(image_record.get("seed") or 0),
+            "image_png": str(image_record.get("image_png") or ""),
+            "bytes": int(image_record.get("bytes") or 0),
+            "dhash_64": str(image_record.get("dhash_64") or ""),
+            "sharpness": float(image_record.get("sharpness") or 0.0),
+            "wcag_contrast": float(image_record.get("wcag_contrast") or 0.0),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = iid not in existing_ids
+        if assimilated_new:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Sovereign Image [{iid}] ({row['aspect_key']}, {row['engine_used']}): "
+                f"{row['prompt'][:140]} | Sharp={row['sharpness']} | dHash={row['dhash_64']}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_image_generator",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Generated Visual Asset: {iid}",
+                    "snippet": snip[:500],
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_image_generator",
+                    topic="aureon.image.generated",
+                    payload={
+                        "image_id": iid,
+                        "aspect_key": row["aspect_key"],
+                        "engine_used": row["engine_used"],
+                        "image_png": row["image_png"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "image_id": iid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_generated_images": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_generated_images(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 8,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall verified Sovereign Generated Images from Borg Vault."""
+        vpath = cls.generated_images_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("prompt") or ""),
+                str(r.get("style_key") or ""),
+                str(r.get("aspect_key") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
         return {
             "ok": True,
             "vault_path": str(vpath),

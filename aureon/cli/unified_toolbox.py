@@ -1519,6 +1519,72 @@ class UnifiedToolbox:
                 ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
             ),
             (
+                "image_studio_capabilities",
+                "Report Aureon's local GPU (CUDA/VRAM), diffusers status, cached local diffusion models, aspect presets, style recipes & Borg image gallery stats.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_image_generator",
+                    fromlist=["image_studio_capabilities"],
+                ).image_studio_capabilities(),
+                ["image", "gpu", "cuda", "diffusers", "capabilities", "studio"],
+            ),
+            (
+                "generate_sovereign_image",
+                "Autonomously art-direct (via active Market Design Schematic), generate on local RTX GPU (stabilityai/sd-turbo FP16, zero cloud APIs), CV/OCR quality-audit & Borg-assimilate a verified image.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string"},
+                        "aspect": {"type": "string", "description": "hero_16x9 | product_4x3 | square_1x1 | social_9x16 | banner_21x9 | app_icon_512"},
+                        "style": {"type": "string", "description": "auto | editorial_light | executive_slate | product_hardware | architectural_brand | photorealistic"},
+                        "engine": {"type": "string", "description": "auto | neural | procedural"},
+                        "headline": {"type": "string"},
+                        "subheadline": {"type": "string"},
+                        "badge": {"type": "string"},
+                    },
+                    "required": ["prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_image_generator",
+                    fromlist=["generate_sovereign_image"],
+                ).generate_sovereign_image(
+                    str(a.get("prompt") or "Minimalist executive workspace"),
+                    aspect=str(a.get("aspect") or "hero_16x9"),
+                    style=str(a.get("style") or "auto"),
+                    engine=str(a.get("engine") or "auto"),
+                    headline=str(a.get("headline") or ""),
+                    subheadline=str(a.get("subheadline") or ""),
+                    badge=str(a.get("badge") or ""),
+                ),
+                ["image", "generate", "diffusion", "cuda", "artwork", "marketing", "visual"],
+            ),
+            (
+                "generate_brand_campaign_visual_pack",
+                "Autonomously generate a cohesive 4-image multi-format brand visual pack (16:9 Hero, 4:3 Hardware, 9:16 Social, 1:1 Emblem) on local GPU, build Chrome-verified Editorial Gallery & sync to Obsidian Vaults and Borg Mycelia.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "campaign_theme": {"type": "string"},
+                        "engine": {"type": "string"},
+                        "capture_chrome_gallery": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_image_generator",
+                    fromlist=["generate_brand_campaign_visual_pack"],
+                ).generate_brand_campaign_visual_pack(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    campaign_theme=str(a.get("campaign_theme") or "Calm Private Local AI Business OS"),
+                    engine=str(a.get("engine") or "auto"),
+                    capture_chrome_gallery=bool(a.get("capture_chrome_gallery", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["image", "campaign", "brand_pack", "gallery", "obsidian", "borg"],
+            ),
+            (
                 "probe_live_strategy_connectors",
                 "Honestly probe every Aureon live execution connector (VM local_sandbox Chrome, Business OS REST API, Obsidian Dual Vaults, Ed25519 TCP Spore P2P, Public Macro/Git, Design Studio, and external Gmail/Drive connectors).",
                 {"type": "object", "properties": {}, "required": []},

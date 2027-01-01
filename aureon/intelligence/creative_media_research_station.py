@@ -385,8 +385,9 @@ class CameraAndVideoStudioEngine:
         accent_hex: str = "#a78bfa",
         bg_hex: str = "#070b18",
         run_ocr_audit: bool = True,
+        use_neural_backdrop: bool = False,
     ) -> Dict[str, Any]:
-        """Generate vector SVG brand mark, 1280x720 PNG hero banner & design tokens JSON, then self-audit with OCR+CV."""
+        """Generate vector SVG brand mark, 1280x720 PNG hero banner (optionally neural GPU-backed) & design tokens JSON."""
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         clean_brand = (brand_name or "Aureon Studio").strip()
@@ -409,9 +410,25 @@ class CameraAndVideoStudioEngine:
         svg_path = out / "brand_emblem.svg"
         svg_path.write_text(svg_src, encoding="utf-8")
 
-        # 2. High-Resolution 1280x720 Hero Artwork Banner PNG
+        # 2. High-Resolution 1280x720 Hero Artwork Banner PNG (wired to Sovereign Image Generator when requested!)
         w, h = 1280, 720
         im = Image.new("RGB", (w, h), bg_hex)
+        if use_neural_backdrop:
+            try:
+                from aureon.intelligence.sovereign_image_generator import generate_sovereign_image
+
+                bg_res = generate_sovereign_image(
+                    f"{clean_brand} architectural brand hero background, {tagline}",
+                    aspect="hero_16x9",
+                    engine="auto",
+                    out_dir=out,
+                    filename="neural_backdrop_raw.png",
+                    assimilate_to_borg=False,
+                )
+                if bg_res.get("ok") and Path(bg_res["image_png"]).is_file():
+                    im = Image.open(bg_res["image_png"]).convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
+            except Exception:
+                pass
         draw = ImageDraw.Draw(im)
 
         def _hex_rgb(hx: str) -> tuple[int, int, int]:

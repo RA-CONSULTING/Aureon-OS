@@ -118,6 +118,13 @@ _LIST_BUILT_APPS_RE = re.compile(
     re.I,
 )
 
+_IMAGE_GEN_RE = re.compile(
+    r"\b(?:generate|create|make|render|draw|paint|design)\s+(?:me\s+)?(?:an?\s+|some\s+)?"
+    r"(?:(?:high[- ]?res|4k|editorial|brand|product|hero|social|square)\s+)*"
+    r"(?:image|picture|photo|photograph|artwork|illustration|banner|visual|emblem|icon)\s+(?:of|for|showing|depicting)\s+(.+)",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -516,6 +523,31 @@ def try_autonomous_cli_dispatch(
     # 8. List Built Software Workspaces
     if _LIST_BUILT_APPS_RE.search(norm):
         return _handle_list_built_apps()
+
+    # 8B. Autonomous Sovereign Local Image Generation (`generate an image of ...`)
+    m_img = _IMAGE_GEN_RE.search(norm)
+    if m_img and not re.search(r"\b(?:build\s+(?:an?|my|your)\s+image\s+generation\s+system|code\s+an?\s+image)\b", norm, re.I):
+        from aureon.intelligence.sovereign_image_generator import generate_sovereign_image
+
+        subject = m_img.group(1).strip(" .?!")
+        aspect = "social_9x16" if re.search(r"\b(?:vertical|portrait|9:16|reel|story|tiktok)\b", norm, re.I) else "square_1x1" if re.search(r"\b(?:square|1:1|icon|logo|emblem)\b", norm, re.I) else "hero_16x9"
+        img_r = generate_sovereign_image(subject, aspect=aspect, engine="auto")
+        qa = img_r.get("quality_audit") or {}
+        reply = (
+            f"## Aureon Sovereign Image Studio — **{img_r.get('verdict')}**\n"
+            f"- **Prompt:** {subject}\n"
+            f"- **File:** `{img_r.get('image_png')}` ({img_r.get('width')}×{img_r.get('height')}, {int(img_r.get('bytes') or 0):,} bytes)\n"
+            f"- **Local Engine:** `{img_r.get('engine_used')}` · Seed `{img_r.get('seed')}` · `{img_r.get('elapsed_ms')}ms` (0 cloud APIs)\n"
+            f"- **Closed-Loop CV Audit:** Sharpness `{qa.get('laplacian_sharpness')}` · Contrast `{qa.get('wcag_max_contrast')}:1` · dHash `{qa.get('dhash_64')}`"
+        )
+        return {
+            "ok": bool(img_r.get("ok")),
+            "mode": "sovereign_image_generator",
+            "reply": reply,
+            "tools": ["generate_sovereign_image"],
+            "sources": [str(img_r.get("image_png") or "")],
+            "extra": {"image_receipt": img_r},
+        }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
     #    or builds a multi-language native service/microservice not claimed by Mode A6 CRM/SaaS architect)
