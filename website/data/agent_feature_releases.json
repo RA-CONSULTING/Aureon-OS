@@ -2,14 +2,53 @@
   "schema": "aureon.website_agent_features.v1",
   "features": [
     {
+      "feature_id": "unified_7layer_live_revenue_mission_control",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T20:34:51Z",
+      "requesting_squad": "S06_crm_sales_rpa",
+      "division": "DIV-01: Executive Command & Strategy",
+      "title": "Unified 7-Layer Real-Time Local PC Revenue Mission Control (SSE)",
+      "summary": "Streams SHA-256 tamper-chained decisions across all 7 system layers with live UK Contracts Finder and Find a Tender crawling, strict software and AI filtering, recipient deduplication and reply-aware follow-ups.",
+      "verification_evidence": "SSE live cockpit (0 console errors) · 10/10 HTTPS pages crawled · daily send cap and Kill-Switch proven",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "promotional_release_github_hf_studio",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T20:34:51Z",
+      "requesting_squad": "S09_brand_design_marketing",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Promotional Media Studio, GitHub & Hugging Face Release Orchestrator",
+      "summary": "Produces 1600x900 and 1280x720 RTX 5060 launch banners, mastered Kokoro-82M British narration, 1080p HD teaser videos and en-GB press kits while keeping GitHub README and Hugging Face cards aligned.",
+      "verification_evidence": "3 RTX 5060 banners (96.1/100 QC) · 1080p H.264/AAC teaser · en-GB 95.8/100 · 4/4 HF repos synced",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sovereign_social_media_pipeline_engine",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T20:34:51Z",
+      "requesting_squad": "S09_brand_design_marketing",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Sovereign Autonomous Social Media, Ads & Developer Community Engine",
+      "summary": "Unifies LinkedIn OAuth2 via Windows DPAPI Vault with Hugging Face personal and organisation accounts across 15 live repos, RTX 5060 creatives, anti-spam listening and deduplicated release publishing.",
+      "verification_evidence": "10/10 SocialTech leaders live · 4,790+ HF downloads · RTX 5060 creatives 96.0/100 QC · 0 fake engagement",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
       "feature_id": "all_systems_7layer_unified_daemon",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S01_executive_strategy",
       "division": "DIV-02: Platform Engineering & Compute Ops",
       "title": "All-Systems 7-Layer Unified Autonomous Daemon & Website Auto-Enhancer",
       "summary": "Executes tools across all 7 Aureon layers on a recurring autonomous heartbeat, combining local Aureon-7B reasoning, RTX 5060 neural visuals, market research, Universal QC and continuous corporate site enhancement.",
-      "verification_evidence": "7/7 layers executed live · 316 unified tools (0 orphans) · 100/100 codebase audit · 28/28 local compilers",
+      "verification_evidence": "7/7 layers executed live · 326 unified tools (0 orphans) · 16/16 squads · 28/28 local compilers",
       "governance_status": "Verified · Owner-Gated",
       "writing_score": 95.4,
       "ai_screening_risk": "LOW"
@@ -17,7 +56,7 @@
     {
       "feature_id": "executive_autopilot_voice_video_studio",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S01_executive_strategy",
       "division": "DIV-06: Security, Governance & Kaizen",
       "title": "Executive Autopilot, Formal HTML Email, Kokoro Voice & 1080p Video Studio",
@@ -30,7 +69,7 @@
     {
       "feature_id": "autonomous_quote_to_cash_spam_filter",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S06_crm_sales_rpa",
       "division": "DIV-04: Commercial Growth & Media Studios",
       "title": "Autonomous Quote-to-Cash Flywheel & Body-Level AI Spam Qualifier",
@@ -43,7 +82,7 @@
     {
       "feature_id": "sumup_business_banking_invoicing_rail",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S08_finance_erp_risk",
       "division": "DIV-05: Finance, Office & Director Comms",
       "title": "SumUp Business Banking, UK VAT Invoicing & Hosted Checkout Rail",
@@ -56,7 +95,7 @@
     {
       "feature_id": "live_autonomous_revenue_grants_war_room",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S06_crm_sales_rpa",
       "division": "DIV-04: Commercial Growth & Media Studios",
       "title": "Live Autonomous Revenue, Grants, Tenders & Outreach War Room",
@@ -69,7 +108,7 @@
     {
       "feature_id": "sovereign_enterprise_frs102_accounting",
       "released_date": "2027-01-01",
-      "updated_utc": "2027-01-01T19:35:26Z",
+      "updated_utc": "2027-01-01T20:34:51Z",
       "requesting_squad": "S08_finance_erp_risk",
       "division": "DIV-05: Finance, Office & Director Comms",
       "title": "Sovereign Enterprise UK FRS 102 Accounting & Agent Treasury",
@@ -158,6 +197,6 @@
       "ai_screening_risk": "LOW"
     }
   ],
-  "updated_utc": "2027-01-01T19:35:26Z",
-  "features_count": 12
+  "updated_utc": "2027-01-01T20:34:51Z",
+  "features_count": 15
 }

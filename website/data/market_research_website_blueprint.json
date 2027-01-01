@@ -1,19 +1,19 @@
 {
   "schema": "aureon.website_market_research_blueprint.v1",
-  "run_id": "webenh_20270101T193514Z_3962d9",
-  "updated_utc": "2027-01-01T19:35:16Z",
+  "run_id": "webenh_20270101T203433Z_4cc3f3",
+  "updated_utc": "2027-01-01T20:34:36Z",
   "webtech_leaders_live": 12,
   "webtech_leaders_total": 12,
   "martech_leaders_live": 12,
   "martech_leaders_total": 12,
   "total_leaders_researched": 24,
-  "unified_tools_count": 316,
+  "unified_tools_count": 326,
   "ux_cro_enhancements_applied": [
     "Aureon RTX 5060 neural 1280x720 WebP visual with explicit width/height and lazy loading (0 CLS)",
-    "Live client-side capability search and Executive Division filter across all 12 verified modules",
+    "Live client-side capability search and Executive Division filter across all 15 verified modules (incl. DIV-01 Mission Control)",
     "Accessible 4-tab Modern Web Guidance Capabilities, 7-Layer Stack, Market Parity and Interactive Scope Studio",
     "Interactive UK SME local-first SaaS-consolidation scope estimator with explicit evidence-boundary disclaimer",
-    "Homepage idempotent Autonomous Platform Showcase band linking directly into the 12-module register",
+    "Homepage idempotent Autonomous Platform Showcase band linking directly into the 15-module register and open HF/GitHub releases",
     "100% Schema.org JSON-LD coverage and automated sitemap synchronization across all pages"
   ]
 }

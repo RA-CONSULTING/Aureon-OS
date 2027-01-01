@@ -393,7 +393,7 @@ def render_agent_capabilities_page(*, website_root: Path | str | None = None) ->
         except Exception:
             bp = {}
     leaders_n = int(bp.get("total_leaders_researched") or 24)
-    tools_n = int(bp.get("unified_tools_count") or 316)
+    tools_n = int(bp.get("unified_tools_count") or 326)
 
     hero_webp = wdir / "assets" / "images" / "projects" / "aureon-os-autonomous-platform-2027.webp"
     hero_fig = (
@@ -435,7 +435,7 @@ def render_agent_capabilities_page(*, website_root: Path | str | None = None) ->
             ("Layer 3 · Azyra Desktop Spine", "Local desktop visual inspection, focused window control and workflow automation.", "Anthropic CUA / UiPath local discipline"),
             ("Layer 4 · VM Sandbox & Autonomy", "Ephemeral isolated execution sandboxes, Chrome QA and sub-millisecond emergency stop.", "E2B / Modal / Playwright verification"),
             ("Layer 5 · Repo & Code Quality", "System-wide static bug auditor, Ruff/AST verification and 28 native local compilers.", "Linear / GitHub Actions local-first quality gate"),
-            ("Layer 6 · Intelligence, Studios & Finance", "Aureon-7B local LLM, RTX 5060 image studio, Kokoro neural voice, UK FRS 102 GL, SumUp & Marketing MMM.", f"{leaders_n} WebTech & MarTech leaders benchmarked"),
+            ("Layer 6 · Intelligence, Revenue & Studios", "Aureon-7B LLM, Mission Control (SSE), UK OCDS lead crawler, Social/HF engine, RTX 5060, Kokoro voice, UK FRS 102 GL & SumUp.", f"{leaders_n} WebTech & MarTech leaders benchmarked"),
             ("Layer 7 · Operational Skills Library", "Reusable verified cognitive & mathematical verification skills folded into Borg and Mycelia.", "Deterministic self-tested skill registry"),
         )
     )
@@ -575,6 +575,7 @@ def render_agent_capabilities_page(*, website_root: Path | str | None = None) ->
           <input id="cap-search-input" class="cap-search" type="search" placeholder="Search modules (e.g. FRS 102, SumUp, grants, Kokoro, spam filter)..." autocomplete="off">
           <div class="cap-div-pills" role="group" aria-label="Filter by Executive Division">
             <button type="button" class="cap-div-btn" data-div="ALL" aria-pressed="true">All ({len(features)})</button>
+            <button type="button" class="cap-div-btn" data-div="DIV-01" aria-pressed="false">Executive</button>
             <button type="button" class="cap-div-btn" data-div="DIV-02" aria-pressed="false">Platform</button>
             <button type="button" class="cap-div-btn" data-div="DIV-03" aria-pressed="false">Websites</button>
             <button type="button" class="cap-div-btn" data-div="DIV-04" aria-pressed="false">Commercial</button>

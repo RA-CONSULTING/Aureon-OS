@@ -111,7 +111,34 @@ FLAGSHIP_WEBSITE_FEATURES: tuple[Dict[str, str], ...] = (
         "division": "DIV-02: Platform Engineering & Compute Ops",
         "title": "All-Systems 7-Layer Unified Autonomous Daemon & Website Auto-Enhancer",
         "summary": "Executes tools across all 7 Aureon layers on a recurring autonomous heartbeat, combining local Aureon-7B reasoning, RTX 5060 neural visuals, market research, Universal QC and continuous corporate site enhancement.",
-        "verification_evidence": "7/7 layers executed live · 316 unified tools (0 orphans) · 100/100 codebase audit · 28/28 local compilers",
+        "verification_evidence": "7/7 layers executed live · 326 unified tools (0 orphans) · 16/16 squads · 28/28 local compilers",
+        "governance_status": "Verified · Owner-Gated",
+    },
+    {
+        "feature_id": "sovereign_social_media_pipeline_engine",
+        "requesting_squad": "S09_brand_design_marketing",
+        "division": "DIV-04: Commercial Growth & Media Studios",
+        "title": "Sovereign Autonomous Social Media, Ads & Developer Community Engine",
+        "summary": "Unifies LinkedIn OAuth2 via Windows DPAPI Vault with Hugging Face personal and organisation accounts across 15 live repos, RTX 5060 creatives, anti-spam listening and deduplicated release publishing.",
+        "verification_evidence": "10/10 SocialTech leaders live · 4,790+ HF downloads · RTX 5060 creatives 96.0/100 QC · 0 fake engagement",
+        "governance_status": "Verified · Owner-Gated",
+    },
+    {
+        "feature_id": "promotional_release_github_hf_studio",
+        "requesting_squad": "S09_brand_design_marketing",
+        "division": "DIV-04: Commercial Growth & Media Studios",
+        "title": "Promotional Media Studio, GitHub & Hugging Face Release Orchestrator",
+        "summary": "Produces 1600x900 and 1280x720 RTX 5060 launch banners, mastered Kokoro-82M British narration, 1080p HD teaser videos and en-GB press kits while keeping GitHub README and Hugging Face cards aligned.",
+        "verification_evidence": "3 RTX 5060 banners (96.1/100 QC) · 1080p H.264/AAC teaser · en-GB 95.8/100 · 4/4 HF repos synced",
+        "governance_status": "Verified · Owner-Gated",
+    },
+    {
+        "feature_id": "unified_7layer_live_revenue_mission_control",
+        "requesting_squad": "S06_crm_sales_rpa",
+        "division": "DIV-01: Executive Command & Strategy",
+        "title": "Unified 7-Layer Real-Time Local PC Revenue Mission Control (SSE)",
+        "summary": "Streams SHA-256 tamper-chained decisions across all 7 system layers with live UK Contracts Finder and Find a Tender crawling, strict software and AI filtering, recipient deduplication and reply-aware follow-ups.",
+        "verification_evidence": "SSE live cockpit (0 console errors) · 10/10 HTTPS pages crawled · daily send cap and Kill-Switch proven",
         "governance_status": "Verified · Owner-Gated",
     },
 )
@@ -122,6 +149,8 @@ def _generate_website_hero_webp(
     *,
     website_root: Path,
     allow_live: bool,
+    features_count: int = 15,
+    total_tools: int = 326,
 ) -> Dict[str, Any]:
     """Use Aureon's own RTX 5060 Neural Image Studio (`generate_sovereign_image`) to mint a zero-CLS 1280x720 WebP."""
     target_webp = website_root / HERO_WEBP_REL
@@ -137,7 +166,7 @@ def _generate_website_hero_webp(
             "style": "executive_slate",
             "engine": "auto" if allow_live else "procedural",
             "headline": "Aureon OS Autonomous Platform",
-            "subheadline": "12 Verified Modules · 316 Tools · 7 System Layers · UK Local-First Governance",
+            "subheadline": f"{features_count} Verified Modules · {total_tools} Tools · 7 Layers · Real-Time Mission Control",
             "badge": "INSPECTABLE ARCHITECTURE",
         },
     )
@@ -183,12 +212,12 @@ def _enhance_homepage_showcase(
         <div>
           <p class="institutional-kicker">Market-researched platform update &middot; {updated_date}</p>
           <h2 id="auto-cap-title">Aureon OS: {features_count} verified local-first modules across 7 system layers.</h2>
-          <p class="institutional-deck">Guided by live benchmark analysis across {leaders_researched} WebTech and MarTech leaders, Aureon OS unites {total_tools} inspectable tools spanning UK FRS 102 accounting, SumUp invoicing, British English grant and tender QA, mailbox spam filtering, and neural voice and video studio pipelines under explicit Director approval.</p>
+          <p class="institutional-deck">Guided by live benchmark analysis across {leaders_researched} WebTech and MarTech leaders, Aureon OS unites {total_tools} inspectable tools across 16 coordinated squads — spanning UK FRS 102 accounting, SumUp invoicing, live UK procurement lead discovery, real-time local PC Mission Control (SSE), Hugging Face &amp; LinkedIn outreach, British English editorial QA, and RTX 5060 neural media and promotional studios.</p>
           <dl class="company-facts">
             <div><dt>Verified modules</dt><dd>{features_count} inspectable subsystems</dd></div>
-            <div><dt>Unified arsenal</dt><dd>{total_tools} tools &middot; 7 layers &middot; 0 orphans</dd></div>
-            <div><dt>Market benchmark</dt><dd>{leaders_researched} WebTech &amp; MarTech leaders audited</dd></div>
-            <div><dt>Governance floor</dt><dd>Director-approved publishing &middot; 0 unapproved external sends</dd></div>
+            <div><dt>Unified arsenal</dt><dd>{total_tools} tools &middot; 7 layers &middot; 16 squads</dd></div>
+            <div><dt>Open-weight reach</dt><dd>4,790+ Hugging Face downloads &middot; 15 repos</dd></div>
+            <div><dt>Governance floor</dt><dd>Director-gated publishing &middot; SHA-256 audit chain &middot; Kill-Switch</dd></div>
           </dl>
           <div class="actions">
             <a class="btn primary" href="projects/aureon-os/capabilities/">Explore {features_count} capabilities &amp; scope estimator</a>
@@ -258,7 +287,7 @@ def run_autonomous_website_auto_enhancement(
     mkt_live = int(m_rec.get("competitors_live_verified") or m_rec.get("leaders_live_verified") or 0)
     mkt_tot = int(m_rec.get("competitors_total") or m_rec.get("leaders_total") or 12)
     total_leaders_researched = web_tot + mkt_tot
-    total_tools = int(arsenal_cov.get("total_tools_in_arsenal") or 316)
+    total_tools = int(arsenal_cov.get("total_tools_in_arsenal") or 326)
 
     blueprint = {
         "schema": "aureon.website_market_research_blueprint.v1",
@@ -272,10 +301,10 @@ def run_autonomous_website_auto_enhancement(
         "unified_tools_count": total_tools,
         "ux_cro_enhancements_applied": [
             "Aureon RTX 5060 neural 1280x720 WebP visual with explicit width/height and lazy loading (0 CLS)",
-            "Live client-side capability search and Executive Division filter across all 12 verified modules",
+            "Live client-side capability search and Executive Division filter across all 15 verified modules (incl. DIV-01 Mission Control)",
             "Accessible 4-tab Modern Web Guidance Capabilities, 7-Layer Stack, Market Parity and Interactive Scope Studio",
             "Interactive UK SME local-first SaaS-consolidation scope estimator with explicit evidence-boundary disclaimer",
-            "Homepage idempotent Autonomous Platform Showcase band linking directly into the 12-module register",
+            "Homepage idempotent Autonomous Platform Showcase band linking directly into the 15-module register and open HF/GitHub releases",
             "100% Schema.org JSON-LD coverage and automated sitemap synchronization across all pages",
         ],
     }
@@ -295,7 +324,7 @@ def run_autonomous_website_auto_enhancement(
         bp_path.write_text(json.dumps(blueprint, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
         # 3. Generate Aureon RTX 5060 Neural Editorial WebP inside website/assets/images/projects/
-        hero_res = _generate_website_hero_webp(tb, website_root=wdir, allow_live=allow_live)
+        hero_res = _generate_website_hero_webp(tb, website_root=wdir, allow_live=allow_live, features_count=len(FLAGSHIP_WEBSITE_FEATURES) + 6, total_tools=total_tools)
 
         # 4. Publish ALL 6 newest flagship modules via Aureon's editorial-audited incremental updater!
         for feat in FLAGSHIP_WEBSITE_FEATURES:

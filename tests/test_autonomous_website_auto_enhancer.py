@@ -43,7 +43,7 @@ def test_autonomous_website_auto_enhancement_isolated_copy_passes_audit_site(tmp
     shutil.copytree(REPO_ROOT / "website", site_copy)
     out_dir = tmp_path / "enhancer_out"
 
-    assert len(FLAGSHIP_WEBSITE_FEATURES) == 6
+    assert len(FLAGSHIP_WEBSITE_FEATURES) == 9
     rep = run_autonomous_website_auto_enhancement(
         allow_live=False,
         apply_to_website=True,
@@ -56,7 +56,7 @@ def test_autonomous_website_auto_enhancement_isolated_copy_passes_audit_site(tmp
     assert rep["verdict"] == "WEBSITE_AUTO_ENHANCED_BY_AUREON_CLEAN"
     assert rep["static_audit"]["ok"] is True
     assert rep["static_audit"]["errors"] == 0
-    assert rep["capabilities_page"]["features_rendered"] >= 12
+    assert rep["capabilities_page"]["features_rendered"] >= 15
     assert rep["hero_visual_webp"]["ok"] is True
     assert Path(rep["hero_visual_webp"]["webp_path"]).is_file()
     assert rep["unbacked_remote_writes"] == 0
@@ -65,6 +65,8 @@ def test_autonomous_website_auto_enhancement_isolated_copy_passes_audit_site(tmp
     assert "cap-search-input" in cap_html
     assert "cap-tab-arch" in cap_html
     assert "cap-tab-est" in cap_html
+    assert 'data-div="DIV-01"' in cap_html
+    assert "Mission Control" in cap_html
     assert "aureon-os-autonomous-platform-2027.webp" in cap_html
 
     idx_html = (site_copy / "index.html").read_text(encoding="utf-8")
