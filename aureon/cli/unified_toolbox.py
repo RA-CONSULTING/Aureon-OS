@@ -2599,6 +2599,34 @@ class UnifiedToolbox:
                 ["4k", "uhd", "cinema", "showcase", "walkthrough", "playbook", "nvenc"],
             ),
             (
+                "produce_complete_all_tools_4k_showcase",
+                "Produce Aureon-OS's exhaustive 18-chapter native 4K UHD (3840x2160, 24fps, NVENC, Kokoro dual-host narration) showcase covering 100% of ALL 202+ unified tools across all 7 layers with live scrolling 4K tool rosters, searchable Chrome explorer & complete printable PDF manual.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "width": {"type": "integer"},
+                        "height": {"type": "integer"},
+                        "fps": {"type": "integer"},
+                        "synthesize_voices": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_4k_complete_arsenal_showcase",
+                    fromlist=["produce_complete_all_tools_4k_showcase"],
+                ).produce_complete_all_tools_4k_showcase(
+                    width=int(a.get("width") or 3840),
+                    height=int(a.get("height") or 2160),
+                    fps=int(a.get("fps") or 24),
+                    synthesize_voices=bool(a.get("synthesize_voices", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["4k", "all_tools", "complete", "showcase", "arsenal", "reference", "explorer"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

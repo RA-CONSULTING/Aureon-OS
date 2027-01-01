@@ -64,3 +64,34 @@ def test_showcase_pipeline_renders_verified_video_playbook_and_qc(tmp_path: Path
     tb = UnifiedToolbox()
     assert tb.inspect("list_4k_showcase_chapters")["ok"] is True
     assert tb.inspect("produce_sovereign_4k_cinematic_showcase")["ok"] is True
+    assert tb.inspect("produce_complete_all_tools_4k_showcase")["ok"] is True
+
+
+def test_complete_18_chapter_all_tools_100pct_coverage_and_render(tmp_path: Path) -> None:
+    from aureon.intelligence.sovereign_4k_complete_arsenal_showcase import (
+        build_complete_18_chapter_arsenal,
+        produce_complete_all_tools_4k_showcase,
+    )
+
+    chapters, all_tools = build_complete_18_chapter_arsenal()
+    assert len(chapters) == 18
+    assert len(all_tools) >= 200
+    assert sum(c["tool_count"] for c in chapters) == len(all_tools)
+    assert len({t["layer"] for t in all_tools}) == 7
+
+    rep = produce_complete_all_tools_4k_showcase(
+        width=1280,
+        height=720,
+        fps=24,
+        synthesize_voices=False,
+        prefer_nvenc=True,
+        capture_chrome=False,
+        sync_to_obsidian=False,
+        max_chapters=2,
+        out_dir=tmp_path,
+    )
+    assert rep["ok"] is True
+    assert rep["verdict"] == "SOVEREIGN_4K_ALL_TOOLS_SHOWCASE_CERTIFIED_LIVE"
+    assert rep["tool_coverage_pct"] == 100.0
+    assert Path(rep["companion_docs"]["reference_pdf"]).is_file()
+    assert Path(rep["portal_ui"]["html_path"]).is_file()

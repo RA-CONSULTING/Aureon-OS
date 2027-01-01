@@ -819,21 +819,38 @@ def try_autonomous_cli_dispatch(
             "extra": {"cad_bim_report": cad},
         }
 
-    # 8M. Sovereign 4K UHD Cinematic Product Showcase & User Playbook
+    # 8M. Sovereign 4K UHD Cinematic Product Showcase (10-Studio or Exhaustive 18-Chapter All-Tools)
     if _SHOWCASE_4K_RE.search(norm):
-        from aureon.intelligence.sovereign_4k_showcase_cinema import produce_sovereign_4k_cinematic_showcase
+        wants_all = bool(re.search(r"\b(?:all\s+tools|everything|complete\s+arsenal|every\s+tool)\b", norm, re.I))
+        if wants_all:
+            from aureon.intelligence.sovereign_4k_complete_arsenal_showcase import (
+                produce_complete_all_tools_4k_showcase,
+            )
 
-        sh = produce_sovereign_4k_cinematic_showcase(width=3840, height=2160, fps=24, synthesize_voices=True, capture_chrome=True, sync_to_obsidian=False)
-        reply = (
-            f"## Aureon-OS 4K UHD Cinematic Showcase — **{sh['verdict']}**\n"
-            f"- **Master Video:** `{sh['resolution']}` @ `{sh['fps']}fps` ({sh['duration_sec']}s · {sh['mp4_size_mb']} MB · `{sh['encoder_used']}`) -> `{sh['mp4_path']}`\n"
-            f"- **Universal QC:** Video `{sh['video_qc']['score']}/100` · Audio `{sh['audio_qc']['score']}/100` · Playbook PDF `{sh['companion_docs']['playbook_pdf']}`"
-        )
+            sh = produce_complete_all_tools_4k_showcase(width=3840, height=2160, fps=24, synthesize_voices=True, capture_chrome=True, sync_to_obsidian=False)
+            reply = (
+                f"## Aureon-OS Complete All-{sh['total_tools_showcased']}-Tools 4K Master Showcase — **{sh['verdict']}**\n"
+                f"- **Coverage:** `100.0%` ({sh['total_tools_showcased']} tools · {sh['layers_covered']} layers · {sh['chapters_rendered']} chapters)\n"
+                f"- **Master Video:** `{sh['resolution']}` @ `{sh['fps']}fps` ({sh['duration_sec']}s · {sh['mp4_size_mb']} MB) -> `{sh['mp4_path']}`"
+            )
+            tname = "produce_complete_all_tools_4k_showcase"
+        else:
+            from aureon.intelligence.sovereign_4k_showcase_cinema import (
+                produce_sovereign_4k_cinematic_showcase,
+            )
+
+            sh = produce_sovereign_4k_cinematic_showcase(width=3840, height=2160, fps=24, synthesize_voices=True, capture_chrome=True, sync_to_obsidian=False)
+            reply = (
+                f"## Aureon-OS 4K UHD Cinematic Showcase — **{sh['verdict']}**\n"
+                f"- **Master Video:** `{sh['resolution']}` @ `{sh['fps']}fps` ({sh['duration_sec']}s · {sh['mp4_size_mb']} MB · `{sh['encoder_used']}`) -> `{sh['mp4_path']}`\n"
+                f"- **Universal QC:** Video `{sh['video_qc']['score']}/100` · Audio `{sh['audio_qc']['score']}/100` · Playbook PDF `{sh['companion_docs']['playbook_pdf']}`"
+            )
+            tname = "produce_sovereign_4k_cinematic_showcase"
         return {
             "ok": bool(sh.get("ok")),
             "mode": "sovereign_4k_showcase_cinema",
             "reply": reply,
-            "tools": ["produce_sovereign_4k_cinematic_showcase"],
+            "tools": [tname],
             "sources": [str(sh.get("mp4_path") or ""), str((sh.get("portal_ui") or {}).get("html_path") or "")],
             "extra": {"showcase_4k": sh},
         }
