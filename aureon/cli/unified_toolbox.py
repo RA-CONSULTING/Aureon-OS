@@ -1925,6 +1925,108 @@ class UnifiedToolbox:
                 ["competitors", "parity", "benchmark", "openai", "anthropic", "notebooklm", "perplexity", "cursor", "n8n"],
             ),
             (
+                "scan_software_companies_live",
+                "Scan the top 10 global B2B/enterprise software companies live (Salesforce/HubSpot, SAP/NetSuite/Xero, Stripe, Jira/Linear, Slack, Notion, Shopify, Zendesk, Datadog/Sentry, Okta/Workday) for what they do, strengths, use cases & buyers.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.software_company_intelligence_engine",
+                    fromlist=["scan_software_companies_live"],
+                ).scan_software_companies_live(allow_network=bool(a.get("allow_network", True))),
+                ["software", "saas", "competitors", "enterprise", "buyers"],
+            ),
+            (
+                "audit_aureon_vs_software_companies",
+                "Live-introspect Aureon-OS modules & UnifiedToolbox against all 20 enterprise software platform categories for honest BEFORE vs AFTER parity.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.software_company_intelligence_engine",
+                    fromlist=["audit_aureon_vs_software_companies"],
+                ).audit_aureon_vs_software_companies(),
+                ["software", "parity", "audit", "enterprise"],
+            ),
+            (
+                "erp_double_entry_ledger_report",
+                "SAP / NetSuite / Xero parity: post UK VAT double-entry journals, prove unbalanced rejection, and emit balanced Trial Balance, P&L & Balance Sheet.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["erp_double_entry_ledger_report"],
+                ).erp_double_entry_ledger_report(),
+                ["erp", "accounting", "double_entry", "vat", "xero", "sap"],
+            ),
+            (
+                "billing_subscriptions_engine_run",
+                "Stripe Billing parity: run idempotency-key subscription billing, duplicate charge prevention, metered usage, mid-cycle proration & HMAC-SHA256 webhook verification.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["billing_subscriptions_engine_run"],
+                ).billing_subscriptions_engine_run(),
+                ["stripe", "billing", "subscriptions", "proration", "webhooks"],
+            ),
+            (
+                "commerce_and_sla_helpdesk_run",
+                "Shopify + Zendesk parity: atomic BEGIN IMMEDIATE inventory reservation & oversell block, discount/UK VAT checkout, plus P1/P3 SLA helpdesk auto-triage routing.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["commerce_and_sla_helpdesk_run"],
+                ).commerce_and_sla_helpdesk_run(),
+                ["shopify", "ecommerce", "inventory", "zendesk", "sla", "helpdesk"],
+            ),
+            (
+                "agile_sprint_and_team_hub_run",
+                "Atlassian Jira / Linear + Slack parity: sprint velocity & DAG blocker cycle detection plus team channels, threads & full-text message search.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["agile_sprint_and_team_hub_run"],
+                ).agile_sprint_and_team_hub_run(),
+                ["jira", "linear", "agile", "sprints", "slack", "messaging"],
+            ),
+            (
+                "observability_apm_snapshot",
+                "Datadog / Grafana / Sentry parity: distributed HTTP span p50/p95/p99 RED latency metrics, stack-trace error grouping & alert rules.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["observability_apm_snapshot"],
+                ).observability_apm_snapshot(),
+                ["datadog", "sentry", "apm", "observability", "metrics", "traces"],
+            ),
+            (
+                "iam_rbac_and_uk_payroll_run",
+                "Okta / Auth0 + Workday parity: live HTTP Bearer JWT RBAC enforcement (proving fail-closed 403), SHA-256 audit chain & exact UK PAYE / Class 1 NI payroll.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["iam_rbac_and_uk_payroll_run"],
+                ).iam_rbac_and_uk_payroll_run(),
+                ["okta", "auth0", "rbac", "iam", "workday", "payroll", "hris"],
+            ),
+            (
+                "run_full_software_company_parity_benchmark",
+                "Run Aureon's complete Global Software Company Recon -> 20-Capability Enterprise Parity Audit -> All 6 Live SQLite/HTTP Systems -> Modern Web Guidance Chrome Studio -> Obsidian & Borg Sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_suite",
+                    fromlist=["run_full_software_company_parity_benchmark"],
+                ).run_full_software_company_parity_benchmark(
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["software", "enterprise", "parity", "erp", "stripe", "shopify", "jira", "datadog", "okta"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

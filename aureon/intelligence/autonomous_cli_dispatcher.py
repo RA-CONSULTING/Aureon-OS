@@ -140,6 +140,16 @@ _COMPETITOR_PARITY_RE = re.compile(
     re.I,
 )
 
+_SOFTWARE_PARITY_RE = re.compile(
+    r"\b(?:software\s+company\s+parity|benchmark\s+(?:against\s+)?(?:other\s+)?software\s+compan(?:y|ies)|compare\s+aureon\s+(?:to|against|with)\s+(?:salesforce|sap|stripe|shopify|jira|slack|datadog|okta))\b",
+    re.I,
+)
+
+_UK_PAYROLL_CALC_RE = re.compile(
+    r"\b(?:calculate|compute|check|run)\s+(?:uk\s+)?(?:paye|payroll|payslip|take[- ]home)\s+(?:for|on)?\s*[£$]?([0-9,]+(?:\.\d+)?)k?\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -614,6 +624,52 @@ def try_autonomous_cli_dispatch(
             "tools": ["audit_aureon_vs_ai_competitors"],
             "sources": ["aureon/intelligence/ai_competitor_intelligence_engine.py"],
             "extra": {"parity_audit": au},
+        }
+
+    # 8F. Global Software Company Parity Intelligence Scorecard
+    if _SOFTWARE_PARITY_RE.search(norm):
+        from aureon.intelligence.software_company_intelligence_engine import (
+            audit_aureon_vs_software_companies,
+        )
+
+        au = audit_aureon_vs_software_companies()
+        reply = (
+            f"## Aureon-OS vs Global Software Giants — **{au['after_parity_pct']}% Enterprise Parity ({au['after_parity_count']}/{au['total_capabilities']})**\n"
+            f"- **Before → After:** `{au['before_parity_pct']}%` → `{au['after_parity_pct']}%` (`{au['gaps_closed_count']}` enterprise gaps built locally)\n"
+            f"- **Systems Active:** Double-Entry ERP (SAP/Xero) · Idempotent Billing (Stripe) · Atomic Commerce & SLA Desk (Shopify/Zendesk) · Agile & Team Hub (Jira/Slack) · APM & Error Grouping (Datadog/Sentry) · RBAC & UK Payroll (Okta/Workday)"
+        )
+        return {
+            "ok": bool(au.get("ok")),
+            "mode": "software_company_parity_audit",
+            "reply": reply,
+            "tools": ["audit_aureon_vs_software_companies"],
+            "sources": ["aureon/intelligence/software_company_intelligence_engine.py"],
+            "extra": {"software_parity_audit": au},
+        }
+
+    # 8G. Instant UK PAYE / Class 1 NI Payroll Calculator (Workday HRIS parity)
+    m_pay = _UK_PAYROLL_CALC_RE.search(norm)
+    if m_pay:
+        from aureon.intelligence.sovereign_enterprise_software_suite import SovereignIAMAndHRISPayrollEngine
+
+        raw_sal = float(m_pay.group(1).replace(",", ""))
+        if raw_sal < 1000 and re.search(r"[0-9]k\b", m_pay.group(0), re.I):
+            raw_sal *= 1000.0
+        ps = SovereignIAMAndHRISPayrollEngine.calculate_uk_monthly_payslip(raw_sal)
+        reply = (
+            f"## Aureon Sovereign UK PAYE & Class 1 NI Payslip (`£{ps['annual_gross_gbp']:,.2f}/yr`)\n"
+            f"- **Monthly Gross:** `£{ps['monthly_gross_gbp']:,.2f}`\n"
+            f"- **Monthly PAYE Income Tax:** `£{ps['monthly_paye_tax_gbp']:,.2f}`\n"
+            f"- **Monthly Employee Class 1 NI:** `£{ps['monthly_employee_ni_gbp']:,.2f}`\n"
+            f"- **Monthly Net Take-Home Pay:** **`£{ps['monthly_net_pay_gbp']:,.2f}`** (`{ps['effective_deduction_pct']}%` effective deductions)"
+        )
+        return {
+            "ok": True,
+            "mode": "sovereign_uk_payroll_calc",
+            "reply": reply,
+            "tools": ["iam_rbac_and_uk_payroll_run"],
+            "sources": ["aureon/intelligence/sovereign_enterprise_software_suite.py"],
+            "extra": {"payslip": ps},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
