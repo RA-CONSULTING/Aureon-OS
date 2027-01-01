@@ -4661,6 +4661,78 @@ class UnifiedToolbox:
                 ["website", "auto_enhance", "status", "telemetry"],
             ),
             (
+                "social_media_engine_run_full",
+                "Run Aureon Sovereign Autonomous Social Media, Advertising, Creative Studio, Monitoring, Anti-Spam Reply & Pipeline Energy Engine across LinkedIn & Hugging Face (`GaryLeckey` + `AureonZorza`).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "allow_live_publish_hf": {"type": "boolean"},
+                        "allow_live_publish_linkedin": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_social_media_engine",
+                    fromlist=["run_sovereign_social_media_engine"],
+                ).run_sovereign_social_media_engine(
+                    allow_live=bool(a.get("allow_live", True)),
+                    allow_live_publish_hf=bool(a.get("allow_live_publish_hf", False)),
+                    allow_live_publish_linkedin=bool(a.get("allow_live_publish_linkedin", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["social_media", "linkedin", "huggingface", "marketing", "advertising", "outreach", "pipeline"],
+            ),
+            (
+                "social_media_sync_profiles_and_monitor",
+                "Sync Gary Leckey live Hugging Face (`GaryLeckey` + `AureonZorza` repos/downloads/discussions) & LinkedIn profiles, run anti-spam monitoring and draft polite en-GB replies.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_social_media_engine",
+                    fromlist=["sync_social_profiles_and_monitor"],
+                ).sync_social_profiles_and_monitor(allow_live=bool(a.get("allow_live", True))),
+                ["social_media", "linkedin", "huggingface", "monitoring", "replies", "antispam"],
+            ),
+            (
+                "social_media_publish_content",
+                "Autopilot publish a deduplicated en-GB LOW-AI-risk post to Gary Leckey own Hugging Face repo discussion or LinkedIn REST API `/rest/posts` (dry-run unless allow_live_publish=True).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "platform": {"type": "string"},
+                        "post_id": {"type": "string"},
+                        "repo_id": {"type": "string"},
+                        "repo_type": {"type": "string"},
+                        "allow_live_publish": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_social_media_engine",
+                    fromlist=["publish_social_content"],
+                ).publish_social_content(
+                    platform=str(a.get("platform") or "huggingface"),
+                    post_id=a.get("post_id"),
+                    repo_id=str(a.get("repo_id") or "AureonZorza/aureon-zorza-showcase"),
+                    repo_type=str(a.get("repo_type") or "space"),
+                    allow_live_publish=bool(a.get("allow_live_publish", False)),
+                ),
+                ["social_media", "publish", "linkedin", "huggingface", "autopilot"],
+            ),
+            (
+                "social_media_pipeline_energy_status",
+                "Inspect Aureon tamper-hashed SQLite social command ledger (`social_command.db`), linked profiles, staged/published queue, spam blocked & pipeline energy target.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_social_media_engine",
+                    fromlist=["get_social_media_pipeline_energy_status"],
+                ).get_social_media_pipeline_energy_status(),
+                ["social_media", "status", "pipeline", "telemetry", "energy"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

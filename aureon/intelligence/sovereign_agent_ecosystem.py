@@ -415,7 +415,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S08_finance_erp_risk"
     if any(k in n for k in ("voice", "audio", "camera", "video_to_text", "video_folder", "clone_media", "film_studio")):
         return "S07_voice_cx_audio"
-    if any(k in n for k in ("anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity")):
+    if any(k in n for k in ("anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity", "social_media")):
         return "S09_brand_design_marketing"
     if any(k in n for k in ("erp_", "billing_", "payroll", "capital_compass", "follow_the_money", "read_positions", "read_prices", "accounting_", "enterprise_accounting", "sumup_")):
         return "S08_finance_erp_risk"

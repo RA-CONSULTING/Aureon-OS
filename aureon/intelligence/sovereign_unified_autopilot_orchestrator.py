@@ -279,6 +279,8 @@ def run_sovereign_unified_autopilot_cycle(
     mkt_mmm = _call("marketing_agency_run_cro_mmm_and_attribution", {"monthly_budget_gbp": 10000.0})
     arsenal_cov = _call("agent_ecosystem_full_arsenal_coverage", {})
     _call("website_auto_enhancer_status", {"limit": 3})
+    _call("social_media_sync_profiles_and_monitor", {"allow_live": allow_live})
+    _call("social_media_pipeline_energy_status", {})
     mandate = _call("autopilot_record_director_mandate", {"cadence_minutes": cadence_minutes, "voice_and_video_updates": True})
 
     # Clean Quote-to-Cash Pipeline snapshot

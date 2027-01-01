@@ -239,6 +239,14 @@ _WEBSITE_AUTO_ENHANCE_RE = re.compile(
     re.I,
 )
 
+_SOCIAL_MEDIA_ENGINE_RE = re.compile(
+    r"\b(?:social\s+media\s+(?:autonom\w*\s+)?(?:engine|system|autopilot|hub|studio|pipeline)|"
+    r"(?:link\w*|connect|post\w*|publish)\s+(?:to\s+|my\s+)?(?:linked\s*in|linkin|hugging\s*face)|"
+    r"(?:linked\s*in|linkin)\s+(?:profiles?\s+)?(?:and|&)\s+hugging\s*face|"
+    r"auto\s*p(?:i|o)lot\w*\s+posting\s+content)\b",
+    re.I,
+)
+
 _EXECUTIVE_AUTOPILOT_BRIEFING_RE = re.compile(
     r"\b(?:(?:full\s+)?(?:executive\s+)?(?:auto[- ]?pilot|auto\s*piolt|autopilot)|"
     r"(?:voice\s+notes?\s+(?:and|or|of)\s+video\s+explainers?|video\s+explainer\s+briefing)|"
@@ -1112,6 +1120,36 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8SM. Sovereign Autonomous Social Media, Advertising, Monitoring, Reply & Outreach Engine
+    if _SOCIAL_MEDIA_ENGINE_RE.search(norm):
+        from aureon.intelligence.sovereign_social_media_engine import (
+            run_sovereign_social_media_engine,
+        )
+
+        sm = run_sovereign_social_media_engine(
+            allow_live=allow_network,
+            allow_live_publish_hf=False,
+            allow_live_publish_linkedin=False,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        ls = sm['ledger_summary']
+        hf = sm['profiles_and_monitoring']['huggingface']
+        reply = (
+            f"## Aureon Sovereign Autonomous Social Media Engine — **{sm['verdict']}**\n"
+            f"- **Linked Profiles:** Hugging Face `{hf['personal_handle']}` + `{hf['org_handle']}` (`{hf['repos_total']}` repos · `{hf['downloads_total']:,}` downloads) · LinkedIn Personal & Company\n"
+            f"- **Autopilot Content & Creatives:** `{ls['posts_total']}` campaigns staged (`{sm['content_and_creatives']['mean_writing_score']}/100` en-GB LOW AI risk) · QC `{sm['qc_gate']['mean_score']}/100`\n"
+            f"- **Listening & Pipeline Energy:** `{ls['events_monitored']}` monitored · `{ls['spam_blocked']}` spam blocked · `{ls['genuine_replies_drafted']}` replies drafted · **£{ls['pipeline_energy_target_gbp']:,.0f}** linked"
+        )
+        return {
+            'ok': bool(sm.get('ok')),
+            'mode': 'sovereign_social_media_engine',
+            'reply': reply,
+            'tools': ['social_media_engine_run_full', 'social_media_sync_profiles_and_monitor'],
+            'sources': [str((sm.get('command_center_ui') or {}).get('html_path') or '')],
+            'extra': {'social_media_engine': sm},
         }
 
     # 8AE. Autonomous Market-Researched Website Auto-Enhancer

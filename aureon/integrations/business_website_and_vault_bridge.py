@@ -73,6 +73,10 @@ SUMUP_REQUIRED_KEYS = (
     "SUMUP_API_KEY",
 )
 
+LINKEDIN_REQUIRED_KEYS = (
+    "LINKEDIN_ACCESS_TOKEN",
+)
+
 # Verified live against Gary Leckey's signed-in home.pl CloudBlue Commerce panel (Account 1762358).
 # Strictly non-secret infrastructure metadata — zero passwords or tokens!
 HOMEPL_INFRASTRUCTURE_CATALOG: Dict[str, Any] = {
@@ -310,6 +314,7 @@ class SovereignCredentialVault:
             "mailbox_enquiries_src": cls.service_status("mailbox_enquiries_src", required_keys=MAILBOX_REQUIRED_KEYS),
             "mailbox_gary_com": cls.service_status("mailbox_gary_com", required_keys=MAILBOX_REQUIRED_KEYS),
             "sumup_bank_api": cls.service_status("sumup_bank_api", required_keys=SUMUP_REQUIRED_KEYS),
+            "linkedin_api": cls.service_status("linkedin_api", required_keys=LINKEDIN_REQUIRED_KEYS),
         }
         return {
             "ok": True,

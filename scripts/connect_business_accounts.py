@@ -270,6 +270,46 @@ def cmd_sumup() -> int:
     return 0 if sync.get("ok") else 1
 
 
+def cmd_linkedin() -> int:
+    """Masked setup / rotation for LinkedIn Official REST API v2 OAuth2 credentials in Windows DPAPI Vault."""
+    from aureon.intelligence.sovereign_social_media_engine import (
+        VERIFIED_LINKEDIN_PERSONAL_URL,
+        linkedin_vault_readiness,
+        sync_social_profiles_and_monitor,
+    )
+
+    print("\n=== Aureon-OS LinkedIn Official REST API v2 Setup (Windows DPAPI Vault) ===")
+    print("Stores your LinkedIn OAuth2 bearer token & Member/Company URNs exclusively in OS-encrypted Windows Vault.\n")
+    profile_url = _prompt("Personal LinkedIn Profile URL", VERIFIED_LINKEDIN_PERSONAL_URL)
+    company_url = _prompt("Company LinkedIn Page URL", "https://www.linkedin.com/company/aureon-zorza-technologies/")
+    person_urn = _prompt("LinkedIn Person URN (optional, e.g. urn:li:person:... — auto-detected from /v2/userinfo if blank)", "")
+    org_urn = _prompt("LinkedIn Company Org URN (optional, e.g. urn:li:organization:...)", "")
+    li_tok = getpass.getpass("Enter LinkedIn OAuth2 Access Token (hidden): ").strip()
+    if not li_tok:
+        print("Aborted: OAuth2 access token is required.")
+        return 1
+    fields = {
+        "LINKEDIN_ACCESS_TOKEN": li_tok,
+        "LINKEDIN_PROFILE_URL": profile_url,
+        "LINKEDIN_COMPANY_URL": company_url,
+    }
+    if person_urn:
+        fields["LINKEDIN_PERSON_URN"] = person_urn
+    if org_urn:
+        fields["LINKEDIN_ORG_URN"] = org_urn
+    res = SovereignCredentialVault.store_service_bundle(
+        "linkedin_api",
+        username="gary-leckey-4136a3278",
+        fields=fields,
+        comment="Aureon-OS Encrypted LinkedIn Official REST API v2 OAuth2 Credentials",
+    )
+    print("\nVault store result:", json.dumps(res, indent=2))
+    print("\nVerifying live LinkedIn /v2/userinfo & Hugging Face sync...")
+    sync = sync_social_profiles_and_monitor(allow_live=True)
+    print(json.dumps({"vault": linkedin_vault_readiness(), "linkedin": sync.get("linkedin"), "secrets_exposed": False}, indent=2))
+    return 0 if (sync.get("linkedin") or {}).get("oauth_live") else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aureon-OS Encrypted Business Accounts Onboarding & Status")
     ap.add_argument("--status", action="store_true", help="Show live status of all business accounts & vaults")
@@ -278,8 +318,11 @@ def main() -> int:
     ap.add_argument("--homepl-ftps", action="store_true", help="Configure Home.pl FTPS in Windows DPAPI Vault")
     ap.add_argument("--mailbox", action="store_true", help="Configure custom-domain IMAP/SMTP mailbox in Windows DPAPI Vault")
     ap.add_argument("--sumup", action="store_true", help="Configure or rotate SumUp Business Banking API key in Windows DPAPI Vault")
+    ap.add_argument("--linkedin", action="store_true", help="Configure LinkedIn Official REST API v2 OAuth2 token in Windows DPAPI Vault")
     ap.add_argument("--preset", choices=["aureon", "admin", "enquiries", "gary"], default="aureon", help="Mailbox preset")
     args = ap.parse_args()
+    if args.linkedin:
+        return cmd_linkedin()
     if args.sumup:
         return cmd_sumup()
     if args.aureon_unified:
