@@ -69,6 +69,61 @@ MAILBOX_REQUIRED_KEYS = (
     "BUSINESS_MAIL_PASSWORD",
 )
 
+# Verified live against Gary Leckey's signed-in home.pl CloudBlue Commerce panel (Account 1762358).
+# Strictly non-secret infrastructure metadata — zero passwords or tokens!
+HOMEPL_INFRASTRUCTURE_CATALOG: Dict[str, Any] = {
+    "provider": "home.pl (CloudBlue Commerce)",
+    "account_id": "1762358",
+    "panel_url": "https://cp.home.pl/ccp/v/pa/ccp-dashboard/dashboard",
+    "services": {
+        "serwer2636460": {
+            "plan": "Hosting Biznes Apache",
+            "subscription_id": "8440269",
+            "host": "serwer2636460.hosting-home.pl",
+            "ip": "46.242.242.120",
+            "ftps_port_implicit": 990,
+            "ftp_port_explicit": 21,
+            "imap_ssl_port": 993,
+            "smtp_ssl_port": 465,
+            "smtp_starttls_port": 587,
+            "ssh_enabled": True,
+            "php_version": "8.3",
+            "storage_gb_total": 100,
+            "mysql8_quota": 50,
+            "postgresql_quota": 5,
+            "mysql8_admin_url": "https://serwer2636460.hosting-home.pl/sql?server=mysql8",
+            "postgresql_admin_url": "https://serwer2636460.hosting-home.pl/psql",
+            "expires": "2027-07-09",
+        },
+        "poczta2679589": {
+            "plan": "Poczta Standard 5",
+            "subscription_id": "8440088",
+            "host": "poczta2679589.home.pl",
+            "imap_ssl_port": 993,
+            "smtp_ssl_port": 465,
+            "storage_gb_total": 10,
+            "mailbox_quota": 5,
+        },
+    },
+    "domains": [
+        {"domain": "aureonzorzatechnologies.pl", "service": "serwer2636460", "document_root": "/", "dns_records": 11, "spf_dkim": True, "expires": "2027-07-07"},
+        {"domain": "srcengineering.co.uk", "service": "serwer2636460", "document_root": "/srcengineering.co.uk", "expires": "2027-10-11"},
+        {"domain": "aureonzorzatechnologies.com", "service": "poczta2679589", "document_root": None, "expires": "2027-07-07"},
+        {"domain": "aureonzorzalux.pl", "service": None, "document_root": None, "expires": "2027-07-07"},
+    ],
+    "known_mailboxes": [
+        {"address": "aureon@aureonzorzatechnologies.pl", "service": "serwer2636460", "host": "serwer2636460.hosting-home.pl", "vault_id": "business_imap_smtp", "role": "Dedicated Aureon OS Email + FTP Agent Account"},
+        {"address": "admin@aureonzorzatechnologies.pl", "service": "serwer2636460", "host": "serwer2636460.hosting-home.pl", "vault_id": "mailbox_admin_pl", "role": "Corporate Admin + FTP"},
+        {"address": "enquiries@srcengineering.co.uk", "service": "serwer2636460", "host": "serwer2636460.hosting-home.pl", "vault_id": "mailbox_enquiries_src", "role": "SRC Engineering Enquiries"},
+        {"address": "gary@aureonzorzatechnologies.com", "service": "poczta2679589", "host": "poczta2679589.home.pl", "vault_id": "mailbox_gary_com", "role": "Founder Executive Mail (.com)"},
+    ],
+    "ssl_certificates": [
+        {"subscription_id": "8440090", "domains": ["aureonzorzatechnologies.pl", "www.aureonzorzatechnologies.pl"], "cert_expires": "2027-01-23", "sub_expires": "2027-07-08", "auto_install": True},
+        {"subscription_id": "8440091", "domains": ["aureonzorzatechnologies.com", "www.aureonzorzatechnologies.com"], "cert_expires": "2027-01-23", "sub_expires": "2027-07-08", "auto_install": True},
+        {"subscription_id": "8567149", "domains": ["srcengineering.co.uk", "www.srcengineering.co.uk"], "cert_expires": "2027-04-29", "sub_expires": "2027-10-11", "auto_install": True},
+    ],
+}
+
 _SENSITIVE_KEY_RE = re.compile(r"(?:pass|secret|token|key)", re.I)
 
 
@@ -244,16 +299,20 @@ class SovereignCredentialVault:
     @classmethod
     def all_business_vault_statuses(cls) -> Dict[str, Any]:
         """Credential-free overview of all Aureon OS-vault business connectors."""
-        homepl = cls.service_status("homepl_ftps", required_keys=HOMEPL_REQUIRED_KEYS)
-        mailbox = cls.service_status("business_imap_smtp", required_keys=MAILBOX_REQUIRED_KEYS)
+        services: Dict[str, Any] = {
+            "homepl_ftps": cls.service_status("homepl_ftps", required_keys=HOMEPL_REQUIRED_KEYS),
+            "business_imap_smtp": cls.service_status("business_imap_smtp", required_keys=MAILBOX_REQUIRED_KEYS),
+            "mailbox_admin_pl": cls.service_status("mailbox_admin_pl", required_keys=MAILBOX_REQUIRED_KEYS),
+            "mailbox_enquiries_src": cls.service_status("mailbox_enquiries_src", required_keys=MAILBOX_REQUIRED_KEYS),
+            "mailbox_gary_com": cls.service_status("mailbox_gary_com", required_keys=MAILBOX_REQUIRED_KEYS),
+        }
         return {
             "ok": True,
             "vault_backend_available": cls.backend_available(),
             "vault_namespace": VAULT_PREFIX,
-            "services": {
-                "homepl_ftps": homepl,
-                "business_imap_smtp": mailbox,
-            },
+            "configured_count": sum(1 for v in services.values() if v.get("configured")),
+            "services": services,
+            "homepl_infrastructure": HOMEPL_INFRASTRUCTURE_CATALOG,
             "secrets_exposed": False,
         }
 
@@ -457,11 +516,12 @@ class SovereignCorporateWebsiteBridge:
         st = SovereignCredentialVault.service_status("homepl_ftps", required_keys=HOMEPL_REQUIRED_KEYS)
         return {
             "ok": True,
-            "host_hint_from_dns_and_support": "serwer2636460.home.pl (46.242.242.120 · port 990 implicit FTPS per HOMEPL_UPLOAD_README.md)",
+            "host_hint_from_dns_and_support": "serwer2636460.hosting-home.pl (46.242.242.120 · port 990 implicit FTPS · doc root `/` for aureonzorzatechnologies.pl, `/srcengineering.co.uk` for srcengineering.co.uk)",
             "publish_pipeline": "scripts.website.audit_site -> build_package -> backup-homepl-ftps.ps1 -> ftp_deploy -> readback",
             "ready_for_live_ftps": bool(st["configured"]),
             "missing_keys": st["missing_keys"],
             "vault_status": st,
+            "homepl_infrastructure": HOMEPL_INFRASTRUCTURE_CATALOG,
             "secrets_exposed": False,
         }
 
@@ -614,6 +674,7 @@ class SovereignCorporateWebsiteBridge:
 
 __all__ = [
     "DEFAULT_RELEASE_OUT",
+    "HOMEPL_INFRASTRUCTURE_CATALOG",
     "HOMEPL_REQUIRED_KEYS",
     "MAILBOX_REQUIRED_KEYS",
     "SovereignCorporateWebsiteBridge",

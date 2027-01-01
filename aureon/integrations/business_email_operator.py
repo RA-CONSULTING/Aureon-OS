@@ -247,19 +247,20 @@ def _decode_mime_header(raw: str) -> str:
     return "".join(out).strip()
 
 
-def _load_custom_mailbox_runtime() -> Dict[str, str] | None:
+def _load_custom_mailbox_runtime(service: str = "business_imap_smtp") -> Dict[str, str] | None:
     from aureon.integrations.business_website_and_vault_bridge import (
         MAILBOX_REQUIRED_KEYS,
         SovereignCredentialVault,
     )
 
     env = SovereignCredentialVault.load_runtime_env_for_service(
-        "business_imap_smtp",
+        service,
         allowed_keys=(*MAILBOX_REQUIRED_KEYS, "BUSINESS_IMAP_PORT", "BUSINESS_SMTP_PORT"),
     )
     if not all(str(env.get(k) or "").strip() for k in MAILBOX_REQUIRED_KEYS):
         return None
     return {
+        "service": service,
         "imap_host": env["BUSINESS_IMAP_HOST"].strip(),
         "imap_port": str(env.get("BUSINESS_IMAP_PORT") or "993").strip(),
         "smtp_host": env["BUSINESS_SMTP_HOST"].strip(),
@@ -269,9 +270,9 @@ def _load_custom_mailbox_runtime() -> Dict[str, str] | None:
     }
 
 
-def test_custom_domain_mailbox_connection(*, timeout: float = 12.0) -> Dict[str, Any]:
+def test_custom_domain_mailbox_connection(*, service: str = "business_imap_smtp", timeout: float = 12.0) -> Dict[str, Any]:
     """Read-only live authentication check for custom-domain IMAP4_SSL & SMTP_SSL (from OS vault)."""
-    cfg = _load_custom_mailbox_runtime()
+    cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {
             "ok": False,
@@ -314,9 +315,9 @@ def test_custom_domain_mailbox_connection(*, timeout: float = 12.0) -> Dict[str,
     }
 
 
-def monitor_custom_domain_inbox(*, max_messages: int = 15, timeout: float = 15.0) -> Dict[str, Any]:
+def monitor_custom_domain_inbox(*, service: str = "business_imap_smtp", max_messages: int = 15, timeout: float = 15.0) -> Dict[str, Any]:
     """Read-only IMAP4_SSL monitor & priority triage for a custom-domain business mailbox."""
-    cfg = _load_custom_mailbox_runtime()
+    cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured.", "messages": []}
     ctx = ssl.create_default_context()
@@ -358,7 +359,7 @@ def monitor_custom_domain_inbox(*, max_messages: int = 15, timeout: float = 15.0
     }
 
 
-def send_custom_domain_email(*, to: str, subject: str, body: str, approved: bool = False, timeout: float = 20.0) -> Dict[str, Any]:
+def send_custom_domain_email(*, to: str, subject: str, body: str, service: str = "business_imap_smtp", approved: bool = False, timeout: float = 20.0) -> Dict[str, Any]:
     """Send from custom-domain mailbox via SMTP_SSL (fail-closed unless approved=True)."""
     if not approved:
         return {
@@ -369,7 +370,7 @@ def send_custom_domain_email(*, to: str, subject: str, body: str, approved: bool
         }
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", str(to or "")):
         return {"ok": False, "error": f"invalid recipient: {to!r}"}
-    cfg = _load_custom_mailbox_runtime()
+    cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured."}
     msg = EmailMessage()
