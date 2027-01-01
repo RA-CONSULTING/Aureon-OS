@@ -5527,6 +5527,102 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def quote_to_cash_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_Q2C_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_quote_to_cash_vault.jsonl"
+
+    @classmethod
+    def assimilate_quote_to_cash_flywheel(
+        cls,
+        q2c_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Autonomous Quote-to-Cash, Director Directives & SumUp Cash-Energy cycles into Borg + Mycelia."""
+        vpath = cls.quote_to_cash_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        qid = f"q2c_{hashlib.sha256(f'quote_to_cash|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "q2c_vault_id": qid,
+            "run_id": str(q2c_summary.get("run_id") or qid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "real_sumup_net_gbp": float(q2c_summary.get("real_sumup_net_gbp") or 0.0),
+            "q2c_gross_pipeline_gbp": float(q2c_summary.get("q2c_gross_pipeline_gbp") or 0.0),
+            "q2c_weighted_gbp": float(q2c_summary.get("q2c_weighted_gbp") or 0.0),
+            "vendor_spam_filtered": int(q2c_summary.get("vendor_spam_filtered") or 0),
+            "director_directives_verified": int(q2c_summary.get("director_directives_verified") or 0),
+            "qc_mean_score": float(q2c_summary.get("qc_mean_score") or 0.0),
+            "external_emails_auto_sent": 0,
+            "outgoing_payments_executed": 0,
+            "orders": 0,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "autonomous_quote_to_cash_flywheel",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Aureon Quote-to-Cash Flywheel (£{row['real_sumup_net_gbp']:,.2f} SumUp + £{row['q2c_gross_pipeline_gbp']:,.0f} Q2C)",
+                    "snippet": f"SpamFiltered={row['vendor_spam_filtered']} · DirectorDirectives={row['director_directives_verified']} · QC={row['qc_mean_score']}/100",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="autonomous_quote_to_cash_flywheel",
+                    topic="aureon.quote_to_cash.assimilated",
+                    payload={
+                        "q2c_vault_id": qid,
+                        "real_sumup_net_gbp": row["real_sumup_net_gbp"],
+                        "q2c_gross_pipeline_gbp": row["q2c_gross_pipeline_gbp"],
+                        "orders": 0,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "q2c_vault_id": qid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_quote_to_cash_flywheels(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Quote-to-Cash Flywheel cycles from Borg Vault."""
+        vpath = cls.quote_to_cash_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

@@ -4428,6 +4428,70 @@ class UnifiedToolbox:
                 ["sumup", "banking", "invoicing", "frs102", "payments", "flagship"],
             ),
             (
+                "quote_to_cash_scan_director_email_commands",
+                "Read aureon@aureonzorzatechnologies.pl read-only via Windows DPAPI IMAP for strictly authenticated Director directives & approvals sent from gaxlec@gmail.com.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}, "max_messages": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.autonomous_quote_to_cash_flywheel",
+                    fromlist=["scan_director_email_commands"],
+                ).scan_director_email_commands(
+                    allow_live=bool(a.get("allow_live", True)),
+                    max_messages=int(a.get("max_messages") or 10),
+                ),
+                ["quote_to_cash", "director", "email", "approvals", "governance"],
+            ),
+            (
+                "quote_to_cash_qualify_mailbox_leads",
+                "Run body-level AI Lead-vs-Vendor-Spam qualification across company mailboxes (enquiries@srcengineering.co.uk & gary@) to separate genuine purchase enquiries from cold vendor sales pitches and route security alerts to DIV-06.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}, "max_per_box": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.autonomous_quote_to_cash_flywheel",
+                    fromlist=["qualify_business_mailbox_leads"],
+                ).qualify_business_mailbox_leads(
+                    allow_live=bool(a.get("allow_live", True)),
+                    max_per_box=int(a.get("max_per_box") or 6),
+                ),
+                ["quote_to_cash", "leads", "spam_filter", "mailboxes", "crm"],
+            ),
+            (
+                "quote_to_cash_get_pipeline_state",
+                "Inspect the persistent SQLite SovereignQuoteToCashLedger tying commercial deals, grant/tender packs, and SumUp Hosted Checkout invoices together with SHA-256 chain hashes.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: (
+                    lambda m: m.SovereignQuoteToCashLedger(m.DEFAULT_Q2C_OUT / "quote_to_cash.sqlite3").summary()
+                )(
+                    __import__(
+                        "aureon.intelligence.autonomous_quote_to_cash_flywheel",
+                        fromlist=["SovereignQuoteToCashLedger", "DEFAULT_Q2C_OUT"],
+                    )
+                ),
+                ["quote_to_cash", "crm", "pipeline", "sumup", "revenue"],
+            ),
+            (
+                "run_autonomous_quote_to_cash_flywheel",
+                "Execute one full synchronized Quote-to-Cash & Bank Cash-Energy operating cycle across all 6 Divisions & 308 tools: Director email command listener, body-level AI lead vs. cold-pitch qualification, 8/8 UK/NI/EU portals, live SumUp MSAGM9YS + UK FRS 102 GL reconciliation, corporate website readiness, 4-tab Chrome Command Center, Borg/Mycelia, and Obsidian Note 36.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "send_director_digest": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.autonomous_quote_to_cash_flywheel",
+                    fromlist=["run_autonomous_quote_to_cash_flywheel"],
+                ).run_autonomous_quote_to_cash_flywheel(
+                    allow_live=bool(a.get("allow_live", True)),
+                    send_director_digest=bool(a.get("send_director_digest", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["quote_to_cash", "flywheel", "daemon", "revenue", "sumup", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

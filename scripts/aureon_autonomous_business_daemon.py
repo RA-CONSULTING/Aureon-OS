@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Aureon-OS Continuous Autonomous Business Daemon (Quote-to-Cash, SumUp, Mailboxes & Grants).
+
+Runs the full 6-Division / 16-Squad / 308-Tool Quote-to-Cash & Cash-Energy Flywheel either
+once (`--once`) or on a recurring heartbeat (`--interval-minutes 60 --max-cycles 24`).
+
+Zero-Trust guaranteed on every cycle:
+  * Never auto-sends unsolicited third-party emails (`external_emails_auto_sent=0`)
+  * Never executes unapproved outgoing payments or refunds (`outgoing_payments_executed=0`)
+  * Never writes to Home.pl without a fresh validated backup receipt (`unbacked_remote_writes=0`)
+  * All credentials stay strictly inside OS-encrypted Windows Credential Manager (DPAPI)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from aureon.intelligence.autonomous_quote_to_cash_flywheel import run_autonomous_quote_to_cash_flywheel
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Aureon-OS Continuous Autonomous Quote-to-Cash Business Daemon")
+    ap.add_argument("--once", action="store_true", help="Run a single full Quote-to-Cash cycle and exit")
+    ap.add_argument("--interval-minutes", type=float, default=60.0, help="Minutes between cycles when looping")
+    ap.add_argument("--max-cycles", type=int, default=1, help="Maximum cycles to run (default 1; 0 = run until Ctrl+C)")
+    ap.add_argument("--send-digest", action="store_true", help="Email Director Executive Digest to gaxlec@gmail.com")
+    ap.add_argument("--offline", action="store_true", help="Run offline simulation mode (no live network/IMAP/SumUp)")
+    ap.add_argument("--capture-chrome", action="store_true", help="Capture full-page Chrome Command Center screenshot")
+    ap.add_argument("--sync-obsidian", action="store_true", help="Write Obsidian Note 36 to local vaults")
+    args = ap.parse_args()
+
+    max_cycles = 1 if args.once else int(args.max_cycles)
+    cycle = 0
+    last_ok = True
+    while max_cycles == 0 or cycle < max_cycles:
+        cycle += 1
+        rep = run_autonomous_quote_to_cash_flywheel(
+            allow_live=not args.offline,
+            send_director_digest=bool(args.send_digest),
+            capture_chrome=bool(args.capture_chrome),
+            sync_to_obsidian=bool(args.sync_obsidian),
+        )
+        last_ok = bool(rep.get("ok"))
+        summary = {
+            "cycle": cycle,
+            "run_id": rep.get("run_id"),
+            "ok": last_ok,
+            "verdict": rep.get("verdict"),
+            "sumup_net_gbp": ((rep.get("sumup_live_bank") or {}).get("payouts_summary") or {}).get("net_deposited_gbp"),
+            "q2c_gross_gbp": (rep.get("quote_to_cash_summary") or {}).get("gross_pipeline_gbp"),
+            "spam_filtered": (rep.get("mailbox_lead_qualification") or {}).get("vendor_spam_filtered_count"),
+            "director_directives": (rep.get("director_email_commands") or {}).get("directives_count"),
+            "external_emails_auto_sent": rep.get("external_emails_auto_sent"),
+            "outgoing_payments_executed": rep.get("outgoing_payments_executed"),
+        }
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        if max_cycles != 0 and cycle >= max_cycles:
+            break
+        time.sleep(max(1.0, float(args.interval_minutes) * 60.0))
+    return 0 if last_ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
