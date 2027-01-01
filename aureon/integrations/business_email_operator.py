@@ -443,6 +443,60 @@ def triage_and_summarize_inbox(
     }
 
 
+def monitor_all_business_mailboxes(*, max_per_box: int = 10, include_gmail: bool = True) -> Dict[str, Any]:
+    """Unified read-only triage across Gmail OAuth2 and all configured Home.pl custom-domain mailboxes."""
+    t0 = time.perf_counter()
+    accounts: Dict[str, Any] = {}
+    all_high: List[Dict[str, Any]] = []
+    connected_count = 0
+
+    if include_gmail:
+        gm = monitor_business_inbox(query="in:inbox", max_messages=max_per_box)
+        accounts["gaxlec@gmail.com"] = {
+            "ok": bool(gm.get("ok")),
+            "type": "oauth2_gmail",
+            "total_sampled": int(gm.get("total") or 0),
+            "high_count": len(gm.get("high_priority") or []),
+            "error": gm.get("error"),
+        }
+        if gm.get("ok"):
+            connected_count += 1
+            for m in gm.get("high_priority") or []:
+                all_high.append({**m, "mailbox": "gaxlec@gmail.com"})
+
+    for label, svc in (
+        ("aureon@aureonzorzatechnologies.pl", "business_imap_smtp"),
+        ("admin@aureonzorzatechnologies.pl", "mailbox_admin_pl"),
+        ("enquiries@srcengineering.co.uk", "mailbox_enquiries_src"),
+        ("gary@aureonzorzatechnologies.com", "mailbox_gary_com"),
+    ):
+        res = monitor_custom_domain_inbox(service=svc, max_messages=max_per_box)
+        accounts[label] = {
+            "ok": bool(res.get("ok")),
+            "type": "homepl_imap_starttls",
+            "vault_service": svc,
+            "configured": bool(res.get("configured")),
+            "total_sampled": int(res.get("total") or 0),
+            "high_count": len(res.get("high_priority") or []),
+            "error": res.get("error"),
+        }
+        if res.get("ok"):
+            connected_count += 1
+            for m in res.get("high_priority") or []:
+                all_high.append({**m, "mailbox": label})
+
+    return {
+        "ok": connected_count >= 1,
+        "connected_mailboxes": connected_count,
+        "total_mailboxes_tracked": len(accounts),
+        "high_priority_total": len(all_high),
+        "high_priority": all_high[:20],
+        "mailboxes": accounts,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+        "read_only": True,
+    }
+
+
 def run_business_email_roundtrip_selftest(*, to: str = PRIMARY_EMAIL) -> Dict[str, Any]:
     """Aureon proves send -> receive -> monitor end to end on the business mailbox."""
     stamp = time.strftime("%H%M%S")
@@ -479,6 +533,7 @@ __all__ = [
     "VERIFIED_ALIASES",
     "create_business_email_draft",
     "list_business_drafts",
+    "monitor_all_business_mailboxes",
     "monitor_business_inbox",
     "monitor_custom_domain_inbox",
     "parse_message_table",

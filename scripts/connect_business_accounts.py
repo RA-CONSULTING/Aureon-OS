@@ -28,6 +28,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from aureon.integrations.business_accounts_connector_hub import SovereignBusinessAccountConnector
 from aureon.integrations.business_email_operator import (
+    monitor_all_business_mailboxes,
     probe_custom_domain_mailbox_status,
     test_custom_domain_mailbox_connection,
 )
@@ -155,15 +156,32 @@ def cmd_homepl_ftps() -> int:
     return 0 if probe.get("ok") else 1
 
 
-def cmd_mailbox(preset: str) -> int:
+def cmd_mailbox(preset: str, *, quick: bool = False) -> int:
     vault_id, def_host, def_user = MAILBOX_PRESETS.get(preset, MAILBOX_PRESETS["aureon"])
     print(f"\n=== Aureon-OS Business Mailbox Setup [{preset} -> {vault_id}] (Windows DPAPI Vault) ===")
-    imap_host = _prompt("IMAP SSL Hostname", def_host)
-    imap_port = _prompt("IMAP SSL Port", "993")
-    smtp_host = _prompt("SMTP SSL Hostname", imap_host)
-    smtp_port = _prompt("SMTP SSL Port", "465")
-    user = _prompt("Business Mailbox Email", def_user)
-    password = getpass.getpass("Mailbox Password (masked): ").strip()
+    if quick:
+        imap_host, imap_port, smtp_host, smtp_port, user = def_host, "143", def_host, "587", def_user
+        print(f"  Mailbox : {user}")
+        print(f"  Server  : {imap_host} (IMAP 143 STARTTLS · SMTP 587 STARTTLS)")
+        password = getpass.getpass(f"  Password for {user} (hidden — press Enter to skip): ").strip()
+        if not password:
+            print(f"  Skipped {user}.")
+            return 0
+        confirm = getpass.getpass(f"  Confirm password for {user} (hidden): ").strip()
+        if password != confirm:
+            print(f"  Skipped {user}: passwords did not match.")
+            return 1
+    else:
+        imap_host = _prompt("IMAP Hostname", def_host)
+        imap_port = _prompt("IMAP Port (143 STARTTLS recommended)", "143")
+        smtp_host = _prompt("SMTP Hostname", imap_host)
+        smtp_port = _prompt("SMTP Port (587 STARTTLS recommended)", "587")
+        user = _prompt("Business Mailbox Email", def_user)
+        password = getpass.getpass("Mailbox Password (hidden): ").strip()
+        confirm = getpass.getpass("Confirm Password (hidden): ").strip()
+        if password != confirm:
+            print("Aborted: passwords did not match.")
+            return 1
     if not all((imap_host, smtp_host, user, password)):
         print("Aborted: IMAP host, SMTP host, mailbox address, and password are required.")
         return 1
@@ -180,23 +198,41 @@ def cmd_mailbox(preset: str) -> int:
         },
         comment=f"Aureon-OS Business Mailbox ({user})",
     )
-    print("\nVault store result:", json.dumps(res, indent=2))
-    print("\nRunning live read-only IMAP/SMTP authentication check...")
+    print("  Vault stored:", res["ok"], "| Testing live IMAP 143 + SMTP 587 STARTTLS...")
     probe = test_custom_domain_mailbox_connection(service=vault_id)
     print(json.dumps(probe, indent=2))
     return 0 if probe.get("ok") else 1
+
+
+def cmd_all_mailboxes() -> int:
+    """One-step masked setup for all remaining Home.pl company mailboxes."""
+    print("\n=== Aureon-OS All Company Mailboxes Setup (Windows DPAPI Vault) ===")
+    print("Already live: gaxlec@gmail.com (OAuth2) & aureon@aureonzorzatechnologies.pl (FTPS + IMAP/SMTP).")
+    print("Now linking: admin@aureonzorzatechnologies.pl, enquiries@srcengineering.co.uk, gary@aureonzorzatechnologies.com")
+    print("(Passwords are hidden; press Enter on any mailbox if you want to skip it for now.)")
+    rc = 0
+    for preset in ("admin", "enquiries", "gary"):
+        if cmd_mailbox(preset, quick=True) != 0:
+            rc = 1
+    print("\n=== Unified Live 5-Mailbox Sweep ===")
+    sweep = monitor_all_business_mailboxes(max_per_box=5, include_gmail=True)
+    print(json.dumps({k: sweep.get(k) for k in ("ok", "connected_mailboxes", "total_mailboxes_tracked", "high_priority_total", "mailboxes")}, indent=2))
+    return rc
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aureon-OS Encrypted Business Accounts Onboarding & Status")
     ap.add_argument("--status", action="store_true", help="Show live status of all business accounts & vaults")
     ap.add_argument("--aureon-unified", action="store_true", help="One-step masked setup for unified Home.pl E-mail + FTPS account")
+    ap.add_argument("--all-mailboxes", action="store_true", help="One-step masked setup for admin@, enquiries@, and gary@ mailboxes")
     ap.add_argument("--homepl-ftps", action="store_true", help="Configure Home.pl FTPS in Windows DPAPI Vault")
     ap.add_argument("--mailbox", action="store_true", help="Configure custom-domain IMAP/SMTP mailbox in Windows DPAPI Vault")
     ap.add_argument("--preset", choices=["aureon", "admin", "enquiries", "gary"], default="aureon", help="Mailbox preset")
     args = ap.parse_args()
     if args.aureon_unified:
         return cmd_aureon_unified()
+    if args.all_mailboxes:
+        return cmd_all_mailboxes()
     if args.homepl_ftps:
         return cmd_homepl_ftps()
     if args.mailbox:

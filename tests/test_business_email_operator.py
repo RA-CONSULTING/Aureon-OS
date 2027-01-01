@@ -79,9 +79,10 @@ def test_custom_domain_mailbox_fails_closed_without_approval_or_vault():
 def test_all_business_email_and_website_tools_registered():
     tb = UnifiedToolbox(include_vm=True, include_legacy_integrations=True)
     summary = tb.summary()
-    assert summary["total_tools_and_skills"] >= 265
+    assert summary["total_tools_and_skills"] >= 276
     for name, layer, eff in (
         ("office_monitor_business_inbox", "office", "read_only"),
+        ("office_monitor_all_business_mailboxes", "office", "read_only"),
         ("office_read_business_email", "office", "read_only"),
         ("office_list_business_drafts", "office", "read_only"),
         ("office_create_business_email_draft", "office", "external_mutation"),

@@ -733,6 +733,15 @@ class UnifiedToolbox:
                 ["office", "gmail", "inbox", "monitor", "triage", "business_email"],
             ),
             (
+                "office_monitor_all_business_mailboxes",
+                "Sweep and priority-triage ALL 5 company email accounts in one unified read-only check (gaxlec@gmail.com + aureon@aureonzorzatechnologies.pl + admin@aureonzorzatechnologies.pl + enquiries@srcengineering.co.uk + gary@aureonzorzatechnologies.com).",
+                {"type": "object", "properties": {"max_per_box": {"type": "integer"}, "include_gmail": {"type": "boolean"}}, "required": []},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["monitor_all_business_mailboxes"]).monitor_all_business_mailboxes(
+                    max_per_box=int(a.get("max_per_box") or 10), include_gmail=bool(a.get("include_gmail", True))
+                ),
+                ["office", "gmail", "imap", "all_mailboxes", "monitor", "triage", "business_email"],
+            ),
+            (
                 "office_read_business_email",
                 "Read the full headers and plain-text body of a specific business email by Gmail message ID (read-only, token-redacted).",
                 {"type": "object", "properties": {"message_id": {"type": "string"}, "max_chars": {"type": "integer"}}, "required": ["message_id"]},
