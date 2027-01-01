@@ -656,6 +656,38 @@ class BorgReplicatorEngine:
         except Exception:
             pass
 
+        # 3A-4. Borg Follow-the-Money Capital Compass Vault (observation-only behind-the-lines edge!)
+        try:
+            cp_recall = self.recall_capital_compass(goal, limit=2)
+            if cp_recall.get("matches"):
+                sources_consulted.append("borg_capital_compass")
+                for cp in cp_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_capital_compass",
+                            "title": f"[CAPITAL COMPASS] {cp.get('capital_regime', 'ROTATION')} -> {cp.get('top_opportunity_sector', '')[:60]}",
+                            "summary": str(cp.get("regime_strategic_brief") or "")[:200],
+                        }
+                    )
+        except Exception:
+            pass
+
+        # 3A-5. Borg Unified Commercial Ecosystem Vault (Build -> Produce -> Market -> Pitch -> Sell!)
+        try:
+            ec_recall = self.recall_commercial_ecosystems(goal, limit=2)
+            if ec_recall.get("matches"):
+                sources_consulted.append("borg_commercial_ecosystem")
+                for ec in ec_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_commercial_ecosystem",
+                            "title": f"[COMMERCIAL ECOSYSTEM] {ec.get('company_name', '')} ({ec.get('clone_count', 12)} clones)",
+                            "summary": f"TopSector={ec.get('top_opportunity_sector', '')} | Voice={ec.get('voice_master_pass', False)} | Verdict={ec.get('league_verdict', '')}",
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -1915,6 +1947,310 @@ class BorgReplicatorEngine:
         return {
             "ok": True,
             "vault_path": str(lpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def capital_compass_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_CAPITAL_COMPASS_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_capital_compass.jsonl"
+
+    @classmethod
+    def assimilate_capital_compass(
+        cls,
+        compass_report: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate an observation-only Follow-the-Money Capital Compass report into Borg + 64-bit Mycelia."""
+        cpath = cls.capital_compass_path(vault_path)
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        cid = str(compass_report.get("compass_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if cpath.is_file():
+            for ln in cpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("compass_id") or ""))
+                except Exception:
+                    continue
+
+        top_sectors = [
+            {
+                "sector": str(s.get("sector") or ""),
+                "edge_score": float(s.get("composite_edge_score") or 0.0),
+                "leak_usd_yr": int(s.get("incumbent_spend_leak_usd_yr") or 0),
+            }
+            for s in (compass_report.get("sector_capital_map") or [])[:5]
+        ]
+        row = {
+            "schema": "aureon.borg_capital_compass.v1",
+            "compass_id": cid,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "business_focus": str(compass_report.get("business_focus") or "")[:240],
+            "capital_regime": str(compass_report.get("capital_regime") or ""),
+            "fluid_regime": str(compass_report.get("fluid_regime") or ""),
+            "top_opportunity_sector": str(compass_report.get("top_opportunity_sector") or ""),
+            "top_edge_score": float(compass_report.get("top_edge_score") or 0.0),
+            "total_annual_incumbent_leak_usd": int(compass_report.get("total_annual_incumbent_leak_usd") or 0),
+            "regime_strategic_brief": str(compass_report.get("regime_strategic_brief") or "")[:360],
+            "top_sectors": top_sectors,
+            "orders": 0,
+            "trading_disabled": True,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if cid and cid not in existing_ids:
+            with cpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Regime={row['capital_regime']} | Fluid={row['fluid_regime']} | "
+                f"TopSector={row['top_opportunity_sector']} (edge={row['top_edge_score']:.2f}) | "
+                f"IncumbentLeak=${row['total_annual_incumbent_leak_usd']:,}/yr | {row['regime_strategic_brief'][:180]}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_capital_compass",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Capital Compass [{row['capital_regime']}]: {row['top_opportunity_sector'][:60]}",
+                    "snippet": snip[:500],
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_capital_compass",
+                    topic="aureon.money.capital_compass_updated",
+                    payload={
+                        "compass_id": cid,
+                        "capital_regime": row["capital_regime"],
+                        "top_opportunity_sector": row["top_opportunity_sector"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "compass_id": cid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_compass_dossiers": total_rows,
+            "vault_path": str(cpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_capital_compass(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall prior Follow-the-Money Capital Compass dossiers from Borg."""
+        cpath = cls.capital_compass_path(vault_path)
+        if not cpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in cpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("business_focus") or ""),
+                str(r.get("capital_regime") or ""),
+                str(r.get("top_opportunity_sector") or ""),
+                str(r.get("regime_strategic_brief") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(cpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def commercial_ecosystem_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_COMMERCIAL_ECOSYSTEM_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_commercial_ecosystem.jsonl"
+
+    @classmethod
+    def assimilate_commercial_ecosystem(
+        cls,
+        eco_report: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate a full Build->Produce->Market->Pitch->Sell ecosystem dossier into Borg + 64-bit Mycelia."""
+        epath = cls.commercial_ecosystem_path(vault_path)
+        epath.parent.mkdir(parents=True, exist_ok=True)
+        eid = str(eco_report.get("ecosystem_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if epath.is_file():
+            for ln in epath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("ecosystem_id") or ""))
+                except Exception:
+                    continue
+
+        cp = dict(eco_report.get("capital_compass") or {})
+        lg = dict(eco_report.get("spore_league_summary") or {})
+        prod = dict(eco_report.get("production_studio") or {})
+        vp = dict(prod.get("executive_pitch_audio") or {})
+        row = {
+            "schema": "aureon.borg_commercial_ecosystem.v1",
+            "ecosystem_id": eid,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "company_name": str(eco_report.get("company_name") or ""),
+            "offer_goal": str(eco_report.get("offer_goal") or "")[:240],
+            "capital_regime": str(cp.get("capital_regime") or ""),
+            "top_opportunity_sector": str(cp.get("top_opportunity_sector") or ""),
+            "clone_count": int(lg.get("clone_count") or 12),
+            "league_verdict": str(lg.get("verdict") or ""),
+            "win_internet_probability": float(lg.get("win_internet_probability") or 0.0),
+            "voice_master_pass": bool((vp.get("mastering") or {}).get("broadcast_master_pass")),
+            "video_muxed": bool((prod.get("narrated_commercial_video") or {}).get("audio_muxed")),
+            "deck_markdown_path": str((eco_report.get("commercial_go_to_market") or {}).get("deck_markdown_path") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if eid and eid not in existing_ids:
+            with epath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Company={row['company_name']} | TopSector={row['top_opportunity_sector']} | "
+                f"Clones={row['clone_count']} ({row['league_verdict']}, P={row['win_internet_probability']:.2f}) | "
+                f"VoiceMaster={row['voice_master_pass']} | VideoMuxed={row['video_muxed']}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_commercial_ecosystem",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Commercial Ecosystem: {row['company_name'][:60]}",
+                    "snippet": snip[:500],
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "ecosystem_id": eid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_ecosystems": total_rows,
+            "vault_path": str(epath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_commercial_ecosystems(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall prior Unified Commercial Ecosystem dossiers from Borg."""
+        epath = cls.commercial_ecosystem_path(vault_path)
+        if not epath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in epath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("company_name") or ""),
+                str(r.get("offer_goal") or ""),
+                str(r.get("top_opportunity_sector") or ""),
+                str(r.get("league_verdict") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(epath),
             "total_in_vault": len(rows),
             "matches_count": len(top),
             "matches": top,

@@ -1210,6 +1210,94 @@ class UnifiedToolbox:
                 ["borg", "spore", "league", "9_clone", "recall"],
             ),
             (
+                "follow_the_money_compass",
+                "Run Aureon's observation-only Follow-the-Money Capital Compass (orders=0, trading_disabled=True) to analyze macro/sector capital flows, incumbent budget leaks, and behind-the-lines business edges.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "business_focus": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.capital_compass_and_voice_studio",
+                    fromlist=["run_follow_the_money_capital_compass"],
+                ).run_follow_the_money_capital_compass(
+                    str(a.get("business_focus") or "Aureon Zorza Technologies — Sovereign AI, Business OS & Voice/Media Studio"),
+                    allow_network=bool(a.get("allow_network", False)),
+                ),
+                ["money", "capital_compass", "macro", "sector", "edge", "observation_only", "borg"],
+            ),
+            (
+                "voice_acoustic_studio_master",
+                "Synthesize authentic local neural speech (Kokoro-82M 24 kHz or regional Piper VITS) and apply broadcast -14 LUFS acoustic DSP mastering (warmth/presence EQ, true-peak limiting, 0 clipping) + WAV/MP3 export.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "script_text": {"type": "string"},
+                        "profile": {"type": "string", "description": "executive_pitch | authentic_belfast_founder | commercial_announcer | regional_irish_studio | regional_ulster_scots"},
+                        "track_name": {"type": "string"},
+                        "verify_intelligibility": {"type": "boolean"},
+                    },
+                    "required": ["script_text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.capital_compass_and_voice_studio",
+                    fromlist=["AureonVoiceAndProductionStudio", "DEFAULT_COMMERCIAL_OUT"],
+                ).AureonVoiceAndProductionStudio.produce_studio_voice_track(
+                    str(a.get("script_text") or ""),
+                    __import__("aureon.intelligence.capital_compass_and_voice_studio", fromlist=["DEFAULT_COMMERCIAL_OUT"]).DEFAULT_COMMERCIAL_OUT,
+                    track_name=str(a.get("track_name") or "studio_voice_track"),
+                    profile=str(a.get("profile") or "executive_pitch"),
+                    verify_intelligibility=bool(a.get("verify_intelligibility", False)),
+                ),
+                ["voice", "audio", "acoustic", "mastering", "kokoro", "piper", "studio"],
+            ),
+            (
+                "unified_commercial_ecosystem_run",
+                "Run Aureon's unified Follow-the-Money Capital Compass -> 12-Clone Ed25519 Spore League -> Authentic Voice & Video Production Studio -> Marketing, 10-Slide Pitch Deck & Sales Closer Playbook pipeline.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "company_name": {"type": "string"},
+                        "offer_goal": {"type": "string"},
+                        "num_clones": {"type": "integer"},
+                        "allow_network": {"type": "boolean"},
+                        "produce_media": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.capital_compass_and_voice_studio",
+                    fromlist=["run_unified_commercial_ecosystem"],
+                ).run_unified_commercial_ecosystem(
+                    str(a.get("company_name") or "Aureon Zorza Technologies"),
+                    str(a.get("offer_goal") or "Sovereign Fortune-500 Business OS, Follow-the-Money Compass & Authentic Voice/Video Studio"),
+                    num_clones=int(a.get("num_clones") or 12),
+                    allow_network=bool(a.get("allow_network", False)),
+                    produce_media=bool(a.get("produce_media", True)),
+                ),
+                ["commercial", "ecosystem", "money_compass", "12_clone", "voice", "marketing", "pitch", "sales"],
+            ),
+            (
+                "borg_recall_capital_compass",
+                "Recall prior observation-only Follow-the-Money Capital Compass dossiers from Borg Vault.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_capital_compass(
+                    str(a.get("query") or ""),
+                    limit=int(a.get("limit") or 5),
+                ),
+                ["borg", "capital_compass", "money", "recall"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},

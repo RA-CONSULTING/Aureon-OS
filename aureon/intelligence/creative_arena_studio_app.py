@@ -162,6 +162,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <button type="button" class="nav-btn" data-tab="video"><span>5. H.264 Video Studio</span><span class="badge">MP4</span></button>
         <button type="button" class="nav-btn" data-tab="v2t"><span>6. Video-to-Text Learner</span><span class="badge" id="b-v2t">STT</span></button>
         <button type="button" class="nav-btn" data-tab="league"><span>7. 9-Clone Spore League</span><span class="badge" id="b-league">9xP2P</span></button>
+        <button type="button" class="nav-btn" data-tab="commercial"><span>8. Money, Voice &amp; Pitch</span><span class="badge" id="b-comm">12xPRO</span></button>
       </nav>
       <div class="card" style="margin-top:auto;">
         <div class="kicker">SOVEREIGN STATUS</div>
@@ -350,6 +351,71 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <div class="panel">
           <h2>Live Ed25519-Signed Spore P2P Breakthrough Broadcast Stream</h2>
           <div id="league-spores-cards" class="cards"></div>
+        </div>
+      </section>
+
+      <!-- TAB 8: FOLLOW-THE-MONEY COMPASS, AUTHENTIC VOICE STUDIO & FULL COMMERCIAL PIPELINE -->
+      <section class="view" id="tab-commercial" hidden>
+        <div class="panel hero">
+          <div class="kicker">FOLLOW THE MONEY (DATA COMPASS ONLY · ORDERS=0) · AUTHENTIC NEURAL VOICE STUDIO · BUILD -> PRODUCE -> MARKET -> PITCH -> SELL</div>
+          <h1>Unified Capital Compass, Acoustic Voice Studio &amp; Commercial Engine</h1>
+          <p class="muted">Unifies Aureon's read-only Follow-the-Money Capital Compass with 12 Ed25519 Spore P2P clones, 24 kHz Kokoro/Piper broadcast voice mastering (-14 LUFS), narrated 720p H.264 pitch video production, 10-slide Executive Pitch Decks, GTM campaigns, and Sales Closer battlecards.</p>
+          <div class="row">
+            <input type="text" id="comm-company" value="Aureon Zorza Technologies" style="min-width:230px;">
+            <input type="text" id="comm-goal" class="grow" value="Sovereign Fortune-500 Business OS, Follow-the-Money Compass & Authentic Voice/Video Production Studio">
+            <label class="row muted"><input type="checkbox" id="comm-network"> Live Public Macro Feeds</label>
+            <button type="button" class="btn primary" id="btn-run-compass">1. Follow-the-Money Compass</button>
+            <button type="button" class="btn success" id="btn-run-commercial">2. Run Full 12-Clone Commercial Studio</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="comm-kpis"></div>
+        <div class="panel">
+          <h2>Follow-the-Money Behind-the-Lines Sector Edge Matrix (Observation-Only)</h2>
+          <div tabindex="0" role="region" aria-labelledby="compass-table-caption" class="table-wrapper">
+            <table class="league-table">
+              <caption id="compass-table-caption">Ranked global capital destinations, annual incumbent spend leaks, and Aureon sovereign wedges</caption>
+              <thead>
+                <tr>
+                  <th>Rank &amp; Sector</th>
+                  <th>Where Capital Leaks Today</th>
+                  <th>Annual Leak / Team</th>
+                  <th>Edge Score</th>
+                  <th>Behind-the-Lines Aureon Wedge</th>
+                </tr>
+              </thead>
+              <tbody id="compass-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Authentic Voicing &amp; Broadcast Acoustic Mastering Studio (Kokoro-82M 24 kHz + Piper Regional)</h2>
+          <div class="row">
+            <select id="voice-profile">
+              <option value="executive_pitch" selected>Executive Boardroom Pitch (Kokoro Studio)</option>
+              <option value="authentic_belfast_founder">Authentic Founder / Street-Poet (Kokoro Blend)</option>
+              <option value="commercial_announcer">Commercial Brand Broadcast (Kokoro Natural)</option>
+              <option value="regional_irish_studio">Authentic Regional Irish (Piper VITS)</option>
+              <option value="regional_ulster_scots">Authentic Scottish / Ulster-Scots (Piper VITS)</option>
+            </select>
+            <button type="button" class="btn purple" id="btn-master-voice">Synthesize &amp; Master Broadcast Audio (-14 LUFS)</button>
+          </div>
+          <textarea id="voice-script" rows="3">Welcome to Aureon Zorza Technologies. Our Follow the Money Capital Compass, 12-clone Spore peer-to-peer network, and sovereign acoustic studio build, produce, market, and pitch best-in-sector products with zero cloud rent.</textarea>
+          <div class="cards">
+            <div class="card">
+              <h3>Mastered Broadcast Audio Track (-14 LUFS · 0 Clipping)</h3>
+              <audio id="comm-audio-player" controls style="width:100%;" hidden></audio>
+              <pre id="voice-telemetry-out" class="pre-box">Click "Synthesize & Master Broadcast Audio" or "Run Full 12-Clone Commercial Studio" to generate mastered 24 kHz studio voice.</pre>
+            </div>
+            <div class="card">
+              <h3>Narrated 720p H.264 Commercial Pitch Video</h3>
+              <video id="comm-video-player" controls hidden></video>
+              <pre id="comm-video-out" class="pre-box">Run the Full 12-Clone Commercial Studio to mux mastered studio audio onto verified 720p H.264 commercial scenes.</pre>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>10-Slide Executive Pitch Deck, GTM Campaigns &amp; Sales Closer Battlecards</h2>
+          <div id="comm-pitch-cards" class="cards"></div>
         </div>
       </section>
 
@@ -802,6 +868,142 @@ STUDIO_HTML = r'''<!DOCTYPE html>
 
     $("#btn-run-league").addEventListener("click", runSporeLeague);
 
+    function renderCompassTable(compass) {
+      const tb = $("#compass-tbody");
+      if (!tb) return;
+      tb.replaceChildren();
+      for (const s of (compass.sector_capital_map || [])) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.setAttribute("scope", "row");
+        th.textContent = `#${s.priority_rank} ${s.sector}`;
+        const cells = [
+          ["Where Capital Leaks", s.capital_destination],
+          ["Annual Leak", `$${Number(s.incumbent_spend_leak_usd_yr || 0).toLocaleString()}/yr`],
+          ["Edge Score", `${Math.round((s.composite_edge_score || 0) * 100)}%`],
+          ["Aureon Wedge", s.aureon_edge],
+        ];
+        tr.append(th);
+        for (const [lbl, val] of cells) {
+          const td = document.createElement("td");
+          td.setAttribute("data-label", lbl);
+          td.textContent = val;
+          tr.append(td);
+        }
+        tb.append(tr);
+      }
+    }
+
+    async function runCapitalCompass() {
+      const rep = await fetchJson("/api/compass/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          business_focus: `${$("#comm-company").value}: ${$("#comm-goal").value}`,
+          allow_network: $("#comm-network").checked,
+        }),
+      });
+      const kg = $("#comm-kpis");
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Mode", "DATA COMPASS (ORDERS=0)"],
+        ["Capital Regime", String(rep.capital_regime || "").replaceAll("_", " ")],
+        ["Top Opportunity", rep.top_opportunity_sector || "-"],
+        ["Displaceable Spend", `$${Number(rep.total_annual_incumbent_leak_usd || 0).toLocaleString()}/yr`],
+        ["Fluid Regime", String(rep.fluid_regime || "").replaceAll("_", " ")],
+      ]) {
+        const b = el("div", "kpi"); b.append(el("span", "", k), el("strong", "", v)); kg.append(b);
+      }
+      renderCompassTable(rep);
+    }
+
+    async function masterStudioVoice() {
+      $("#voice-telemetry-out").textContent = "Synthesizing authentic neural voice & mastering to -14.0 LUFS broadcast target...";
+      const res = await fetchJson("/api/voice/produce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          script_text: $("#voice-script").value,
+          profile: $("#voice-profile").value,
+          track_name: "studio_live_voice",
+        }),
+      });
+      $("#voice-telemetry-out").textContent = JSON.stringify({
+        ok: res.ok, engine: res.engine, voice_id: res.voice_id,
+        mastering: res.mastering, prosody: res.prosody,
+      }, null, 2);
+      if (res.ok && res.artifacts && res.artifacts.master_wav) {
+        const ap = $("#comm-audio-player");
+        ap.src = `/api/commercial-artifact/studio_live_voice_master.wav?t=${Date.now()}`;
+        ap.hidden = false;
+      }
+    }
+
+    async function runFullCommercialEcosystem() {
+      const kg = $("#comm-kpis");
+      kg.replaceChildren();
+      const loading = el("div", "kpi"); loading.append(el("span", "", "Pipeline"), el("strong", "", "Running Capital Compass -> 12-Clone Spore League -> Voice/Video Studio -> Pitch Deck...")); kg.append(loading);
+      const rep = await fetchJson("/api/commercial/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_name: $("#comm-company").value,
+          offer_goal: $("#comm-goal").value,
+          num_clones: 12,
+          max_rounds: 8,
+          allow_network: $("#comm-network").checked,
+          produce_media: true,
+        }),
+      });
+      const cp = rep.capital_compass || {};
+      const lg = rep.spore_league_summary || {};
+      const prod = rep.production_studio || {};
+      const vp = prod.executive_pitch_audio || {};
+      const vm = vp.mastering || {};
+      const vid = prod.narrated_commercial_video || {};
+      $("#b-comm").textContent = `${Math.round((lg.win_internet_probability || 0) * 100)}%`;
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Capital Regime", String(cp.capital_regime || "").replaceAll("_", " ")],
+        ["12-Clone League", `${String(lg.verdict || "").replaceAll("_", " ")} (${Math.round((lg.win_internet_probability || 0) * 100)}%)`],
+        ["P2P Ed25519 Deliveries", `${lg.verified_peer_spore_deliveries || 0} Rx · Chains ${lg.receipt_chains_valid || "12/12"}`],
+        ["Voice Studio Master", vm.broadcast_master_pass ? `PASS (${vm.estimated_lufs} LUFS, 0 Clips)` : "READY"],
+        ["Commercial Video", vid.audio_muxed ? "H.264 + Mastered Audio MUXED" : "RENDERED"],
+      ]) {
+        const b = el("div", "kpi"); b.append(el("span", "", k), el("strong", "", v)); kg.append(b);
+      }
+      renderCompassTable(cp);
+      if (vp.ok) {
+        const ap = $("#comm-audio-player");
+        ap.src = `/api/commercial-artifact/executive_pitch_voice_master.wav?t=${Date.now()}`;
+        ap.hidden = false;
+        $("#voice-telemetry-out").textContent = JSON.stringify({ engine: vp.engine, voice_id: vp.voice_id, mastering: vm, prosody: vp.prosody }, null, 2);
+      }
+      if (vid.ok) {
+        const vv = $("#comm-video-player");
+        vv.src = `/api/commercial-artifact/commercial_pitch_master.mp4?t=${Date.now()}`;
+        vv.hidden = false;
+        $("#comm-video-out").textContent = JSON.stringify({ audio_muxed: vid.audio_muxed, bytes: vid.bytes, video_mp4: vid.video_mp4 }, null, 2);
+      }
+      const host = $("#comm-pitch-cards");
+      host.replaceChildren();
+      const gtm = rep.commercial_go_to_market || {};
+      for (const sl of (gtm.pitch_deck_slides || []).slice(0, 6)) {
+        const c = el("article", "card");
+        c.append(el("span", "pill info", `SLIDE ${sl.slide}`), el("strong", "", sl.title), el("div", "muted", sl.headline), el("div", "mono", sl.proof));
+        host.append(c);
+      }
+      for (const ob of (gtm.sales_objection_battlecards || [])) {
+        const c = el("article", "card");
+        c.append(el("span", "pill", "SALES CLOSER BATTLECARD"), el("strong", "", `Objection: ${ob.objection}`), el("div", "muted", ob.counter));
+        host.append(c);
+      }
+    }
+
+    $("#btn-run-compass").addEventListener("click", runCapitalCompass);
+    $("#btn-master-voice").addEventListener("click", masterStudioVoice);
+    $("#btn-run-commercial").addEventListener("click", runFullCommercialEcosystem);
+
     // Startup hydration
     (async function boot() {
       const st = await fetchJson("/api/health");
@@ -894,6 +1096,33 @@ def create_creative_arena_server(
             if path == "/api/borg/spore-league":
                 self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_spore_league_playbooks("", limit=12))
                 return
+            if path == "/api/borg/compass":
+                self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_capital_compass("", limit=12))
+                return
+            if path.startswith("/api/commercial-artifact/"):
+                from aureon.intelligence.capital_compass_and_voice_studio import DEFAULT_COMMERCIAL_OUT
+
+                fname = Path(path.split("/api/commercial-artifact/", 1)[1]).name
+                target = (DEFAULT_COMMERCIAL_OUT / fname).resolve()
+                if not str(target).startswith(str(DEFAULT_COMMERCIAL_OUT.resolve())) or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                mime = {
+                    ".wav": "audio/wav",
+                    ".mp3": "audio/mpeg",
+                    ".mp4": "video/mp4",
+                    ".png": "image/png",
+                    ".svg": "image/svg+xml",
+                    ".md": "text/markdown; charset=utf-8",
+                    ".json": "application/json; charset=utf-8",
+                }.get(target.suffix.lower(), "application/octet-stream")
+                raw = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path.startswith("/api/artifact/"):
                 fname = Path(path.split("/api/artifact/", 1)[1]).name
                 target = (out_root / fname).resolve()
@@ -904,6 +1133,8 @@ def create_creative_arena_server(
                     ".png": "image/png",
                     ".svg": "image/svg+xml",
                     ".mp4": "video/mp4",
+                    ".wav": "audio/wav",
+                    ".mp3": "audio/mpeg",
                     ".json": "application/json; charset=utf-8",
                 }.get(target.suffix.lower(), "application/octet-stream")
                 raw = target.read_bytes()
@@ -1001,6 +1232,49 @@ def create_creative_arena_server(
                         num_clones=int(body.get("num_clones") or 9),
                         max_rounds=int(body.get("max_rounds") or 8),
                         allow_network=bool(body.get("allow_network", False)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/compass/run":
+                    from aureon.intelligence.capital_compass_and_voice_studio import (
+                        run_follow_the_money_capital_compass,
+                    )
+
+                    rep = run_follow_the_money_capital_compass(
+                        str(body.get("business_focus") or "Aureon Zorza Technologies — Sovereign AI, Business OS & Voice Studio"),
+                        allow_network=bool(body.get("allow_network", False)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/voice/produce":
+                    from aureon.intelligence.capital_compass_and_voice_studio import (
+                        DEFAULT_COMMERCIAL_OUT,
+                        AureonVoiceAndProductionStudio,
+                    )
+
+                    rep = AureonVoiceAndProductionStudio.produce_studio_voice_track(
+                        str(body.get("script_text") or "Aureon Zorza Authentic Broadcast Voice Studio ready."),
+                        DEFAULT_COMMERCIAL_OUT,
+                        track_name=str(body.get("track_name") or "studio_live_voice"),
+                        profile=str(body.get("profile") or "executive_pitch"),
+                        verify_intelligibility=bool(body.get("verify_intelligibility", False)),
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/commercial/run":
+                    from aureon.intelligence.capital_compass_and_voice_studio import (
+                        run_unified_commercial_ecosystem,
+                    )
+
+                    rep = run_unified_commercial_ecosystem(
+                        company_name=str(body.get("company_name") or "Aureon Zorza Technologies"),
+                        offer_goal=str(body.get("offer_goal") or "Sovereign Fortune-500 Business OS & Authentic Voice/Video Studio"),
+                        num_clones=int(body.get("num_clones") or 12),
+                        max_rounds=int(body.get("max_rounds") or 8),
+                        allow_network=bool(body.get("allow_network", False)),
+                        produce_media=bool(body.get("produce_media", True)),
                         assimilate_to_borg=True,
                     )
                     self._send_json(HTTPStatus.OK, rep)

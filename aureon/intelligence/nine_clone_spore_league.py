@@ -191,48 +191,48 @@ CORPORATE_CLONE_CATALOG: List[Dict[str, Any]] = [
         ],
     },
     {
-        "clone_id": "clone_10_people_okrs",
-        "name": "Athena People Ops & OKRs Clone",
-        "division": "People Ops, Talent & Quarterly OKRs",
-        "domain_tag": "people_okrs",
-        "world_incumbents": ["Workday", "Lattice", "Rippling"],
-        "initial_clone_score": 0.68,
-        "initial_world_score": 0.71,
-        "breakthroughs": [
-            "Quarterly OKR cascading directly wired to live CRM, Engineering & CFO KPI telemetry",
-            "Zero-jargon onboarding & automated skill certification tracking across teams",
-            "Sovereign HR & contractor compliance vault with role-gated PII protection",
-            "Real-time velocity & burnout radar feeding executive leadership cadence",
-        ],
-    },
-    {
-        "clone_id": "clone_11_operations_supply",
-        "name": "Atlas Operations & Delivery Clone",
-        "division": "Operations, Delivery & Automation SLA",
-        "domain_tag": "operations",
-        "world_incumbents": ["Atlassian Jira", "ServiceNow Ops", "Asana Enterprise"],
-        "initial_clone_score": 0.69,
-        "initial_world_score": 0.71,
-        "breakthroughs": [
-            "Closed-loop SLA monitoring with automated remediation scripts & zero-downtime restarts",
-            "Live project-to-invoice delivery pipeline eliminating operational handoff leaks",
-            "Automated 24-point back-test & Chrome QA release gate blocking broken deployments",
-            "Disaster recovery snapshot automation with instant verified restore receipts",
-        ],
-    },
-    {
-        "clone_id": "clone_12_legal_ip_patents",
-        "name": "Justitia Legal, Contracts & IP Clone",
-        "division": "Contracts, Licensing & Research IP",
-        "domain_tag": "legal_ip",
-        "world_incumbents": ["Harvey AI", "Ironclad", "Thomson Reuters CoCounsel"],
-        "initial_clone_score": 0.68,
+        "clone_id": "clone_10_capital_compass",
+        "name": "Helios Follow-the-Money Capital Compass Clone",
+        "division": "Follow-the-Money Capital Flow & Macro Edge",
+        "domain_tag": "capital_compass",
+        "world_incumbents": ["Bloomberg Terminal", "PitchBook", "Crunchbase Enterprise"],
+        "initial_clone_score": 0.71,
         "initial_world_score": 0.72,
         "breakthroughs": [
-            "Automated MSA/NDA/SLA clause risk inspection with redline audit trails",
-            "Permissive OSS license & Zenodo/ORCID prior-art provenance verification",
-            "Instant deterministic compliance mapping for UK Companies Act & GDPR",
-            "Cryptographically signed document integrity receipts eliminating third-party e-sign rent",
+            "Observation-only Global Energy Flow & Macro Capital Compass exposing incumbent budget leaks (orders=0)",
+            "Behind-the-lines sector capital velocity ranking routing all 12 clones to highest-margin wedges",
+            "Live enterprise spend-displacement ROI math turning macro capital rotation into pricing advantage",
+            "Zero-trading-risk strategic money-flow radar permanently folded into Borg 64-bit Mycelia",
+        ],
+    },
+    {
+        "clone_id": "clone_11_voice_acoustic_studio",
+        "name": "Orpheus Authentic Voice & Acoustic Studio Clone",
+        "division": "Authentic Neural Voicing & Broadcast Mastering",
+        "domain_tag": "voice_audio",
+        "world_incumbents": ["ElevenLabs Enterprise", "Adobe Audition", "Dolby.io Studio"],
+        "initial_clone_score": 0.70,
+        "initial_world_score": 0.73,
+        "breakthroughs": [
+            "Local 54-voice Kokoro-82M (24 kHz) + 5 regional Piper VITS voices (Irish & Ulster-Scots) at £0/min",
+            "Broadcast -14.0 LUFS DSP mastering chain (warmth/presence EQ, soft-knee true-peak limiter, 0 clips)",
+            "Faster-Whisper speech-intelligibility & acoustic prosody verification on every mastered studio track",
+            "Direct H.264 commercial pitch video muxing uniting studio voice, brand artwork & 720p motion",
+        ],
+    },
+    {
+        "clone_id": "clone_12_marketing_pitch_sales",
+        "name": "Mercury Production, Marketing, Pitch & Sales Clone",
+        "division": "Full Production, GTM Marketing, Pitch & Sales",
+        "domain_tag": "marketing_sales",
+        "world_incumbents": ["HubSpot Marketing Enterprise", "Gong", "Highspot", "Creative Agencies"],
+        "initial_clone_score": 0.69,
+        "initial_world_score": 0.73,
+        "breakthroughs": [
+            "Closed-loop Build -> Produce -> Market -> Pitch -> Sell pipeline generating custom decks & demos in min",
+            "10-slide Executive Pitch Decks + multi-channel GTM campaigns grounded in Follow-the-Money ROI proof",
+            "Data-backed Sales Closer objection battlecards neutralizing Salesforce, Adobe & cloud LLM incumbents",
+            "Narrated 720p walkthrough videos & interactive browser proofs converting buyers without ad waste",
         ],
     },
 ]
@@ -377,11 +377,13 @@ def run_nine_clone_spore_p2p_league(
     market_vault = BorgReplicatorEngine.recall_market_references(company_goal, limit=6)
     arena_vault = BorgReplicatorEngine.recall_arena_playbooks(company_goal, limit=6)
     video_vault = BorgReplicatorEngine.recall_video_lessons(company_goal, limit=6)
+    compass_vault = BorgReplicatorEngine.recall_capital_compass(company_goal, limit=4)
     borg_seed_bonus = min(
-        0.028,
+        0.032,
         0.004 * int(market_vault.get("total_in_vault") or 0)
         + 0.004 * int(arena_vault.get("total_in_vault") or 0)
-        + 0.006 * int(video_vault.get("total_in_vault") or 0),
+        + 0.005 * int(video_vault.get("total_in_vault") or 0)
+        + 0.005 * int(compass_vault.get("total_in_vault") or 0),
     )
 
     live_station_summary: Dict[str, Any] = {"ran_live_web": False}
