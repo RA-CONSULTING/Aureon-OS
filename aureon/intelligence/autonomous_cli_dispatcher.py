@@ -150,6 +150,13 @@ _UK_PAYROLL_CALC_RE = re.compile(
     re.I,
 )
 
+_FEATURE_FILM_RE = re.compile(
+    r"\b(?:produce|create|make|direct|shoot|render)\s+(?:me\s+)?(?:a\s+|an\s+)?"
+    r"(?:(?:short|3[- ]act|cinematic|sovereign)\s+)*"
+    r"(?:feature\s+film|movie|cinema\s+film)\s*(?:titled|called|about|on|:)?\s*(.+)",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -670,6 +677,32 @@ def try_autonomous_cli_dispatch(
             "tools": ["iam_rbac_and_uk_payroll_run"],
             "sources": ["aureon/intelligence/sovereign_enterprise_software_suite.py"],
             "extra": {"payslip": ps},
+        }
+
+    # 8H. Sovereign Feature Film Studio (`produce a feature film titled ...`)
+    m_film = _FEATURE_FILM_RE.search(norm)
+    if m_film and not re.search(r"\b(?:create\s+its\s+film\s+studio|build\s+(?:a|its)\s+film\s+studio)\b", norm, re.I):
+        from aureon.intelligence.sovereign_feature_film_studio import (
+            create_feature_film_project,
+            produce_and_render_feature_film,
+        )
+
+        film_title = m_film.group(1).strip(" .?!\"'")[:72] or "THE SOVEREIGN SIGNAL"
+        proj = create_feature_film_project(title=film_title)
+        ren = produce_and_render_feature_film(proj["project_json"], image_engine="auto", synthesize_voices=True, fps=24)
+        reply = (
+            f"## Aureon Sovereign Feature Film Studio — **{film_title.upper()}**\n"
+            f"- **Master MP4:** `{ren.get('mp4_path')}` (`{ren.get('duration_sec')}s` · `{ren.get('resolution')}` `{ren.get('fps')}fps` `{ren.get('aspect_ratio')}`)\n"
+            f"- **Neural Voice Cast:** `{', '.join(ren.get('cast_voices_used') or [])}`\n"
+            f"- **Deliverables:** Fountain `{proj['project']['screenplay_fountain']}` · EDL `{ren.get('edl_path')}` · SRT `{ren.get('srt_path')}`"
+        )
+        return {
+            "ok": bool(ren.get("ok")),
+            "mode": "sovereign_feature_film_studio",
+            "reply": reply,
+            "tools": ["create_feature_film_project", "produce_and_render_feature_film"],
+            "sources": [str(ren.get("mp4_path") or "")],
+            "extra": {"film_render": ren, "project_json": proj["project_json"]},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

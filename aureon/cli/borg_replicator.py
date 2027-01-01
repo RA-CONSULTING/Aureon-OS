@@ -3617,6 +3617,122 @@ class BorgReplicatorEngine:
                 continue
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
+
+    @staticmethod
+    def film_productions_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_FILM_STUDIO_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_film_productions_vault.jsonl"
+
+    @classmethod
+    def assimilate_film_production(
+        cls,
+        film_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate mastered Feature Film & NLE Director's Cut records into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.film_productions_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        pid = str(film_summary.get("project_id") or "")
+        if not pid:
+            pid = "film_" + hashlib.sha256(f"{film_summary.get('title')}|{time.time_ns()}".encode()).hexdigest()[:12]
+        row = {
+            "project_id": pid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "title": str(film_summary.get("title") or "")[:140],
+            "revision": int(film_summary.get("revision") or 1),
+            "duration_sec": float(film_summary.get("duration_sec") or 0.0),
+            "mp4_path": str(film_summary.get("mp4_path") or ""),
+            "mp4_bytes": int(film_summary.get("mp4_bytes") or 0),
+            "edl_path": str(film_summary.get("edl_path") or ""),
+            "cast_voices": list(film_summary.get("cast_voices") or [])[:8],
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_feature_film_studio",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Feature Film Mastered: {row['title']} (Rev {row['revision']})",
+                    "snippet": (
+                        f"Mastered {row['duration_sec']}s 24fps 2.39:1 feature film ({row['mp4_bytes']:,} bytes) "
+                        f"with neural cast {', '.join(row['cast_voices'])}"
+                    ),
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_feature_film_studio",
+                    topic="aureon.film.produced",
+                    payload={
+                        "project_id": pid,
+                        "title": row["title"],
+                        "revision": row["revision"],
+                        "mp4_path": row["mp4_path"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "project_id": pid,
+            "assimilated": True,
+            "total_film_productions": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_film_productions(
+        cls,
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall mastered Feature Film & NLE productions from Borg Vault."""
+        vpath = cls.film_productions_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""

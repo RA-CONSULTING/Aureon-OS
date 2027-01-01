@@ -2027,6 +2027,124 @@ class UnifiedToolbox:
                 ["software", "enterprise", "parity", "erp", "stripe", "shopify", "jira", "datadog", "okta"],
             ),
             (
+                "film_studio_capabilities",
+                "Inspect Aureon Sovereign Feature Film & Non-Linear Editing (NLE) Studio readiness: RTX 5060 diffusion, multi-actor Kokoro cast, LUTs, NLE operations & FFmpeg.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["film_studio_capabilities"],
+                ).film_studio_capabilities(),
+                ["film", "cinema", "nle", "studio", "capabilities"],
+            ),
+            (
+                "create_feature_film_project",
+                "Create a 3-Act Feature Film Project with industry `.fountain` screenplay, Cast Voice/Visual Bible, 90-minute feature blueprint & editable NLE shot list.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "premise": {"type": "string"},
+                        "genre": {"type": "string"},
+                        "setting": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["create_feature_film_project"],
+                ).create_feature_film_project(
+                    title=str(a.get("title") or "THE SOVEREIGN SIGNAL"),
+                    premise=str(a.get("premise") or "An independent Belfast architect switches off rented cloud servers and activates a sovereign local intelligence."),
+                    genre=str(a.get("genre") or "Sci-Fi Thriller"),
+                    setting=str(a.get("setting") or "Belfast Harbour & Sovereign Research Lab"),
+                ),
+                ["film", "screenplay", "fountain", "production_bible"],
+            ),
+            (
+                "produce_and_render_feature_film",
+                "Shoot neural 2.39:1 shots on RTX 5060, cast multi-actor Kokoro-82M voices, mix sidechain-ducked orchestral score + foley, and master 24fps H.264/AAC MP4 + CMX 3600 EDL + SRT.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "project_json_path": {"type": "string"},
+                        "image_engine": {"type": "string"},
+                        "synthesize_voices": {"type": "boolean"},
+                        "fps": {"type": "integer"},
+                    },
+                    "required": ["project_json_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["produce_and_render_feature_film"],
+                ).produce_and_render_feature_film(
+                    str(a.get("project_json_path") or ""),
+                    image_engine=str(a.get("image_engine") or "auto"),
+                    synthesize_voices=bool(a.get("synthesize_voices", True)),
+                    fps=int(a.get("fps") or 24),
+                ),
+                ["film", "render", "mp4", "cinematography", "score", "ffmpeg"],
+            ),
+            (
+                "edit_feature_film_timeline",
+                "Apply Non-Linear Editing (NLE) operations (`trim_shot`, `reorder_shots`, `set_transition`, `apply_color_grade`, `set_audio_mix`, `reshoot_shot`) and re-render Director's Cut MP4.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "project_json_path": {"type": "string"},
+                        "edits": {"type": "array"},
+                        "rerender": {"type": "boolean"},
+                    },
+                    "required": ["project_json_path", "edits"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["edit_feature_film_timeline"],
+                ).edit_feature_film_timeline(
+                    str(a.get("project_json_path") or ""),
+                    list(a.get("edits") or []),
+                    rerender=bool(a.get("rerender", True)),
+                ),
+                ["film", "nle", "edit", "color_grade", "directors_cut"],
+            ),
+            (
+                "export_feature_film_edl_and_srt",
+                "Export CMX 3600 `.edl` Edit Decision List and SubRip `.srt` subtitles for any Aureon Feature Film project.",
+                {"type": "object", "properties": {"project_json_path": {"type": "string"}}, "required": ["project_json_path"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["export_feature_film_edl_and_srt"],
+                ).export_feature_film_edl_and_srt(json.loads(__import__("pathlib").Path(str(a.get("project_json_path") or "")).read_text(encoding="utf-8"))),
+                ["film", "edl", "srt", "subtitles", "cmx3600"],
+            ),
+            (
+                "run_full_feature_film_studio_production_live",
+                "End-to-end Sovereign Feature Film Production: 3-Act Fountain Screenplay -> RTX 5060 Neural Shots -> 3-Actor Kokoro Cast + Orchestral Score -> 24fps 2.39:1 v1 MP4 -> Real NLE Director's Cut v2 MP4 -> Chrome NLE Cockpit -> Borg + Obsidian Sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "image_engine": {"type": "string"},
+                        "synthesize_voices": {"type": "boolean"},
+                        "fps": {"type": "integer"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_feature_film_studio",
+                    fromlist=["run_full_feature_film_studio_production_live"],
+                ).run_full_feature_film_studio_production_live(
+                    title=str(a.get("title") or "THE SOVEREIGN SIGNAL"),
+                    image_engine=str(a.get("image_engine") or "neural"),
+                    synthesize_voices=bool(a.get("synthesize_voices", True)),
+                    fps=int(a.get("fps") or 24),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["film", "feature_film", "nle", "cinema", "studio", "directors_cut"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
