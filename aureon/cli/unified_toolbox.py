@@ -1121,6 +1121,40 @@ class UnifiedToolbox:
             )
         )
 
+        self.register(
+            UnifiedToolEntry(
+                name="vm_run_autonomous_company_fleet",
+                description="Run Aureon's full 12-Department Autonomous Company VM Agent Fleet live (CEO, CTO SWE VM, VP Website/Home.pl Chrome, Comms Email, CFO Sandbox, CRO RPA, CMO Visual CUA, CAIR Spore P2P, CISO Jail/Firewall, COO Parallel VM/Rollback, VP Universal QC, CKO Kaizen/Borg/Obsidian) with SHA-256 tamper-proof ledger and sub-ms Kill-Switch.",
+                layer="vm_control",
+                effect="vm_action",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "run_full_vm_engines": {"type": "boolean"},
+                        "stage_homepl_release": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                handler=lambda a: __import__(
+                    "aureon.autonomous.sovereign_company_agent_fleet",
+                    fromlist=["run_sovereign_company_agent_fleet_cycle"],
+                ).run_sovereign_company_agent_fleet_cycle(
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                    run_full_vm_engines=bool(a.get("run_full_vm_engines", True)),
+                    stage_homepl_release=bool(a.get("stage_homepl_release", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                tags=["vm", "company_fleet", "12_departments", "autonomous", "kaizen", "flagship"],
+                origin="aureon.autonomous.sovereign_company_agent_fleet",
+            )
+        )
+
     def _load_repo_and_quality_layer(self) -> None:
         specs = [
             (
@@ -3629,6 +3663,50 @@ class UnifiedToolbox:
                     sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
                 ),
                 ["business", "accounts", "websites", "email", "7layer", "oauth2", "flagship"],
+            ),
+            (
+                "company_fleet_org_chart",
+                "Inspect the full 12-Department Autonomous Company VM Agent Fleet organizational chart, reporting lines, assigned VM engines, and owned systems.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: {
+                    "ok": True,
+                    "departments_count": len(__import__("aureon.autonomous.sovereign_company_agent_fleet", fromlist=["COMPANY_ORG_CHART"]).COMPANY_ORG_CHART),
+                    "org_chart": __import__("aureon.autonomous.sovereign_company_agent_fleet", fromlist=["COMPANY_ORG_CHART"]).COMPANY_ORG_CHART,
+                },
+                ["company_fleet", "org_chart", "departments", "governance"],
+            ),
+            (
+                "company_fleet_recall_kaizen_history",
+                "Recall verified historical 12-Department Autonomous Company VM Agent Fleet & Continuous Kaizen enhancement cycles from Borg Collective Vault.",
+                {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []},
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_company_agent_fleets(
+                    limit=int(a.get("limit") or 10)
+                ),
+                ["company_fleet", "kaizen", "borg", "history", "self_enhancement"],
+            ),
+            (
+                "run_company_kaizen_enhancement_cycle",
+                "Run Aureon's full 12-Department Autonomous Company VM Agent Fleet & Continuous Self-Enhancement (Kaizen) Cycle end-to-end with live proof across all business systems.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.autonomous.sovereign_company_agent_fleet",
+                    fromlist=["run_sovereign_company_agent_fleet_cycle"],
+                ).run_sovereign_company_agent_fleet_cycle(
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["company_fleet", "kaizen", "autonomous", "business_ecosystem", "flagship"],
             ),
             (
                 "live_stack_status",

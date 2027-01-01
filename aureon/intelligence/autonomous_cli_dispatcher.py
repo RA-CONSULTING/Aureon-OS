@@ -233,6 +233,12 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_COMPANY_VM_FLEET_RE = re.compile(
+    r"\b(?:(?:build|run|launch|deploy|start|execute|operate)\s+(?:a\s+|the\s+|my\s+|our\s+)?(?:fleet\s+of\s+)?(?:full\s+)?(?:compan(?:y|ies)\s+structur\w*\s+|12[- ]?department\s+|autonomous\s+compan(?:y|ies)\s+)(?:vm\s+)?agents?|"
+    r"(?:autonomous\s+company\s+(?:vm\s+)?(?:agent\s+)?fleet|12[- ]?department\s+fleet|company\s+kaizen\s+cycle|full\s+company\s+agent\s+fleet))\b",
+    re.I,
+)
+
 _BUSINESS_ACCOUNTS_HUB_RE = re.compile(
     r"\b(?:(?:log\s+in(?:to)?|connect|link(?:\s+up)?|integrate|sync|audit|monitor|check)\s+(?:the\s+|my\s+|our\s+)?(?:business\s+(?:accounts?|emails?|gmail|inbox)|compan(?:y|ies|ys)\s+websites?)|"
     r"business\s+accounts?\s+(?:hub|connector|integration|7[- ]?layer)|"
@@ -1026,6 +1032,37 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8T. Sovereign 12-Department Autonomous Company VM Agent Fleet & Continuous Kaizen Engine
+    if _COMPANY_VM_FLEET_RE.search(norm):
+        from aureon.autonomous.sovereign_company_agent_fleet import (
+            run_sovereign_company_agent_fleet_cycle,
+        )
+
+        cf = run_sovereign_company_agent_fleet_cycle(
+            allow_live_accounts=True,
+            allow_network=allow_network,
+            run_full_vm_engines=True,
+            stage_homepl_release=True,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        kz = cf["kaizen_enhancement"]
+        reply = (
+            f"## Aureon 12-Department Autonomous Company VM Agent Fleet — **{cf['verdict']}**\n"
+            f"- **Departments Verified Live:** `{cf['departments_passed']}/{cf['departments_total']}` · Fleet Score `{kz['fleet_execution_score']}%` · Ecosystem Health `{kz['ecosystem_health_score']}/100`\n"
+            f"- **Continuous Self-Enhancement (Kaizen):** `{kz['auto_executed_count']}` safe auto-enhancements executed · `{kz['owner_gated_upgrades_count']}` owner-gated upgrades queued\n"
+            f"- **Tamper-Proof Ledger & Kill-Switch:** `{cf['ledger_verification'].get('verified_entries', 0)}` SHA-256 chained entries · tamper detected=`{cf['killswitch_proof'].get('tamper_1byte_detected')}` · Kill-Switch `{cf['killswitch_proof'].get('kill_switch_latency_ms')}ms`\n"
+            f"- **Universal QC Gate:** `{cf['universal_qc_gate']['passed']}/{cf['universal_qc_gate']['total']}` ({cf['universal_qc_gate']['mean_score']}/100) · Zero-Trust (`orders=0`, `auto_send_email=False`)"
+        )
+        return {
+            "ok": bool(cf.get("ok")),
+            "mode": "sovereign_company_agent_fleet",
+            "reply": reply,
+            "tools": ["vm_run_autonomous_company_fleet", "run_company_kaizen_enhancement_cycle"],
+            "sources": [str((cf.get("studio_ui") or {}).get("html_path") or ""), str(cf.get("session_ledger_path") or "")],
+            "extra": {"company_agent_fleet": cf},
         }
 
     # 8S-1a. Business Email Send/Receive/Monitor Live Roundtrip Self-Test

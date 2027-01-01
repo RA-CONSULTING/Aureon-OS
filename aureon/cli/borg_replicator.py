@@ -4665,6 +4665,91 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def company_agent_fleet_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_COMPANY_FLEET_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_company_agent_fleet_vault.jsonl"
+
+    @classmethod
+    def assimilate_company_agent_fleet(
+        cls,
+        fleet_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate 12-Department Autonomous Company VM Agent Fleet cycles into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.company_agent_fleet_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        fid = f"cflt_{hashlib.sha256(f'company_fleet|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "fleet_vault_id": fid,
+            "run_id": str(fleet_summary.get("run_id") or fid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "departments_passed": int(fleet_summary.get("departments_passed") or 0),
+            "departments_total": int(fleet_summary.get("departments_total") or 12),
+            "ecosystem_health_score": float(fleet_summary.get("ecosystem_health_score") or 0.0),
+            "auto_enhancements": int(fleet_summary.get("auto_enhancements") or 0),
+            "owner_gated_upgrades": int(fleet_summary.get("owner_gated_upgrades") or 0),
+            "qc_mean_score": float(fleet_summary.get("qc_mean_score") or 0.0),
+            "kill_switch_ms": fleet_summary.get("kill_switch_ms"),
+            "orders": 0,
+            "observation_only": True,
+            "auto_send_email": False,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_company_agent_fleet",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"12-Dept Autonomous Company VM Fleet ({row['departments_passed']}/{row['departments_total']} Live · Health {row['ecosystem_health_score']}/100)",
+                    "snippet": f"Auto-Kaizen={row['auto_enhancements']} Gated={row['owner_gated_upgrades']} QC={row['qc_mean_score']}/100 KillSwitch={row['kill_switch_ms']}ms",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_company_agent_fleet",
+                    topic="aureon.company_fleet.assimilated",
+                    payload={"fleet_vault_id": fid, "departments_passed": row["departments_passed"], "ecosystem_health_score": row["ecosystem_health_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "fleet_vault_id": fid, "assimilated": True, "total_cycles": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_company_agent_fleets(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified 12-Department Autonomous Company VM Agent Fleet cycles from Borg Vault."""
+        vpath = cls.company_agent_fleet_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
