@@ -4992,6 +4992,36 @@ class UnifiedToolbox:
                 ["youtube", "oauth", "vault", "status"],
             ),
             (
+                "vm_docker_browser_start",
+                "Start an isolated loopback-only Docker Chrome + noVNC desktop browser VM at http://127.0.0.1:7900 with state/autonomous_content_queue mounted read-only at /home/seluser/aureon_content.",
+                {"type": "object", "properties": {"wait_seconds": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.docker_browser_vm",
+                    fromlist=["docker_browser_start"],
+                ).docker_browser_start(wait_seconds=int(a.get("wait_seconds") or 45)),
+                ["vm", "docker", "browser", "chrome", "novnc", "youtube", "linkedin"],
+            ),
+            (
+                "vm_docker_browser_status",
+                "Inspect the isolated Docker Chrome + noVNC browser VM state and live port 7900 / 4444 readiness.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.integrations.docker_browser_vm",
+                    fromlist=["docker_browser_status"],
+                ).docker_browser_status(),
+                ["vm", "docker", "browser", "status"],
+            ),
+            (
+                "vm_docker_browser_stop",
+                "Stop (and optionally remove) the isolated Docker Chrome + noVNC browser VM container.",
+                {"type": "object", "properties": {"remove": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.docker_browser_vm",
+                    fromlist=["docker_browser_stop"],
+                ).docker_browser_stop(remove=bool(a.get("remove", False))),
+                ["vm", "docker", "browser", "stop"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
