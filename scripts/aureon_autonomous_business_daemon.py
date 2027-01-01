@@ -36,6 +36,7 @@ def main() -> int:
     ap.add_argument("--offline", action="store_true", help="Run offline simulation mode (no live network/IMAP/SumUp)")
     ap.add_argument("--capture-chrome", action="store_true", help="Capture full-page Chrome Command Center screenshot")
     ap.add_argument("--sync-obsidian", action="store_true", help="Write Obsidian Note 36 to local vaults")
+    ap.add_argument("--produce-content-pack", action="store_true", help="Generate & stage a fresh YouTube 1080p MP4 + LinkedIn post pack each cycle (uploads only when OAuth2 vault tokens are configured)")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -94,6 +95,15 @@ def main() -> int:
                 "external_emails_auto_sent": rep.get("external_emails_auto_sent"),
                 "outgoing_payments_executed": rep.get("outgoing_payments_executed"),
             }
+        if args.produce_content_pack:
+            from aureon.intelligence.sovereign_autonomous_content_pipeline import (
+                produce_youtube_and_linkedin_content_pack,
+                publish_ready_content_packs,
+            )
+
+            cp = produce_youtube_and_linkedin_content_pack(topic_index=cycle - 1, allow_voice=not args.offline, image_engine="procedural_editorial" if args.offline else "auto")
+            pub = publish_ready_content_packs(max_packs=1) if not args.offline else {"skipped": True}
+            summary["content_pack"] = {"ok": cp.get("ok"), "pack_id": cp.get("pack_id"), "youtube_status": cp.get("youtube_status"), "linkedin_status": cp.get("linkedin_status"), "publish_check": pub}
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
         if max_cycles != 0 and cycle >= max_cycles:

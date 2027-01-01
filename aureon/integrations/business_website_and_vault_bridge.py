@@ -77,6 +77,12 @@ LINKEDIN_REQUIRED_KEYS = (
     "LINKEDIN_ACCESS_TOKEN",
 )
 
+YOUTUBE_REQUIRED_KEYS = (
+    "YOUTUBE_CLIENT_ID",
+    "YOUTUBE_CLIENT_SECRET",
+    "YOUTUBE_REFRESH_TOKEN",
+)
+
 # Verified live against Gary Leckey's signed-in home.pl CloudBlue Commerce panel (Account 1762358).
 # Strictly non-secret infrastructure metadata — zero passwords or tokens!
 HOMEPL_INFRASTRUCTURE_CATALOG: Dict[str, Any] = {
@@ -315,6 +321,7 @@ class SovereignCredentialVault:
             "mailbox_gary_com": cls.service_status("mailbox_gary_com", required_keys=MAILBOX_REQUIRED_KEYS),
             "sumup_bank_api": cls.service_status("sumup_bank_api", required_keys=SUMUP_REQUIRED_KEYS),
             "linkedin_api": cls.service_status("linkedin_api", required_keys=LINKEDIN_REQUIRED_KEYS),
+            "youtube_api": cls.service_status("youtube_api", required_keys=YOUTUBE_REQUIRED_KEYS),
         }
         return {
             "ok": True,

@@ -4948,6 +4948,50 @@ class UnifiedToolbox:
                 ["cad", "render", "aov", "pbr", "depth", "normals"],
             ),
             (
+                "autonomous_content_produce_pack",
+                "Generate a fresh YouTube-ready 1080p MP4 video (RTX 5060 sd-turbo thumbnail, Kokoro-82M British narration, SRT captions, YouTube SEO JSON) + en-GB LinkedIn post pack staged in state/autonomous_content_queue/.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "topic_index": {"type": "integer"},
+                        "image_engine": {"type": "string"},
+                        "allow_voice": {"type": "boolean"},
+                        "duration_sec": {"type": "number"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_autonomous_content_pipeline",
+                    fromlist=["produce_youtube_and_linkedin_content_pack"],
+                ).produce_youtube_and_linkedin_content_pack(
+                    topic_index=a.get("topic_index"),
+                    image_engine=str(a.get("image_engine") or "auto"),
+                    allow_voice=bool(a.get("allow_voice", True)),
+                    duration_sec=float(a.get("duration_sec") or 10.0),
+                ),
+                ["youtube", "linkedin", "content", "video", "autonomous"],
+            ),
+            (
+                "autonomous_content_publish_ready",
+                "Publish staged YouTube & LinkedIn content packs when official DPAPI OAuth2 tokens are configured (honestly reports STAGED_AWAITING_OAUTH_TOKEN otherwise).",
+                {"type": "object", "properties": {"max_packs": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_autonomous_content_pipeline",
+                    fromlist=["publish_ready_content_packs"],
+                ).publish_ready_content_packs(max_packs=int(a.get("max_packs") or 1)),
+                ["youtube", "linkedin", "publish", "oauth"],
+            ),
+            (
+                "youtube_oauth_status",
+                "Check whether official YouTube Data API v3 OAuth2 credentials are stored in Windows DPAPI Vault.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_autonomous_content_pipeline",
+                    fromlist=["youtube_vault_readiness"],
+                ).youtube_vault_readiness(),
+                ["youtube", "oauth", "vault", "status"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

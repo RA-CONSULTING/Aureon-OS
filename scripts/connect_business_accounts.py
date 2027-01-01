@@ -310,6 +310,37 @@ def cmd_linkedin() -> int:
     return 0 if (sync.get("linkedin") or {}).get("oauth_live") else 1
 
 
+def cmd_youtube() -> int:
+    """Masked setup / rotation for YouTube Data API v3 OAuth2 credentials in Windows DPAPI Vault."""
+    from aureon.intelligence.sovereign_autonomous_content_pipeline import youtube_vault_readiness
+
+    print("\n=== Aureon-OS YouTube Data API v3 OAuth2 Setup (Windows DPAPI Vault) ===")
+    print("Stores your Google OAuth2 Desktop client & refresh token exclusively in OS-encrypted Windows Vault.\n")
+    client_id = _prompt("Google OAuth2 Client ID", "")
+    channel_id = _prompt("YouTube Channel ID (optional)", "")
+    client_secret = getpass.getpass("Enter Google OAuth2 Client Secret (hidden): ").strip()
+    refresh_token = getpass.getpass("Enter YouTube OAuth2 Refresh Token (hidden): ").strip()
+    if not all((client_id, client_secret, refresh_token)):
+        print("Aborted: Client ID, Client Secret, and Refresh Token are required.")
+        return 1
+    fields = {
+        "YOUTUBE_CLIENT_ID": client_id,
+        "YOUTUBE_CLIENT_SECRET": client_secret,
+        "YOUTUBE_REFRESH_TOKEN": refresh_token,
+    }
+    if channel_id:
+        fields["YOUTUBE_CHANNEL_ID"] = channel_id
+    res = SovereignCredentialVault.store_service_bundle(
+        "youtube_api",
+        username=channel_id or "aureon-youtube-channel",
+        fields=fields,
+        comment="Aureon-OS Encrypted YouTube Data API v3 OAuth2 Credentials",
+    )
+    print("\nVault store result:", json.dumps(res, indent=2))
+    print("Status:", json.dumps(youtube_vault_readiness(), indent=2))
+    return 0 if res.get("ok") else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aureon-OS Encrypted Business Accounts Onboarding & Status")
     ap.add_argument("--status", action="store_true", help="Show live status of all business accounts & vaults")
@@ -319,8 +350,11 @@ def main() -> int:
     ap.add_argument("--mailbox", action="store_true", help="Configure custom-domain IMAP/SMTP mailbox in Windows DPAPI Vault")
     ap.add_argument("--sumup", action="store_true", help="Configure or rotate SumUp Business Banking API key in Windows DPAPI Vault")
     ap.add_argument("--linkedin", action="store_true", help="Configure LinkedIn Official REST API v2 OAuth2 token in Windows DPAPI Vault")
+    ap.add_argument("--youtube", action="store_true", help="Configure YouTube Data API v3 OAuth2 credentials in Windows DPAPI Vault")
     ap.add_argument("--preset", choices=["aureon", "admin", "enquiries", "gary"], default="aureon", help="Mailbox preset")
     args = ap.parse_args()
+    if args.youtube:
+        return cmd_youtube()
     if args.linkedin:
         return cmd_linkedin()
     if args.sumup:
