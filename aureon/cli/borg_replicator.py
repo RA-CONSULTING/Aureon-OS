@@ -720,6 +720,22 @@ class BorgReplicatorEngine:
         except Exception:
             pass
 
+        # 3A-8. Borg Human-Sizzle Buyer Psychology & Self-Advancement Vault (Sell the Sizzle, Not the Sausage!)
+        try:
+            sz_recall = self.recall_sizzle_playbooks(goal, limit=2)
+            if sz_recall.get("matches"):
+                sources_consulted.append("borg_sizzle_advancement_vault")
+                for sz in sz_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_sizzle_advancement_vault",
+                            "title": f"[HUMAN SIZZLE] {sz.get('brand_name', '')} ({sz.get('baseline_score', 0)} -> {sz.get('sizzle_score', 0)})",
+                            "summary": str(sz.get("hidden_desire") or "")[:180],
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -2591,6 +2607,162 @@ class BorgReplicatorEngine:
                 str(r.get("best_seo_title") or ""),
                 str(r.get("verdict") or ""),
                 " ".join(r.get("primary_keywords") or []),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def sizzle_advancement_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_SIZZLE_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_sizzle_advancement_vault.jsonl"
+
+    @classmethod
+    def assimilate_sizzle_advancement(
+        cls,
+        sizzle_report: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Human-Sizzle Self-Advancement deltas into Borg + 64-bit Mycelia so Aureon keeps improving."""
+        vpath = cls.sizzle_advancement_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        aid = str(sizzle_report.get("advancement_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("advancement_id") or ""))
+                except Exception:
+                    continue
+
+        delta = dict(sizzle_report.get("self_advancement_delta") or {})
+        bp = dict((sizzle_report.get("buyer_psychology_profile") or {}).get("human_buyer_persona") or {})
+        row = {
+            "schema": "aureon.borg_sizzle_advancement.v1",
+            "advancement_id": aid,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "brand_name": str(sizzle_report.get("brand_name") or ""),
+            "verdict": str(sizzle_report.get("verdict") or ""),
+            "baseline_score": float(delta.get("baseline_sausage_score") or 0.0),
+            "sizzle_score": float(delta.get("advanced_sizzle_score") or 0.0),
+            "score_gain": float(delta.get("score_gain") or 0.0),
+            "jargon_eliminated": int(delta.get("jargon_eliminated_count") or 0),
+            "two_am_pain": str(bp.get("two_am_silent_pain") or "")[:240],
+            "hidden_desire": str(bp.get("hidden_desire_the_sizzle") or "")[:240],
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if aid and aid not in existing_ids:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Sizzle Self-Advancement [{row['brand_name']}]: {row['baseline_score']} -> {row['sizzle_score']} "
+                f"(+{row['score_gain']} pts, {row['jargon_eliminated']} jargon stripped) | Desire: {row['hidden_desire'][:160]}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_sizzle_advancer",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Human Sizzle Advancement: {row['brand_name'][:60]}",
+                    "snippet": snip[:500],
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_sizzle_advancer",
+                    topic="aureon.sizzle.self_advancement_completed",
+                    payload={
+                        "advancement_id": aid,
+                        "brand_name": row["brand_name"],
+                        "baseline_score": row["baseline_score"],
+                        "sizzle_score": row["sizzle_score"],
+                        "score_gain": row["score_gain"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "advancement_id": aid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_sizzle_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_sizzle_playbooks(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall Human-Sizzle Buyer Psychology & Self-Advancement records from Borg."""
+        vpath = cls.sizzle_advancement_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("brand_name") or ""),
+                str(r.get("two_am_pain") or ""),
+                str(r.get("hidden_desire") or ""),
             ]).lower()
             sc = sum(2 for tok in q_tokens if tok in hay)
             if sc > 0 or not query:

@@ -1470,6 +1470,55 @@ class UnifiedToolbox:
                 ["script_writer", "animation_designer", "storyboard", "anti_slop"],
             ),
             (
+                "sizzle_buyer_psychology_engine",
+                "Run Aureon's Human Buyer Psychology & Deep Neural Self-Advancement Engine ('Sell the Sizzle, Not the Sausage') — consults Borg, 64-bit Mycelia, Lexicon & HNC Heart Resonance, audits robotic jargon, and crafts an emotionally magnetic 8-Act human screenplay.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "brief": {"type": "string"},
+                        "format_preset": {"type": "string"},
+                        "allow_neural_llm": {"type": "boolean"},
+                    },
+                    "required": ["brand_name"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sizzle_buyer_psychology_engine",
+                    fromlist=["DeepNeuralSizzleAdvancer"],
+                ).DeepNeuralSizzleAdvancer.craft_and_self_advance_sizzle_screenplay(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    brief=str(a.get("brief") or "Sovereign Business OS & Studio"),
+                    compass=__import__(
+                        "aureon.intelligence.capital_compass_and_voice_studio",
+                        fromlist=["run_follow_the_money_capital_compass"],
+                    ).run_follow_the_money_capital_compass(str(a.get("brand_name") or "Aureon"), allow_network=False, assimilate_to_borg=False),
+                    competitors=("Salesforce", "Adobe", "ElevenLabs"),
+                    format_preset=str(a.get("format_preset") or "flagship_8_act"),
+                    allow_neural_llm=bool(a.get("allow_neural_llm", False)),
+                ),
+                ["sizzle", "buyer_psychology", "persuasion", "self_advancement", "sales", "neural"],
+            ),
+            (
+                "audit_human_sizzle_vs_sausage",
+                "Audit any sales script against Aureon's Human Sizzle vs. Robotic Sausage Gate — catches cold tech jargon, measures empathy, spoken rhythm, contractions & Sizzle-to-Sausage ratio.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "spoken_text": {"type": "string"},
+                        "cta_text": {"type": "string"},
+                    },
+                    "required": ["spoken_text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sizzle_buyer_psychology_engine",
+                    fromlist=["SizzlePersuasionGate"],
+                ).SizzlePersuasionGate.audit_human_sizzle(
+                    str(a.get("spoken_text") or ""),
+                    cta_text=str(a.get("cta_text") or ""),
+                ),
+                ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},

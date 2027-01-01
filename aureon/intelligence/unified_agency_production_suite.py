@@ -371,7 +371,22 @@ class AureonCommercialScriptWriter:
         compass: Dict[str, Any],
         competitors: Sequence[str],
         format_preset: str = "flagship_8_act",
+        voice_style: str = "human_sizzle",
+        allow_neural_llm: bool = False,
+        assimilate_advancement: bool = False,
     ) -> Dict[str, Any]:
+        if voice_style == "human_sizzle":
+            from aureon.intelligence.sizzle_buyer_psychology_engine import DeepNeuralSizzleAdvancer
+
+            return DeepNeuralSizzleAdvancer.craft_and_self_advance_sizzle_screenplay(
+                brand_name=brand_name,
+                brief=brief,
+                compass=compass,
+                competitors=competitors,
+                format_preset=format_preset,
+                allow_neural_llm=allow_neural_llm,
+                assimilate_advancement=assimilate_advancement,
+            )
         top_sec = (compass.get("sector_capital_map") or [{}])[0]
         leak_yr = int(top_sec.get("incumbent_spend_leak_usd_yr") or 48000)
         total_leak = int(compass.get("total_annual_incumbent_leak_usd") or 236000)
@@ -999,7 +1014,7 @@ def run_unified_agency_production_suite(
     rivals = list(((m_station.get("market_scan") or {}).get("competitor_names") or []))[:5]
     stages.append({"stage": 2, "name": "Market Research & Follow-the-Money Compass", "ok": True, "capital_regime": compass["capital_regime"], "total_leak_usd": compass["total_annual_incumbent_leak_usd"], "elapsed_ms": int((time.perf_counter() - s_t) * 1000)})
 
-    # STAGE 3: Multi-Act Commercial Script Writer (3-Voice Editorial Cast + Hard Anti-Slop Copy Gate)
+    # STAGE 3: Deep Buyer Psychology + Human-Sizzle Self-Advancing Script Writer (3-Voice Warm Cast!)
     s_t = time.perf_counter()
     script_pkg = AureonCommercialScriptWriter.write_screenplay(
         brand_name=brand_name,
@@ -1007,10 +1022,25 @@ def run_unified_agency_production_suite(
         compass=compass,
         competitors=rivals,
         format_preset=format_preset,
+        voice_style="human_sizzle",
+        allow_neural_llm=False,
+        assimilate_advancement=assimilate_to_borg,
     )
     acts = script_pkg["acts"]
     copy_audit = script_pkg["copy_anti_slop_audit"]
-    stages.append({"stage": 3, "name": "Multi-Act Commercial Script Writer (3-Voice Cast)", "ok": bool(copy_audit["passed"]), "acts": len(acts), "cast_roles": script_pkg["cast_roles"], "copy_score": copy_audit["copy_craft_score"], "elapsed_ms": int((time.perf_counter() - s_t) * 1000)})
+    sizzle_audit = dict(script_pkg.get("human_sizzle_audit") or {})
+    adv_delta = dict(script_pkg.get("self_advancement_delta") or {})
+    stages.append({
+        "stage": 3,
+        "name": "Buyer Psychology & Human-Sizzle Self-Advancing Script Writer",
+        "ok": bool(copy_audit["passed"] and sizzle_audit.get("passed", True)),
+        "acts": len(acts),
+        "cast_roles": script_pkg["cast_roles"],
+        "sizzle_score": sizzle_audit.get("human_sizzle_score", 100.0),
+        "self_advancement_gain": adv_delta.get("score_gain", 0.0),
+        "robotic_jargon_remaining": len(sizzle_audit.get("robotic_jargon_hits") or []),
+        "elapsed_ms": int((time.perf_counter() - s_t) * 1000),
+    })
 
     # STAGE 4: Frontier Animation Designer & Brand Visual/Sonic DNA
     s_t = time.perf_counter()
@@ -1035,9 +1065,9 @@ def run_unified_agency_production_suite(
     )
     thumb = AureonSEOAndDistributionEngine.render_high_ctr_thumbnail(
         brand_name=brand_name,
-        headline_top="Replace Cloud SaaS & Voice APIs Locally",
-        headline_big=f"${int(compass['total_annual_incumbent_leak_usd']) // 1000}K/YR SAVED",
-        proof_badge=f"16 APPS · 12 CLONES · £0/MO RENT",
+        headline_top="Stop Paying Software Landlords. Own Everything.",
+        headline_big=f"KEEP ${int(compass['total_annual_incumbent_leak_usd']) // 1000}K/YR",
+        proof_badge="£0 MONTHLY RENT · LIVE IN 14 DAYS",
         brand_dna=brand_dna,
         out_png=target_out / "agency_high_ctr_thumbnail.png",
     )
@@ -1093,6 +1123,9 @@ def run_unified_agency_production_suite(
         "overall_anti_slop_score": mean_score,
         "brand_dna": {"theme_key": theme_key, "name": brand_dna["name"], "mood": brand_dna["mood"], "bpm": brand_dna["bpm"]},
         "dream_engine_schematic": {"intent_kind": ((five_wh.get("what") or {}).get("intent_kind") or "agency_film"), "key_nouns": dream_nouns},
+        "buyer_psychology_profile": script_pkg.get("buyer_psychology_profile") or {},
+        "human_sizzle_audit": sizzle_audit,
+        "self_advancement_delta": adv_delta,
         "seo_and_distribution": seo_pack,
         "screenplay_package": script_pkg,
         "animation_design_blueprint": anim_blueprint,

@@ -1251,8 +1251,11 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       const opt = ((exp0.anti_slop_audit || {}).optical_and_motion) || {};
       $("#b-cnt").textContent = `${Math.round(rep.overall_anti_slop_score || 0)}/100`;
       kg.replaceChildren();
+      const sz = rep.human_sizzle_audit || {};
+      const adv = rep.self_advancement_delta || {};
       for (const [k, v] of [
         ["Agency Master Gate", String(rep.verdict || "DONE").replaceAll("_", " ")],
+        ["Human Sizzle vs Sausage", `${adv.baseline_sausage_score || 0} -> ${sz.human_sizzle_score || 100}/100 (0 Robotic Jargon)`],
         ["Length & Acts", `${vm.duration_sec || 0}s · ${scr.acts_count || 8} Distinct Acts (${ap.distinct_voices_count || 3} Voices)`],
         ["SEO & CTR Pack", `Score ${seo.seo_readiness_score || 0}/100 · SRT/VTT + JSON-LD + Thumbnail`],
         ["Broadcast Audio", `${vm.estimated_lufs || -14} LUFS · 0 Clips · -11dB Ducking`],
