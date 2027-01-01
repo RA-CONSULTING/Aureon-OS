@@ -214,6 +214,25 @@ _CINEMA_8K_SYSTEM_RE = re.compile(
     re.I,
 )
 
+_BUSINESS_EMAIL_SELFTEST_RE = re.compile(
+    r"\b(?:(?:test|verify|prove|run)\s+(?:my\s+|our\s+|the\s+)?(?:business\s+)?(?:email|gmail|mail)\s+(?:send|roundtrip|self[- ]?test|send\s+and\s+receive)|"
+    r"business\s+email\s+roundtrip)\b",
+    re.I,
+)
+
+_BUSINESS_EMAIL_INBOX_RE = re.compile(
+    r"\b(?:(?:check|triage|monitor|read|scan|inspect|prioriti[sz]e|show|list)\s+(?:my\s+|our\s+|the\s+)?(?:business\s+)?(?:email\s+)?(?:inbox|emails?|gmail|unread\s+emails?)|"
+    r"which\s+(?:business\s+)?emails?\s+need\s+(?:my\s+)?attention|"
+    r"urgent\s+(?:business\s+)?emails?|what(?:'s|\s+is)\s+in\s+my\s+(?:business\s+)?(?:inbox|email))\b",
+    re.I,
+)
+
+_CORPORATE_WEBSITE_OPS_RE = re.compile(
+    r"\b(?:(?:audit|check|build|package|stage|inspect|compare)\s+(?:the\s+|my\s+|our\s+)?(?:compan(?:y|ies|ys)|corporate|home\.?pl|aureonzorza)\s+website|"
+    r"(?:website\s+drift|live\s+vs\.?\s+local\s+website|home\.?pl\s+(?:release|package|ftps|deploy(?:ment)?\s+readiness)))\b",
+    re.I,
+)
+
 _BUSINESS_ACCOUNTS_HUB_RE = re.compile(
     r"\b(?:(?:log\s+in(?:to)?|connect|link(?:\s+up)?|integrate|sync|audit|monitor|check)\s+(?:the\s+|my\s+|our\s+)?(?:business\s+(?:accounts?|emails?|gmail|inbox)|compan(?:y|ies|ys)\s+websites?)|"
     r"business\s+accounts?\s+(?:hub|connector|integration|7[- ]?layer)|"
@@ -1007,6 +1026,95 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8S-1a. Business Email Send/Receive/Monitor Live Roundtrip Self-Test
+    if _BUSINESS_EMAIL_SELFTEST_RE.search(norm):
+        from aureon.integrations.business_email_operator import run_business_email_roundtrip_selftest
+
+        rt = run_business_email_roundtrip_selftest()
+        s_res = rt.get("send") or {}
+        r_res = rt.get("receive") or {}
+        m_res = rt.get("monitor") or {}
+        reply = (
+            f"## Aureon Business Email Live Roundtrip — **{'PASS' if rt.get('ok') else 'CHECK'}**\n"
+            f"- **Send (`gaxlec@gmail.com`):** `{s_res.get('action')}` · Subject `{s_res.get('subject')}` · ID `{s_res.get('message_id')}`\n"
+            f"- **Receive Verification:** `received={r_res.get('received')}` in `{r_res.get('seconds')}s`\n"
+            f"- **Live Inbox Monitor:** `{m_res.get('total', 0)}` messages triaged · `{len(m_res.get('high_priority') or [])}` HIGH-priority item(s) (`{m_res.get('by_category')}`)"
+        )
+        return {
+            "ok": bool(rt.get("ok")),
+            "mode": "business_email_roundtrip_selftest",
+            "reply": reply,
+            "tools": ["office_business_email_roundtrip_selftest"],
+            "sources": ["gaxlec@gmail.com"],
+            "extra": {"business_email_roundtrip": rt},
+        }
+
+    # 8S-1b. Business Email Inbox Triage & Priority Briefing (answers "which emails need my attention first?")
+    if _BUSINESS_EMAIL_INBOX_RE.search(norm) and not re.search(r"\b(?:7[- ]?layer|all\s+(?:company\s+)?websites?|business\s+accounts?\s+hub|link\s+up)\b", norm, re.I):
+        from aureon.integrations.business_email_operator import triage_and_summarize_inbox
+
+        query = "is:unread in:inbox" if re.search(r"\bunread\b", norm, re.I) else "in:inbox"
+        tri = triage_and_summarize_inbox(query=query, max_messages=18, read_top_urgent=True)
+        high = list(tri.get("high_priority") or [])
+        med = list(tri.get("medium_priority") or [])
+        lines = [
+            f"## Aureon Business Inbox Triage (`{tri.get('account', 'gaxlec@gmail.com')}` · query `{query}`)",
+            f"- **Summary:** `{tri.get('total', 0)}` messages scanned · **{len(high)} HIGH** · **{len(med)} MEDIUM** · `{tri.get('by_category')}`",
+        ]
+        if high:
+            lines.append("\n### Needs Attention First (HIGH Priority)")
+            for idx, m in enumerate(high[:8], 1):
+                lines.append(f"{idx}. **[{m['category']}]** `{m['subject']}` — from `{m['from']}` ({m['date']}) `[id={m['id']}]`")
+        else:
+            lines.append("\n- No HIGH-priority alerts or leads found in the sampled inbox.")
+        if med:
+            lines.append("\n### Medium Priority (Finance / Replies / Admin)")
+            for m in med[:5]:
+                lines.append(f"- **[{m['category']}]** `{m['subject']}` — from `{m['from']}` `[id={m['id']}]`")
+        top_p = tri.get("top_urgent_preview") or {}
+        if top_p.get("ok") and top_p.get("body"):
+            excerpt = " ".join(str(top_p["body"]).split())[:260]
+            lines.append(f"\n### Top Urgent Message Excerpt (`{top_p.get('subject')}`)\n> {excerpt}")
+        return {
+            "ok": bool(tri.get("ok")),
+            "mode": "business_email_inbox_triage",
+            "reply": "\n".join(lines),
+            "tools": ["office_monitor_business_inbox", "office_read_business_email"],
+            "sources": [str(tri.get("account") or "gaxlec@gmail.com")],
+            "extra": {"business_inbox_triage": tri},
+        }
+
+    # 8S-2. Corporate Website Audit, Live vs. Local Drift & Home.pl Release Readiness
+    if _CORPORATE_WEBSITE_OPS_RE.search(norm) and not re.search(r"\b(?:business\s+emails?|business\s+accounts?\s+hub|7[- ]?layer)\b", norm, re.I):
+        from aureon.integrations.business_website_and_vault_bridge import SovereignCorporateWebsiteBridge
+
+        aud = SovereignCorporateWebsiteBridge.audit_corporate_website()
+        dr = SovereignCorporateWebsiteBridge.check_live_vs_local_website_drift(allow_network=allow_network)
+        ftps = SovereignCorporateWebsiteBridge.homepl_ftps_readiness()
+        pkg = (
+            SovereignCorporateWebsiteBridge.stage_and_build_homepl_release()
+            if re.search(r"\b(?:build|package|stage|release|zip)\b", norm, re.I)
+            else None
+        )
+        lines = [
+            "## Aureon Corporate Website & Home.pl Pipeline (`https://aureonzorzatechnologies.pl/`)",
+            f"- **Local `website/` Audit:** `{'CLEAN' if aud['ok'] else 'ISSUES'}` (`{aud['errors_count']}` errors, `{aud['warnings_count']}` warnings · `{aud['html_pages_count']}` HTML pages · `{round(aud['total_bytes'] / 1024, 1)} KB`)",
+            f"- **Live vs. Local Drift:** `{dr['routes_online']}/{dr['routes_checked']}` routes live · `{dr['routes_drifted']}` route(s) differ from local `website/` (`deployment_needed={dr['deployment_needed']}`)",
+            f"- **Home.pl FTPS Vault Readiness:** `ready={ftps['ready_for_live_ftps']}` · missing `{ftps['missing_keys']}` · hint `{ftps['host_hint_from_dns_and_support']}`",
+        ]
+        if pkg:
+            lines.append(
+                f"- **Commit-Bound Home.pl Release Package:** `ok={pkg['ok']}` · `{pkg['manifest_files_count']}` hashed files · `{pkg['zip_size_kb']} KB` -> `{pkg['zip_path']}`"
+            )
+        return {
+            "ok": bool(aud["ok"] and dr["ok"]),
+            "mode": "corporate_website_homepl_ops",
+            "reply": "\n".join(lines),
+            "tools": ["website_audit_corporate_site", "website_check_live_vs_local_drift", "business_credential_vault_status"],
+            "sources": ["website/", "https://aureonzorzatechnologies.pl/"],
+            "extra": {"website_audit": aud, "website_drift": dr, "homepl_ftps": ftps, "package": pkg},
         }
 
     # 8S. Sovereign Business Accounts, Company Websites & Business Email 7-Layer Hub

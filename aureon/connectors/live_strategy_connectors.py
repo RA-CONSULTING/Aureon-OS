@@ -370,7 +370,7 @@ def probe_all_live_connectors() -> Dict[str, Any]:
     except Exception as exc:
         out["vm_local_sandbox_chrome"] = ConnectorStatus.blocked(f"vm_backend_error:{exc}").to_dict()
 
-    # Honestly probe existing Gmail & Drive daemon connectors (Owner's Rule: state real blocker if unconfigured!)
+    # Honestly probe existing service-account daemon connectors + LIVE OAuth2 Business Ecosystem Connectors
     try:
         from aureon.connectors.gmail import GmailConnector
         from aureon.connectors.google_drive import DriveConnector
@@ -379,6 +379,25 @@ def probe_all_live_connectors() -> Dict[str, Any]:
         out["gdrive_daemon_connector"] = DriveConnector().status().to_dict()
     except Exception as exc:
         out["google_workspace_probe"] = ConnectorStatus.blocked(f"probe_error:{exc}").to_dict()
+
+    try:
+        from aureon.integrations.business_email_operator import probe_custom_domain_mailbox_status
+        from aureon.integrations.business_website_and_vault_bridge import SovereignCorporateWebsiteBridge
+
+        mb = probe_custom_domain_mailbox_status()
+        out["business_email_oauth2_live"] = (
+            ConnectorStatus.ready(source=f"oauth2_gmail_cli:{mb['primary_oauth2_gmail']}").to_dict()
+            if mb.get("gmail_cli_available")
+            else ConnectorStatus.blocked("gmail_cli_unavailable").to_dict()
+        )
+        aud = SovereignCorporateWebsiteBridge.audit_corporate_website()
+        out["corporate_website_homepl_pipeline"] = (
+            ConnectorStatus.ready(source=f"website_audit_clean:{aud['html_pages_count']}_pages").to_dict()
+            if aud.get("ok")
+            else ConnectorStatus.blocked(f"website_audit_errors:{aud.get('errors_count')}").to_dict()
+        )
+    except Exception as exc:
+        out["business_ecosystem_connectors"] = ConnectorStatus.blocked(f"probe_error:{exc}").to_dict()
 
     ready_n = sum(1 for v in out.values() if v.get("available"))
     return {

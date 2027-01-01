@@ -440,6 +440,69 @@ class UnifiedToolbox:
             )
         )
 
+        for w_name, w_desc, w_eff, w_schema, w_fn, w_tags in [
+            (
+                "website_audit_corporate_site",
+                "Run Aureon's canonical static-site audit (correctness, SEO, accessibility, performance) across the local corporate website/ source tree for https://aureonzorzatechnologies.pl/.",
+                "read_only",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.integrations.business_website_and_vault_bridge",
+                    fromlist=["SovereignCorporateWebsiteBridge"],
+                ).SovereignCorporateWebsiteBridge.audit_corporate_website(),
+                ["operator", "website", "audit", "homepl", "aureonzorza"],
+            ),
+            (
+                "website_check_live_vs_local_drift",
+                "Compare live https://aureonzorzatechnologies.pl/ routes against the local website/ source tree (HTTP status, titles, byte length, SHA-256 drift detection).",
+                "read_only",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.business_website_and_vault_bridge",
+                    fromlist=["SovereignCorporateWebsiteBridge"],
+                ).SovereignCorporateWebsiteBridge.check_live_vs_local_website_drift(
+                    allow_network=bool(a.get("allow_network", True))
+                ),
+                ["operator", "website", "drift", "live", "homepl"],
+            ),
+            (
+                "website_build_homepl_release_package",
+                "Audit website/, build a deterministic commit-bound Home.pl release ZIP + HOMEPL_FILE_HASHES.json SHA-256 manifest, and preview FTPS readiness without remote writes.",
+                "local_mutation",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.business_website_and_vault_bridge",
+                    fromlist=["SovereignCorporateWebsiteBridge"],
+                ).SovereignCorporateWebsiteBridge.stage_and_build_homepl_release(
+                    out_dir=a.get("out_dir")
+                ),
+                ["operator", "website", "homepl", "package", "release", "ftps"],
+            ),
+            (
+                "business_credential_vault_status",
+                "Inspect strictly credential-free readiness status of Aureon's Windows Credential Manager (DPAPI) vault for Home.pl FTPS and custom-domain IMAP/SMTP connectors (zero secrets exposed).",
+                "read_only",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.integrations.business_website_and_vault_bridge",
+                    fromlist=["SovereignCredentialVault"],
+                ).SovereignCredentialVault.all_business_vault_statuses(),
+                ["operator", "vault", "windows_credential_manager", "homepl", "zero_trust"],
+            ),
+        ]:
+            self.register(
+                UnifiedToolEntry(
+                    name=w_name,
+                    description=w_desc,
+                    layer="operator",
+                    effect=w_eff,
+                    input_schema=w_schema,
+                    handler=w_fn,
+                    tags=w_tags,
+                    origin="aureon.integrations.business_website_and_vault_bridge",
+                )
+            )
+
     def _load_office_layer(self) -> None:
         try:
             from aureon.inhouse_ai.tool_registry import ToolRegistry
@@ -659,6 +722,74 @@ class UnifiedToolbox:
                 ["office", "gdrive", "google_drive", "cloud", "storage", "oauth2"],
             ),
         ]
+        business_office_specs += [
+            (
+                "office_monitor_business_inbox",
+                "Monitor the business inbox (gaxlec@gmail.com): fetch unread/recent mail, triage into ops alerts, leads/clients, finance, admin and newsletters, and surface HIGH-priority items first. Read-only.",
+                {"type": "object", "properties": {"query": {"type": "string"}, "max_messages": {"type": "integer"}}, "required": []},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["monitor_business_inbox"]).monitor_business_inbox(
+                    query=str(a.get("query") or "is:unread in:inbox"), max_messages=int(a.get("max_messages") or 20)
+                ),
+                ["office", "gmail", "inbox", "monitor", "triage", "business_email"],
+            ),
+            (
+                "office_read_business_email",
+                "Read the full headers and plain-text body of a specific business email by Gmail message ID (read-only, token-redacted).",
+                {"type": "object", "properties": {"message_id": {"type": "string"}, "max_chars": {"type": "integer"}}, "required": ["message_id"]},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["read_business_email"]).read_business_email(
+                    str(a.get("message_id") or ""), max_chars=int(a.get("max_chars") or 4000)
+                ),
+                ["office", "gmail", "read", "message", "business_email"],
+            ),
+            (
+                "office_list_business_drafts",
+                "List current business email drafts in gaxlec@gmail.com awaiting human approval (read-only).",
+                {"type": "object", "properties": {"max_drafts": {"type": "integer"}}, "required": []},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["list_business_drafts"]).list_business_drafts(
+                    max_drafts=int(a.get("max_drafts") or 10)
+                ),
+                ["office", "gmail", "drafts", "business_email"],
+            ),
+        ]
+        for s_name, s_desc, s_schema, s_fn, s_tags in [
+            (
+                "office_create_business_email_draft",
+                "Create a safe review draft in business Gmail (gaxlec@gmail.com) without sending.",
+                {"type": "object", "properties": {"to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}}, "required": ["to", "subject", "body"]},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["create_business_email_draft"]).create_business_email_draft(
+                    to=str(a.get("to") or ""), subject=str(a.get("subject") or ""), body=str(a.get("body") or "")
+                ),
+                ["office", "gmail", "draft", "business_email"],
+            ),
+            (
+                "office_send_business_email",
+                "Send a business email as gaxlec@gmail.com. Requires approved=true (explicit human instruction); otherwise Aureon creates a review draft instead of sending.",
+                {"type": "object", "properties": {"to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}, "approved": {"type": "boolean"}}, "required": ["to", "subject", "body"]},
+                lambda a: __import__("aureon.integrations.business_email_operator", fromlist=["send_business_email"]).send_business_email(
+                    to=str(a.get("to") or ""), subject=str(a.get("subject") or ""), body=str(a.get("body") or ""), approved=bool(a.get("approved", False))
+                ),
+                ["office", "gmail", "send", "business_email"],
+            ),
+            (
+                "office_business_email_roundtrip_selftest",
+                "Aureon proves its business email works end to end: sends a self-test email to gaxlec@gmail.com, confirms it arrives in the inbox, then triages the inbox.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__("aureon.integrations.business_email_operator", fromlist=["run_business_email_roundtrip_selftest"]).run_business_email_roundtrip_selftest(),
+                ["office", "gmail", "selftest", "send", "receive", "monitor"],
+            ),
+        ]:
+            self.register(
+                UnifiedToolEntry(
+                    name=s_name,
+                    description=s_desc,
+                    layer="office",
+                    effect="external_mutation",
+                    input_schema=s_schema,
+                    handler=s_fn,
+                    tags=s_tags,
+                    origin="aureon.integrations.business_email_operator",
+                )
+            )
         for b_name, b_desc, b_schema, b_fn, b_tags in business_office_specs:
             self.register(
                 UnifiedToolEntry(

@@ -779,8 +779,13 @@ def run_business_accounts_full_7layer_integration(
     github_res = SovereignBusinessAccountConnector.probe_github_business_account(allow_live=allow_live_accounts)
     obs_res = SovereignBusinessAccountConnector.probe_obsidian_business_vaults()
 
-    # 2. Monitor all 10 company websites & audit flagship corporate site in live Chrome
+    # 2. Monitor all 10 company websites, audit local website/ tree, check live drift & audit Chrome DOM
+    from aureon.integrations.business_website_and_vault_bridge import SovereignCorporateWebsiteBridge
+
     web_res = SovereignCompanyWebsiteMonitor.monitor_all_company_websites(allow_network=allow_network)
+    corp_site_audit = SovereignCorporateWebsiteBridge.audit_corporate_website()
+    corp_site_drift = SovereignCorporateWebsiteBridge.check_live_vs_local_website_drift(allow_network=allow_network)
+    homepl_ftps_st = SovereignCorporateWebsiteBridge.homepl_ftps_readiness()
     chrome_site = SovereignCompanyWebsiteMonitor.audit_flagship_website_in_chrome(
         "https://aureonzorzatechnologies.pl/",
         out_png=tdir / "live_aureonzorzatechnologies_pl_chrome.png",
@@ -930,6 +935,11 @@ def run_business_accounts_full_7layer_integration(
             "external_portals_requiring_user_signin": EXTERNAL_PORTALS_REQUIRING_USER_SIGNIN,
         },
         "company_websites": web_res,
+        "corporate_website_pipeline": {
+            "local_audit": corp_site_audit,
+            "live_vs_local_drift": corp_site_drift,
+            "homepl_ftps_readiness": homepl_ftps_st,
+        },
         "chrome_flagship_site_audit": chrome_site,
         "office_solo_cycle_bridge": {
             "queue_size": office_cycle.get("queue_size"),
