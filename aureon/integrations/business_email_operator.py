@@ -420,6 +420,7 @@ def send_custom_domain_email(
     body: str,
     html_body: str = "",
     bcc: str = "",
+    always_bcc_director: bool = True,
     from_display_name: str = "Aureon Executive Office · R&A Consulting",
     reply_to: str = "",
     inline_images: Mapping[str, Path | str] | None = None,
@@ -498,6 +499,8 @@ def send_custom_domain_email(
 
     ctx = ssl.create_default_context()
     bcc_clean = str(bcc or "").strip()
+    if not bcc_clean and always_bcc_director and to.lower() != PRIMARY_EMAIL.lower():
+        bcc_clean = PRIMARY_EMAIL
     to_addrs = [to]
     if bcc_clean and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", bcc_clean) and bcc_clean.lower() != to.lower():
         to_addrs.append(bcc_clean)
