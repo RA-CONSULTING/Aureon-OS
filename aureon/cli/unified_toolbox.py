@@ -3090,6 +3090,148 @@ class UnifiedToolbox:
                 ["render", "1d_10d", "studio", "flagship", "cinema"],
             ),
             (
+                "asset3d_scan_foundry_leaders_live",
+                "Scan all 10 global Text-to-3D & Image-to-3D Asset Generation leaders live (Tripo 3D, Meshy, Hyper3D Rodin, Luma Genie, Kaedim, Sloyd, Polycam, CSM, Sketchfab/Mixamo, Prusa/Bambu).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.asset_3d_foundry_market_intelligence",
+                    fromlist=["scan_3d_foundry_market_leaders_live"],
+                ).scan_3d_foundry_market_leaders_live(allow_network=bool(a.get("allow_network", True))),
+                ["3d", "text_to_3d", "image_to_3d", "market_intel"],
+            ),
+            (
+                "asset3d_audit_foundry_parity",
+                "Honestly audit Aureon-OS across 20 Text/Image-to-3D Asset Foundry capabilities (BEFORE -> AFTER parity & subscription rent replaced).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.asset_3d_foundry_market_intelligence",
+                    fromlist=["audit_aureon_vs_3d_foundry_leaders"],
+                ).audit_aureon_vs_3d_foundry_leaders(),
+                ["3d", "parity", "audit"],
+            ),
+            (
+                "asset3d_list_style_presets",
+                "List all 8 production 3D Asset Foundry style presets (photoreal_pbr, stylized_pbr, low_poly_game, cyberpunk_neon, voxel_mod, clay_sculpt, anime_cel, wireframe_hologram).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: {
+                    "ok": True,
+                    "presets": list(
+                        __import__("aureon.intelligence.sovereign_3d_asset_foundry", fromlist=["STYLE_PRESETS"]).STYLE_PRESETS.values()
+                    ),
+                },
+                ["3d", "styles", "presets"],
+            ),
+            (
+                "asset3d_describe_text_to_3d",
+                "Describe-It Text-to-3D generator creating a watertight UV-mapped 3D asset from a natural-language prompt with chosen style preset & GLB/OBJ/STL/3MF/USDZ/FBX/Godot/Minecraft exports.",
+                {"type": "object", "properties": {"description": {"type": "string"}, "style_preset": {"type": "string"}, "out_dir": {"type": "string"}}, "required": ["description"]},
+                lambda a: (
+                    lambda mod, d: (
+                        lambda m: {
+                            "ok": True,
+                            "name": m.name,
+                            "archetype": m.archetype,
+                            "style_preset": m.style_preset,
+                            "vertices": int(len(m.vertices)),
+                            "triangles": int(len(m.faces)),
+                            **mod.SovereignMultiEngineExporter.export_gltf_and_glb(m, d / f"{m.name}.gltf", d / f"{m.name}.glb"),
+                        }
+                    )(
+                        mod.SovereignTextTo3DSynthesizer.synthesize_from_description(
+                            str(a.get("description") or "Sci-fi armored mech hero"),
+                            style_preset=str(a.get("style_preset") or "photoreal_pbr"),
+                        )
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_3d_asset_foundry", fromlist=["SovereignTextTo3DSynthesizer", "SovereignMultiEngineExporter"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_3d_asset_foundry"),
+                ),
+                ["3d", "text_to_3d", "game_dev", "mod"],
+            ),
+            (
+                "asset3d_upload_image_to_3d",
+                "Upload-an-Image Image-to-3D reconstructor turning any 2D PNG/JPG image into a closed watertight UV-mapped 3D mesh with GLB/STL/3MF exports.",
+                {"type": "object", "properties": {"image_path": {"type": "string"}, "style_preset": {"type": "string"}, "out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: (
+                        lambda src: (
+                            lambda m, meta: {
+                                "ok": True,
+                                "name": m.name,
+                                "source_image": str(src),
+                                "vertices": meta["vertices"],
+                                "triangles": meta["triangles"],
+                                "foreground_coverage_pct": meta["foreground_coverage_pct"],
+                                **mod.SovereignMultiEngineExporter.export_gltf_and_glb(m, d / f"{m.name}.gltf", d / f"{m.name}.glb"),
+                            }
+                        )(*mod.SovereignImageTo3DReconstructor.reconstruct_from_image(src, style_preset=str(a.get("style_preset") or "photoreal_pbr")))
+                    )(
+                        __import__("pathlib").Path(a["image_path"])
+                        if a.get("image_path")
+                        else mod.SovereignImageTo3DReconstructor.create_sample_upload_image(d / "uploaded_concept_relic_shield.png")
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_3d_asset_foundry", fromlist=["SovereignImageTo3DReconstructor", "SovereignMultiEngineExporter"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_3d_asset_foundry"),
+                ),
+                ["3d", "image_to_3d", "ecommerce", "vr_ar"],
+            ),
+            (
+                "asset3d_retopo_lod_and_autorig",
+                "Generate a 3-tier game-dev LOD chain (LOD0 -> LOD1 -> LOD2) and 15-bone automatic skeleton rig with normalized skinning weights.",
+                {"type": "object", "properties": {"description": {"type": "string"}, "out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: (
+                        lambda m: {
+                            "ok": True,
+                            "lod_chain": mod.SovereignRetopoLODAndRiggingEngine.generate_lod_chain(m)["stats"],
+                            "auto_rig": mod.SovereignRetopoLODAndRiggingEngine.auto_rig_15_bone_skeleton(m, d / f"{m.name}_rig.json"),
+                        }
+                    )(mod.SovereignTextTo3DSynthesizer.synthesize_from_description(str(a.get("description") or "Sci-fi armored mech hero")))
+                )(
+                    __import__("aureon.intelligence.sovereign_3d_asset_foundry", fromlist=["SovereignTextTo3DSynthesizer", "SovereignRetopoLODAndRiggingEngine"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_3d_asset_foundry"),
+                ),
+                ["3d", "retopo", "lod", "auto_rig", "game_dev"],
+            ),
+            (
+                "asset3d_print_prep_and_export_3mf_stl",
+                "Audit a 3D asset for FDM/SLA 3D printing (watertight manifold, cm³ volume, PLA/Resin grams & cost, 45° overhangs) and export millimeter Binary .stl + ISO .3mf.",
+                {"type": "object", "properties": {"description": {"type": "string"}, "target_height_mm": {"type": "number"}, "out_dir": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda mod, d: (
+                        lambda m: (
+                            lambda pr: {
+                                **{k: v for k, v in pr.items() if k != "vertices_mm"},
+                                **mod.SovereignMultiEngineExporter.export_stl_and_3mf(pr["vertices_mm"], m.faces, d / f"{m.name}.stl", d / f"{m.name}.3mf", title=m.name),
+                            }
+                        )(mod.Sovereign3DPrintPrepEngine.analyze_for_3d_printing(m, target_height_mm=float(a.get("target_height_mm") or 120.0)))
+                    )(mod.SovereignTextTo3DSynthesizer.synthesize_from_description(str(a.get("description") or "Ornate trophy chalice")))
+                )(
+                    __import__("aureon.intelligence.sovereign_3d_asset_foundry", fromlist=["SovereignTextTo3DSynthesizer", "Sovereign3DPrintPrepEngine", "SovereignMultiEngineExporter"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_3d_asset_foundry"),
+                ),
+                ["3d", "3d_printing", "stl", "3mf", "watertight"],
+            ),
+            (
+                "run_sovereign_3d_asset_foundry",
+                "Run Aureon's complete Describe-It & Image-to-3D Asset Foundry live across Game Dev, 3D Printing, Film, E-Commerce, MODs & VR/AR (8 styles, 7-engine export, 24fps MP4, Chrome Studio, QC, Obsidian & Borg).",
+                {"type": "object", "properties": {"description": {"type": "string"}, "image_path": {"type": "string"}, "style_preset": {"type": "string"}, "allow_network": {"type": "boolean"}, "render_mp4": {"type": "boolean"}, "capture_chrome": {"type": "boolean"}, "sync_to_obsidian": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_3d_asset_foundry",
+                    fromlist=["run_sovereign_3d_asset_foundry"],
+                ).run_sovereign_3d_asset_foundry(
+                    description=str(a.get("description") or "Heroic armored sci-fi mech sentinel with glowing chest core and twin thrusters"),
+                    image_path=a.get("image_path"),
+                    style_preset=str(a.get("style_preset") or "photoreal_pbr"),
+                    allow_network=bool(a.get("allow_network", True)),
+                    render_mp4=bool(a.get("render_mp4", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["3d", "text_to_3d", "image_to_3d", "foundry", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

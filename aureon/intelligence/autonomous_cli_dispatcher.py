@@ -201,6 +201,13 @@ _RENDER_1_10D_STUDIO_RE = re.compile(
     re.I,
 )
 
+_ASSET_3D_FOUNDRY_RE = re.compile(
+    r"\b(?:(?:run|launch|open|build|create)\s+(?:the\s+)?(?:sovereign\s+)?3d\s+asset\s+foundry|"
+    r"(?:text[- ]to[- ]3d|image[- ]to[- ]3d|describe\s+it\s+(?:or\s+upload\s+an?\s+image\s+)?3d|"
+    r"3d\s+asset\s+(?:for\s+(?:game\s+dev|3d\s+printing|vr|ar|mod|ecommerce)|foundry|generator)))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -938,6 +945,31 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_1_10d_render_studio"],
             "sources": [str(rd.get("master_atlas_png") or ""), str((rd.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"render_1_10d_studio": rd},
+        }
+
+    # 8Q. Sovereign Describe-It & Image-to-3D Asset Foundry (Game/3D Print/Film/E-Com/MOD/VR-AR)
+    if _ASSET_3D_FOUNDRY_RE.search(norm):
+        from aureon.intelligence.sovereign_3d_asset_foundry import (
+            run_sovereign_3d_asset_foundry,
+        )
+
+        f3 = run_sovereign_3d_asset_foundry(description=norm, allow_network=allow_network, render_mp4=True, capture_chrome=False, sync_to_obsidian=False)
+        t3 = f3["text_to_3d"]
+        i3 = f3["image_to_3d"]
+        pr = i3["print_audit_reconstructed"]
+        reply = (
+            f"## Aureon Sovereign 3D Asset Foundry — **{f3['verdict']} ({f3['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **Describe-It (Text-to-3D):** `{t3['name']}` (`{t3['lod_chain']['lod0_triangles']:,} -> {t3['lod_chain']['lod2_triangles']:,}` tris across LOD0–2) + `{t3['auto_rig']['bones_count']}`-bone Auto-Rig\n"
+            f"- **Image-to-3D & 3D Print:** `{i3['triangles']:,}` watertight tris (`{pr['open_boundary_edges']}` open edges · `{pr['volume_cm3']} cm³` · `{pr['fdm_pla_grams']}g` PLA £{pr['fdm_pla_cost_gbp']})\n"
+            f"- **8 Styles & 7-Engine Export:** `.glb`/`.gltf`/`.obj`/`.stl`/`.3mf`/`.usdz`/`.fbx`/Godot `.tscn`/Minecraft `.json` · QC `{f3['universal_qc_gate']['passed']}/{f3['universal_qc_gate']['total']}` ({f3['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(f3.get("ok")),
+            "mode": "sovereign_3d_asset_foundry",
+            "reply": reply,
+            "tools": ["run_sovereign_3d_asset_foundry"],
+            "sources": [str((f3.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"asset_3d_foundry": f3},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
