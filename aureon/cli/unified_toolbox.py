@@ -1155,6 +1155,32 @@ class UnifiedToolbox:
             )
         )
 
+        self.register(
+            UnifiedToolEntry(
+                name="vm_run_16_squad_full_arsenal_missions",
+                description="Execute 48 real goal-achieving tool calls across ALL 16 Specialized Autonomous Agent Squads and ALL 7 Aureon-OS layers while auditing 100.0% tool arsenal ownership and OpenAI schemas (zero orphans).",
+                layer="vm_control",
+                effect="read_only",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                handler=lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_ecosystem",
+                    fromlist=["execute_16_squad_full_arsenal_missions"],
+                ).execute_16_squad_full_arsenal_missions(
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                ),
+                tags=["vm", "agent_ecosystem", "16_squads", "arsenal", "missions"],
+                origin="aureon.intelligence.sovereign_agent_ecosystem",
+            )
+        )
+
     def _load_repo_and_quality_layer(self) -> None:
         specs = [
             (
@@ -3707,6 +3733,71 @@ class UnifiedToolbox:
                     sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
                 ),
                 ["company_fleet", "kaizen", "autonomous", "business_ecosystem", "flagship"],
+            ),
+            (
+                "agent_ecosystem_scan_competitors_live",
+                "Probe all 12 global Autonomous Agent Ecosystem leaders live over HTTPS (OpenAI Operator, Anthropic Claude/MCP, Salesforce Agentforce, Microsoft Copilot/AutoGen, ServiceNow, Devin, CrewAI, LangGraph, UiPath, Intercom/Sierra, GitHub Copilot, Palantir AIP) and catalog what enterprises use agents for.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_ecosystem",
+                    fromlist=["scan_global_agent_ecosystem_competitors_live"],
+                ).scan_global_agent_ecosystem_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                ["agent_ecosystem", "competitors", "market_research", "live"],
+            ),
+            (
+                "agent_ecosystem_audit_parity",
+                "Audit Aureon-OS honestly across 24 Global Autonomous Agent Ecosystem capabilities (BEFORE -> AFTER parity % and annual enterprise SaaS agent rent replaced).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_agent_ecosystem",
+                    fromlist=["audit_aureon_vs_agent_ecosystem_leaders"],
+                ).audit_aureon_vs_agent_ecosystem_leaders(),
+                ["agent_ecosystem", "parity", "audit", "competitors"],
+            ),
+            (
+                "agent_ecosystem_full_arsenal_coverage",
+                "Verify 100.0% tool arsenal ownership and valid OpenAI function schemas across EVERY tool in Aureon's 7 layers (zero unassigned orphan tools).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_agent_ecosystem",
+                    fromlist=["audit_full_arsenal_coverage"],
+                ).audit_full_arsenal_coverage(),
+                ["agent_ecosystem", "arsenal", "coverage", "zero_orphans", "7layers"],
+            ),
+            (
+                "agent_ecosystem_list_16_squads",
+                "List all 16 Specialized Autonomous Agent Squads mapped to global competitor scopes, goals, and mission tools.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: {
+                    "ok": True,
+                    "squads_count": len(__import__("aureon.intelligence.sovereign_agent_ecosystem", fromlist=["AGENT_SQUADS_SPEC"]).AGENT_SQUADS_SPEC),
+                    "squads": __import__("aureon.intelligence.sovereign_agent_ecosystem", fromlist=["AGENT_SQUADS_SPEC"]).AGENT_SQUADS_SPEC,
+                },
+                ["agent_ecosystem", "16_squads", "catalog"],
+            ),
+            (
+                "run_sovereign_agent_ecosystem_benchmark",
+                "Run Aureon's complete Global Competitor Autonomous Agent Ecosystem Benchmark & 16-Squad 100% Arsenal Proof live (12-leader HTTPS recon, 24-capability parity, 275-tool coverage audit, 48 live mission executions across all 7 layers, Universal QC Gate, Chrome Studio, Borg & Obsidian Note 28).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_ecosystem",
+                    fromlist=["run_sovereign_agent_ecosystem_benchmark"],
+                ).run_sovereign_agent_ecosystem_benchmark(
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["agent_ecosystem", "competitors", "16_squads", "arsenal", "flagship"],
             ),
             (
                 "live_stack_status",

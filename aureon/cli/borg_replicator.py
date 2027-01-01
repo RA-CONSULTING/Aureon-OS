@@ -4750,6 +4750,90 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def agent_ecosystem_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_AGENT_ECOSYSTEM_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_agent_ecosystem_vault.jsonl"
+
+    @classmethod
+    def assimilate_agent_ecosystem(
+        cls,
+        eco_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Autonomous Agent Ecosystem competitor parity & 100% arsenal audits into Borg + Mycelia."""
+        vpath = cls.agent_ecosystem_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        eid = f"eco_{hashlib.sha256(f'agent_eco|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "ecosystem_vault_id": eid,
+            "run_id": str(eco_summary.get("run_id") or eid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "competitors_live_verified": int(eco_summary.get("competitors_live_verified") or 0),
+            "after_parity_pct": float(eco_summary.get("after_parity_pct") or 0.0),
+            "annual_rent_replaced_gbp": int(eco_summary.get("annual_rent_replaced_gbp") or 0),
+            "total_tools_covered": int(eco_summary.get("total_tools_covered") or 0),
+            "squads_passed": int(eco_summary.get("squads_passed") or 0),
+            "mission_calls_passed": int(eco_summary.get("mission_calls_passed") or 0),
+            "qc_mean_score": float(eco_summary.get("qc_mean_score") or 0.0),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_agent_ecosystem",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Autonomous Agent Ecosystem 100% Arsenal Certified ({row['total_tools_covered']} tools · {row['squads_passed']}/16 squads)",
+                    "snippet": f"Parity={row['after_parity_pct']}% · Competitors={row['competitors_live_verified']}/12 · Missions={row['mission_calls_passed']} PASS · RentReplaced=£{row['annual_rent_replaced_gbp']:,}/yr",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_agent_ecosystem",
+                    topic="aureon.agent_ecosystem.assimilated",
+                    payload={"ecosystem_vault_id": eid, "total_tools_covered": row["total_tools_covered"], "squads_passed": row["squads_passed"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "ecosystem_vault_id": eid, "assimilated": True, "total_benchmarks": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_agent_ecosystems(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign Autonomous Agent Ecosystem benchmarks from Borg Vault."""
+        vpath = cls.agent_ecosystem_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

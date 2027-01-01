@@ -233,6 +233,14 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_AGENT_ECOSYSTEM_ARSENAL_RE = re.compile(
+    r"\b(?:(?:autonomous\s+agent|agent)\s+ecosystem\s+(?:competitor|parity|benchmark|arsenal|16[- ]?squad)|"
+    r"(?:build|run|test|benchmark)\s+(?:its\s+|the\s+|our\s+)?(?:entire\s+)?(?:autonomous\s+)?agent\s+ecosystem|"
+    r"(?:16[- ]?squad\s+(?:agent\s+)?(?:ecosystem|missions)|100%\s+arsenal\s+coverage|test\s+all\s+tools\s+in\s+(?:the\s+|its\s+)?arsenal|"
+    r"what\s+(?:other\s+)?compan(?:y|ies)\s+(?:are\s+)?us(?:ing|e)\s+agents?\s+for))\b",
+    re.I,
+)
+
 _COMPANY_VM_FLEET_RE = re.compile(
     r"\b(?:(?:build|run|launch|deploy|start|execute|operate)\s+(?:a\s+|the\s+|my\s+|our\s+)?(?:fleet\s+of\s+)?(?:full\s+)?(?:compan(?:y|ies)\s+structur\w*\s+|12[- ]?department\s+|autonomous\s+compan(?:y|ies)\s+)(?:vm\s+)?agents?|"
     r"(?:autonomous\s+company\s+(?:vm\s+)?(?:agent\s+)?fleet|12[- ]?department\s+fleet|company\s+kaizen\s+cycle|full\s+company\s+agent\s+fleet))\b",
@@ -1032,6 +1040,38 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8U. Sovereign Full Autonomous Agent Ecosystem (12 Global Competitors + 16 Squads + 100% Arsenal)
+    if _AGENT_ECOSYSTEM_ARSENAL_RE.search(norm):
+        from aureon.intelligence.sovereign_agent_ecosystem import (
+            run_sovereign_agent_ecosystem_benchmark,
+        )
+
+        ec = run_sovereign_agent_ecosystem_benchmark(
+            allow_live_accounts=True,
+            allow_network=allow_network,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        rc = ec["competitor_recon"]
+        pr = ec["parity_audit"]
+        ms = ec["squad_missions"]
+        cv = ms["arsenal_coverage"]
+        reply = (
+            f"## Aureon Sovereign Autonomous Agent Ecosystem — **{ec['verdict']}**\n"
+            f"- **Global Competitor Recon:** `{rc['competitors_live_verified']}/{rc['competitors_total']}` leaders probed live · Parity `{pr['before_parity_pct']}% -> {pr['after_parity_pct']}%` · `£{pr['annual_saas_agent_rent_replaced_gbp']:,}/yr` SaaS agent rent replaced\n"
+            f"- **100% Arsenal Coverage:** `{cv['assigned_tools_count']}/{cv['total_tools_in_arsenal']}` tools (`{cv['arsenal_coverage_pct']}%`, `{cv['unassigned_tools_count']}` orphans, `{cv['schema_verified_count']}` schemas verified across `{cv['layers_covered']}/7` layers)\n"
+            f"- **16 Autonomous Agent Squads Live Missions:** `{ms['squads_passed']}/{ms['squads_total']}` squads PASS · `{ms['mission_calls_passed']}/{ms['mission_calls_total']}` live tool calls PASS across all `{ms['layers_exercised_count']}/7` layers\n"
+            f"- **Universal QC Gate:** `{ec['universal_qc_gate']['passed']}/{ec['universal_qc_gate']['total']}` ({ec['universal_qc_gate']['mean_score']}/100) · Zero-Trust (`orders=0`, `auto_send_email=False`)"
+        )
+        return {
+            "ok": bool(ec.get("ok")),
+            "mode": "sovereign_agent_ecosystem",
+            "reply": reply,
+            "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
+            "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"agent_ecosystem": ec},
         }
 
     # 8T. Sovereign 12-Department Autonomous Company VM Agent Fleet & Continuous Kaizen Engine
