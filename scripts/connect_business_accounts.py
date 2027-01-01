@@ -220,6 +220,56 @@ def cmd_all_mailboxes() -> int:
     return rc
 
 
+def cmd_sumup() -> int:
+    """Masked setup / rotation for SumUp Business Banking & Payments API Key in Windows DPAPI Vault."""
+    from aureon.integrations.sumup_bank_payments_engine import sumup_vault_readiness, sync_sumup_live_account
+
+    print("\n=== Aureon-OS SumUp Business Banking API Setup / Key Rotation (Windows DPAPI Vault) ===")
+    print("Stores your SumUp API secret key exclusively inside OS-encrypted Windows Credential Manager.\n")
+    secret_val = getpass.getpass("Enter SumUp Secret Key (sup_sk_..., hidden as you type): ").strip()
+    confirm_val = getpass.getpass("Confirm SumUp Secret Key (hidden): ").strip()
+    if not secret_val or secret_val != confirm_val:
+        print("Aborted: key empty or did not match.")
+        return 1
+    res = SovereignCredentialVault.store_service_bundle(
+        "sumup_bank_api",
+        username="aureon-sumup-merchant",
+        fields={"SUMUP_API_KEY": secret_val, "SUMUP_API_BASE": "https://api.sumup.com"},
+        comment="Aureon-OS Encrypted SumUp Business Banking & Payments API Key",
+    )
+    print("\nVault store result:", json.dumps(res, indent=2))
+    print("\nVerifying live read-only SumUp merchant profile & settlement bank...")
+    sync = sync_sumup_live_account(allow_live=True, payout_days=30, tx_limit=10)
+    mp = sync.get("merchant_profile") or {}
+    if sync.get("ok") and mp.get("merchant_code"):
+        SovereignCredentialVault.store_service_bundle(
+            "sumup_bank_api",
+            username=str(mp["merchant_code"]),
+            fields={
+                "SUMUP_API_KEY": secret_val,
+                "SUMUP_API_BASE": "https://api.sumup.com",
+                "SUMUP_MERCHANT_CODE": str(mp.get("merchant_code") or ""),
+                "SUMUP_CURRENCY": str(mp.get("currency") or "GBP"),
+                "SUMUP_COUNTRY": str(mp.get("country") or "GB"),
+                "SUMUP_COMPANY_NAME": str(mp.get("company_name") or ""),
+            },
+            comment="Aureon-OS Encrypted SumUp Business Banking & Payments API Key",
+        )
+    print(
+        json.dumps(
+            {
+                "ok": sync.get("ok"),
+                "vault": sumup_vault_readiness(),
+                "merchant_profile": mp,
+                "bank_accounts_masked": sync.get("bank_accounts_masked"),
+                "secrets_exposed": False,
+            },
+            indent=2,
+        )
+    )
+    return 0 if sync.get("ok") else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Aureon-OS Encrypted Business Accounts Onboarding & Status")
     ap.add_argument("--status", action="store_true", help="Show live status of all business accounts & vaults")
@@ -227,8 +277,11 @@ def main() -> int:
     ap.add_argument("--all-mailboxes", action="store_true", help="One-step masked setup for admin@, enquiries@, and gary@ mailboxes")
     ap.add_argument("--homepl-ftps", action="store_true", help="Configure Home.pl FTPS in Windows DPAPI Vault")
     ap.add_argument("--mailbox", action="store_true", help="Configure custom-domain IMAP/SMTP mailbox in Windows DPAPI Vault")
+    ap.add_argument("--sumup", action="store_true", help="Configure or rotate SumUp Business Banking API key in Windows DPAPI Vault")
     ap.add_argument("--preset", choices=["aureon", "admin", "enquiries", "gary"], default="aureon", help="Mailbox preset")
     args = ap.parse_args()
+    if args.sumup:
+        return cmd_sumup()
     if args.aureon_unified:
         return cmd_aureon_unified()
     if args.all_mailboxes:

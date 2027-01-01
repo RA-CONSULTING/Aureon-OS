@@ -69,6 +69,10 @@ MAILBOX_REQUIRED_KEYS = (
     "BUSINESS_MAIL_PASSWORD",
 )
 
+SUMUP_REQUIRED_KEYS = (
+    "SUMUP_API_KEY",
+)
+
 # Verified live against Gary Leckey's signed-in home.pl CloudBlue Commerce panel (Account 1762358).
 # Strictly non-secret infrastructure metadata — zero passwords or tokens!
 HOMEPL_INFRASTRUCTURE_CATALOG: Dict[str, Any] = {
@@ -305,6 +309,7 @@ class SovereignCredentialVault:
             "mailbox_admin_pl": cls.service_status("mailbox_admin_pl", required_keys=MAILBOX_REQUIRED_KEYS),
             "mailbox_enquiries_src": cls.service_status("mailbox_enquiries_src", required_keys=MAILBOX_REQUIRED_KEYS),
             "mailbox_gary_com": cls.service_status("mailbox_gary_com", required_keys=MAILBOX_REQUIRED_KEYS),
+            "sumup_bank_api": cls.service_status("sumup_bank_api", required_keys=SUMUP_REQUIRED_KEYS),
         }
         return {
             "ok": True,

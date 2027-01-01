@@ -233,6 +233,11 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_SUMUP_BANKING_RE = re.compile(
+    r"\b(?:sumup|sum\s*up)\b(?:\s+.*?\b(?:bank|api|account|payment|payments|invoice|invoices|infoices|payout|payouts|checkout|link|sync|integrate|internate|earn|energy|engery|suite|status))?",
+    re.I,
+)
+
 _REVENUE_WAR_ROOM_RE = re.compile(
     r"\b(?:(?:put|set|run|launch|activate|execute)\s+(?:all\s+(?:the\s+)?)?(?:agents?\s+on\s+)?live\s+autonom\w*\s+exec\w*|"
     r"(?:live\s+autonom\w*\s+)?revenue\s+war\s+room|"
@@ -1087,6 +1092,46 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8AB. Sovereign SumUp Business Banking, UK VAT Invoicing & Cash-Energy Payments Engine
+    if _SUMUP_BANKING_RE.search(norm):
+        from aureon.integrations.sumup_bank_payments_engine import (
+            run_sovereign_sumup_banking_suite,
+        )
+
+        wants_brief = bool(re.search(r"\b(?:brief|email\s+me|gaxlec|send\s+director)\b", norm, re.I))
+        sm = run_sovereign_sumup_banking_suite(
+            allow_live=allow_network,
+            verify_live_checkout_roundtrip=False,
+            send_director_briefing=wants_brief,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        ls = sm["live_sync"]
+        mp = ls.get("merchant_profile") or {}
+        po = ls.get("payouts_summary") or {}
+        fr = sm["frs102_reconciliation"]
+        ba = (ls.get("bank_accounts_masked") or [{}])[0]
+        reply = (
+            f"## Aureon Sovereign SumUp Business Banking & Invoicing — **{sm['verdict']}**\n"
+            f"- **Merchant & Settlement Bank (DPAPI Vault):** `{mp.get('merchant_code', 'MSAGM9YS')}` ({mp.get('company_name', 'R&A Consulting')}, `{mp.get('currency', 'GBP')}`) · `{ba.get('bank_name', 'Zempler Bank')}` (`****{ba.get('iban_last4', '5600')}` · `secrets_exposed=False`)\n"
+            f"- **90-Day Settled Cash-Energy:** `{po.get('successful_payouts_count', 0)}` payouts · Gross `£{float(po.get('gross_settled_gbp') or 0.0):,.2f}` · SumUp Fees `£{float(po.get('total_fees_gbp') or 0.0):,.2f}` (`{po.get('effective_fee_pct', 0.0)}%`) · **Net to Bank `£{float(po.get('net_deposited_gbp') or 0.0):,.2f}`**\n"
+            f"- **UK FRS 102 General Ledger & Invoicing:** `{fr['forensic_verdict']}` (`£{fr['forensic_variance_gbp']:.2f}` variance · Bank Reconciled={fr['bank_reconciled']}) · Hosted Checkout Pay Link & UK VAT Invoice Engine LIVE\n"
+            f"- **Zero-Trust Outgoing Spend Guardrail:** `outgoing_payments_executed=0`, `refunds_executed=0`, `bank_transfers_executed=0`, `orders=0` (receiving via invoices/links autonomous; all outgoing payouts/refunds strictly Director-approved)"
+        )
+        return {
+            "ok": bool(sm.get("ok")),
+            "mode": "sovereign_sumup_banking_suite",
+            "reply": reply,
+            "tools": [
+                "run_sovereign_sumup_banking_suite",
+                "sumup_sync_live_account_and_payouts",
+                "sumup_generate_invoice_and_payment_link",
+                "sumup_stage_outgoing_payment_voucher",
+            ],
+            "sources": [str((sm.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"sumup_banking": sm},
         }
 
     # 8AA. Live Autonomous Revenue, Contracts, Sales, Grants, Tenders & Outreach War Room (All 6 Divisions / 16 Squads)

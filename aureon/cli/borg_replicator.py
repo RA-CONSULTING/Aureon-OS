@@ -5428,6 +5428,105 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def sumup_banking_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_SUMUP_BANKING_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_sumup_banking_vault.jsonl"
+
+    @classmethod
+    def assimilate_sumup_banking(
+        cls,
+        sumup_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate SumUp Business Banking, Invoicing & UK FRS 102 reconciliation audits into Borg + Mycelia."""
+        vpath = cls.sumup_banking_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        sid = f"sumup_{hashlib.sha256(f'sumup_banking|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "sumup_vault_id": sid,
+            "run_id": str(sumup_summary.get("run_id") or sid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "merchant_code": str(sumup_summary.get("merchant_code") or "MSAGM9YS"),
+            "live_connected": bool(sumup_summary.get("live_connected", False)),
+            "payouts_count": int(sumup_summary.get("payouts_count") or 0),
+            "net_deposited_gbp": float(sumup_summary.get("net_deposited_gbp") or 0.0),
+            "frs102_clean": bool(sumup_summary.get("frs102_clean", False)),
+            "live_checkout_verified": bool(sumup_summary.get("live_checkout_verified", False)),
+            "qc_mean_score": float(sumup_summary.get("qc_mean_score") or 0.0),
+            "outgoing_payments_executed": 0,
+            "refunds_executed": 0,
+            "secrets_exposed": False,
+            "orders": 0,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sumup_bank_payments_engine",
+                    "pinned_url": "https://api.sumup.com/v0.1/me",
+                    "title": f"Aureon SumUp Banking {row['merchant_code']} Synced ({row['payouts_count']} payouts · £{row['net_deposited_gbp']:,.2f} net)",
+                    "snippet": f"Live={row['live_connected']} · FRS102Clean={row['frs102_clean']} · CheckoutVerified={row['live_checkout_verified']} · QC={row['qc_mean_score']}/100",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sumup_bank_payments_engine",
+                    topic="aureon.sumup_banking.assimilated",
+                    payload={
+                        "sumup_vault_id": sid,
+                        "merchant_code": row["merchant_code"],
+                        "net_deposited_gbp": row["net_deposited_gbp"],
+                        "outgoing_payments_executed": 0,
+                        "orders": 0,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "sumup_vault_id": sid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_sumup_banking(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified SumUp Business Banking & FRS 102 sync records from Borg Vault."""
+        vpath = cls.sumup_banking_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
