@@ -1519,6 +1519,59 @@ class UnifiedToolbox:
                 ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
             ),
             (
+                "sync_obsidian_business_vault",
+                "Discover and index the user's live Obsidian Vault + Aureon's dedicated Obsidian Vault, extracting real company metadata, tags, frontmatter, and organism signals.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: (lambda mod: (lambda disc: {
+                    "ok": True,
+                    "discovery": disc,
+                    "indexed_vaults": [mod.index_obsidian_vault_metadata(mod.Path(v["path"])) for v in disc["vaults"]],
+                })(mod.discover_user_obsidian_vaults()))(__import__("aureon.intelligence.unified_business_strategy_engine", fromlist=["discover_user_obsidian_vaults"])),
+                ["obsidian", "vault", "metadata", "company", "knowledge"],
+            ),
+            (
+                "simulate_business_tactics_and_energy",
+                "Run Aureon's Real-Time Tactics & Monte Carlo What-If Scenario Simulator with 5-dimension Energy Accounting (Need, Sources, How to Access) and Step-by-Step ETA Plan.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "custom_move_prompt": {"type": "string"},
+                        "trials": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: (lambda mod: (lambda co: (lambda pr: (lambda an: mod.simulate_tactical_scenarios_energy_and_eta(
+                    co, pr, an,
+                    custom_move_prompt=str(a.get("custom_move_prompt") or ""),
+                    trials=int(a.get("trials") or 500),
+                ))(mod.run_full_business_analytics_suite(co, pr, allow_network=False)))(mod.formulate_company_profile_5wh(co)))(mod.load_company_data_from_sources()))(__import__("aureon.intelligence.unified_business_strategy_engine", fromlist=["simulate_tactical_scenarios_energy_and_eta"])),
+                ["tactics", "simulator", "monte_carlo", "energy", "eta", "what_if", "strategy"],
+            ),
+            (
+                "run_unified_business_strategy_and_decisions",
+                "Run Aureon's full Obsidian-Connected Unified Business Strategy Engine: 5W+H Company Profile -> SWOT, BCG Cash Cows, Porter's 5 Forces, PESTEL, 12M/36M Forecasts & ROI -> Ping-Pong Market Edges -> Real-Time Tactics & Energy/ETA Simulator -> 6 Back-Tests -> HNC Uniform Decisions & Interactive Executive Command Center.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "custom_move_prompt": {"type": "string"},
+                        "sync_to_live_obsidian_vaults": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.unified_business_strategy_engine",
+                    fromlist=["run_unified_business_strategy_and_decisions"],
+                ).run_unified_business_strategy_and_decisions(
+                    custom_move_prompt=str(a.get("custom_move_prompt") or ""),
+                    sync_to_live_obsidian_vaults=bool(a.get("sync_to_live_obsidian_vaults", True)),
+                    allow_network=bool(a.get("allow_network", False)),
+                    capture_chrome=bool(a.get("capture_chrome", False)),
+                ),
+                ["strategy", "obsidian", "swot", "bcg", "porters", "roi", "forecast", "energy", "eta", "decisions"],
+            ),
+            (
                 "research_market_visual_design_and_whys",
                 "Capture live screenshots + DOM computed CSS + CV/OCR from top market leaders (Stripe, Attio, Notion, Linear, Vercel), extract cross-market common themes, run Aureon's 7-Why Deep Cognitive Reasoning, and persist the active cross-organ Design System Schematic.",
                 {

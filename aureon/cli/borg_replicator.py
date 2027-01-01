@@ -2934,6 +2934,160 @@ class BorgReplicatorEngine:
         }
 
     @staticmethod
+    def business_strategy_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_BUSINESS_STRATEGY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_business_strategy_vault.jsonl"
+
+    @classmethod
+    def assimilate_business_strategy(
+        cls,
+        strategy_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Unified Business Strategy decisions, Energy Budgets & ETA Plans into Borg + 64-Bit Mycelia."""
+        vpath = cls.business_strategy_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        did = str(strategy_summary.get("decision_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("decision_id") or ""))
+                except Exception:
+                    continue
+
+        row = {
+            "schema": "aureon.borg_business_strategy_decision.v1",
+            "decision_id": did,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "company_name": str(strategy_summary.get("company_name") or ""),
+            "legal_name": str(strategy_summary.get("legal_name") or ""),
+            "recommended_move_id": str(strategy_summary.get("recommended_move_id") or ""),
+            "recommended_move_name": str(strategy_summary.get("recommended_move_name") or ""),
+            "p50_expected_net_12m": float(strategy_summary.get("p50_expected_net_12m") or 0.0),
+            "win_probability_pct": float(strategy_summary.get("win_probability_pct") or 0.0),
+            "energy_units_needed": float(strategy_summary.get("energy_units_needed") or 0.0),
+            "eta_days": int(strategy_summary.get("eta_days") or 0),
+            "backtest_passed": str(strategy_summary.get("backtest_passed") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = did not in existing_ids
+        if assimilated_new:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Uniform Business Strategy [{row['company_name']}]: {row['recommended_move_name']} | "
+                f"P50={row['p50_expected_net_12m']:,.0f} | Win={row['win_probability_pct']}% | "
+                f"Energy={row['energy_units_needed']} EU | ETA={row['eta_days']}d"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "unified_business_strategy_engine",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Business Strategy Decision: {row['company_name'][:60]}",
+                    "snippet": snip[:500],
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="unified_business_strategy_engine",
+                    topic="aureon.strategy.uniform_decision_issued",
+                    payload={
+                        "decision_id": did,
+                        "company_name": row["company_name"],
+                        "recommended_move_id": row["recommended_move_id"],
+                        "eta_days": row["eta_days"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "decision_id": did,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_strategy_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_business_strategies(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall verified Unified Business Strategy decisions & Energy/ETA plans from Borg."""
+        vpath = cls.business_strategy_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("company_name") or ""),
+                str(r.get("legal_name") or ""),
+                str(r.get("recommended_move_name") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
