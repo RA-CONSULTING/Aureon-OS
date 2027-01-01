@@ -32,6 +32,7 @@ def main() -> int:
     ap.add_argument("--interval-minutes", type=float, default=60.0, help="Minutes between cycles when looping")
     ap.add_argument("--max-cycles", type=int, default=1, help="Maximum cycles to run (default 1; 0 = run until Ctrl+C)")
     ap.add_argument("--send-digest", action="store_true", help="Email Director Executive Digest to gaxlec@gmail.com")
+    ap.add_argument("--autopilot-briefing", action="store_true", help="Run full Executive Autopilot cycle attaching Voice Note (.mp3) + 1080p Video Explainer (.mp4) + Formal HTML Email")
     ap.add_argument("--offline", action="store_true", help="Run offline simulation mode (no live network/IMAP/SumUp)")
     ap.add_argument("--capture-chrome", action="store_true", help="Capture full-page Chrome Command Center screenshot")
     ap.add_argument("--sync-obsidian", action="store_true", help="Write Obsidian Note 36 to local vaults")
@@ -42,12 +43,25 @@ def main() -> int:
     last_ok = True
     while max_cycles == 0 or cycle < max_cycles:
         cycle += 1
-        rep = run_autonomous_quote_to_cash_flywheel(
-            allow_live=not args.offline,
-            send_director_digest=bool(args.send_digest),
-            capture_chrome=bool(args.capture_chrome),
-            sync_to_obsidian=bool(args.sync_obsidian),
-        )
+        if args.autopilot_briefing:
+            from aureon.intelligence.executive_autopilot_briefing_studio import (
+                run_executive_autopilot_briefing_studio,
+            )
+
+            rep = run_executive_autopilot_briefing_studio(
+                allow_live=not args.offline,
+                send_live_email=bool(args.send_digest and not args.offline),
+                capture_chrome=bool(args.capture_chrome),
+                sync_to_obsidian=bool(args.sync_obsidian),
+                cadence_minutes=int(args.interval_minutes),
+            )
+        else:
+            rep = run_autonomous_quote_to_cash_flywheel(
+                allow_live=not args.offline,
+                send_director_digest=bool(args.send_digest),
+                capture_chrome=bool(args.capture_chrome),
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
         last_ok = bool(rep.get("ok"))
         summary = {
             "cycle": cycle,

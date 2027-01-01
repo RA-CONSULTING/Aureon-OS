@@ -23,6 +23,7 @@ except Exception:
 
 import email as email_stdlib
 import imaplib
+import mimetypes
 import re
 import shutil
 import smtplib
@@ -32,8 +33,9 @@ import tempfile
 import time
 from email.header import decode_header
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping, Sequence
 
 PRIMARY_EMAIL = "gaxlec@gmail.com"
 VERIFIED_ALIASES = ("gaxlec@gmail.com", "garethleckey@msn.com")
@@ -411,8 +413,22 @@ def monitor_custom_domain_inbox(*, service: str = "business_imap_smtp", max_mess
     }
 
 
-def send_custom_domain_email(*, to: str, subject: str, body: str, service: str = "business_imap_smtp", approved: bool = False, timeout: float = 20.0) -> Dict[str, Any]:
-    """Send from custom-domain mailbox via SMTP with strict TLS (fail-closed unless approved=True)."""
+def send_custom_domain_email(
+    *,
+    to: str,
+    subject: str,
+    body: str,
+    html_body: str = "",
+    from_display_name: str = "Aureon Executive Office · R&A Consulting",
+    reply_to: str = "",
+    inline_images: Mapping[str, Path | str] | None = None,
+    attachments: Sequence[Path | str] | None = None,
+    extra_headers: Mapping[str, str] | None = None,
+    service: str = "business_imap_smtp",
+    approved: bool = False,
+    timeout: float = 45.0,
+) -> Dict[str, Any]:
+    """Send multipart HTML/plain-text corporate email with CID icons, RFC metadata & media attachments via TLS SMTP."""
     if not approved:
         return {
             "ok": False,
@@ -425,17 +441,78 @@ def send_custom_domain_email(*, to: str, subject: str, body: str, service: str =
     cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured."}
+
+    sender_addr = cfg["user"]
+    sender_domain = sender_addr.split("@")[-1] if "@" in sender_addr else "aureonzorzatechnologies.pl"
     msg = EmailMessage()
-    msg["From"] = cfg["user"]
+    msg["From"] = formataddr((str(from_display_name).strip(), sender_addr)) if from_display_name else sender_addr
     msg["To"] = to
+    msg["Reply-To"] = str(reply_to or sender_addr)
     msg["Subject"] = str(subject)
-    msg.set_content(str(body or ""))
+    msg["Date"] = formatdate(localtime=False)
+    msg_id = make_msgid(domain=sender_domain)
+    msg["Message-ID"] = msg_id
+    msg["X-Mailer"] = "Aureon-OS Sovereign Executive Mailer/2.0"
+    for hk, hv in (extra_headers or {}).items():
+        k_clean = re.sub(r"[\r\n:]+", "", str(hk or "")).strip()
+        v_clean = re.sub(r"[\r\n]+", " ", str(hv or "")).strip()
+        if k_clean and v_clean and k_clean.lower() not in ("from", "to", "subject", "date", "message-id"):
+            msg[k_clean] = v_clean
+
+    msg.set_content(str(body or ""), subtype="plain", charset="utf-8")
+    inline_count = 0
+    if html_body:
+        msg.add_alternative(str(html_body), subtype="html", charset="utf-8")
+        html_part = msg.get_payload()[-1]
+        for cid, img_ref in (inline_images or {}).items():
+            p_img = Path(img_ref)
+            if not p_img.is_file():
+                continue
+            ctype, _ = mimetypes.guess_type(p_img.name)
+            maintype, subtype = (ctype or "image/png").split("/", 1)
+            clean_cid = str(cid).strip().strip("<>")
+            html_part.add_related(
+                p_img.read_bytes(),
+                maintype=maintype,
+                subtype=subtype,
+                cid=f"<{clean_cid}>",
+                filename=p_img.name,
+            )
+            inline_count += 1
+
+    attached_files: List[Dict[str, Any]] = []
+    for att_ref in attachments or ():
+        p_att = Path(att_ref)
+        if not p_att.is_file():
+            continue
+        ctype, _ = mimetypes.guess_type(p_att.name)
+        if p_att.suffix.lower() == ".mp3":
+            ctype = "audio/mpeg"
+        elif p_att.suffix.lower() == ".mp4":
+            ctype = "video/mp4"
+        maintype, subtype = (ctype or "application/octet-stream").split("/", 1)
+        raw = p_att.read_bytes()
+        msg.add_attachment(raw, maintype=maintype, subtype=subtype, filename=p_att.name)
+        attached_files.append({"filename": p_att.name, "mime": f"{maintype}/{subtype}", "size_kb": round(len(raw) / 1024.0, 1)})
+
     ctx = ssl.create_default_context()
     try:
         with _open_smtp(cfg, ctx, timeout) as smtp:
             smtp.login(cfg["user"], cfg["password"])
             smtp.send_message(msg)
-        return {"ok": True, "action": "sent", "to": to, "subject": subject, "approved_by_human": True, "secrets_exposed": False}
+        return {
+            "ok": True,
+            "action": "sent",
+            "to": to,
+            "subject": subject,
+            "message_id": msg_id,
+            "multipart_html": bool(html_body),
+            "inline_images_count": inline_count,
+            "attachments": attached_files,
+            "metadata_headers_count": len(extra_headers or {}) + 3,
+            "approved_by_human": True,
+            "secrets_exposed": False,
+        }
     except Exception as exc:
         return {"ok": False, "action": "failed", "error": f"{type(exc).__name__}: {str(exc)[:160]}", "secrets_exposed": False}
 

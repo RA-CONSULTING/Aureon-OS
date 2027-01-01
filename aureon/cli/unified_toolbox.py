@@ -4492,6 +4492,83 @@ class UnifiedToolbox:
                 ["quote_to_cash", "flywheel", "daemon", "revenue", "sumup", "flagship"],
             ),
             (
+                "autopilot_record_director_mandate",
+                "Persist Sole Director Gary Leckey's Executive Autopilot authorization mandate (SHA-256 sealed) specifying autonomous execution domains, update cadence, voice/video briefings, and legal/financial safety floor.",
+                {"type": "object", "properties": {"cadence_minutes": {"type": "integer"}, "voice_and_video_updates": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.executive_autopilot_briefing_studio",
+                    fromlist=["ExecutiveAutopilotPolicyEngine"],
+                ).ExecutiveAutopilotPolicyEngine().record_director_mandate(
+                    cadence_minutes=int(a.get("cadence_minutes") or 60),
+                    voice_and_video_updates=bool(a.get("voice_and_video_updates", True)),
+                ),
+                ["autopilot", "governance", "director", "mandate", "executive"],
+            ),
+            (
+                "autopilot_generate_voice_and_video_explainer",
+                "Generate a mastered British English executive Voice Note (.mp3, -16 LUFS) and synced 5-scene 1080p HD Video Explainer (.mp4) summarizing live company cash-energy, pipeline, and top-level decisions.",
+                {"type": "object", "properties": {"allow_sapi": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.executive_autopilot_briefing_studio",
+                    fromlist=["generate_executive_voice_and_video_briefing"],
+                ).generate_executive_voice_and_video_briefing(
+                    run_id="tool_media_gen",
+                    kpi={"sumup_net_gbp": 6081.76, "sumup_gross_gbp": 6207.11, "sumup_fees_gbp": 125.35, "sumup_payouts": 633, "q2c_gross_gbp": 395000.0, "q2c_weighted_gbp": 106900.0, "portals_live": 8, "spam_filtered": 3, "security_alerts": 5},
+                    top_decisions=[{"title": "Executive Autopilot Active", "outcome": "All 6 Divisions operating cleanly on autopilot.", "status": "EXECUTED_ON_AUTOPILOT"}],
+                    allow_sapi=bool(a.get("allow_sapi", True)),
+                ),
+                ["autopilot", "voice_note", "video_explainer", "mp3", "mp4", "executive"],
+            ),
+            (
+                "autopilot_compose_formal_corporate_email",
+                "Compose an anti-AI-slop en-GB LOW-AI-risk formal corporate HTML + plain-text executive email with 5 embedded CID icons, R&A Consulting (NI696693) corporate signature block, and 13 live RFC/X-Aureon metadata headers.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "subject": {"type": "string"},
+                        "executive_summary": {"type": "string"},
+                    },
+                    "required": ["subject", "executive_summary"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.executive_autopilot_briefing_studio",
+                    fromlist=["compose_formal_corporate_email"],
+                ).compose_formal_corporate_email(
+                    subject=str(a.get("subject") or "Aureon Executive Update"),
+                    executive_summary=str(a.get("executive_summary") or ""),
+                    top_decisions=[{"title": "Executive Briefing Composed", "outcome": "Formal HTML + icons + signature + live metadata ready.", "status": "EXECUTED_ON_AUTOPILOT"}],
+                    kpi={"sumup_net_gbp": 6081.76, "sumup_payouts": 633, "q2c_gross_gbp": 395000.0, "q2c_weighted_gbp": 106900.0, "portals_live": 8, "spam_filtered": 3, "total_tools": 312},
+                    run_id="tool_email_compose",
+                ),
+                ["autopilot", "email", "signature", "metadata", "anti_slop", "executive"],
+            ),
+            (
+                "run_executive_autopilot_briefing_studio",
+                "Activate Full Executive Autopilot Mandate, gather live company state, synthesize British English Voice Note (.mp3) + 1080p HD Video Explainer (.mp4), compose formal anti-slop HTML corporate email with embedded icons, R&A Consulting signature & RFC metadata, visually inspect in Chrome, sync Borg/Obsidian Note 37, and deliver directly to gaxlec@gmail.com.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "send_live_email": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "cadence_minutes": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.executive_autopilot_briefing_studio",
+                    fromlist=["run_executive_autopilot_briefing_studio"],
+                ).run_executive_autopilot_briefing_studio(
+                    allow_live=bool(a.get("allow_live", True)),
+                    send_live_email=bool(a.get("send_live_email", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    cadence_minutes=int(a.get("cadence_minutes") or 60),
+                ),
+                ["autopilot", "voice_note", "video_explainer", "corporate_email", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

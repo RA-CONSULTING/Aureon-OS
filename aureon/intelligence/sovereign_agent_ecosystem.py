@@ -409,6 +409,8 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S10_cinema_8k_10d_render"
     if any(k in n for k in ("asset3d", "3d_", "cad_", "bim_", "dxf", "mechanical_cad")):
         return "S11_3d_cad_bim_cam"
+    if "autopilot_" in n or "executive_autopilot" in n:
+        return "S01_executive_strategy"
     if "sumup_" in n:
         return "S08_finance_erp_risk"
     if any(k in n for k in ("voice", "audio", "camera", "video_to_text", "video_folder", "clone_media", "film_studio")):

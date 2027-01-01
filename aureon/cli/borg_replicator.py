@@ -5623,6 +5623,102 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def autopilot_briefing_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_AUTOPILOT_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_executive_autopilot_vault.jsonl"
+
+    @classmethod
+    def assimilate_autopilot_briefing(
+        cls,
+        auto_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Executive Autopilot Mandate & Voice/Video/HTML Corporate Briefings into Borg + Mycelia."""
+        vpath = cls.autopilot_briefing_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        aid = f"auto_{hashlib.sha256(f'executive_autopilot|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "autopilot_vault_id": aid,
+            "run_id": str(auto_summary.get("run_id") or aid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "mandate_level": str(auto_summary.get("mandate_level") or "FULL_EXECUTIVE_AUTOPILOT_WITH_LEGAL_SAFETY_FLOOR"),
+            "writing_score": float(auto_summary.get("writing_score") or 0.0),
+            "ai_screening_risk": str(auto_summary.get("ai_screening_risk") or "LOW"),
+            "voice_mp3_kb": float(auto_summary.get("voice_mp3_kb") or 0.0),
+            "video_mp4_kb": float(auto_summary.get("video_mp4_kb") or 0.0),
+            "decisions_logged": int(auto_summary.get("decisions_logged") or 0),
+            "external_emails_auto_sent": 0,
+            "outgoing_payments_executed": 0,
+            "orders": 0,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "executive_autopilot_briefing_studio",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Aureon Executive Autopilot Voice/Video Briefing ({row['writing_score']}/100 · {row['ai_screening_risk']} AI Risk)",
+                    "snippet": f"Voice={row['voice_mp3_kb']}KB · 1080pVideo={row['video_mp4_kb']}KB · Decisions={row['decisions_logged']}",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="executive_autopilot_briefing_studio",
+                    topic="aureon.executive_autopilot.assimilated",
+                    payload={
+                        "autopilot_vault_id": aid,
+                        "mandate_level": row["mandate_level"],
+                        "ai_screening_risk": row["ai_screening_risk"],
+                        "orders": 0,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "autopilot_vault_id": aid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_autopilot_briefings(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Executive Autopilot & Voice/Video Briefing records from Borg Vault."""
+        vpath = cls.autopilot_briefing_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
