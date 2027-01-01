@@ -163,6 +163,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <button type="button" class="nav-btn" data-tab="v2t"><span>6. Video-to-Text Learner</span><span class="badge" id="b-v2t">STT</span></button>
         <button type="button" class="nav-btn" data-tab="league"><span>7. 9-Clone Spore League</span><span class="badge" id="b-league">9xP2P</span></button>
         <button type="button" class="nav-btn" data-tab="commercial"><span>8. Money, Voice &amp; Pitch</span><span class="badge" id="b-comm">12xPRO</span></button>
+        <button type="button" class="nav-btn" data-tab="content"><span>9. Content &amp; Avatar Studio</span><span class="badge" id="b-cnt">0-SLOP</span></button>
       </nav>
       <div class="card" style="margin-top:auto;">
         <div class="kicker">SOVEREIGN STATUS</div>
@@ -416,6 +417,48 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <div class="panel">
           <h2>10-Slide Executive Pitch Deck, GTM Campaigns &amp; Sales Closer Battlecards</h2>
           <div id="comm-pitch-cards" class="cards"></div>
+        </div>
+      </section>
+
+      <!-- TAB 9: ANTI-SLOP CONTENT CREATION & AUDIO-SYNCED AI AVATAR STUDIO -->
+      <section class="view" id="tab-content" hidden>
+        <div class="panel hero">
+          <div class="kicker">NO AI SLOP · AUDIO-SYNCED AI AVATARS · 24 FPS DYNAMIC MOTION FRAMES · MULTI-ASPECT (16:9 · 9:16 · 1:1) · BUILT TO CLOSE SALES</div>
+          <h1>Anti-Slop Commercial Content &amp; AI Avatar Studio</h1>
+          <p class="muted">Synthesizes proof-first sales scripts grounded in Follow-the-Money ROI math, masters 24 kHz studio voice (-14 LUFS), animates a lip-synced studio-lit AI Presenter Avatar with kinetic data frames across 16:9 YouTube/LinkedIn &amp; 9:16 Reels/Shorts, and enforces a hard fail-closed Anti-Slop Optical + Motion + Copy Gate.</p>
+          <div class="row">
+            <input type="text" id="cnt-brand" value="Aureon Zorza Technologies" style="min-width:220px;">
+            <input type="text" id="cnt-offer" class="grow" value="Replace $48,000/yr cloud SaaS and voice API rent with 100% sovereign Aureon-OS">
+            <select id="cnt-persona">
+              <option value="executive_director" selected>Executive Director (Boardroom Closer)</option>
+              <option value="belfast_founder">Authentic Founder (Belfast Direct)</option>
+              <option value="broadcast_anchor">Market Broadcast Anchor (Capital Desk)</option>
+              <option value="irish_storyteller">Regional Irish Voice (Piper VITS)</option>
+            </select>
+            <select id="cnt-aspects">
+              <option value="16:9,9:16" selected>16:9 Landscape + 9:16 Reels</option>
+              <option value="16:9">16:9 Widescreen Only</option>
+              <option value="16:9,9:16,1:1">All 3 (16:9 + 9:16 + 1:1)</option>
+            </select>
+            <button type="button" class="btn success" id="btn-build-content">Render Anti-Slop Avatar Campaign</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="cnt-kpis"></div>
+        <div class="cards">
+          <div class="card">
+            <h3>16:9 Widescreen AI Avatar &amp; Kinetic Motion Master (YouTube / LinkedIn)</h3>
+            <video id="cnt-vid-16x9" controls hidden></video>
+            <img id="cnt-img-16x9" class="preview-img" alt="16:9 AI Avatar dynamic motion keyframe" hidden>
+          </div>
+          <div class="card">
+            <h3>9:16 Vertical Shorts / Reels / TikTok Master</h3>
+            <video id="cnt-vid-9x16" controls style="max-height:420px;" hidden></video>
+            <img id="cnt-img-9x16" class="preview-img" style="max-height:420px;object-fit:contain;" alt="9:16 Vertical AI Avatar keyframe" hidden>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Ranked A/B Conversion Hooks &amp; Anti-Slop Gate Audit</h2>
+          <div id="cnt-hooks-cards" class="cards"></div>
         </div>
       </section>
 
@@ -1004,6 +1047,69 @@ STUDIO_HTML = r'''<!DOCTYPE html>
     $("#btn-master-voice").addEventListener("click", masterStudioVoice);
     $("#btn-run-commercial").addEventListener("click", runFullCommercialEcosystem);
 
+    async function buildAntiSlopContentCampaign() {
+      const kg = $("#cnt-kpis");
+      kg.replaceChildren();
+      const ld = el("div", "kpi"); ld.append(el("span", "", "Studio Status"), el("strong", "", "Rendering Audio-Synced AI Avatar & 24 FPS Dynamic Frames...")); kg.append(ld);
+      const aspects = ($("#cnt-aspects").value || "16:9,9:16").split(",").map((s) => s.trim()).filter(Boolean);
+      const rep = await fetchJson("/api/content/campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand_name: $("#cnt-brand").value,
+          offer_topic: $("#cnt-offer").value,
+          persona_key: $("#cnt-persona").value,
+          aspects,
+        }),
+      });
+      const pkg = rep.sales_copy_package || {};
+      const ca = pkg.copy_anti_slop_audit || {};
+      const vm = (rep.voice_studio_master || {}).mastering || {};
+      const exp0 = (rep.multi_aspect_exports || [])[0] || {};
+      const opt = ((exp0.anti_slop_audit || {}).optical_and_motion) || {};
+      $("#b-cnt").textContent = `${Math.round(rep.overall_anti_slop_score || 0)}/100`;
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Anti-Slop Gate", String(rep.verdict || "DONE").replaceAll("_", " ")],
+        ["Craft & Sales Score", `${rep.overall_anti_slop_score || 0} / 100`],
+        ["Slop Clichés Found", `${(ca.slop_cliches_detected || []).length} (Proofs: ${ca.concrete_proof_points || 0})`],
+        ["Dynamic Motion QA", opt.dynamic_motion_confirmed ? `CONFIRMED (delta ${opt.mean_frame_motion_delta})` : "CHECK"],
+        ["Broadcast Audio", vm.broadcast_master_pass ? `PASS (${vm.estimated_lufs} LUFS · 0 Clips)` : "CHECK"],
+      ]) {
+        const b = el("div", "kpi"); b.append(el("span", "", k), el("strong", "", v)); kg.append(b);
+      }
+      for (const ex of (rep.multi_aspect_exports || [])) {
+        const tag = String(ex.aspect || "").replace(":", "x");
+        const vEl = $(`#cnt-vid-${tag}`);
+        const iEl = $(`#cnt-img-${tag}`);
+        if (vEl && ex.ok) { vEl.src = `/api/content-artifact/campaign_${tag}_latest.mp4?t=${Date.now()}`; vEl.hidden = false; }
+        if (iEl && ex.preview_png) { iEl.src = `/api/content-artifact/campaign_${tag}_keyframe.png?t=${Date.now()}`; iEl.hidden = false; }
+      }
+      const host = $("#cnt-hooks-cards");
+      host.replaceChildren();
+      for (const hk of (pkg.ab_hook_variants || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill", `${hk.variant} · Pull ${hk.conversion_pull_score}/100 · 0 Slop`),
+          el("strong", "", hk.angle),
+          el("div", "muted", hk.hook),
+        );
+        host.append(c);
+      }
+      for (const ex of (rep.multi_aspect_exports || [])) {
+        const au = ex.anti_slop_audit || {};
+        const om = au.optical_and_motion || {};
+        const c = el("article", "card");
+        c.append(
+          el("span", au.passed ? "pill info" : "pill warn", `${ex.aspect} · ${ex.width}x${ex.height} @ ${ex.fps}fps · Score ${au.anti_slop_score || 0}`),
+          el("strong", "", ex.aspect_label || ex.aspect),
+          el("div", "mono", `Motion delta=${om.mean_frame_motion_delta || 0} · Contrast=${om.max_wcag_contrast_ratio || 0}:1 · OCR=${om.ocr_legible_chars || 0} chars · AudioMuxed=${ex.audio_muxed}`),
+        );
+        host.append(c);
+      }
+    }
+    $("#btn-build-content").addEventListener("click", buildAntiSlopContentCampaign);
+
     // Startup hydration
     (async function boot() {
       const st = await fetchJson("/api/health");
@@ -1098,6 +1204,31 @@ def create_creative_arena_server(
                 return
             if path == "/api/borg/compass":
                 self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_capital_compass("", limit=12))
+                return
+            if path == "/api/borg/content-campaigns":
+                self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_content_campaigns("", limit=12))
+                return
+            if path.startswith("/api/content-artifact/"):
+                from aureon.intelligence.anti_slop_content_studio import DEFAULT_CONTENT_STUDIO_OUT
+
+                fname = Path(path.split("/api/content-artifact/", 1)[1]).name
+                target = (DEFAULT_CONTENT_STUDIO_OUT / fname).resolve()
+                if not str(target).startswith(str(DEFAULT_CONTENT_STUDIO_OUT.resolve())) or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                mime = {
+                    ".mp4": "video/mp4",
+                    ".png": "image/png",
+                    ".wav": "audio/wav",
+                    ".mp3": "audio/mpeg",
+                    ".json": "application/json; charset=utf-8",
+                }.get(target.suffix.lower(), "application/octet-stream")
+                raw = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
                 return
             if path.startswith("/api/commercial-artifact/"):
                 from aureon.intelligence.capital_compass_and_voice_studio import DEFAULT_COMMERCIAL_OUT
@@ -1278,6 +1409,31 @@ def create_creative_arena_server(
                         assimilate_to_borg=True,
                     )
                     self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/content/campaign":
+                    from aureon.intelligence.anti_slop_content_studio import create_anti_slop_content_campaign
+
+                    rep = create_anti_slop_content_campaign(
+                        brand_name=str(body.get("brand_name") or "Aureon Zorza Technologies"),
+                        offer_topic=str(body.get("offer_topic") or "Replace $48,000/yr cloud SaaS rent with sovereign Aureon-OS"),
+                        persona_key=str(body.get("persona_key") or "executive_director"),
+                        aspects=tuple(body.get("aspects") or ("16:9", "9:16")),
+                        sales_framework=str(body.get("sales_framework") or "proof_first_b2b"),
+                        allow_network=bool(body.get("allow_network", False)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/content/audit-copy":
+                    from aureon.intelligence.anti_slop_content_studio import AntiSlopQualityGate
+
+                    self._send_json(
+                        HTTPStatus.OK,
+                        AntiSlopQualityGate.audit_copy(
+                            str(body.get("script_text") or ""),
+                            cta_text=str(body.get("cta_text") or ""),
+                        ),
+                    )
                     return
                 self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "unknown_route"})
             except Exception as exc:

@@ -688,6 +688,22 @@ class BorgReplicatorEngine:
         except Exception:
             pass
 
+        # 3A-6. Borg Anti-Slop Content & AI Avatar Campaign Vault
+        try:
+            ct_recall = self.recall_content_campaigns(goal, limit=2)
+            if ct_recall.get("matches"):
+                sources_consulted.append("borg_content_studio_vault")
+                for ct in ct_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_content_studio_vault",
+                            "title": f"[ANTI-SLOP CONTENT] {ct.get('brand_name', '')} (Score {ct.get('anti_slop_score', 0)})",
+                            "summary": f"Hook={ct.get('winning_hook', '')[:120]} | Aspects={ct.get('aspects', [])}",
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -2251,6 +2267,163 @@ class BorgReplicatorEngine:
         return {
             "ok": True,
             "vault_path": str(epath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def content_studio_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_CONTENT_STUDIO_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_content_studio_vault.jsonl"
+
+    @classmethod
+    def assimilate_content_campaign(
+        cls,
+        campaign_report: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate a verified Anti-Slop AI Avatar & Dynamic Content Campaign into Borg + 64-bit Mycelia."""
+        vpath = cls.content_studio_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        cid = str(campaign_report.get("campaign_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("campaign_id") or ""))
+                except Exception:
+                    continue
+
+        pkg = dict(campaign_report.get("sales_copy_package") or {})
+        exports = list(campaign_report.get("multi_aspect_exports") or [])
+        row = {
+            "schema": "aureon.borg_content_campaign.v1",
+            "campaign_id": cid,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "brand_name": str(campaign_report.get("brand_name") or ""),
+            "offer_topic": str(campaign_report.get("offer_topic") or "")[:240],
+            "persona": str((campaign_report.get("persona") or {}).get("key") or ""),
+            "verdict": str(campaign_report.get("verdict") or ""),
+            "anti_slop_score": float(campaign_report.get("overall_anti_slop_score") or 0.0),
+            "winning_hook": str(pkg.get("winning_hook") or "")[:240],
+            "direct_cta": str(pkg.get("direct_cta") or "")[:240],
+            "aspects": [str(e.get("aspect") or "") for e in exports],
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if cid and cid not in existing_ids:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Brand={row['brand_name']} | Verdict={row['verdict']} ({row['anti_slop_score']}/100) | "
+                f"Aspects={','.join(row['aspects'])} | Hook={row['winning_hook'][:160]}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_content_studio",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Anti-Slop Campaign [{row['brand_name']}]: {row['verdict']}",
+                    "snippet": snip[:500],
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_content_studio",
+                    topic="aureon.content.anti_slop_campaign_shipped",
+                    payload={
+                        "campaign_id": cid,
+                        "brand_name": row["brand_name"],
+                        "verdict": row["verdict"],
+                        "anti_slop_score": row["anti_slop_score"],
+                        "aspects": row["aspects"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "campaign_id": cid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_campaigns": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_content_campaigns(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall prior Anti-Slop AI Avatar & Dynamic Content Campaigns from Borg Vault."""
+        vpath = cls.content_studio_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("brand_name") or ""),
+                str(r.get("offer_topic") or ""),
+                str(r.get("winning_hook") or ""),
+                str(r.get("verdict") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
             "total_in_vault": len(rows),
             "matches_count": len(top),
             "matches": top,

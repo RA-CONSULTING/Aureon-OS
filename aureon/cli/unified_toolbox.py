@@ -1298,6 +1298,69 @@ class UnifiedToolbox:
                 ["borg", "capital_compass", "money", "recall"],
             ),
             (
+                "content_studio_create_campaign",
+                "Create a zero-slop commercial video campaign with audio-synced AI Presenter Avatar, 24 fps kinetic motion frames, multi-aspect exports (16:9, 9:16, 1:1), -14 LUFS mastered voice & optical/OCR Anti-Slop gate.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "offer_topic": {"type": "string"},
+                        "persona_key": {"type": "string", "description": "executive_director | belfast_founder | broadcast_anchor | irish_storyteller"},
+                        "aspects": {"type": "array", "items": {"type": "string"}},
+                        "sales_framework": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.anti_slop_content_studio",
+                    fromlist=["create_anti_slop_content_campaign"],
+                ).create_anti_slop_content_campaign(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    offer_topic=str(a.get("offer_topic") or "Replace $48,000/yr cloud SaaS rent with sovereign Aureon-OS"),
+                    persona_key=str(a.get("persona_key") or "executive_director"),
+                    aspects=tuple(a.get("aspects") or ("16:9", "9:16")),
+                    sales_framework=str(a.get("sales_framework") or "proof_first_b2b"),
+                ),
+                ["content", "avatar", "dynamic_frames", "anti_slop", "video", "sales", "marketing"],
+            ),
+            (
+                "anti_slop_quality_audit",
+                "Audit any marketing script or sales copy against Aureon's hard Anti-Slop Gate (rejects 35+ AI clichés, enforces verifiable numeric proof density & direct sales CTA).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "script_text": {"type": "string"},
+                        "cta_text": {"type": "string"},
+                    },
+                    "required": ["script_text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.anti_slop_content_studio",
+                    fromlist=["AntiSlopQualityGate"],
+                ).AntiSlopQualityGate.audit_copy(
+                    str(a.get("script_text") or ""),
+                    cta_text=str(a.get("cta_text") or ""),
+                ),
+                ["anti_slop", "audit", "copywriting", "sales", "quality"],
+            ),
+            (
+                "borg_recall_content_campaigns",
+                "Recall verified Anti-Slop AI Avatar & Dynamic Content Campaigns from Borg Vault.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_content_campaigns(
+                    str(a.get("query") or ""),
+                    limit=int(a.get("limit") or 5),
+                ),
+                ["borg", "content", "avatar", "anti_slop", "recall"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},
