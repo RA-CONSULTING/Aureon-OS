@@ -82,10 +82,12 @@ def _run_gdrive(args: List[str], *, timeout: int = 120) -> subprocess.CompletedP
 
 def _extract_id(output: str) -> str:
     for ln in output.splitlines():
-        m = re.search(r"\b([A-Za-z0-9_-]{20,})\b", ln)
-        if m and not ln.strip().startswith("-"):
-            cand = m.group(1)
-            if cand.lower() not in ("application", "spreadsheet", "presentation"):
+        s = ln.strip()
+        if not s or s.startswith("-") or s.lower().startswith("id "):
+            continue
+        # Match Google Drive IDs (25+ chars, never folder labels like 02_Thumbnails_And_Images)
+        for cand in re.findall(r"\b([A-Za-z0-9_-]{25,})\b", s):
+            if not re.match(r"^\d\d_[A-Z]", cand):
                 return cand
     return ""
 

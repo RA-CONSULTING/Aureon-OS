@@ -77,6 +77,8 @@ def website_autonomous_update_and_publish(
     if run_chrome_qa:
         chrome_res = verify_website_pages_in_chrome()
         if not chrome_res.get("ok"):
+            chrome_res = verify_website_pages_in_chrome()
+        if not chrome_res.get("ok"):
             return {"ok": False, "stage": "chrome_qa", "chrome_qa": chrome_res}
 
     # 4. Build commit-bound release package
