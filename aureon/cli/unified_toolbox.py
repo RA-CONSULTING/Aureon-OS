@@ -1018,6 +1018,90 @@ class UnifiedToolbox:
                 ["borg", "market", "competitor", "references", "recall", "assimilation"],
             ),
             (
+                "creative_media_research_station",
+                "Run deep Design/Artwork/Video/OCR/Camera & Competitor Research Station with No-Half-Baked probability metrics and Borg assimilation.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string", "description": "Target product, company, or media system to research"},
+                        "domain": {"type": "string", "description": "Domain (auto, saas_app, creative_media_studio, website, game, simulation_science, ai_developer_tool, mobile_consumer_app, p2p_mesh_network)"},
+                        "allow_network": {"type": "boolean"},
+                        "capture_visual_screenshots": {"type": "boolean"},
+                    },
+                    "required": ["prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.creative_media_research_station",
+                    fromlist=["run_deep_content_and_competitor_research_station"],
+                ).run_deep_content_and_competitor_research_station(
+                    str(a.get("prompt") or ""),
+                    domain=str(a.get("domain") or "auto"),
+                    allow_network=bool(a.get("allow_network", False)),
+                    capture_visual_screenshots=bool(a.get("capture_visual_screenshots", False)),
+                ),
+                ["design", "artwork", "video", "ocr", "camera", "research", "borg"],
+            ),
+            (
+                "hnc_mirror_arena_duel",
+                "Launch HNC Adversarial Mirror-Clone Ping-Pong War-Game (Alpha Sovereign vs. Opposite Mirror Rival Omega) until Winner-Takes-All convergence and assimilate winning playbooks into Borg.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string", "description": "System or business battleground to duel"},
+                        "domain": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                        "max_rounds": {"type": "integer"},
+                    },
+                    "required": ["prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.hnc_mirror_arena",
+                    fromlist=["run_hnc_mirror_clone_arena"],
+                ).run_hnc_mirror_clone_arena(
+                    str(a.get("prompt") or ""),
+                    domain=str(a.get("domain") or "auto"),
+                    allow_network=bool(a.get("allow_network", False)),
+                    max_rounds=int(a.get("max_rounds", 6)),
+                ),
+                ["hnc", "mirror_clone", "ping_pong", "arena", "probability", "borg", "winner_takes_all"],
+            ),
+            (
+                "ocr_visual_inspector",
+                "Run real local Neural OCR (RapidOCR ONNX) + OpenCV 5.1 visual recognition (HEX brand palette, WCAG contrast, sharpness, entropy, UI contours, QR codes, 64-bit dHash) on any image file.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "image_path": {"type": "string", "description": "Path to PNG/JPG image"},
+                        "run_ocr": {"type": "boolean"},
+                    },
+                    "required": ["image_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.creative_media_research_station",
+                    fromlist=["OCRAndVisualRecognizer"],
+                ).OCRAndVisualRecognizer.analyze_image(
+                    str(a.get("image_path") or ""),
+                    run_ocr=bool(a.get("run_ocr", True)),
+                ),
+                ["ocr", "vision", "opencv", "image_recognition", "design", "wcag"],
+            ),
+            (
+                "camera_video_studio_probe",
+                "Probe local hardware Camera Suite (`cv2.VideoCapture`) and H.264 Video Studio (`imageio_ffmpeg`) readiness.",
+                {
+                    "type": "object",
+                    "properties": {"capture_test_frame": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.creative_media_research_station",
+                    fromlist=["CameraAndVideoStudioEngine"],
+                ).CameraAndVideoStudioEngine.probe_camera_suite(
+                    capture_test_frame=bool(a.get("capture_test_frame", False)),
+                ),
+                ["camera", "video", "ffmpeg", "studio", "media"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},

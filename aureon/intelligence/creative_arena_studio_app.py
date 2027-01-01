@@ -1,0 +1,742 @@
+#!/usr/bin/env python3
+"""Aureon Creative Design, OCR, Camera, Video Studio & HNC Mirror-Clone Research Arena (Local Sovereign Web App).
+
+Provides a 5-Tab interactive localhost studio (`100% local`, `orders=0`, `observation_only=True`):
+  1. HNC Mirror-Clone War-Game Arena (Alpha Sovereign vs. Opposite Mirror Rival Omega Ping-Pong + SVG Convergence Curve)
+  2. Deep Company & Competitor Research Station + Live Borg Reference Vault & Arena Playbooks
+  3. Real Neural OCR (RapidOCR ONNX) & OpenCV 5.1 Image Recognition Lab (upload PNG/JPG or audit live artwork)
+  4. Full Camera Suite (WebRTC + OpenCV Hardware Probe) & Procedural Brand Artwork Studio (SVG + PNG + Tokens)
+  5. Automated Video Studio & Timeline Renderer (Real H.264 MP4 export + OpenCV/OCR QA + Inline `<video>` player)
+
+Follows Modern Web Guidance (`light-dark()`, `<meta name="color-scheme">`, responsive `<div tabindex="0" role="region">`
+tables, semantic `<nav aria-current="page">`, and zero-XSS DOM/SVG construction).
+"""
+
+from __future__ import annotations
+
+try:
+    from aureon.core.aureon_baton_link import link_system as _baton_link
+
+    _baton_link(__name__)
+except Exception:
+    pass
+
+import base64
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import urllib.request
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict
+from urllib.parse import urlparse
+
+from aureon.cli.borg_replicator import BorgReplicatorEngine
+from aureon.intelligence.creative_media_research_station import (
+    CameraAndVideoStudioEngine,
+    OCRAndVisualRecognizer,
+    run_deep_content_and_competitor_research_station,
+)
+from aureon.intelligence.hnc_mirror_arena import run_hnc_mirror_clone_arena
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_STUDIO_OUT = REPO_ROOT / "state" / "creative_studio_output"
+
+STUDIO_HTML = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const s = localStorage.getItem("aureon-media-theme");
+      document.querySelector('meta[name="color-scheme"]').content = s ? s : "dark";
+    } catch (_e) {}
+  </script>
+  <title>Aureon-OS — Creative Design, OCR, Camera, Video Studio &amp; HNC Mirror Arena</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f1f5f9, #060916);
+      --surface: light-dark(#ffffff, #0e1528);
+      --surface-2: light-dark(#f8fafc, #15203a);
+      --border: light-dark(#cbd5e1, #243354);
+      --text: light-dark(#0f172a, #f1f5f9);
+      --muted: light-dark(#475569, #94a3b8);
+      --primary: light-dark(#0284c7, #38bdf8);
+      --purple: light-dark(#7c3aed, #a78bfa);
+      --success: light-dark(#059669, #34d399);
+      --accent: light-dark(#d97706, #f59e0b);
+      --danger: light-dark(#e11d48, #fb7185);
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
+    @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.7rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+    .mark { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--primary), var(--purple)); color: #fff; font-weight: 800; display: grid; place-items: center; }
+    .nav { display: grid; gap: 0.35rem; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: var(--text); border: 1px solid transparent;
+      border-radius: 9px; padding: 0.62rem 0.78rem; font-weight: 600; font-size: 0.86rem; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .nav-btn[aria-current="page"] { background: rgba(56, 189, 248, 0.14); border-color: var(--primary); color: var(--primary); }
+    .badge { font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-family: Consolas, monospace; }
+    .main { padding: 1.2rem 1.4rem; display: grid; gap: 1rem; align-content: start; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.2rem; display: grid; gap: 0.85rem; }
+    .hero { border-left: 4px solid var(--purple); }
+    .kicker { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--primary); font-family: Consolas, monospace; }
+    h1, h2, h3 { margin: 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 0.8rem 0.9rem; }
+    .kpi span { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; display: block; }
+    .kpi strong { font-size: clamp(0.95rem, 1.25vw, 1.25rem); display: block; margin-top: 0.2rem; overflow-wrap: anywhere; line-height: 1.25; }
+    input[type="text"], textarea, select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 9px;
+      padding: 0.55rem 0.75rem; font-size: 0.9rem; font-family: inherit;
+    }
+    .grow { flex: 1 1 320px; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 9px;
+      padding: 0.52rem 0.95rem; font-weight: 700; font-size: 0.84rem; cursor: pointer;
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #051120; }
+    .btn.purple { background: var(--purple); border-color: var(--purple); color: #ffffff; }
+    .btn.success { background: var(--success); border-color: var(--success); color: #041610; }
+    .table-wrapper { overflow: auto; max-inline-size: 100%; container-type: inline-size; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; position: sticky; top: 0; background: var(--surface); }
+    .pill { display: inline-block; padding: 0.14rem 0.52rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: rgba(52, 211, 153, 0.16); color: var(--success); }
+    .pill.warn { background: rgba(245, 158, 11, 0.18); color: var(--accent); }
+    .pill.info { background: rgba(56, 189, 248, 0.16); color: var(--primary); }
+    .mono { font-family: Consolas, monospace; font-size: 0.82rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.8rem; }
+    .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 0.85rem 0.95rem; display: grid; gap: 0.4rem; }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .swatch { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.55rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-family: Consolas, monospace; font-size: 0.78rem; }
+    .swatch-dot { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); }
+    .preview-img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    .pre-box { background: #050914; color: #cbd5e1; border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem; max-height: 260px; overflow: auto; font-family: Consolas, monospace; font-size: 0.78rem; white-space: pre-wrap; margin: 0; }
+    video { width: 100%; max-height: 360px; border-radius: 10px; border: 1px solid var(--border); background: #000; }
+    .view[hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="mark">AZ</div>
+        <div>
+          <strong>Aureon Media &amp; Arena</strong>
+          <div class="muted" style="font-size:0.75rem;">OCR · Camera · Video · Borg · HNC</div>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Research & Media Studio Views">
+        <button type="button" class="nav-btn" data-tab="arena" aria-current="page"><span>1. HNC Mirror-Clone Arena</span><span class="badge" id="b-arena">PING</span></button>
+        <button type="button" class="nav-btn" data-tab="research"><span>2. Research Station &amp; Borg</span><span class="badge" id="b-borg">0</span></button>
+        <button type="button" class="nav-btn" data-tab="ocr"><span>3. OCR &amp; Vision Lab</span><span class="badge">CV5</span></button>
+        <button type="button" class="nav-btn" data-tab="camera"><span>4. Camera &amp; Artwork Studio</span><span class="badge">SVG</span></button>
+        <button type="button" class="nav-btn" data-tab="video"><span>5. H.264 Video Studio</span><span class="badge">MP4</span></button>
+      </nav>
+      <div class="card" style="margin-top:auto;">
+        <div class="kicker">SOVEREIGN STATUS</div>
+        <div class="mono" id="cap-summary">Probing local stack...</div>
+        <div class="row">
+          <button type="button" class="btn" id="btn-theme-dark">Dark</button>
+          <button type="button" class="btn" id="btn-theme-light">Light</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- TAB 1: HNC MIRROR-CLONE PING-PONG ARENA -->
+      <section class="view" id="tab-arena">
+        <div class="panel hero">
+          <div class="kicker">HNC ADVERSARIAL MIRROR-CLONE PING-PONG WAR-GAME · WINNER TAKES ALL</div>
+          <h1>Alpha (Aureon Sovereign) vs. Omega (Opposite Mirror Rival)</h1>
+          <p class="muted">A full mirror clone of Aureon runs the opposite competing business head-to-head across 8 battlegrounds, firing live counter-attacks until Bayesian Win Probability P(Alpha) &ge; 90% and zero half-baked gaps remain — assimilating every winning move into Borg.</p>
+          <div class="row">
+            <input type="text" id="arena-prompt" class="grow" value="Build a Fortune-500 Corporate Business OS & Creative OCR/Camera/Video Studio for R&A Consulting (Aureon Zorza Technologies)">
+            <select id="arena-domain">
+              <option value="auto">Domain: Auto-Detect</option>
+              <option value="creative_media_studio">Creative / OCR / Video Studio</option>
+              <option value="saas_app">Enterprise SaaS / CRM</option>
+              <option value="website">Interactive Website</option>
+              <option value="game">3D / ECS Game</option>
+              <option value="ai_developer_tool">AI Developer Tool</option>
+            </select>
+            <button type="button" class="btn purple" id="btn-run-arena">Launch Winner-Takes-All Ping-Pong Duel</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="arena-kpis"></div>
+        <div class="panel">
+          <h2>Bayesian Win Probability P(Alpha) &amp; HNC Coherence &Gamma; Convergence Curve</h2>
+          <div id="arena-svg-host"></div>
+        </div>
+        <div class="panel">
+          <h2>8-Battleground Alpha vs. Opposite Mirror Clone Scoreboard</h2>
+          <div tabindex="0" role="region" aria-label="Mirror Clone Arena Scoreboard" class="table-wrapper">
+            <table>
+              <thead><tr><th>Battleground</th><th>Weight</th><th>Alpha (Aureon)</th><th>Omega (Mirror Rival)</th><th>Margin</th><th>Winner</th></tr></thead>
+              <tbody id="arena-matrix-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Round-by-Round Ping-Pong Attack &amp; Counter-Evolution Log</h2>
+          <div id="arena-rounds-cards" class="cards"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DEEP COMPETITOR RESEARCH STATION & BORG COLLECTIVE VAULT -->
+      <section class="view" id="tab-research" hidden>
+        <div class="panel hero">
+          <div class="kicker">NO STONE UNTURNED · MULTI-DOMAIN COMPETITOR HARVESTER -> BORG COLLECTIVE</div>
+          <h1>Automated Market, Design &amp; Content Research Station</h1>
+          <div class="row">
+            <input type="text" id="res-prompt" class="grow" value="Design artwork, OCR image recognition, camera suite and H.264 video studio">
+            <label class="row muted"><input type="checkbox" id="res-network"> Live Web Scan</label>
+            <button type="button" class="btn primary" id="btn-run-research">Run Deep Research &amp; Assimilate to Borg</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="res-kpis"></div>
+        <div class="panel">
+          <h2>Borg Collective Reference Vault &amp; Mirror Arena Playbooks</h2>
+          <div id="borg-vault-cards" class="cards"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: REAL NEURAL OCR & OPENCV 5.1 IMAGE RECOGNITION LAB -->
+      <section class="view" id="tab-ocr" hidden>
+        <div class="panel hero">
+          <div class="kicker">RAPIDOCR ONNX NEURAL OCR + OPENCV 5.1 VISUAL RECOGNITION</div>
+          <h1>OCR, Brand Palette, WCAG Contrast, Contour &amp; QR Inspector</h1>
+          <div class="row">
+            <input type="file" id="ocr-file-input" accept="image/png,image/jpeg,image/webp">
+            <button type="button" class="btn primary" id="btn-ocr-sample">Generate Brand Artwork &amp; Run Live OCR + CV</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="ocr-kpis"></div>
+        <div class="panel">
+          <h2>Dominant HEX Brand Palette &amp; Visual Telemetry</h2>
+          <div id="ocr-swatches" class="swatch-row"></div>
+          <pre id="ocr-text-out" class="pre-box">Click "Generate Brand Artwork & Run Live OCR + CV" or upload any PNG/JPG to inspect.</pre>
+        </div>
+      </section>
+
+      <!-- TAB 4: FULL CAMERA SUITE & PROCEDURAL ARTWORK STUDIO -->
+      <section class="view" id="tab-camera" hidden>
+        <div class="panel hero">
+          <div class="kicker">WEBRTC LIVE CAMERA + OPENCV HARDWARE PROBE + PROCEDURAL SVG/PNG ARTWORK</div>
+          <h1>Full Camera Suite &amp; Brand Artwork Generator</h1>
+          <div class="row">
+            <input type="text" id="art-brand" value="Aureon Zorza Technologies" style="min-width:260px;">
+            <input type="text" id="art-tagline" class="grow" value="Sovereign Fortune-500 AI & Creative Intelligence · Belfast UK">
+            <button type="button" class="btn primary" id="btn-gen-art">Synthesize Brand Pack (SVG + PNG + Tokens)</button>
+            <button type="button" class="btn" id="btn-probe-cam">Probe Hardware Cameras</button>
+          </div>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <h3>Generated Hero Artwork (1280x720 PNG)</h3>
+            <img id="art-preview-img" class="preview-img" alt="Generated brand hero artwork" hidden>
+            <pre id="art-audit-out" class="pre-box">Click "Synthesize Brand Pack" to generate vector SVG logo, 720p banner PNG & design tokens audited by OCR+CV.</pre>
+          </div>
+          <div class="card">
+            <h3>Hardware &amp; WebRTC Camera Suite</h3>
+            <video id="cam-video" autoplay playsinline muted></video>
+            <pre id="cam-status-out" class="pre-box">Click "Probe Hardware Cameras" to enumerate OpenCV capture devices.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: AUTOMATED H.264 VIDEO STUDIO -->
+      <section class="view" id="tab-video" hidden>
+        <div class="panel hero">
+          <div class="kicker">LOCAL FFMPEG H.264 VIDEO STUDIO + POST-RENDER OPENCV &amp; OCR FRAME QA</div>
+          <h1>Multi-Scene Storyboard Video Renderer</h1>
+          <div class="row">
+            <input type="text" id="vid-title1" class="grow" value="Aureon-OS Creative & Mirror-Clone Research Station">
+            <input type="text" id="vid-sub1" class="grow" value="Real RapidOCR, OpenCV 5.1, Camera Suite & Winner-Takes-All Arena">
+            <button type="button" class="btn success" id="btn-render-video">Render Verified H.264 MP4 Video</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Rendered Video Preview &amp; OpenCV/OCR Readback Verification</h2>
+          <video id="studio-video-player" controls hidden></video>
+          <pre id="video-render-out" class="pre-box">Click "Render Verified H.264 MP4 Video" to encode a real playable MP4 locally via ffmpeg and verify frames via OpenCV + OCR.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+    const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+
+    async function fetchJson(url, opts) {
+      const r = await fetch(url, opts);
+      return await r.json();
+    }
+
+    function switchTab(id) {
+      for (const b of $$(".nav-btn")) b.setAttribute("aria-current", b.dataset.tab === id ? "page" : "false");
+      for (const v of $$(".view")) v.hidden = v.id !== `tab-${id}`;
+    }
+    for (const b of $$(".nav-btn")) b.addEventListener("click", () => switchTab(b.dataset.tab));
+
+    $("#btn-theme-dark").addEventListener("click", () => { document.querySelector('meta[name="color-scheme"]').content = "dark"; try { localStorage.setItem("aureon-media-theme", "dark"); } catch (_e) {} });
+    $("#btn-theme-light").addEventListener("click", () => { document.querySelector('meta[name="color-scheme"]').content = "light"; try { localStorage.setItem("aureon-media-theme", "light"); } catch (_e) {} });
+
+    function renderArenaCurve(report) {
+      const host = $("#arena-svg-host");
+      host.replaceChildren();
+      const pts = [{ r: 0, p: report.initial_metrics.win_probability, g: report.initial_metrics.hnc_coherence_gamma }];
+      for (const rd of (report.ping_pong_rounds || [])) pts.push({ r: rd.round, p: rd.metrics.win_probability, g: rd.metrics.hnc_coherence_gamma });
+      const NS = "http://www.w3.org/2000/svg";
+      const W = 720, H = 200, padL = 52, padR = 24, padT = 18, padB = 34;
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.style.width = "100%";
+      svg.style.maxHeight = "210px";
+      const sx = (i) => padL + (i / Math.max(1, pts.length - 1)) * (W - padL - padR);
+      const sy = (v) => H - padB - Math.max(0, Math.min(1, v)) * (H - padT - padB);
+      const mkPath = (key, col) => {
+        const d = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sy(pt[key]).toFixed(1)}`).join(" ");
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", col);
+        p.setAttribute("stroke-width", "3.5");
+        return p;
+      };
+      // 90% winner threshold guide line
+      const th = document.createElementNS(NS, "line");
+      th.setAttribute("x1", String(padL)); th.setAttribute("x2", String(W - padR));
+      th.setAttribute("y1", sy(0.9).toFixed(1)); th.setAttribute("y2", sy(0.9).toFixed(1));
+      th.setAttribute("stroke", "#34d399"); th.setAttribute("stroke-dasharray", "5 4"); th.setAttribute("opacity", "0.65");
+      svg.append(th, mkPath("p", "#38bdf8"), mkPath("g", "#a78bfa"));
+      pts.forEach((pt, i) => {
+        const c = document.createElementNS(NS, "circle");
+        c.setAttribute("cx", sx(i).toFixed(1)); c.setAttribute("cy", sy(pt.p).toFixed(1)); c.setAttribute("r", "5"); c.setAttribute("fill", "#38bdf8");
+        const tx = document.createElementNS(NS, "text");
+        tx.setAttribute("x", sx(i).toFixed(1)); tx.setAttribute("y", String(H - 10)); tx.setAttribute("text-anchor", "middle");
+        tx.setAttribute("fill", "currentColor"); tx.setAttribute("font-size", "11");
+        tx.textContent = i === 0 ? "Init" : `R${pt.r} (${Math.round(pt.p * 100)}%)`;
+        svg.append(c, tx);
+      });
+      host.append(svg);
+    }
+
+    async function runArenaDuel() {
+      const prompt = $("#arena-prompt").value;
+      const domain = $("#arena-domain").value;
+      const rep = await fetchJson("/api/arena/duel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, domain, allow_network: false, max_rounds: 6 }),
+      });
+      const fm = rep.final_metrics || {};
+      const im = rep.initial_metrics || {};
+      $("#b-arena").textContent = `${Math.round((fm.win_probability || 0) * 100)}%`;
+      const kg = $("#arena-kpis");
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Verdict", rep.verdict || "DONE"],
+        ["P(Alpha Wins)", `${Math.round((im.win_probability || 0) * 100)}% -> ${Math.round((fm.win_probability || 0) * 100)}%`],
+        ["HNC Coherence Gamma", `${fm.hnc_coherence_gamma || 0}`],
+        ["Ping-Pong Rounds", `${rep.rounds_executed || 0} rounds`],
+        ["No-Half-Baked Gate", rep.half_baked_gate_passed ? "PASS (0 Weak)" : "NEEDS WORK"],
+      ]) {
+        const box = el("div", "kpi");
+        box.append(el("span", "", k), el("strong", "", v));
+        kg.append(box);
+      }
+      renderArenaCurve(rep);
+      const tb = $("#arena-matrix-tbody");
+      tb.replaceChildren();
+      for (const row of (rep.dimension_matrix || [])) {
+        const tr = document.createElement("tr");
+        const tdW = document.createElement("td");
+        tdW.append(el("span", row.winner === "ALPHA" ? "pill" : "pill warn", row.winner));
+        tr.append(
+          el("td", "", row.label),
+          el("td", "mono", `${Math.round(row.weight * 100)}%`),
+          el("td", "mono", row.alpha_final.toFixed(2)),
+          el("td", "mono", row.omega_final.toFixed(2)),
+          el("td", "mono", `${row.margin >= 0 ? "+" : ""}${row.margin.toFixed(2)}`),
+          tdW,
+        );
+        tb.append(tr);
+      }
+      const rc = $("#arena-rounds-cards");
+      rc.replaceChildren();
+      for (const rd of (rep.ping_pong_rounds || [])) {
+        const card = el("article", "card");
+        const m = rd.metrics || {};
+        card.append(el("strong", "", `Round ${rd.round} · P(Win)=${Math.round((m.win_probability || 0) * 100)}% · Gamma=${m.hnc_coherence_gamma} · ΔH=${rd.shannon_info_gain_bits}b`));
+        for (const atk of (rd.omega_pong_attacks || [])) {
+          card.append(el("div", "muted", `PONG [Omega]: ${atk.label} — ${atk.attack_thesis}`));
+        }
+        for (const cnt of (rd.alpha_ping_counters || [])) {
+          card.append(el("div", "mono", `PING [Alpha +${cnt.gain.toFixed(2)}]: ${cnt.architectural_upgrade}`));
+        }
+        rc.append(card);
+      }
+      loadBorgOverview();
+    }
+
+    async function loadBorgOverview() {
+      const data = await fetchJson("/api/borg/overview");
+      const mTotal = (data.market_vault || {}).total_in_vault || 0;
+      const aTotal = (data.arena_playbooks || {}).total_in_vault || 0;
+      $("#b-borg").textContent = `${mTotal + aTotal}`;
+      const host = $("#borg-vault-cards");
+      host.replaceChildren();
+      for (const pl of ((data.arena_playbooks || {}).matches || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill info", `ARENA PLAYBOOK · ${pl.domain}`),
+          el("strong", "", `${pl.duel_id} · P(win)=${Math.round((pl.win_probability || 0) * 100)}% · Gamma=${pl.hnc_coherence_gamma}`),
+          el("div", "muted", pl.prompt || ""),
+        );
+        host.append(c);
+      }
+      for (const mr of ((data.market_vault || {}).matches || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill", `MARKET REF · ${mr.domain}`),
+          el("strong", "", `${mr.reference_id} · ${(mr.competitor_names || []).slice(0, 3).join(", ")}`),
+          el("div", "muted", `Signals: ${(mr.signals || []).slice(0, 6).join(", ")}`),
+        );
+        host.append(c);
+      }
+    }
+
+    async function runResearch() {
+      const rep = await fetchJson("/api/research/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: $("#res-prompt").value, allow_network: $("#res-network").checked }),
+      });
+      const rm = rep.readiness_metrics || {};
+      const kg = $("#res-kpis");
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Domain", rep.domain],
+        ["Verdict", rm.verdict],
+        ["Completeness", `${Math.round((rm.overall_completeness || 0) * 100)}%`],
+        ["Research Depth", `${Math.round((rm.research_depth_score || 0) * 100)}%`],
+        ["Media Stack", `${Math.round((rm.media_stack_readiness || 0) * 100)}%`],
+      ]) {
+        const b = el("div", "kpi");
+        b.append(el("span", "", k), el("strong", "", String(v)));
+        kg.append(b);
+      }
+      loadBorgOverview();
+    }
+
+    function renderOcrResult(res) {
+      const kg = $("#ocr-kpis");
+      kg.replaceChildren();
+      const ocr = res.ocr || {};
+      const vm = res.visual_metrics || {};
+      for (const [k, v] of [
+        ["OCR Engine", ocr.engine || "none"],
+        ["OCR Lines", `${ocr.lines_count || 0} (${Math.round((ocr.mean_confidence || 0) * 100)}% conf)`],
+        ["Design Craft", `${res.design_craft_score || 0}/100`],
+        ["WCAG Contrast", `${res.wcag_max_contrast || 0}:1 (${res.wcag_aa_pass ? "AA PASS" : "LOW"})`],
+        ["UI Regions / dHash", `${vm.detected_ui_regions || 0} · ${String(vm.dhash_64 || "").slice(0, 8)}`],
+      ]) {
+        const b = el("div", "kpi");
+        b.append(el("span", "", k), el("strong", "", String(v)));
+        kg.append(b);
+      }
+      const sw = $("#ocr-swatches");
+      sw.replaceChildren();
+      for (const col of (res.dominant_palette || [])) {
+        const item = el("div", "swatch");
+        const dot = el("span", "swatch-dot");
+        dot.style.background = col.hex;
+        item.append(dot, document.createTextNode(`${col.hex} (${col.share_pct}%)`));
+        sw.append(item);
+      }
+      $("#ocr-text-out").textContent = ocr.full_text || JSON.stringify(res, null, 2);
+    }
+
+    async function generateArtwork(alsoShowInOcr) {
+      const res = await fetchJson("/api/artwork/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brand_name: $("#art-brand").value, tagline: $("#art-tagline").value }),
+      });
+      if (res.visual_ocr_audit) renderOcrResult(res.visual_ocr_audit);
+      const img = $("#art-preview-img");
+      if (img) {
+        img.src = `/api/artifact/brand_hero_banner.png?t=${Date.now()}`;
+        img.hidden = false;
+      }
+      $("#art-audit-out").textContent = JSON.stringify({
+        ok: res.ok, brand: res.brand, files: res.files,
+        design_craft_score: (res.visual_ocr_audit || {}).design_craft_score,
+        ocr_lines: ((res.visual_ocr_audit || {}).ocr || {}).lines_count,
+      }, null, 2);
+      if (alsoShowInOcr) switchTab("ocr");
+    }
+
+    $("#ocr-file-input").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const b64 = String(reader.result || "").split(",")[1] || "";
+        const res = await fetchJson("/api/ocr/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_b64: b64 }),
+        });
+        renderOcrResult(res);
+      };
+      reader.readAsDataURL(f);
+    });
+
+    $("#btn-run-arena").addEventListener("click", runArenaDuel);
+    $("#btn-run-research").addEventListener("click", runResearch);
+    $("#btn-ocr-sample").addEventListener("click", () => generateArtwork(true));
+    $("#btn-gen-art").addEventListener("click", () => generateArtwork(false));
+    $("#btn-probe-cam").addEventListener("click", async () => {
+      const res = await fetchJson("/api/camera/probe");
+      $("#cam-status-out").textContent = JSON.stringify(res, null, 2);
+    });
+    $("#btn-render-video").addEventListener("click", async () => {
+      $("#video-render-out").textContent = "Rendering H.264 MP4 via local ffmpeg & running OpenCV/OCR frame QA...";
+      const res = await fetchJson("/api/video/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scenes: [
+            { badge: "SCENE 1", title: $("#vid-title1").value, subtitle: $("#vid-sub1").value, duration_sec: 1.5, accent_rgb: [56, 189, 248] },
+            { badge: "SCENE 2", title: "HNC Mirror-Clone Winner Takes All", subtitle: "Alpha vs Omega Ping-Pong -> Borg Assimilated", duration_sec: 1.5, accent_rgb: [167, 139, 250] },
+          ],
+        }),
+      });
+      $("#video-render-out").textContent = JSON.stringify(res, null, 2);
+      if (res.ok) {
+        const vp = $("#studio-video-player");
+        vp.src = `/api/artifact/studio_preview.mp4?t=${Date.now()}`;
+        vp.hidden = false;
+      }
+    });
+
+    // Startup hydration
+    (async function boot() {
+      const st = await fetchJson("/api/health");
+      const o = st.ocr_capabilities || {};
+      const c = st.camera_capabilities || {};
+      $("#cap-summary").textContent = `OCR: ${o.neural_ocr_ready ? "RapidOCR READY" : "off"} | CV: ${o.opencv_version || "off"} | FFmpeg: ${c.ffmpeg_video_studio_ready ? "READY" : "off"}`;
+      await runArenaDuel();
+    })();
+  </script>
+</body>
+</html>
+'''
+
+
+def create_creative_arena_server(
+    host: str = "127.0.0.1",
+    port: int = 0,
+    output_dir: str | Path | None = None,
+) -> ThreadingHTTPServer:
+    """Create a configured ThreadingHTTPServer for Aureon's Creative Research, OCR, Camera, Video & Mirror Arena Studio."""
+    out_root = Path(output_dir) if output_dir is not None else DEFAULT_STUDIO_OUT
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    class StudioHandler(BaseHTTPRequestHandler):
+        def log_message(self, fmt: str, *args: Any) -> None:
+            return
+
+        def _send_json(self, code: int, payload: Dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json(self) -> Dict[str, Any]:
+            n = int(self.headers.get("Content-Length", "0") or "0")
+            if n <= 0 or n > 12_000_000:
+                return {}
+            parsed = json.loads(self.rfile.read(n).decode("utf-8", errors="replace"))
+            return parsed if isinstance(parsed, dict) else {}
+
+        def do_GET(self) -> None:  # noqa: N802
+            path = urlparse(self.path).path
+            if path in ("", "/"):
+                raw = STUDIO_HTML.encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if path == "/favicon.ico":
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self.end_headers()
+                return
+            if path == "/api/health":
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "app": "aureon_creative_research_and_mirror_arena_studio",
+                        "ocr_capabilities": OCRAndVisualRecognizer.capabilities(),
+                        "camera_capabilities": CameraAndVideoStudioEngine.probe_camera_suite(max_indices=1),
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+                return
+            if path == "/api/camera/probe":
+                self._send_json(HTTPStatus.OK, CameraAndVideoStudioEngine.probe_camera_suite(max_indices=3))
+                return
+            if path == "/api/borg/overview":
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "market_vault": BorgReplicatorEngine.recall_market_references("", limit=8),
+                        "arena_playbooks": BorgReplicatorEngine.recall_arena_playbooks("", limit=8),
+                    },
+                )
+                return
+            if path.startswith("/api/artifact/"):
+                fname = Path(path.split("/api/artifact/", 1)[1]).name
+                target = (out_root / fname).resolve()
+                if not str(target).startswith(str(out_root.resolve())) or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                mime = {
+                    ".png": "image/png",
+                    ".svg": "image/svg+xml",
+                    ".mp4": "video/mp4",
+                    ".json": "application/json; charset=utf-8",
+                }.get(target.suffix.lower(), "application/octet-stream")
+                raw = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "unknown_route"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            path = urlparse(self.path).path
+            try:
+                body = self._read_json()
+                if path == "/api/arena/duel":
+                    rep = run_hnc_mirror_clone_arena(
+                        str(body.get("prompt") or "Enterprise Creative & SaaS System"),
+                        domain=str(body.get("domain") or "auto"),
+                        allow_network=bool(body.get("allow_network", False)),
+                        max_rounds=int(body.get("max_rounds") or 6),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/research/run":
+                    rep = run_deep_content_and_competitor_research_station(
+                        str(body.get("prompt") or "Creative OCR Camera Video Studio"),
+                        domain=str(body.get("domain") or "auto"),
+                        allow_network=bool(body.get("allow_network", False)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/ocr/analyze":
+                    b64 = str(body.get("image_b64") or "")
+                    if not b64:
+                        self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "image_b64 is required"})
+                        return
+                    img_bytes = base64.b64decode(b64)
+                    self._send_json(HTTPStatus.OK, OCRAndVisualRecognizer.analyze_image(img_bytes, run_ocr=True))
+                    return
+                if path == "/api/artwork/generate":
+                    res = CameraAndVideoStudioEngine.generate_brand_artwork_pack(
+                        str(body.get("brand_name") or "Aureon Zorza Technologies"),
+                        out_root,
+                        tagline=str(body.get("tagline") or "Sovereign Local AI & Creative Studio"),
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                    return
+                if path == "/api/video/render":
+                    scenes = body.get("scenes") if isinstance(body.get("scenes"), list) else []
+                    res = CameraAndVideoStudioEngine.render_storyboard_video(
+                        scenes,
+                        out_root / "studio_preview.mp4",
+                        width=1280,
+                        height=720,
+                        fps=12,
+                        verify_with_ocr=True,
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                    return
+                self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "unknown_route"})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+
+    srv = ThreadingHTTPServer((host, int(port)), StudioHandler)
+    srv.daemon_threads = True
+    return srv
+
+
+def main() -> None:
+    srv = create_creative_arena_server("127.0.0.1", 0)
+    port = int(srv.server_address[1])
+    url = f"http://127.0.0.1:{port}/"
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    for _ in range(25):
+        try:
+            with urllib.request.urlopen(f"{url}api/health", timeout=1.0) as r:
+                if r.status == 200:
+                    break
+        except Exception:
+            time.sleep(0.1)
+    print(f"Aureon Creative Research, OCR/Camera/Video & HNC Mirror Arena Studio live at {url}", flush=True)
+    if os.environ.get("AUREON_DISABLE_WINDOW_SPAWN") != "1":
+        browser = shutil.which("msedge") or shutil.which("chrome")
+        if browser:
+            subprocess.Popen([browser, f"--app={url}", "--window-size=1320,820"], close_fds=True)
+        else:
+            webbrowser.open(url)
+    try:
+        th.join()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+__all__ = ["create_creative_arena_server", "main"]
+
+if __name__ == "__main__":
+    main()

@@ -268,6 +268,45 @@ def finalize_workspace_swarm_and_scale(
         except Exception:
             pass
 
+        # HNC Mirror-Clone Ping-Pong War-Game Drone (Alpha vs Opposite Mirror Rival -> Winner-Takes-All Gate!)
+        try:
+            from aureon.intelligence.hnc_mirror_arena import run_hnc_mirror_clone_arena
+
+            ta_duel = time.perf_counter()
+            arena_path = root / "arena_duel.json"
+            arena_doc = run_hnc_mirror_clone_arena(
+                prompt,
+                domain=str(mkt_summary.get("domain") or system_kind),
+                allow_network=False,
+                assimilate_to_borg=True,
+            )
+            arena_path.write_text(json.dumps(arena_doc, indent=2), encoding="utf-8")
+            fm = arena_doc.get("final_metrics") or {}
+            extra_drones.append({
+                "drone_id": "drone_hnc_mirror_arena",
+                "layer": "L7",
+                "wave": 3,
+                "piece": (
+                    f"HNC Mirror-Clone Ping-Pong Arena ({arena_doc.get('rounds_executed', 0)} rounds · "
+                    f"P(win)={round(float(fm.get('win_probability', 0)) * 100, 1)}% · "
+                    f"Gamma={fm.get('hnc_coherence_gamma', 0)})"
+                ),
+                "status": "PASS" if arena_doc.get("half_baked_gate_passed") else "FAIL",
+                "files": ["arena_duel.json"],
+                "files_count": 1,
+                "lines": len(arena_path.read_text(encoding="utf-8", errors="ignore").splitlines()),
+                "detail": (
+                    f"verdict={arena_doc.get('verdict')}, winner={arena_doc.get('winner')}, "
+                    f"min_dim={fm.get('min_dimension_score', 0)}"
+                ),
+                "elapsed_ms": int((time.perf_counter() - ta_duel) * 1000),
+            })
+            mkt_summary["mirror_arena_verdict"] = arena_doc.get("verdict")
+            mkt_summary["mirror_arena_win_prob"] = fm.get("win_probability")
+            mkt_summary["mirror_arena_gamma"] = fm.get("hnc_coherence_gamma")
+        except Exception:
+            pass
+
     if enable_polyglot_and_assets and prompt and system_kind in ("game", "saas", "website", "app"):
         from aureon.intelligence.polyglot_language_learner import synthesize_polyglot_stack
         from aureon.intelligence.procedural_scale_pipeline import (

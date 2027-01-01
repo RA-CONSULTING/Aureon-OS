@@ -601,6 +601,25 @@ class BorgReplicatorEngine:
         except Exception:
             pass
 
+        # 3A-1. Borg HNC Mirror-Clone Arena Winning Playbooks (always available locally!)
+        try:
+            arena_recall = self.recall_arena_playbooks(goal, limit=3)
+            if arena_recall.get("matches"):
+                sources_consulted.append("borg_mirror_arena_playbooks")
+                for pl in arena_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_mirror_arena_playbooks",
+                            "title": f"[ARENA {pl.get('domain', 'general')}] {pl.get('verdict', 'WIN')} P(win)={pl.get('win_probability', 0):.2f}",
+                            "summary": " | ".join(
+                                str(u.get("architectural_upgrade") or "")[:90]
+                                for u in (pl.get("winning_upgrades") or [])[:3]
+                            ),
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -1359,6 +1378,166 @@ class BorgReplicatorEngine:
             "matches": top,
             "reusable_signals": reusable_signals,
             "reusable_oss": reusable_oss[:8],
+        }
+
+    @staticmethod
+    def arena_ledger_path(ledger_path: Path | None = None) -> Path:
+        if ledger_path is not None:
+            return Path(ledger_path)
+        env_p = os.environ.get("AUREON_BORG_ARENA_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_mirror_arena_ledger.jsonl"
+
+    @classmethod
+    def assimilate_arena_victory(
+        cls,
+        arena_report: Dict[str, Any],
+        *,
+        ledger_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Permanently assimilate an HNC Mirror-Clone Ping-Pong Arena victory into Borg + 64-bit Mycelia."""
+        lpath = cls.arena_ledger_path(ledger_path)
+        lpath.parent.mkdir(parents=True, exist_ok=True)
+        duel_id = str(arena_report.get("duel_id") or "")
+        domain = str(arena_report.get("domain") or "saas_app")
+        fm = dict(arena_report.get("final_metrics") or {})
+        upgrades = list(arena_report.get("winning_upgrades_blueprint") or [])
+
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if lpath.is_file():
+            for ln in lpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("duel_id") or ""))
+                except Exception:
+                    continue
+
+        row = {
+            "schema": "aureon.borg_mirror_arena_playbook.v1",
+            "duel_id": duel_id,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "domain": domain,
+            "prompt": str(arena_report.get("prompt") or "")[:240],
+            "winner": str(arena_report.get("winner") or ""),
+            "verdict": str(arena_report.get("verdict") or ""),
+            "rounds_executed": int(arena_report.get("rounds_executed") or 0),
+            "win_probability": float(fm.get("win_probability") or 0.0),
+            "hnc_coherence_gamma": float(fm.get("hnc_coherence_gamma") or 0.0),
+            "min_dimension_score": float(fm.get("min_dimension_score") or 0.0),
+            "winning_upgrades": upgrades[:8],
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if duel_id and duel_id not in existing_ids:
+            with lpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            up_txt = "; ".join(str(u.get("architectural_upgrade") or "")[:75] for u in upgrades[:4])
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_mirror_arena",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"HNC Mirror Arena Playbook [{domain}] P(win)={row['win_probability']:.2f}",
+                    "snippet": f"Winner={row['winner']} | Gamma={row['hnc_coherence_gamma']:.3f} | Upgrades={up_txt}",
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_mirror_arena",
+                    topic="aureon.hnc.mirror_arena_completed",
+                    payload={
+                        "duel_id": duel_id,
+                        "domain": domain,
+                        "winner": row["winner"],
+                        "win_probability": row["win_probability"],
+                        "gamma": row["hnc_coherence_gamma"],
+                        "total_arena_playbooks": total_rows,
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "enabled": True,
+            "duel_id": duel_id,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_arena_playbooks": total_rows,
+            "ledger_path": str(lpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_arena_playbooks(
+        cls,
+        query: str = "",
+        *,
+        domain: str = "",
+        limit: int = 5,
+        ledger_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall prior winning HNC Mirror-Clone Arena counter-playbooks from Borg."""
+        lpath = cls.arena_ledger_path(ledger_path)
+        if not lpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in lpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            sc = 6 if (domain and str(r.get("domain") or "") == domain) else 0
+            hay = " ".join([
+                str(r.get("domain") or ""),
+                str(r.get("prompt") or ""),
+                " ".join(str(u.get("architectural_upgrade") or "") for u in (r.get("winning_upgrades") or [])),
+            ]).lower()
+            sc += sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not (query or domain):
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "ledger_path": str(lpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
         }
 
     @staticmethod

@@ -406,6 +406,56 @@ COMPETITOR_CATALOG: Dict[str, List[Dict[str, Any]]] = {
             "weaknesses_we_beat": "Network transport only — Aureon combines signed knowledge spores, Borg recall & cooperative task swarms",
         },
     ],
+    "creative_media_studio": [
+        {
+            "name": "Figma",
+            "category": "Collaborative UI/UX Design & Design Tokens",
+            "url": "https://www.figma.com",
+            "typical_monthly_gbp": 120,
+            "pricing_note": "£12–£75/editor/mo cloud seats",
+            "signature_strengths": [
+                "Vector design systems, tokens & interactive prototypes",
+                "Component inspection & multi-viewport layouts",
+            ],
+            "weaknesses_we_beat": "Cloud subscription lock-in without built-in OCR, OpenCV inspection, camera suite or H.264 video rendering",
+        },
+        {
+            "name": "Canva",
+            "category": "Brand Artwork, Templates & Social Content Studio",
+            "url": "https://www.canva.com",
+            "typical_monthly_gbp": 100,
+            "pricing_note": "£10–£30/user/mo teams + AI add-on",
+            "signature_strengths": [
+                "Fast brand kits, social graphics & visual presentations",
+                "Unified image/video template workflow",
+            ],
+            "weaknesses_we_beat": "Cloud-only template rent vs 100% local algorithmic SVG/PNG brand artwork + automated WCAG/OCR auditing",
+        },
+        {
+            "name": "Adobe Creative Cloud",
+            "category": "Enterprise Photo, Vector & Video Production Suite",
+            "url": "https://www.adobe.com",
+            "typical_monthly_gbp": 240,
+            "pricing_note": "£57–£85/user/mo recurring lock-in",
+            "signature_strengths": [
+                "End-to-end imaging, graphics, camera processing & video editing",
+                "Industry-standard creative pipelines",
+            ],
+            "weaknesses_we_beat": "Heavy recurring seat fees & cloud DRM vs local sovereign RapidOCR + OpenCV 5.1 + ffmpeg Video Studio + Borg research",
+        },
+        {
+            "name": "Runway",
+            "category": "AI Video Generation & Creative Research Studio",
+            "url": "https://runwayml.com",
+            "typical_monthly_gbp": 95,
+            "pricing_note": "£15–£95+/mo credit burn",
+            "signature_strengths": [
+                "Automated storyboard-to-video creative workflows",
+                "Fast browser-based video previewing",
+            ],
+            "weaknesses_we_beat": "Per-second cloud credit rent vs local sovereign storyboard-to-H.264 Video Studio with OpenCV + OCR frame verification",
+        },
+    ],
 }
 
 BEAT_THE_COMPETITION_BLUEPRINTS: Dict[str, List[Dict[str, str]]] = {
@@ -444,6 +494,11 @@ BEAT_THE_COMPETITION_BLUEPRINTS: Dict[str, List[Dict[str, str]]] = {
     "p2p_mesh_network": [
         {"feature": "Signed Knowledge Spores + FTS5 Mesh Search + Cooperative Compute", "beats": "IPFS & Syncthing", "detail": "Peers relay newly learned languages, market dossiers, and verified code with Stage-0 QA peer review"},
     ],
+    "creative_media_studio": [
+        {"feature": "Real Local Neural OCR (RapidOCR ONNX) + OpenCV 5.1 Visual & Brand Auditor", "beats": "Canva & Figma (no built-in CV/OCR)", "detail": "Extracts text, bounding boxes, dominant HEX brand palettes, WCAG contrast, QR codes, UI contours & 64-bit dHash offline"},
+        {"feature": "Full Hardware/WebRTC Camera Suite + Procedural Brand Artwork + Verified H.264 Video Studio", "beats": "Adobe CC & Runway credit rent", "detail": "Synthesizes vector SVG + PNG artwork packs and renders verified playable H.264 MP4 storyboards locally at £0/mo"},
+        {"feature": "HNC Mirror-Clone Ping-Pong War-Game Arena + Borg 64-Bit Mycelia Assimilation", "beats": "Half-baked static design tools", "detail": "Duels every system against an opposite rival mirror clone until Bayesian win probability P(win) >= 90% and zero gaps remain"},
+    ],
 }
 
 
@@ -469,10 +524,16 @@ def detect_market_domain(prompt: str, explicit_domain: str = "") -> str:
         "consumer_app": "mobile_consumer_app",
         "p2p_mesh_network": "p2p_mesh_network",
         "p2p": "p2p_mesh_network",
+        "creative_media_studio": "creative_media_studio",
+        "creative": "creative_media_studio",
+        "media": "creative_media_studio",
+        "video_studio": "creative_media_studio",
     }
     if exp in alias_map and exp not in ("app", "auto", ""):
         return alias_map[exp]
     low = (prompt or "").lower()
+    if any(k in low for k in ("ocr", "camera suite", "video studio", "artwork", "image recognition", "design studio", "content research", "mirror clone", "ping pong")):
+        return "creative_media_studio"
     if any(k in low for k in ("peer to peer", "p2p", "spore mesh", "sporebook", "decentralized network", "mesh node")):
         return "p2p_mesh_network"
     if any(k in low for k in ("solar system", "orrery", "pendulum", "physics sandbox", "bell state", "quantum sim", "simulation", "visualizer", "lorentz")):
@@ -581,6 +642,8 @@ def _scan_github_oss_leaders(domain: str, prompt: str) -> List[Dict[str, Any]]:
             q = "open source booking notes productivity app"
         elif domain == "p2p_mesh_network":
             q = "peer to peer distributed knowledge mesh"
+        elif domain == "creative_media_studio":
+            q = "open source ocr computer vision video editor studio"
         elif any(k in low for k in ("erp", "invoice", "vat", "accounting")):
             q = "open source crm erp invoicing"
         else:
@@ -676,6 +739,7 @@ def scan_market_and_competitors(
         "simulation_science": 120,
         "game": 0,
         "p2p_mesh_network": 0,
+        "creative_media_studio": 555,
     }
     replaced_monthly_gbp = replaced_map.get(dom, 0)
     annual_savings_gbp = replaced_monthly_gbp * 12
