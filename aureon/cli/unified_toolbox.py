@@ -1778,6 +1778,153 @@ class UnifiedToolbox:
                 ["governance", "conscience", "alignment", "planet", "love"],
             ),
             (
+                "scan_ai_competitors_live",
+                "Scan the top 10 frontier AI companies live (Anthropic, OpenAI, Google Gemini/NotebookLM, Perplexity, Cursor, GitHub Copilot, Stability, Runway, ElevenLabs, n8n/Zapier) for what they do, what they do best, use cases & buyers.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.ai_competitor_intelligence_engine",
+                    fromlist=["scan_ai_competitors_live"],
+                ).scan_ai_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                ["competitors", "ai", "market_research", "buyers", "parity"],
+            ),
+            (
+                "audit_aureon_vs_ai_competitors",
+                "Live-introspect Aureon-OS modules & UnifiedToolbox against all 19 frontier AI platform capabilities to report honest BEFORE vs AFTER parity.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.ai_competitor_intelligence_engine",
+                    fromlist=["audit_aureon_vs_ai_competitors"],
+                ).audit_aureon_vs_ai_competitors(),
+                ["competitors", "parity", "audit", "capabilities"],
+            ),
+            (
+                "semantic_codebase_rag_search",
+                "Cursor @codebase parity: SQLite persistent Python AST symbol & Markdown hybrid BM25 + 256-dim semantic cosine vector search.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "top_k": {"type": "integer"},
+                        "rebuild_index": {"type": "boolean"},
+                    },
+                    "required": ["query"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["semantic_codebase_rag_search"],
+                ).semantic_codebase_rag_search(
+                    str(a.get("query") or ""),
+                    top_k=int(a.get("top_k") or 6),
+                    rebuild_index=bool(a.get("rebuild_index", False)),
+                ),
+                ["rag", "semantic_search", "codebase", "cursor", "embeddings", "ast"],
+            ),
+            (
+                "run_cited_deep_research",
+                "Perplexity / OpenAI Deep Research parity: live multi-source research (Wikipedia + GitHub + arXiv + Local RAG) with inline numbered [1][2] citations.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                        "max_sources": {"type": "integer"},
+                    },
+                    "required": ["question"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["run_cited_deep_research"],
+                ).run_cited_deep_research(
+                    str(a.get("question") or ""),
+                    allow_network=bool(a.get("allow_network", True)),
+                    max_sources=int(a.get("max_sources") or 8),
+                ),
+                ["deep_research", "citations", "perplexity", "web_research"],
+            ),
+            (
+                "create_notebooklm_audio_overview",
+                "Google NotebookLM parity: ingest local/Obsidian documents for strictly source-cited Q&A and synthesize a real 2-host conversational Audio Overview WAV podcast via Kokoro-82M.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "source_paths": {"type": "array", "items": {"type": "string"}},
+                        "topic_question": {"type": "string"},
+                        "synthesize_audio": {"type": "boolean"},
+                    },
+                    "required": ["source_paths"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["create_notebooklm_audio_overview"],
+                ).create_notebooklm_audio_overview(
+                    list(a.get("source_paths") or []),
+                    topic_question=str(a.get("topic_question") or "What are the key insights across these documents?"),
+                    synthesize_audio=bool(a.get("synthesize_audio", True)),
+                ),
+                ["notebooklm", "podcast", "audio_overview", "kokoro", "grounded_qa"],
+            ),
+            (
+                "mcp_jsonrpc_dispatch",
+                "Anthropic MCP (2025-03-26) JSON-RPC 2.0 server dispatcher exposing Aureon UnifiedToolbox tools, Obsidian resources & prompt templates under Stage-0 governance.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "method": {"type": "string"},
+                        "params": {"type": "object"},
+                    },
+                    "required": ["method"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["mcp_jsonrpc_dispatch"],
+                ).mcp_jsonrpc_dispatch(str(a.get("method") or "initialize"), dict(a.get("params") or {})),
+                ["mcp", "jsonrpc", "anthropic", "protocol", "tools"],
+            ),
+            (
+                "verify_sovereign_openai_gateway_live",
+                "Spin up Aureon's drop-in OpenAI-compatible multi-modal local HTTP gateway (/v1/models, JSON-Schema /v1/chat/completions, /v1/embeddings, /v1/images/generations, /v1/audio/speech, /mcp) and verify all endpoints live.",
+                {"type": "object", "properties": {"test_audio": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["verify_sovereign_openai_gateway_live"],
+                ).verify_sovereign_openai_gateway_live(test_audio=bool(a.get("test_audio", True))),
+                ["openai_api", "gateway", "rest", "embeddings", "structured_output", "mcp"],
+            ),
+            (
+                "execute_workflow_dag",
+                "n8n / Zapier parity: execute a declarative topological DAG workflow (triggers, UnifiedToolbox tools, RAG, conditionals, retries, artifact emission) with SHA-256 chained SQLite receipts.",
+                {"type": "object", "properties": {"workflow": {"type": "object"}}, "required": ["workflow"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["execute_workflow_dag"],
+                ).execute_workflow_dag(dict(a.get("workflow") or {})),
+                ["workflow", "dag", "n8n", "zapier", "automation"],
+            ),
+            (
+                "run_full_ai_competitor_parity_benchmark",
+                "Run Aureon's complete AI Competitor Reconnaissance -> Honest 19-Capability Parity Audit -> Live Proof of all 6 newly built subsystems -> Modern Web Guidance Chrome Studio -> Obsidian & Borg Sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "synthesize_podcast_audio": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_competitor_parity_suite",
+                    fromlist=["run_full_ai_competitor_parity_benchmark"],
+                ).run_full_ai_competitor_parity_benchmark(
+                    allow_network=bool(a.get("allow_network", True)),
+                    synthesize_podcast_audio=bool(a.get("synthesize_podcast_audio", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["competitors", "parity", "benchmark", "openai", "anthropic", "notebooklm", "perplexity", "cursor", "n8n"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

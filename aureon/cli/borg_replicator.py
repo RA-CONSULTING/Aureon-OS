@@ -3377,6 +3377,126 @@ class BorgReplicatorEngine:
             "matches": top,
         }
 
+
+    @staticmethod
+    def competitor_parity_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_COMPETITOR_PARITY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_competitor_parity_vault.jsonl"
+
+    @classmethod
+    def assimilate_competitor_parity_report(
+        cls,
+        parity_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate AI Competitor Intelligence & Parity Verification receipts into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.competitor_parity_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        rid = str(parity_summary.get("report_id") or "")
+        if not rid:
+            rid = "parity_" + hashlib.sha256(
+                f"{parity_summary.get('after_parity_pct')}|{parity_summary.get('live_proofs_passed')}|{time.time_ns()}".encode()
+            ).hexdigest()[:12]
+        row = {
+            "report_id": rid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "companies_analyzed": int(parity_summary.get("companies_analyzed") or 0),
+            "companies_live_verified": int(parity_summary.get("companies_live_verified") or 0),
+            "before_parity_pct": float(parity_summary.get("before_parity_pct") or 0.0),
+            "after_parity_pct": float(parity_summary.get("after_parity_pct") or 0.0),
+            "gaps_closed_count": int(parity_summary.get("gaps_closed_count") or 0),
+            "live_proofs_passed": int(parity_summary.get("live_proofs_passed") or 0),
+            "live_proofs_total": int(parity_summary.get("live_proofs_total") or 0),
+            "studio_html": str(parity_summary.get("studio_html") or ""),
+            "podcast_wav": str(parity_summary.get("podcast_wav") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_competitor_parity_suite",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"AI Competitor Parity {row['after_parity_pct']}% ({row['companies_analyzed']} companies)",
+                    "snippet": (
+                        f"Parity jumped {row['before_parity_pct']}% -> {row['after_parity_pct']}% "
+                        f"({row['gaps_closed_count']} gaps built, {row['live_proofs_passed']}/{row['live_proofs_total']} live proofs)"
+                    ),
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_competitor_parity_suite",
+                    topic="aureon.competitor_parity.verified",
+                    payload={
+                        "report_id": rid,
+                        "companies_analyzed": row["companies_analyzed"],
+                        "after_parity_pct": row["after_parity_pct"],
+                        "live_proofs_passed": row["live_proofs_passed"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "report_id": rid,
+            "assimilated": True,
+            "total_parity_reports": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_competitor_parity_reports(
+        cls,
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall recent AI Competitor Parity reports from Borg Vault."""
+        vpath = cls.competitor_parity_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""

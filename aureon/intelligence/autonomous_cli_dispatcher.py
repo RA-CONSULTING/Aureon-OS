@@ -125,6 +125,21 @@ _IMAGE_GEN_RE = re.compile(
     re.I,
 )
 
+_CITED_DEEP_RESEARCH_RE = re.compile(
+    r"\b(?:deep\s+research|cited\s+research|perplexity\s+(?:search|research)|research\s+with\s+citations)\s*(?:on|about|for|:)?\s+(.+)",
+    re.I,
+)
+
+_SEMANTIC_RAG_RE = re.compile(
+    r"\b(?:semantic(?:ally)?\s+(?:search|rag|lookup)|@codebase\s+search|vector\s+search\s+(?:the\s+)?codebase)\s*(?:for|:)?\s+(.+)",
+    re.I,
+)
+
+_COMPETITOR_PARITY_RE = re.compile(
+    r"\b(?:ai\s+competitor\s+parity|benchmark\s+(?:against\s+)?(?:other\s+)?ai\s+compan(?:y|ies)|compare\s+aureon\s+(?:to|against|with)\s+(?:openai|anthropic|competitors))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -547,6 +562,58 @@ def try_autonomous_cli_dispatch(
             "tools": ["generate_sovereign_image"],
             "sources": [str(img_r.get("image_png") or "")],
             "extra": {"image_receipt": img_r},
+        }
+
+    # 8C. Perplexity-Class Live Cited Deep Research (`deep research ...`)
+    m_res = _CITED_DEEP_RESEARCH_RE.search(norm)
+    if m_res:
+        from aureon.intelligence.sovereign_competitor_parity_suite import run_cited_deep_research
+
+        res_r = run_cited_deep_research(m_res.group(1).strip(" .?!"), allow_network=allow_network)
+        return {
+            "ok": bool(res_r.get("ok")),
+            "mode": "cited_deep_research",
+            "reply": str(res_r.get("report_markdown") or ""),
+            "tools": ["run_cited_deep_research"],
+            "sources": [str(c.get("url") or "") for c in (res_r.get("citations") or [])[:5]],
+            "extra": {"research_receipt": res_r},
+        }
+
+    # 8D. Cursor-Class Semantic Codebase Vector RAG (`semantic search ...`)
+    m_rag = _SEMANTIC_RAG_RE.search(norm)
+    if m_rag:
+        from aureon.intelligence.sovereign_competitor_parity_suite import semantic_codebase_rag_search
+
+        rag_r = semantic_codebase_rag_search(m_rag.group(1).strip(" .?!"), top_k=5)
+        lines = [f"## Aureon Hybrid Semantic Codebase RAG (`{rag_r.get('total_chunks_searched', 0)}` AST/doc chunks · `{rag_r.get('elapsed_ms', 0)}ms`)"]
+        for m in (rag_r.get("matches") or [])[:5]:
+            lines.append(f"- **`{m['file_path']}#{m['symbol']}`** (L{m['line_start']}-{m['line_end']}) · hybrid `{m['hybrid_score']}` (cos `{m['cosine_score']}`, bm25 `{m['bm25_score']}`)")
+        return {
+            "ok": bool(rag_r.get("ok")),
+            "mode": "semantic_codebase_rag",
+            "reply": "\n".join(lines),
+            "tools": ["semantic_codebase_rag_search"],
+            "sources": [str(m.get("file_path") or "") for m in (rag_r.get("matches") or [])[:5]],
+            "extra": {"rag_receipt": rag_r},
+        }
+
+    # 8E. AI Competitor Parity Intelligence & Scorecard
+    if _COMPETITOR_PARITY_RE.search(norm):
+        from aureon.intelligence.ai_competitor_intelligence_engine import audit_aureon_vs_ai_competitors
+
+        au = audit_aureon_vs_ai_competitors()
+        reply = (
+            f"## Aureon-OS vs Frontier AI Competitors — **{au['after_parity_pct']}% Parity ({au['after_parity_count']}/{au['total_capabilities']})**\n"
+            f"- **Before → After:** `{au['before_parity_pct']}%` → `{au['after_parity_pct']}%` (`{au['gaps_closed_count']}` real gaps closed locally)\n"
+            f"- **Unified Tools Registered:** `{au['registered_unified_tools_total']}` · **Cloud API Rent:** `£0/mo`"
+        )
+        return {
+            "ok": bool(au.get("ok")),
+            "mode": "ai_competitor_parity_audit",
+            "reply": reply,
+            "tools": ["audit_aureon_vs_ai_competitors"],
+            "sources": ["aureon/intelligence/ai_competitor_intelligence_engine.py"],
+            "extra": {"parity_audit": au},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,
