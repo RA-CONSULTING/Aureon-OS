@@ -1,5 +1,17 @@
 [
   {
+    "id": "aureon-os-agent-capabilities-register-2027",
+    "date": "2027-01-01",
+    "title": "Aureon OS expands inspectable local-first modules with incremental web governance",
+    "summary": "Aureon OS now maintains 6 documented autonomous capability suites (corporate structure, marketing, editorial clarity and web maintenance) published to an inspectable capabilities register under Director approval controls.",
+    "category": "Platform",
+    "investor_relevance": "Demonstrates compounding local-first engineering output with automated static audits, multi-viewport Chrome QA and human publish authority; not a claim of third-party certification.",
+    "source_name": "Aureon OS repository & capabilities register · updated 2027-01-01",
+    "source_label": "Inspect the capabilities register",
+    "source_url": "projects/aureon-os/capabilities/",
+    "next_validation": "Complete Director-approved Home.pl release publish and partner-scoped evaluations."
+  },
+  {
     "id": "academia-research-attention-20260820",
     "date": "2026-08-20",
     "title": "Published research sustained visible reach over the preceding year",

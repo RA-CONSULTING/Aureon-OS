@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aureon OS Agent Capabilities Register | Aureon Zorza</title>
+  <meta name="description" content="Inspectable register of local-first Aureon OS modules incrementally updated by authorised agent squads with static audits, Chrome QA and Director review.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#08111f">
+  <link rel="canonical" href="https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/">
+  <link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+  <link rel="manifest" href="../../../site.webmanifest">
+  <link rel="stylesheet" href="../../../styles.css?v=aureon-v45-20260820">
+  <link rel="stylesheet" href="../../../tokens.css?v=aureon-v45-20260820">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aureon Zorza Technologies">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:title" content="Aureon OS Agent Capabilities Register | Aureon Zorza">
+  <meta property="og:description" content="Inspectable register of local-first Aureon OS capabilities maintained incrementally under human governance and evidence review.">
+  <meta property="og:url" content="https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/">
+  <meta property="og:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <meta property="og:image:width" content="1672">
+  <meta property="og:image:height" content="941">
+  <meta property="og:image:alt" content="Aureon OS inspectable modular architecture and human approval controls">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Aureon OS Agent Capabilities Register | Aureon Zorza">
+  <meta name="twitter:description" content="Inspectable register of local-first Aureon OS capabilities maintained incrementally under human governance.">
+  <meta name="twitter:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "@id": "https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/#webpage",
+  "url": "https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/",
+  "name": "Aureon OS Autonomous Agent Capabilities | Aureon Zorza",
+  "description": "Inspectable register of local-first Aureon OS capabilities incrementally maintained by authorised autonomous agent squads under human governance.",
+  "inLanguage": "en-GB",
+  "dateModified": "2027-01-01",
+  "isPartOf": {
+    "@type": "WebSite",
+    "@id": "https://aureonzorzatechnologies.pl/#website",
+    "url": "https://aureonzorzatechnologies.pl/",
+    "name": "Aureon Zorza Technologies"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "@id": "https://aureonzorzatechnologies.pl/#organization",
+    "name": "R&A Consulting and Brokerage Services Ltd",
+    "alternateName": "Aureon Zorza Technologies",
+    "url": "https://aureonzorzatechnologies.pl/"
+  }
+}
+  </script>
+  <style>
+    .cap-tabs { margin-top: 1.5rem; }
+    .cap-tablist { display: flex; overflow-x: auto; gap: 0.35rem; border-bottom: 1px solid #cbd5e1; scroll-snap-type: inline proximity; }
+    .cap-tablist button { position: relative; flex: none; scroll-snap-align: start; background: transparent; color: #475569; border: none; padding: 0.7rem 1rem; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+    .cap-tablist button[aria-selected="true"] { color: #07131f; }
+    .cap-tablist button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 3px solid #07131f; }
+    .cap-tab-inner { padding-top: 1.25rem; }
+    .cap-table-wrap { overflow: auto; max-inline-size: 100%; max-block-size: 620px; border: 1px solid #cbd5e1; border-radius: 12px; container-type: inline-size; background: #ffffff; box-shadow: 0 4px 18px rgba(7,19,31,0.06); }
+    .cap-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; --label-2: "Capability Summary"; --label-3: "Verification Evidence"; --label-4: "Governance"; }
+    .cap-table thead { position: sticky; inset-block-start: 0; z-index: 2; background: #07131f; }
+    .cap-table thead th { color: #f8fafc !important; font-weight: 700; padding: 0.85rem 1rem; border-bottom: 2px solid #0f2942; text-align: left; }
+    .cap-table tbody th, .cap-table tbody td { padding: 0.85rem 1rem; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; color: #0f172a !important; background: #ffffff; overflow-wrap: anywhere; }
+    .cap-table tbody th { position: sticky; inset-inline-start: 0; background: #f8fafc !important; z-index: 1; min-width: 220px; }
+    .cap-table tbody th strong { color: #07131f !important; font-weight: 700; }
+    .cap-sub { font-size: 0.78rem; color: #475569 !important; font-weight: 400; margin-top: 0.22rem; }
+    .cap-pill { display: inline-flex; padding: 0.18rem 0.62rem; border-radius: 999px; background: #dcfce7; color: #065f46 !important; border: 1px solid #86efac; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+    @container (width < 600px) {
+      .cap-table, .cap-table thead, .cap-table tbody, .cap-table tr, .cap-table th, .cap-table td { display: block; width: 100%; box-sizing: border-box; white-space: normal !important; }
+      .cap-table thead { display: none; }
+      .cap-table tr { margin-block-end: 1rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.5rem; background: #ffffff; }
+      .cap-table tbody th { position: sticky; inset-block-start: 0; z-index: 2; background: #f1f5f9 !important; min-width: 0; border-radius: 6px; }
+      .cap-table td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
+      .cap-table td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
+      .cap-table td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
+    }
+  </style>
+</head>
+<body data-page="projects" class="platform-record-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="header">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand brand-lockup" href="../../../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Research &amp; evidence systems</small></span></a>
+      <div class="links"><a class="active" aria-current="page" data-nav="projects" href="../../../projects/">Platform</a><a data-nav="research" href="../../../research/">Research</a><a data-nav="publications" href="../../../publications/">Evidence</a><a data-nav="diligence" href="../../../diligence/">Diligence</a><a data-nav="about" href="../../../about/">Company</a><a class="nav-cta" data-nav="contact" href="../../../contact/">Contact</a></div>
+    </nav>
+  </header>
+  <main id="main-content">
+    <section class="platform-record-hero">
+      <div class="wrap">
+        <a class="breadcrumbs" href="../">Back to Aureon OS</a>
+        <div class="eyebrow eyebrow-gold">Aureon OS &middot; Incremental Agent Capabilities Register &middot; Updated 2027-01-01</div>
+        <h1>Inspectable local-first modules maintained under Director governance.</h1>
+        <p class="lead">This register tracks verified software modules built and maintained across Aureon OS. Every incremental update passes grammar and British English editorial checks, static site audits, multi-viewport Chrome verification and Director publish review before deployment to live hosting.</p>
+        <div class="actions">
+          <a class="btn primary" href="#capabilities-register">Browse 6 verified modules</a>
+          <a class="btn" href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener noreferrer">Inspect public source</a>
+          <a class="btn" href="../../../contact/">Request technical walkthrough</a>
+        </div>
+        <p class="platform-record-boundary"><strong>Evidence boundary:</strong> every entry reflects repository-verified software tests and local checks. External customer adoption, third-party certification and independent assurance remain clearly labelled as open where applicable.</p>
+      </div>
+    </section>
+
+    <section class="band" id="capabilities-register">
+      <div class="wrap">
+        <div class="section-head">
+          <div><div class="eyebrow">Live manifest &middot; data/agent_feature_releases.json</div><h2>Incremental features shipped across Aureon OS (6).</h2></div>
+          <p>Structured JSON metadata drives this page so authorised engineering, marketing, writing and operations squads can propose incremental website updates without breaking layout integrity or evidence discipline.</p>
+        </div>
+
+        <div class="cap-tabs">
+          <div class="cap-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Capabilities Views">
+            <button type="button" role="tab" id="cap-tab-table" aria-selected="true" focusgroupstart>Structured Register (6)</button>
+            <button type="button" role="tab" id="cap-tab-cards" aria-selected="false">Executive Summary Cards</button>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="cap-tab-table" tabindex="0">
+            <div class="cap-tab-inner">
+              <div tabindex="0" role="region" aria-label="Verified Aureon OS Capabilities Register" class="cap-table-wrap">
+                <table class="cap-table">
+                  <thead><tr><th>Module &amp; Owning Squad</th><th>Capability Summary</th><th>Verification Evidence</th><th>Governance &amp; Release</th></tr></thead>
+                  <tbody><tr><th><strong>Unified 5-Mailbox Executive Triage &amp; Encrypted Vault Bridge</strong><div class='cap-sub'>DIV-05: Finance, Office &amp; Director Comms &middot; S05_email_office</div></th><td>Monitors all 5 R&amp;A Consulting business mailboxes via OS-encrypted Windows DPAPI storage and strict STARTTLS, escalating urgent enquiries and alerts to the Director while keeping external replies strictly approval-gated.</td><td>5/5 mailboxes live connected · 4.2s cross-domain roundtrip · 0 exposed credentials</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr><tr><th><strong>16-Squad Full-Arsenal Autonomous Agent Ecosystem</strong><div class='cap-sub'>DIV-02: Platform Engineering &amp; Compute Ops &middot; S16_qc_organism_kaizen</div></th><td>Partitions every operational tool across 7 system layers into 16 accountable agent squads with Stage-0 AST security guards, 0.012ms Kill-Switch and SHA-256 tamper-proof ledgers.</td><td>48/48 live missions PASS · 100/100 codebase audit · 8/8 selftest pillars</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr><tr><th><strong>Autonomous Website Building, Maintenance &amp; Incremental Feature Hub</strong><div class='cap-sub'>DIV-03: Digital Presence, Websites &amp; Cloud Ops &middot; S04_websites_devops</div></th><td>Maintains corporate site Schema.org metadata, runs Desktop and Mobile Chrome QA, stages commit-bound Home.pl releases and lets authorised squads publish verified capability updates.</td><td>12/12 WebTech leaders researched · 0 static audit errors · 0px overflow</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr><tr><th><strong>Grammar, Spelling, British English Clarity &amp; Human-Voice Writing Suite</strong><div class='cap-sub'>DIV-05: Finance, Office &amp; Director Comms &middot; S05_email_office</div></th><td>Audits and polishes emails, prompts, PDF packs, UK grant bids and public tenders in crisp British English with 5-metric readability, mandatory criteria checks and low AI-screening risk.</td><td>12/12 writing leaders researched · 5/5 LOW AI risk · 6/6 grant &amp; tender criteria</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr><tr><th><strong>Sovereign Marketing, AdTech &amp; Multi-Touch Attribution Suite</strong><div class='cap-sub'>DIV-04: Commercial Growth &amp; Media Studios &middot; S09_brand_design_marketing</div></th><td>Produces 5 multi-format ad creatives, 6 UK ASA/CAP-compliant campaign packs, Z-Test CRO experiments, Hill-Curve Media Mix Optimisation and 100%-conserved Shapley attribution locally.</td><td>12/12 MarTech leaders researched · 7/7 Universal QC · £0 unapproved spend</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr><tr><th><strong>6-Division Competitor-Researched Operating Structure &amp; Director Channel</strong><div class='cap-sub'>DIV-06: Security, Governance &amp; Kaizen &middot; S01_executive_strategy</div></th><td>Maps 100% of Aureon OS tools across 6 Executive Divisions, 12 Departments and 16 Agent Squads with a 6-process RACI governance matrix and encrypted Director briefing routing.</td><td>10/10 benchmark leaders verified · 100% tool coverage · 0 orphans</td><td><span class='cap-pill'>Verified · Owner-Gated</span><div class='cap-sub'>2027-01-01</div></td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="cap-tab-cards" hidden="until-found">
+            <div class="cap-tab-inner">
+              <div class="decision-state-grid"><article class='decision-state-card provider'><span>DIV-05: Finance, Office &amp; Director Comms</span><strong>Unified 5-Mailbox Executive Triage &amp; Encrypted Vault Bridge</strong><p>Monitors all 5 R&amp;A Consulting business mailboxes via OS-encrypted Windows DPAPI storage and strict STARTTLS, escalating urgent enquiries and alerts to the Director while keeping external replies strictly approval-gated.</p><em>5/5 mailboxes live connected · 4.2s cross-domain roundtrip · 0 exposed credentials</em></article><article class='decision-state-card provider'><span>DIV-02: Platform Engineering &amp; Compute Ops</span><strong>16-Squad Full-Arsenal Autonomous Agent Ecosystem</strong><p>Partitions every operational tool across 7 system layers into 16 accountable agent squads with Stage-0 AST security guards, 0.012ms Kill-Switch and SHA-256 tamper-proof ledgers.</p><em>48/48 live missions PASS · 100/100 codebase audit · 8/8 selftest pillars</em></article><article class='decision-state-card provider'><span>DIV-03: Digital Presence, Websites &amp; Cloud Ops</span><strong>Autonomous Website Building, Maintenance &amp; Incremental Feature Hub</strong><p>Maintains corporate site Schema.org metadata, runs Desktop and Mobile Chrome QA, stages commit-bound Home.pl releases and lets authorised squads publish verified capability updates.</p><em>12/12 WebTech leaders researched · 0 static audit errors · 0px overflow</em></article><article class='decision-state-card provider'><span>DIV-05: Finance, Office &amp; Director Comms</span><strong>Grammar, Spelling, British English Clarity &amp; Human-Voice Writing Suite</strong><p>Audits and polishes emails, prompts, PDF packs, UK grant bids and public tenders in crisp British English with 5-metric readability, mandatory criteria checks and low AI-screening risk.</p><em>12/12 writing leaders researched · 5/5 LOW AI risk · 6/6 grant &amp; tender criteria</em></article><article class='decision-state-card provider'><span>DIV-04: Commercial Growth &amp; Media Studios</span><strong>Sovereign Marketing, AdTech &amp; Multi-Touch Attribution Suite</strong><p>Produces 5 multi-format ad creatives, 6 UK ASA/CAP-compliant campaign packs, Z-Test CRO experiments, Hill-Curve Media Mix Optimisation and 100%-conserved Shapley attribution locally.</p><em>12/12 MarTech leaders researched · 7/7 Universal QC · £0 unapproved spend</em></article><article class='decision-state-card provider'><span>DIV-06: Security, Governance &amp; Kaizen</span><strong>6-Division Competitor-Researched Operating Structure &amp; Director Channel</strong><p>Maps 100% of Aureon OS tools across 6 Executive Divisions, 12 Departments and 16 Agent Squads with a 6-process RACI governance matrix and encrypted Director briefing routing.</p><em>10/10 benchmark leaders verified · 100% tool coverage · 0 orphans</em></article></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer brand-footer institutional-footer">
+    <div class="wrap institutional-footer-grid">
+      <div class="footer-identity">
+        <a class="brand brand-lockup" href="../../../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Research &amp; evidence systems</small></span></a>
+        <p>Technology and R&amp;D programme of R&amp;A Consulting and Brokerage Services Ltd.</p>
+      </div>
+      <nav aria-label="Platform links"><strong>Review</strong><a href="../../../projects/">Platform</a><a href="../../../research/">Research</a><a href="../../../publications/">Evidence</a><a href="../../../diligence/">Diligence</a></nav>
+      <nav aria-label="Public record links"><strong>Public records</strong><a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener noreferrer">ORCID</a><a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://find-and-update.company-information.service.gov.uk/company/NI696693" target="_blank" rel="noopener noreferrer">Companies House</a></nav>
+      <nav aria-label="Company links"><strong>Company</strong><a href="../../../about/">About</a><a href="../../../contact/">Contact</a><a href="../../../privacy.html">Privacy</a><a href="../../../accessibility.html">Accessibility</a></nav>
+    </div>
+    <div class="wrap institutional-footer-legal">
+      <p>&copy; 2026&ndash;2027 R&amp;A Consulting and Brokerage Services Ltd &middot; NI696693 &middot; Northern Ireland, United Kingdom.</p>
+      <p>Public correspondence uses /contact/ in accordance with OWNER_CONTROL.md.</p>
+    </div>
+  </footer>
+  <script src="../../../script.js?v=aureon-v45-20260820"></script>
+  <script>
+    const cTabs = [...document.querySelectorAll('.cap-tablist [role="tab"]')];
+    const cPanels = [...document.querySelectorAll('.cap-tabs [role="tabpanel"]')];
+    function selectCapTab(target) {
+      cTabs.forEach((t, i) => {
+        const active = t === target;
+        t.setAttribute('aria-selected', String(active));
+        t.toggleAttribute('focusgroupstart', active);
+        if (active) { cPanels[i].removeAttribute('hidden'); cPanels[i].setAttribute('tabindex', '0'); }
+        else { cPanels[i].setAttribute('hidden', 'until-found'); cPanels[i].removeAttribute('tabindex'); }
+      });
+    }
+    cTabs.forEach((t, i) => {
+      t.addEventListener('click', () => selectCapTab(t));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); const n = cTabs[(i + 1) % cTabs.length]; n.focus(); selectCapTab(n); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); const p = cTabs[(i - 1 + cTabs.length) % cTabs.length]; p.focus(); selectCapTab(p); }
+      });
+    });
+    cPanels.forEach((p, i) => p.addEventListener('beforematch', () => selectCapTab(cTabs[i])));
+  </script>
+</body>
+</html>

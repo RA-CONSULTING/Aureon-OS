@@ -4068,6 +4068,90 @@ class UnifiedToolbox:
                 ["writing_suite", "grammar", "spelling", "clarity", "grants", "tenders", "flagship"],
             ),
             (
+                "web_agency_scan_competitors_and_parity",
+                "Probe all 12 global Website Building, CMS, Hosting & Monitoring leaders live over HTTPS (Webflow, Framer, Vercel, Netlify, Cloudflare Pages, Wix Studio, Squarespace, Shopify, WordPress VIP, Contentful, Lighthouse, Datadog) and run the 24-capability parity audit.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "competitor_recon": m.scan_web_agency_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                        "parity_audit": m.audit_web_agency_parity(),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_web_agency_company",
+                        fromlist=["scan_web_agency_competitors_live", "audit_web_agency_parity"],
+                    )
+                ),
+                ["web_agency", "website", "competitors", "parity", "cms"],
+            ),
+            (
+                "web_agency_maintain_existing_website",
+                "Maintain and upgrade existing corporate website/ HTML pages: injects missing Schema.org JSON-LD safely, measures BEFORE -> AFTER SEO/CRO lift, and runs the canonical static site audit (supports dry_run=true).",
+                {"type": "object", "properties": {"dry_run": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_web_agency_company",
+                    fromlist=["maintain_and_upgrade_existing_website"],
+                ).maintain_and_upgrade_existing_website(dry_run=bool(a.get("dry_run", True))),
+                ["web_agency", "website", "maintenance", "seo", "schema"],
+            ),
+            (
+                "web_agency_submit_agent_feature_update",
+                "Allow any authorised Aureon agent squad to submit an incremental new feature update to the corporate website: polishes copy via Grammar/Clarity Suite (en-GB), enforces OWNER_CONTROL.md, updates data/agent_feature_releases.json, renders /projects/aureon-os/capabilities/, syncs updates.json + sitemap.xml, and logs a SHA-256 ledger entry.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "feature_id": {"type": "string"},
+                        "title": {"type": "string"},
+                        "summary": {"type": "string"},
+                        "requesting_squad": {"type": "string"},
+                        "division": {"type": "string"},
+                        "verification_evidence": {"type": "string"},
+                    },
+                    "required": ["feature_id", "title", "summary", "requesting_squad", "division", "verification_evidence"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_web_agency_company",
+                    fromlist=["submit_agent_website_feature_update"],
+                ).submit_agent_website_feature_update(
+                    feature_id=str(a.get("feature_id") or ""),
+                    title=str(a.get("title") or ""),
+                    summary=str(a.get("summary") or ""),
+                    requesting_squad=str(a.get("requesting_squad") or "S04_websites_devops"),
+                    division=str(a.get("division") or "DIV-03: Digital Presence & Cloud Ops"),
+                    verification_evidence=str(a.get("verification_evidence") or "Verified by Aureon-OS"),
+                ),
+                ["web_agency", "website", "incremental_update", "agent_features", "cms"],
+            ),
+            (
+                "run_sovereign_web_agency_company",
+                "Run Aureon-OS's complete Website Building, Maintenance & Editing Company live: 12-leader WebTech recon, existing corporate website Schema.org upgrade, 5 incremental agent feature releases on /projects/aureon-os/capabilities/, Desktop & Mobile Headless Chrome QA, standalone microsite build, commit-bound Home.pl ZIP + live read-only FTPS 990 probe, Universal QC, Borg/Mycelia & Obsidian Note 32.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "apply_to_corporate_website": {"type": "boolean"},
+                        "stage_homepl_package": {"type": "boolean"},
+                        "send_director_briefing": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_web_agency_company",
+                    fromlist=["run_sovereign_web_agency_company"],
+                ).run_sovereign_web_agency_company(
+                    allow_network=bool(a.get("allow_network", True)),
+                    apply_to_corporate_website=bool(a.get("apply_to_corporate_website", True)),
+                    stage_homepl_package=bool(a.get("stage_homepl_package", True)),
+                    send_director_briefing=bool(a.get("send_director_briefing", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["web_agency", "website", "maintenance", "chrome_qa", "homepl", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

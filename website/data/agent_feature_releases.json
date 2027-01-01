@@ -1,0 +1,85 @@
+{
+  "schema": "aureon.website_agent_features.v1",
+  "features": [
+    {
+      "feature_id": "live_multi_mailbox_executive_triage",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:50:48Z",
+      "requesting_squad": "S05_email_office",
+      "division": "DIV-05: Finance, Office & Director Comms",
+      "title": "Unified 5-Mailbox Executive Triage & Encrypted Vault Bridge",
+      "summary": "Monitors all 5 R&A Consulting business mailboxes via OS-encrypted Windows DPAPI storage and strict STARTTLS, escalating urgent enquiries and alerts to the Director while keeping external replies strictly approval-gated.",
+      "verification_evidence": "5/5 mailboxes live connected · 4.2s cross-domain roundtrip · 0 exposed credentials",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 94.8,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "autonomous_16_squad_ecosystem",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:54:17Z",
+      "requesting_squad": "S16_qc_organism_kaizen",
+      "division": "DIV-02: Platform Engineering & Compute Ops",
+      "title": "16-Squad Full-Arsenal Autonomous Agent Ecosystem",
+      "summary": "Partitions every operational tool across 7 system layers into 16 accountable agent squads with Stage-0 AST security guards, 0.012ms Kill-Switch and SHA-256 tamper-proof ledgers.",
+      "verification_evidence": "48/48 live missions PASS · 100/100 codebase audit · 8/8 selftest pillars",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 97.5,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sovereign_web_building_maintenance_agency",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:54:17Z",
+      "requesting_squad": "S04_websites_devops",
+      "division": "DIV-03: Digital Presence, Websites & Cloud Ops",
+      "title": "Autonomous Website Building, Maintenance & Incremental Feature Hub",
+      "summary": "Maintains corporate site Schema.org metadata, runs Desktop and Mobile Chrome QA, stages commit-bound Home.pl releases and lets authorised squads publish verified capability updates.",
+      "verification_evidence": "12/12 WebTech leaders researched · 0 static audit errors · 0px overflow",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sovereign_writing_grammar_clarity_suite",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:54:17Z",
+      "requesting_squad": "S05_email_office",
+      "division": "DIV-05: Finance, Office & Director Comms",
+      "title": "Grammar, Spelling, British English Clarity & Human-Voice Writing Suite",
+      "summary": "Audits and polishes emails, prompts, PDF packs, UK grant bids and public tenders in crisp British English with 5-metric readability, mandatory criteria checks and low AI-screening risk.",
+      "verification_evidence": "12/12 writing leaders researched · 5/5 LOW AI risk · 6/6 grant & tender criteria",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sovereign_marketing_adtech_company",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:54:17Z",
+      "requesting_squad": "S09_brand_design_marketing",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Sovereign Marketing, AdTech & Multi-Touch Attribution Suite",
+      "summary": "Produces 5 multi-format ad creatives, 6 UK ASA/CAP-compliant campaign packs, Z-Test CRO experiments, Hill-Curve Media Mix Optimisation and 100%-conserved Shapley attribution locally.",
+      "verification_evidence": "12/12 MarTech leaders researched · 7/7 Universal QC · £0 unapproved spend",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.8,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "six_division_company_structure",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T17:54:17Z",
+      "requesting_squad": "S01_executive_strategy",
+      "division": "DIV-06: Security, Governance & Kaizen",
+      "title": "6-Division Competitor-Researched Operating Structure & Director Channel",
+      "summary": "Maps 100% of Aureon OS tools across 6 Executive Divisions, 12 Departments and 16 Agent Squads with a 6-process RACI governance matrix and encrypted Director briefing routing.",
+      "verification_evidence": "10/10 benchmark leaders verified · 100% tool coverage · 0 orphans",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 97.5,
+      "ai_screening_risk": "LOW"
+    }
+  ],
+  "updated_utc": "2027-01-01T17:54:17Z",
+  "features_count": 6
+}

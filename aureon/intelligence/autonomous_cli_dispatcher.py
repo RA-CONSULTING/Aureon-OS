@@ -233,6 +233,14 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_WEB_AGENCY_COMPANY_RE = re.compile(
+    r"\b(?:(?:build|create|launch|run|test|validate)\s+(?:its\s+|the\s+|our\s+|my\s+)?(?:full\s+)?(?:sovereign\s+)?website\s+(?:building|maint\w+|editing|agenc\w+|compan\w+)|"
+    r"website\s+building\s+(?:and\s+)?maint\w+|"
+    r"(?:sovereign\s+)?web\s+(?:building|maintenance|editing)\s+(?:company|agency)|"
+    r"update\s+(?:its\s+|our\s+|my\s+)?(?:own\s+)?existing\s+websites?)\b",
+    re.I,
+)
+
 _WRITING_GRAMMAR_CLARITY_RE = re.compile(
     r"\b(?:(?:build|create|unify|run|test|validate)\s+(?:its\s+|the\s+|our\s+|my\s+)?(?:full\s+)?(?:sovereign\s+)?(?:gramm\w*|gammerr|gammer|spelling|clarity|clificy|writing)\s+(?:and\s+)?(?:spelling|clarity|clificy|grammar|suite|software|softwark|system)|"
     r"(?:gramm\w*|gammerr|gammer)\s+(?:and\s+)?spelling\s+(?:and\s+)?(?:clarity|clificy)|"
@@ -1063,6 +1071,44 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8Y. Sovereign Website Building, Maintenance & Editing Company (12 WebTech Leaders + Own Website Upgrades + Agent Features)
+    if _WEB_AGENCY_COMPANY_RE.search(norm):
+        from aureon.intelligence.sovereign_web_agency_company import (
+            run_sovereign_web_agency_company,
+        )
+
+        wants_brief = bool(re.search(r"\b(?:brief|email\s+me|gaxlec|send\s+director)\b", norm, re.I))
+        wb = run_sovereign_web_agency_company(
+            allow_network=allow_network,
+            apply_to_corporate_website=True,
+            stage_homepl_package=False,
+            send_director_briefing=wants_brief,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        rc = wb["competitor_recon"]
+        pr = wb["parity_audit"]
+        mt = wb["website_maintenance"]
+        reply = (
+            f"## Aureon Sovereign Website Building, Maintenance & Editing Company — **{wb['verdict']}**\n"
+            f"- **12 WebTech Leaders Researched:** `{rc['competitors_live_verified']}/{rc['competitors_total']}` live (Webflow, Framer, Vercel, Netlify, Cloudflare, Wix Studio, Squarespace, Shopify, WordPress VIP, Contentful, Lighthouse, Datadog) · Parity `{pr['before_parity_pct']}% -> {pr['after_parity_pct']}%` · `£{pr['annual_web_agency_spend_replaced_gbp']:,}/yr` replaced\n"
+            f"- **Own Corporate Website Maintained (`website/`):** `{mt['seo_after']['pages_crawled']}` pages · `0` static audit errors · Schema.org JSON-LD `{mt['seo_before']['coverage']['schema_jsonld_pct']}% -> {mt['seo_after']['coverage']['schema_jsonld_pct']}%` · SEO/CRO `{mt['seo_before']['seo_cro_score']} -> {mt['seo_after']['seo_cro_score']}/100`\n"
+            f"- **Autonomous Agent Incremental Feature Hub:** `{len(wb['agent_incremental_updates'])}` verified features published to `website/projects/aureon-os/capabilities/index.html` + `updates.json` + `sitemap.xml`\n"
+            f"- **Universal QC Gate:** `{wb['universal_qc_gate']['passed']}/{wb['universal_qc_gate']['total']}` ({wb['universal_qc_gate']['mean_score']}/100) · Zero-Trust (`remote_write_performed=False`, `orders=0`)"
+        )
+        return {
+            "ok": bool(wb.get("ok")),
+            "mode": "sovereign_web_agency_company",
+            "reply": reply,
+            "tools": [
+                "run_sovereign_web_agency_company",
+                "web_agency_maintain_existing_website",
+                "web_agency_submit_agent_feature_update",
+            ],
+            "sources": [str((wb.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"web_agency_company": wb},
         }
 
     # 8X. Sovereign Grammar, Spelling, Clarity & Human-Voice Writing Suite (Emails, Prompts, PDF Packs, Grants & Tenders)

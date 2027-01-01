@@ -5129,6 +5129,106 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def web_agency_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_WEB_AGENCY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_web_agency_vault.jsonl"
+
+    @classmethod
+    def assimilate_web_agency_company(
+        cls,
+        web_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Web Building & Maintenance Company runs and website upgrades into Borg + Mycelia."""
+        vpath = cls.web_agency_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        wid = f"web_{hashlib.sha256(f'web_agency|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "web_vault_id": wid,
+            "run_id": str(web_summary.get("run_id") or wid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "competitors_verified": int(web_summary.get("competitors_verified") or 0),
+            "after_parity_pct": float(web_summary.get("after_parity_pct") or 0.0),
+            "annual_replaced_gbp": int(web_summary.get("annual_replaced_gbp") or 0),
+            "pages_total": int(web_summary.get("pages_total") or 0),
+            "pages_upgraded": int(web_summary.get("pages_upgraded") or 0),
+            "seo_score_after": float(web_summary.get("seo_score_after") or 0.0),
+            "agent_features_count": int(web_summary.get("agent_features_count") or 0),
+            "chrome_viewports_passed": int(web_summary.get("chrome_viewports_passed") or 0),
+            "qc_mean_score": float(web_summary.get("qc_mean_score") or 0.0),
+            "remote_write_performed": False,
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_web_agency_company",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/",
+                    "title": f"Aureon Web Building & Maintenance Agency Certified ({row['pages_total']} pages · SEO {row['seo_score_after']}/100)",
+                    "snippet": f"Competitors={row['competitors_verified']}/12 · Replaced=£{row['annual_replaced_gbp']:,}/yr · Upgraded={row['pages_upgraded']} pages · AgentFeatures={row['agent_features_count']} · ChromeVP={row['chrome_viewports_passed']}",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_web_agency_company",
+                    topic="aureon.web_agency.assimilated",
+                    payload={
+                        "web_vault_id": wid,
+                        "pages_total": row["pages_total"],
+                        "agent_features_count": row["agent_features_count"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "web_vault_id": wid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_web_agencies(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign Web Agency & Website Upgrade records from Borg Vault."""
+        vpath = cls.web_agency_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

@@ -913,7 +913,7 @@ def _rewrite_clean_human_prose(text: str, *, mode: str = "email", dialect: str =
     for ln in out.splitlines():
         s = re.sub(r"[ \t]{2,}", " ", ln).strip()
         s = re.sub(r"\s+([,.;:!?])", r"\1", s)
-        s = re.sub(r"([,.;:!?])([A-Za-z])", r"\1 \2", s)
+        s = re.sub(r"([,;:!?])([A-Za-z])", r"\1 \2", s)
         s = re.sub(r"^[,;:\s]+", "", s)
         if s and s[0].islower() and mode != "prompt":
             s = s[0].upper() + s[1:]
