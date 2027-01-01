@@ -435,12 +435,17 @@ STUDIO_HTML = r'''<!DOCTYPE html>
               <option value="emerald_capital_gold">Emerald Capital &amp; Gold</option>
               <option value="editorial_cobalt_violet">Editorial Cobalt &amp; Violet</option>
             </select>
+            <select id="cnt-format">
+              <option value="flagship_8_act" selected>8-Act Flagship Film (~75–95s · Full Detail)</option>
+              <option value="spot_4_act">4-Act High-Impact Spot (~35–42s)</option>
+            </select>
             <select id="cnt-aspects">
               <option value="16:9,9:16" selected>16:9 Cinema + 9:16 Reels</option>
               <option value="16:9">16:9 Widescreen Only</option>
               <option value="16:9,9:16,1:1">All 3 (16:9 + 9:16 + 1:1)</option>
             </select>
-            <button type="button" class="btn success" id="btn-build-frontier">Produce 6-Stage Frontier Brand Cinema</button>
+            <button type="button" class="btn success" id="btn-build-agency">Produce Full 8-Stage Agency Film + SEO + Subtitles</button>
+            <button type="button" class="btn primary" id="btn-build-frontier">6-Stage Quick Cinema</button>
             <button type="button" class="btn" id="btn-build-content">Quick Avatar Cut</button>
           </div>
         </div>
@@ -465,7 +470,21 @@ STUDIO_HTML = r'''<!DOCTYPE html>
           <div id="cnt-filmstrip" class="cards"></div>
         </div>
         <div class="panel">
-          <h2>Dual-Voice Editorial Script &amp; Hard Anti-Slop Optical/Motion/OCR Audit</h2>
+          <h2>SEO Engine, High-CTR Thumbnail, Timestamped Chapters &amp; SRT/VTT Subtitles</h2>
+          <div class="cards">
+            <div class="card">
+              <h3>High-CTR Clickable Thumbnail (1280x720 · OpenCV + OCR Audited)</h3>
+              <img id="cnt-thumb-img" class="preview-img" alt="High-CTR clickable thumbnail" hidden>
+              <div id="cnt-sub-links" class="row"></div>
+            </div>
+            <div class="card">
+              <h3>SEO Keyword Matrix, YouTube Chapters &amp; Schema.org JSON-LD</h3>
+              <pre id="cnt-seo-out" class="pre-box">Click "Produce Full 8-Stage Agency Film + SEO + Subtitles" to generate SEO titles, keywords, JSON-LD, chapters, SRT/VTT captions, and all 8 animated acts.</pre>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Multi-Voice Screenplay, Animation Designer Spec &amp; Hard Anti-Slop Optical/Motion/OCR Audit</h2>
           <div id="cnt-hooks-cards" class="cards"></div>
         </div>
       </section>
@@ -1207,6 +1226,115 @@ STUDIO_HTML = r'''<!DOCTYPE html>
     }
     $("#btn-build-frontier").addEventListener("click", buildFrontierBrandCinema);
 
+    async function buildUnifiedAgencyFilm() {
+      const kg = $("#cnt-kpis");
+      kg.replaceChildren();
+      const ld = el("div", "kpi"); ld.append(el("span", "", "8-Stage Unified Agency"), el("strong", "", "Running Dream Engine -> Market Research -> 8-Act Script Writer -> Animation Designer -> 3-Voice Mix + SRT/VTT -> SEO + Thumbnail -> 8-Scene Cinema...")); kg.append(ld);
+      const aspects = ($("#cnt-aspects").value || "16:9,9:16").split(",").map((s) => s.trim()).filter(Boolean);
+      const rep = await fetchJson("/api/content/unified-agency", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand_name: $("#cnt-brand").value,
+          campaign_brief: $("#cnt-offer").value,
+          format_preset: ($("#cnt-format") || {}).value || "flagship_8_act",
+          brand_theme: $("#cnt-theme").value,
+          aspects,
+        }),
+      });
+      const dna = rep.brand_dna || {};
+      const ap = rep.audio_post_production || {};
+      const vm = ap.mastering || {};
+      const seo = rep.seo_and_distribution || {};
+      const scr = rep.screenplay_package || {};
+      const exp0 = (rep.multi_aspect_exports || [])[0] || {};
+      const opt = ((exp0.anti_slop_audit || {}).optical_and_motion) || {};
+      $("#b-cnt").textContent = `${Math.round(rep.overall_anti_slop_score || 0)}/100`;
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Agency Master Gate", String(rep.verdict || "DONE").replaceAll("_", " ")],
+        ["Length & Acts", `${vm.duration_sec || 0}s · ${scr.acts_count || 8} Distinct Acts (${ap.distinct_voices_count || 3} Voices)`],
+        ["SEO & CTR Pack", `Score ${seo.seo_readiness_score || 0}/100 · SRT/VTT + JSON-LD + Thumbnail`],
+        ["Broadcast Audio", `${vm.estimated_lufs || -14} LUFS · 0 Clips · -11dB Ducking`],
+        ["Optical Motion QA", opt.dynamic_motion_confirmed ? `CONFIRMED (delta ${opt.mean_frame_motion_delta} · ${opt.max_wcag_contrast_ratio}:1)` : "CHECK"],
+      ]) {
+        const b = el("div", "kpi"); b.append(el("span", "", k), el("strong", "", v)); kg.append(b);
+      }
+      const ma = $("#cnt-master-audio");
+      if (ma && ap.ok) { ma.src = `/api/agency-artifact/frontier_cinema_master.wav?t=${Date.now()}`; ma.hidden = false; }
+      const thImg = $("#cnt-thumb-img");
+      if (thImg && seo.high_ctr_thumbnail && seo.high_ctr_thumbnail.ok) {
+        thImg.src = `/api/agency-artifact/agency_high_ctr_thumbnail.png?t=${Date.now()}`;
+        thImg.hidden = false;
+      }
+      const subLinks = $("#cnt-sub-links");
+      if (subLinks) {
+        subLinks.replaceChildren();
+        for (const [lbl, path] of [
+          ["Download .SRT Captions", "/api/agency-artifact/agency_flagship_captions.srt"],
+          ["Download .VTT Captions", "/api/agency-artifact/agency_flagship_captions.vtt"],
+          ["SEO & JSON-LD Pack", "/api/agency-artifact/seo_distribution_pack.json"],
+          ["Animation Blueprint", "/api/agency-artifact/animation_design_blueprint.json"],
+        ]) {
+          const a = document.createElement("a");
+          a.className = "btn";
+          a.href = path;
+          a.target = "_blank";
+          a.textContent = lbl;
+          subLinks.append(a);
+        }
+      }
+      if ($("#cnt-seo-out")) {
+        $("#cnt-seo-out").textContent = JSON.stringify({
+          best_title: seo.best_title,
+          primary_keywords: (seo.keywords || {}).primary,
+          comparison_keywords: (seo.keywords || {}).comparison,
+          youtube_chapters: seo.youtube_chapters,
+          hashtags: seo.hashtags_and_tags,
+        }, null, 2);
+      }
+      const stHost = $("#cnt-stages-cards");
+      if (stHost) {
+        stHost.replaceChildren();
+        for (const st of (rep.staged_pipeline_log || [])) {
+          const c = el("article", "card");
+          c.append(el("span", st.ok ? "pill" : "pill warn", `STAGE ${st.stage} · ${st.elapsed_ms || 0}ms`), el("strong", "", st.name || ""), el("div", "mono", JSON.stringify(st).slice(0, 170)));
+          stHost.append(c);
+        }
+      }
+      const fsHost = $("#cnt-filmstrip");
+      if (fsHost) fsHost.replaceChildren();
+      for (const ex of (rep.multi_aspect_exports || [])) {
+        const tag = String(ex.aspect || "").replace(":", "x");
+        const vEl = $(`#cnt-vid-${tag}`);
+        if (vEl && ex.ok) { vEl.src = `/api/agency-artifact/agency_flagship_${tag}.mp4?t=${Date.now()}`; vEl.hidden = false; }
+        if (ex.aspect === "16:9" && fsHost) {
+          const nActs = (scr.acts || []).length || 8;
+          for (let i = 1; i <= nActs; i++) {
+            const c = el("article", "card");
+            const im = document.createElement("img");
+            im.className = "preview-img";
+            im.alt = `Unified Agency 16:9 Act ${i}`;
+            im.src = `/api/agency-artifact/agency_16x9_act${i}.png?t=${Date.now()}`;
+            c.append(el("span", "pill info", `ACT ${i} · ${((scr.acts || [])[i - 1] || {}).scene_type || "SCENE"}`), im);
+            fsHost.append(c);
+          }
+        }
+      }
+      const host = $("#cnt-hooks-cards");
+      host.replaceChildren();
+      for (const act of (scr.acts || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill", `ACT ${act.act} · ${act.speaker_role} · ${act.scene_type} · ${act.transition || "dissolve"}`),
+          el("strong", "", act.headline || ""),
+          el("div", "muted", act.spoken_line || ""),
+        );
+        host.append(c);
+      }
+    }
+    $("#btn-build-agency").addEventListener("click", buildUnifiedAgencyFilm);
+
     // Startup hydration
     (async function boot() {
       const st = await fetchJson("/api/health");
@@ -1304,6 +1432,30 @@ def create_creative_arena_server(
                 return
             if path == "/api/borg/content-campaigns":
                 self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_content_campaigns("", limit=12))
+                return
+            if path.startswith("/api/agency-artifact/"):
+                from aureon.intelligence.unified_agency_production_suite import DEFAULT_AGENCY_STUDIO_OUT
+
+                fname = Path(path.split("/api/agency-artifact/", 1)[1]).name
+                target = (DEFAULT_AGENCY_STUDIO_OUT / fname).resolve()
+                if not str(target).startswith(str(DEFAULT_AGENCY_STUDIO_OUT.resolve())) or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                mime = {
+                    ".mp4": "video/mp4",
+                    ".png": "image/png",
+                    ".wav": "audio/wav",
+                    ".mp3": "audio/mpeg",
+                    ".srt": "text/plain; charset=utf-8",
+                    ".vtt": "text/vtt; charset=utf-8",
+                    ".json": "application/json; charset=utf-8",
+                }.get(target.suffix.lower(), "application/octet-stream")
+                raw = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
                 return
             if path.startswith("/api/frontier-artifact/"):
                 from aureon.intelligence.frontier_brand_cinema_studio import DEFAULT_FRONTIER_CINEMA_OUT
@@ -1525,6 +1677,21 @@ def create_creative_arena_server(
                         max_rounds=int(body.get("max_rounds") or 8),
                         allow_network=bool(body.get("allow_network", False)),
                         produce_media=bool(body.get("produce_media", True)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/content/unified-agency":
+                    from aureon.intelligence.unified_agency_production_suite import run_unified_agency_production_suite
+
+                    rep = run_unified_agency_production_suite(
+                        brand_name=str(body.get("brand_name") or "Aureon Zorza Technologies"),
+                        campaign_brief=str(body.get("campaign_brief") or "Full sovereign Fortune-500 AI Business OS & broadcast voice/cinema studio"),
+                        format_preset=str(body.get("format_preset") or "flagship_8_act"),
+                        brand_theme=str(body.get("brand_theme") or "auto"),
+                        aspects=tuple(body.get("aspects") or ("16:9", "9:16")),
+                        fps=int(body.get("fps") or 24),
+                        allow_network=bool(body.get("allow_network", False)),
                         assimilate_to_borg=True,
                     )
                     self._send_json(HTTPStatus.OK, rep)

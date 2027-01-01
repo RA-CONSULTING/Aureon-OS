@@ -1387,6 +1387,89 @@ class UnifiedToolbox:
                 ["frontier", "cinema", "motion_graphics", "3d", "multi_voice", "music", "dream_engine", "anti_slop"],
             ),
             (
+                "unified_agency_studio_produce",
+                "Run Aureon's full 8-Stage Unified Agency Studio (Dream Engine -> Market Research & Follow-the-Money -> 8-Act 3-Voice Script Writer -> Frontier Animation Designer -> Broadcast Audio + Score + Sidechain Ducking + SRT/VTT -> SEO + JSON-LD + High-CTR Thumbnail -> 8-Scene 16:9 & 9:16 Cinema -> Anti-Slop Audit & Borg Mycelia).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "campaign_brief": {"type": "string"},
+                        "format_preset": {"type": "string", "description": "flagship_8_act | spot_4_act"},
+                        "brand_theme": {"type": "string"},
+                        "aspects": {"type": "array", "items": {"type": "string"}},
+                        "fps": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.unified_agency_production_suite",
+                    fromlist=["run_unified_agency_production_suite"],
+                ).run_unified_agency_production_suite(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    campaign_brief=str(a.get("campaign_brief") or "Full sovereign Fortune-500 AI Business OS & broadcast voice/cinema studio"),
+                    format_preset=str(a.get("format_preset") or "flagship_8_act"),
+                    brand_theme=str(a.get("brand_theme") or "auto"),
+                    aspects=tuple(a.get("aspects") or ("16:9", "9:16")),
+                    fps=int(a.get("fps") or 24),
+                ),
+                ["agency", "seo", "script_writer", "animation_designer", "cinema", "subtitles", "thumbnail", "anti_slop"],
+            ),
+            (
+                "seo_distribution_pack_build",
+                "Generate a full SEO & Viral Distribution Package (keyword clusters, CTR titles, timestamped chapters, Schema.org JSON-LD, LinkedIn/X distribution copy).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "brief": {"type": "string"},
+                    },
+                    "required": ["brand_name"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.unified_agency_production_suite",
+                    fromlist=["AureonSEOAndDistributionEngine"],
+                ).AureonSEOAndDistributionEngine.build_seo_package(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    brief=str(a.get("brief") or "Sovereign AI Business OS"),
+                    dream_nouns=("sovereign", "business", "studio", "voice", "cinema"),
+                    compass=__import__(
+                        "aureon.intelligence.capital_compass_and_voice_studio",
+                        fromlist=["run_follow_the_money_capital_compass"],
+                    ).run_follow_the_money_capital_compass(str(a.get("brand_name") or "Aureon"), allow_network=False, assimilate_to_borg=False),
+                    competitors=("Salesforce", "Adobe CC", "ElevenLabs", "Cloud LLMs"),
+                ),
+                ["seo", "keywords", "json_ld", "distribution", "marketing"],
+            ),
+            (
+                "commercial_script_and_animation_design",
+                "Run Aureon's Multi-Act Commercial Script Writer (8 Acts, 3-Voice Cast, Anti-Slop Copy Gate) + Frontier Animation Designer blueprint.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "brief": {"type": "string"},
+                        "format_preset": {"type": "string"},
+                    },
+                    "required": ["brand_name"],
+                },
+                lambda a: (lambda mod, cp, dna: {
+                    "ok": True,
+                    "screenplay": (sp := mod.AureonCommercialScriptWriter.write_screenplay(
+                        brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                        brief=str(a.get("brief") or "Sovereign AI Business OS"),
+                        compass=cp,
+                        competitors=("Salesforce", "Adobe CC", "ElevenLabs"),
+                        format_preset=str(a.get("format_preset") or "flagship_8_act"),
+                    )),
+                    "animation_blueprint": mod.AureonFrontierAnimationDesigner.design_motion_blueprint(sp["acts"], dna[1]),
+                })(
+                    __import__("aureon.intelligence.unified_agency_production_suite", fromlist=["AureonCommercialScriptWriter", "AureonFrontierAnimationDesigner"]),
+                    __import__("aureon.intelligence.capital_compass_and_voice_studio", fromlist=["run_follow_the_money_capital_compass"]).run_follow_the_money_capital_compass(str(a.get("brand_name") or "Aureon"), allow_network=False, assimilate_to_borg=False),
+                    __import__("aureon.intelligence.frontier_brand_cinema_studio", fromlist=["_select_brand_dna"])._select_brand_dna(str(a.get("brand_name") or "Aureon"), str(a.get("brief") or "")),
+                ),
+                ["script_writer", "animation_designer", "storyboard", "anti_slop"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},
