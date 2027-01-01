@@ -62,6 +62,18 @@ DEFAULT_MISSION_OUT = REPO_ROOT / "state" / "live_revenue_mission_control"
 DEFAULT_MISSION_DB = DEFAULT_MISSION_OUT / "mission_control.db"
 
 DIRECTOR_EMAIL = "gaxlec@gmail.com"
+
+_OPT_OUT_FOOTER_PLAIN = (
+    "\n\n--\nGary Anthony Leckey, Director, R&A Consulting and Brokerage Services Ltd "
+    "(trading as Aureon Zorza Technologies), Belfast, Northern Ireland, United Kingdom (Companies House NI696693).\n"
+    "To be removed permanently, reply 'unsubscribe' to aureon@aureonzorzatechnologies.pl. We action every request automatically."
+)
+
+
+def _role_inbox(address: str) -> bool:
+    from aureon.intelligence.sovereign_global_lead_sources import is_role_inbox
+
+    return is_role_inbox(address)
 CORPORATE_SENDER = "aureon@aureonzorzatechnologies.pl"
 CORPORATE_CAPABILITIES_URL = "https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/"
 CORPORATE_CONTACT_URL = "https://aureonzorzatechnologies.pl/contact/?route=pilot"
@@ -304,7 +316,7 @@ class SovereignMissionControlDB:
                 title_low = str(r["opportunity_title"] or "").lower()
                 em_low = str(r["contact_email"] or "").lower()
                 bad_kw = any(x in blob for x in STRICT_EXCLUDE_KEYWORDS)
-                good_title = any(m in title_low for m in MUST_HAVE_DIGITAL_TITLE_KEYWORDS)
+                good_title = any(m in title_low for m in MUST_HAVE_DIGITAL_TITLE_KEYWORDS) or lid.startswith("global_")
                 bad_em = any(b in em_low for b in PORTAL_HELPDESK_BLACKLIST)
                 if bad_kw or not good_title or bad_em:
                     con.execute("DELETE FROM outreach_emails WHERE lead_id=? AND status != 'DISPATCHED_LIVE'", (lid,))
@@ -714,7 +726,7 @@ def _extract_ocds_leads(data: Dict[str, Any], *, source_label: str, base_notice_
         ),
         reverse=True,
     )
-    return leads[:10]
+    return leads[:60]
 
 
 def browse_live_web_for_revenue_leads(
@@ -783,6 +795,25 @@ def browse_live_web_for_revenue_leads(
                 )
             except Exception as exc:
                 sources_probed.append({"source": label, "ok": False, "error": f"{type(exc).__name__}: {str(exc)[:100]}"})
+
+        try:
+            from aureon.intelligence.sovereign_global_lead_sources import fetch_global_leads
+
+            gl = fetch_global_leads(db)
+            discovered.extend(gl["leads"])
+            sources_probed.extend(gl["sources"])
+            db.log_decision(
+                division="DIV-04 Commercial Growth",
+                layer="intelligence_and_oss",
+                tool_name="global_lead_sources",
+                action="Live-browsed EU TED, World Bank and Scotland procurement registers",
+                outcome=f"{gl['leads_stored']} compliant leads stored from {gl['candidates']} candidates; rejected: {gl['rejected']}",
+                value_gbp=sum(x["estimated_value_gbp"] for x in gl["leads"]),
+                status="LIVE_WEB_BROWSED",
+                detail="country allowlist + role-mailbox + suppression gate applied",
+            )
+        except Exception as exc:
+            sources_probed.append({"source": "GLOBAL_LEAD_SOURCES", "ok": False, "error": f"{type(exc).__name__}: {str(exc)[:100]}"})
 
         # Also crawl UK Innovation & Hugging Face showcase pages live
         for extra_url in (
@@ -906,7 +937,7 @@ def _build_formal_outreach_html(*, org: str, subject: str, body_paragraphs: List
               <div style="font-size:14px;font-weight:700;color:#07131f;">Gary Anthony Leckey</div>
               <div style="font-size:12px;color:#475569;margin-top:2px;">Director &middot; R&amp;A Consulting and Brokerage Services Ltd (Trading as Aureon Zorza Technologies)</div>
               <div style="font-size:12px;color:#64748b;margin-top:2px;">UK Companies House: NI696693 &middot; Belfast, Northern Ireland, United Kingdom &middot; <a href="{CORPORATE_CAPABILITIES_URL}" style="color:#0369a1;">aureonzorzatechnologies.pl</a></div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:10px;">B2B supplier capability enquiry referencing your published public procurement notice. Reply to aureon@aureonzorzatechnologies.pl or reply &ldquo;opt out&rdquo; at any time to stop follow-ups.</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:10px;">B2B supplier capability enquiry referencing your published public procurement notice. Sent by R&amp;A Consulting and Brokerage Services Ltd, Belfast, Northern Ireland, UK. To be removed permanently, reply &ldquo;unsubscribe&rdquo; or &ldquo;opt out&rdquo; to aureon@aureonzorzatechnologies.pl; every request is actioned automatically.</div>
             </td></tr>
           </table>
         </td></tr>
@@ -971,7 +1002,16 @@ def prepare_outreach_wave_and_drafts(
     db = SovereignMissionControlDB(db_path=db_path)
     snap = db.snapshot()
     all_with_mail = [x for x in snap["leads"] if x.get("contact_email")]
-    leads_with_mail = all_with_mail[:10]
+    from aureon.intelligence.sovereign_global_lead_sources import compliance_gate_lead
+
+    controls_now = db.get_controls()
+    all_with_mail = [
+        x
+        for x in all_with_mail
+        if x["lead_id"] in ("warm_internal_founder_outreach_proof", "social_hf_aureonzorza_community_2027")
+        or compliance_gate_lead(x, controls_now, db)["ok"]
+    ]
+    leads_with_mail = all_with_mail[:150]
     warm_item = next((x for x in all_with_mail if x["lead_id"] == "warm_internal_founder_outreach_proof"), None)
     if warm_item and all(x["lead_id"] != "warm_internal_founder_outreach_proof" for x in leads_with_mail):
         leads_with_mail.append(warm_item)
@@ -990,11 +1030,13 @@ def prepare_outreach_wave_and_drafts(
         existing_row = next((e for e in snap["emails"] if e["email_id"] == email_id), None)
         if not existing_row and recip_low in already_sent_recipients and ld["lead_id"] != "social_hf_aureonzorza_community_2027":
             continue
+        if existing_row and str(ld["lead_id"]).startswith("global_"):
+            continue
         deadline_note = f" ahead of your {ld['deadline_utc'][:10]} submission window" if ld.get("deadline_utc") else ""
         raw_p1 = (
             f"We reviewed your published procurement notice regarding '{ld['opportunity_title']}' for {ld['organization']}{deadline_note}. "
             f"R&A Consulting and Brokerage Services Ltd (trading as Aureon Zorza Technologies in Belfast, UK Companies House NI696693) "
-            f"develops inspectable, local-first data modelling, AI software, and quality-assured digital platforms for UK public and regulated organisations."
+            f"develops inspectable, local-first data modelling, AI software, and quality-assured digital platforms for public-sector and regulated organisations."
         )
         raw_p2 = (
             "Our engineering register documents 12 verified local-first software modules spanning predictive simulation, "
@@ -1100,6 +1142,11 @@ def dispatch_live_outreach_email(
         if dup_sent or mail["status"] == "DISPATCHED_LIVE":
             return {"ok": False, "blocked": True, "error": f"Duplicate Day-0 blocked: {mail['recipient_email']} was already contacted live."}
 
+    from aureon.intelligence.sovereign_global_lead_sources import is_suppressed
+
+    if is_suppressed(db, str(mail.get("recipient_email") or "")):
+        return {"ok": False, "blocked": True, "error": "Recipient is on the suppression list (opt-out or bounce)."}
+
     if mail["ai_screening_risk"] != "LOW":
         return {"ok": False, "blocked": True, "error": f"Blocked by anti-slop gate: ai_screening_risk={mail['ai_screening_risk']}"}
     if snap["summary"]["sent_today_count"] >= int(controls.get("daily_send_cap") or 5):
@@ -1151,10 +1198,11 @@ def dispatch_live_outreach_email(
         to=mail["recipient_email"],
         bcc=str(controls.get("bcc_director_email") or DIRECTOR_EMAIL),
         subject=subj_to_send,
-        body=plain_to_send,
+        body=plain_to_send + _OPT_OUT_FOOTER_PLAIN,
         html_body=html_to_send,
         reply_to=CORPORATE_SENDER,
         extra_headers={
+            "List-Unsubscribe": "<mailto:aureon@aureonzorzatechnologies.pl?subject=unsubscribe>",
             "X-Aureon-Mission-Email-ID": email_id,
             "X-Aureon-Sequence-Step": step_label,
             "X-Aureon-Company-Number": "NI696693",
@@ -1223,6 +1271,24 @@ def check_replies_and_fire_due_followups(
                         dom = m_dom.group(1)
                         if dom not in ("aureonzorzatechnologies.pl", "aureonzorzatechnologies.com", "srcengineering.co.uk", "gmail.com"):
                             replied_domains.add(dom)
+        except Exception:
+            pass
+
+    if allow_live and dispatched:
+        try:
+            from aureon.intelligence.sovereign_global_lead_sources import collect_inbox_feedback
+
+            fb = collect_inbox_feedback(db)
+            replied_domains |= set(fb.get("reply_domains") or set())
+            if fb.get("opt_out") or fb.get("bounce"):
+                db.log_decision(
+                    division="DIV-04 Commercial Growth",
+                    layer="operator",
+                    tool_name="inbox_feedback",
+                    action="Processed inbound opt-outs and bounces",
+                    outcome=f"{fb.get('opt_out', 0)} opt-outs and {fb.get('bounce', 0)} bounces suppressed from {fb.get('scanned', 0)} messages",
+                    status="SUPPRESSION_UPDATED",
+                )
         except Exception:
             pass
 
@@ -1406,6 +1472,12 @@ def run_live_mission_control_cycle(
 
     # 3. Reply-Aware Inbox Check & Due Day-3 / Day-7 Auto-Follow-Up Sweep
     followup_sweep = check_replies_and_fire_due_followups(allow_live=allow_live, db_path=db.db_path)
+    try:
+        from aureon.intelligence.sovereign_global_lead_sources import run_deliverability_guard
+
+        run_deliverability_guard(db)
+    except Exception:
+        pass
 
     # 4. Autonomous Live Outreach Firing (strictly capped to top role-based public procurement inbox + invisible BCC to gaxlec@gmail.com!)
     live_dispatches: List[Dict[str, Any]] = []
@@ -1435,7 +1507,7 @@ def run_live_mission_control_cycle(
                 continue
             if addr.endswith(("@aureonzorzatechnologies.pl", "@aureonzorzatechnologies.com", "@srcengineering.co.uk", "@gmail.com")):
                 continue
-            if any(addr.startswith(pref.strip()) for pref in ORGANIZATIONAL_ROLE_PREFIXES):
+            if _role_inbox(addr) or any(addr.startswith(pref.strip()) for pref in ORGANIZATIONAL_ROLE_PREFIXES):
                 d_res = dispatch_live_outreach_email(email_id=em["email_id"], allow_live_send=True, db_path=db.db_path)
                 live_dispatches.append(d_res)
                 if d_res.get("ok"):
