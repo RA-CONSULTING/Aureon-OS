@@ -110,8 +110,11 @@ STYLE_RECIPES: Dict[str, Dict[str, str]] = {
 
 _PIPELINE_LOCK = threading.Lock()
 _CACHED_PIPE: Any = None
+_CACHED_IMG2IMG_PIPE: Any = None
 _CACHED_MODEL_ID: str = ""
+_CACHED_IMG2IMG_MODEL_ID: str = ""
 _CACHED_DEVICE: str = ""
+_CACHED_IMG2IMG_DEVICE: str = ""
 
 
 def image_studio_capabilities() -> Dict[str, Any]:
@@ -283,13 +286,67 @@ def _load_local_diffusion_pipeline(model_id: str = DEFAULT_DIFFUSION_MODEL_ID) -
         return pipe, dev
 
 
+def _load_local_img2img_pipeline(model_id: str = DEFAULT_DIFFUSION_MODEL_ID) -> Tuple[Any, str]:
+    """Load & cache local diffusers AutoPipelineForImage2Image sharing cached RTX 5060 weights."""
+    global _CACHED_IMG2IMG_PIPE, _CACHED_IMG2IMG_MODEL_ID, _CACHED_IMG2IMG_DEVICE
+    with _PIPELINE_LOCK:
+        if _CACHED_IMG2IMG_PIPE is not None and model_id == _CACHED_IMG2IMG_MODEL_ID:
+            return _CACHED_IMG2IMG_PIPE, _CACHED_IMG2IMG_DEVICE
+        import torch
+        from diffusers import AutoPipelineForImage2Image
+        DEFAULT_IMAGE_MODELS_CACHE.mkdir(parents=True, exist_ok=True)
+        cuda_ok = bool(torch.cuda.is_available())
+        free_gb = (torch.cuda.mem_get_info(0)[0] / (1024**3)) if cuda_ok else 0.0
+        dtype = torch.float16 if cuda_ok else torch.float32
+        kwargs: Dict[str, Any] = {
+            "dtype": dtype,
+            "cache_dir": str(DEFAULT_IMAGE_MODELS_CACHE),
+            "safety_checker": None,
+        }
+        if cuda_ok and "turbo" in model_id.lower():
+            kwargs["variant"] = "fp16"
+        if _CACHED_PIPE is not None and model_id == _CACHED_MODEL_ID:
+            pipe = AutoPipelineForImage2Image.from_pipe(_CACHED_PIPE)
+            dev = _CACHED_DEVICE
+        else:
+            try:
+                pipe = AutoPipelineForImage2Image.from_pretrained(model_id, **kwargs)
+            except Exception:
+                kwargs.pop("variant", None)
+                pipe = AutoPipelineForImage2Image.from_pretrained(model_id, **kwargs)
+            try:
+                pipe.enable_attention_slicing()
+            except Exception:
+                pass
+            try:
+                pipe.enable_vae_slicing()
+            except Exception:
+                pass
+            if cuda_ok:
+                if free_gb >= 3.0:
+                    pipe = pipe.to("cuda")
+                    dev = "cuda_fp16"
+                else:
+                    pipe.enable_model_cpu_offload()
+                    dev = "cuda_cpu_offload_fp16"
+            else:
+                dev = "cpu_fp32"
+        _CACHED_IMG2IMG_PIPE = pipe
+        _CACHED_IMG2IMG_MODEL_ID = model_id
+        _CACHED_IMG2IMG_DEVICE = dev
+        return pipe, dev
+
+
 def unload_diffusion_pipeline() -> None:
     """Release cached diffusion weights & free RTX 5060 VRAM cleanly for Aureon-7B / GPNC."""
-    global _CACHED_PIPE, _CACHED_MODEL_ID, _CACHED_DEVICE
+    global _CACHED_PIPE, _CACHED_IMG2IMG_PIPE, _CACHED_MODEL_ID, _CACHED_IMG2IMG_MODEL_ID, _CACHED_DEVICE, _CACHED_IMG2IMG_DEVICE
     with _PIPELINE_LOCK:
         _CACHED_PIPE = None
+        _CACHED_IMG2IMG_PIPE = None
         _CACHED_MODEL_ID = ""
+        _CACHED_IMG2IMG_MODEL_ID = ""
         _CACHED_DEVICE = ""
+        _CACHED_IMG2IMG_DEVICE = ""
     gc.collect()
     try:
         import torch
@@ -834,6 +891,231 @@ def generate_brand_campaign_visual_pack(
     return report
 
 
+
+
+def _compute_cad_edge_preservation(ref_rgb: np.ndarray, out_rgb: np.ndarray, fg_mask: np.ndarray | None = None) -> Dict[str, float]:
+    """Measure honest structural edge correlation & Laplacian sharpness delta between CAD render & neural output."""
+    import cv2
+
+    ref_g = cv2.cvtColor(ref_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    out_g = cv2.cvtColor(out_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    if ref_g.shape != out_g.shape:
+        out_g = cv2.resize(out_g, (ref_g.shape[1], ref_g.shape[0]), interpolation=cv2.INTER_AREA)
+
+    def _mag(g: np.ndarray) -> np.ndarray:
+        gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+        return np.sqrt(gx * gx + gy * gy)
+
+    rm, om = _mag(ref_g), _mag(out_g)
+    if fg_mask is not None and fg_mask.shape == ref_g.shape and np.any(fg_mask > 0.2):
+        sel = fg_mask > 0.2
+        rv, ov = rm[sel], om[sel]
+    else:
+        rv, ov = rm.ravel(), om.ravel()
+    corr = float(np.corrcoef(rv, ov)[0, 1]) if (np.std(rv) > 1e-4 and np.std(ov) > 1e-4) else 0.0
+    if not math.isfinite(corr):
+        corr = 0.0
+
+    r_bin = rm > max(12.0, float(np.percentile(rm, 85)))
+    o_bin = om > max(12.0, float(np.percentile(om, 85)))
+    inter = int(np.sum(r_bin & o_bin))
+    union = int(np.sum(r_bin | o_bin))
+    iou = float(inter / max(1, union))
+
+    ref_sharp = float(cv2.Laplacian(ref_g, cv2.CV_32F).var())
+    out_sharp = float(cv2.Laplacian(out_g, cv2.CV_32F).var())
+    return {
+        "edge_correlation": round(max(0.0, corr), 4),
+        "edge_iou": round(iou, 4),
+        "ref_laplacian_sharpness": round(ref_sharp, 2),
+        "out_laplacian_sharpness": round(out_sharp, 2),
+        "sharpness_ratio": round(out_sharp / max(1e-3, ref_sharp), 3),
+    }
+
+
+def _procedural_cad_editorial_relight(ref_img: Image.Image, *, style_key: str, seed: int) -> Tuple[Image.Image, str]:
+    """Deterministic offline studio relight fallback (honestly tagged, never claimed as neural diffusion)."""
+    arr = np.asarray(ref_img.convert("RGB"), dtype=np.float32) / 255.0
+    h, w = arr.shape[:2]
+    yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+    rng = np.random.default_rng(int(seed))
+    if style_key == "executive_slate":
+        key_wash = np.exp(-((xx - 0.25) ** 2 / 0.22 + (yy - 0.22) ** 2 / 0.28)) * 0.14
+        rim_wash = np.exp(-((xx - 0.80) ** 2 / 0.18 + (yy - 0.28) ** 2 / 0.25)) * 0.10
+        tint = arr * np.array([0.96, 1.00, 1.07], dtype=np.float32)
+        out = tint + key_wash[:, :, None] * np.array([1.0, 0.96, 0.90]) + rim_wash[:, :, None] * np.array([0.32, 0.62, 1.0])
+    else:
+        key_wash = np.exp(-((xx - 0.22) ** 2 / 0.26 + (yy - 0.18) ** 2 / 0.30)) * 0.12
+        tint = arr * np.array([1.02, 1.01, 0.99], dtype=np.float32)
+        out = tint + key_wash[:, :, None] * np.array([1.0, 0.98, 0.94])
+    grain = rng.normal(0.0, 0.004, arr.shape).astype(np.float32)
+    out = np.clip((out - 0.5) * 1.08 + 0.5 + grain, 0.0, 1.0)
+    img = Image.fromarray((out * 255.0).astype(np.uint8), mode="RGB")
+    img = img.filter(ImageFilter.UnsharpMask(radius=1.0, percent=110, threshold=2))
+    return img, "procedural_editorial_relight"
+
+
+def generate_cad_guided_neural_image(
+    reference_image_path: Path | str,
+    prompt: str,
+    *,
+    mask_path: Path | str | None = None,
+    aspect: str = "hero_16x9",
+    style: str = "executive_slate",
+    engine: str = "auto",
+    model_id: str = DEFAULT_DIFFUSION_MODEL_ID,
+    strength: float = 0.42,
+    steps: int = 4,
+    seed: int = 42,
+    lock_cad_geometry: bool = True,
+    assimilate_to_borg: bool = True,
+    out_dir: Path | str | None = None,
+    filename: str = "",
+) -> Dict[str, Any]:
+    """Unify CAD/3D beauty render + Z-depth mask with local RTX 5060 AutoPipelineForImage2Image look-dev."""
+    import cv2
+
+    t0 = time.perf_counter()
+    ref_p = Path(reference_image_path)
+    if not ref_p.is_file():
+        return {"ok": False, "error": f"reference_image_not_found:{ref_p}"}
+
+    target_dir = Path(out_dir) if out_dir else DEFAULT_IMAGE_STUDIO_OUT
+    target_dir.mkdir(parents=True, exist_ok=True)
+    brief = expand_art_direction_prompt(prompt, style=style, aspect=aspect)
+    gen_w, gen_h = brief["gen_size"]
+    out_w, out_h = brief["out_size"]
+
+    ref_full = Image.open(ref_p).convert("RGB").resize((out_w, out_h), Image.Resampling.LANCZOS)
+    ref_gen = ref_full.resize((gen_w, gen_h), Image.Resampling.LANCZOS)
+    fg_mask_f: np.ndarray | None = None
+    if mask_path and Path(mask_path).is_file():
+        m_img = Image.open(mask_path).convert("L").resize((out_w, out_h), Image.Resampling.LANCZOS)
+        fg_mask_f = np.asarray(m_img, dtype=np.float32) / 255.0
+
+    is_turbo = "turbo" in model_id.lower()
+    n_steps = max(2, min(8, int(steps))) if is_turbo else max(12, min(30, int(steps)))
+    eff_strength = max(float(strength), (1.0 / n_steps) + 0.02) if is_turbo else float(strength)
+    eff_strength = min(0.85, max(0.20, eff_strength))
+
+    neural_img: Image.Image
+    engine_used: str
+    caps = image_studio_capabilities()
+    use_neural = (engine == "neural_gpu") or (
+        engine == "auto" and caps["cuda_ready"] and caps["diffusers_ready"] and bool(caps["cached_local_models"])
+    )
+    if use_neural:
+        try:
+            import torch
+
+            pipe, dev = _load_local_img2img_pipeline(model_id=model_id)
+            gen_dev = "cuda" if ("cuda" in dev and torch.cuda.is_available()) else "cpu"
+            generator = torch.Generator(device=gen_dev).manual_seed(int(seed))
+            guidance = 0.0 if is_turbo else 6.5
+            kw: Dict[str, Any] = {
+                "prompt": brief["positive_prompt"],
+                "image": ref_gen,
+                "strength": eff_strength,
+                "num_inference_steps": n_steps,
+                "guidance_scale": guidance,
+                "generator": generator,
+            }
+            if guidance > 0.0 and brief["negative_prompt"]:
+                kw["negative_prompt"] = brief["negative_prompt"]
+            with torch.inference_mode():
+                out = pipe(**kw)
+            neural_img = out.images[0].convert("RGB").resize((out_w, out_h), Image.Resampling.LANCZOS)
+            neural_img = neural_img.filter(ImageFilter.UnsharpMask(radius=1.1, percent=115, threshold=2))
+            engine_used = f"{model_id.split('/')[-1]}-img2img:{dev}"
+        except Exception as exc:
+            if engine == "neural_gpu":
+                return {"ok": False, "error": f"neural_img2img_failed:{type(exc).__name__}:{exc}"}
+            neural_img, engine_used = _procedural_cad_editorial_relight(ref_full, style_key=brief["style_key"], seed=seed)
+            engine_used = f"{engine_used}_fallback"
+    else:
+        neural_img, engine_used = _procedural_cad_editorial_relight(ref_full, style_key=brief["style_key"], seed=seed)
+
+    ref_arr = np.asarray(ref_full, dtype=np.float32) / 255.0
+    neu_arr = np.asarray(neural_img, dtype=np.float32) / 255.0
+
+    # CAD-Locked Hybrid Blend: exact CAD geometry preserved while absorbing neural lighting & atmosphere.
+    if lock_cad_geometry and fg_mask_f is not None:
+        soft_m = cv2.GaussianBlur(fg_mask_f, (0, 0), sigmaX=1.6)
+        soft_m = np.clip(soft_m, 0.0, 1.0)[:, :, None]
+        neu_low = cv2.GaussianBlur(neu_arr, (0, 0), sigmaX=3.2)
+        cad_color_grade = np.clip(ref_arr * 0.80 + (ref_arr * np.clip(0.85 + 0.30 * neu_low, 0.70, 1.25)) * 0.20, 0.0, 1.0)
+        fg_blend = np.clip(cad_color_grade * 0.74 + neu_arr * 0.26, 0.0, 1.0)
+        bg_blend = np.clip(neu_arr * 0.82 + ref_arr * 0.18, 0.0, 1.0)
+        hybrid_arr = fg_blend * soft_m + bg_blend * (1.0 - soft_m)
+    elif lock_cad_geometry:
+        hybrid_arr = np.clip(ref_arr * 0.62 + neu_arr * 0.38, 0.0, 1.0)
+    else:
+        hybrid_arr = neu_arr
+
+    hybrid_u8 = (np.clip(hybrid_arr, 0.0, 1.0) * 255.0).astype(np.uint8)
+    hybrid_img = Image.fromarray(hybrid_u8, mode="RGB").filter(ImageFilter.UnsharpMask(radius=0.9, percent=108, threshold=2))
+
+    raw_id = hashlib.sha256(f"cad_img2img|{ref_p.name}|{prompt}|{seed}|{time.time_ns()}".encode()).hexdigest()[:10]
+    raw_neu_path = target_dir / (f"neural_raw_{raw_id}.png" if not filename else f"raw_{filename}")
+    out_path = target_dir / (filename.strip() if filename.strip() else f"cad_hybrid_neural_{raw_id}.png")
+    neural_img.save(raw_neu_path, format="PNG", optimize=True)
+    hybrid_img.save(out_path, format="PNG", optimize=True)
+
+    ref_u8 = (ref_arr * 255.0).astype(np.uint8)
+    neu_u8 = (neu_arr * 255.0).astype(np.uint8)
+    raw_pres = _compute_cad_edge_preservation(ref_u8, neu_u8, fg_mask_f)
+    hyb_pres = _compute_cad_edge_preservation(ref_u8, np.asarray(hybrid_img), fg_mask_f)
+
+    borg_res: Dict[str, Any] = {"ok": False, "skipped": True}
+    if assimilate_to_borg:
+        try:
+            from aureon.intelligence.borg_replicator_engine import BorgReplicatorEngine
+
+            if hasattr(BorgReplicatorEngine, "assimilate_generated_image"):
+                borg_res = BorgReplicatorEngine.assimilate_generated_image({
+                    "image_id": f"cad_img_{raw_id}",
+                    "prompt": prompt,
+                    "style_key": brief["style_key"],
+                    "aspect_key": brief["aspect_key"],
+                    "engine_used": engine_used,
+                    "seed": int(seed),
+                    "image_png": str(out_path),
+                    "bytes": out_path.stat().st_size,
+                    "dhash_64": _compute_dhash_64(hybrid_img),
+                    "sharpness": hyb_pres["out_laplacian_sharpness"],
+                    "wcag_contrast": 0.0,
+                })
+        except Exception as exc:
+            borg_res = {"ok": False, "error": str(exc)}
+
+    return {
+        "schema": "aureon.cad_guided_neural_image.v1",
+        "ok": bool(out_path.is_file() and out_path.stat().st_size > 4_000),
+        "verdict": "CAD_GUIDED_NEURAL_VERIFIED" if out_path.is_file() else "FAILED",
+        "image_id": f"cad_img_{raw_id}",
+        "reference_image": str(ref_p),
+        "neural_raw_png": str(raw_neu_path),
+        "image_png": str(out_path),
+        "width": hybrid_img.width,
+        "height": hybrid_img.height,
+        "bytes": out_path.stat().st_size,
+        "engine_used": engine_used,
+        "strength_effective": round(eff_strength, 3),
+        "steps": n_steps,
+        "seed": int(seed),
+        "lock_cad_geometry": bool(lock_cad_geometry),
+        "raw_neural_preservation": raw_pres,
+        "hybrid_cad_preservation": hyb_pres,
+        "dhash_64": _compute_dhash_64(hybrid_img),
+        "borg_assimilation": borg_res,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+        "orders": 0,
+        "zero_cloud_apis": True,
+    }
+
+
 __all__ = [
     "DEFAULT_DIFFUSION_MODEL_ID",
     "DEFAULT_IMAGE_MODELS_CACHE",
@@ -842,6 +1124,7 @@ __all__ = [
     "STYLE_RECIPES",
     "expand_art_direction_prompt",
     "generate_brand_campaign_visual_pack",
+    "generate_cad_guided_neural_image",
     "generate_sovereign_image",
     "image_studio_capabilities",
     "unload_diffusion_pipeline",

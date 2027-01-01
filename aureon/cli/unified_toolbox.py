@@ -4830,6 +4830,124 @@ class UnifiedToolbox:
                 ["promo_release", "status", "github", "huggingface"],
             ),
             (
+                "unified_visual_cad_render_cinema_run",
+                "Execute Aureon's unified 7-stage Visual, Graphics, CAD, Render & Cinema pipeline: parametric CAD/STEP/DXF -> Cook-Torrance GGX 6-pass Multi-AOV -> RTX 5060 CAD-locked sd-turbo img2img -> 3D Foundry PBR re-bake & GLB/STL/3MF + RGBA HUD -> depth-aware bokeh & 6 ACES camera looks + 4K UHD (optional 8K) -> 4-Act 24fps MP4 cinema reel with Kokoro-82M British audio, SRT, EDL & Universal QC gate.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "part_name": {"type": "string"},
+                        "outer_diameter_mm": {"type": "number"},
+                        "bolt_count": {"type": "integer"},
+                        "material": {"type": "string"},
+                        "image_engine": {"type": "string"},
+                        "neural_strength": {"type": "number"},
+                        "include_8k": {"type": "boolean"},
+                        "render_video": {"type": "boolean"},
+                        "video_width": {"type": "integer"},
+                        "video_height": {"type": "integer"},
+                        "allow_voice": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_visual_cad_render_cinema",
+                    fromlist=["run_unified_visual_cad_render_cinema"],
+                ).run_unified_visual_cad_render_cinema(
+                    part_name=str(a.get("part_name") or "Aureon_Planetary_Drive_Flange_M140"),
+                    outer_diameter_mm=float(a.get("outer_diameter_mm") or 140.0),
+                    bolt_count=int(a.get("bolt_count") or 6),
+                    material=str(a.get("material") or "Ti-6Al-4V / Al 6061-T6"),
+                    image_engine=str(a.get("image_engine") or "auto"),
+                    neural_strength=float(a.get("neural_strength") or 0.40),
+                    include_8k=bool(a.get("include_8k", False)),
+                    render_video=bool(a.get("render_video", True)),
+                    video_width=int(a.get("video_width") or 1280),
+                    video_height=int(a.get("video_height") or 720),
+                    allow_voice=bool(a.get("allow_voice", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["unified_media", "cad", "render", "image", "cinema", "video", "4k", "8k", "aov"],
+            ),
+            (
+                "unified_visual_cad_render_cinema_status",
+                "Read the latest Unified Visual, Graphics, CAD, Render & Cinema pipeline report, QC scores & SHA-256 manifest.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: (
+                    lambda p: __import__("json").loads(p.read_text(encoding="utf-8")) if p.is_file() else {"ok": True, "runs": 0}
+                )(
+                    __import__("aureon.intelligence.sovereign_unified_visual_cad_render_cinema", fromlist=["DEFAULT_UNIFIED_MEDIA_OUT"]).DEFAULT_UNIFIED_MEDIA_OUT
+                    / "latest_unified_visual_cad_render_cinema_report.json"
+                ),
+                ["unified_media", "status", "cad", "render", "cinema"],
+            ),
+            (
+                "image_generate_cad_guided_neural",
+                "Generate a CAD-guided RTX 5060 neural img2img look-dev render locked to an exact 3D/CAD beauty render & optional Z-depth mask, returning edge correlation & IoU metrics.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "reference_image_path": {"type": "string"},
+                        "prompt": {"type": "string"},
+                        "mask_path": {"type": "string"},
+                        "style": {"type": "string"},
+                        "engine": {"type": "string"},
+                        "strength": {"type": "number"},
+                        "lock_cad_geometry": {"type": "boolean"},
+                    },
+                    "required": ["reference_image_path", "prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_image_generator",
+                    fromlist=["generate_cad_guided_neural_image"],
+                ).generate_cad_guided_neural_image(
+                    str(a["reference_image_path"]),
+                    str(a["prompt"]),
+                    mask_path=a.get("mask_path"),
+                    style=str(a.get("style") or "executive_slate"),
+                    engine=str(a.get("engine") or "auto"),
+                    strength=float(a.get("strength") or 0.42),
+                    lock_cad_geometry=bool(a.get("lock_cad_geometry", True)),
+                ),
+                ["image", "cad", "neural", "img2img", "rtx5060"],
+            ),
+            (
+                "cad_render_multi_aov_passes",
+                "Render a parametric CAD mechanical assembly directly into 6 pixel-aligned AOV passes (Beauty GGX PBR, Depth Z, World Normals, Albedo, AO, Blueprint Edges) + wireframe.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "part_name": {"type": "string"},
+                        "outer_diameter_mm": {"type": "number"},
+                        "bolt_count": {"type": "integer"},
+                        "width": {"type": "integer"},
+                        "height": {"type": "integer"},
+                        "out_dir": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda mod, out_p: (
+                        lambda s1: mod.render_cad_mesh_multi_aov(
+                            s1["vertices"], s1["faces"], out_p,
+                            width=int(a.get("width") or 1280), height=int(a.get("height") or 720),
+                        )
+                    )(
+                        mod.stage_cad_and_blueprint(
+                            out_p,
+                            part_name=str(a.get("part_name") or "Aureon_Planetary_Drive_Flange_M140"),
+                            outer_diameter_mm=float(a.get("outer_diameter_mm") or 140.0),
+                            bolt_count=int(a.get("bolt_count") or 6),
+                            render_sheets=False,
+                        )
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_unified_visual_cad_render_cinema", fromlist=["stage_cad_and_blueprint", "render_cad_mesh_multi_aov"]),
+                    __import__("pathlib").Path(a.get("out_dir") or "state/sovereign_unified_visual_cad_render_cinema"),
+                ),
+                ["cad", "render", "aov", "pbr", "depth", "normals"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

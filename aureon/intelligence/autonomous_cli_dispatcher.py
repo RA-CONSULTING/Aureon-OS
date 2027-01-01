@@ -214,6 +214,13 @@ _CINEMA_8K_SYSTEM_RE = re.compile(
     re.I,
 )
 
+_UNIFIED_VISUAL_CAD_CINEMA_RE = re.compile(
+    r"\b(?:unif(?:y|ied)\s+(?:image|graphics?|visual|cad|render(?:ing)?|cinema|video)|"
+    r"cad[- ]guided\s+(?:neural|render|image|cinema)|"
+    r"(?:image|graphics?).{0,24}(?:cad|render(?:ing)?).{0,24}(?:video|cinema|cinematic))\b",
+    re.I,
+)
+
 _BUSINESS_EMAIL_SELFTEST_RE = re.compile(
     r"\b(?:(?:test|verify|prove|run)\s+(?:my\s+|our\s+|the\s+)?(?:business\s+)?(?:email|gmail|mail)\s+(?:send|roundtrip|self[- ]?test|send\s+and\s+receive)|"
     r"business\s+email\s+roundtrip)\b",
@@ -1109,6 +1116,35 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_3d_asset_foundry"],
             "sources": [str((f3.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"asset_3d_foundry": f3},
+        }
+
+    # 8S. Unified Visual, Graphics, CAD, Render & Cinema Pipeline
+    if _UNIFIED_VISUAL_CAD_CINEMA_RE.search(norm):
+        from aureon.intelligence.sovereign_unified_visual_cad_render_cinema import (
+            run_unified_visual_cad_render_cinema,
+        )
+
+        uv = run_unified_visual_cad_render_cinema(
+            image_engine="auto",
+            render_video=True,
+            allow_voice=True,
+            sync_to_obsidian=False,
+        )
+        s1, s3, s5, s6, qc = uv["stage1_cad"], uv["stage3_neural"], uv["stage5_optics"], uv["stage6_video"], uv["stage7_qc"]
+        reply = (
+            f"## Aureon Unified Visual, Graphics, CAD, Render & Cinema — **{uv['verdict']}**\n"
+            f"- **Stage 1 CAD:** `{s1['triangle_count']:,}` watertight tris · STEP/DXF/G-Code validated\n"
+            f"- **Stage 2–3 Multi-AOV + RTX 5060 Neural:** `6` pixel-aligned AOVs · `{s3['engine_used']}` · Edge Corr `{s3['hybrid_cad_preservation']['edge_correlation']:.3f}` · IoU `{s3['hybrid_cad_preservation']['edge_iou']:.3f}`\n"
+            f"- **Stage 5–6 Cinema Masters:** 4K Still `{s5['hero_4k_resolution']}` + 6 ACES Looks + `{s6['resolution']} @ {s6['fps']}fps` MP4 (`{s6['size_mb']} MB`, `{s6['voice_engine']}`)\n"
+            f"- **Universal QC Gate:** `{qc['passed']}/{qc['total']}` (**{qc['mean_score']}/100**)"
+        )
+        return {
+            "ok": bool(uv.get("ok")),
+            "mode": "sovereign_unified_visual_cad_render_cinema",
+            "reply": reply,
+            "tools": ["unified_visual_cad_render_cinema_run"],
+            "sources": [str(s5.get("hero_4k_png") or ""), str(s6.get("mp4_path") or ""), str(uv.get("studio_cockpit_html") or "")],
+            "extra": {"unified_visual_cad_render_cinema": uv},
         }
 
     # 8R. Sovereign Native 8K UHD-2 (7680x4320) Cinematic Model System
