@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-r"""Aureon-OS Real-Time Local PC Revenue & Autonomous Decision Mission Control Server.
+r"""Aureon-OS Unified 7-Layer Real-Time Local PC Revenue Mission Control Server (v2 + SSE).
 
 (`scripts/aureon_live_mission_control_server.py`)
 
-Runs a Zero-Trust localhost-only (`127.0.0.1:8788`) real-time interactive Mission Control web
-application where Gary Anthony Leckey can watch EVERY Aureon decision across all 7 layers in
-real time, inspect live web-browsed UK procurement & B2B leads, preview formal HTML outreach
-and Day-3/Day-7 follow-up sequences, fire live SMTP outreach (with automatic invisible
-`BCC: gaxlec@gmail.com`), create live Gmail Drafts, run live web lead browsing, or engage an
-instant Kill-Switch.
+Runs a Zero-Trust localhost-only (`127.0.0.1:8788`) real-time interactive Mission Control cockpit
+with Server-Sent Events (`GET /api/stream`) where Gary Anthony Leckey monitors and controls ALL 7
+Aureon-OS layers, 16 agent squads, live HTTPS web browsing traces, pure Software/AI/Data UK leads,
+formal HTML cold/warm outreach (+ mandatory invisible `BCC: gaxlec@gmail.com`), automated Day-3/7
+reply-aware follow-ups, Hugging Face / LinkedIn social outreach, SumUp banking, and Kill-Switch.
 
 Usage:
-  .\.venv\Scripts\python.exe scripts\aureon_live_mission_control_server.py --port 8788 --autonomous-interval-sec 900
+  .\.venv\Scripts\python.exe scripts\aureon_live_mission_control_server.py --port 8788 --autonomous-interval-sec 600
 """
 
 from __future__ import annotations
@@ -34,6 +33,7 @@ from aureon.intelligence.sovereign_live_revenue_mission_control import (
     DEFAULT_MISSION_DB,
     SovereignMissionControlDB,
     browse_live_web_for_revenue_leads,
+    check_replies_and_fire_due_followups,
     dispatch_live_outreach_email,
     get_unified_live_dashboard_state,
     prepare_outreach_wave_and_drafts,
@@ -45,7 +45,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Aureon-OS Live Revenue Mission Control (Local PC)</title>
+  <title>Aureon-OS Unified 7-Layer Live Revenue Mission Control</title>
   <link rel="icon" href="data:,">
   <style>
     :root {
@@ -57,58 +57,62 @@ DASHBOARD_HTML = r"""<!doctype html>
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.48; }
-    .wrap { max-width:1440px; margin:0 auto; padding:1.25rem 1.4rem 3rem; display:flex; flex-direction:column; gap:1.15rem; }
-    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; border-bottom:1px solid var(--border); padding-bottom:1rem; }
-    .eyebrow { display:flex; align-items:center; gap:0.5rem; font-size:0.74rem; font-weight:700; color:var(--gold); letter-spacing:0.06em; text-transform:uppercase; }
+    .wrap { max-width:1460px; margin:0 auto; padding:1.15rem 1.35rem 3rem; display:flex; flex-direction:column; gap:1rem; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.9rem; border-bottom:1px solid var(--border); padding-bottom:0.95rem; }
+    .eyebrow { display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; font-size:0.73rem; font-weight:700; color:var(--gold); letter-spacing:0.06em; text-transform:uppercase; }
     .pulse { width:10px; height:10px; border-radius:999px; background:var(--ok); box-shadow:0 0 10px var(--ok); display:inline-block; }
     .pulse.paused { background:var(--bad); box-shadow:0 0 10px var(--bad); }
-    h1 { margin:0.2rem 0 0; font-size:clamp(1.35rem,1.1rem + 1.2vw,1.95rem); letter-spacing:-0.02em; }
-    .subhead { margin:0.2rem 0 0; color:var(--muted); font-size:0.86rem; }
-    .controls { display:flex; flex-wrap:wrap; gap:0.5rem; }
-    button.btn { border:1px solid var(--border); background:var(--surface2); color:var(--text); border-radius:8px; padding:0.55rem 0.9rem; font-size:0.82rem; font-weight:700; cursor:pointer; }
+    h1 { margin:0.18rem 0 0; font-size:clamp(1.3rem,1.05rem + 1.15vw,1.9rem); letter-spacing:-0.02em; }
+    .subhead { margin:0.2rem 0 0; color:var(--muted); font-size:0.84rem; }
+    .controls { display:flex; flex-wrap:wrap; gap:0.45rem; }
+    button.btn { border:1px solid var(--border); background:var(--surface2); color:var(--text); border-radius:8px; padding:0.5rem 0.82rem; font-size:0.8rem; font-weight:700; cursor:pointer; }
     button.btn:hover { border-color:var(--accent); }
     button.btn.primary { background:#0284c7; border-color:#38bdf8; color:#ffffff; }
     button.btn.good { background:#059669; border-color:#34d399; color:#ffffff; }
+    button.btn.warn { background:#92400e; border-color:#fbbf24; color:#fef3c7; }
     button.btn.danger { background:#991b1b; border-color:#f87171; color:#ffffff; }
-    button.btn.sm { padding:0.32rem 0.62rem; font-size:0.75rem; }
+    button.btn.sm { padding:0.3rem 0.58rem; font-size:0.73rem; }
     button.btn:disabled { opacity:0.5; cursor:not-allowed; }
-    .kpis { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0.75rem; }
-    .kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:0.85rem 0.95rem; }
-    .kpi-label { font-size:0.69rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
-    .kpi-val { font-size:1.25rem; font-weight:800; margin-top:0.2rem; color:#f8fafc; }
-    .kpi-sub { font-size:0.73rem; color:var(--muted); margin-top:0.15rem; }
-    .banner { padding:0.65rem 0.95rem; border-radius:10px; border:1px solid var(--border); background:var(--surface); font-size:0.84rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; }
-    .tablist { display:flex; overflow-x:auto; gap:0.25rem; border-bottom:1px solid var(--border); scroll-snap-type:inline proximity; }
-    .tablist button { position:relative; flex:none; scroll-snap-align:start; background:transparent; color:var(--muted); border:none; padding:0.68rem 1rem; font-size:0.86rem; font-weight:700; cursor:pointer; }
+    .kpis { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0.7rem; }
+    .kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:0.78rem 0.9rem; }
+    .kpi-label { font-size:0.67rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
+    .kpi-val { font-size:1.2rem; font-weight:800; margin-top:0.18rem; color:#f8fafc; }
+    .kpi-sub { font-size:0.72rem; color:var(--muted); margin-top:0.14rem; }
+    .banner { padding:0.6rem 0.9rem; border-radius:10px; border:1px solid var(--border); background:var(--surface); font-size:0.82rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; }
+    .tabs { display:flex; flex-direction:column; }
+    .tablist { display:flex; overflow-x:auto; gap:0.2rem; border-bottom:1px solid var(--border); scroll-snap-type:inline proximity; scrollbar-width:thin; }
+    .tablist button { position:relative; flex:none; scroll-snap-align:start; background:transparent; color:var(--muted); border:none; padding:0.66rem 0.95rem; font-size:0.83rem; font-weight:700; cursor:pointer; white-space:nowrap; }
     .tablist button[aria-selected="true"] { color:var(--accent); }
     .tablist button[aria-selected="true"]::after { content:""; position:absolute; inset:auto 0 0; border-block-end:3px solid var(--accent); }
-    .tab-inner { padding-top:0.95rem; }
-    .table-wrapper { overflow:auto; max-inline-size:100%; max-block-size:580px; border:1px solid var(--border); border-radius:12px; container-type:inline-size; background:var(--surface); }
-    table { width:100%; border-collapse:separate; border-spacing:0; font-size:0.82rem; }
+    .tab-inner { padding-top:0.9rem; }
+    .table-wrapper { overflow:auto; max-inline-size:100%; max-block-size:560px; border:1px solid var(--border); border-radius:12px; container-type:inline-size; background:var(--surface); }
+    table { width:100%; border-collapse:separate; border-spacing:0; font-size:0.81rem; }
     thead { position:sticky; inset-block-start:0; z-index:2; background:var(--surface2); }
-    th, td { padding:0.62rem 0.8rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+    th, td { padding:0.58rem 0.76rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
     tbody th { position:sticky; inset-inline-start:0; background:var(--surface); z-index:1; }
-    .sub { font-size:0.73rem; color:var(--muted); font-weight:400; margin-top:0.14rem; }
-    .pill { display:inline-flex; align-items:center; padding:0.15rem 0.52rem; border-radius:999px; font-size:0.7rem; font-weight:700; white-space:nowrap; }
+    .sub { font-size:0.72rem; color:var(--muted); font-weight:400; margin-top:0.14rem; }
+    .pill { display:inline-flex; align-items:center; padding:0.14rem 0.5rem; border-radius:999px; font-size:0.69rem; font-weight:700; white-space:nowrap; }
     .pill.good { background:var(--ok-bg); color:var(--ok); }
     .pill.info { background:var(--info-bg); color:var(--info); }
     .pill.warn { background:var(--warn-bg); color:var(--warn); }
     .pill.bad { background:var(--bad-bg); color:var(--bad); }
     a { color:var(--accent); text-decoration:none; }
-    .act-row { display:flex; flex-wrap:wrap; gap:0.35rem; }
-    dialog { border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--text); max-width:620px; width:calc(100% - 2rem); padding:1.25rem 1.4rem; box-shadow:0 24px 64px rgba(0,0,0,0.65); }
+    code { color:var(--info); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.78rem; }
+    .act-row { display:flex; flex-wrap:wrap; gap:0.32rem; }
+    dialog { border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--text); max-width:680px; width:calc(100% - 2rem); padding:1.2rem 1.35rem; box-shadow:0 24px 64px rgba(0,0,0,0.72); }
     dialog:modal { overscroll-behavior:contain; }
-    dialog::backdrop { background:rgba(2,6,23,0.78); overflow:hidden; overscroll-behavior:contain; }
-    dialog h1 { font-size:1.15rem; margin:0 0 0.65rem; }
-    .preview-box { background:#060c18; border:1px solid var(--border); border-radius:8px; padding:0.8rem; font-size:0.82rem; color:#cbd5e1; max-height:240px; overflow:auto; white-space:pre-wrap; margin:0.7rem 0 1rem; }
-    .dlg-actions { display:flex; justify-content:flex-end; gap:0.6rem; }
+    dialog::backdrop { background:rgba(2,6,23,0.8); overflow:hidden; overscroll-behavior:contain; }
+    dialog h1 { font-size:1.12rem; margin:0 0 0.6rem; }
+    .preview-box { background:#060c18; border:1px solid var(--border); border-radius:8px; padding:0.8rem; font-size:0.81rem; color:#cbd5e1; max-height:280px; overflow:auto; white-space:pre-wrap; margin:0.65rem 0 0.9rem; }
+    .dlg-actions { display:flex; justify-content:flex-end; gap:0.55rem; flex-wrap:wrap; }
+    .mono-badge { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.7rem; padding:0.12rem 0.45rem; border-radius:6px; background:var(--surface2); border:1px solid var(--border); color:var(--info); }
     @container (width < 600px) {
       table, thead, tbody, tr, th, td { display:block; width:100%; }
       thead { display:none; }
-      tr { margin-block-end:0.9rem; border:1px solid var(--border); border-radius:8px; padding:0.4rem; }
+      tr { margin-block-end:0.85rem; border:1px solid var(--border); border-radius:8px; padding:0.4rem; }
       tbody th { position:sticky; inset-block-start:0; z-index:2; background:var(--surface2); }
     }
-    @media (max-width:1100px) { .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:1150px) { .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width:640px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   </style>
 </head>
@@ -116,45 +120,65 @@ DASHBOARD_HTML = r"""<!doctype html>
   <main class="wrap">
     <header>
       <div>
-        <div class="eyebrow"><span class="pulse" id="live-dot"></span> <span id="live-badge">LIVE LOCALHOST MISSION CONTROL · 127.0.0.1:8788</span></div>
-        <h1>Aureon-OS Real-Time Revenue, Lead &amp; Outreach Command Center</h1>
-        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 326 Unified Tools · 7 System Layers · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
+        <div class="eyebrow">
+          <span class="pulse" id="live-dot"></span>
+          <span id="live-badge">LIVE SSE MISSION CONTROL · 127.0.0.1:8788</span>
+          <span class="mono-badge" id="sse-mode">SSE CONNECTING</span>
+          <span class="mono-badge" id="auto-badge">AUTOPILOT --</span>
+        </div>
+        <h1>Aureon-OS Unified 7-Layer Real-Time Revenue Mission Control</h1>
+        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 326 Unified Tools · 16 Squads · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
       </div>
       <div class="controls">
-        <button type="button" class="btn primary" id="btn-browse">Browse Live UK Web Leads</button>
+        <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
+        <button type="button" class="btn" id="btn-followups">Check Replies &amp; Follow-Ups</button>
         <button type="button" class="btn good" id="btn-cycle">Fire Full Live Cycle</button>
+        <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
         <button type="button" class="btn danger" id="btn-kill">Engage Kill-Switch</button>
       </div>
     </header>
 
     <div class="banner" role="status" aria-live="polite">
-      <span id="status-line">Connecting to live Mission Control stream...</span>
-      <span id="last-sync" style="color:var(--muted);font-size:0.78rem;">--</span>
+      <span id="status-line">Connecting to live SSE stream...</span>
+      <span id="last-sync" style="color:var(--muted);font-size:0.76rem;">--</span>
     </div>
 
     <section class="kpis" aria-label="Live Revenue & Pipeline KPIs">
       <div class="kpi"><div class="kpi-label">SumUp Settled Cash</div><div class="kpi-val" id="k-sumup">£--</div><div class="kpi-sub">Zempler ****5600 · FRS 102</div></div>
-      <div class="kpi"><div class="kpi-label">Live Web Leads Found</div><div class="kpi-val" id="k-leads">--</div><div class="kpi-sub" id="k-leads-val">UK Contracts Finder + FTS</div></div>
-      <div class="kpi"><div class="kpi-label">Live SMTP Sent</div><div class="kpi-val" id="k-sent">--</div><div class="kpi-sub">Auto-BCC to gaxlec@gmail.com</div></div>
-      <div class="kpi"><div class="kpi-label">Gmail Drafts Staged</div><div class="kpi-val" id="k-drafts">--</div><div class="kpi-sub" id="k-fu">Follow-ups scheduled</div></div>
-      <div class="kpi"><div class="kpi-label">Hugging Face + Social</div><div class="kpi-val" id="k-hf">--</div><div class="kpi-sub">15 Live Repos · Discussion #1</div></div>
-      <div class="kpi"><div class="kpi-label">Verified Decisions</div><div class="kpi-val" id="k-dec">--</div><div class="kpi-sub">SHA-256 tamper-chained</div></div>
+      <div class="kpi"><div class="kpi-label">External Buyer Emails Sent</div><div class="kpi-val" id="k-ext-sent">--</div><div class="kpi-sub" id="k-sent-sub">Total SMTP + invisible BCC</div></div>
+      <div class="kpi"><div class="kpi-label">Pure AI/Software Leads</div><div class="kpi-val" id="k-leads">--</div><div class="kpi-sub" id="k-leads-val">UK Contracts Finder + FTS</div></div>
+      <div class="kpi"><div class="kpi-label">Live Web Pages Crawled</div><div class="kpi-val" id="k-pages">--</div><div class="kpi-sub">HTTPS live browser trace</div></div>
+      <div class="kpi"><div class="kpi-label">Follow-Ups &amp; Replies</div><div class="kpi-val" id="k-fu">--</div><div class="kpi-sub" id="k-drafts-sub">Gmail drafts ready</div></div>
+      <div class="kpi"><div class="kpi-label">HF Reach &amp; Decision Chain</div><div class="kpi-val" id="k-hf">--</div><div class="kpi-sub" id="k-dec-sub">SHA-256 tamper-chained</div></div>
     </section>
 
     <div class="tabs">
       <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Mission Control Views">
-        <button type="button" role="tab" id="t-outreach" aria-selected="true" focusgroupstart>Outreach &amp; Follow-Up Queue</button>
-        <button type="button" role="tab" id="t-leads" aria-selected="false">Live Browsed UK Web Leads</button>
+        <button type="button" role="tab" id="t-outreach" aria-selected="true" focusgroupstart>Outreach &amp; Auto-Follow-Ups</button>
+        <button type="button" role="tab" id="t-webtrace" aria-selected="false">Live Web Browsing Trace</button>
+        <button type="button" role="tab" id="t-leads" aria-selected="false">Pure Software / AI Leads</button>
+        <button type="button" role="tab" id="t-social" aria-selected="false">Social &amp; HF Outreach</button>
         <button type="button" role="tab" id="t-decisions" aria-selected="false">Real-Time Decision Stream</button>
-        <button type="button" role="tab" id="t-unified" aria-selected="false">Unified 7-Layer Systems</button>
+        <button type="button" role="tab" id="t-unified" aria-selected="false">All 7 Layers &amp; Systems</button>
       </div>
 
       <div role="tabpanel" aria-labelledby="t-outreach" tabindex="0">
         <div class="tab-inner">
           <div tabindex="0" role="region" aria-label="Outreach Email Queue" class="table-wrapper">
             <table>
-              <thead><tr><th>Recipient &amp; Buyer Org</th><th>Subject &amp; Editorial QA</th><th>Status &amp; Receipts</th><th>Live Director Controls</th></tr></thead>
+              <thead><tr><th>Recipient &amp; Buyer Org</th><th>Subject &amp; Editorial QA</th><th>Status, Receipts &amp; Follow-Up</th><th>Director Controls</th></tr></thead>
               <tbody id="tb-outreach"><tr><td colspan="4">Loading outreach queue...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="t-webtrace" hidden="until-found">
+        <div class="tab-inner">
+          <div tabindex="0" role="region" aria-label="Live Website Browsing Log" class="table-wrapper">
+            <table>
+              <thead><tr><th>UTC &amp; Domain</th><th>Live URL Visited &amp; Page Title</th><th>Extracted Contacts &amp; Signals</th><th>HTTP &amp; Latency</th></tr></thead>
+              <tbody id="tb-webtrace"><tr><td colspan="4">Loading live web browsing trace...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -162,10 +186,21 @@ DASHBOARD_HTML = r"""<!doctype html>
 
       <div role="tabpanel" aria-labelledby="t-leads" hidden="until-found">
         <div class="tab-inner">
-          <div tabindex="0" role="region" aria-label="Discovered UK Web Leads" class="table-wrapper">
+          <div tabindex="0" role="region" aria-label="Pure Software and AI UK Leads" class="table-wrapper">
             <table>
-              <thead><tr><th>Buyer Organization &amp; Source</th><th>Live Tender / Opportunity</th><th>Value &amp; Deadline</th><th>Contact &amp; Fit</th></tr></thead>
-              <tbody id="tb-leads"><tr><td colspan="4">Loading live web leads...</td></tr></tbody>
+              <thead><tr><th>Buyer Organization &amp; Source</th><th>Software / AI / Data Opportunity</th><th>Est. Scope &amp; Deadline</th><th>Contact Rail &amp; Fit</th></tr></thead>
+              <tbody id="tb-leads"><tr><td colspan="4">Loading pure ICP leads...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="t-social" hidden="until-found">
+        <div class="tab-inner">
+          <div tabindex="0" role="region" aria-label="Social Media and Hugging Face Outreach Queue" class="table-wrapper">
+            <table>
+              <thead><tr><th>Platform &amp; Sector</th><th>Campaign Title &amp; Copy QA</th><th>Status / Live URL</th><th>Action</th></tr></thead>
+              <tbody id="tb-social"><tr><td colspan="4">Loading social media outreach queue...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -176,7 +211,7 @@ DASHBOARD_HTML = r"""<!doctype html>
           <div tabindex="0" role="region" aria-label="Real-Time Decision Stream" class="table-wrapper">
             <table>
               <thead><tr><th>UTC Time &amp; Division</th><th>Layer &amp; Tool</th><th>Decision &amp; Outcome</th><th>Status &amp; SHA-256</th></tr></thead>
-              <tbody id="tb-decisions"><tr><td colspan="4">Loading decision stream...</td></tr></tbody>
+              <tbody id="tb-decisions"><tr><td colspan="4">Waiting for live decisions...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -184,9 +219,9 @@ DASHBOARD_HTML = r"""<!doctype html>
 
       <div role="tabpanel" aria-labelledby="t-unified" hidden="until-found">
         <div class="tab-inner">
-          <div tabindex="0" role="region" aria-label="Unified 7-Layer Ecosystem Status" class="table-wrapper">
+          <div tabindex="0" role="region" aria-label="All 7 Aureon Layers Matrix" class="table-wrapper">
             <table>
-              <thead><tr><th>Aureon System</th><th>Live Endpoint / Asset</th><th>Status</th></tr></thead>
+              <thead><tr><th>System Layer</th><th>Division &amp; Squads</th><th>Live Tools &amp; Telemetry</th><th>Status</th></tr></thead>
               <tbody id="tb-unified"></tbody>
             </table>
           </div>
@@ -196,12 +231,12 @@ DASHBOARD_HTML = r"""<!doctype html>
   </main>
 
   <dialog id="send-dialog" aria-labelledby="dlg-title">
-    <h1 id="dlg-title">Confirm Live SMTP Outreach Dispatch</h1>
-    <div id="dlg-meta" style="font-size:0.84rem;color:var(--muted);"></div>
+    <h1 id="dlg-title">Inspect &amp; Confirm Live SMTP Dispatch</h1>
+    <div id="dlg-meta" style="font-size:0.83rem;color:var(--muted);"></div>
     <div class="preview-box" id="dlg-body"></div>
     <form method="dialog" class="dlg-actions">
-      <button type="submit" class="btn" value="cancel" autofocus>Cancel</button>
-      <button type="submit" class="btn good" value="confirm">Send Live via SMTP (+ BCC gaxlec@gmail.com)</button>
+      <button type="submit" class="btn" value="cancel" autofocus>Close</button>
+      <button type="submit" class="btn good" value="confirm" id="dlg-send-btn">Send Live SMTP (+ Invisible BCC gaxlec@gmail.com)</button>
     </form>
   </dialog>
 
@@ -228,6 +263,7 @@ DASHBOARD_HTML = r"""<!doctype html>
 
     let currentState = null;
     let pendingEmailId = null;
+    let pendingStep = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmtGbp = (n) => '£' + Number(n || 0).toLocaleString('en-GB', { maximumFractionDigits: 0 });
 
@@ -235,44 +271,83 @@ DASHBOARD_HTML = r"""<!doctype html>
       currentState = st;
       const k = st.kpis || {};
       const c = st.controls || {};
+      const s = st.summary || {};
       const killed = !!c.kill_switch_engaged;
+      const armed = !!c.autopilot_dispatch_armed;
+
       document.getElementById('live-dot').className = killed ? 'pulse paused' : 'pulse';
-      document.getElementById('live-badge').textContent = killed ? 'KILL-SWITCH ENGAGED · OUTBOUND PAUSED' : 'LIVE LOCALHOST MISSION CONTROL · 127.0.0.1:8788';
-      document.getElementById('btn-kill').textContent = killed ? 'Resume Mission (Disengage Kill-Switch)' : 'Engage Kill-Switch';
-      document.getElementById('last-sync').textContent = 'Live sync: ' + esc(st.utc) + ' · Cycles: ' + esc(c.cycles_completed || 0);
+      document.getElementById('live-badge').textContent = killed ? 'KILL-SWITCH ENGAGED · PAUSED' : 'LIVE SSE MISSION CONTROL · 127.0.0.1:8788';
+      document.getElementById('auto-badge').textContent = armed ? `AUTOPILOT ARMED (${c.max_auto_sends_per_cycle || 1}/cyc · cap ${c.daily_send_cap || 5}/d)` : 'AUTOPILOT PAUSED';
+      document.getElementById('btn-kill').textContent = killed ? 'Resume (Disengage Kill-Switch)' : 'Engage Kill-Switch';
+      document.getElementById('btn-autopilot').textContent = armed ? 'Pause Auto-Send' : 'Arm Auto-Send';
+      document.getElementById('last-sync').textContent = `Sync: ${esc(st.utc)} · Cycles: ${esc(c.cycles_completed || 0)} · Today sent: ${esc(s.sent_today_count || 0)}/${esc(c.daily_send_cap || 5)}`;
       document.getElementById('status-line').textContent = killed
-        ? 'Kill-Switch active: all automated SMTP dispatches halted immediately.'
-        : `Active Mission · ${k.leads_discovered || 0} live UK/NI leads (${fmtGbp(k.live_web_leads_gbp)}) · ${k.emails_dispatched_live || 0} sent live (+BCC) · ${k.emails_drafted_in_gmail || 0} Gmail drafts ready.`;
+        ? 'Kill-Switch active: all automated web outreach and SMTP dispatches halted immediately.'
+        : `Mission Active · ${k.external_buyer_emails_sent_live || 0} external buyer email(s) sent live (+BCC to gaxlec@gmail.com) · ${k.web_pages_browsed || 0} web pages crawled · ${k.leads_discovered || 0} pure Software/AI leads (${fmtGbp(k.live_web_leads_gbp)}).`;
 
       document.getElementById('k-sumup').textContent = '£' + Number(k.sumup_settled_gbp || 0).toLocaleString('en-GB', { minimumFractionDigits: 2 });
+      document.getElementById('k-ext-sent').textContent = String(k.external_buyer_emails_sent_live || 0);
+      document.getElementById('k-sent-sub').textContent = `${k.emails_dispatched_live || 0} total live SMTP (+BCC)`;
       document.getElementById('k-leads').textContent = String(k.leads_discovered || 0);
-      document.getElementById('k-leads-val').textContent = fmtGbp(k.live_web_leads_gbp) + ' live tender scope';
-      document.getElementById('k-sent').textContent = String(k.emails_dispatched_live || 0);
-      document.getElementById('k-drafts').textContent = String(k.emails_drafted_in_gmail || 0);
-      document.getElementById('k-fu').textContent = (k.followups_scheduled || 0) + ' Day-3/7 follow-ups armed';
+      document.getElementById('k-leads-val').textContent = fmtGbp(k.live_web_leads_gbp) + ' software/AI scope';
+      document.getElementById('k-pages').textContent = String(k.web_pages_browsed || 0);
+      document.getElementById('k-fu').textContent = `${k.followups_scheduled || 0} / ${k.replies_captured || 0}`;
+      document.getElementById('k-drafts-sub').textContent = `${k.emails_drafted_in_gmail || 0} Gmail drafts · replies`;
       document.getElementById('k-hf').textContent = Number(k.hf_downloads_total || 0).toLocaleString('en-GB') + ' DL';
-      document.getElementById('k-dec').textContent = String((st.summary || {}).decision_chain_entries || 0);
+      document.getElementById('k-dec-sub').textContent = `${s.decision_chain_entries || 0} SHA-256 decisions (${s.decision_chain_ok ? 'OK' : 'ERR'})`;
 
       document.getElementById('tb-outreach').innerHTML = (st.emails || []).map((e) => {
-        const pillCls = e.status === 'DISPATCHED_LIVE' ? 'good' : (e.gmail_draft_id ? 'info' : 'warn');
-        const receipt = e.smtp_message_id ? `SMTP: ${esc(e.smtp_message_id.slice(0, 32))}...` : (e.gmail_draft_id ? `Gmail Draft: ${esc(e.gmail_draft_id)}` : 'Ready to dispatch');
+        const pillCls = e.status === 'DISPATCHED_LIVE' ? 'good' : (e.status === 'REPLIED_WARM_PIPELINE' ? 'info' : (e.gmail_draft_id ? 'info' : 'warn'));
+        const isExt = !/@(aureonzorzatechnologies\.(pl|com)|srcengineering\.co\.uk|gmail\.com)$/i.test(e.recipient_email || '');
+        const tag = isExt ? '<span class="pill info">EXTERNAL BUYER</span>' : '<span class="pill warn">INTERNAL PROOF</span>';
+        const receipt = e.smtp_message_id ? `SMTP: ${esc(e.smtp_message_id.slice(0, 34))}...` : (e.gmail_draft_id ? `Gmail Draft: ${esc(e.gmail_draft_id)}` : 'Queued ready');
+        const fuBtn = e.status === 'DISPATCHED_LIVE' && e.next_followup_utc
+          ? `<button type="button" class="btn warn sm" data-fu="${esc(e.email_id)}" ${killed ? 'disabled' : ''}>Fire Day-3 FU</button>`
+          : '';
         return `<tr>
-          <th>${esc(e.recipient_org)}<div class="sub">${esc(e.recipient_email)}</div></th>
-          <td><strong>${esc(e.subject)}</strong><div class="sub">en-GB ${esc(e.writing_score)}/100 · ${esc(e.ai_screening_risk)} AI Risk · Follow-up: ${esc(e.next_followup_utc ? e.next_followup_utc.slice(0,10) : 'Day-3/7 armed')}</div></td>
-          <td><span class="pill ${pillCls}">${esc(e.status)}</span><div class="sub">${receipt}</div></td>
+          <th>${esc(e.recipient_org)}<div class="sub">${esc(e.recipient_email)} ${tag}</div></th>
+          <td><strong>${esc(e.subject)}</strong><div class="sub">en-GB ${esc(e.writing_score)}/100 · ${esc(e.ai_screening_risk)} AI Risk · Step: ${esc(e.sequence_step)}</div></td>
+          <td><span class="pill ${pillCls}">${esc(e.status)}</span><div class="sub">${receipt}<br>Next follow-up: ${esc(e.next_followup_utc ? e.next_followup_utc.slice(0,10) : (e.status === 'DISPATCHED_LIVE' ? 'COMPLETE' : 'Day-3/7 armed'))}</div></td>
           <td><div class="act-row">
-            <button type="button" class="btn good sm" data-send="${esc(e.email_id)}" ${killed ? 'disabled' : ''}>Send Live SMTP</button>
-            <button type="button" class="btn sm" data-draft="${esc(e.email_id)}">Stage Gmail Draft</button>
+            <button type="button" class="btn sm" data-preview="${esc(e.email_id)}">Preview</button>
+            <button type="button" class="btn good sm" data-send="${esc(e.email_id)}" ${killed ? 'disabled' : ''}>Send Live</button>
+            ${fuBtn}
+            <button type="button" class="btn sm" data-draft="${esc(e.email_id)}">Gmail Draft</button>
           </div></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="4">No outreach emails staged yet. Click "Browse Live UK Web Leads".</td></tr>';
+      }).join('') || '<tr><td colspan="4">No outreach emails staged yet. Click "Crawl Live Web Leads".</td></tr>';
+
+      document.getElementById('tb-webtrace').innerHTML = (st.web_browsing_log || []).map((b) => {
+        const okCls = (b.http_status >= 200 && b.http_status < 400) ? 'good' : (b.http_status >= 400 ? 'warn' : 'bad');
+        return `<tr>
+          <th>${esc(b.utc)}<div class="sub"><code>${esc(b.domain)}</code></div></th>
+          <td><a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${esc(b.page_title || b.url)}</a><div class="sub">${esc(b.url)}</div></td>
+          <td>${esc(b.extracted_contacts)}<div class="sub">Signals: ${esc(b.signals_found)}</div></td>
+          <td><span class="pill ${okCls}">${esc(b.verdict)}</span><div class="sub">HTTP ${esc(b.http_status)} · ${esc(b.latency_ms)}ms</div></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="4">No live pages crawled yet. Click "Crawl Live Web Leads".</td></tr>';
 
       document.getElementById('tb-leads').innerHTML = (st.leads || []).map((l) => `<tr>
         <th>${esc(l.organization)}<div class="sub">${esc(l.source)} · ${esc(l.temperature)}</div></th>
-        <td><a href="${esc(l.source_url)}" target="_blank" rel="noopener noreferrer">${esc(l.opportunity_title)}</a><div class="sub">${esc((l.notes || '').slice(0, 140))}</div></td>
+        <td><a href="${esc(l.source_url)}" target="_blank" rel="noopener noreferrer">${esc(l.opportunity_title)}</a><div class="sub">${esc((l.notes || '').slice(0, 145))}</div></td>
         <td><strong>${fmtGbp(l.estimated_value_gbp)}</strong><div class="sub">Deadline: ${esc(l.deadline_utc ? l.deadline_utc.slice(0,10) : 'Open')}</div></td>
         <td><div>${esc(l.contact_email || 'Portal submission')}</div><div class="sub"><span class="pill good">Fit ${esc(l.fit_score)}/100</span> · ${esc(l.stage)}</div></td>
-      </tr>`).join('') || '<tr><td colspan="4">No leads discovered yet.</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="4">No pure Software/AI leads yet.</td></tr>';
+
+      const soc = st.social || {};
+      document.getElementById('tb-social').innerHTML = (soc.posts || []).map((p) => {
+        const cls = p.publish_status === 'PUBLISHED_LIVE' ? 'good' : 'info';
+        const urlHtml = p.live_post_url ? `<br><a href="${esc(p.live_post_url)}" target="_blank" rel="noopener noreferrer">View Live Post</a>` : '';
+        const pubBtn = p.platform === 'huggingface' && p.publish_status !== 'PUBLISHED_LIVE'
+          ? `<button type="button" class="btn good sm" data-pub-hf="${esc(p.post_id)}">Publish HF Live</button>`
+          : (p.live_post_url ? `<a class="btn sm" href="${esc(p.live_post_url)}" target="_blank" rel="noopener noreferrer">Open</a>` : '<span class="sub">LinkedIn Vault / Staged</span>');
+        return `<tr>
+          <th>${esc((p.platform || '').toUpperCase())}<div class="sub">${esc(p.sector)}</div></th>
+          <td><strong>${esc(p.title)}</strong><div class="sub">en-GB ${esc(p.writing_score)}/100 · ${esc(p.ai_screening_risk)} AI Risk</div></td>
+          <td><span class="pill ${cls}">${esc(p.publish_status)}</span>${urlHtml}</td>
+          <td>${pubBtn}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="4">No social media campaigns found.</td></tr>';
 
       document.getElementById('tb-decisions').innerHTML = (st.decisions || []).map((d) => `<tr>
         <th>${esc(d.utc)}<div class="sub">${esc(d.division)}</div></th>
@@ -281,13 +356,14 @@ DASHBOARD_HTML = r"""<!doctype html>
         <td><span class="pill good">${esc(d.status)}</span><div class="sub">SHA256: ${esc((d.entry_hash || '').slice(0, 16))}...</div></td>
       </tr>`).join('') || '<tr><td colspan="4">Waiting for live decisions...</td></tr>';
 
-      const soc = st.social || {};
-      const web = st.website || {};
-      document.getElementById('tb-unified').innerHTML = `
-        <tr><th>Live Social &amp; Hugging Face Engine</th><td><a href="${esc(soc.hf_live_post_url)}" target="_blank" rel="noopener noreferrer">${esc(soc.hf_live_post_url)}</a> · <a href="${esc(soc.linkedin_url)}" target="_blank" rel="noopener noreferrer">LinkedIn Profile</a></td><td><span class="pill good">${esc(soc.verdict)}</span></td></tr>
-        <tr><th>Corporate Website Auto-Enhancer</th><td><a href="https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/" target="_blank" rel="noopener noreferrer">12 Verified Modules · ${esc(web.chrome_passed)}/6 Chrome Viewports PASS</a></td><td><span class="pill good">${esc(web.verdict)}</span></td></tr>
-        <tr><th>SumUp Business Banking &amp; UK FRS 102 GL</th><td>Merchant MSAGM9YS · Zempler Bank ****5600 · £${Number(k.sumup_settled_gbp || 0).toFixed(2)} Settled</td><td><span class="pill good">FORENSIC_CLEAN</span></td></tr>
-        <tr><th>All-Systems Unified Arsenal</th><td>${esc(k.unified_tools_total || 324)} Unified Tools · ${esc(k.layers_active || 7)} Layers · 16/16 Squads · 0 Orphans</td><td><span class="pill good">100% COVERAGE</span></td></tr>
+      const lm = st.layers_matrix || [];
+      document.getElementById('tb-unified').innerHTML = lm.map((row) => `<tr>
+        <th>${esc(row.layer)}</th>
+        <td>${esc(row.division)}<div class="sub">${esc(row.squads)}</div></td>
+        <td>${esc(row.tools)}</td>
+        <td><span class="pill good">${esc(row.status)}</span></td>
+      </tr>`).join('') + `
+        <tr><th>Social &amp; Promo Showcase</th><td>GitHub + 4 HF Repos</td><td><a href="${esc(soc.hf_live_post_url)}" target="_blank" rel="noopener noreferrer">HF Discussion #1</a> · <a href="${esc(soc.linkedin_url)}" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/" target="_blank" rel="noopener noreferrer">12 Web Modules</a></td><td><span class="pill good">ALIGNED_LIVE</span></td></tr>
       `;
     }
 
@@ -300,46 +376,84 @@ DASHBOARD_HTML = r"""<!doctype html>
 
     async function postAction(path, body = {}) {
       document.getElementById('status-line').textContent = 'Executing live Aureon action: ' + path + ' ...';
-      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await res.json();
-      await fetchState();
-      document.getElementById('status-line').textContent = data.ok ? ('Done: ' + (data.message || path)) : ('Notice: ' + (data.error || 'action returned false'));
+      try {
+        const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json();
+        await fetchState();
+        document.getElementById('status-line').textContent = data.ok ? ('Done: ' + (data.message || path)) : ('Notice: ' + (data.error || 'action returned false'));
+      } catch (err) {
+        document.getElementById('status-line').textContent = 'Error: ' + String(err);
+      }
     }
 
     const dlg = document.getElementById('send-dialog');
+    function openEmailModal(m, stepLabel = '', hideSend = false) {
+      pendingEmailId = m.email_id;
+      pendingStep = stepLabel;
+      document.getElementById('dlg-meta').textContent = `To: ${m.recipient_email} (${m.recipient_org}) · Invisible BCC: ${m.bcc_director} · Subject: ${stepLabel ? 'Re: ' : ''}${m.subject}`;
+      const bodyTxt = stepLabel === 'DAY_3_FOLLOWUP' ? m.followup_day3_body : m.plain_body;
+      document.getElementById('dlg-body').textContent = `${bodyTxt}\n\n--- Automated Day-3 Follow-Up ---\n${m.followup_day3_body}\n\n--- Automated Day-7 Final Check-In ---\n${m.followup_day7_body}`;
+      const sBtn = document.getElementById('dlg-send-btn');
+      sBtn.textContent = stepLabel === 'DAY_3_FOLLOWUP' ? 'Fire Day-3 Follow-Up (+ Invisible BCC)' : 'Send Live SMTP (+ Invisible BCC gaxlec@gmail.com)';
+      sBtn.hidden = !!hideSend;
+      dlg.showModal();
+    }
+
     document.getElementById('tb-outreach').addEventListener('click', (ev) => {
-      const sendBtn = ev.target.closest('button[data-send]');
-      const draftBtn = ev.target.closest('button[data-draft]');
-      if (sendBtn && currentState) {
-        const id = sendBtn.dataset.send;
-        const m = (currentState.emails || []).find((x) => x.email_id === id);
-        if (!m) return;
-        pendingEmailId = id;
-        document.getElementById('dlg-meta').textContent = `To: ${m.recipient_email} (${m.recipient_org}) · Invisible BCC: ${m.bcc_director} · Subject: ${m.subject}`;
-        document.getElementById('dlg-body').textContent = m.plain_body + '\n\n--- Automated Day-3 Follow-Up ---\n' + m.followup_day3_body;
-        dlg.showModal();
-      } else if (draftBtn) {
-        postAction('/api/actions/draft-gmail', { email_id: draftBtn.dataset.draft });
-      }
+      if (!currentState) return;
+      const pBtn = ev.target.closest('button[data-preview]');
+      const sBtn = ev.target.closest('button[data-send]');
+      const fBtn = ev.target.closest('button[data-fu]');
+      const dBtn = ev.target.closest('button[data-draft]');
+      const pick = (id) => (currentState.emails || []).find((x) => x.email_id === id);
+      if (pBtn && pick(pBtn.dataset.preview)) openEmailModal(pick(pBtn.dataset.preview), '', false);
+      else if (sBtn && pick(sBtn.dataset.send)) openEmailModal(pick(sBtn.dataset.send), '', false);
+      else if (fBtn && pick(fBtn.dataset.fu)) openEmailModal(pick(fBtn.dataset.fu), 'DAY_3_FOLLOWUP', false);
+      else if (dBtn) postAction('/api/actions/draft-gmail', { email_id: dBtn.dataset.draft });
+    });
+    document.getElementById('tb-social').addEventListener('click', (ev) => {
+      const hBtn = ev.target.closest('button[data-pub-hf]');
+      if (hBtn) postAction('/api/actions/publish-social', { platform: 'huggingface', post_id: hBtn.dataset.pubHf });
     });
     dlg.addEventListener('close', () => {
       const val = dlg.returnValue;
       dlg.returnValue = '';
       if (val === 'confirm' && pendingEmailId) {
-        postAction('/api/actions/send-outreach', { email_id: pendingEmailId });
+        postAction('/api/actions/send-outreach', { email_id: pendingEmailId, followup_step: pendingStep });
       }
       pendingEmailId = null;
+      pendingStep = '';
     });
 
     document.getElementById('btn-browse').addEventListener('click', () => postAction('/api/actions/browse-leads'));
+    document.getElementById('btn-followups').addEventListener('click', () => postAction('/api/actions/check-followups'));
     document.getElementById('btn-cycle').addEventListener('click', () => postAction('/api/actions/run-cycle'));
+    document.getElementById('btn-autopilot').addEventListener('click', () => {
+      const cur = !!(currentState && currentState.controls && currentState.controls.autopilot_dispatch_armed);
+      postAction('/api/actions/toggle-autopilot', { armed: !cur });
+    });
     document.getElementById('btn-kill').addEventListener('click', () => {
       const cur = !!(currentState && currentState.controls && currentState.controls.kill_switch_engaged);
       postAction('/api/actions/toggle-kill-switch', { engaged: !cur });
     });
 
+    // Live Server-Sent Events (real-time push) with automatic polling safety net
+    function connectSSE() {
+      const badge = document.getElementById('sse-mode');
+      try {
+        const es = new EventSource('/api/stream');
+        es.onopen = () => { badge.textContent = 'SSE STREAM LIVE'; };
+        es.addEventListener('state', (ev) => {
+          try { renderState(JSON.parse(ev.data)); } catch (e) {}
+        });
+        es.onerror = () => { badge.textContent = 'POLLING FALLBACK'; };
+      } catch (e) {
+        badge.textContent = 'POLLING FALLBACK';
+      }
+    }
     fetchState();
-    setInterval(fetchState, 3500);
+    connectSSE();
+    setInterval(fetchState, 5000);
   </script>
 </body>
 </html>
@@ -370,6 +484,34 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _stream_sse(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        last_sig = ""
+        ticks = 0
+        try:
+            while ticks < 240:  # Rotate stream cleanly every ~6 min so threads stay crisp
+                st = get_unified_live_dashboard_state(db_path=self.db_path)
+                sm = st.get("summary") or {}
+                ct = st.get("controls") or {}
+                sig = f"{sm.get('decision_chain_entries')}|{sm.get('web_pages_browsed')}|{sm.get('emails_dispatched_live')}|{sm.get('leads_total')}|{ct.get('kill_switch_engaged')}|{ct.get('autopilot_dispatch_armed')}|{ct.get('last_cycle_utc')}"
+                if sig != last_sig:
+                    last_sig = sig
+                    blob = ("event: state\ndata: " + json.dumps(st, ensure_ascii=False, default=str) + "\n\n").encode()
+                    self.wfile.write(blob)
+                    self.wfile.flush()
+                elif ticks % 8 == 0:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                time.sleep(1.5)
+                ticks += 1
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return
+
     def do_GET(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         if parsed.path in ("/", "/index.html"):
@@ -378,8 +520,11 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/state":
             self._send_json(get_unified_live_dashboard_state(db_path=self.db_path))
             return
+        if parsed.path == "/api/stream":
+            self._stream_sse()
+            return
         if parsed.path == "/api/health":
-            self._send_json({"ok": True, "service": "aureon_live_mission_control", "port": self.server.server_address[1]})
+            self._send_json({"ok": True, "service": "aureon_live_mission_control_v2", "port": self.server.server_address[1]})
             return
         self._send_json({"ok": False, "error": "not_found"}, code=404)
 
@@ -396,18 +541,24 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/browse-leads":
             res = browse_live_web_for_revenue_leads(allow_live=True, db_path=self.db_path)
             prep = prepare_outreach_wave_and_drafts(create_gmail_drafts=True, max_gmail_drafts=2, db_path=self.db_path)
-            self._send_json({"ok": True, "message": f"Browsed {res['leads_discovered_count']} live UK leads & prepared {prep['emails_prepared']} outreach emails.", "browse": res, "outreach": prep})
+            self._send_json({"ok": True, "message": f"Crawled {res['pages_crawled_live']} pages · {res['leads_discovered_count']} pure AI/Software leads · {prep['emails_prepared']} outreach emails ready.", "browse": res, "outreach": prep})
+            return
+
+        if parsed.path == "/api/actions/check-followups":
+            res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
+            self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
             return
 
         if parsed.path == "/api/actions/run-cycle":
-            res = run_live_mission_control_cycle(allow_live=True, create_gmail_drafts=True, send_live_proof_email=False, sync_to_obsidian=True, db_path=self.db_path)
-            self._send_json({"ok": bool(res.get("ok")), "message": f"Cycle complete ({res.get('run_id')})", "result": res})
+            res = run_live_mission_control_cycle(allow_live=True, create_gmail_drafts=True, send_live_proof_email=False, auto_fire_top_role_lead=False, sync_to_obsidian=True, db_path=self.db_path)
+            self._send_json({"ok": bool(res.get("ok")), "message": f"Cycle complete ({res.get('run_id')}) · {sum(1 for d in (res.get('live_dispatches') or []) if d.get('ok'))} SMTP sent (+BCC).", "result": res})
             return
 
         if parsed.path == "/api/actions/send-outreach":
             eid = str(body.get("email_id") or "").strip()
-            res = dispatch_live_outreach_email(email_id=eid, allow_live_send=True, db_path=self.db_path)
-            self._send_json({"ok": bool(res.get("ok")), "message": f"Dispatched live SMTP to {res.get('to')} (BCC delivered={res.get('bcc_delivered')})", **res})
+            step = str(body.get("followup_step") or "").strip()
+            res = dispatch_live_outreach_email(email_id=eid, allow_live_send=True, followup_step=step, db_path=self.db_path)
+            self._send_json({"ok": bool(res.get("ok")), "message": f"Dispatched [{res.get('step')}] live SMTP to {res.get('to')} (BCC={res.get('bcc_delivered')})", **res})
             return
 
         if parsed.path == "/api/actions/draft-gmail":
@@ -424,6 +575,25 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
                 db.mark_gmail_draft(eid, str(dr["draft_id"]))
                 db.log_decision(division="DIV-04 Commercial Growth", layer="operator", tool_name="gmail_create_draft", action=f"Created Gmail Draft for {mail['recipient_org']}", outcome=str(dr["draft_id"]), status="GMAIL_DRAFT_LIVE")
             self._send_json({"ok": bool(dr.get("ok")), "message": f"Gmail Draft {dr.get('draft_id')} staged in gaxlec@gmail.com", **dr})
+            return
+
+        if parsed.path == "/api/actions/publish-social":
+            from aureon.intelligence.sovereign_social_media_engine import publish_social_content
+
+            pid = str(body.get("post_id") or "").strip()
+            plat = str(body.get("platform") or "huggingface").strip()
+            res = publish_social_content(platform=plat, post_id=pid, allow_live_publish=True)
+            db = SovereignMissionControlDB(db_path=self.db_path)
+            db.log_decision(division="DIV-04 Commercial Growth", layer="intelligence_and_oss", tool_name="social_media_publish_content", action=f"Social publish ({plat}) {pid}", outcome=str(res.get("live_post_url") or res.get("error") or "done"), status="SOCIAL_PUBLISHED" if res.get("ok") else "SOCIAL_NOTICE")
+            self._send_json({"ok": bool(res.get("ok")), "message": f"Social publish: {res.get('live_post_url') or res.get('error')}", **res})
+            return
+
+        if parsed.path == "/api/actions/toggle-autopilot":
+            armed = bool(body.get("armed"))
+            db = SovereignMissionControlDB(db_path=self.db_path)
+            ctrl = db.set_control("autopilot_dispatch_armed", armed)
+            db.log_decision(division="DIV-06 Governance", layer="operator", tool_name="mission_control_autopilot_toggle", action="Autopilot auto-dispatch toggled by Director", outcome=f"autopilot_dispatch_armed={armed}", status="GOVERNANCE_UPDATE")
+            self._send_json({"ok": True, "message": f"Autopilot Auto-Send {'ARMED' if armed else 'PAUSED'}", "controls": ctrl})
             return
 
         if parsed.path == "/api/actions/toggle-kill-switch":
@@ -448,17 +618,25 @@ def _autonomous_heartbeat(db_path: Path, interval_sec: int) -> None:
         time.sleep(max(30, interval_sec))
         try:
             db = SovereignMissionControlDB(db_path=db_path)
-            if not db.get_controls().get("kill_switch_engaged"):
-                run_live_mission_control_cycle(allow_live=True, create_gmail_drafts=False, send_live_proof_email=False, sync_to_obsidian=True, db_path=db_path)
+            ctrl = db.get_controls()
+            if not ctrl.get("kill_switch_engaged"):
+                run_live_mission_control_cycle(
+                    allow_live=True,
+                    create_gmail_drafts=False,
+                    send_live_proof_email=False,
+                    auto_fire_top_role_lead=bool(ctrl.get("autopilot_dispatch_armed")),
+                    sync_to_obsidian=True,
+                    db_path=db_path,
+                )
         except Exception:
             pass
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Aureon-OS Real-Time Local PC Revenue Mission Control Server")
+    ap = argparse.ArgumentParser(description="Aureon-OS Unified 7-Layer Real-Time Local PC Mission Control Server (v2 + SSE)")
     ap.add_argument("--host", default="127.0.0.1", help="Bind host (default localhost 127.0.0.1)")
     ap.add_argument("--port", type=int, default=8788, help="Bind port (default 8788)")
-    ap.add_argument("--autonomous-interval-sec", type=int, default=900, help="Background autonomous lead & monitoring heartbeat seconds (0 disables)")
+    ap.add_argument("--autonomous-interval-sec", type=int, default=600, help="Background autonomous lead/outreach/follow-up heartbeat seconds (0 disables)")
     args = ap.parse_args()
 
     _MissionHandler.db_path = DEFAULT_MISSION_DB
@@ -466,7 +644,7 @@ def main() -> int:
         threading.Thread(target=_autonomous_heartbeat, args=(DEFAULT_MISSION_DB, args.autonomous_interval_sec), daemon=True).start()
 
     srv = _MissionHTTPServer((args.host, args.port), _MissionHandler)
-    print(f"AUREON_LIVE_MISSION_CONTROL_READY http://{args.host}:{args.port}/", flush=True)
+    print(f"AUREON_LIVE_MISSION_CONTROL_V2_READY http://{args.host}:{args.port}/", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
