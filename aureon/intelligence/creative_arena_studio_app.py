@@ -420,44 +420,52 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         </div>
       </section>
 
-      <!-- TAB 9: ANTI-SLOP CONTENT CREATION & AUDIO-SYNCED AI AVATAR STUDIO -->
+      <!-- TAB 9: 6-STAGE FRONTIER BRAND CINEMA & ANTI-SLOP CONTENT STUDIO -->
       <section class="view" id="tab-content" hidden>
         <div class="panel hero">
-          <div class="kicker">NO AI SLOP · AUDIO-SYNCED AI AVATARS · 24 FPS DYNAMIC MOTION FRAMES · MULTI-ASPECT (16:9 · 9:16 · 1:1) · BUILT TO CLOSE SALES</div>
-          <h1>Anti-Slop Commercial Content &amp; AI Avatar Studio</h1>
-          <p class="muted">Synthesizes proof-first sales scripts grounded in Follow-the-Money ROI math, masters 24 kHz studio voice (-14 LUFS), animates a lip-synced studio-lit AI Presenter Avatar with kinetic data frames across 16:9 YouTube/LinkedIn &amp; 9:16 Reels/Shorts, and enforces a hard fail-closed Anti-Slop Optical + Motion + Copy Gate.</p>
+          <div class="kicker">6-STAGE COLLABORATIVE PRODUCTION · DREAM ENGINE -> MARKET RESEARCH -> BRAND DNA -> MULTI-VOICE + SCORE + SIDECHAIN DUCKING -> 3D/DATA/CONSTELLATION CINEMA</div>
+          <h1>Frontier Brand Motion-Graphics Cinema &amp; Anti-Slop Studio</h1>
+          <p class="muted">Aureon's organs collaborate in 6 stages — Dream Engine 5W+H schematic, Market Research &amp; Follow-the-Money inspiration, Brand Visual &amp; Sonic DNA, Dual-Voice Cast + custom cinematic score + SFX + sidechain ducking (-14 LUFS), and 4 distinct 24 fps frontier motion-graphics acts (3D rotating sculpture, animated spend-leak bars, live 12-node Spore P2P packet constellation &amp; keynote closer).</p>
           <div class="row">
             <input type="text" id="cnt-brand" value="Aureon Zorza Technologies" style="min-width:220px;">
-            <input type="text" id="cnt-offer" class="grow" value="Replace $48,000/yr cloud SaaS and voice API rent with 100% sovereign Aureon-OS">
-            <select id="cnt-persona">
-              <option value="executive_director" selected>Executive Director (Boardroom Closer)</option>
-              <option value="belfast_founder">Authentic Founder (Belfast Direct)</option>
-              <option value="broadcast_anchor">Market Broadcast Anchor (Capital Desk)</option>
-              <option value="irish_storyteller">Regional Irish Voice (Piper VITS)</option>
+            <input type="text" id="cnt-offer" class="grow" value="Outperform bloated cloud AI, SaaS & media incumbents with sovereign 16-app OS, 12-clone P2P league and 24 kHz broadcast studio">
+            <select id="cnt-theme">
+              <option value="auto" selected>Brand DNA: Auto-Derive from Market</option>
+              <option value="sovereign_obsidian_cyan">Sovereign Obsidian &amp; Cyan</option>
+              <option value="emerald_capital_gold">Emerald Capital &amp; Gold</option>
+              <option value="editorial_cobalt_violet">Editorial Cobalt &amp; Violet</option>
             </select>
             <select id="cnt-aspects">
-              <option value="16:9,9:16" selected>16:9 Landscape + 9:16 Reels</option>
+              <option value="16:9,9:16" selected>16:9 Cinema + 9:16 Reels</option>
               <option value="16:9">16:9 Widescreen Only</option>
               <option value="16:9,9:16,1:1">All 3 (16:9 + 9:16 + 1:1)</option>
             </select>
-            <button type="button" class="btn success" id="btn-build-content">Render Anti-Slop Avatar Campaign</button>
+            <button type="button" class="btn success" id="btn-build-frontier">Produce 6-Stage Frontier Brand Cinema</button>
+            <button type="button" class="btn" id="btn-build-content">Quick Avatar Cut</button>
           </div>
         </div>
         <div class="kpi-grid" id="cnt-kpis"></div>
+        <div class="panel">
+          <h2>6-Stage Collaborative Pipeline &amp; Mastered Multi-Voice + Score Soundtrack</h2>
+          <audio id="cnt-master-audio" controls style="width:100%;" hidden></audio>
+          <div id="cnt-stages-cards" class="cards"></div>
+        </div>
         <div class="cards">
           <div class="card">
-            <h3>16:9 Widescreen AI Avatar &amp; Kinetic Motion Master (YouTube / LinkedIn)</h3>
+            <h3>16:9 Frontier Motion-Graphics Cinema Master (YouTube / LinkedIn / Keynote)</h3>
             <video id="cnt-vid-16x9" controls hidden></video>
-            <img id="cnt-img-16x9" class="preview-img" alt="16:9 AI Avatar dynamic motion keyframe" hidden>
           </div>
           <div class="card">
-            <h3>9:16 Vertical Shorts / Reels / TikTok Master</h3>
+            <h3>9:16 Vertical Reels / Shorts / TikTok Cinema Master</h3>
             <video id="cnt-vid-9x16" controls style="max-height:420px;" hidden></video>
-            <img id="cnt-img-9x16" class="preview-img" style="max-height:420px;object-fit:contain;" alt="9:16 Vertical AI Avatar keyframe" hidden>
           </div>
         </div>
         <div class="panel">
-          <h2>Ranked A/B Conversion Hooks &amp; Anti-Slop Gate Audit</h2>
+          <h2>4-Act Frontier Motion-Graphics Filmstrip (3D Monolith · Data Cinema · 12-Node Constellation · Keynote Closer)</h2>
+          <div id="cnt-filmstrip" class="cards"></div>
+        </div>
+        <div class="panel">
+          <h2>Dual-Voice Editorial Script &amp; Hard Anti-Slop Optical/Motion/OCR Audit</h2>
           <div id="cnt-hooks-cards" class="cards"></div>
         </div>
       </section>
@@ -1058,7 +1066,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         body: JSON.stringify({
           brand_name: $("#cnt-brand").value,
           offer_topic: $("#cnt-offer").value,
-          persona_key: $("#cnt-persona").value,
+          persona_key: ($("#cnt-persona") || {}).value || "executive_director",
           aspects,
         }),
       });
@@ -1109,6 +1117,95 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       }
     }
     $("#btn-build-content").addEventListener("click", buildAntiSlopContentCampaign);
+
+    async function buildFrontierBrandCinema() {
+      const kg = $("#cnt-kpis");
+      kg.replaceChildren();
+      const ld = el("div", "kpi"); ld.append(el("span", "", "6-Stage Cinema"), el("strong", "", "Running Dream Engine -> Market Research -> Dual-Voice + Score Mix -> 4-Act 3D/Data/Mesh Cinema...")); kg.append(ld);
+      const aspects = ($("#cnt-aspects").value || "16:9,9:16").split(",").map((s) => s.trim()).filter(Boolean);
+      const rep = await fetchJson("/api/content/frontier-cinema", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand_name: $("#cnt-brand").value,
+          campaign_brief: $("#cnt-offer").value,
+          brand_theme: $("#cnt-theme").value,
+          aspects,
+        }),
+      });
+      const dna = rep.brand_dna || {};
+      const ap = rep.audio_post_production || {};
+      const vm = ap.mastering || {};
+      const exp0 = (rep.multi_aspect_exports || [])[0] || {};
+      const opt = ((exp0.anti_slop_audit || {}).optical_and_motion) || {};
+      $("#b-cnt").textContent = `${Math.round(rep.overall_anti_slop_score || 0)}/100`;
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Cinema Gate", String(rep.verdict || "DONE").replaceAll("_", " ")],
+        ["Anti-Slop Score", `${rep.overall_anti_slop_score || 0} / 100`],
+        ["Brand DNA & Tempo", `${dna.name || "Sovereign"} (${dna.bpm || 116} BPM)`],
+        ["Audio Mix", `${ap.distinct_voices_count || 2} Voices + Score + Ducking (${vm.estimated_lufs || -14} LUFS · 0 Clips)`],
+        ["Optical Motion QA", opt.dynamic_motion_confirmed ? `CONFIRMED (delta ${opt.mean_frame_motion_delta} · ${opt.max_wcag_contrast_ratio}:1)` : "CHECK"],
+      ]) {
+        const b = el("div", "kpi"); b.append(el("span", "", k), el("strong", "", v)); kg.append(b);
+      }
+      const ma = $("#cnt-master-audio");
+      if (ma && ap.ok) { ma.src = `/api/frontier-artifact/frontier_cinema_master.wav?t=${Date.now()}`; ma.hidden = false; }
+      const stHost = $("#cnt-stages-cards");
+      if (stHost) {
+        stHost.replaceChildren();
+        for (const st of (rep.staged_pipeline_log || [])) {
+          const c = el("article", "card");
+          c.append(
+            el("span", st.ok ? "pill" : "pill warn", `STAGE ${st.stage} · ${st.elapsed_ms || 0}ms`),
+            el("strong", "", st.name || ""),
+            el("div", "mono", JSON.stringify(st).slice(0, 175)),
+          );
+          stHost.append(c);
+        }
+      }
+      const fsHost = $("#cnt-filmstrip");
+      if (fsHost) fsHost.replaceChildren();
+      for (const ex of (rep.multi_aspect_exports || [])) {
+        const tag = String(ex.aspect || "").replace(":", "x");
+        const vEl = $(`#cnt-vid-${tag}`);
+        if (vEl && ex.ok) { vEl.src = `/api/frontier-artifact/frontier_cinema_${tag}.mp4?t=${Date.now()}`; vEl.hidden = false; }
+        if (ex.aspect === "16:9" && fsHost) {
+          for (let i = 1; i <= 4; i++) {
+            const c = el("article", "card");
+            const im = document.createElement("img");
+            im.className = "preview-img";
+            im.alt = `Frontier Cinema 16:9 Act ${i}`;
+            im.src = `/api/frontier-artifact/frontier_16x9_act${i}.png?t=${Date.now()}`;
+            c.append(el("span", "pill info", `ACT ${i} · 16:9 FRONTIER KEYFRAME`), im);
+            fsHost.append(c);
+          }
+        }
+      }
+      const host = $("#cnt-hooks-cards");
+      host.replaceChildren();
+      for (const act of ((rep.sales_copy_package || {}).acts || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill", `ACT ${act.act} · ${act.speaker_role} · ${act.scene_type}`),
+          el("strong", "", act.headline || ""),
+          el("div", "muted", act.spoken_line || ""),
+        );
+        host.append(c);
+      }
+      for (const ex of (rep.multi_aspect_exports || [])) {
+        const au = ex.anti_slop_audit || {};
+        const om = au.optical_and_motion || {};
+        const c = el("article", "card");
+        c.append(
+          el("span", au.passed ? "pill info" : "pill warn", `${ex.aspect} · ${ex.width}x${ex.height}@${ex.fps}fps · Score ${au.anti_slop_score || 0}`),
+          el("strong", "", ex.aspect_label || ex.aspect),
+          el("div", "mono", `Motion=${om.mean_frame_motion_delta || 0} · Contrast=${om.max_wcag_contrast_ratio || 0}:1 · OCR=${om.ocr_legible_chars || 0} chars · AudioMuxed=${ex.audio_muxed}`),
+        );
+        host.append(c);
+      }
+    }
+    $("#btn-build-frontier").addEventListener("click", buildFrontierBrandCinema);
 
     // Startup hydration
     (async function boot() {
@@ -1207,6 +1304,28 @@ def create_creative_arena_server(
                 return
             if path == "/api/borg/content-campaigns":
                 self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_content_campaigns("", limit=12))
+                return
+            if path.startswith("/api/frontier-artifact/"):
+                from aureon.intelligence.frontier_brand_cinema_studio import DEFAULT_FRONTIER_CINEMA_OUT
+
+                fname = Path(path.split("/api/frontier-artifact/", 1)[1]).name
+                target = (DEFAULT_FRONTIER_CINEMA_OUT / fname).resolve()
+                if not str(target).startswith(str(DEFAULT_FRONTIER_CINEMA_OUT.resolve())) or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                mime = {
+                    ".mp4": "video/mp4",
+                    ".png": "image/png",
+                    ".wav": "audio/wav",
+                    ".mp3": "audio/mpeg",
+                    ".json": "application/json; charset=utf-8",
+                }.get(target.suffix.lower(), "application/octet-stream")
+                raw = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
                 return
             if path.startswith("/api/content-artifact/"):
                 from aureon.intelligence.anti_slop_content_studio import DEFAULT_CONTENT_STUDIO_OUT
@@ -1406,6 +1525,20 @@ def create_creative_arena_server(
                         max_rounds=int(body.get("max_rounds") or 8),
                         allow_network=bool(body.get("allow_network", False)),
                         produce_media=bool(body.get("produce_media", True)),
+                        assimilate_to_borg=True,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/content/frontier-cinema":
+                    from aureon.intelligence.frontier_brand_cinema_studio import run_staged_frontier_brand_cinema
+
+                    rep = run_staged_frontier_brand_cinema(
+                        brand_name=str(body.get("brand_name") or "Aureon Zorza Technologies"),
+                        campaign_brief=str(body.get("campaign_brief") or "Outperform bloated cloud AI, SaaS & media incumbents locally"),
+                        brand_theme=str(body.get("brand_theme") or "auto"),
+                        aspects=tuple(body.get("aspects") or ("16:9", "9:16")),
+                        fps=int(body.get("fps") or 24),
+                        allow_network=bool(body.get("allow_network", False)),
                         assimilate_to_borg=True,
                     )
                     self._send_json(HTTPStatus.OK, rep)

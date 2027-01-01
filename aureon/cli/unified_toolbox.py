@@ -1361,6 +1361,32 @@ class UnifiedToolbox:
                 ["borg", "content", "avatar", "anti_slop", "recall"],
             ),
             (
+                "frontier_brand_cinema_produce",
+                "Run Aureon's 6-Stage Frontier Brand Cinema Studio (Dream Engine 5W+H -> Market Research & Follow-the-Money -> Brand DNA & Dual-Voice Editorial Storyboard -> Multi-Voice + Cinematic Score + SFX + Sidechain Ducking -> 4-Act 3D/Data/Constellation Motion-Graphics Cinema in 16:9 & 9:16 -> Anti-Slop Gate & Borg Assimilation).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "campaign_brief": {"type": "string"},
+                        "brand_theme": {"type": "string", "description": "auto | sovereign_obsidian_cyan | emerald_capital_gold | editorial_cobalt_violet"},
+                        "aspects": {"type": "array", "items": {"type": "string"}},
+                        "fps": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.frontier_brand_cinema_studio",
+                    fromlist=["run_staged_frontier_brand_cinema"],
+                ).run_staged_frontier_brand_cinema(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    campaign_brief=str(a.get("campaign_brief") or "Outperform bloated cloud AI, SaaS & media incumbents locally"),
+                    brand_theme=str(a.get("brand_theme") or "auto"),
+                    aspects=tuple(a.get("aspects") or ("16:9", "9:16")),
+                    fps=int(a.get("fps") or 24),
+                ),
+                ["frontier", "cinema", "motion_graphics", "3d", "multi_voice", "music", "dream_engine", "anti_slop"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},
