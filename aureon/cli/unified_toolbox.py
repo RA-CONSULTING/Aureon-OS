@@ -4152,6 +4152,112 @@ class UnifiedToolbox:
                 ["web_agency", "website", "maintenance", "chrome_qa", "homepl", "flagship"],
             ),
             (
+                "accounting_scan_leaders_and_parity",
+                "Probe all 12 global Big-4 Accounting Firms & Enterprise ERP Leaders live over HTTPS (Deloitte, PwC, EY, KPMG, SAP S/4HANA, Oracle NetSuite, Xero UK, Sage Intacct, QuickBooks UK, FreeAgent, Workday, Stripe) and run the 24-capability parity audit.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "competitor_recon": m.scan_accounting_leaders_live(allow_network=bool(a.get("allow_network", True))),
+                        "parity_audit": m.audit_accounting_parity(),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_accounting_system",
+                        fromlist=["scan_accounting_leaders_live", "audit_accounting_parity"],
+                    )
+                ),
+                ["accounting", "finance", "big4", "erp", "competitors", "parity"],
+            ),
+            (
+                "accounting_compute_uk_tax_and_payroll",
+                "Compute exact UK CT600 Corporation Tax (19% small profits / HMRC marginal relief / 25% main rate) and UK PAYE Income Tax, Class 1 Employee & Employer NI, and Auto-Enrolment Pension for R&A Consulting (NI696693).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "taxable_profit_gbp": {"type": "number"},
+                        "annual_gross_salary_gbp": {"type": "number"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "ct600": m.compute_uk_corporation_tax(float(a.get("taxable_profit_gbp") or 65000.0)),
+                        "paye": m.compute_uk_paye_payroll(annual_gross_salary_gbp=float(a.get("annual_gross_salary_gbp") or 12570.0)),
+                        "hmrc_submitted": False,
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_accounting_system",
+                        fromlist=["compute_uk_corporation_tax", "compute_uk_paye_payroll"],
+                    )
+                ),
+                ["accounting", "uk_tax", "ct600", "paye", "hmrc", "finance"],
+            ),
+            (
+                "accounting_submit_agent_requisition",
+                "Submit an autonomous agent expense/purchase requisition voucher against its Division cost-centre budget envelope: enforces hard over-budget stops fail-closed and queues valid vouchers strictly as PENDING_DIRECTOR_APPROVAL with double-entry accrual preview (zero bank transfers executed).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "squad_id": {"type": "string"},
+                        "cost_centre": {"type": "string"},
+                        "expense_account_code": {"type": "string"},
+                        "vendor": {"type": "string"},
+                        "description": {"type": "string"},
+                        "net_amount_gbp": {"type": "number"},
+                        "vat_rate_pct": {"type": "number"},
+                        "project_code": {"type": "string"},
+                        "rd_qualifying": {"type": "boolean"},
+                    },
+                    "required": ["squad_id", "cost_centre", "expense_account_code", "vendor", "description", "net_amount_gbp"],
+                },
+                lambda a: (
+                    lambda m: m.AgentTreasuryController(m.DEFAULT_ACCOUNTING_OUT / "agent_requisitions.jsonl").submit_agent_requisition(
+                        squad_id=str(a.get("squad_id") or "S08_finance_erp_risk"),
+                        cost_centre=str(a.get("cost_centre") or "DIV-05_FINANCE_OFFICE"),
+                        expense_account_code=str(a.get("expense_account_code") or "6600"),
+                        vendor=str(a.get("vendor") or ""),
+                        description=str(a.get("description") or ""),
+                        net_amount_gbp=float(a.get("net_amount_gbp") or 0.0),
+                        vat_rate_pct=float(a.get("vat_rate_pct", 20.0)),
+                        project_code=str(a.get("project_code") or "CORE_OPS"),
+                        rd_qualifying=bool(a.get("rd_qualifying", False)),
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_accounting_system",
+                        fromlist=["AgentTreasuryController", "DEFAULT_ACCOUNTING_OUT"],
+                    )
+                ),
+                ["accounting", "agent_treasury", "budget", "requisition", "governance"],
+            ),
+            (
+                "run_sovereign_enterprise_accounting_system",
+                "Run Aureon-OS's complete Enterprise Internal Accounting & Autonomous Agent Treasury System live: 12-leader Big-4/ERP recon, penny-exact UK FRS 102 SQLite General Ledger, Trial Balance/P&L/Balance Sheet, HMRC MTD VAT/CT600/RDEC/PAYE, bank reconciliation, fixed-asset depreciation, agent budget envelopes, Big-4 SHA-256 forensic audit, Universal QC, Chrome CFO dashboard, Borg/Mycelia & Obsidian Note 33.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "send_director_briefing": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_accounting_system",
+                    fromlist=["run_sovereign_enterprise_accounting_system"],
+                ).run_sovereign_enterprise_accounting_system(
+                    allow_network=bool(a.get("allow_network", True)),
+                    send_director_briefing=bool(a.get("send_director_briefing", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["accounting", "frs102", "hmrc", "treasury", "big4", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

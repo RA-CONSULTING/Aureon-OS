@@ -5229,6 +5229,105 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def enterprise_accounting_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_ACCOUNTING_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_enterprise_accounting_vault.jsonl"
+
+    @classmethod
+    def assimilate_enterprise_accounting(
+        cls,
+        acc_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Enterprise Internal Accounting & Agent Treasury forensic audits into Borg + Mycelia."""
+        vpath = cls.enterprise_accounting_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        aid = f"acc_{hashlib.sha256(f'enterprise_acc|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "accounting_vault_id": aid,
+            "run_id": str(acc_summary.get("run_id") or aid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "leaders_verified": int(acc_summary.get("leaders_verified") or 0),
+            "after_parity_pct": float(acc_summary.get("after_parity_pct") or 0.0),
+            "annual_replaced_gbp": int(acc_summary.get("annual_replaced_gbp") or 0),
+            "journals_audited": int(acc_summary.get("journals_audited") or 0),
+            "forensic_clean": bool(acc_summary.get("forensic_clean", False)),
+            "bank_reconciled": bool(acc_summary.get("bank_reconciled", False)),
+            "qc_mean_score": float(acc_summary.get("qc_mean_score") or 0.0),
+            "bank_transfers_executed": 0,
+            "hmrc_submitted": False,
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_enterprise_accounting_system",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Aureon Enterprise UK FRS 102 Accounting & Agent Treasury Certified ({row['journals_audited']} JEs · Forensic={row['forensic_clean']})",
+                    "snippet": f"Leaders={row['leaders_verified']}/12 · Replaced=£{row['annual_replaced_gbp']:,}/yr · BankReconciled={row['bank_reconciled']} · QC={row['qc_mean_score']}/100",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_enterprise_accounting_system",
+                    topic="aureon.enterprise_accounting.assimilated",
+                    payload={
+                        "accounting_vault_id": aid,
+                        "forensic_clean": row["forensic_clean"],
+                        "bank_reconciled": row["bank_reconciled"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "accounting_vault_id": aid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_enterprise_accounting(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign Enterprise Accounting & Forensic Audit records from Borg Vault."""
+        vpath = cls.enterprise_accounting_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
