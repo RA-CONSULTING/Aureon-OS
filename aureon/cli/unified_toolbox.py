@@ -1102,6 +1102,73 @@ class UnifiedToolbox:
                 ["camera", "video", "ffmpeg", "studio", "media"],
             ),
             (
+                "video_to_text_learn",
+                "Convert a local video/audio file into timestamped Speech (faster-whisper) + Visual On-Screen OCR (RapidOCR) text and learn on the fly into Borg Vault, 64-bit Mycelia & SFT Replay.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "video_path": {"type": "string", "description": "Absolute or repo-relative path to MP4/MKV/WebM/MOV/AVI/WAV/MP3 file"},
+                        "focus_goal": {"type": "string", "description": "Optional self-improvement focus goal"},
+                        "max_duration_sec": {"type": "number", "description": "Optional duration cap in seconds"},
+                        "max_keyframes": {"type": "integer"},
+                    },
+                    "required": ["video_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.video_to_text_self_learner",
+                    fromlist=["ingest_video_and_learn_on_the_fly"],
+                ).ingest_video_and_learn_on_the_fly(
+                    str(a.get("video_path") or ""),
+                    focus_goal=str(a.get("focus_goal") or ""),
+                    max_duration_sec=float(a["max_duration_sec"]) if a.get("max_duration_sec") is not None else None,
+                    max_keyframes=int(a.get("max_keyframes") or 8),
+                ),
+                ["video", "speech_to_text", "whisper", "ocr", "self_learning", "borg"],
+            ),
+            (
+                "feed_video_folder_learn",
+                "Batch-feed a directory of videos into Aureon's Video-to-Text Self-Learner (SHA-256 deduplicated) so Aureon learns on the fly from every new video.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "folder_path": {"type": "string"},
+                        "focus_goal": {"type": "string"},
+                        "recursive": {"type": "boolean"},
+                        "limit": {"type": "integer"},
+                        "max_duration_sec": {"type": "number"},
+                    },
+                    "required": ["folder_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.video_to_text_self_learner",
+                    fromlist=["feed_videos_directory_to_learn"],
+                ).feed_videos_directory_to_learn(
+                    str(a.get("folder_path") or ""),
+                    focus_goal=str(a.get("focus_goal") or ""),
+                    recursive=bool(a.get("recursive", False)),
+                    limit=int(a.get("limit") or 10),
+                    max_duration_sec=float(a["max_duration_sec"]) if a.get("max_duration_sec") is not None else 120.0,
+                ),
+                ["video", "batch", "folder", "self_learning", "whisper", "borg"],
+            ),
+            (
+                "borg_recall_video_lessons",
+                "Query Borg's permanent Video-to-Text Learning Vault (`state/borg_video_learning_vault.jsonl`) for lessons learned from watched videos.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.cli.borg_replicator", fromlist=["BorgReplicatorEngine"]).BorgReplicatorEngine.recall_video_lessons(
+                    str(a.get("query") or ""),
+                    limit=int(a.get("limit") or 5),
+                ),
+                ["borg", "video", "lessons", "recall", "self_learning"],
+            ),
+            (
                 "self_governance_status",
                 "Read live HNC 3-gear field, 9-Node Auris council, QueenConscience charter, 6-Pillar resonance, and Heart Charter status.",
                 {"type": "object", "properties": {}, "required": []},

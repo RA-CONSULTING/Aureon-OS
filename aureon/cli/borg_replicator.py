@@ -620,6 +620,24 @@ class BorgReplicatorEngine:
         except Exception:
             pass
 
+        # 3A-2. Borg Video-to-Text Self-Learning Vault (lessons learned from watched videos!)
+        try:
+            vid_recall = self.recall_video_lessons(goal, limit=3)
+            if vid_recall.get("matches"):
+                sources_consulted.append("borg_video_learning_vault")
+                for vl in vid_recall["matches"]:
+                    sea.append(
+                        {
+                            "source": "borg_video_learning_vault",
+                            "title": f"[VIDEO LESSON] {vl.get('video_name', 'video')} ({vl.get('speech_words', 0)}w)",
+                            "summary": " | ".join(
+                                str(t)[:95] for t in (vl.get("key_takeaways") or vl.get("directives") or [])[:3]
+                            ),
+                        }
+                    )
+        except Exception:
+            pass
+
         # 3A. Local Python 3.12 Stdlib Live Introspection (always allowed locally)
         try:
             from aureon.intelligence.on_the_fly_coding_expander import introspect_stdlib_for_prompt
@@ -1535,6 +1553,175 @@ class BorgReplicatorEngine:
         return {
             "ok": True,
             "ledger_path": str(lpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
+    def video_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_VIDEO_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_video_learning_vault.jsonl"
+
+    @classmethod
+    def assimilate_video_learning(
+        cls,
+        video_report: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Permanently assimilate Video-to-Text speech + OCR lessons into Borg + 64-bit Gödel-Prime Mycelia."""
+        vpath = cls.video_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        video_id = str(video_report.get("video_id") or "")
+        meta = dict(video_report.get("meta") or {})
+        speech = dict(video_report.get("speech") or {})
+        vis = dict(video_report.get("visual_ocr") or {})
+        si = dict(video_report.get("self_improvement") or {})
+
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("video_id") or ""))
+                except Exception:
+                    continue
+
+        row = {
+            "schema": "aureon.borg_video_lesson.v1",
+            "video_id": video_id,
+            "assimilated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "video_name": str(meta.get("video_name") or ""),
+            "focus_goal": str(meta.get("focus_goal") or ""),
+            "speech_words": int(speech.get("word_count") or 0),
+            "ocr_keyframes": int(vis.get("keyframes_analyzed") or 0),
+            "top_concepts": list(si.get("top_concepts") or [])[:14],
+            "target_organs": list(si.get("target_organs") or [])[:8],
+            "key_takeaways": list(si.get("key_takeaways") or [])[:6],
+            "directives": list(si.get("self_improvement_directives") or [])[:6],
+            "speech_excerpt": str(speech.get("full_text") or "")[:400],
+            "ocr_excerpt": str(vis.get("full_ocr_text") or "")[:400],
+            "transcript_txt": str((video_report.get("artifacts") or {}).get("transcript_txt") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = False
+        if video_id and video_id not in existing_ids:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+            assimilated_new = True
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Concepts={', '.join(row['top_concepts'][:10])} | "
+                f"Organs={', '.join(row['target_organs'][:5])} | "
+                f"Lessons={' ; '.join(row['key_takeaways'][:3]) or row['speech_excerpt'][:200]}"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "borg_video_learner",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Video Lesson [{row['video_name']}]: {', '.join(row['top_concepts'][:4])}",
+                    "snippet": snip[:500],
+                    "observedAt": row["assimilated_utc"],
+                    "retrievedAt": row["assimilated_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="borg_video_learner",
+                    topic="aureon.video.knowledge_assimilated",
+                    payload={
+                        "video_id": video_id,
+                        "video_name": row["video_name"],
+                        "speech_words": row["speech_words"],
+                        "ocr_keyframes": row["ocr_keyframes"],
+                        "target_organs": row["target_organs"],
+                        "total_video_lessons": total_rows,
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "enabled": True,
+            "video_id": video_id,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_video_lessons": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_video_lessons(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall prior video-to-text self-learning lessons assimilated into Borg."""
+        vpath = cls.video_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("video_name") or ""),
+                str(r.get("focus_goal") or ""),
+                " ".join(r.get("top_concepts") or []),
+                " ".join(r.get("target_organs") or []),
+                " ".join(r.get("key_takeaways") or []),
+                str(r.get("speech_excerpt") or ""),
+                str(r.get("ocr_excerpt") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
             "total_in_vault": len(rows),
             "matches_count": len(top),
             "matches": top,

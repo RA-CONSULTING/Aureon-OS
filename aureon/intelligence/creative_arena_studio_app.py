@@ -151,6 +151,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
         <button type="button" class="nav-btn" data-tab="ocr"><span>3. OCR &amp; Vision Lab</span><span class="badge">CV5</span></button>
         <button type="button" class="nav-btn" data-tab="camera"><span>4. Camera &amp; Artwork Studio</span><span class="badge">SVG</span></button>
         <button type="button" class="nav-btn" data-tab="video"><span>5. H.264 Video Studio</span><span class="badge">MP4</span></button>
+        <button type="button" class="nav-btn" data-tab="v2t"><span>6. Video-to-Text Learner</span><span class="badge" id="b-v2t">STT</span></button>
       </nav>
       <div class="card" style="margin-top:auto;">
         <div class="kicker">SOVEREIGN STATUS</div>
@@ -261,6 +262,30 @@ STUDIO_HTML = r'''<!DOCTYPE html>
             <video id="cam-video" autoplay playsinline muted></video>
             <pre id="cam-status-out" class="pre-box">Click "Probe Hardware Cameras" to enumerate OpenCV capture devices.</pre>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: VIDEO-TO-TEXT ON-THE-FLY SELF-LEARNER -->
+      <section class="view" id="tab-v2t" hidden>
+        <div class="panel hero">
+          <div class="kicker">LOCAL WHISPER SPEECH-TO-TEXT + RAPIDOCR KEYFRAMES -> BORG + MYCELIA + SFT</div>
+          <h1>Feed Videos Into Text &amp; Learn On-The-Fly</h1>
+          <p class="muted">Feed any local MP4/MKV/WebM video (or an entire folder of videos) so Aureon transcribes spoken audio, extracts on-screen visual OCR, distills self-improvement directives, and assimilates everything into Borg Vault &amp; 64-bit Mycelia.</p>
+          <div class="row">
+            <input type="text" id="v2t-path" class="grow" placeholder="Path to local video file or folder (e.g. C:\path\to\video.mp4)">
+            <input type="text" id="v2t-goal" style="min-width:220px;" value="Upgrade Aureon-OS to best version of itself">
+            <button type="button" class="btn purple" id="btn-v2t-learn">Convert Video -> Text &amp; Learn</button>
+            <button type="button" class="btn primary" id="btn-v2t-folder">Feed Entire Folder</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="v2t-kpis"></div>
+        <div class="panel">
+          <h2>Extracted Speech + Visual OCR Transcript &amp; Self-Improvement Directives</h2>
+          <pre id="v2t-out" class="pre-box">Enter a video file or folder path above and click "Convert Video -> Text & Learn".</pre>
+        </div>
+        <div class="panel">
+          <h2>Borg Video-to-Text Learning Vault (Watched &amp; Assimilated Videos)</h2>
+          <div id="v2t-vault-cards" class="cards"></div>
         </div>
       </section>
 
@@ -543,6 +568,60 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       }
     });
 
+    async function loadVideoLessonsVault() {
+      const data = await fetchJson("/api/borg/video-lessons");
+      $("#b-v2t").textContent = `${data.total_in_vault || 0}`;
+      const host = $("#v2t-vault-cards");
+      if (!host) return;
+      host.replaceChildren();
+      for (const vl of (data.matches || [])) {
+        const c = el("article", "card");
+        c.append(
+          el("span", "pill info", `VIDEO LESSON · ${vl.speech_words || 0} words · ${vl.ocr_keyframes || 0} OCR frames`),
+          el("strong", "", vl.video_name || vl.video_id),
+          el("div", "muted", `Organs: ${(vl.target_organs || []).join(", ")} | Concepts: ${(vl.top_concepts || []).slice(0, 6).join(", ")}`),
+        );
+        host.append(c);
+      }
+    }
+
+    $("#btn-v2t-learn").addEventListener("click", async () => {
+      $("#v2t-out").textContent = "Transcribing audio with local Whisper + scanning visual OCR keyframes + feeding Borg & Mycelia...";
+      const res = await fetchJson("/api/video/learn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ video_path: $("#v2t-path").value, focus_goal: $("#v2t-goal").value, max_duration_sec: 45, max_keyframes: 6 }),
+      });
+      const kg = $("#v2t-kpis");
+      kg.replaceChildren();
+      for (const [k, v] of [
+        ["Status", res.ok ? "LEARNED ON-THE-FLY" : "ERROR"],
+        ["Speech Words", String((res.speech || {}).word_count || 0)],
+        ["OCR Keyframes", String((res.visual_ocr || {}).keyframes_analyzed || 0)],
+        ["Target Organs", String(((res.self_improvement || {}).target_organs || []).length)],
+        ["Mycelia Folded", String((res.borg_video_assimilation || {}).mycelia_folded || false)],
+      ]) {
+        const b = el("div", "kpi");
+        b.append(el("span", "", k), el("strong", "", v));
+        kg.append(b);
+      }
+      $("#v2t-out").textContent = res.ok
+        ? `${res.transcript_preview || ""}\n\n[SELF-IMPROVEMENT DIRECTIVES]\n- ${((res.self_improvement || {}).self_improvement_directives || []).join("\n- ")}`
+        : JSON.stringify(res, null, 2);
+      loadVideoLessonsVault();
+    });
+
+    $("#btn-v2t-folder").addEventListener("click", async () => {
+      $("#v2t-out").textContent = "Batch-feeding folder of videos into Aureon Video-to-Text Self-Learner...";
+      const res = await fetchJson("/api/video/feed-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folder_path: $("#v2t-path").value, focus_goal: $("#v2t-goal").value, limit: 5, max_duration_sec: 30 }),
+      });
+      $("#v2t-out").textContent = JSON.stringify(res, null, 2);
+      loadVideoLessonsVault();
+    });
+
     // Startup hydration
     (async function boot() {
       const st = await fetchJson("/api/health");
@@ -550,6 +629,7 @@ STUDIO_HTML = r'''<!DOCTYPE html>
       const c = st.camera_capabilities || {};
       $("#cap-summary").textContent = `OCR: ${o.neural_ocr_ready ? "RapidOCR READY" : "off"} | CV: ${o.opencv_version || "off"} | FFmpeg: ${c.ffmpeg_video_studio_ready ? "READY" : "off"}`;
       await runArenaDuel();
+      await loadVideoLessonsVault();
     })();
   </script>
 </body>
@@ -623,8 +703,12 @@ def create_creative_arena_server(
                         "ok": True,
                         "market_vault": BorgReplicatorEngine.recall_market_references("", limit=8),
                         "arena_playbooks": BorgReplicatorEngine.recall_arena_playbooks("", limit=8),
+                        "video_lessons": BorgReplicatorEngine.recall_video_lessons("", limit=8),
                     },
                 )
+                return
+            if path == "/api/borg/video-lessons":
+                self._send_json(HTTPStatus.OK, BorgReplicatorEngine.recall_video_lessons("", limit=12))
                 return
             if path.startswith("/api/artifact/"):
                 fname = Path(path.split("/api/artifact/", 1)[1]).name
@@ -697,6 +781,31 @@ def create_creative_arena_server(
                         verify_with_ocr=True,
                     )
                     self._send_json(HTTPStatus.OK, res)
+                    return
+                if path == "/api/video/learn":
+                    from aureon.intelligence.video_to_text_self_learner import (
+                        ingest_video_and_learn_on_the_fly,
+                    )
+
+                    rep = ingest_video_and_learn_on_the_fly(
+                        str(body.get("video_path") or ""),
+                        focus_goal=str(body.get("focus_goal") or ""),
+                        max_duration_sec=float(body["max_duration_sec"]) if body.get("max_duration_sec") is not None else 60.0,
+                        max_keyframes=int(body.get("max_keyframes") or 6),
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
+                    return
+                if path == "/api/video/feed-folder":
+                    from aureon.intelligence.video_to_text_self_learner import feed_videos_directory_to_learn
+
+                    rep = feed_videos_directory_to_learn(
+                        str(body.get("folder_path") or ""),
+                        focus_goal=str(body.get("focus_goal") or ""),
+                        recursive=bool(body.get("recursive", False)),
+                        limit=int(body.get("limit") or 5),
+                        max_duration_sec=float(body["max_duration_sec"]) if body.get("max_duration_sec") is not None else 45.0,
+                    )
+                    self._send_json(HTTPStatus.OK, rep)
                     return
                 self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "unknown_route"})
             except Exception as exc:
