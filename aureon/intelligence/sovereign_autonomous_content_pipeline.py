@@ -387,7 +387,7 @@ def produce_youtube_and_linkedin_content_pack(
     return manifest
 
 
-def publish_ready_content_packs(*, max_packs: int = 1, queue_dir: Path | str | None = None) -> Dict[str, Any]:
+def publish_ready_content_packs(*, max_packs: int = 1, queue_dir: Path | str | None = None, allow_docker_browser: bool = False) -> Dict[str, Any]:
     """Publish staged packs to YouTube / LinkedIn ONLY when DPAPI OAuth2 tokens are configured."""
     root = Path(queue_dir) if queue_dir else DEFAULT_CONTENT_QUEUE_DIR
     yt_ok = youtube_vault_readiness()["configured"]
@@ -408,8 +408,20 @@ def publish_ready_content_packs(*, max_packs: int = 1, queue_dir: Path | str | N
                 mp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         elif data.get("youtube_status") == "PUBLISHED_LIVE":
             item["youtube"] = "ALREADY_PUBLISHED"
-        if li_ok and data.get("linkedin_status") != "PUBLISHED_LIVE":
+        if data.get("linkedin_status") in ("PUBLISHED_LIVE", "PUBLISHED_LIVE_DOCKER_VM"):
+            item["linkedin"] = "ALREADY_PUBLISHED"
+        elif li_ok:
             item["linkedin"] = {"status": "OAUTH_READY_USE_SOCIAL_ENGINE_POST"}
+        elif allow_docker_browser:
+            from aureon.integrations.docker_browser_vm import docker_browser_linkedin_publish
+
+            li_pack = json.loads(Path(data["linkedin_post_json"]).read_text(encoding="utf-8"))
+            full_txt = f"{li_pack['text']}\n\n{' '.join(li_pack.get('hashtags') or [])}".strip()
+            pub_li = docker_browser_linkedin_publish(full_txt)
+            item["linkedin"] = pub_li
+            if pub_li.get("ok"):
+                data["linkedin_status"] = "PUBLISHED_LIVE_DOCKER_VM"
+                mp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         results.append(item)
     return {
         "ok": True,

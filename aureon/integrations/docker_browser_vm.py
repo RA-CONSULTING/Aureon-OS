@@ -23,6 +23,7 @@ try:
 except Exception:
     pass
 
+import json
 import shutil
 import subprocess
 import time
@@ -193,6 +194,72 @@ def docker_browser_stop(
     }
 
 
+SESSION_STATE_PATH = REPO_ROOT / "state" / "docker_browser_session.json"
+
+
+def _wd_req(base: str, method: str, path: str, body: Dict[str, Any] | None = None, *, timeout: float = 20.0) -> Dict[str, Any]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def docker_browser_keepalive_ping() -> Dict[str, Any]:
+    """Ping the active Selenium WebDriver session so the 300s idle timeout does not drop a logged-in tab."""
+    if not SESSION_STATE_PATH.is_file():
+        return {"ok": False, "error": "no_saved_session"}
+    st = json.loads(SESSION_STATE_PATH.read_text(encoding="utf-8"))
+    sid = str(st.get("session_id") or "")
+    base = str(st.get("webdriver_url") or f"http://127.0.0.1:{DEFAULT_WEBDRIVER_PORT}")
+    try:
+        url = str(_wd_req(base, "GET", f"/session/{sid}/url")["value"])
+        title = str(_wd_req(base, "GET", f"/session/{sid}/title")["value"])
+        return {"ok": True, "session_id": sid, "url": url, "title": title}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "session_id": sid, "error": f"{type(exc).__name__}: {str(exc)[:140]}"}
+
+
+def docker_browser_linkedin_publish(post_text: str) -> Dict[str, Any]:
+    """Publish a first-party company update inside the user-signed-in Docker Chrome LinkedIn session."""
+    if not post_text.strip():
+        return {"ok": False, "error": "empty_post_text"}
+    ping = docker_browser_keepalive_ping()
+    if not ping.get("ok"):
+        return {"ok": False, "status": "NO_ACTIVE_DOCKER_SESSION", "error": ping.get("error")}
+    st = json.loads(SESSION_STATE_PATH.read_text(encoding="utf-8"))
+    sid = str(st["session_id"])
+    base = str(st.get("webdriver_url") or f"http://127.0.0.1:{DEFAULT_WEBDRIVER_PORT}")
+    try:
+        cur_url = str(ping.get("url") or "")
+        if "linkedin.com/feed" not in cur_url:
+            _wd_req(base, "POST", f"/session/{sid}/url", {"url": "https://www.linkedin.com/feed/"})
+            time.sleep(3.0)
+        cur_url = str(_wd_req(base, "GET", f"/session/{sid}/url")["value"])
+        if "linkedin.com/feed" not in cur_url:
+            return {"ok": False, "status": "NOT_LOGGED_IN_LINKEDIN", "url": cur_url}
+        clicked = _wd_req(base, "POST", f"/session/{sid}/execute/sync", {
+            "script": "const el = document.querySelector('[aria-label=\"Start a post\"]') || Array.from(document.querySelectorAll('button,[role=\"button\"]')).find(b => /start a post/i.test(b.innerText || '')); if (!el) return false; el.click(); return true;",
+            "args": [],
+        })["value"]
+        if not clicked:
+            return {"ok": False, "status": "COMPOSER_BUTTON_NOT_FOUND"}
+        time.sleep(2.0)
+        el = _wd_req(base, "POST", f"/session/{sid}/element", {"using": "css selector", "value": "[role='textbox'], [contenteditable='true']"})
+        eid = list(el["value"].values())[0]
+        _wd_req(base, "POST", f"/session/{sid}/element/{eid}/click", {})
+        time.sleep(0.4)
+        _wd_req(base, "POST", f"/session/{sid}/element/{eid}/value", {"text": post_text})
+        time.sleep(1.5)
+        posted = _wd_req(base, "POST", f"/session/{sid}/execute/sync", {
+            "script": "const b = Array.from(document.querySelectorAll('button')).find(x => (x.innerText||'').trim() === 'Post' && !x.disabled); if (!b) return false; b.click(); return true;",
+            "args": [],
+        })["value"]
+        time.sleep(3.0)
+        return {"ok": bool(posted), "status": "PUBLISHED_LIVE_DOCKER_VM" if posted else "POST_BUTTON_NOT_FOUND", "session_id": sid}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "status": "DOCKER_PUBLISH_ERROR", "error": f"{type(exc).__name__}: {str(exc)[:180]}"}
+
+
 __all__ = [
     "CONTAINER_CONTENT_PATH",
     "DEFAULT_CONTAINER_NAME",
@@ -203,5 +270,7 @@ __all__ = [
     "build_docker_run_args",
     "docker_browser_start",
     "docker_browser_status",
+    "docker_browser_keepalive_ping",
+    "docker_browser_linkedin_publish",
     "docker_browser_stop",
 ]

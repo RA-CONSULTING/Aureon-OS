@@ -5022,6 +5022,16 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "stop"],
             ),
             (
+                "vm_docker_browser_linkedin_publish",
+                "Publish a first-party company LinkedIn update inside the user-signed-in Docker Chrome noVNC VM session.",
+                {"type": "object", "properties": {"post_text": {"type": "string"}}, "required": ["post_text"]},
+                lambda a: __import__(
+                    "aureon.integrations.docker_browser_vm",
+                    fromlist=["docker_browser_linkedin_publish"],
+                ).docker_browser_linkedin_publish(str(a["post_text"])),
+                ["vm", "docker", "browser", "linkedin", "publish"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

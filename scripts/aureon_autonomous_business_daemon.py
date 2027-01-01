@@ -102,7 +102,7 @@ def main() -> int:
             )
 
             cp = produce_youtube_and_linkedin_content_pack(topic_index=cycle - 1, allow_voice=not args.offline, image_engine="procedural_editorial" if args.offline else "auto")
-            pub = publish_ready_content_packs(max_packs=1) if not args.offline else {"skipped": True}
+            pub = publish_ready_content_packs(max_packs=1, allow_docker_browser=True) if not args.offline else {"skipped": True}
             summary["content_pack"] = {"ok": cp.get("ok"), "pack_id": cp.get("pack_id"), "youtube_status": cp.get("youtube_status"), "linkedin_status": cp.get("linkedin_status"), "publish_check": pub}
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
