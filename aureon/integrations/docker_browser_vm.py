@@ -195,6 +195,11 @@ def docker_browser_stop(
 
 
 SESSION_STATE_PATH = REPO_ROOT / "state" / "docker_browser_session.json"
+LINKEDIN_CHANNEL_URLS: Dict[str, str] = {
+    "gary_profile": "https://www.linkedin.com/feed/",
+    "aureon_zorza": "https://www.linkedin.com/company/146934018/admin/",
+    "src_engineering": "https://www.linkedin.com/company/146947943/admin/",
+}
 
 
 def _wd_req(base: str, method: str, path: str, body: Dict[str, Any] | None = None, *, timeout: float = 20.0) -> Dict[str, Any]:
@@ -219,8 +224,8 @@ def docker_browser_keepalive_ping() -> Dict[str, Any]:
         return {"ok": False, "session_id": sid, "error": f"{type(exc).__name__}: {str(exc)[:140]}"}
 
 
-def docker_browser_linkedin_publish(post_text: str) -> Dict[str, Any]:
-    """Publish a first-party company update inside the user-signed-in Docker Chrome LinkedIn session."""
+def docker_browser_linkedin_publish(post_text: str, *, channel: str = "gary_profile") -> Dict[str, Any]:
+    """Publish a first-party update inside the user-signed-in Docker Chrome LinkedIn session (profile or company page)."""
     if not post_text.strip():
         return {"ok": False, "error": "empty_post_text"}
     ping = docker_browser_keepalive_ping()
@@ -229,16 +234,15 @@ def docker_browser_linkedin_publish(post_text: str) -> Dict[str, Any]:
     st = json.loads(SESSION_STATE_PATH.read_text(encoding="utf-8"))
     sid = str(st["session_id"])
     base = str(st.get("webdriver_url") or f"http://127.0.0.1:{DEFAULT_WEBDRIVER_PORT}")
+    target_url = LINKEDIN_CHANNEL_URLS.get(channel, LINKEDIN_CHANNEL_URLS["gary_profile"])
     try:
-        cur_url = str(ping.get("url") or "")
-        if "linkedin.com/feed" not in cur_url:
-            _wd_req(base, "POST", f"/session/{sid}/url", {"url": "https://www.linkedin.com/feed/"})
-            time.sleep(3.0)
+        _wd_req(base, "POST", f"/session/{sid}/url", {"url": target_url})
+        time.sleep(3.5)
         cur_url = str(_wd_req(base, "GET", f"/session/{sid}/url")["value"])
-        if "linkedin.com/feed" not in cur_url:
-            return {"ok": False, "status": "NOT_LOGGED_IN_LINKEDIN", "url": cur_url}
+        if "linkedin.com/login" in cur_url or "linkedin.com/uas" in cur_url:
+            return {"ok": False, "status": "NOT_LOGGED_IN_LINKEDIN", "channel": channel, "url": cur_url}
         clicked = _wd_req(base, "POST", f"/session/{sid}/execute/sync", {
-            "script": "const el = document.querySelector('[aria-label=\"Start a post\"]') || Array.from(document.querySelectorAll('button,[role=\"button\"]')).find(b => /start a post/i.test(b.innerText || '')); if (!el) return false; el.click(); return true;",
+            "script": "const el = document.querySelector('[aria-label=\"Start a post\"]') || Array.from(document.querySelectorAll('button,[role=\"button\"]')).find(b => /^(start a post|create)$/i.test((b.innerText || '').trim())); if (!el) return false; el.click(); return true;",
             "args": [],
         })["value"]
         if not clicked:
@@ -267,6 +271,7 @@ __all__ = [
     "DEFAULT_IMAGE",
     "DEFAULT_NOVNC_PORT",
     "DEFAULT_WEBDRIVER_PORT",
+    "LINKEDIN_CHANNEL_URLS",
     "build_docker_run_args",
     "docker_browser_start",
     "docker_browser_status",
