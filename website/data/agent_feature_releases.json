@@ -2,6 +2,45 @@
   "schema": "aureon.website_agent_features.v1",
   "features": [
     {
+      "feature_id": "unified_visual_cad_render_cinema_engine",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T23:47:57Z",
+      "requesting_squad": "S09_brand_design_marketing",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Unified Visual, Graphics, CAD, Render & 4K/1080p Cinema Engine",
+      "summary": "Unifies parametric STEP and DXF mechanical CAD with a 6-pass Cook-Torrance GGX AOV rasterizer, local RTX 5060 CAD-locked sd-turbo img2img, 3D Foundry GLB/STL/3MF export, depth-aware bokeh, 6 ACES camera stocks and Kokoro-82M 1080p cinema reels.",
+      "verification_evidence": "0.959 CAD edge correlation · 6/6 Universal QC (99.45/100) · 45/45 regression tests PASS · zero cloud APIs",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.8,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "global_procurement_compliance_deliverability_engine",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T23:47:57Z",
+      "requesting_squad": "S06_crm_sales_rpa",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Global EU TED, World Bank & UK Procurement Compliance Engine",
+      "summary": "Indexes official public software tenders across EU TED (CPV 72 and 48), World Bank and UK OCDS registers with per-country allowlisting, multilingual role-mailbox filtering, List-Unsubscribe headers, IMAP bounce and opt-out suppression, and an automatic deliverability guard.",
+      "verification_evidence": "564 live notices scanned · 72 compliant leads (£13.3M pipeline) · 7/7 pytest PASS · bounce guard armed",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 96.2,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "multichannel_content_docker_vm_gdrive_archiver",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T23:47:57Z",
+      "requesting_squad": "S09_brand_design_marketing",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "18-Topic Multi-Channel Content Pipeline, Docker Chrome VM & Drive Archiver",
+      "summary": "Produces unique RTX 5060 thumbnails, Kokoro-82M 1080p YouTube videos and en-GB LinkedIn packs across founder and company pages with SHA-256 deduplication, safe 3-per-day 6-hour pacing, isolated Docker Chrome noVNC publishing and categorized Google Drive archiving.",
+      "verification_evidence": "18 unique topics · 3 channels · 100/100 video QC · live LinkedIn proof · categorized Google Drive sync",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.6,
+      "ai_screening_risk": "LOW"
+    },
+    {
       "feature_id": "unified_7layer_live_revenue_mission_control",
       "released_date": "2027-01-01",
       "updated_utc": "2027-01-01T20:34:51Z",

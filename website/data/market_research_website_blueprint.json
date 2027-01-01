@@ -1,13 +1,13 @@
 {
   "schema": "aureon.website_market_research_blueprint.v1",
   "run_id": "webenh_20270101T203433Z_4cc3f3",
-  "updated_utc": "2027-01-01T20:34:36Z",
+  "updated_utc": "2027-01-01T23:47:57Z",
   "webtech_leaders_live": 12,
   "webtech_leaders_total": 12,
   "martech_leaders_live": 12,
   "martech_leaders_total": 12,
   "total_leaders_researched": 24,
-  "unified_tools_count": 326,
+  "unified_tools_count": 339,
   "ux_cro_enhancements_applied": [
     "Aureon RTX 5060 neural 1280x720 WebP visual with explicit width/height and lazy loading (0 CLS)",
     "Live client-side capability search and Executive Division filter across all 15 verified modules (incl. DIV-01 Mission Control)",

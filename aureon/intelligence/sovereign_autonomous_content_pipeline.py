@@ -476,6 +476,7 @@ def produce_youtube_and_linkedin_content_pack(
     video_width: int = 1920,
     video_height: int = 1080,
     duration_sec: float = 10.0,
+    upload_to_gdrive: bool = True,
     out_dir: Path | str | None = None,
 ) -> Dict[str, Any]:
     """Generate one complete YouTube 1080p MP4 + thumbnail + SRT + SEO JSON + LinkedIn post pack."""
@@ -580,6 +581,16 @@ def produce_youtube_and_linkedin_content_pack(
         "elapsed_ms": int((time.perf_counter() - t0) * 1000),
     }
     (pdir / "pack_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    if upload_to_gdrive and out_dir is None:
+        try:
+            from aureon.integrations.gdrive_content_archiver import upload_files_categorized_to_gdrive
+
+            manifest["gdrive_archive"] = upload_files_categorized_to_gdrive([
+                thumb_p, vid.get("mp4_path", ""), srt_p, yt_meta_p, li_p, pdir / "pack_manifest.json",
+            ])
+            (pdir / "pack_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001
+            manifest["gdrive_archive"] = {"ok": False, "error": str(exc)[:140]}
     CONTENT_LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
     with CONTENT_LEDGER_PATH.open("a", encoding="utf-8") as lf:
         lf.write(json.dumps({"pack_id": pack_id, "ts": datetime.now(UTC).isoformat(), "ok": manifest["ok"], "topic": topic["slug"], "youtube_status": manifest["youtube_status"], "linkedin_status": manifest["linkedin_status"]}) + "\n")

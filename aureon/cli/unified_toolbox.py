@@ -5032,6 +5032,38 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "gdrive_archive_categorized_content",
+                "Upload & categorize Aureon videos, images, CAD/3D files, LinkedIn packs, and audio into `Aureon-OS Content Library/` in Google Drive with SHA-256 deduplication.",
+                {"type": "object", "properties": {"file_paths": {"type": "array", "items": {"type": "string"}}}, "required": ["file_paths"]},
+                lambda a: __import__(
+                    "aureon.integrations.gdrive_content_archiver",
+                    fromlist=["upload_files_categorized_to_gdrive"],
+                ).upload_files_categorized_to_gdrive(list(a.get("file_paths") or [])),
+                ["gdrive", "drive", "archive", "content", "media", "cad"],
+            ),
+            (
+                "website_autonomous_update_and_publish",
+                "Run Aureon's fail-closed website pipeline: re-render capabilities -> static QA (0 errors) -> Chrome QA (6/6) -> commit-bound package -> optional live Home.pl backup, non-pruning deploy & HTTPS read-back.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "execute_live_deploy": {"type": "boolean"},
+                        "run_chrome_qa": {"type": "boolean"},
+                        "backup_tag": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.integrations.autonomous_website_publisher",
+                    fromlist=["website_autonomous_update_and_publish"],
+                ).website_autonomous_update_and_publish(
+                    execute_live_deploy=bool(a.get("execute_live_deploy", False)),
+                    run_chrome_qa=bool(a.get("run_chrome_qa", True)),
+                    backup_tag=str(a.get("backup_tag") or ""),
+                ),
+                ["website", "publish", "deploy", "homepl", "autonomous", "qa"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
