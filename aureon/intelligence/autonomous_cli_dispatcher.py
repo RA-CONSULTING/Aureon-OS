@@ -214,6 +214,13 @@ _CINEMA_8K_SYSTEM_RE = re.compile(
     re.I,
 )
 
+_BUSINESS_ACCOUNTS_HUB_RE = re.compile(
+    r"\b(?:(?:log\s+in(?:to)?|connect|link(?:\s+up)?|integrate|sync|audit|monitor|check)\s+(?:the\s+|my\s+|our\s+)?(?:business\s+(?:accounts?|emails?|gmail|inbox)|compan(?:y|ies|ys)\s+websites?)|"
+    r"business\s+accounts?\s+(?:hub|connector|integration|7[- ]?layer)|"
+    r"compan(?:y|ies|ys)\s+websites?\s+(?:and|&)\s+business\s+emails?)\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -1000,6 +1007,38 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8S. Sovereign Business Accounts, Company Websites & Business Email 7-Layer Hub
+    if _BUSINESS_ACCOUNTS_HUB_RE.search(norm):
+        from aureon.integrations.business_accounts_connector_hub import (
+            run_business_accounts_full_7layer_integration,
+        )
+
+        bh = run_business_accounts_full_7layer_integration(
+            allow_live_accounts=True,
+            allow_network=allow_network,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        ac = bh["accounts"]
+        web = bh["company_websites"]
+        ok_layers = sum(1 for row in bh["layers_7_integration_matrix"] if row["ok"])
+        reply = (
+            f"## Aureon Business Accounts, Websites & Email 7-Layer Hub — **{bh['verdict']}**\n"
+            f"- **OAuth2 Accounts:** Gmail `{ac['gmail_business'].get('primary_email')}` (`{len(ac['gmail_business'].get('business_labels') or [])}` labels, `{ac['gmail_business'].get('inbox_sampled', 0)}` triaged) · "
+            f"Drive `{ac['google_drive'].get('quota_used')}/{ac['google_drive'].get('quota_limit')}` · "
+            f"GitHub `{ac['github_org'].get('github_user')}` + `{ac['github_org'].get('github_org')}` (`{ac['github_org'].get('total_repos_linked', 0)}` repos)\n"
+            f"- **Company Websites:** `{web['live_online_count']}/{web['total_properties']}` live online (critical `{web['critical_online_count']}/{web['critical_total']}`) · `{len(bh['ops_alerts'])}` real ops alert(s)\n"
+            f"- **7-Layer Integration & QC:** `{ok_layers}/7` layers live · Universal QC `{bh['universal_qc_gate']['passed']}/{bh['universal_qc_gate']['total']}` ({bh['universal_qc_gate']['mean_score']}/100) · Zero-Trust Draft-Only (`auto_send_email=False`, `orders=0`)"
+        )
+        return {
+            "ok": bool(bh.get("ok")),
+            "mode": "business_accounts_connector_hub",
+            "reply": reply,
+            "tools": ["run_business_accounts_full_7layer_integration"],
+            "sources": [str((bh.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"business_accounts_hub": bh},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

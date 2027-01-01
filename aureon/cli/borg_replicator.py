@@ -4582,6 +4582,89 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def business_accounts_hub_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_BUSINESS_HUB_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_business_accounts_hub_vault.jsonl"
+
+    @classmethod
+    def assimilate_business_accounts_hub(
+        cls,
+        hub_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate verified Business Accounts, Websites & Email 7-Layer Hub snapshots into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.business_accounts_hub_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        bid = f"biz_{hashlib.sha256(f'business_hub|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "business_hub_id": bid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "gmail_connected": bool(hub_summary.get("gmail_connected")),
+            "gdrive_connected": bool(hub_summary.get("gdrive_connected")),
+            "github_connected": bool(hub_summary.get("github_connected")),
+            "websites_online": int(hub_summary.get("websites_online") or 0),
+            "websites_total": int(hub_summary.get("websites_total") or 0),
+            "ops_alerts_count": int(hub_summary.get("ops_alerts_count") or 0),
+            "orders": 0,
+            "observation_only": True,
+            "auto_send_email": False,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "business_accounts_connector_hub",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Business Accounts, Websites & Email 7-Layer Hub ({row['websites_online']}/{row['websites_total']} sites online)",
+                    "snippet": f"Gmail={row['gmail_connected']} GDrive={row['gdrive_connected']} GitHub={row['github_connected']} alerts={row['ops_alerts_count']} (draft-only zero-trust)",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="business_accounts_connector_hub",
+                    topic="aureon.business_accounts.assimilated",
+                    payload={"business_hub_id": bid, "websites_online": row["websites_online"], "ops_alerts_count": row["ops_alerts_count"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "business_hub_id": bid, "assimilated": True, "total_snapshots": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_business_accounts_hub(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Business Accounts, Websites & Email 7-Layer Hub snapshots from Borg Vault."""
+        vpath = cls.business_accounts_hub_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

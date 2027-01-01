@@ -82,10 +82,56 @@ def _read_outlook_intake(read_outlook: bool, include_read_items: bool) -> Dict[s
         }
 
 
+def _read_gmail_business_intake(read_gmail_business: bool, *, max_messages: int = 8) -> Dict[str, Any]:
+    """Business Gmail OAuth2 intake (read-only triage; never sends outbound email)."""
+    if not read_gmail_business:
+        return {"status": "skipped", "reason": "read_gmail_business=False", "items": []}
+    try:
+        from aureon.integrations.business_accounts_connector_hub import (
+            SovereignBusinessAccountConnector,
+        )
+
+        probe = SovereignBusinessAccountConnector.probe_gmail_business_account(
+            allow_live=True,
+            max_messages=max_messages,
+        )
+        if not probe.get("connected"):
+            return {
+                "status": "no_data",
+                "reason": str(probe.get("status") or "gmail_unavailable"),
+                "items": [],
+            }
+        items = [
+            {
+                "id": str(m.get("id") or ""),
+                "sender": str(m.get("from") or ""),
+                "subject": str(m.get("subject") or ""),
+                "received": str(m.get("date") or ""),
+                "source": "gmail_business",
+            }
+            for m in (probe.get("recent_messages") or [])
+        ]
+        return {
+            "status": "read",
+            "account": str(probe.get("primary_email") or ""),
+            "sendas_count": len(probe.get("sendas_emails") or []),
+            "business_labels_count": len(probe.get("business_labels") or []),
+            "ops_alerts": list(probe.get("ops_alerts") or []),
+            "items": items,
+        }
+    except Exception as exc:
+        return {
+            "status": "no_data",
+            "reason": f"Business Gmail intake unavailable: {type(exc).__name__}",
+            "items": [],
+        }
+
+
 def _build_queue(
     inputs: List[Dict[str, Any]],
     intake: Dict[str, Any],
     preferred_task: str,
+    gmail_intake: Dict[str, Any] | None = None,
 ) -> List[Dict[str, Any]]:
     """Derive the specialist queue purely from what is actually present."""
     queue: List[Dict[str, Any]] = []
@@ -114,6 +160,16 @@ def _build_queue(
             "subject": item.get("subject"),
             "gated": False,
         })
+    for i, item in enumerate((gmail_intake or {}).get("items") or []):
+        queue.append({
+            "id": f"triage_gmail_business_{i}",
+            "task": "business_email_triage",
+            "specialist": "office_admin",
+            "subject": item.get("subject"),
+            "sender": item.get("sender"),
+            "message_id": item.get("id"),
+            "gated": False,
+        })
     return queue
 
 
@@ -122,6 +178,7 @@ def run_logistics_office_solo_cycle(
     proof_dir: Path,
     watched_paths: Sequence[str] | None = None,
     read_outlook: bool = False,
+    read_gmail_business: bool = False,
     include_read_items: bool = False,
     repeat_dispatch: bool = True,
     dispatch_specialists: bool = True,
@@ -135,7 +192,8 @@ def run_logistics_office_solo_cycle(
 
     inputs = _inspect_watched_paths(watched_paths)
     intake = _read_outlook_intake(read_outlook, include_read_items)
-    queue = _build_queue(inputs, intake, preferred_task)
+    gmail_intake = _read_gmail_business_intake(read_gmail_business)
+    queue = _build_queue(inputs, intake, preferred_task, gmail_intake=gmail_intake)
 
     dispatched: List[Dict[str, Any]] = []
     if dispatch_specialists:
@@ -156,7 +214,11 @@ def run_logistics_office_solo_cycle(
         ),
     }
 
-    has_inputs = any(row["status"] == "present" for row in inputs) or bool(intake.get("items"))
+    has_inputs = (
+        any(row["status"] == "present" for row in inputs)
+        or bool(intake.get("items"))
+        or bool(gmail_intake.get("items"))
+    )
     status = {
         "state": "specialist_work_dispatched" if dispatched else "no_work_available",
         "passed": True,
@@ -170,7 +232,9 @@ def run_logistics_office_solo_cycle(
         "status": status,
         "watched_inputs": inputs,
         "outlook_intake": intake,
+        "gmail_intake": gmail_intake,
         "queue": queue,
+        "queue_size": len(queue),
         "dispatched": dispatched,
         "live_actions": live_actions,
         "preferred_task": preferred_task,

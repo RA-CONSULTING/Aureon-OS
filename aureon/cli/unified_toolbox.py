@@ -405,6 +405,41 @@ class UnifiedToolbox:
         except Exception:
             pass
 
+        self.register(
+            UnifiedToolEntry(
+                name="business_ops_health_snapshot",
+                description="Zero-Trust Business Ops Health Snapshot: real-time authenticated business accounts status (Gmail + Send-As, Drive, GitHub, Obsidian), 10 company websites/TLS alerts, and draft-only governance posture.",
+                layer="operator",
+                effect="read_only",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                handler=lambda a: (
+                    lambda mod: {
+                        "ok": True,
+                        "company": mod.COMPANY_PROFILE,
+                        "gmail_business": mod.SovereignBusinessAccountConnector.probe_gmail_business_account(
+                            allow_live=bool(a.get("allow_live_accounts", True)),
+                            max_messages=6,
+                        ),
+                        "company_websites": mod.SovereignCompanyWebsiteMonitor.monitor_all_company_websites(
+                            allow_network=bool(a.get("allow_network", True)),
+                        ),
+                        "orders": 0,
+                        "observation_only": True,
+                        "auto_send_email": False,
+                    }
+                )(__import__("aureon.integrations.business_accounts_connector_hub", fromlist=["COMPANY_PROFILE", "SovereignBusinessAccountConnector", "SovereignCompanyWebsiteMonitor"])),
+                tags=["operator", "business_ops", "health", "alerts", "zero_trust"],
+                origin="aureon.integrations.business_accounts_connector_hub",
+            )
+        )
+
     def _load_office_layer(self) -> None:
         try:
             from aureon.inhouse_ai.tool_registry import ToolRegistry
@@ -583,6 +618,58 @@ class UnifiedToolbox:
                     handler=o_fn,
                     tags=o_tags,
                     origin="aureon.intelligence.sovereign_office_suite",
+                )
+            )
+
+        business_office_specs: List[tuple[str, str, Dict[str, Any], Callable[[Dict[str, Any]], Any], List[str]]] = [
+            (
+                "office_probe_business_gmail_inbox",
+                "Connect to R&A Consulting's authenticated OAuth2 Business Gmail (gaxlec@gmail.com + verified Send-As garethleckey@msn.com), inventory business labels, sample inbox & unread triage, and detect live ops alerts (draft-only safe, zero auto-sends).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "max_messages": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.integrations.business_accounts_connector_hub",
+                    fromlist=["SovereignBusinessAccountConnector"],
+                ).SovereignBusinessAccountConnector.probe_gmail_business_account(
+                    allow_live=bool(a.get("allow_live", True)),
+                    max_messages=int(a.get("max_messages") or 10),
+                ),
+                ["office", "gmail", "business_email", "inbox", "triage", "oauth2"],
+            ),
+            (
+                "office_probe_business_gdrive_cloud",
+                "Connect to R&A Consulting's authenticated OAuth2 Google Drive cloud storage, report real quota usage (20 TB workspace), and index business root folders.",
+                {
+                    "type": "object",
+                    "properties": {"allow_live": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.integrations.business_accounts_connector_hub",
+                    fromlist=["SovereignBusinessAccountConnector"],
+                ).SovereignBusinessAccountConnector.probe_gdrive_business_account(
+                    allow_live=bool(a.get("allow_live", True)),
+                ),
+                ["office", "gdrive", "google_drive", "cloud", "storage", "oauth2"],
+            ),
+        ]
+        for b_name, b_desc, b_schema, b_fn, b_tags in business_office_specs:
+            self.register(
+                UnifiedToolEntry(
+                    name=b_name,
+                    description=b_desc,
+                    layer="office",
+                    effect="read_only",
+                    input_schema=b_schema,
+                    handler=b_fn,
+                    tags=b_tags,
+                    origin="aureon.integrations.business_accounts_connector_hub",
                 )
             )
 
@@ -876,6 +963,32 @@ class UnifiedToolbox:
                     origin="aureon.autonomous.vm_control.sovereign_vm_autonomy_suite",
                 )
             )
+
+        self.register(
+            UnifiedToolEntry(
+                name="vm_audit_company_website_chrome",
+                description="Use Aureon's Headless Chrome Playwright VM engine to live-render, audit DOM links/images/console errors/horizontal overflow, and capture a full-page screenshot of a company website (default https://aureonzorzatechnologies.pl/).",
+                layer="vm_control",
+                effect="read_only",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "url": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                handler=lambda a: (
+                    lambda mod: mod.SovereignCompanyWebsiteMonitor.audit_flagship_website_in_chrome(
+                        str(a.get("url") or "https://aureonzorzatechnologies.pl/"),
+                        out_png=mod.DEFAULT_BUSINESS_HUB_OUT / "live_company_site_chrome_audit.png",
+                        allow_network=bool(a.get("allow_network", True)),
+                    )
+                )(__import__("aureon.integrations.business_accounts_connector_hub", fromlist=["DEFAULT_BUSINESS_HUB_OUT", "SovereignCompanyWebsiteMonitor"])),
+                tags=["vm", "chrome", "website", "audit", "dom", "business"],
+                origin="aureon.integrations.business_accounts_connector_hub",
+            )
+        )
 
     def _load_repo_and_quality_layer(self) -> None:
         specs = [
@@ -3337,6 +3450,54 @@ class UnifiedToolbox:
                     sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
                 ),
                 ["8k", "cinema", "model_system", "flagship"],
+            ),
+            (
+                "business_probe_github_org_repos",
+                "Verify live authenticated OAuth2 GitHub connection for Gary-leckey and the RA-CONSULTING organization, indexing all linked repositories and public homepage URLs.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.business_accounts_connector_hub",
+                    fromlist=["SovereignBusinessAccountConnector"],
+                ).SovereignBusinessAccountConnector.probe_github_business_account(
+                    allow_live=bool(a.get("allow_live", True)),
+                ),
+                ["business", "github", "org", "repos", "oauth2"],
+            ),
+            (
+                "business_monitor_all_company_websites",
+                "Concurrently monitor HTTP status, latency, HTML title, DNS resolution, and SSL/TLS certificate expiry countdown across all 10 R&A Consulting / Aureon Zorza / Aureon Institute web properties.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.integrations.business_accounts_connector_hub",
+                    fromlist=["SovereignCompanyWebsiteMonitor"],
+                ).SovereignCompanyWebsiteMonitor.monitor_all_company_websites(
+                    allow_network=bool(a.get("allow_network", True)),
+                ),
+                ["business", "websites", "tls", "ssl", "dns", "monitor"],
+            ),
+            (
+                "run_business_accounts_full_7layer_integration",
+                "Connect, verify, and integrate R&A Consulting's authenticated business accounts (Gmail + Send-As, Google Drive 20TB, GitHub RA-CONSULTING, Dual Obsidian Vaults), 10 company websites, Chrome DOM audit, Office Solo Operator inbox bridge, ThoughtBus, Borg & Universal QC Gate across ALL 7 Aureon-OS layers.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live_accounts": {"type": "boolean"},
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.integrations.business_accounts_connector_hub",
+                    fromlist=["run_business_accounts_full_7layer_integration"],
+                ).run_business_accounts_full_7layer_integration(
+                    allow_live_accounts=bool(a.get("allow_live_accounts", True)),
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["business", "accounts", "websites", "email", "7layer", "oauth2", "flagship"],
             ),
             (
                 "live_stack_status",
