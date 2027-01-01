@@ -91,7 +91,7 @@ function New-FtpRequest {
     $request.EnableSsl = $true
     $request.UseBinary = $true
     $request.UsePassive = $true
-    $request.KeepAlive = $false
+    $request.KeepAlive = $true
     $request.Timeout = 30000
     $request.ReadWriteTimeout = 60000
     $request.Credentials = [System.Net.NetworkCredential]::new($UserName, $PasswordValue)
@@ -779,7 +779,15 @@ try {
                 Sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
             }
         }
-        $manifest = @($manifest | Sort-Object Path)
+        $manifestList = [System.Collections.Generic.List[object]]::new()
+        foreach ($entry in $manifest) { $manifestList.Add($entry) }
+        $manifestList.Sort([System.Comparison[object]]{
+            param($a, $b)
+            $cmp = [System.String]::CompareOrdinal($a.Path.ToLowerInvariant(), $b.Path.ToLowerInvariant())
+            if ($cmp -ne 0) { return $cmp }
+            return [System.String]::CompareOrdinal($a.Path, $b.Path)
+        })
+        $manifest = @($manifestList.ToArray())
         $downloadedRootIndex = @(
             $manifest | Where-Object { $_.Path -ceq 'index.html' }
         )
