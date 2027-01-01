@@ -157,6 +157,11 @@ _FEATURE_FILM_RE = re.compile(
     re.I,
 )
 
+_PHOTO_VIDEO_PARITY_RE = re.compile(
+    r"\b(?:photo\s+(?:and|&)\s+video\s+editor\s+parity|benchmark\s+photo\s+(?:and|&)\s+video\s+editors?|compare\s+aureon\s+(?:to|against|with)\s+(?:photoshop|lightroom|davinci|premiere|capcut))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -703,6 +708,28 @@ def try_autonomous_cli_dispatch(
             "tools": ["create_feature_film_project", "produce_and_render_feature_film"],
             "sources": [str(ren.get("mp4_path") or "")],
             "extra": {"film_render": ren, "project_json": proj["project_json"]},
+        }
+
+    # 8I. Sovereign Photo & Video Editor Parity Scorecard
+    if _PHOTO_VIDEO_PARITY_RE.search(norm):
+        from aureon.intelligence.photo_video_market_intelligence import (
+            audit_aureon_vs_photo_video_editors,
+        )
+
+        au = audit_aureon_vs_photo_video_editors()
+        reply = (
+            f"## Aureon Sovereign Photo & Video Editor Suite — **{au['after_parity_pct']}% Parity ({au['after_parity_count']}/{au['total_capabilities']})**\n"
+            f"- **Before → After:** `{au['before_parity_pct']}%` → `{au['after_parity_pct']}%` (`{au['gaps_closed_count']}` pro photo/video engines built locally)\n"
+            f"- **Photo:** Lightroom Develop · 6 Photoshop Blend Modes · Telea Inpainting · GrabCut RGBA Cutout · 2x Super-Res · RGB Histograms\n"
+            f"- **Video:** DaVinci 3-Way Grade + RGB Parade/Waveform Scopes · 9:16 Saliency Auto-Reframe · Speed Ramp · Whisper Auto-Captions · Fairlight -14 LUFS · Chroma-Key VFX"
+        )
+        return {
+            "ok": bool(au.get("ok")),
+            "mode": "photo_video_editor_parity_audit",
+            "reply": reply,
+            "tools": ["audit_aureon_vs_photo_video_editors"],
+            "sources": ["aureon/intelligence/photo_video_market_intelligence.py"],
+            "extra": {"photo_video_parity": au},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

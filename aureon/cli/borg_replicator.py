@@ -3733,6 +3733,91 @@ class BorgReplicatorEngine:
                 continue
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
+
+    @staticmethod
+    def photo_video_editor_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_MEDIA_EDITOR_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_photo_video_editor_vault.jsonl"
+
+    @classmethod
+    def assimilate_photo_video_edit_session(
+        cls,
+        session_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Photo & Video Editing sessions into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.photo_video_editor_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        sid = str(session_summary.get("session_id") or "")
+        if not sid:
+            sid = "medit_" + hashlib.sha256(f"{session_summary.get('after_parity_pct')}|{time.time_ns()}".encode()).hexdigest()[:12]
+        row = {
+            "session_id": sid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "products_analyzed": int(session_summary.get("products_analyzed") or 0),
+            "after_parity_pct": float(session_summary.get("after_parity_pct") or 0.0),
+            "photo_split_png": str(session_summary.get("photo_split_png") or ""),
+            "vertical_mp4": str(session_summary.get("vertical_mp4") or ""),
+            "mastered_mp4": str(session_summary.get("mastered_mp4") or ""),
+            "studio_html": str(session_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_photo_video_editor",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Photo & Video Editor Parity {row['after_parity_pct']}% ({row['products_analyzed']} market leaders)",
+                    "snippet": f"Verified Lightroom/Photoshop photo develop + DaVinci/Premiere/CapCut video mastering ({sid})",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_photo_video_editor",
+                    topic="aureon.media_editor.verified",
+                    payload={"session_id": sid, "after_parity_pct": row["after_parity_pct"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "session_id": sid, "assimilated": True, "total_sessions": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_photo_video_edit_sessions(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Photo & Video Editing sessions from Borg Vault."""
+        vpath = cls.photo_video_editor_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
     @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""

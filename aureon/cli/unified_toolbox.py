@@ -2145,6 +2145,146 @@ class UnifiedToolbox:
                 ["film", "feature_film", "nle", "cinema", "studio", "directors_cut"],
             ),
             (
+                "scan_photo_video_editors_live",
+                "Scan the top 10 market Photo & Video Editors live (Photoshop, Lightroom, Affinity, Canva/Figma, Topaz, DaVinci Resolve, Premiere Pro, Final Cut Pro, CapCut, After Effects/Runway).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.photo_video_market_intelligence",
+                    fromlist=["scan_photo_video_editors_live"],
+                ).scan_photo_video_editors_live(allow_network=bool(a.get("allow_network", True))),
+                ["photo", "video", "editor", "market_research", "adobe", "davinci"],
+            ),
+            (
+                "audit_aureon_vs_photo_video_editors",
+                "Live-introspect Aureon-OS against all 18 pro Photo & Video Editing capabilities for honest BEFORE vs AFTER creative suite parity.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.photo_video_market_intelligence",
+                    fromlist=["audit_aureon_vs_photo_video_editors"],
+                ).audit_aureon_vs_photo_video_editors(),
+                ["photo", "video", "parity", "audit"],
+            ),
+            (
+                "photo_editor_develop_and_retouch",
+                "Lightroom + Photoshop + Topaz parity: non-destructive EV/Highlights/Shadows/WB/Clarity/LUT develop, 6-mode layer blend, Telea content-aware inpainting, 2x Super-Res & Before/After split PNG.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "image_path": {"type": "string"},
+                        "recipe": {"type": "object"},
+                        "upscale_2x": {"type": "boolean"},
+                    },
+                    "required": ["image_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["photo_editor_develop_and_retouch"],
+                ).photo_editor_develop_and_retouch(
+                    str(a.get("image_path") or ""),
+                    recipe=dict(a.get("recipe") or {}) or None,
+                    upscale_2x=bool(a.get("upscale_2x", True)),
+                ),
+                ["photo", "lightroom", "photoshop", "inpaint", "upscale", "lut"],
+            ),
+            (
+                "photo_editor_remove_background",
+                "Photoshop / Canva parity: extract feathered transparent RGBA foreground cutout via OpenCV GrabCut + studio checkerboard preview.",
+                {"type": "object", "properties": {"image_path": {"type": "string"}}, "required": ["image_path"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["photo_editor_remove_background"],
+                ).photo_editor_remove_background(str(a.get("image_path") or "")),
+                ["photo", "background_removal", "cutout", "rgba", "grabcut"],
+            ),
+            (
+                "video_editor_grade_and_scopes",
+                "DaVinci Resolve + Premiere parity: 3-way Lift/Gamma/Gain color grading, frame-accurate trim, pitch-preserved speed ramp & real RGB Parade + Luma Waveform Scopes PNG.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "video_path": {"type": "string"},
+                        "start_sec": {"type": "number"},
+                        "duration_sec": {"type": "number"},
+                        "speed": {"type": "number"},
+                    },
+                    "required": ["video_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["video_editor_grade_and_scopes"],
+                ).video_editor_grade_and_scopes(
+                    str(a.get("video_path") or ""),
+                    start_sec=float(a.get("start_sec") or 0.0),
+                    duration_sec=float(a.get("duration_sec") or 8.0),
+                    speed=float(a.get("speed") or 1.0),
+                ),
+                ["video", "davinci", "color_grade", "scopes", "speed_ramp"],
+            ),
+            (
+                "video_editor_auto_reframe_9x16",
+                "Premiere Auto-Reframe / CapCut parity: saliency-tracked 16:9 -> 9:16 vertical social video crop with broadcast lower-third motion graphic overlay.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "video_path": {"type": "string"},
+                        "lower_third_title": {"type": "string"},
+                    },
+                    "required": ["video_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["video_editor_auto_reframe_9x16"],
+                ).video_editor_auto_reframe_9x16(
+                    str(a.get("video_path") or ""),
+                    lower_third_title=str(a.get("lower_third_title") or "AUREON SOVEREIGN STUDIO"),
+                ),
+                ["video", "reframe", "vertical", "9x16", "reels", "capcut"],
+            ),
+            (
+                "video_editor_auto_caption_and_master",
+                "CapCut Whisper Auto-Captions (.srt) + DaVinci Fairlight EBU R128 -14 LUFS broadcast audio loudness mastering.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "video_path": {"type": "string"},
+                        "run_whisper": {"type": "boolean"},
+                    },
+                    "required": ["video_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["video_editor_auto_caption_and_master"],
+                ).video_editor_auto_caption_and_master(
+                    str(a.get("video_path") or ""),
+                    run_whisper=bool(a.get("run_whisper", True)),
+                ),
+                ["video", "captions", "whisper", "lufs", "fairlight", "audio"],
+            ),
+            (
+                "run_full_photo_video_editor_suite_live",
+                "Run full 10-product Photo/Video market recon -> 18-capability parity audit -> live Photo & Video editing proofs on real assets -> Chrome Cockpit -> Borg + Obsidian sync.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "run_whisper": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_photo_video_editor",
+                    fromlist=["run_full_photo_video_editor_suite_live"],
+                ).run_full_photo_video_editor_suite_live(
+                    allow_network=bool(a.get("allow_network", True)),
+                    run_whisper=bool(a.get("run_whisper", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["photo", "video", "editor", "suite", "photoshop", "davinci", "premiere"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
