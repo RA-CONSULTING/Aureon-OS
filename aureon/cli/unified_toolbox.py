@@ -1519,6 +1519,66 @@ class UnifiedToolbox:
                 ["sizzle", "sausage", "persuasion", "audit", "copywriting"],
             ),
             (
+                "research_market_visual_design_and_whys",
+                "Capture live screenshots + DOM computed CSS + CV/OCR from top market leaders (Stripe, Attio, Notion, Linear, Vercel), extract cross-market common themes, run Aureon's 7-Why Deep Cognitive Reasoning, and persist the active cross-organ Design System Schematic.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "goal": {"type": "string"},
+                        "domain": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                        "allow_neural_llm": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: (lambda mod: (lambda mk: (lambda dr: mod.formulate_unified_design_schematic(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    goal=str(a.get("goal") or "Sovereign Business OS & Client Revenue Workspace"),
+                    market_research=mk,
+                    deep_reasoning=dr,
+                    persist_active=True,
+                    assimilate_to_borg=True,
+                ))(mod.synthesize_common_themes_and_deep_whys(
+                    str(a.get("goal") or "Sovereign Business OS & Client Revenue Workspace"),
+                    mk,
+                    allow_neural_llm=bool(a.get("allow_neural_llm", False)),
+                )))(mod.capture_and_deconstruct_market_leaders(
+                    goal=str(a.get("goal") or "Sovereign Business OS & Client Revenue Workspace"),
+                    domain=str(a.get("domain") or "auto"),
+                    allow_network=bool(a.get("allow_network", True)),
+                )))(__import__("aureon.intelligence.visual_market_design_intelligence", fromlist=["capture_and_deconstruct_market_leaders"])),
+                ["market_research", "visual_design", "screenshots", "why_reasoning", "design_system", "ui"],
+            ),
+            (
+                "run_design_led_app_and_marketing_pipeline",
+                "Run Aureon's full autonomous Design-Led Product & Marketing Pipeline: Live Competitor Screenshots -> Cross-Market Theme & 7-Why Deep Reasoning -> Unified Design Schematic -> Real Back-Tested SQLite App -> Cohesive Landing Page, Hero Visual & Narrated Launch Reel.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "brand_name": {"type": "string"},
+                        "goal": {"type": "string"},
+                        "allow_network": {"type": "boolean"},
+                        "allow_neural_llm": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "render_video": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.visual_market_design_intelligence",
+                    fromlist=["run_design_led_app_and_marketing_pipeline"],
+                ).run_design_led_app_and_marketing_pipeline(
+                    brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                    goal=str(a.get("goal") or "Sovereign Business OS & Client Revenue Workspace"),
+                    allow_network=bool(a.get("allow_network", True)),
+                    allow_neural_llm=bool(a.get("allow_neural_llm", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    render_video=bool(a.get("render_video", True)),
+                ),
+                ["design_system", "market_research", "why_reasoning", "app_builder", "marketing", "cohesive"],
+            ),
+            (
                 "run_live_proof_of_claims_showcase",
                 "Execute ALL 8 Aureon-OS claims live (Follow-the-Money compass, 16-app Business OS 24-pt backtest + Chrome QA, 4 fresh native compilers Rust/C++20/Go/Zig, 12 live Ed25519 P2P clones, 8-act Human-Sizzle film, Whisper+OCR video self-learning, 4 live red-team attacks blocked) and emit a SHA-256 Merkle Proof Showroom & Proof-in-Action Reel MP4.",
                 {

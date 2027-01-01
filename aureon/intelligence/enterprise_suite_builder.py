@@ -1768,22 +1768,44 @@ def render_enterprise_html(spec: Dict[str, Any]) -> str:
 '''
 
 
-def render_enterprise_css() -> str:
-    """Modern responsive light-dark() CSS design system with container-queried tables & modal scroll lock."""
-    return _pro_css_ext() + _f500_css_ext() + ''':root {
-  color-scheme: light dark;
-  --bg: light-dark(#f1f5f9, #060a14);
-  --surface: light-dark(#ffffff, #0e1628);
-  --surface-2: light-dark(#f8fafc, #152036);
-  --border: light-dark(#cbd5e1, #22314f);
-  --text: light-dark(#0f172a, #f1f5f9);
-  --muted: light-dark(#475569, #94a3b8);
-  --primary: light-dark(#0284c7, #38bdf8);
-  --accent: light-dark(#d97706, #f59e0b);
-  --success: light-dark(#059669, #34d399);
-  --danger: light-dark(#e11d48, #fb7185);
-  --purple: light-dark(#7c3aed, #a78bfa);
-}
+def render_enterprise_css(design_schematic: Dict[str, Any] | None = None) -> str:
+    """Modern responsive light-dark() CSS design system wired to Aureon's live Market Visual Design Schematic."""
+    sch = design_schematic
+    if sch is None:
+        try:
+            from aureon.intelligence.visual_market_design_intelligence import load_active_design_schematic
+
+            sch = load_active_design_schematic()
+        except Exception:
+            sch = None
+    lt = ((sch or {}).get("tokens") or {}).get("light") or {}
+    dk = ((sch or {}).get("tokens") or {}).get("dark") or {}
+    bg_l, bg_d = lt.get("bg", "#ffffff"), dk.get("bg", "#0b0d12")
+    sf_l, sf_d = lt.get("surface_raised", "#ffffff"), dk.get("surface_raised", "#12161f")
+    sf2_l, sf2_d = lt.get("surface", "#f8fafc"), dk.get("surface", "#171c28")
+    bd_l, bd_d = lt.get("border", "#e2e8f0"), dk.get("border", "#242b38")
+    tx_l, tx_d = lt.get("text", "#0f172a"), dk.get("text", "#f8fafc")
+    mt_l, mt_d = lt.get("muted", "#475569"), dk.get("muted", "#94a3b8")
+    pr_l, pr_d = lt.get("accent", "#2563eb"), dk.get("accent", "#60a5fa")
+    sc_l, sc_d = lt.get("success", "#047857"), dk.get("success", "#34d399")
+    dn_l, dn_d = lt.get("danger", "#be123c"), dk.get("danger", "#fb7185")
+    root_tokens = (
+        f":root {{\n"
+        f"  color-scheme: light dark;\n"
+        f"  --bg: light-dark({bg_l}, {bg_d});\n"
+        f"  --surface: light-dark({sf_l}, {sf_d});\n"
+        f"  --surface-2: light-dark({sf2_l}, {sf2_d});\n"
+        f"  --border: light-dark({bd_l}, {bd_d});\n"
+        f"  --text: light-dark({tx_l}, {tx_d});\n"
+        f"  --muted: light-dark({mt_l}, {mt_d});\n"
+        f"  --primary: light-dark({pr_l}, {pr_d});\n"
+        f"  --accent: light-dark({pr_l}, {pr_d});\n"
+        f"  --success: light-dark({sc_l}, {sc_d});\n"
+        f"  --danger: light-dark({dn_l}, {dn_d});\n"
+        f"  --purple: light-dark(#4338ca, #818cf8);\n"
+        f"}}"
+    )
+    return _pro_css_ext() + _f500_css_ext() + root_tokens + '''
 :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
 :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
 

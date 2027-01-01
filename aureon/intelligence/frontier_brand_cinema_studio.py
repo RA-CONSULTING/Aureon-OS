@@ -130,12 +130,83 @@ BRAND_VISUAL_THEMES: Dict[str, Dict[str, Any]] = {
         "music_root_hz": 82.41,  # E2 crisp modern
         "bpm": 120.0,
     },
+    "market_editorial_light": {
+        "name": "Market Editorial Light (Stripe / Attio Grade)",
+        "mood": "Calm Editorial Authority",
+        "polarity": "light",
+        "bg_deep": (248, 250, 252),
+        "bg_mid": (255, 255, 255),
+        "orb_a": (37, 99, 235),
+        "orb_b": (224, 231, 255),
+        "orb_c": (209, 250, 229),
+        "primary": (37, 99, 235),
+        "secondary": (4, 120, 87),
+        "accent": (15, 23, 42),
+        "danger": (190, 18, 60),
+        "surface": (255, 255, 255),
+        "border": (226, 232, 240),
+        "text": (15, 23, 42),
+        "muted": (71, 85, 105),
+        "music_root_hz": 110.0,
+        "bpm": 108.0,
+    },
+    "market_executive_slate": {
+        "name": "Market Executive Slate (Linear Matte Craft)",
+        "mood": "Restrained Precision Slate",
+        "polarity": "dark",
+        "bg_deep": (11, 13, 18),
+        "bg_mid": (18, 22, 31),
+        "orb_a": (59, 130, 246),
+        "orb_b": (30, 41, 59),
+        "orb_c": (15, 118, 110),
+        "primary": (96, 165, 250),
+        "secondary": (52, 211, 153),
+        "accent": (226, 232, 240),
+        "danger": (251, 113, 133),
+        "surface": (23, 28, 40),
+        "border": (36, 43, 56),
+        "text": (248, 250, 252),
+        "muted": (148, 163, 184),
+        "music_root_hz": 82.41,
+        "bpm": 112.0,
+    },
 }
 
 
 def _select_brand_dna(brand_name: str, brief: str, preferred_theme: str = "auto") -> Tuple[str, Dict[str, Any]]:
+    if preferred_theme == "market_derived":
+        try:
+            from aureon.intelligence.visual_market_design_intelligence import load_active_design_schematic
+
+            active = load_active_design_schematic()
+            if active and isinstance(active.get("cinema_brand_dna"), dict):
+                raw_dna = dict(active["cinema_brand_dna"])
+                for ck in ("bg_deep", "bg_mid", "orb_a", "orb_b", "orb_c", "primary", "secondary", "accent", "danger", "surface", "border", "text", "muted"):
+                    if isinstance(raw_dna.get(ck), list):
+                        raw_dna[ck] = tuple(raw_dna[ck])
+                return "market_derived", raw_dna
+        except Exception:
+            pass
+        return "market_editorial_light", BRAND_VISUAL_THEMES["market_editorial_light"]
     if preferred_theme in BRAND_VISUAL_THEMES:
         return preferred_theme, BRAND_VISUAL_THEMES[preferred_theme]
+    # Consult Aureon's live market-researched Design Schematic for restrained accent alignment!
+    try:
+        from aureon.intelligence.visual_market_design_intelligence import (
+            _hex_to_rgb,
+            load_active_design_schematic,
+        )
+
+        active = load_active_design_schematic()
+        if active and isinstance((active.get("tokens") or {}).get("dark"), dict):
+            dk = active["tokens"]["dark"]
+            slate = dict(BRAND_VISUAL_THEMES["market_executive_slate"])
+            slate["name"] = f"Market-Linked Slate ({active.get('accent_name', 'Restrained')})"
+            slate["primary"] = _hex_to_rgb(dk.get("accent", "#60a5fa"), (96, 165, 250))
+            slate["orb_a"] = slate["primary"]
+            return "market_executive_slate", slate
+    except Exception:
+        pass
     low = f"{brand_name} {brief}".lower()
     if any(w in low for w in ("finance", "capital", "broker", "cfo", "treasury", "wealth", "grant")):
         return "emerald_capital_gold", BRAND_VISUAL_THEMES["emerald_capital_gold"]

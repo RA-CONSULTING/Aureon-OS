@@ -262,12 +262,21 @@ def _verify_live_16_app_business_os(out_dir: Path, *, capture_chrome_screenshot:
 
     # 2. Boot the REAL 16-App Fortune-500 Corporate Business OS on an ephemeral localhost port & verify in Chrome!
     backend_dir = str(app_dir / "backend")
-    if backend_dir not in sys.path:
+    prev_db_mod = sys.modules.pop("database", None)
+    inserted_path = backend_dir not in sys.path
+    if inserted_path:
         sys.path.insert(0, backend_dir)
-    spec = importlib.util.spec_from_file_location("aureon_proof_bizos_server", app_dir / "backend" / "server.py")
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec = importlib.util.spec_from_file_location("aureon_proof_bizos_server", app_dir / "backend" / "server.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        if inserted_path and backend_dir in sys.path:
+            sys.path.remove(backend_dir)
+        sys.modules.pop("database", None)
+        if prev_db_mod is not None:
+            sys.modules["database"] = prev_db_mod
     srv = mod.create_server("127.0.0.1", 0)
     try:
         srv.socket.listen(64)

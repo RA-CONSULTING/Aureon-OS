@@ -2778,6 +2778,162 @@ class BorgReplicatorEngine:
         }
 
     @staticmethod
+    def visual_design_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_VISUAL_DESIGN_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_visual_design_vault.jsonl"
+
+    @classmethod
+    def assimilate_visual_design_intelligence(
+        cls,
+        design_schematic: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Market-Derived Visual Design Schematics & 7-Why Reasoning into Borg + 64-bit Mycelia."""
+        vpath = cls.visual_design_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        sid = str(design_schematic.get("schematic_id") or "")
+        existing_ids: set[str] = set()
+        total_rows = 0
+        if vpath.is_file():
+            for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+                ln = ln.strip()
+                if not ln:
+                    continue
+                total_rows += 1
+                try:
+                    existing_ids.add(str(json.loads(ln).get("schematic_id") or ""))
+                except Exception:
+                    continue
+
+        themes = dict((design_schematic.get("market_evidence_summary") or {}).get("common_themes") or {})
+        row = {
+            "schema": "aureon.borg_visual_design_schematic.v1",
+            "schematic_id": sid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "brand_name": str(design_schematic.get("brand_name") or ""),
+            "product_goal": str(design_schematic.get("product_goal") or ""),
+            "default_color_scheme": str(design_schematic.get("default_color_scheme") or "light"),
+            "accent_name": str(design_schematic.get("accent_name") or ""),
+            "leaders_inspected": list((design_schematic.get("market_evidence_summary") or {}).get("leaders_inspected") or []),
+            "median_whitespace_pct": themes.get("median_whitespace_pct"),
+            "median_accent_coverage_pct": themes.get("median_accent_coverage_pct"),
+            "why_count": len(design_schematic.get("why_reasoning_chains") or []),
+            "organ_links_count": len(design_schematic.get("organ_links") or []),
+            "orders": 0,
+            "observation_only": True,
+        }
+        assimilated_new = sid not in existing_ids
+        if assimilated_new:
+            with vpath.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            total_rows += 1
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            snip = (
+                f"Visual Market Design [{row['brand_name']}]: {row['default_color_scheme']} polarity, "
+                f"{row['accent_name']}, {row['median_whitespace_pct']}% whitespace, "
+                f"{row['median_accent_coverage_pct']}% accent across {len(row['leaders_inspected'])} leaders"
+            )
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "visual_market_design_intelligence",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Market Design Schematic: {row['brand_name'][:60]}",
+                    "snippet": snip[:500],
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="visual_market_design_intelligence",
+                    topic="aureon.design.schematic_synthesized",
+                    payload={
+                        "schematic_id": sid,
+                        "brand_name": row["brand_name"],
+                        "default_color_scheme": row["default_color_scheme"],
+                        "accent_name": row["accent_name"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "schematic_id": sid,
+            "assimilated": True,
+            "assimilated_new": assimilated_new,
+            "total_visual_design_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_visual_design_playbooks(
+        cls,
+        query: str = "",
+        *,
+        limit: int = 5,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Recall Market-Derived Visual Design Schematics & Multi-Why playbooks from Borg."""
+        vpath = cls.visual_design_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches_count": 0, "matches": []}
+        rows: List[Dict[str, Any]] = []
+        for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        q_tokens = {t for t in re.findall(r"[a-z0-9_+]+", (query or "").lower()) if len(t) >= 3}
+        scored: List[Tuple[int, int, Dict[str, Any]]] = []
+        for idx, r in enumerate(rows):
+            hay = " ".join([
+                str(r.get("brand_name") or ""),
+                str(r.get("product_goal") or ""),
+                str(r.get("accent_name") or ""),
+                str(r.get("default_color_scheme") or ""),
+            ]).lower()
+            sc = sum(2 for tok in q_tokens if tok in hay)
+            if sc > 0 or not query:
+                scored.append((sc, idx, r))
+        scored.sort(key=lambda item: (-item[0], -item[1]))
+        top = [r for _, _, r in scored[: max(1, int(limit))]]
+        return {
+            "ok": True,
+            "vault_path": str(vpath),
+            "total_in_vault": len(rows),
+            "matches_count": len(top),
+            "matches": top,
+        }
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

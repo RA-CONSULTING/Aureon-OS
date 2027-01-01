@@ -41,7 +41,6 @@ except Exception:
     pass
 
 import hashlib
-import json
 import re
 import time
 from datetime import UTC, datetime
@@ -155,7 +154,7 @@ class SizzlePersuasionGate:
         text = (spoken_text or "").strip()
         low = text.lower()
 
-        jargon_hits = [j.strip() for j in ROBOTIC_SAUSAGE_JARGON if j in low]
+        jargon_hits = [j.strip() for j in ROBOTIC_SAUSAGE_JARGON if re.search(rf"\b{re.escape(j.strip())}\b", low)]
         slop_hits = [s for s in BANNED_AI_SLOP_PHRASES if s in low]
 
         words = re.findall(r"[a-zA-Z0-9£$%'-]+", text)
@@ -402,7 +401,6 @@ class DeepNeuralSizzleAdvancer:
         top_sec = (compass.get("sector_capital_map") or [{}])[0]
         leak_yr = int(top_sec.get("incumbent_spend_leak_usd_yr") or 48000)
         total_leak = int(compass.get("total_annual_incumbent_leak_usd") or 236000)
-        rivals = [str(r) for r in competitors if str(r).strip()][:3] or ["Salesforce", "Adobe", "ElevenLabs"]
 
         # Step 1: Audit what a typical robotic "sausage-selling" spec draft scores (honest baseline!)
         baseline_sausage_draft = (
@@ -596,7 +594,7 @@ class DeepNeuralSizzleAdvancer:
 
         improvement_delta = round(final_sizzle_audit["human_sizzle_score"] - baseline_audit["human_sizzle_score"], 1)
         advancement_id = "siz_" + hashlib.sha256(
-            f"{brand_name}|{format_preset}|{final_sizzle_audit['human_sizzle_score']}|{time.time_ns()}".encode("utf-8")
+            f"{brand_name}|{format_preset}|{final_sizzle_audit['human_sizzle_score']}|{time.time_ns()}".encode()
         ).hexdigest()[:14]
 
         advancement_report: Dict[str, Any] = {
