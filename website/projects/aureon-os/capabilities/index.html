@@ -52,53 +52,7 @@
   }
 }
   </script>
-  <style>
-    .cap-hero-fig { margin: 1.5rem 0 0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.16); background: #07131f; }
-    .cap-hero-fig img { width: 100%; height: auto; display: block; }
-    .cap-hero-fig figcaption { padding: 0.7rem 1rem; font-size: 0.82rem; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.12); }
-    .cap-filter-bar { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; margin: 1.25rem 0 0.75rem; padding: 0.85rem 1rem; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; }
-    .cap-search { flex: 1 1 240px; padding: 0.58rem 0.85rem; border: 1px solid #94a3b8; border-radius: 8px; font-size: 0.92rem; color: #0f172a; background: #ffffff; }
-    .cap-div-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-    .cap-div-btn { padding: 0.38rem 0.72rem; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .cap-div-btn[aria-pressed="true"] { background: #07131f; color: #f8fafc; border-color: #07131f; }
-    .cap-live-count { font-size: 0.82rem; font-weight: 700; color: #0f172a; }
-    .cap-tabs { margin-top: 1rem; }
-    .cap-tablist { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid #cbd5e1; }
-    .cap-tablist button { position: relative; flex: 0 1 auto; background: transparent; color: #475569; border: none; padding: 0.68rem 0.9rem; font-size: 0.88rem; font-weight: 600; cursor: pointer; text-align: left; }
-    .cap-tablist button[aria-selected="true"] { color: #07131f; }
-    .cap-tablist button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 3px solid #07131f; }
-    .cap-tab-inner { padding-top: 1.25rem; }
-    .cap-table-wrap { overflow: auto; max-inline-size: 100%; max-block-size: 920px; border: 1px solid #cbd5e1; border-radius: 12px; container-type: inline-size; background: #ffffff; box-shadow: 0 4px 18px rgba(7,19,31,0.06); }
-    .cap-table { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; --label-2: "Capability Summary"; --label-3: "Verification Evidence"; --label-4: "Governance"; }
-    .cap-table.arch-tbl { --label-2: "Layer Scope"; --label-3: "Market Benchmark"; --label-4: "Status"; }
-    .cap-table thead { position: sticky; inset-block-start: 0; z-index: 2; background: #07131f; }
-    .cap-table thead th { color: #f8fafc !important; font-weight: 700; padding: 0.85rem 1rem; border-bottom: 2px solid #0f2942; text-align: left; }
-    .cap-table tbody th, .cap-table tbody td { padding: 0.85rem 1rem; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; color: #0f172a !important; background: #ffffff; overflow-wrap: anywhere; }
-    .cap-table tbody th { position: sticky; inset-inline-start: 0; background: #f8fafc !important; z-index: 1; min-width: 220px; }
-    .cap-table tbody th strong { color: #07131f !important; font-weight: 700; }
-    .cap-sub { font-size: 0.78rem; color: #475569 !important; font-weight: 400; margin-top: 0.22rem; }
-    .cap-pill { display: inline-flex; padding: 0.18rem 0.62rem; border-radius: 999px; background: #dcfce7; color: #065f46 !important; border: 1px solid #86efac; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
-    .est-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
-    .est-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1.25rem; color: #0f172a; }
-    .est-card h3 { margin: 0 0 0.75rem; font-size: 1.05rem; color: #07131f; }
-    .est-check { display: flex; align-items: center; gap: 0.55rem; padding: 0.42rem 0; font-size: 0.9rem; color: #1e293b; cursor: pointer; }
-    .est-kpi { font-size: 2rem; font-weight: 800; color: #065f46; margin: 0.35rem 0; }
-    .est-note { font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 0.75rem; }
-    @container (width < 600px) {
-      .cap-table, .cap-table thead, .cap-table tbody, .cap-table tr, .cap-table th, .cap-table td { display: block; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important; }
-      .cap-table thead { display: none; }
-      .cap-table tr { margin-block-end: 0.9rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.45rem; background: #ffffff; overflow: hidden; }
-      .cap-table tbody th { position: static; background: #f1f5f9 !important; min-width: 0 !important; border-radius: 6px; padding: 0.65rem 0.75rem; }
-      .cap-table tbody td { padding: 0.6rem 0.75rem; }
-      .cap-table td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
-      .cap-table td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
-      .cap-table td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 700; color: #334155; display: block; margin-bottom: 0.15rem; }
-    }
-    @media (max-width: 640px) {
-      .cap-table-wrap { max-block-size: none; overflow: visible; border: none; box-shadow: none; background: transparent; }
-      .cap-tablist button { padding: 0.55rem 0.68rem; font-size: 0.82rem; }
-    }
-  </style>
+  <link rel="stylesheet" href="capabilities.css?v=aureon-v46-20270101">
 </head>
 <body data-page="projects" class="platform-record-page">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -194,16 +148,16 @@
                   <label class="est-check"><input type="checkbox" class="est-box" data-gbp="14000" checked> British English Writing, Grant &amp; Tender QA (indicative £14,000/yr)</label>
                   <label class="est-check"><input type="checkbox" class="est-box" data-gbp="18000"> Website Maintenance, CMS &amp; QA Tooling (indicative £18,000/yr)</label>
                   <label class="est-check"><input type="checkbox" class="est-box" data-gbp="16000"> Voice, Video &amp; Neural Image Production (indicative £16,000/yr)</label>
-                  <div style="margin-top:0.85rem;">
-                    <label for="est-team" style="font-size:0.86rem;font-weight:700;display:block;margin-bottom:0.3rem;">Team size: <span id="est-team-val">20</span> people</label>
-                    <input id="est-team" type="range" min="5" max="100" step="5" value="20" style="width:100%;">
+                  <div class="est-team-wrap">
+                    <label for="est-team" class="est-team-label">Team size: <span id="est-team-val">20</span> people</label>
+                    <input id="est-team" type="range" min="5" max="100" step="5" value="20" class="est-range">
                   </div>
                 </div>
                 <div class="est-card">
                   <h3>Indicative annual cloud SaaS scope</h3>
                   <div class="est-kpi" id="est-total">£88,000 / yr</div>
-                  <p style="margin:0;font-size:0.9rem;color:#334155;">Selected modules: <strong id="est-count">4</strong> of 6 local-first Aureon OS domains</p>
-                  <div style="margin-top:1.1rem;">
+                  <p class="est-summary-p">Selected modules: <strong id="est-count">4</strong> of 6 local-first Aureon OS domains</p>
+                  <div class="est-cta-wrap">
                     <a class="btn primary" href="../../../contact/?route=pilot">Discuss a scoped pilot</a>
                   </div>
                   <p class="est-note"><strong>Planning boundary:</strong> indicative software-consolidation model based on typical UK SME multi-seat SaaS pricing. Not a guaranteed cost reduction or audited customer savings claim.</p>
@@ -232,73 +186,6 @@
     </div>
   </footer>
   <script src="../../../script.js?v=aureon-v45-20260820"></script>
-  <script>
-    const cTabs = [...document.querySelectorAll('.cap-tablist [role="tab"]')];
-    const cPanels = [...document.querySelectorAll('.cap-tabs [role="tabpanel"]')];
-    function selectCapTab(target) {
-      cTabs.forEach((t, i) => {
-        const active = t === target;
-        t.setAttribute('aria-selected', String(active));
-        t.toggleAttribute('focusgroupstart', active);
-        if (active) { cPanels[i].removeAttribute('hidden'); cPanels[i].setAttribute('tabindex', '0'); }
-        else { cPanels[i].setAttribute('hidden', 'until-found'); cPanels[i].removeAttribute('tabindex'); }
-      });
-    }
-    cTabs.forEach((t, i) => {
-      t.addEventListener('click', () => selectCapTab(t));
-      t.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') { e.preventDefault(); const n = cTabs[(i + 1) % cTabs.length]; n.focus(); selectCapTab(n); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); const p = cTabs[(i - 1 + cTabs.length) % cTabs.length]; p.focus(); selectCapTab(p); }
-      });
-    });
-    cPanels.forEach((p, i) => p.addEventListener('beforematch', () => selectCapTab(cTabs[i])));
-
-    // Live search & division filter
-    const searchEl = document.getElementById('cap-search-input');
-    const divBtns = [...document.querySelectorAll('.cap-div-btn')];
-    const rows = [...document.querySelectorAll('#cap-tbody tr')];
-    const cards = [...document.querySelectorAll('#cap-cards article')];
-    const countEl = document.getElementById('cap-visible-count');
-    let activeDiv = 'ALL';
-    function applyFilter() {
-      const q = (searchEl?.value || '').trim().toLowerCase();
-      let shown = 0;
-      rows.forEach((r, idx) => {
-        const matchDiv = activeDiv === 'ALL' || r.dataset.division === activeDiv;
-        const matchQ = !q || (r.dataset.search || '').includes(q);
-        const vis = matchDiv && matchQ;
-        r.hidden = !vis;
-        if (cards[idx]) cards[idx].hidden = !vis;
-        if (vis) shown += 1;
-      });
-      if (countEl) countEl.textContent = `Showing ${shown} of ${rows.length}`;
-    }
-    searchEl?.addEventListener('input', applyFilter);
-    divBtns.forEach((btn) => btn.addEventListener('click', () => {
-      activeDiv = btn.dataset.div || 'ALL';
-      divBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      applyFilter();
-    }));
-
-    // Indicative Scope Estimator
-    const estBoxes = [...document.querySelectorAll('.est-box')];
-    const teamSlider = document.getElementById('est-team');
-    const teamVal = document.getElementById('est-team-val');
-    const estTot = document.getElementById('est-total');
-    const estCnt = document.getElementById('est-count');
-    function updateEst() {
-      const team = Number(teamSlider?.value || 20);
-      const scale = Math.max(0.5, team / 20);
-      let sum = 0;
-      let cnt = 0;
-      estBoxes.forEach((b) => { if (b.checked) { sum += Number(b.dataset.gbp || 0) * scale; cnt += 1; } });
-      if (teamVal) teamVal.textContent = String(team);
-      if (estTot) estTot.textContent = `£${Math.round(sum).toLocaleString('en-GB')} / yr`;
-      if (estCnt) estCnt.textContent = String(cnt);
-    }
-    estBoxes.forEach((b) => b.addEventListener('change', updateEst));
-    teamSlider?.addEventListener('input', updateEst);
-    updateEst();
-  </script>
+  <script src="capabilities.js?v=aureon-v46-20270101" defer></script>
 </body>
 </html>

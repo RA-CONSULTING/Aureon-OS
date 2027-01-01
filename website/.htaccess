@@ -2,6 +2,8 @@
 # missing provider module does not take the site offline.
 
 DirectoryIndex index.html
+# DirectorySlash Off prevents Home.pl proxy 500s on extensionless directory URLs.
+DirectorySlash Off
 ErrorDocument 404 /404.html
 
 <IfModule mod_rewrite.c>
@@ -14,6 +16,11 @@ ErrorDocument 404 /404.html
   RewriteRule ^(?:styleguide\.html(?:/|$)|archive(?:/|$)) - [R=404,L,NC]
   RewriteRule ^(?:backup|public_html)(?:/|$) - [R=404,L,NC]
   RewriteRule \.(?:zip|bak|log|sql|env|ini|md|ps1|sh)$ - [R=404,L,NC]
+
+  # Directory request without trailing slash -> https + trailing slash in one hop.
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_URI} !/$
+  RewriteRule ^ https://aureonzorzatechnologies.pl%{REQUEST_URI}/ [R=301,L,NE]
 
   # Preserve path and query while enforcing TLS, including proxy-aware hosting.
   RewriteCond %{HTTPS} !=on
