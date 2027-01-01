@@ -4931,6 +4931,105 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def marketing_agency_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_MARKETING_AGENCY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_marketing_agency_vault.jsonl"
+
+    @classmethod
+    def assimilate_marketing_agency_company(
+        cls,
+        mkt_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Marketing & Advertising Company benchmarks, creatives & MMM audits into Borg + Mycelia."""
+        vpath = cls.marketing_agency_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        mid = f"mkt_{hashlib.sha256(f'marketing_agency|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "marketing_vault_id": mid,
+            "run_id": str(mkt_summary.get("run_id") or mid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "competitors_verified": int(mkt_summary.get("competitors_verified") or 0),
+            "after_parity_pct": float(mkt_summary.get("after_parity_pct") or 0.0),
+            "annual_replaced_gbp": int(mkt_summary.get("annual_replaced_gbp") or 0),
+            "creatives_count": int(mkt_summary.get("creatives_count") or 0),
+            "campaigns_count": int(mkt_summary.get("campaigns_count") or 0),
+            "blended_roas": float(mkt_summary.get("blended_roas") or 0.0),
+            "website_seo_score": float(mkt_summary.get("website_seo_score") or 0.0),
+            "qc_mean_score": float(mkt_summary.get("qc_mean_score") or 0.0),
+            "orders": 0,
+            "ad_spend_authorized_gbp": 0.0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_marketing_advertising_company",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Aureon Sovereign Marketing & Advertising Company Certified ({row['after_parity_pct']}% Parity · {row['blended_roas']}x ROAS)",
+                    "snippet": f"Competitors={row['competitors_verified']}/12 · Replaced=£{row['annual_replaced_gbp']:,}/yr · Creatives={row['creatives_count']} · WebsiteSEO={row['website_seo_score']}/100 · QC={row['qc_mean_score']}/100",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_marketing_advertising_company",
+                    topic="aureon.marketing_company.assimilated",
+                    payload={
+                        "marketing_vault_id": mid,
+                        "after_parity_pct": row["after_parity_pct"],
+                        "blended_roas": row["blended_roas"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "marketing_vault_id": mid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_marketing_agencies(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign Marketing & Advertising Company benchmarks from Borg Vault."""
+        vpath = cls.marketing_agency_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

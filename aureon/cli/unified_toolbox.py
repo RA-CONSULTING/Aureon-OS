@@ -3894,6 +3894,90 @@ class UnifiedToolbox:
                 ["company_structure", "director", "briefing", "competitors", "flagship"],
             ),
             (
+                "marketing_agency_scan_competitors_and_parity",
+                "Probe all 12 global Marketing & Advertising Tech competitor platforms live over HTTPS (HubSpot, Semrush, Ahrefs, Google Ads, Meta Ads, LinkedIn, Klaviyo, Hootsuite, Canva, Jasper, Triple Whale, Optimizely) and run the 24-capability BEFORE -> AFTER parity audit.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "competitor_recon": m.scan_marketing_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                        "parity_audit": m.audit_marketing_agency_parity(),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_marketing_advertising_company",
+                        fromlist=["scan_marketing_competitors_live", "audit_marketing_agency_parity"],
+                    )
+                ),
+                ["marketing_agency", "advertising", "competitors", "parity", "martech"],
+            ),
+            (
+                "marketing_agency_generate_ad_creatives_and_campaigns",
+                "Generate all 5 programmatic multi-format ad creative PNGs (LinkedIn 1200x627, Meta 1080x1080, Reels/Shorts 1080x1920, YouTube 1920x1080, IAB 728x90) plus 6 UTM-governed, UK ASA/CAP & Human-Sizzle compliant ad campaigns (zero ad spend authorized).",
+                {"type": "object", "properties": {"brand_name": {"type": "string"}, "landing_url": {"type": "string"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "ad_creatives": m.generate_ad_creative_suite(),
+                        "campaigns": m.build_multi_channel_campaign_blueprint(
+                            brand_name=str(a.get("brand_name") or "Aureon Zorza Technologies"),
+                            landing_url=str(a.get("landing_url") or "https://aureonzorzatechnologies.pl/"),
+                        ),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_marketing_advertising_company",
+                        fromlist=["generate_ad_creative_suite", "build_multi_channel_campaign_blueprint"],
+                    )
+                ),
+                ["marketing_agency", "advertising", "ad_creatives", "campaigns", "utm", "asa_compliance"],
+            ),
+            (
+                "marketing_agency_run_cro_mmm_and_attribution",
+                "Run Aureon's Statistical Two-Proportion Z-Test CRO experiments, Bayesian Thompson Sampling + Hill-Curve Media Mix Optimizer, Game-Theoretic Shapley Multi-Touch Attribution, and live 57-page corporate website SEO/CRO audit.",
+                {"type": "object", "properties": {"monthly_budget_gbp": {"type": "number"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "ab_cro_and_mmm": m.run_ab_cro_and_media_mix_optimizer(monthly_budget_gbp=float(a.get("monthly_budget_gbp") or 10000.0)),
+                        "multi_touch_attribution": m.run_multi_touch_attribution_engine(),
+                        "own_website_seo_audit": m.audit_own_website_seo_and_cro(),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_marketing_advertising_company",
+                        fromlist=["run_ab_cro_and_media_mix_optimizer", "run_multi_touch_attribution_engine", "audit_own_website_seo_and_cro"],
+                    )
+                ),
+                ["marketing_agency", "cro", "mmm", "shapley", "attribution", "seo_audit"],
+            ),
+            (
+                "run_sovereign_marketing_advertising_company",
+                "Run Aureon-OS's full Sovereign Marketing & Advertising Company live end-to-end: 12-leader MarTech/AdTech recon, 24-capability parity, 5 programmatic ad creatives, 6 ASA/CAP-compliant campaigns, Z-Test CRO + Hill-Curve MMM, Shapley attribution, live website SEO crawl, 30-day calendar, Universal QC, Chrome Agency Command Center, Borg/Mycelia & Obsidian Note 30.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "monthly_budget_gbp": {"type": "number"},
+                        "send_director_briefing": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_marketing_advertising_company",
+                    fromlist=["run_sovereign_marketing_advertising_company"],
+                ).run_sovereign_marketing_advertising_company(
+                    allow_network=bool(a.get("allow_network", True)),
+                    monthly_budget_gbp=float(a.get("monthly_budget_gbp") or 10000.0),
+                    send_director_briefing=bool(a.get("send_director_briefing", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["marketing_agency", "advertising", "adtech", "flagship", "cro", "mmm"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
