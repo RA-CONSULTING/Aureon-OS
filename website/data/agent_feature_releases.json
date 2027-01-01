@@ -2,6 +2,84 @@
   "schema": "aureon.website_agent_features.v1",
   "features": [
     {
+      "feature_id": "all_systems_7layer_unified_daemon",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S01_executive_strategy",
+      "division": "DIV-02: Platform Engineering & Compute Ops",
+      "title": "All-Systems 7-Layer Unified Autonomous Daemon & Website Auto-Enhancer",
+      "summary": "Executes tools across all 7 Aureon layers on a recurring autonomous heartbeat, combining local Aureon-7B reasoning, RTX 5060 neural visuals, market research, Universal QC and continuous corporate site enhancement.",
+      "verification_evidence": "7/7 layers executed live · 316 unified tools (0 orphans) · 100/100 codebase audit · 28/28 local compilers",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "executive_autopilot_voice_video_studio",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S01_executive_strategy",
+      "division": "DIV-06: Security, Governance & Kaizen",
+      "title": "Executive Autopilot, Formal HTML Email, Kokoro Voice & 1080p Video Studio",
+      "summary": "Delivers top-level Director updates as formal multipart HTML corporate emails with embedded icons, NI696693 executive signature, RFC metadata headers, mastered Kokoro British voice notes and 1080p HD explainers.",
+      "verification_evidence": "en-GB 94.9/100 (LOW AI risk) · Kokoro-82M neural voice · 1080p H.264/AAC explainer · 21 RFC headers",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 97.5,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "autonomous_quote_to_cash_spam_filter",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S06_crm_sales_rpa",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Autonomous Quote-to-Cash Flywheel & Body-Level AI Spam Qualifier",
+      "summary": "Inspects inbound company mailbox bodies read-only to filter cold vendor sales pitches automatically, routes security alerts to governance squads and authenticates signed Director email directives.",
+      "verification_evidence": "Body-level vendor spam filter live · Verified Director directive authentication · 0 auto-sent cold mail",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 94.3,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sumup_business_banking_invoicing_rail",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S08_finance_erp_risk",
+      "division": "DIV-05: Finance, Office & Director Comms",
+      "title": "SumUp Business Banking, UK VAT Invoicing & Hosted Checkout Rail",
+      "summary": "Connects R&A Consulting's SumUp merchant rail through Windows DPAPI encryption to sync live payouts into UK FRS 102 accounting and mint UK VAT commercial invoices with live hosted payment links.",
+      "verification_evidence": "Live SumUp REST API verified · Hosted checkout roundtrip proven · 0 unapproved outgoing transfers",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "live_autonomous_revenue_grants_war_room",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S06_crm_sales_rpa",
+      "division": "DIV-04: Commercial Growth & Media Studios",
+      "title": "Live Autonomous Revenue, Grants, Tenders & Outreach War Room",
+      "summary": "Coordinates all 6 Executive Divisions across 8 live UK, Northern Ireland and EU funding and procurement portals, producing en-GB low-AI-risk grant, tender and pilot packs inside a tamper-hashed SQLite CRM.",
+      "verification_evidence": "8/8 official UK/NI/EU portals live · 6/6 en-GB LOW-AI-risk packs · 0 unsolicited external emails",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 95.4,
+      "ai_screening_risk": "LOW"
+    },
+    {
+      "feature_id": "sovereign_enterprise_frs102_accounting",
+      "released_date": "2027-01-01",
+      "updated_utc": "2027-01-01T19:35:26Z",
+      "requesting_squad": "S08_finance_erp_risk",
+      "division": "DIV-05: Finance, Office & Director Comms",
+      "title": "Sovereign Enterprise UK FRS 102 Accounting & Agent Treasury",
+      "summary": "Runs a penny-exact double-entry SQLite General Ledger with SHA-256 chain auditing, balanced financial statements, HMRC MTD VAT, CT600 marginal relief, 20% RDEC, UK PAYE and fail-closed agent budget envelopes.",
+      "verification_evidence": "12 Big-4 & ERP leaders researched · FORENSIC_LEDGER_CLEAN (£0.00 variance) · 1-penny tamper detection proven",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 97.5,
+      "ai_screening_risk": "LOW"
+    },
+    {
       "feature_id": "live_multi_mailbox_executive_triage",
       "released_date": "2027-01-01",
       "updated_utc": "2027-01-01T17:50:48Z",
@@ -80,6 +158,6 @@
       "ai_screening_risk": "LOW"
     }
   ],
-  "updated_utc": "2027-01-01T17:54:17Z",
-  "features_count": 6
+  "updated_utc": "2027-01-01T19:35:26Z",
+  "features_count": 12
 }

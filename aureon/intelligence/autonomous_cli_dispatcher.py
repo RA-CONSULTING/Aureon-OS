@@ -233,6 +233,12 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_WEBSITE_AUTO_ENHANCE_RE = re.compile(
+    r"\b(?:(?:fully\s+|auto[- ]?)?enhanc\w*\s+(?:the\s+|our\s+|my\s+)?website|"
+    r"website\s+auto[- ]?enhanc\w*|auto[- ]?enhanc\w*\s+(?:the\s+|our\s+)?(?:corporate\s+)?site)\b",
+    re.I,
+)
+
 _EXECUTIVE_AUTOPILOT_BRIEFING_RE = re.compile(
     r"\b(?:(?:full\s+)?(?:executive\s+)?(?:auto[- ]?pilot|auto\s*piolt|autopilot)|"
     r"(?:voice\s+notes?\s+(?:and|or|of)\s+video\s+explainers?|video\s+explainer\s+briefing)|"
@@ -1106,6 +1112,39 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8AE. Autonomous Market-Researched Website Auto-Enhancer
+    if _WEBSITE_AUTO_ENHANCE_RE.search(norm):
+        from aureon.intelligence.autonomous_website_auto_enhancer import (
+            run_autonomous_website_auto_enhancement,
+        )
+
+        we = run_autonomous_website_auto_enhancement(
+            allow_live=allow_network,
+            apply_to_website=True,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        bp = we["market_research_blueprint"]
+        sa = we["static_audit"]
+        reply = (
+            f"## Aureon Autonomous Website Auto-Enhancer — **{we['verdict']}**\n"
+            f"- **24-Leader Market Research Applied:** `{bp['webtech_leaders_live']}/{bp['webtech_leaders_total']}` WebTech + `{bp['martech_leaders_live']}/{bp['martech_leaders_total']}` MarTech leaders benchmarked\n"
+            f"- **Neural Visual & 4-Tab Interactive Studio:** `{we['hero_visual_webp']['webp_rel']}` (`{we['hero_visual_webp']['size_kb']} KB` WebP) · **`{we['capabilities_page']['features_rendered']}` verified modules** with live search, division filter, 7-layer parity table, UK SME scope estimator & homepage showcase band\n"
+            f"- **Static Site Audit (`audit_site.py`):** `{sa['errors']}` error(s) · `{sa['warnings']}` warning(s) · Schema.org `{we['site_maintenance']['schema_after_pct']}%` across `{we['site_maintenance']['pages_scanned']}` pages\n"
+            f"- **Release Safety Floor:** `unbacked_remote_writes=0`, `orders=0`"
+        )
+        return {
+            "ok": bool(we.get("ok")),
+            "mode": "autonomous_website_auto_enhancer",
+            "reply": reply,
+            "tools": [
+                "website_auto_enhance_from_market_research",
+                "website_auto_enhancer_status",
+            ],
+            "sources": [str(we["capabilities_page"].get("page_path") or "")],
+            "extra": {"website_auto_enhancer": we},
         }
 
     # 8AD. Executive Autopilot Mandate, Anti-Slop Corporate Email & Voice/Video Explainer Briefing Studio

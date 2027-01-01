@@ -4616,6 +4616,51 @@ class UnifiedToolbox:
                 ["autopilot", "daemon", "heartbeats", "telemetry"],
             ),
             (
+                "website_auto_enhance_from_market_research",
+                "Autonomously enhance and auto-enhance website/ using Aureon's live 24-leader WebTech & MarTech market research, RTX 5060 neural image studio, British English writing QA, 4-tab interactive Capabilities & Scope Studio, static audit_site check, and multi-viewport Chrome QA.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "apply_to_website": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.autonomous_website_auto_enhancer",
+                    fromlist=["run_autonomous_website_auto_enhancement"],
+                ).run_autonomous_website_auto_enhancement(
+                    allow_live=bool(a.get("allow_live", True)),
+                    apply_to_website=bool(a.get("apply_to_website", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["website", "auto_enhance", "market_research", "web_agency", "seo", "chrome_qa"],
+            ),
+            (
+                "website_auto_enhancer_status",
+                "Inspect the persistent enhancement history ledger (`state/website_auto_enhancer/enhancement_history.jsonl`) and market-research blueprint driving Aureon's corporate website.",
+                {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []},
+                lambda a: (
+                    lambda m: (
+                        lambda p: {
+                            "ok": True,
+                            "history_path": str(p),
+                            "enhancements_recorded": len([ln for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]) if p.is_file() else 0,
+                            "recent": [__import__("json").loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()][-max(1, int(a.get("limit") or 5)):] if p.is_file() else [],
+                        }
+                    )(m.DEFAULT_ENHANCER_OUT / "enhancement_history.jsonl")
+                )(
+                    __import__(
+                        "aureon.intelligence.autonomous_website_auto_enhancer",
+                        fromlist=["DEFAULT_ENHANCER_OUT"],
+                    )
+                ),
+                ["website", "auto_enhance", "status", "telemetry"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

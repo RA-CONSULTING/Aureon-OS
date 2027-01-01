@@ -308,7 +308,7 @@ def should_start_build_interview(raw_prompt: str) -> bool:
         r"website\s+building|web\s+agency|maint\w+\s+(?:its\s+|our\s+)?(?:own\s+)?(?:existing\s+)?websites?|"
         r"internal\s+account\w*|account\w+\s+sol\w*|frs\s*102|hmrc|ct600|agent\s+treasury|"
         r"revenue\s+war\s+room|win\s+(?:contracts?|contacts?)|grants?\s+(?:and|&)\s+tenders?|cash[- ]?energy|outreach\s+war\s+room|live\s+autonom\w*\s+exec\w*|"
-        r"sumup|sum\s*up|quote[- ]?to[- ]?cash|q2c\s+flywheel|business\s+daemon|auto[- ]?pilot|autopilot|voice\s+notes?|video\s+explainers?)\b",
+        r"sumup|sum\s*up|quote[- ]?to[- ]?cash|q2c\s+flywheel|business\s+daemon|auto[- ]?pilot|autopilot|voice\s+notes?|video\s+explainers?|auto[- ]?enhanc\w*\s+(?:the\s+)?website|enhance\s+(?:the\s+)?website)\b",
         low,
     ):
         return False

@@ -278,6 +278,7 @@ def run_sovereign_unified_autopilot_cycle(
     mkt_creatives = _call("marketing_agency_generate_ad_creatives_and_campaigns", {"brand_name": "Aureon Zorza Technologies", "landing_url": "https://aureonzorzatechnologies.pl/"})
     mkt_mmm = _call("marketing_agency_run_cro_mmm_and_attribution", {"monthly_budget_gbp": 10000.0})
     arsenal_cov = _call("agent_ecosystem_full_arsenal_coverage", {})
+    _call("website_auto_enhancer_status", {"limit": 3})
     mandate = _call("autopilot_record_director_mandate", {"cadence_minutes": cadence_minutes, "voice_and_video_updates": True})
 
     # Clean Quote-to-Cash Pipeline snapshot
