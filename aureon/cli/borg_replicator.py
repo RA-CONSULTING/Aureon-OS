@@ -4242,6 +4242,92 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def vm_autonomy_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_VM_AUTONOMY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_vm_autonomy_vault.jsonl"
+
+    @classmethod
+    def assimilate_vm_autonomy_suite(
+        cls,
+        vm_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign VM Autonomy & Computer-Use Suite verifications into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.vm_autonomy_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        vid = f"vma_{hashlib.sha256(f'vm_autonomy|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "vm_suite_id": vid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "parity_pct": float(vm_summary.get("parity_pct") or 0.0),
+            "leaders_live_verified": int(vm_summary.get("leaders_live_verified") or 0),
+            "fleet_workers_passed": int(vm_summary.get("fleet_workers_passed") or 0),
+            "fleet_speedup_x": float(vm_summary.get("fleet_speedup_x") or 0.0),
+            "cua_changed_pixels": int(vm_summary.get("cua_changed_pixels") or 0),
+            "swe_self_healed": bool(vm_summary.get("swe_self_healed")),
+            "ledger_entries": int(vm_summary.get("ledger_entries") or 0),
+            "kill_switch_ms": float(vm_summary.get("kill_switch_ms") or 0.0),
+            "qc_mean_score": float(vm_summary.get("qc_mean_score") or 0.0),
+            "studio_html": str(vm_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_vm_autonomy_suite",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Sovereign VM Autonomy Suite Certified ({row['parity_pct']}% Parity, QC {row['qc_mean_score']}/100)",
+                    "snippet": f"Fleet={row['fleet_workers_passed']} ({row['fleet_speedup_x']}x) · CUA=+{row['cua_changed_pixels']}px · SWE={row['swe_self_healed']} · Ledger={row['ledger_entries']} · Kill={row['kill_switch_ms']}ms",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_vm_autonomy_suite",
+                    topic="aureon.vm_autonomy.verified",
+                    payload={"vm_suite_id": vid, "parity_pct": row["parity_pct"], "qc_mean_score": row["qc_mean_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "vm_suite_id": vid, "assimilated": True, "total_runs": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_vm_autonomy_suites(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign VM Autonomy Suite runs from Borg Vault."""
+        vpath = cls.vm_autonomy_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

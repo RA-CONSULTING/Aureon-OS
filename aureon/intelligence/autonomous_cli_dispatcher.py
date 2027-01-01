@@ -189,6 +189,12 @@ _OFFICE_SUITE_RE = re.compile(
     re.I,
 )
 
+_VM_AUTONOMY_SUITE_RE = re.compile(
+    r"\b(?:(?:run|test|verify|benchmark|launch)\s+(?:the\s+)?(?:sovereign\s+)?(?:vm\s+(?:autonomy|usage|sandbox|fleet)|computer[- ]use\s+(?:suite|agent))|"
+    r"vm\s+autonomy\s+(?:suite|studio|parity)|ephemeral\s+sandbox\s+fleet)\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -879,6 +885,28 @@ def try_autonomous_cli_dispatch(
             "tools": ["office_run_sovereign_suite"],
             "sources": [str((of.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"office_suite": of},
+        }
+
+    # 8O. Sovereign VM Usage & Autonomous Computing Suite (CUA/Operator/E2B/Modal/UiPath/Devin/Teleport)
+    if _VM_AUTONOMY_SUITE_RE.search(norm):
+        from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+            run_sovereign_vm_autonomy_suite,
+        )
+
+        vm = run_sovereign_vm_autonomy_suite(allow_network=allow_network, capture_chrome=False, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon Sovereign VM Usage & Autonomous Computing Suite — **{vm['verdict']} ({vm['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **E2B Jail & Firewall:** `{vm['ephemeral_sandbox_and_jail']['escape_vectors_blocked']}/{vm['ephemeral_sandbox_and_jail']['escape_vectors_tested']}` escapes blocked · runaway killed in `{vm['zero_trust_firewall']['runaway_killed_in_ms']}ms`\n"
+            f"- **Modal Fleet & Rollback:** `{vm['parallel_fleet']['workers_passed']}/{vm['parallel_fleet']['workers_total']}` concurrent VMs (`{vm['parallel_fleet']['parallel_speedup_x']}x` speedup) · bit-exact Merkle rollback\n"
+            f"- **CUA / Chrome / RPA / SWE / Teleport:** CUA `+{vm['visual_cua_agent']['visual_diff_changed_pixels']:,}px` · SWE `pytest rc={vm['autonomous_swe_vm_loop']['pytest_before_returncode']}->0` · Kill-Switch `{vm['session_recorder_and_governance']['kill_switch_latency_ms']}ms` · QC `{vm['universal_qc_gate']['passed']}/{vm['universal_qc_gate']['total']}` ({vm['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(vm.get("ok")),
+            "mode": "sovereign_vm_autonomy_suite",
+            "reply": reply,
+            "tools": ["vm_run_sovereign_autonomy_suite"],
+            "sources": [str((vm.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"vm_autonomy_suite": vm},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

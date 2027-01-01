@@ -669,6 +669,214 @@ class UnifiedToolbox:
         except Exception:
             pass
 
+        def _vm_scan_leaders(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.intelligence.vm_autonomous_market_intelligence import (
+                scan_vm_autonomy_market_leaders_live,
+            )
+            return scan_vm_autonomy_market_leaders_live(allow_network=bool(args.get("allow_network", True)))
+
+        def _vm_audit_parity(_args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.intelligence.vm_autonomous_market_intelligence import (
+                audit_aureon_vs_vm_autonomy_leaders,
+            )
+            return audit_aureon_vs_vm_autonomy_leaders()
+
+        def _vm_ephemeral_exec(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignEphemeralSandboxEngine,
+            )
+            code = str(args.get("code") or "").strip()
+            if not code:
+                return SovereignEphemeralSandboxEngine.run_ephemeral_and_jail_verification()
+            return SovereignEphemeralSandboxEngine.execute_in_ephemeral_sandbox(
+                code=code,
+                language=str(args.get("language") or "python"),
+                seed_files=dict(args.get("seed_files") or {}),
+                timeout_s=float(args.get("timeout_s", 12.0)),
+                auto_cleanup=bool(args.get("auto_cleanup", True)),
+            )
+
+        def _vm_firewall_check(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import SovereignZeroTrustFirewall
+            url = str(args.get("url") or "").strip()
+            if url:
+                return SovereignZeroTrustFirewall.check_egress_url(url, allowed_domains=args.get("allowed_domains"))
+            return SovereignZeroTrustFirewall.run_firewall_and_quota_verification()
+
+        def _vm_snapshot_demo(_args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignSnapshotRollbackEngine,
+            )
+            return SovereignSnapshotRollbackEngine.run_snapshot_rollback_demo()
+
+        def _vm_fleet_fanout(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignHypervisorAndFleetManager,
+            )
+            return SovereignHypervisorAndFleetManager.run_parallel_fleet_fanout(
+                tasks=args.get("tasks"),
+                max_workers=int(args.get("max_workers", 4)),
+            )
+
+        def _vm_visual_cua(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import SovereignVisualCUAAgent
+            return SovereignVisualCUAAgent.run_visual_cua_ground_and_verify(out_dir=args.get("out_dir"))
+
+        def _vm_browser_operate(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignAutonomousBrowserOperator,
+            )
+            return SovereignAutonomousBrowserOperator.run_autonomous_browser_workflow(out_dir=args.get("out_dir"))
+
+        def _vm_rpa_orchestrate(_args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignRPAWorkflowOrchestrator,
+            )
+            return SovereignRPAWorkflowOrchestrator.run_enterprise_rpa_demo()
+
+        def _vm_swe_self_heal(_args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import SovereignAutonomousSWEVMLoop
+            return SovereignAutonomousSWEVMLoop.run_swe_self_heal_demo()
+
+        def _vm_ledger_and_killswitch(args: Dict[str, Any]) -> Dict[str, Any]:
+            from pathlib import Path
+
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                SovereignSessionRecorderAndGovernance,
+            )
+            from aureon.intelligence.vm_autonomous_market_intelligence import DEFAULT_VM_SUITE_OUT
+
+            lpath = Path(args.get("ledger_path") or (DEFAULT_VM_SUITE_OUT / "vm_session_audit_ledger.jsonl"))
+            if not lpath.is_file():
+                rec = SovereignSessionRecorderAndGovernance(lpath)
+                rec.record_action(actor="vm_probe", action="init_session", status="OK", payload={"probe": 1})
+                rec.record_action(actor="vm_probe", action="verify_gate", status="OK", payload={"probe": 2})
+                rec.save()
+            return SovereignSessionRecorderAndGovernance.prove_tamper_detection_and_killswitch(lpath)
+
+        def _vm_run_suite(args: Dict[str, Any]) -> Dict[str, Any]:
+            from aureon.autonomous.vm_control.sovereign_vm_autonomy_suite import (
+                run_sovereign_vm_autonomy_suite,
+            )
+            return run_sovereign_vm_autonomy_suite(
+                allow_network=bool(args.get("allow_network", True)),
+                capture_chrome=bool(args.get("capture_chrome", True)),
+                sync_to_obsidian=bool(args.get("sync_to_obsidian", True)),
+                out_dir=args.get("out_dir"),
+            )
+
+        autonomy_vm_specs = [
+            (
+                "vm_scan_autonomy_leaders_live",
+                "Scan all 10 global VM, Computer-Use Agent, RPA & Cloud Sandbox leaders live (Anthropic CUA, OpenAI Operator, E2B, Modal, UiPath, Browserbase, Vagrant, Firecracker, Devin, Teleport).",
+                "read_only",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                _vm_scan_leaders,
+                ["vm", "market_intel", "autonomy"],
+            ),
+            (
+                "vm_audit_autonomy_parity",
+                "Honestly audit Aureon-OS across 20 sovereign VM & Autonomous Computing capabilities (BEFORE -> AFTER parity & annual rent replaced).",
+                "read_only",
+                {"type": "object", "properties": {}, "required": []},
+                _vm_audit_parity,
+                ["vm", "parity", "audit"],
+            ),
+            (
+                "vm_ephemeral_sandbox_exec",
+                "E2B/Firecracker-class sub-second ephemeral isolated code sandbox (python/node/powershell) with fail-closed filesystem jail & env scrubbing.",
+                "vm_action",
+                {"type": "object", "properties": {"code": {"type": "string"}, "language": {"type": "string"}, "timeout_s": {"type": "number"}}, "required": []},
+                _vm_ephemeral_exec,
+                ["vm", "sandbox", "e2b", "jail"],
+            ),
+            (
+                "vm_firewall_policy_check",
+                "Zero-Trust VM Firewall verifying execution timeouts, output-byte caps, SSRF metadata blocking & egress domain allowlists.",
+                "read_only",
+                {"type": "object", "properties": {"url": {"type": "string"}, "allowed_domains": {"type": "array", "items": {"type": "string"}}}, "required": []},
+                _vm_firewall_check,
+                ["vm", "firewall", "zero_trust", "ssrf"],
+            ),
+            (
+                "vm_snapshot_and_rollback_demo",
+                "Modal/Daytona-class point-in-time workspace snapshot, structural diff & deterministic bit-exact Merkle rollback verification.",
+                "vm_action",
+                {"type": "object", "properties": {}, "required": []},
+                _vm_snapshot_demo,
+                ["vm", "snapshot", "rollback"],
+            ),
+            (
+                "vm_fleet_parallel_fanout",
+                "Concurrent multi-sandbox VM fleet fan-out executing N isolated Golden-Image workers in parallel with aggregated SHA-256 receipts.",
+                "vm_action",
+                {"type": "object", "properties": {"max_workers": {"type": "integer"}}, "required": []},
+                _vm_fleet_fanout,
+                ["vm", "fleet", "parallel"],
+            ),
+            (
+                "vm_visual_cua_ground_and_act",
+                "Anthropic CUA-class closed-loop Observe -> CV pixel grounding -> armed VM click -> visual-diff verification.",
+                "vm_action",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                _vm_visual_cua,
+                ["vm", "cua", "vision", "gui"],
+            ),
+            (
+                "vm_autonomous_browser_operate",
+                "OpenAI Operator / Browserbase-class headless Chrome autonomous operator with DOM accessibility tree extraction, form submission & 0-error audit.",
+                "vm_action",
+                {"type": "object", "properties": {"out_dir": {"type": "string"}}, "required": []},
+                _vm_browser_operate,
+                ["vm", "browser", "playwright", "operator"],
+            ),
+            (
+                "vm_rpa_workflow_orchestrate",
+                "UiPath-class declarative multi-step RPA DAG orchestrator with exponential retry/backoff self-recovery, VM clipboard & Dead-Letter Queue.",
+                "vm_action",
+                {"type": "object", "properties": {}, "required": []},
+                _vm_rpa_orchestrate,
+                ["vm", "rpa", "dag", "retry"],
+            ),
+            (
+                "vm_autonomous_swe_self_heal",
+                "Devin/OpenHands-class autonomous SWE VM loop inside an isolated sandbox: Snapshot -> Pytest Fail -> Diagnose -> Patch -> Pytest Pass.",
+                "vm_action",
+                {"type": "object", "properties": {}, "required": []},
+                _vm_swe_self_heal,
+                ["vm", "swe", "pytest", "self_heal"],
+            ),
+            (
+                "vm_session_ledger_verify_and_killswitch",
+                "Teleport/CyberArk-class SHA-256 hash-chained VM session ledger verifier, 1-byte tamper detection & sub-millisecond Global Emergency Kill-Switch.",
+                "vm_action",
+                {"type": "object", "properties": {"ledger_path": {"type": "string"}}, "required": []},
+                _vm_ledger_and_killswitch,
+                ["vm", "governance", "kill_switch", "audit"],
+            ),
+            (
+                "vm_run_sovereign_autonomy_suite",
+                "Run Aureon's complete Sovereign VM Usage & Autonomous Computing Suite live (10-leader recon, all 9 engines, Universal QC, Chrome Studio, Obsidian & Borg).",
+                "vm_action",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}, "capture_chrome": {"type": "boolean"}, "sync_to_obsidian": {"type": "boolean"}}, "required": []},
+                _vm_run_suite,
+                ["vm", "autonomy", "suite", "flagship"],
+            ),
+        ]
+        for tname, tdesc, teff, tschema, thandler, ttags in autonomy_vm_specs:
+            self.register(
+                UnifiedToolEntry(
+                    name=tname,
+                    description=tdesc,
+                    layer="vm_control",
+                    effect=teff,
+                    input_schema=tschema,
+                    handler=thandler,
+                    tags=ttags,
+                    origin="aureon.autonomous.vm_control.sovereign_vm_autonomy_suite",
+                )
+            )
+
     def _load_repo_and_quality_layer(self) -> None:
         specs = [
             (
