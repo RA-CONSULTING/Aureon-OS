@@ -2471,6 +2471,90 @@ class UnifiedToolbox:
                 ["qc", "universal", "certification", "merkle", "audit"],
             ),
             (
+                "scan_cad_bim_competitors_live",
+                "Scan the world's top 10 CAD, BIM & technical drawing leaders live (AutoCAD, Revit, SOLIDWORKS, Fusion 360, Rhino 3D, Navisworks, ArchiCAD, SketchUp, NX/Inventor, KiCad) and compute annual seat rent replaced.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.cad_bim_market_intelligence",
+                    fromlist=["scan_cad_bim_competitors_live"],
+                ).scan_cad_bim_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                ["cad", "bim", "autocad", "revit", "solidworks", "market_intel"],
+            ),
+            (
+                "audit_aureon_vs_cad_bim_leaders",
+                "Run honest BEFORE->AFTER introspection of Aureon-OS across 20 CAD, BIM, Mechanical, NURBS, CAM, Sheet-Metal & ECAD capabilities vs top 10 global drawing leaders.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.cad_bim_market_intelligence",
+                    fromlist=["audit_aureon_vs_cad_bim_leaders"],
+                ).audit_aureon_vs_cad_bim_leaders(),
+                ["cad", "bim", "parity", "audit", "autocad", "revit"],
+            ),
+            (
+                "generate_cad_dxf_drawing",
+                "Generate an AutoCAD AC1015 ASCII .dxf 2D drawing with AIA layers, reusable blocks, Shapely boolean/offset/fillet operations, OSNAP & 2D geometric constraint audit.",
+                {"type": "object", "properties": {"drawing_name": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cad_bim_studio",
+                    fromlist=["generate_cad_dxf_drawing"],
+                ).generate_cad_dxf_drawing(drawing_name=str(a.get("drawing_name") or "aureon_hq_floorplan_cad")),
+                ["cad", "dxf", "autocad", "drafting", "layers", "blocks"],
+            ),
+            (
+                "generate_bim_ifc4_building",
+                "Generate a coordinated 2-storey OpenBIM ISO-10303-21 IFC4 building model (Revit/ArchiCAD parity), run Navisworks 3D clash detection + automated MEP rerouting, UK Regs audit & BOQ Takeoff.",
+                {"type": "object", "properties": {"project_name": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cad_bim_studio",
+                    fromlist=["generate_bim_ifc4_building"],
+                ).generate_bim_ifc4_building(project_name=str(a.get("project_name") or "Aureon Sovereign Engineering HQ")),
+                ["bim", "ifc4", "revit", "navisworks", "clash", "boq"],
+            ),
+            (
+                "generate_parametric_mechanical_cad_assembly",
+                "Build a feature-tree parametric 3D mechanical solid with cubic B-Spline NURBS fairing, mass/inertia/FEA safety factor, ISO STEP AP214, Binary STL, OBJ, glTF 2.0, 3-Axis CNC CAM G-Code & Mechanical BOM.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "part_name": {"type": "string"},
+                        "outer_diameter_mm": {"type": "number"},
+                        "bolt_count": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cad_bim_studio",
+                    fromlist=["generate_parametric_mechanical_cad_assembly"],
+                ).generate_parametric_mechanical_cad_assembly(
+                    part_name=str(a.get("part_name") or "Aureon_Planetary_Drive_Flange_M140"),
+                    outer_diameter_mm=float(a.get("outer_diameter_mm") or 140.0),
+                    bolt_count=int(a.get("bolt_count") or 6),
+                ),
+                ["cad", "step", "solidworks", "fusion360", "nurbs", "gcode", "fea"],
+            ),
+            (
+                "run_sovereign_cad_bim_studio",
+                "Run the complete Sovereign CAD, BIM, Mechanical, NURBS, CAM, Sheet-Metal, ECAD, ANSI/ISO Blueprints (SVG/PDF/PNG), Universal QC Gate, Interactive Chrome 2D/3D Cockpit, Borg & Obsidian pipeline.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cad_bim_studio",
+                    fromlist=["run_sovereign_cad_bim_studio"],
+                ).run_sovereign_cad_bim_studio(
+                    allow_network=bool(a.get("allow_network", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["cad", "bim", "studio", "autocad", "revit", "solidworks", "blueprints"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

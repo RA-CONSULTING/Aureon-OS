@@ -3988,6 +3988,91 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def cad_bim_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_CAD_BIM_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_cad_bim_projects_vault.jsonl"
+
+    @classmethod
+    def assimilate_cad_bim_project(
+        cls,
+        cad_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign CAD/BIM/Mechanical/CAM/ECAD projects into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.cad_bim_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        pname = str(cad_summary.get("project_name") or "Aureon Sovereign CAD/BIM")
+        cid = f"cad_{hashlib.sha256(f'{pname}|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "cad_project_id": cid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "project_name": pname,
+            "parity_pct": float(cad_summary.get("parity_pct") or 0.0),
+            "dxf_entities": int(cad_summary.get("dxf_entities") or 0),
+            "ifc_instances": int(cad_summary.get("ifc_instances") or 0),
+            "clashes_resolved": int(cad_summary.get("clashes_resolved") or 0),
+            "fea_fos": float(cad_summary.get("fea_fos") or 0.0),
+            "qc_mean_score": float(cad_summary.get("qc_mean_score") or 0.0),
+            "studio_html": str(cad_summary.get("studio_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_cad_bim_studio",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Sovereign CAD/BIM Studio Certified ({row['parity_pct']}% Parity, QC {row['qc_mean_score']}/100)",
+                    "snippet": f"DXF={row['dxf_entities']} ents · IFC4={row['ifc_instances']} instances · Clashes resolved={row['clashes_resolved']} · FEA FOS={row['fea_fos']}x",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_cad_bim_studio",
+                    topic="aureon.cad_bim.created",
+                    payload={"cad_project_id": cid, "parity_pct": row["parity_pct"], "qc_mean_score": row["qc_mean_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "cad_project_id": cid, "assimilated": True, "total_projects": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_cad_bim_projects(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall Sovereign CAD/BIM/CAM projects from Borg Vault."""
+        vpath = cls.cad_bim_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

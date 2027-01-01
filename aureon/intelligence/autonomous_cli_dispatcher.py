@@ -172,6 +172,12 @@ _UNIVERSAL_QC_RE = re.compile(
     re.I,
 )
 
+_CAD_BIM_STUDIO_RE = re.compile(
+    r"\b(?:run\s+(?:the\s+)?(?:sovereign\s+)?cad(?:\s*(?:/|and|&)\s*bim)?\s+studio|"
+    r"(?:create|generate|make|build|export)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:autocad|cad|dxf|revit|bim|ifc4?|step|blueprint)\s+(?:drawing|plan|building|model|sheet|assembly))\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -786,6 +792,26 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_universal_asset_quality_control_sweep"],
             "sources": [str((qc.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"qc_report": qc},
+        }
+
+    # 8L. Sovereign CAD, BIM, Mechanical, CAM & ECAD Studio
+    if _CAD_BIM_STUDIO_RE.search(norm):
+        from aureon.intelligence.sovereign_cad_bim_studio import run_sovereign_cad_bim_studio
+
+        cad = run_sovereign_cad_bim_studio(allow_network=allow_network, capture_chrome=False, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon Sovereign CAD & BIM Studio — **{cad['verdict']} ({cad['parity']['after_parity_pct']}% Parity)**\n"
+            f"- **AutoCAD DXF:** `{cad['dxf_2d']['dxf_validation']['total_entities']}` entities (`{cad['dxf_2d']['dxf_path']}`)\n"
+            f"- **Revit IFC4 & Clash Audit:** `{cad['bim_ifc4']['ifc_validation']['entity_instances']}` IFC4 instances · Clashes `{cad['bim_ifc4']['clash_and_code_audit']['clashes_detected_before']} -> 0` · BOQ £{cad['bim_ifc4']['boq_schedule']['estimated_construction_total_gbp']:,.2f}\n"
+            f"- **SOLIDWORKS STEP / FEA / CNC CAM:** FOS `{cad['mechanical_3d_cam']['mass_and_fea']['safety_factor_fos']}x` · QC `{cad['universal_qc_gate']['passed']}/{cad['universal_qc_gate']['total']}` ({cad['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(cad.get("ok")),
+            "mode": "sovereign_cad_bim_studio",
+            "reply": reply,
+            "tools": ["run_sovereign_cad_bim_studio"],
+            "sources": [str((cad.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"cad_bim_report": cad},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

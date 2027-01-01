@@ -498,6 +498,32 @@ def inspect_code_and_document_qc(path: Path | str) -> Dict[str, Any]:
             defects.append("invalid_subrip_srt_timestamps")
     elif ext == ".fountain" and ("FADE IN:" not in raw or "FADE OUT." not in raw):
         defects.append("incomplete_fountain_screenplay")
+    elif ext == ".dxf":
+        from aureon.intelligence.sovereign_cad_bim_studio import validate_dxf_file
+
+        dv = validate_dxf_file(p)
+        if not dv.get("ok"):
+            defects.append(f"invalid_autocad_dxf:{dv.get('error', 'structure_failed')}")
+    elif ext == ".ifc":
+        from aureon.intelligence.sovereign_cad_bim_studio import validate_ifc4_file
+
+        iv = validate_ifc4_file(p)
+        if not iv.get("ok"):
+            defects.append(f"invalid_openbim_ifc4:dangling={iv.get('dangling_refs', -1)}")
+    elif ext in {".step", ".stp"}:
+        from aureon.intelligence.sovereign_cad_bim_studio import validate_step_file
+
+        sv = validate_step_file(p)
+        if not sv.get("ok"):
+            defects.append(f"invalid_step_ap214:dangling={sv.get('dangling_refs', -1)}")
+    elif ext == ".nc":
+        from aureon.intelligence.sovereign_cad_bim_studio import validate_gcode_file
+
+        gv = validate_gcode_file(p)
+        if not gv.get("ok"):
+            defects.append("invalid_cnc_cam_gcode")
+    elif ext == ".svg" and "<svg" not in raw.lower():
+        defects.append("invalid_svg_vector_drawing")
 
     score = round(max(0.0, 98.0 - 25.0 * len(defects)), 1)
     passed = not defects and score >= BENCHMARK_BY_CLASS["code_and_docs"]["industry_floor_score"]
