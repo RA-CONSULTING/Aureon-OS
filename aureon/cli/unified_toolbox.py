@@ -4569,6 +4569,53 @@ class UnifiedToolbox:
                 ["autopilot", "voice_note", "video_explainer", "corporate_email", "flagship"],
             ),
             (
+                "run_sovereign_unified_autopilot_cycle",
+                "Execute Aureon-OS's complete All-Systems 7-Layer Unified Autopilot Cycle: invokes 20+ real Aureon tools across all 7 layers (operator, office, azyra, vm_control, repo_and_quality, intelligence_and_oss, skills) with Aureon-7B narrative authoring, RTX 5060 sd-turbo neural image synthesis, Kokoro-82M neural British executive voice, multi-studio 1080p video explainer + video editor grading, SumUp + UK FRS 102 reconciliation, Marketing Agency, Universal QC & formal corporate HTML email.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "send_live_email": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "cadence_minutes": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_autopilot_orchestrator",
+                    fromlist=["run_sovereign_unified_autopilot_cycle"],
+                ).run_sovereign_unified_autopilot_cycle(
+                    allow_live=bool(a.get("allow_live", True)),
+                    send_live_email=bool(a.get("send_live_email", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    cadence_minutes=int(a.get("cadence_minutes") or 60),
+                ),
+                ["autopilot", "unified", "all_7_layers", "kokoro", "sd_turbo", "flagship"],
+            ),
+            (
+                "autopilot_unified_daemon_status",
+                "Inspect the live heartbeat history (`state/unified_autopilot_cycles/unified_daemon_heartbeats.jsonl`) and latest cycle telemetry of Aureon's All-Systems 7-Layer Unified Autopilot Daemon.",
+                {"type": "object", "properties": {"limit": {"type": "integer"}}, "required": []},
+                lambda a: (
+                    lambda m: (
+                        lambda p: {
+                            "ok": True,
+                            "heartbeats_path": str(p),
+                            "cycles_recorded": len([ln for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]) if p.is_file() else 0,
+                            "recent": [__import__("json").loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()][-max(1, int(a.get("limit") or 5)):] if p.is_file() else [],
+                        }
+                    )(m.DEFAULT_UNIFIED_OUT / "unified_daemon_heartbeats.jsonl")
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_unified_autopilot_orchestrator",
+                        fromlist=["DEFAULT_UNIFIED_OUT"],
+                    )
+                ),
+                ["autopilot", "daemon", "heartbeats", "telemetry"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

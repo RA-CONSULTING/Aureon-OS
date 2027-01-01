@@ -44,17 +44,37 @@ def main() -> int:
     while max_cycles == 0 or cycle < max_cycles:
         cycle += 1
         if args.autopilot_briefing:
-            from aureon.intelligence.executive_autopilot_briefing_studio import (
-                run_executive_autopilot_briefing_studio,
+            from aureon.intelligence.sovereign_unified_autopilot_orchestrator import (
+                run_sovereign_unified_autopilot_cycle,
             )
 
-            rep = run_executive_autopilot_briefing_studio(
+            rep = run_sovereign_unified_autopilot_cycle(
                 allow_live=not args.offline,
                 send_live_email=bool(args.send_digest and not args.offline),
                 capture_chrome=bool(args.capture_chrome),
                 sync_to_obsidian=bool(args.sync_obsidian),
                 cadence_minutes=int(args.interval_minutes),
             )
+            sub = rep.get("subsystems_summary") or {}
+            mb = rep.get("media_bundle") or {}
+            summary = {
+                "cycle": cycle,
+                "run_id": rep.get("run_id"),
+                "ok": bool(rep.get("ok")),
+                "verdict": rep.get("verdict"),
+                "layers_executed": f"{rep.get('layers_executed_count', 0)}/7",
+                "tools_executed": rep.get("tools_executed_count", 0),
+                "narrative_llm": (rep.get("narrative_llm") or {}).get("engine"),
+                "voice_engine": f"{mb.get('voice_engine')}:{mb.get('voice_id')}",
+                "hero_image_engine": mb.get("hero_image_engine"),
+                "sumup_net_gbp": sub.get("sumup_net_gbp"),
+                "q2c_gross_gbp": sub.get("q2c_gross_gbp"),
+                "spam_filtered": sub.get("spam_filtered"),
+                "email_delivered": bool(((rep.get("live_delivery") or {}).get("gmail_receipt") or {}).get("received")),
+                "gmail_id": (((rep.get("live_delivery") or {}).get("gmail_receipt") or {}).get("message") or {}).get("id", ""),
+                "external_emails_auto_sent": rep.get("external_emails_auto_sent"),
+                "outgoing_payments_executed": rep.get("outgoing_payments_executed"),
+            }
         else:
             rep = run_autonomous_quote_to_cash_flywheel(
                 allow_live=not args.offline,
@@ -62,20 +82,20 @@ def main() -> int:
                 capture_chrome=bool(args.capture_chrome),
                 sync_to_obsidian=bool(args.sync_obsidian),
             )
+            summary = {
+                "cycle": cycle,
+                "run_id": rep.get("run_id"),
+                "ok": bool(rep.get("ok")),
+                "verdict": rep.get("verdict"),
+                "sumup_net_gbp": ((rep.get("sumup_live_bank") or {}).get("payouts_summary") or {}).get("net_deposited_gbp"),
+                "q2c_gross_gbp": (rep.get("quote_to_cash_summary") or {}).get("gross_pipeline_gbp"),
+                "spam_filtered": (rep.get("mailbox_lead_qualification") or {}).get("vendor_spam_filtered_count"),
+                "director_directives": (rep.get("director_email_commands") or {}).get("directives_count"),
+                "external_emails_auto_sent": rep.get("external_emails_auto_sent"),
+                "outgoing_payments_executed": rep.get("outgoing_payments_executed"),
+            }
         last_ok = bool(rep.get("ok"))
-        summary = {
-            "cycle": cycle,
-            "run_id": rep.get("run_id"),
-            "ok": last_ok,
-            "verdict": rep.get("verdict"),
-            "sumup_net_gbp": ((rep.get("sumup_live_bank") or {}).get("payouts_summary") or {}).get("net_deposited_gbp"),
-            "q2c_gross_gbp": (rep.get("quote_to_cash_summary") or {}).get("gross_pipeline_gbp"),
-            "spam_filtered": (rep.get("mailbox_lead_qualification") or {}).get("vendor_spam_filtered_count"),
-            "director_directives": (rep.get("director_email_commands") or {}).get("directives_count"),
-            "external_emails_auto_sent": rep.get("external_emails_auto_sent"),
-            "outgoing_payments_executed": rep.get("outgoing_payments_executed"),
-        }
-        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
         if max_cycles != 0 and cycle >= max_cycles:
             break
         time.sleep(max(1.0, float(args.interval_minutes) * 60.0))
