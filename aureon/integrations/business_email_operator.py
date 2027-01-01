@@ -180,6 +180,24 @@ def list_business_drafts(*, max_drafts: int = 10) -> Dict[str, Any]:
     return {"ok": True, "account": PRIMARY_EMAIL, "count": len(drafts), "drafts": drafts, "read_only": True}
 
 
+def polish_business_email_draft_copy(*, subject: str, body: str, dialect: str = "en-GB") -> Dict[str, Any]:
+    """Run Aureon's unified Grammar, Spelling, Clarity & Human-Voice Suite on an outbound email draft."""
+    from aureon.intelligence.sovereign_writing_grammar_clarity_suite import audit_and_polish_writing
+
+    subj_res = audit_and_polish_writing(subject, mode="prompt", dialect=dialect)
+    body_res = audit_and_polish_writing(body, mode="email", dialect=dialect)
+    return {
+        "ok": bool(body_res["ok"]),
+        "dialect": dialect,
+        "polished_subject": subj_res["polished_text"],
+        "polished_body": body_res["polished_text"],
+        "overall_writing_score": body_res["after"]["overall_writing_score"],
+        "ai_screening_risk": body_res["after"]["ai_screening_risk"],
+        "changes_applied_count": subj_res["changes_applied_count"] + body_res["changes_applied_count"],
+        "body_audit": body_res,
+    }
+
+
 def create_business_email_draft(*, to: str, subject: str, body: str) -> Dict[str, Any]:
     """Create a review draft in Business Gmail without sending (always safe)."""
     return send_business_email(to=to, subject=subject, body=body, approved=False)

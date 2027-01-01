@@ -759,6 +759,30 @@ class UnifiedToolbox:
                 ),
                 ["office", "gmail", "drafts", "business_email"],
             ),
+            (
+                "office_polish_and_audit_writing",
+                "Run Aureon's unified Grammar, Spelling, Clarity, UK/US Dialect & Authentic Human-Voice Writing Suite on any email, prompt, PDF pack, grant or tender draft — eliminates typos, wordiness, and AI-screening clichés with BEFORE -> AFTER scoring.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "mode": {"type": "string", "enum": ["email", "prompt", "pdf_pack", "grant", "tender"]},
+                        "dialect": {"type": "string", "enum": ["en-GB", "en-US"]},
+                        "word_limit": {"type": "integer"},
+                    },
+                    "required": ["text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_writing_grammar_clarity_suite",
+                    fromlist=["audit_and_polish_writing"],
+                ).audit_and_polish_writing(
+                    str(a.get("text") or ""),
+                    mode=str(a.get("mode") or "email"),
+                    dialect=str(a.get("dialect") or "en-GB"),
+                    word_limit=(int(a["word_limit"]) if a.get("word_limit") else None),
+                ),
+                ["office", "grammar", "spelling", "clarity", "writing", "human_voice", "email", "grant", "tender"],
+            ),
         ]
         for s_name, s_desc, s_schema, s_fn, s_tags in [
             (
@@ -3976,6 +4000,72 @@ class UnifiedToolbox:
                     sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
                 ),
                 ["marketing_agency", "advertising", "adtech", "flagship", "cro", "mmm"],
+            ),
+            (
+                "writing_suite_scan_competitors_and_parity",
+                "Probe all 12 global Grammar, Spelling, Clarity, AI-Authenticity & Grant/Tender leaders live over HTTPS (Grammarly, LanguageTool, ProWritingAid, Hemingway, Writer.com, Wordtune, QuillBot, Originality.ai, GPTZero, Acrolinx, Loopio, Instrumentl) and run the 24-capability parity audit.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda m: {
+                        "ok": True,
+                        "competitor_recon": m.scan_writing_competitors_live(allow_network=bool(a.get("allow_network", True))),
+                        "parity_audit": m.audit_writing_suite_parity(),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_writing_grammar_clarity_suite",
+                        fromlist=["scan_writing_competitors_live", "audit_writing_suite_parity"],
+                    )
+                ),
+                ["writing_suite", "grammar", "clarity", "competitors", "parity"],
+            ),
+            (
+                "writing_suite_audit_grant_and_tender_pack",
+                "Run assessor-grade UK/EU Grant & Public Tender QA: checks strict en-GB dialect, word limits, 6/6 mandatory funding/procurement criteria, readability, and LOW automated AI-screening risk.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "doc_type": {"type": "string", "enum": ["grant", "tender"]},
+                        "dialect": {"type": "string", "enum": ["en-GB", "en-US"]},
+                        "word_limit": {"type": "integer"},
+                    },
+                    "required": ["text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_writing_grammar_clarity_suite",
+                    fromlist=["audit_grant_and_tender_pack"],
+                ).audit_grant_and_tender_pack(
+                    str(a.get("text") or ""),
+                    doc_type=str(a.get("doc_type") or "grant"),
+                    dialect=str(a.get("dialect") or "en-GB"),
+                    word_limit=int(a.get("word_limit") or 400),
+                ),
+                ["writing_suite", "grant", "tender", "rfp", "assessor", "clarity"],
+            ),
+            (
+                "run_sovereign_writing_grammar_clarity_suite",
+                "Run Aureon-OS's full Sovereign Grammar, Spelling, Clarity & Human-Voice Writing Suite live end-to-end across all 12 competitors and 5 document modes (Email, Prompt, PDF Pack, Innovate UK Grant, UK Public Tender), Universal QC, Chrome Studio, Borg/Mycelia & Obsidian Note 31.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "send_director_briefing": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_writing_grammar_clarity_suite",
+                    fromlist=["run_sovereign_writing_grammar_clarity_suite"],
+                ).run_sovereign_writing_grammar_clarity_suite(
+                    allow_network=bool(a.get("allow_network", True)),
+                    send_director_briefing=bool(a.get("send_director_briefing", False)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["writing_suite", "grammar", "spelling", "clarity", "grants", "tenders", "flagship"],
             ),
             (
                 "live_stack_status",

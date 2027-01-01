@@ -5030,6 +5030,105 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def writing_clarity_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_WRITING_CLARITY_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_writing_clarity_vault.jsonl"
+
+    @classmethod
+    def assimilate_writing_clarity_suite(
+        cls,
+        wrt_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate Sovereign Grammar, Clarity & Human-Voice Writing Suite benchmarks into Borg + Mycelia."""
+        vpath = cls.writing_clarity_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        wid = f"wrt_{hashlib.sha256(f'writing_clarity|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "writing_vault_id": wid,
+            "run_id": str(wrt_summary.get("run_id") or wid),
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "competitors_verified": int(wrt_summary.get("competitors_verified") or 0),
+            "after_parity_pct": float(wrt_summary.get("after_parity_pct") or 0.0),
+            "annual_replaced_gbp": int(wrt_summary.get("annual_replaced_gbp") or 0),
+            "mean_before_score": float(wrt_summary.get("mean_before_score") or 0.0),
+            "mean_after_score": float(wrt_summary.get("mean_after_score") or 0.0),
+            "low_ai_risk_modes": int(wrt_summary.get("low_ai_risk_modes") or 0),
+            "grant_readiness_score": float(wrt_summary.get("grant_readiness_score") or 0.0),
+            "tender_readiness_score": float(wrt_summary.get("tender_readiness_score") or 0.0),
+            "qc_mean_score": float(wrt_summary.get("qc_mean_score") or 0.0),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_writing_grammar_clarity_suite",
+                    "pinned_url": "https://aureonzorzatechnologies.pl/",
+                    "title": f"Aureon Writing, Grammar & Clarity Suite Certified ({row['mean_before_score']} -> {row['mean_after_score']}/100)",
+                    "snippet": f"Competitors={row['competitors_verified']}/12 · Replaced=£{row['annual_replaced_gbp']:,}/yr · LowAIRisk={row['low_ai_risk_modes']}/5 · Grant={row['grant_readiness_score']}% · Tender={row['tender_readiness_score']}%",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_writing_grammar_clarity_suite",
+                    topic="aureon.writing_clarity_suite.assimilated",
+                    payload={
+                        "writing_vault_id": wid,
+                        "mean_after_score": row["mean_after_score"],
+                        "low_ai_risk_modes": row["low_ai_risk_modes"],
+                        "orders": 0,
+                        "observation_only": True,
+                    },
+                )
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "writing_vault_id": wid,
+            "assimilated": True,
+            "total_records": total_rows,
+            "vault_path": str(vpath),
+            "mycelia_folded": mycelia_folded,
+        }
+
+    @classmethod
+    def recall_writing_clarity_suites(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall verified Sovereign Writing, Grammar & Clarity Suite benchmarks from Borg Vault."""
+        vpath = cls.writing_clarity_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()

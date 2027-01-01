@@ -233,6 +233,14 @@ _CORPORATE_WEBSITE_OPS_RE = re.compile(
     re.I,
 )
 
+_WRITING_GRAMMAR_CLARITY_RE = re.compile(
+    r"\b(?:(?:build|create|unify|run|test|validate)\s+(?:its\s+|the\s+|our\s+|my\s+)?(?:full\s+)?(?:sovereign\s+)?(?:gramm\w*|gammerr|gammer|spelling|clarity|clificy|writing)\s+(?:and\s+)?(?:spelling|clarity|clificy|grammar|suite|software|softwark|system)|"
+    r"(?:gramm\w*|gammerr|gammer)\s+(?:and\s+)?spelling\s+(?:and\s+)?(?:clarity|clificy)|"
+    r"(?:polish|audit|check)\s+(?:my\s+|this\s+|the\s+)?(?:grant|tender|pdf\s+pack|email)\s+(?:writing|grammar|clarity|ai\s+risk)|"
+    r"(?:sovereign\s+)?writing\s+(?:and\s+)?clarity\s+suite)\b",
+    re.I,
+)
+
 _MARKETING_ADVERTISING_COMPANY_RE = re.compile(
     r"\b(?:(?:build|create|launch|run|test|validate|operate)\s+(?:its\s+|the\s+|our\s+|my\s+)?(?:full\s+)?(?:sovereign\s+)?(?:marketing\s+(?:and|&)\s+advertis\w+|advertis\w+\s+(?:and|&)\s+marketing|marketing|advertis\w+)\s+(?:compan(?:y|ies)|agenc(?:y|ies)|system|engine|suite)|"
     r"(?:sovereign\s+)?marketing\s+(?:and|&)\s+advertis\w+\s+(?:compan(?:y|ies)|agenc(?:y|ies))|"
@@ -1055,6 +1063,43 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_8k_cinematic_system"],
             "sources": [str(vid.get("mp4_path") or ""), str((c8.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cinema_8k_system": c8},
+        }
+
+    # 8X. Sovereign Grammar, Spelling, Clarity & Human-Voice Writing Suite (Emails, Prompts, PDF Packs, Grants & Tenders)
+    if _WRITING_GRAMMAR_CLARITY_RE.search(norm):
+        from aureon.intelligence.sovereign_writing_grammar_clarity_suite import (
+            run_sovereign_writing_grammar_clarity_suite,
+        )
+
+        wants_brief = bool(re.search(r"\b(?:brief|email\s+me|gaxlec|send\s+director)\b", norm, re.I))
+        wr = run_sovereign_writing_grammar_clarity_suite(
+            allow_network=allow_network,
+            send_director_briefing=wants_brief,
+            capture_chrome=False,
+            sync_to_obsidian=False,
+        )
+        rc = wr["competitor_recon"]
+        pr = wr["parity_audit"]
+        gr = wr["grant_assessor_audit"]
+        tn = wr["tender_assessor_audit"]
+        reply = (
+            f"## Aureon Sovereign Grammar, Spelling, Clarity & Human-Voice Suite — **{wr['verdict']}**\n"
+            f"- **12 Industry Leaders Researched:** `{rc['competitors_live_verified']}/{rc['competitors_total']}` live (Grammarly, LanguageTool, ProWritingAid, Hemingway, Writer.com, Originality.ai, GPTZero, Acrolinx, Loopio, Grantable+) · Parity `{pr['before_parity_pct']}% -> {pr['after_parity_pct']}%` · `£{pr['annual_writing_saas_replaced_gbp']:,}/yr` replaced\n"
+            f"- **5-Mode Editorial Lift:** `{wr['mean_before_score']}/100 -> {wr['mean_after_score']}/100` across Email, Prompt, PDF Pack, Innovate UK Grant & UK Public Tender · **`{wr['low_ai_risk_modes']}/5` LOW automated AI-screening risk**\n"
+            f"- **Grant & Tender Assessor QA (`en-GB`):** Grant `{gr['assessor_readiness_score']}%` (`{gr['criteria_met']}/{gr['criteria_total']}` criteria) · Tender `{tn['assessor_readiness_score']}%` (`{tn['criteria_met']}/{tn['criteria_total']}` criteria)\n"
+            f"- **Universal QC Gate:** `{wr['universal_qc_gate']['passed']}/{wr['universal_qc_gate']['total']}` ({wr['universal_qc_gate']['mean_score']}/100) · Unified across `office_polish_and_audit_writing` & `business_email_operator`"
+        )
+        return {
+            "ok": bool(wr.get("ok")),
+            "mode": "sovereign_writing_grammar_clarity_suite",
+            "reply": reply,
+            "tools": [
+                "run_sovereign_writing_grammar_clarity_suite",
+                "office_polish_and_audit_writing",
+                "writing_suite_audit_grant_and_tender_pack",
+            ],
+            "sources": [str((wr.get("studio_ui") or {}).get("html_path") or "")],
+            "extra": {"writing_clarity_suite": wr},
         }
 
     # 8W. Sovereign Full Marketing & Advertising Company (12 MarTech Competitors + 5 Ad Creatives + CRO/MMM + Shapley)
