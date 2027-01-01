@@ -2555,6 +2555,50 @@ class UnifiedToolbox:
                 ["cad", "bim", "studio", "autocad", "revit", "solidworks", "blueprints"],
             ),
             (
+                "list_4k_showcase_chapters",
+                "Inspect the 10-chapter Aureon-OS 4K UHD Cinematic Showcase blueprint (real studio assets, buyer use cases, exact aureon.cmd commands & step-by-step instructions).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda a: {
+                    "ok": True,
+                    "chapters": [
+                        {k: str(v) if hasattr(v, 'parts') else v for k, v in ch.items()}
+                        for ch in __import__(
+                            "aureon.intelligence.sovereign_4k_showcase_cinema",
+                            fromlist=["build_showcase_chapters"],
+                        ).build_showcase_chapters()
+                    ],
+                },
+                ["4k", "showcase", "walkthrough", "playbook", "chapters"],
+            ),
+            (
+                "produce_sovereign_4k_cinematic_showcase",
+                "Produce Aureon-OS's true 4K UHD (3840x2160, 24fps, NVENC/H.264, Kokoro dual-host narration + sidechain cinema score) 10-chapter complex cinematic showcase, user playbook PDF/MD, SRT/EDL, Chrome portal & Universal QC Gate.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "width": {"type": "integer"},
+                        "height": {"type": "integer"},
+                        "fps": {"type": "integer"},
+                        "synthesize_voices": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_4k_showcase_cinema",
+                    fromlist=["produce_sovereign_4k_cinematic_showcase"],
+                ).produce_sovereign_4k_cinematic_showcase(
+                    width=int(a.get("width") or 3840),
+                    height=int(a.get("height") or 2160),
+                    fps=int(a.get("fps") or 24),
+                    synthesize_voices=bool(a.get("synthesize_voices", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["4k", "uhd", "cinema", "showcase", "walkthrough", "playbook", "nvenc"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

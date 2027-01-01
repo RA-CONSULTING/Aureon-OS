@@ -178,6 +178,11 @@ _CAD_BIM_STUDIO_RE = re.compile(
     re.I,
 )
 
+_SHOWCASE_4K_RE = re.compile(
+    r"\b(?:create|produce|render|make|build)\s+(?:a\s+|the\s+)?4k\s+(?:cinematic\s+)?(?:showcase|walkthrough|walk[- ]?through|demo\s+video|product\s+showcase)\b",
+    re.I,
+)
+
 _COMPILED_POLYGLOT_BUILD_RE = re.compile(
     r"\b(?:build|create|make|develop|forge|generate|architect)\b[^.?!]{0,95}"
     r"\b(?:service|microservice|backend|platform|system|app|application|saas|crm|engine|api|server|pipeline|gateway|dashboard|game|simulator)\b",
@@ -812,6 +817,25 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_cad_bim_studio"],
             "sources": [str((cad.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"cad_bim_report": cad},
+        }
+
+    # 8M. Sovereign 4K UHD Cinematic Product Showcase & User Playbook
+    if _SHOWCASE_4K_RE.search(norm):
+        from aureon.intelligence.sovereign_4k_showcase_cinema import produce_sovereign_4k_cinematic_showcase
+
+        sh = produce_sovereign_4k_cinematic_showcase(width=3840, height=2160, fps=24, synthesize_voices=True, capture_chrome=True, sync_to_obsidian=False)
+        reply = (
+            f"## Aureon-OS 4K UHD Cinematic Showcase — **{sh['verdict']}**\n"
+            f"- **Master Video:** `{sh['resolution']}` @ `{sh['fps']}fps` ({sh['duration_sec']}s · {sh['mp4_size_mb']} MB · `{sh['encoder_used']}`) -> `{sh['mp4_path']}`\n"
+            f"- **Universal QC:** Video `{sh['video_qc']['score']}/100` · Audio `{sh['audio_qc']['score']}/100` · Playbook PDF `{sh['companion_docs']['playbook_pdf']}`"
+        )
+        return {
+            "ok": bool(sh.get("ok")),
+            "mode": "sovereign_4k_showcase_cinema",
+            "reply": reply,
+            "tools": ["produce_sovereign_4k_cinematic_showcase"],
+            "sources": [str(sh.get("mp4_path") or ""), str((sh.get("portal_ui") or {}).get("html_path") or "")],
+            "extra": {"showcase_4k": sh},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

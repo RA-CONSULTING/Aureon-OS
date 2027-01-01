@@ -4073,6 +4073,92 @@ class BorgReplicatorEngine:
         return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
 
     @staticmethod
+    def showcase_4k_vault_path(vault_path: Path | None = None) -> Path:
+        if vault_path is not None:
+            return Path(vault_path)
+        env_p = os.environ.get("AUREON_BORG_4K_SHOWCASE_VAULT_PATH", "").strip()
+        if env_p:
+            return Path(env_p)
+        return REPO_ROOT / "state" / "borg_4k_showcases_vault.jsonl"
+
+    @classmethod
+    def assimilate_4k_showcase(
+        cls,
+        showcase_summary: Dict[str, Any],
+        *,
+        vault_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Assimilate 4K UHD Cinematic Product Showcase & User Playbook builds into Borg + 64-Bit Mycelia + ThoughtBus."""
+        vpath = cls.showcase_4k_vault_path(vault_path)
+        vpath.parent.mkdir(parents=True, exist_ok=True)
+        res_s = str(showcase_summary.get("resolution") or "3840x2160")
+        sid = f"show4k_{hashlib.sha256(f'{res_s}|{time.time_ns()}'.encode()).hexdigest()[:12]}"
+        row = {
+            "showcase_id": sid,
+            "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "resolution": res_s,
+            "fps": int(showcase_summary.get("fps") or 24),
+            "duration_sec": float(showcase_summary.get("duration_sec") or 0.0),
+            "encoder": str(showcase_summary.get("encoder") or "h264_nvenc"),
+            "chapters_count": int(showcase_summary.get("chapters_count") or 10),
+            "video_qc_score": float(showcase_summary.get("video_qc_score") or 0.0),
+            "audio_qc_score": float(showcase_summary.get("audio_qc_score") or 0.0),
+            "mp4_path": str(showcase_summary.get("mp4_path") or ""),
+            "portal_html": str(showcase_summary.get("portal_html") or ""),
+            "orders": 0,
+            "observation_only": True,
+        }
+        with vpath.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        total_rows = sum(1 for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+
+        mycelia_folded = False
+        try:
+            from aureon.intelligence.live_knowledge_streamer import get_live_topological_world_memory
+
+            lwm_r = get_live_topological_world_memory().ingest_layer01_record(
+                {
+                    "layer": "Layer 01",
+                    "source": "sovereign_4k_showcase_cinema",
+                    "pinned_url": "https://github.com/RA-CONSULTING/Aureon-OS",
+                    "title": f"Aureon-OS {row['resolution']} 4K Cinematic Showcase Certified ({row['chapters_count']} Chapters)",
+                    "snippet": f"Video QC {row['video_qc_score']}/100 · Audio QC {row['audio_qc_score']}/100 · {row['duration_sec']}s via {row['encoder']}",
+                    "observedAt": row["recorded_utc"],
+                    "retrievedAt": row["recorded_utc"],
+                    "stale": False,
+                    "orders": 0,
+                    "observation_only": True,
+                }
+            )
+            mycelia_folded = bool(lwm_r.get("ok"))
+        except Exception:
+            pass
+
+        try:
+            from aureon.core.aureon_thought_bus import Thought, get_thought_bus
+
+            get_thought_bus().publish(
+                Thought(
+                    source="sovereign_4k_showcase_cinema",
+                    topic="aureon.showcase_4k.produced",
+                    payload={"showcase_id": sid, "resolution": row["resolution"], "video_qc_score": row["video_qc_score"], "orders": 0, "observation_only": True},
+                )
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "showcase_id": sid, "assimilated": True, "total_showcases": total_rows, "vault_path": str(vpath), "mycelia_folded": mycelia_folded}
+
+    @classmethod
+    def recall_4k_showcases(cls, *, limit: int = 5, vault_path: Path | None = None) -> Dict[str, Any]:
+        """Recall 4K UHD Cinematic Showcase releases from Borg Vault."""
+        vpath = cls.showcase_4k_vault_path(vault_path)
+        if not vpath.is_file():
+            return {"ok": True, "total_in_vault": 0, "matches": []}
+        rows = [json.loads(ln) for ln in vpath.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        return {"ok": True, "vault_path": str(vpath), "total_in_vault": len(rows), "matches": list(reversed(rows[-max(1, int(limit)) :]))}
+
+    @staticmethod
     def read_collective_ledger(*, limit: int = 25) -> Dict[str, Any]:
         """Read recent auditable write-back records from `state/assimilated_knowledge.jsonl`."""
         p = assimilation_ledger_path()
