@@ -270,8 +270,42 @@ def _load_custom_mailbox_runtime(service: str = "business_imap_smtp") -> Dict[st
     }
 
 
+def _open_imap(cfg: Dict[str, str], ctx: ssl.SSLContext, timeout: float) -> imaplib.IMAP4:
+    """Connect to IMAP with strict TLS (STARTTLS on 143, or SSL on 993 with strict STARTTLS 143 fallback)."""
+    port = int(cfg["imap_port"])
+    if port == 143:
+        conn = imaplib.IMAP4(cfg["imap_host"], 143, timeout=timeout)
+        conn.starttls(ssl_context=ctx)
+        return conn
+    try:
+        return imaplib.IMAP4_SSL(cfg["imap_host"], port, ssl_context=ctx, timeout=timeout)
+    except ssl.SSLCertVerificationError:
+        conn = imaplib.IMAP4(cfg["imap_host"], 143, timeout=timeout)
+        conn.starttls(ssl_context=ctx)
+        return conn
+
+
+def _open_smtp(cfg: Dict[str, str], ctx: ssl.SSLContext, timeout: float) -> smtplib.SMTP:
+    """Connect to SMTP with strict TLS (STARTTLS on 587, or SSL on 465 with strict STARTTLS 587 fallback)."""
+    port = int(cfg["smtp_port"])
+    if port == 587:
+        conn = smtplib.SMTP(cfg["smtp_host"], 587, timeout=timeout)
+        conn.ehlo()
+        conn.starttls(context=ctx)
+        conn.ehlo()
+        return conn
+    try:
+        return smtplib.SMTP_SSL(cfg["smtp_host"], port, context=ctx, timeout=timeout)
+    except ssl.SSLCertVerificationError:
+        conn = smtplib.SMTP(cfg["smtp_host"], 587, timeout=timeout)
+        conn.ehlo()
+        conn.starttls(context=ctx)
+        conn.ehlo()
+        return conn
+
+
 def test_custom_domain_mailbox_connection(*, service: str = "business_imap_smtp", timeout: float = 12.0) -> Dict[str, Any]:
-    """Read-only live authentication check for custom-domain IMAP4_SSL & SMTP_SSL (from OS vault)."""
+    """Read-only live authentication check for custom-domain IMAP & SMTP with strict TLS (from OS vault)."""
     cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {
@@ -286,7 +320,7 @@ def test_custom_domain_mailbox_connection(*, service: str = "business_imap_smtp"
     inbox_count = 0
     errors: List[str] = []
     try:
-        with imaplib.IMAP4_SSL(cfg["imap_host"], int(cfg["imap_port"]), ssl_context=ctx, timeout=timeout) as imap:
+        with _open_imap(cfg, ctx, timeout) as imap:
             imap.login(cfg["user"], cfg["password"])
             typ, data = imap.select("INBOX", readonly=True)
             if typ == "OK" and data and data[0]:
@@ -296,7 +330,7 @@ def test_custom_domain_mailbox_connection(*, service: str = "business_imap_smtp"
         errors.append(f"IMAP: {type(exc).__name__}: {str(exc)[:120]}")
 
     try:
-        with smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"]), context=ctx, timeout=timeout) as smtp:
+        with _open_smtp(cfg, ctx, timeout) as smtp:
             smtp.login(cfg["user"], cfg["password"])
             smtp_ok = True
     except Exception as exc:
@@ -316,14 +350,14 @@ def test_custom_domain_mailbox_connection(*, service: str = "business_imap_smtp"
 
 
 def monitor_custom_domain_inbox(*, service: str = "business_imap_smtp", max_messages: int = 15, timeout: float = 15.0) -> Dict[str, Any]:
-    """Read-only IMAP4_SSL monitor & priority triage for a custom-domain business mailbox."""
+    """Read-only IMAP monitor & priority triage for a custom-domain business mailbox (strict TLS)."""
     cfg = _load_custom_mailbox_runtime(service)
     if cfg is None:
         return {"ok": False, "configured": False, "error": "Custom-domain mailbox not configured.", "messages": []}
     ctx = ssl.create_default_context()
     rows: List[Dict[str, str]] = []
     try:
-        with imaplib.IMAP4_SSL(cfg["imap_host"], int(cfg["imap_port"]), ssl_context=ctx, timeout=timeout) as imap:
+        with _open_imap(cfg, ctx, timeout) as imap:
             imap.login(cfg["user"], cfg["password"])
             imap.select("INBOX", readonly=True)
             typ, data = imap.search(None, "ALL")
@@ -360,7 +394,7 @@ def monitor_custom_domain_inbox(*, service: str = "business_imap_smtp", max_mess
 
 
 def send_custom_domain_email(*, to: str, subject: str, body: str, service: str = "business_imap_smtp", approved: bool = False, timeout: float = 20.0) -> Dict[str, Any]:
-    """Send from custom-domain mailbox via SMTP_SSL (fail-closed unless approved=True)."""
+    """Send from custom-domain mailbox via SMTP with strict TLS (fail-closed unless approved=True)."""
     if not approved:
         return {
             "ok": False,
@@ -380,7 +414,7 @@ def send_custom_domain_email(*, to: str, subject: str, body: str, service: str =
     msg.set_content(str(body or ""))
     ctx = ssl.create_default_context()
     try:
-        with smtplib.SMTP_SSL(cfg["smtp_host"], int(cfg["smtp_port"]), context=ctx, timeout=timeout) as smtp:
+        with _open_smtp(cfg, ctx, timeout) as smtp:
             smtp.login(cfg["user"], cfg["password"])
             smtp.send_message(msg)
         return {"ok": True, "action": "sent", "to": to, "subject": subject, "approved_by_human": True, "secrets_exposed": False}
