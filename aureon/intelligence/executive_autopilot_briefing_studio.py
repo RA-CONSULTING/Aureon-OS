@@ -852,7 +852,7 @@ def compose_formal_corporate_email(
           <!-- Live Cryptographic Metadata & UK GDPR Strip -->
           <tr>
             <td style="background:#f8fafc;padding:14px 26px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;line-height:1.55;">
-              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; CEO Brief <code>{html_lib.escape(str(ceo_meta.get('brief_id', run_id)))} (~{ceo_meta.get('read_time_sec', 60)}s read · {ceo_meta.get('compressed_items', 0)} routine rows compressed)</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 390)} tools / 7 layers</code> &nbsp;·&nbsp; Active Universal QC <code>ON</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
+              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; CEO Brief <code>{html_lib.escape(str(ceo_meta.get('brief_id', run_id)))} (~{ceo_meta.get('read_time_sec', 60)}s read · {ceo_meta.get('compressed_items', 0)} routine rows compressed)</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 396)} tools / 7 layers</code> &nbsp;·&nbsp; Active Universal QC <code>ON</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
               <div style="margin-top:5px;">Controller: R&amp;A Consulting and Brokerage Services Ltd (NI696693, 1 Quadrant Place, Belfast, BT12 4HX). Governed by UK GDPR, Data Protection Act 2018 (DPA 2018), Data (Use and Access) Act 2025 (DUAA 2025) &amp; Companies (Trading Disclosures) Regulations 2008. DSAR Desk: admin@aureonzorzatechnologies.pl · Full Notice: https://aureonzorzatechnologies.pl/privacy.html</div>
             </td>
           </tr>
@@ -898,7 +898,7 @@ def compose_formal_corporate_email(
         "X-Aureon-Merchant-Code": "MSAGM9YS",
         "X-Aureon-Autopilot-Policy": autopilot_mode,
         "X-Aureon-Run-ID": run_id,
-        "X-Aureon-Arsenal": f"{kpi.get('total_tools', 390)}_tools_7_layers",
+        "X-Aureon-Arsenal": f"{kpi.get('total_tools', 396)}_tools_7_layers",
         "X-Aureon-CEO-Brief-ID": str(ceo_meta.get("brief_id") or run_id),
         "X-Aureon-CEO-Read-Time-Sec": str(ceo_meta.get("read_time_sec") or 60),
         "X-Aureon-5WH-DB-Records": str(ceo_meta.get("total_db_records") or 0),
@@ -1021,7 +1021,7 @@ def run_executive_autopilot_briefing_studio(
         "portals_live": int(pr["portals_live_verified"]),
         "spam_filtered": int(lq["vendor_spam_filtered_count"]),
         "security_alerts": int(lq["security_alerts_count"]),
-        "total_tools": 390,
+        "total_tools": 396,
     }
 
     # 2b. Synchronize CEO 5W+H Operational Database & Forge 2-Page Ed25519 CEO Pack PDF + 5-Sheet Excel Ledger

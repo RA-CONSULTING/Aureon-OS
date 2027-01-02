@@ -46,6 +46,7 @@ def main() -> int:
     ap.add_argument("--omnilayer-qc-compliance", action="store_true", help="Verify active Universal QC & UK GDPR output data compliance across all 7 OS layers, 7 outbound channels & Design Specs")
     ap.add_argument("--calendar-monitor-sync", action="store_true", help="Continuously monitor all 5 business mailboxes for .ics RSVPs, cancellations, reschedules & slot-booking requests and update unified calendars")
     ap.add_argument("--ceo-5wh-pack", action="store_true", help="Continuously synchronize the CEO 5W+H Operational Database (Time/Who/What/Where/When/How, Replies/Outcomes, Builds & Agents) and mint anti-overload CEO Pack PDF/XLSX/DOCX")
+    ap.add_argument("--hnc-snr-agi-monitor", action="store_true", help="Continuously monitor Company-Wide HNC Signal-to-Noise Ratio, run Kaizen SNR self-healing, and govern 16-Squad Tier-5 AGI Level-of-Authority")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -261,6 +262,21 @@ def main() -> int:
                 "verdict": cal_rep.get("verdict"),
                 "active_bookings": (cal_rep.get("calendar_summary") or {}).get("active_bookings_count"),
                 "mailboxes_monitored": (cal_rep.get("mailbox_monitor_sync") or {}).get("mailboxes_checked"),
+            }
+        if args.hnc_snr_agi_monitor or not args.offline:
+            from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (
+                compute_company_wide_hnc_snr_and_agi_authority,
+                run_autonomous_kaizen_snr_self_improvement_loop,
+            )
+
+            kz = run_autonomous_kaizen_snr_self_improvement_loop() if (cycle == 1 or cycle % 2 == 0) else {"ok": True}
+            hs = compute_company_wide_hnc_snr_and_agi_authority()
+            summary["hnc_company_snr_and_agi_authority"] = {
+                "ok": bool(hs.get("ok") and kz.get("ok")),
+                "company_kalman_snr_db": hs.get("company_wide_kalman_snr_db"),
+                "shannon_bits_per_cycle": hs.get("company_shannon_capacity_bits_per_cycle"),
+                "kuramoto_r": (hs.get("kuramoto_16squad_synchrony") or {}).get("kuramoto_r"),
+                "tier5_agi_squads": hs.get("tier5_organizational_agi_squads"),
             }
         if args.ceo_5wh_pack or not args.offline:
             from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (

@@ -5948,6 +5948,102 @@ class UnifiedToolbox:
                 ["ceo_brief", "send", "director", "gaxlec", "pack", "flagship"],
             ),
             (
+                "hnc_agi_compute_company_wide_snr",
+                "Compute live company-wide HNC Research-Backed Signal-to-Noise Ratio (`SNR_dB`), 1D Kalman-denoised SNR, Shannon autonomous decision channel capacity (`bits/cycle`), Kuramoto 16-squad phase synchrony `R`, Jensen-Shannon 7-layer drift `D_JS`, and Master Equation operational coupling across all 7 OS layers, 6 divisions, 6 business channels, and 16 agent squads.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                    fromlist=["compute_company_wide_hnc_snr_and_agi_authority"],
+                ).compute_company_wide_hnc_snr_and_agi_authority(),
+                ["hnc", "snr", "agi", "analytics", "kalman", "shannon", "kuramoto"],
+            ),
+            (
+                "hnc_agi_get_squad_authority_matrix",
+                "Return the live 16-Squad Dynamic 5-Tier AGI Level-of-Authority (LoA) Matrix (`TIER_1_EMERGING_ASSISTED` .. `TIER_5_ORGANIZATIONAL_AGI_AUTONOMY`), earned Kalman SNR, QC scores, and immutable UK statutory safety floor.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                    fromlist=["SovereignHNCCompanySNRLedgerDB", "compute_company_wide_hnc_snr_and_agi_authority"],
+                ).compute_company_wide_hnc_snr_and_agi_authority()["ledger"],
+                ["hnc", "agi", "authority", "squads", "autonomy", "tiers"],
+            ),
+            (
+                "hnc_agi_evaluate_authority_and_plan",
+                "Run HNC World-Model Counterfactual Planning (pruning noisy/low-SNR or unsafe candidate plans) and evaluate Dynamic SNR-Gated AGI Level-of-Authority for a target squad and action.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "goal": {"type": "string"},
+                        "squad_id": {"type": "string"},
+                        "effect": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda mod: {
+                        "ok": True,
+                        "world_model_plan": mod.plan_with_hnc_world_model_counterfactuals(
+                            str(a.get("goal") or "Execute verified high-SNR multi-squad business objective")
+                        ),
+                        "authority_gate": mod.evaluate_dynamic_agi_authority_gate(
+                            squad_id=str(a.get("squad_id") or "S01_executive_strategy"),
+                            action_description=str(a.get("goal") or "Execute verified high-SNR multi-squad business objective"),
+                            effect=str(a.get("effect") or "read_only"),
+                        ),
+                    }
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                        fromlist=["plan_with_hnc_world_model_counterfactuals", "evaluate_dynamic_agi_authority_gate"],
+                    )
+                ),
+                ["hnc", "agi", "world_model", "counterfactual", "authority", "planning"],
+            ),
+            (
+                "hnc_agi_run_kaizen_snr_self_heal",
+                "Detect the lowest-SNR company channel or agent squad, execute live stabilizing & Borg memory-consolidation tools across UnifiedToolbox, and verify Kalman SNR self-healing.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                    fromlist=["run_autonomous_kaizen_snr_self_improvement_loop"],
+                ).run_autonomous_kaizen_snr_self_improvement_loop(),
+                ["hnc", "agi", "kaizen", "snr", "self_heal", "denoising"],
+            ),
+            (
+                "hnc_agi_benchmark_vs_industry_standards",
+                "Probe 12 global AGI & enterprise agentic leaders live over HTTPS, ground in 81-DOI HNC Zenodo research, and run the 8-Axis Empirical AGI Outperformance Benchmark (tool mastery, company SNR, world-model planning, dynamic noise de-escalation, 28 native compilers, Kuramoto synchrony, statutory safety, sovereign economics).",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                    fromlist=["run_empirical_8axis_agi_outperformance_benchmark"],
+                ).run_empirical_8axis_agi_outperformance_benchmark(
+                    allow_network=bool(a.get("allow_network", True))
+                ),
+                ["hnc", "agi", "benchmark", "market_research", "industry_standards"],
+            ),
+            (
+                "hnc_agi_run_full_company_snr_and_agi_suite",
+                "Execute Aureon's complete Company-Wide HNC Research-Backed SNR Analytics, Kaizen Self-Healing, 12-Leader AGI Market Research, 8-Axis Outperformance Benchmark & Ed25519 Report Forge (2-Page PDF + 5-Sheet XLSX + Modern Web Guidance HTML + 4-Panel PNG + Obsidian Note 55).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine",
+                    fromlist=["run_sovereign_hnc_company_snr_and_agi_suite"],
+                ).run_sovereign_hnc_company_snr_and_agi_suite(
+                    allow_network=bool(a.get("allow_network", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["hnc", "snr", "agi", "authority", "benchmark", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
@@ -6216,6 +6312,23 @@ class UnifiedToolbox:
                 payload["omnilayer_qc_and_compliance"] = oqc_rcpt
             except Exception:
                 pass
+            if not entry.name.startswith("hnc_agi_"):
+                try:
+                    from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (
+                        meter_tool_execution_hnc_snr,
+                    )
+
+                    _oqc = payload.get("omnilayer_qc_and_compliance") or {}
+                    payload["hnc_snr_and_agi_authority"] = meter_tool_execution_hnc_snr(
+                        tool_name=entry.name,
+                        layer=entry.layer,
+                        tool_ok=ok_flag,
+                        duration_ms=dur_ms,
+                        qc_score=float(_oqc.get("qc_score") or 98.0),
+                        compliance_score=float(_oqc.get("compliance_score") or 100.0),
+                    )
+                except Exception:
+                    pass
             return payload
         except Exception as exc:
             return {

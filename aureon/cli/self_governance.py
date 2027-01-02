@@ -157,6 +157,19 @@ class SovereignSelfGovernanceEngine:
     # Live Organism & Conscience Telemetry Snapshot
     # ─────────────────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _read_hnc_snr_agi_beacon() -> Dict[str, Any]:
+        try:
+            import json
+            from pathlib import Path
+
+            bp = Path(__file__).resolve().parents[2] / "state" / "hnc_company_snr_and_agi_authority" / "live_hnc_snr_agi_beacon.json"
+            if bp.is_file():
+                return json.loads(bp.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            pass
+        return {"available": False, "note": "Run hnc_agi_compute_company_wide_snr to populate live company SNR beacon."}
+
     def status(self) -> Dict[str, Any]:
         """Return live telemetry across HNC, 9-Node Auris, QueenConscience, Pillars, Evolution Flow, & Heart."""
         org_dict: Dict[str, Any] = {}
@@ -239,6 +252,7 @@ class SovereignSelfGovernanceEngine:
                 "alive": alive,
                 "love": love,
             },
+            "hnc_company_snr_and_agi_authority": self._read_hnc_snr_agi_beacon(),
         }
 
     # ─────────────────────────────────────────────────────────────────────
