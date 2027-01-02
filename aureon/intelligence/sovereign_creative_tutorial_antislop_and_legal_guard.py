@@ -1816,6 +1816,12 @@ def publish_online_buyer_tutorials_hub(
 """
     (tut_dir / "index.html").write_text(hub_html, encoding="utf-8")
     staged_files.append("software/tutorials/index.html")
+    smap_p = wroot / "sitemap.xml"
+    if smap_p.is_file():
+        smap_txt = smap_p.read_text(encoding="utf-8")
+        if "https://aureonzorzatechnologies.pl/software/tutorials/" not in smap_txt:
+            smap_txt = smap_txt.replace("</urlset>", "  <url>\n    <loc>https://aureonzorzatechnologies.pl/software/tutorials/</loc>\n  </url>\n</urlset>", 1)
+            smap_p.write_text(smap_txt, encoding="utf-8")
 
     # Link `/software/index.html` to `tutorials/` and 4-page Illustrated Buyer Manuals!
     sw_idx = soft_dir / "index.html"
