@@ -131,7 +131,7 @@ DASHBOARD_HTML = r"""<!doctype html>
           <span class="mono-badge" id="auto-badge">AUTOPILOT --</span>
         </div>
         <h1>Aureon-OS Unified 7-Layer Real-Time Revenue Mission Control</h1>
-        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 396 Unified Tools · 16 Tier-5 AGI Squads · HNC Kalman SNR · CEO 5W+H Briefs · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
+        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 402 Unified Tools · 16 Tier-5 AGI Squads · 7-Layer Software Factory · HNC Kalman SNR · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
       </div>
       <div class="controls">
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
@@ -139,6 +139,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" class="btn good" id="btn-cycle">Fire Full Live Cycle</button>
         <button type="button" class="btn primary" id="btn-ceo-pack">Mint &amp; Send CEO 5W+H Pack</button>
         <button type="button" class="btn good" id="btn-hnc-agi">Run HNC SNR &amp; AGI Benchmark</button>
+        <button type="button" class="btn primary" id="btn-factory">Manufacture Software Catalog</button>
         <button type="button" class="btn" id="btn-sync-cal">Sync 5 Calendars</button>
         <button type="button" class="btn warn" id="btn-urgency">Sync Cost &amp; Urgency</button>
         <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
@@ -177,6 +178,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" role="tab" id="t-calendar" aria-selected="false">Unified Calendar &amp; Slots</button>
         <button type="button" role="tab" id="t-ceobrief" aria-selected="false">CEO 5W+H Brief &amp; Pack</button>
         <button type="button" role="tab" id="t-hncagi" aria-selected="false">HNC SNR &amp; AGI Authority</button>
+        <button type="button" role="tab" id="t-factory" aria-selected="false">Software Factory &amp; Store</button>
       </div>
 
       <div role="tabpanel" aria-labelledby="t-outreach" tabindex="0">
@@ -292,6 +294,21 @@ DASHBOARD_HTML = r"""<!doctype html>
             <table style="--label-2:'Scope / Squad';--label-3:'Kalman SNR &amp; Score';--label-4:'Authority / Evidence';">
               <thead><tr><th>Kind &amp; Key</th><th>Channel / AGI Axis / Agent Squad</th><th>HNC Kalman SNR / Benchmark</th><th>Earned AGI Authority &amp; Empirical Proof</th></tr></thead>
               <tbody id="tb-hncagi"><tr><td colspan="4">Loading HNC Company-Wide SNR &amp; AGI Telemetry...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="t-factory" hidden="until-found">
+        <div class="tab-inner">
+          <div class="banner" id="factory-banner" style="margin-bottom:0.75rem;border-color:#38bdf8;background:#0b1930;">
+            <span id="factory-summary" style="color:#e2e8f0;font-weight:700;">Loading 7-Layer Enterprise Software Production Factory &amp; Multi-Marketplace Catalog...</span>
+            <span class="mono-badge" id="factory-badge">--</span>
+          </div>
+          <div tabindex="0" role="region" aria-label="Enterprise Software Production Factory and Marketplace Catalog" class="table-wrapper">
+            <table style="--label-2:'Enterprise Suite / Marketplace';--label-3:'Commercial Pricing &amp; Stack';--label-4:'7-Stage Verification &amp; Links';">
+              <thead><tr><th>Product / Listing ID</th><th>Enterprise Software Solution / Marketplace</th><th>14d Free Trial &amp; Enterprise SKU</th><th>7-Stage Gate, Storefront &amp; SumUp Checkout</th></tr></thead>
+              <tbody id="tb-factory"><tr><td colspan="4">Loading Enterprise Software Factory catalog...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -501,6 +518,25 @@ DASHBOARD_HTML = r"""<!doctype html>
       </tr>`).join('');
       document.getElementById('tb-hncagi').innerHTML = (axHtml + chHtml + sqHtml) || '<tr><td colspan="4">Click "Run HNC SNR & AGI Benchmark" to compute live telemetry.</td></tr>';
 
+      const sf = st.software_factory || {};
+      if (sf.ok) {
+        document.getElementById('factory-summary').textContent = `${sf.products_certified_7of7 || 0}/${sf.products_count || 0} Full-Stack Enterprise Software Suites 7/7 Certified (£${Number(sf.single_seat_catalog_bundle_gbp || 0).toLocaleString('en-GB')} SKU Bundle + £0 14-Day Free Trials) · Storefront: ${sf.storefront_live_url || 'https://aureonzorzatechnologies.pl/software/'}`;
+        document.getElementById('factory-badge').textContent = `Mean QC ${Number(sf.mean_verification_score || 100).toFixed(1)}% · ${sf.marketplace_bundles_count || 0} Marketplace Packs`;
+      }
+      const sfProdHtml = (sf.products || []).map((p) => `<tr>
+        <th><span class="pill good">SUITE · 7/7 PASS</span><div class="sub"><code>${esc(p.product_id)}</code></div></th>
+        <td><strong>${esc(p.title)}</strong><div class="sub">${esc(p.tagline)}</div></td>
+        <td><strong>£0 Free Trial</strong> (${esc(p.trial_days)}d) / <strong>£${Number(p.price_gbp || 0).toLocaleString('en-GB')}</strong><div class="sub">Native <code>${esc((p.native_lang || '').toUpperCase())}</code> + Python HTTP + SQLite WAL</div></td>
+        <td><a href="${esc(sf.storefront_live_url || 'https://aureonzorzatechnologies.pl/software/')}" target="_blank" rel="noopener noreferrer">Open Storefront</a> · <a href="${esc(p.sumup_checkout_url)}" target="_blank" rel="noopener noreferrer">Live SumUp Pay</a><div class="sub">SHA256: ${esc((p.sha256_seal || '').slice(0, 16))}...</div></td>
+      </tr>`).join('');
+      const sfMpHtml = (sf.marketplace_bundles || []).map((b) => `<tr>
+        <th><span class="pill info">${esc(b.platform_type)}</span><div class="sub"><code>${esc(b.marketplace_id)}</code></div></th>
+        <td><strong>${esc(b.marketplace_name)}</strong><div class="sub">Suite: <code>${esc(b.slug)}</code></div></td>
+        <td><span class="pill good">${esc(b.listing_status)}</span></td>
+        <td><a href="${esc(b.target_url)}" target="_blank" rel="noopener noreferrer">${esc(b.target_url)}</a></td>
+      </tr>`).join('');
+      document.getElementById('tb-factory').innerHTML = (sfProdHtml + sfMpHtml) || '<tr><td colspan="4">Click "Manufacture Software Catalog" to build &amp; verify all 3 Enterprise Software Suites.</td></tr>';
+
       const lm = st.layers_matrix || [];
       const oq = st.omnilayer_compliance_and_qc || {};
       document.getElementById('tb-unified').innerHTML = lm.map((row) => `<tr>
@@ -577,6 +613,7 @@ DASHBOARD_HTML = r"""<!doctype html>
     document.getElementById('btn-cycle').addEventListener('click', () => postAction('/api/actions/run-cycle'));
     document.getElementById('btn-ceo-pack').addEventListener('click', () => postAction('/api/actions/generate-ceo-pack', { send_email: true }));
     document.getElementById('btn-hnc-agi').addEventListener('click', () => postAction('/api/actions/run-hnc-agi-snr'));
+    document.getElementById('btn-factory').addEventListener('click', () => postAction('/api/actions/run-software-factory'));
     document.getElementById('btn-sync-cal').addEventListener('click', () => postAction('/api/actions/sync-calendars'));
     document.getElementById('tb-calendar').addEventListener('click', (ev) => {
       const bBtn = ev.target.closest('button[data-book-utc]');
@@ -702,6 +739,25 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/run-software-factory":
+            from aureon.intelligence.sovereign_enterprise_software_production_factory import (
+                run_sovereign_enterprise_software_production_factory,
+            )
+
+            fr = run_sovereign_enterprise_software_production_factory(
+                allow_network=True,
+                allow_live_sumup=True,
+                publish_to_website=True,
+                upload_to_gdrive=False,
+                sync_to_obsidian=True,
+            )
+            bc = fr.get("beacon") or {}
+            self._send_json({
+                "ok": bool(fr.get("ok")),
+                "message": f"Manufactured & 7/7-verified {bc.get('products_certified_7of7')}/{bc.get('products_count')} Enterprise Software Suites (£{bc.get('single_seat_catalog_bundle_gbp')} bundle + 14d Free Trials) · {bc.get('marketplace_bundles_count')} marketplace packs ready.",
+            })
             return
 
         if parsed.path == "/api/actions/run-hnc-agi-snr":

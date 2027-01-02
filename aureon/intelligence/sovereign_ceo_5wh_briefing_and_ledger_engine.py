@@ -734,6 +734,30 @@ def synchronize_ceo_5wh_database_from_live_systems(
     except Exception:
         pass
 
+    sf_db = REPO_ROOT / "state" / "software_production_factory" / "software_production_factory.db"
+    if sf_db.is_file():
+        try:
+            with sqlite3.connect(str(sf_db)) as con:
+                con.row_factory = sqlite3.Row
+                for sp in con.execute("SELECT * FROM software_products_catalog ORDER BY price_gbp DESC LIMIT 6").fetchall():
+                    pr = dict(sp)
+                    tu = str(pr.get("updated_utc") or now_u)
+                    db.upsert_build_or_agent(
+                        {
+                            "record_id": f"sf_{pr['slug'][:28]}",
+                            "record_kind": "SYSTEM_BUILT",
+                            "time_utc": tu,
+                            "time_belfast": _to_belfast_str(tu),
+                            "who_owner_squad": "7-Layer Software Production Factory (S02, S05, S06, S08)",
+                            "what_built_or_doing": f"{pr['short_name']} v{pr['version']} (£{float(pr['price_gbp']):,.0f} + 14d Free Trial)",
+                            "where_path_or_layer": "https://aureonzorzatechnologies.pl/software/ + 6 Marketplaces",
+                            "how_verified": f"{pr['stages_passed']}/7 stages PASS ({pr['verification_score']:.1f}% · {str(pr['native_lang']).upper()} + HTTP E2E + Ed25519)",
+                            "status_badge": "FACTORY_7OF7_LIVE",
+                        }
+                    )
+        except Exception:
+            pass
+
     apps_dir = REPO_ROOT / "state" / "apps"
     if apps_dir.is_dir():
         app_folders = sorted([p for p in apps_dir.iterdir() if p.is_dir()], key=lambda x: x.stat().st_mtime, reverse=True)[:3]
@@ -755,8 +779,8 @@ def synchronize_ceo_5wh_database_from_live_systems(
 
     # G. Concise 6-Division / 16-Squad Agent Activity Rollup (Signal-Grouped — Zero Raw Log Overload!)
     division_rollups = [
-        ("DIV01_EXEC", "DIV-01 · Executive, HNC & Research (S01, S13, S14)", "Orchestrating 24-cycle autopilot, Company-Wide HNC SNR & Tier-5 AGI Authority, Dual Obsidian Vaults (55 notes) & CEO 5W+H packs", "L6 · L7 (396 tools)", "60m heartbeat + HNC Kalman SNR"),
-        ("DIV02_SWE_VM", "DIV-02 · Autonomous SWE, Docker VM & Websites (S02, S03, S04)", "Maintaining aureonzorzatechnologies.pl (0 audit errors), Docker Chrome VM :7900 & 28 native compilers", "L4 · L5", "Backup-first FTPS + Chrome QA"),
+        ("DIV01_EXEC", "DIV-01 · Executive, HNC & Research (S01, S13, S14)", "Orchestrating 24-cycle autopilot, Company-Wide HNC SNR & Tier-5 AGI Authority, Dual Obsidian Vaults (56 notes) & CEO 5W+H packs", "L6 · L7 (402 tools)", "60m heartbeat + HNC Kalman SNR"),
+        ("DIV02_SWE_VM", "DIV-02 · Autonomous SWE, Docker VM & Websites (S02, S03, S04)", "Operating 7-Layer Enterprise Software Factory, /software/ Storefront (0 audit errors), Docker VM :7900 & 28 compilers", "L4 · L5", "7/7 Factory Gate + Backup-first FTPS"),
         ("DIV03_CAD_MEDIA", "DIV-03 · SRC Engineering CAD/BIM & Cinema Studios (S10, S11)", "Generating STEP AP214/IFC4/DXF packs, RTX 5060 thumbnails & 1080p YouTube/executive explainers", "L5 · L6", "Best-of-N Tournament + Video QC"),
         ("DIV04_REVENUE", "DIV-04 · Commercial SDR, Grants/VC & Global Outreach (S06, S07, S09)", "Crawling UK/EU/World Bank tenders, sending en-GB corporate outreach (+BCC CEO) & LinkedIn/HF content", "L1 · L4 · L6", "PECR Reg. 22 + 3-Layer Grammar"),
         ("DIV05_FIN_CAL", "DIV-05 · UK FRS 102 Finance, Office v2 & 5-Calendar Desk (S05, S08, S15)", "Reconciling SumUp payouts, forging 8 Office v2 archetypes & monitoring 5 calendars/mailboxes for RSVPs", "L1 · L2 · L3", "£0.00 GL variance + RFC 6047 iMIP"),
@@ -2084,7 +2108,7 @@ def send_live_ceo_5wh_briefing_pack_to_director(
         "q2c_weighted_gbp": 106900.0,
         "portals_live": 8,
         "spam_filtered": 3,
-        "total_tools": 396,
+        "total_tools": 402,
     }
     subject = (
         f"Aureon CEO 5W+H Executive Brief & Pack ({pack['brief_id']} · "

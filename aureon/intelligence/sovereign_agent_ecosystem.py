@@ -210,6 +210,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("repo_git_status", {}),
             ("ruff_check_file", {"path": "aureon/intelligence/sovereign_agent_ecosystem.py"}),
             ("skill:skill_python_ruff_quality_gate", {}),
+            ("software_factory_catalog_status", {}),
         ],
     },
     {
@@ -433,7 +434,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S13_deep_research_rag"
     if any(k in n for k in ("hnc_agi_", "omnilayer_", "qc_", "quality", "observability", "organism", "hnc_", "live_stack", "coherence", "gpnc", "proof_of_claims")):
         return "S16_qc_organism_kaizen"
-    if any(k in n for k in ("coding", "code_", "repo_", "patch_repo", "write_repo", "read_repo", "list_repo", "execute_shell", "ruff", "ast", "palindrome", "levenshtein", "semver", "semantic_versions", "encode_", "checksum", "latency_profiler", "rolling_mean", "sliding_window", "chief_architect")):
+    if any(k in n for k in ("software_factory_", "coding", "code_", "repo_", "patch_repo", "write_repo", "read_repo", "list_repo", "execute_shell", "ruff", "ast", "palindrome", "levenshtein", "semver", "semantic_versions", "encode_", "checksum", "latency_profiler", "rolling_mean", "sliding_window", "chief_architect")):
         return "S02_autonomous_swe"
     if any(k in n for k in ("agent_ecosystem", "company_fleet", "strategy", "competitor", "software_compan", "business_ops", "business_accounts", "tactics", "publish_thought", "touch_module", "read_state", "list_skills", "skill_base", "operational_probe")):
         return "S01_executive_strategy"

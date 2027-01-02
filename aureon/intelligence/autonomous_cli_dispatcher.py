@@ -292,6 +292,15 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_SOFTWARE_PRODUCTION_FACTORY_RE = re.compile(
+    r"\b(?:software\s+production\s+factory|"
+    r"enterprise\s+software\s+(?:factory|storefront|catalog)|"
+    r"publish\s+industry\s+standards?\s+software\s+solutions?|"
+    r"cooperate\s+software\s+solution\s+enterprise|"
+    r"outsourced\s+market\s*places?.*software)\b",
+    re.I,
+)
+
 _HNC_COMPANY_SNR_AND_AGI_RE = re.compile(
     r"\b(?:company[- ]?wide\s+hnc.*signal[- ]?to[- ]?noise|"
     r"hnc.*signal[- ]?to[- ]?noise\s+ratio|"
@@ -1740,6 +1749,41 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-SOFTFACTORY. 7-Layer Enterprise Software Production Factory, Free Trials & Multi-Marketplace Publisher
+    if _SOFTWARE_PRODUCTION_FACTORY_RE.search(norm):
+        from aureon.intelligence.sovereign_enterprise_software_production_factory import (
+            run_sovereign_enterprise_software_production_factory,
+        )
+
+        fr = run_sovereign_enterprise_software_production_factory(
+            allow_network=allow_network,
+            allow_live_sumup=allow_network,
+            publish_to_website=True,
+            upload_to_gdrive=allow_network,
+            sync_to_obsidian=True,
+        )
+        bc = fr["beacon"]
+        dl = fr["deliverables"]
+        reply = (
+            f"## Aureon 7-Layer Enterprise Software Production Factory — **{fr['verdict']}**\n"
+            f"- **Manufactured & 7/7-Verified Suites:** `{bc['products_certified_7of7']}/{bc['products_count']}` full-stack appliances (`£{bc['single_seat_catalog_bundle_gbp']:,.0f}` Enterprise SKU Bundle + `£0` 14-Day Free Trials · Mean QC `{bc['mean_verification_score']:.1f}/100`)\n"
+            f"- **Own Corporate Storefront:** `{bc['storefront_live_url']}` (`{bc['website_audit_errors']}` static audit errors) with direct Free-Trial `.zip` downloads, 2-Page Ed25519 Setup Walkthrough PDFs & live SumUp checkouts\n"
+            f"- **Outsourced Marketplaces:** `{bc['marketplace_bundles_count']}` turnkey packs & seller setup walkthroughs (AWS Marketplace, Azure AppSource, GitHub Releases, Hugging Face Spaces, Docker Hub/GHCR, PyPI & Digital Storefronts)"
+        )
+        return {
+            "ok": bool(fr.get("ok")),
+            "mode": "sovereign_enterprise_software_production_factory",
+            "reply": reply,
+            "tools": [
+                "software_factory_run_full_pipeline",
+                "software_factory_manufacture_product",
+                "software_factory_generate_license_key",
+                "software_factory_publish_storefront",
+            ],
+            "sources": [dl["factory_report_pdf"], dl["factory_catalog_xlsx"], dl["factory_studio_html"]],
+            "extra": {"software_production_factory": fr},
         }
 
     # 8T-HNCAGI. Company-Wide HNC Research-Backed Signal-to-Noise Ratio, Analytics & 5-Tier AGI Authority Suite

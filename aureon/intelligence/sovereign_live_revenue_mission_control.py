@@ -1433,6 +1433,33 @@ def _build_mc_ceo_5wh_snapshot() -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)[:160], "counts": {}, "done_top": [], "going_on_top": [], "needs_to_be_done_top": [], "replies_and_outcomes_top": [], "systems_built_top": [], "agent_divisions_rollup": []}
 
 
+def _build_mc_software_factory_snapshot() -> Dict[str, Any]:
+    try:
+        from aureon.intelligence.sovereign_enterprise_software_production_factory import (
+            DEFAULT_SOFTWARE_FACTORY_DB,
+            DEFAULT_SOFTWARE_FACTORY_DIR,
+            SovereignSoftwareProductionFactoryDB,
+        )
+
+        snap = SovereignSoftwareProductionFactoryDB(db_path=DEFAULT_SOFTWARE_FACTORY_DB).snapshot()
+        beacon_p = DEFAULT_SOFTWARE_FACTORY_DIR / "live_software_factory_beacon.json"
+        beacon = json.loads(beacon_p.read_text(encoding="utf-8", errors="replace")) if beacon_p.is_file() else {}
+        return {
+            "ok": True,
+            "verdict": beacon.get("verdict", "ENTERPRISE_SOFTWARE_FACTORY_READY"),
+            "storefront_live_url": beacon.get("storefront_live_url", "https://aureonzorzatechnologies.pl/software/"),
+            "products_count": snap["products_count"],
+            "products_certified_7of7": snap["products_certified_7of7"],
+            "single_seat_catalog_bundle_gbp": snap["single_seat_catalog_bundle_gbp"],
+            "mean_verification_score": snap["mean_verification_score"],
+            "marketplace_bundles_count": snap["marketplace_bundles_count"],
+            "products": snap["products"],
+            "marketplace_bundles": snap["marketplace_bundles"][:21],
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:160], "products": [], "marketplace_bundles": []}
+
+
 def _build_mc_calendar_snapshot() -> Dict[str, Any]:
     try:
         from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
@@ -1528,7 +1555,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 396,
+            "unified_tools_total": 402,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),
@@ -1577,6 +1604,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
         "unified_calendar": _build_mc_calendar_snapshot(),
         "ceo_5wh_briefing": _build_mc_ceo_5wh_snapshot(),
         "hnc_snr_and_agi_authority": _build_mc_hnc_agi_snapshot(),
+        "software_factory": _build_mc_software_factory_snapshot(),
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),

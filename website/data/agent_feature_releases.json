@@ -2,6 +2,19 @@
   "schema": "aureon.website_agent_features.v1",
   "features": [
     {
+      "feature_id": "",
+      "released_date": "2027-01-02",
+      "updated_utc": "2027-01-02T11:37:47Z",
+      "requesting_squad": "S04_websites_devops",
+      "division": "DIV-03: Digital Presence & Cloud Ops",
+      "title": "7-Layer Enterprise Software Production Factory & Storefront",
+      "summary": "Manufactures 7-stage-verified full-stack corporate software appliances (Python HTTP + SQLite WAL + Modern Web Guidance SPA + compiled Rust/C++20 native kernels) with 14-day Free Trial ZIP downloads at /software/, offline RFC 8032 Ed25519 Enterprise licensing, live SumUp B2B checkouts. 21 marketplace bundles.",
+      "verification_evidence": "Verified by Aureon-OS",
+      "governance_status": "Verified · Owner-Gated",
+      "writing_score": 93.9,
+      "ai_screening_risk": "LOW"
+    },
+    {
       "feature_id": "unified_visual_cad_render_cinema_engine",
       "released_date": "2027-01-01",
       "updated_utc": "2027-01-01T23:47:57Z",
@@ -236,6 +249,6 @@
       "ai_screening_risk": "LOW"
     }
   ],
-  "updated_utc": "2027-01-01T20:34:51Z",
-  "features_count": 15
+  "updated_utc": "2027-01-02T11:37:47Z",
+  "features_count": 19
 }

@@ -47,6 +47,7 @@ def main() -> int:
     ap.add_argument("--calendar-monitor-sync", action="store_true", help="Continuously monitor all 5 business mailboxes for .ics RSVPs, cancellations, reschedules & slot-booking requests and update unified calendars")
     ap.add_argument("--ceo-5wh-pack", action="store_true", help="Continuously synchronize the CEO 5W+H Operational Database (Time/Who/What/Where/When/How, Replies/Outcomes, Builds & Agents) and mint anti-overload CEO Pack PDF/XLSX/DOCX")
     ap.add_argument("--hnc-snr-agi-monitor", action="store_true", help="Continuously monitor Company-Wide HNC Signal-to-Noise Ratio, run Kaizen SNR self-healing, and govern 16-Squad Tier-5 AGI Level-of-Authority")
+    ap.add_argument("--software-factory-sync", action="store_true", help="Verify 7-Layer Enterprise Software Production Factory catalog, Free-Trial ZIPs, offline Ed25519 licensing & website/software/ storefront")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -262,6 +263,28 @@ def main() -> int:
                 "verdict": cal_rep.get("verdict"),
                 "active_bookings": (cal_rep.get("calendar_summary") or {}).get("active_bookings_count"),
                 "mailboxes_monitored": (cal_rep.get("mailbox_monitor_sync") or {}).get("mailboxes_checked"),
+            }
+        if args.software_factory_sync or cycle == 1 or cycle % 6 == 0:
+            from aureon.intelligence.sovereign_enterprise_software_production_factory import (
+                SovereignSoftwareProductionFactoryDB,
+                run_sovereign_enterprise_software_production_factory,
+            )
+
+            sf_snap = SovereignSoftwareProductionFactoryDB().snapshot()
+            if sf_snap["products_certified_7of7"] < 3:
+                sf_rep = run_sovereign_enterprise_software_production_factory(
+                    allow_network=not args.offline,
+                    allow_live_sumup=not args.offline,
+                    publish_to_website=True,
+                    upload_to_gdrive=False,
+                    sync_to_obsidian=bool(args.sync_obsidian),
+                )
+                sf_snap = sf_rep["catalog_snapshot"]
+            summary["software_production_factory"] = {
+                "ok": sf_snap["products_certified_7of7"] >= 3,
+                "products_certified_7of7": sf_snap["products_certified_7of7"],
+                "catalog_bundle_gbp": sf_snap["single_seat_catalog_bundle_gbp"],
+                "marketplace_bundles": sf_snap["marketplace_bundles_count"],
             }
         if args.hnc_snr_agi_monitor or not args.offline:
             from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

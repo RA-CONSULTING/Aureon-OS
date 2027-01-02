@@ -6044,6 +6044,140 @@ class UnifiedToolbox:
                 ["hnc", "snr", "agi", "authority", "benchmark", "flagship"],
             ),
             (
+                "software_factory_manufacture_product",
+                "Manufacture and 7-stage-verify a full-stack Corporate Enterprise Software Solution (HTTP/JSON + SQLite WAL backend, Modern Web Guidance UI, compiled Rust/C++20 native kernel, 14-day Free Trial, offline RFC 8032 Ed25519 licensing, 2-Page signed setup walkthrough PDF, release ZIPs & 6 marketplace bundles).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string"},
+                        "custom_title": {"type": "string"},
+                        "category": {"type": "string"},
+                        "price_gbp": {"type": "number"},
+                        "native_lang": {"type": "string"},
+                        "allow_live_sumup": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda mod: mod.manufacture_and_verify_enterprise_software_product(
+                        spec=(
+                            mod.build_custom_product_blueprint(
+                                title=str(a["custom_title"]),
+                                category=str(a.get("category") or "Enterprise Operations Software"),
+                                price_gbp=float(a.get("price_gbp") or 1950.0),
+                                native_lang=str(a.get("native_lang") or "cpp20"),
+                            )
+                            if str(a.get("custom_title") or "").strip()
+                            else None
+                        ),
+                        slug=str(a.get("slug") or ""),
+                        allow_live_sumup=bool(a.get("allow_live_sumup", True)),
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["build_custom_product_blueprint", "manufacture_and_verify_enterprise_software_product"],
+                    )
+                ),
+                ["software_factory", "manufacture", "enterprise", "fullstack", "ed25519"],
+            ),
+            (
+                "software_factory_catalog_status",
+                "Return the live SQLite WAL Enterprise Software Production Factory catalog, 7-stage verification receipts, issued Ed25519 enterprise licenses, and marketplace listing packs.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                    fromlist=["SovereignSoftwareProductionFactoryDB"],
+                ).SovereignSoftwareProductionFactoryDB().snapshot(),
+                ["software_factory", "catalog", "products", "status"],
+            ),
+            (
+                "software_factory_generate_license_key",
+                "Sign an offline-verifiable RFC 8032 Ed25519 Enterprise License key (`AUREON-ENT-v1.<payload>.<sig>`) using Aureon's Windows DPAPI Vault Factory Issuer key.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string"},
+                        "licensee_org": {"type": "string"},
+                        "seats": {"type": "integer"},
+                        "valid_days": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                    fromlist=["issue_enterprise_license_key"],
+                ).issue_enterprise_license_key(
+                    slug=str(a.get("slug") or "aureon-sentinel-uk-gdpr-ai-compliance-hub"),
+                    licensee_org=str(a.get("licensee_org") or "Enterprise Licensee Ltd"),
+                    seats=int(a.get("seats") or 100),
+                    valid_days=int(a.get("valid_days") or 365),
+                ),
+                ["software_factory", "license", "ed25519", "enterprise"],
+            ),
+            (
+                "software_factory_verify_license_key",
+                "Verify an offline RFC 8032 Ed25519 Enterprise License key (`AUREON-ENT-v1...`) against Aureon's public issuer key and product slug.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "license_token": {"type": "string"},
+                        "expected_slug": {"type": "string"},
+                    },
+                    "required": ["license_token"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                    fromlist=["verify_enterprise_license_key_offline"],
+                ).verify_enterprise_license_key_offline(
+                    str(a.get("license_token") or ""),
+                    expected_slug=str(a.get("expected_slug") or ""),
+                ),
+                ["software_factory", "verify", "license", "ed25519"],
+            ),
+            (
+                "software_factory_publish_storefront",
+                "Stage all manufactured Enterprise Software 14-day Free-Trial ZIPs, 2-Page Ed25519 Setup Walkthrough PDFs, and live SumUp purchase links to `website/software/index.html` and verify 0 static audit errors.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: (
+                    lambda mod: mod.publish_enterprise_software_storefront_to_website(
+                        mod.SovereignSoftwareProductionFactoryDB().snapshot()["products"]
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB", "publish_enterprise_software_storefront_to_website"],
+                    )
+                ),
+                ["software_factory", "storefront", "website", "trials", "publish"],
+            ),
+            (
+                "software_factory_run_full_pipeline",
+                "Execute Aureon's complete 7-Layer Enterprise Software Production Factory (12-marketplace recon, manufacture & 7-stage live HTTP/Native/Ed25519 verification of all 3 flagship suites, website/software/ storefront, Borg assimilation, 2-Page Ed25519 Report PDF, 5-Sheet Catalog XLSX, 4-Panel PNG & Dual Obsidian Note 56).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "allow_live_sumup": {"type": "boolean"},
+                        "publish_to_website": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                    fromlist=["run_sovereign_enterprise_software_production_factory"],
+                ).run_sovereign_enterprise_software_production_factory(
+                    allow_network=bool(a.get("allow_network", True)),
+                    allow_live_sumup=bool(a.get("allow_live_sumup", True)),
+                    publish_to_website=bool(a.get("publish_to_website", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["software_factory", "enterprise", "marketplace", "pipeline", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
