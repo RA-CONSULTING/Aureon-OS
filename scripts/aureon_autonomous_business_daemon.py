@@ -44,6 +44,7 @@ def main() -> int:
     ap.add_argument("--office-creative-unity", action="store_true", help="Drain & fulfill multi-squad Agent Work Orders across Office Suite & Creative Studio (Best-of-N visuals embedded in Best-Version docs)")
     ap.add_argument("--legal-compliance-audit", action="store_true", help="Continuously audit & auto-revise 7-layer UK GDPR/DPA 2018/DUAA 2025/PECR policies, website privacy.html, official brand logos & live metadata")
     ap.add_argument("--omnilayer-qc-compliance", action="store_true", help="Verify active Universal QC & UK GDPR output data compliance across all 7 OS layers, 7 outbound channels & Design Specs")
+    ap.add_argument("--calendar-monitor-sync", action="store_true", help="Continuously monitor all 5 business mailboxes for .ics RSVPs, cancellations, reschedules & slot-booking requests and update unified calendars")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -241,6 +242,24 @@ def main() -> int:
                 "verdict": om.get("verdict"),
                 "layers_passed": (om.get("active_7layer_qc_verification") or {}).get("layers_passed"),
                 "channels_passed": (om.get("outbound_7channel_audit") or {}).get("channels_passed"),
+            }
+        if args.calendar_monitor_sync or not args.offline:
+            from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+                run_sovereign_unified_calendar_and_booking_cycle,
+            )
+
+            cal_rep = run_sovereign_unified_calendar_and_booking_cycle(
+                allow_live=not args.offline,
+                send_live_director_invite_proof=False,
+                upload_to_gdrive=False,
+                sync_to_obsidian=bool(args.sync_obsidian),
+                sync_website_booking_page=(cycle == 1),
+            )
+            summary["unified_calendar_and_booking"] = {
+                "ok": cal_rep.get("ok"),
+                "verdict": cal_rep.get("verdict"),
+                "active_bookings": (cal_rep.get("calendar_summary") or {}).get("active_bookings_count"),
+                "mailboxes_monitored": (cal_rep.get("mailbox_monitor_sync") or {}).get("mailboxes_checked"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

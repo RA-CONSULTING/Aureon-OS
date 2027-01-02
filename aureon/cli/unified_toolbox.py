@@ -5624,6 +5624,129 @@ class UnifiedToolbox:
                 ["website", "publish", "deploy", "homepl", "autonomous", "qa"],
             ),
             (
+                "calendar_compute_available_slots",
+                "Compute DST-exact conflict-free `Europe/London` business slots across all 5 unified Aureon corporate calendars (`gaxlec@gmail.com`, `aureon@`, `gary@`, `enquiries@srcengineering.co.uk`, `admin@`).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "slot_type": {"type": "string"},
+                        "days_ahead": {"type": "integer"},
+                        "max_slots": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["compute_available_booking_slots"],
+                ).compute_available_booking_slots(
+                    slot_type=str(a.get("slot_type") or "ENTERPRISE_AI_PILOT_WALKTHROUGH_45M"),
+                    days_ahead=int(a.get("days_ahead") or 10),
+                    max_slots=int(a.get("max_slots") or 10),
+                ),
+                ["calendar", "slots", "availability", "booking", "office"],
+            ),
+            (
+                "calendar_book_slot_automatically",
+                "Automatically book a conflict-free slot across Aureon's 5 unified corporate calendars, mint a Universal-QC-verified RFC 5545 `.ics` invite, update `.ics` feeds, and optionally send a live RFC 6047 `text/calendar; method=REQUEST` invite via corporate SMTP (+BCC Director).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "attendee_name": {"type": "string"},
+                        "attendee_email": {"type": "string"},
+                        "attendee_org": {"type": "string"},
+                        "slot_type": {"type": "string"},
+                        "preferred_start_utc": {"type": "string"},
+                        "agenda_notes": {"type": "string"},
+                        "send_live_invite": {"type": "boolean"},
+                    },
+                    "required": ["attendee_name", "attendee_email", "attendee_org"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["book_slot_automatically"],
+                ).book_slot_automatically(
+                    attendee_name=str(a["attendee_name"]),
+                    attendee_email=str(a["attendee_email"]),
+                    attendee_org=str(a["attendee_org"]),
+                    slot_type=str(a.get("slot_type") or ""),
+                    preferred_start_utc=str(a.get("preferred_start_utc") or ""),
+                    agenda_notes=str(a.get("agenda_notes") or ""),
+                    send_live_invite=bool(a.get("send_live_invite", False)),
+                ),
+                ["calendar", "booking", "ics", "imip", "email", "office"],
+            ),
+            (
+                "calendar_reschedule_or_cancel_booking",
+                "Reschedule, confirm RSVP, or cancel an existing booking (`booking_id` or `ics_uid`), incrementing RFC 5545 `SEQUENCE`, releasing or moving the slot conflict-free, and optionally dispatching an updated iMIP invite.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "booking_id_or_uid": {"type": "string"},
+                        "action": {"type": "string"},
+                        "new_start_utc": {"type": "string"},
+                        "send_live_update": {"type": "boolean"},
+                    },
+                    "required": ["booking_id_or_uid"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["reschedule_or_cancel_booking"],
+                ).reschedule_or_cancel_booking(
+                    str(a["booking_id_or_uid"]),
+                    action=str(a.get("action") or "RESCHEDULE"),
+                    new_start_utc=str(a.get("new_start_utc") or ""),
+                    send_live_update=bool(a.get("send_live_update", False)),
+                ),
+                ["calendar", "reschedule", "cancel", "rsvp", "ics"],
+            ),
+            (
+                "calendar_monitor_mailboxes_and_sync",
+                "Monitor all 4 corporate Home.pl IMAP mailboxes + `gaxlec@gmail.com` for inbound RFC 6047 `.ics` RSVPs (`PARTSTAT=ACCEPTED|DECLINED|TENTATIVE`), cancellations, external invites, and natural-language reschedule/slot-booking replies.",
+                {"type": "object", "properties": {"allow_live_imap": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["monitor_mailboxes_and_sync_calendar_updates"],
+                ).monitor_mailboxes_and_sync_calendar_updates(
+                    allow_live_imap=bool(a.get("allow_live_imap", True)),
+                    send_live_confirmations=bool(a.get("allow_live_imap", True)),
+                ),
+                ["calendar", "monitor", "imap", "sync", "rsvp"],
+            ),
+            (
+                "calendar_status_and_events",
+                "Read live SQLite metrics and upcoming events across all 5 unified Aureon corporate calendars.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["SovereignUnifiedCalendarDB"],
+                ).SovereignUnifiedCalendarDB().summary(),
+                ["calendar", "status", "events", "schedule"],
+            ),
+            (
+                "calendar_run_unified_booking_cycle",
+                "Execute Aureon's complete Unified 5-Calendar, Automated Slot-Booking & 5-Mailbox iMIP Monitor cycle: sync all 5 calendars, export `.ics` & UK GDPR free/busy feeds, render the Public Slot-Booking Portal (`website/booking/index.html`), sync Obsidian Note 53, and optionally archive to Google Drive.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "send_live_director_invite_proof": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_calendar_and_booking_engine",
+                    fromlist=["run_sovereign_unified_calendar_and_booking_cycle"],
+                ).run_sovereign_unified_calendar_and_booking_cycle(
+                    allow_live=bool(a.get("allow_live", True)),
+                    send_live_director_invite_proof=bool(a.get("send_live_director_invite_proof", False)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["calendar", "booking", "unified", "imip", "flagship"],
+            ),
+            (
                 "omnilayer_qc_inspect_output_payload",
                 "Inspect & fail-closed sanitize any outbound text or JSON payload across Aureon-OS for UK GDPR Art. 32 raw secrets, private keys, unmasked UK National Insurance numbers, or payment card PANs.",
                 {"type": "object", "properties": {"payload": {}}, "required": ["payload"]},

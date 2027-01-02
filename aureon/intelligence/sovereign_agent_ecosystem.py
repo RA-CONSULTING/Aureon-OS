@@ -391,7 +391,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
 
     if layer == "azyra" or n.startswith("azyra_"):
         return "S15_azyra_erp_operator"
-    if layer == "office" or n.startswith(("office_", "logistics_", "unified_email_", "office_creative_")):
+    if layer == "office" or n.startswith(("office_", "logistics_", "unified_email_", "office_creative_", "calendar_")):
         return "S05_email_office"
     if layer == "vm_control" or n.startswith("vm_"):
         if "website" in n:

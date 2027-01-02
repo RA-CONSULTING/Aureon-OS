@@ -1,0 +1,126 @@
+BEGIN:VCALENDAR
+
+PRODID:-//Aureon-OS Sovereign Unified Calendar//NI696693//EN
+
+VERSION:2.0
+
+CALSCALE:GREGORIAN
+
+METHOD:PUBLISH
+
+X-WR-CALNAME:Aureon Zorza Technologies — Public Free/Busy Availability
+
+X-WR-TIMEZONE:Europe/London
+
+BEGIN:VEVENT
+
+UID:aureon-ac0c7f7deb77@aureonzorzatechnologies.pl
+
+DTSTAMP:20270102T092503Z
+
+DTSTART:20270104T090000Z
+
+DTEND:20270104T093000Z
+
+SEQUENCE:0
+
+STATUS:CONFIRMED
+
+TRANSP:OPAQUE
+
+SUMMARY:Busy — Aureon Executive / Engineering Slot Reserved
+
+DESCRIPTION:Reserved slot (CAL-03_FOUNDER_VC_PILOTS). Book open slots at https://aureonzorzatechnologies.pl/booking/
+
+END:VEVENT
+
+BEGIN:VEVENT
+
+UID:aureon-6470e2f9b90f@aureonzorzatechnologies.pl
+
+DTSTAMP:20270102T092503Z
+
+DTSTART:20270104T100000Z
+
+DTEND:20270104T103000Z
+
+SEQUENCE:0
+
+STATUS:CONFIRMED
+
+TRANSP:OPAQUE
+
+SUMMARY:Busy — Aureon Executive / Engineering Slot Reserved
+
+DESCRIPTION:Reserved slot (CAL-02_AUREON_PROCUREMENT_GRANTS). Book open slots at https://aureonzorzatechnologies.pl/booking/
+
+END:VEVENT
+
+BEGIN:VEVENT
+
+UID:aureon-30e7b7d196a7@aureonzorzatechnologies.pl
+
+DTSTAMP:20270102T092503Z
+
+DTSTART:20270104T110000Z
+
+DTEND:20270104T114500Z
+
+SEQUENCE:0
+
+STATUS:CONFIRMED
+
+TRANSP:OPAQUE
+
+SUMMARY:Busy — Aureon Executive / Engineering Slot Reserved
+
+DESCRIPTION:Reserved slot (CAL-04_SRC_ENGINEERING_CAD). Book open slots at https://aureonzorzatechnologies.pl/booking/
+
+END:VEVENT
+
+BEGIN:VEVENT
+
+UID:aureon-e6ff4c367a61@aureonzorzatechnologies.pl
+
+DTSTAMP:20270102T092503Z
+
+DTSTART:20270104T123000Z
+
+DTEND:20270104T130000Z
+
+SEQUENCE:0
+
+STATUS:CONFIRMED
+
+TRANSP:OPAQUE
+
+SUMMARY:Busy — Aureon Executive / Engineering Slot Reserved
+
+DESCRIPTION:Reserved slot (CAL-05_OPERATIONS_TREASURY_LEGAL). Book open slots at https://aureonzorzatechnologies.pl/booking/
+
+END:VEVENT
+
+BEGIN:VEVENT
+
+UID:aureon-8c3f40922dd3@aureonzorzatechnologies.pl
+
+DTSTAMP:20270102T092503Z
+
+DTSTART:20270104T133000Z
+
+DTEND:20270104T141500Z
+
+SEQUENCE:0
+
+STATUS:CONFIRMED
+
+TRANSP:OPAQUE
+
+SUMMARY:Busy — Aureon Executive / Engineering Slot Reserved
+
+DESCRIPTION:Reserved slot (CAL-03_FOUNDER_VC_PILOTS). Book open slots at https://aureonzorzatechnologies.pl/booking/
+
+END:VEVENT
+
+END:VCALENDAR
+

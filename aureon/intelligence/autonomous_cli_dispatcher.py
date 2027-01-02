@@ -292,6 +292,14 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_UNIFIED_CALENDAR_BOOKING_RE = re.compile(
+    r"\b(?:(?:unif\w*|unitif\w*)\s+cal[ae]nd[ae]rs?\s+systems?|"
+    r"automated\s+slot\s+booking|"
+    r"slot\s+booking\s+through\s*out\s+the\s+system|"
+    r"business\s+emails?\s+and\s+cal[ae]nd[ae]rs?)",
+    re.I,
+)
+
 _OMNILAYER_COMPLIANCE_AND_QC_RE = re.compile(
     r"\b(?:omnilayer\s+(?:compliance|qc)|"
     r"compl[ai]{1,3}n?c[ae]\s+is\s+at\s+every\s+level|"
@@ -1712,6 +1720,34 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-CALENDAR. Unified 5-Calendar, Automated Slot-Booking & 5-Mailbox iMIP Sync Engine
+    if _UNIFIED_CALENDAR_BOOKING_RE.search(norm):
+        from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+            run_sovereign_unified_calendar_and_booking_cycle,
+        )
+
+        cal = run_sovereign_unified_calendar_and_booking_cycle(allow_live=allow_network, upload_to_gdrive=allow_network)
+        cs = cal["calendar_summary"]
+        mm = cal["mailbox_monitor_sync"]
+        reply = (
+            f"## Aureon Unified 5-Calendar & Automated Slot-Booking Engine — **{cal['verdict']}**\n"
+            f"- **5 Corporate Calendars Unified (`{cal['timezone']}`):** `{cs['active_bookings_count']}` active conflict-free bookings across `gaxlec@gmail.com` + all 4 corporate domain mailboxes (`£{cal['annual_scheduling_saas_avoided_gbp']:,}/yr` SaaS avoided)\n"
+            f"- **Automated Slot Solver & 5-Mailbox Monitor:** `{cal['available_slots_preview']['slots_count']}` open conflict-free slots · `{mm['mailboxes_checked']}/5` mailboxes monitored · Portal `{cal['public_booking_url']}`"
+        )
+        return {
+            "ok": bool(cal.get("ok")),
+            "mode": "sovereign_unified_calendar_and_booking",
+            "reply": reply,
+            "tools": [
+                "calendar_run_unified_booking_cycle",
+                "calendar_compute_available_slots",
+                "calendar_book_slot_automatically",
+                "calendar_monitor_mailboxes_and_sync",
+            ],
+            "sources": [str((cal.get("studio_ui") or {}).get("html_path") or ""), str(cal.get("showcase_png") or "")],
+            "extra": {"unified_calendar_and_booking": cal},
         }
 
     # 8T-OMNILAYER. Omni-Layer UK Compliance, Design Specs & Active 7-Layer Universal QC

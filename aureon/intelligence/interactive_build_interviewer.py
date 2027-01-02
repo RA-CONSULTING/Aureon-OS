@@ -322,7 +322,7 @@ def should_start_build_interview(raw_prompt: str) -> bool:
         r"write\s+(?:me\s+)?(?:a\s+)?(?:short\s+)?(?:story|poem|essay|python\s+function|function\s+)|"
         r"open\s+the\s+sovereign\s+studio|spore\s*mesh|sporebook|obsidian|"
         r"compan(?:y|ies)\s+structur\w*|corporate\s+structur\w*|director\s+briefing|gaxlec|"
-        r"agent\s+ecosystem|company\s+(?:vm\s+)?(?:agent\s+)?fleet|business\s+emails?|"
+        r"agent\s+ecosystem|company\s+(?:vm\s+)?(?:agent\s+)?fleet|business\s+emails?|cal[ae]nd[ae]rs?\s+systems?|slot\s+booking|"
         r"marketing\s+(?:and|&)\s+advertis\w*|advertis\w+\s+compan\w*|marketing\s+compan\w*|adtech|shapley\s+attribution|"
         r"gramm\w*\s+(?:and\s+)?spelling|gammerr|clificy|clarity\s+suite|writing\s+suite|grant\s+(?:and\s+)?tender|"
         r"website\s+building|web\s+agency|maint\w+\s+(?:its\s+|our\s+)?(?:own\s+)?(?:existing\s+)?websites?|"

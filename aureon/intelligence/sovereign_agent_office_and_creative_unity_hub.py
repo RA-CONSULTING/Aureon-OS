@@ -434,10 +434,28 @@ def fulfill_creative_studio_task(
 
 
 def _write_briefing_ics(ics_path: Path, *, counterparty_org: str, project_title: str) -> Dict[str, Any]:
-    """Write a clean RFC 5545 `.ics` 30-minute Discovery & Technical Walkthrough calendar invite."""
+    """Write a conflict-free RFC 5545 `.ics` walkthrough invite synchronized with Aureon's 5-Calendar Slot Engine."""
     ics_path.parent.mkdir(parents=True, exist_ok=True)
-    start_dt = (datetime.now(UTC) + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
-    end_dt = start_dt + timedelta(minutes=30)
+    org_mail = "aureon@aureonzorzatechnologies.pl"
+    try:
+        from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+            compute_available_booking_slots,
+            route_intent_to_slot_type,
+        )
+
+        st_key = route_intent_to_slot_type(f"{counterparty_org} {project_title}")
+        av = compute_available_booking_slots(slot_type=st_key, max_slots=1)
+        if av.get("slots"):
+            sl = av["slots"][0]
+            start_dt = datetime.fromisoformat(sl["start_utc"].replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(sl["end_utc"].replace("Z", "+00:00"))
+            org_mail = str(sl.get("organizer_mailbox") or org_mail)
+        else:
+            start_dt = (datetime.now(UTC) + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
+            end_dt = start_dt + timedelta(minutes=30)
+    except Exception:
+        start_dt = (datetime.now(UTC) + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
+        end_dt = start_dt + timedelta(minutes=30)
     uid = f"aureon-{hashlib.sha1(f'{counterparty_org}|{project_title}'.encode()).hexdigest()[:14]}@aureonzorzatechnologies.pl"
     ics_text = "\r\n".join(
         [
@@ -452,9 +470,9 @@ def _write_briefing_ics(ics_path: Path, *, counterparty_org: str, project_title:
             f"DTSTART:{start_dt.strftime('%Y%m%dT%H%M%SZ')}",
             f"DTEND:{end_dt.strftime('%Y%m%dT%H%M%SZ')}",
             f"SUMMARY:Aureon Zorza (NI696693) x {counterparty_org[:36]} — Technical Walkthrough",
-            f"DESCRIPTION:30-minute technical demonstration for {project_title[:60]} (Local-First Sovereign AI & Evidence OS).",
+            f"DESCRIPTION:Technical walkthrough for {project_title[:60]} (Local-First Sovereign AI & Evidence OS). Manage or reschedule slot at https://aureonzorzatechnologies.pl/booking/",
             "LOCATION:Remote Video Briefing / 1 Quadrant Place\\, Belfast",
-            "ORGANIZER;CN=Gary Anthony Leckey:mailto:aureon@aureonzorzatechnologies.pl",
+            f"ORGANIZER;CN=Gary Anthony Leckey:mailto:{org_mail}",
             "END:VEVENT",
             "END:VCALENDAR",
             "",

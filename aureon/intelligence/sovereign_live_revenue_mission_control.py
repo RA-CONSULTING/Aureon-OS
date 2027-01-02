@@ -1345,6 +1345,29 @@ def check_replies_and_fire_due_followups(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _build_mc_calendar_snapshot() -> Dict[str, Any]:
+    try:
+        from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+            PUBLIC_BOOKING_URL,
+            SovereignUnifiedCalendarDB,
+            compute_available_booking_slots,
+        )
+
+        cs = SovereignUnifiedCalendarDB().summary()
+        av = compute_available_booking_slots(slot_type="ENTERPRISE_AI_PILOT_WALKTHROUGH_45M", max_slots=6)
+        return {
+            "ok": True,
+            "calendars_unified": cs["calendars_unified"],
+            "active_bookings_count": cs["active_bookings_count"],
+            "bookings_by_calendar": cs["bookings_by_calendar"],
+            "upcoming_events": cs["upcoming_events"][:12],
+            "next_open_slots": av.get("slots") or [],
+            "public_booking_url": PUBLIC_BOOKING_URL,
+        }
+    except Exception:
+        return {"ok": False, "calendars_unified": 5, "active_bookings_count": 0, "upcoming_events": [], "next_open_slots": []}
+
+
 def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Dict[str, Any]:
     """Assemble live real-time state across ALL 7 Aureon layers, 16 squads, leads, emails, web crawler & social."""
     db = SovereignMissionControlDB(db_path=db_path)
@@ -1417,7 +1440,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 378,
+            "unified_tools_total": 384,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),
@@ -1463,6 +1486,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "certified_design_specs_count": int(omnilayer_beacon.get("certified_design_specs_count") or 2),
             "total_tool_executions_qc_audited": int(omnilayer_beacon.get("total_tool_executions_qc_audited") or 0),
         },
+        "unified_calendar": _build_mc_calendar_snapshot(),
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),

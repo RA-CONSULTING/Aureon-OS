@@ -519,6 +519,27 @@ def package_context_documents_and_links(
         ):
             attachments.append(pack["docx_path"])
             attachment_descriptions.append("Compliant RFP Cross-Reference Matrix & Supplier Specification (.docx)")
+        if pack.get("ics_path") and Path(pack["ics_path"]).is_file():
+            attachments.append(pack["ics_path"])
+            attachment_descriptions.append("Conflict-Free Europe/London Technical Walkthrough Calendar Invite (.ics)")
+
+    try:
+        from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+            propose_slots_for_outbound_email,
+        )
+
+        slot_prop = propose_slots_for_outbound_email(
+            intent=norm_intent,
+            recipient_org=organization or "Partner Team",
+            opportunity_title=opportunity_title,
+        )
+        top_slot_lbl = ((slot_prop.get("proposed_slots") or [{}])[0].get("human_label")) or "Live Europe/London Slots"
+        smart_links.append({
+            "label": f"Book Automated Calendar Slot (Next Open: {top_slot_lbl})",
+            "url": slot_prop["booking_url"],
+        })
+    except Exception:
+        pass
 
     return {
         "ok": True,

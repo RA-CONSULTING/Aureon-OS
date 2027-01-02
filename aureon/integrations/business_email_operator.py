@@ -425,6 +425,8 @@ def send_custom_domain_email(
     reply_to: str = "",
     inline_images: Mapping[str, Path | str] | None = None,
     attachments: Sequence[Path | str] | None = None,
+    calendar_ics: str = "",
+    calendar_method: str = "REQUEST",
     extra_headers: Mapping[str, str] | None = None,
     service: str = "business_imap_smtp",
     approved: bool = False,
@@ -481,6 +483,14 @@ def send_custom_domain_email(
                 filename=p_img.name,
             )
             inline_count += 1
+
+    if calendar_ics and "BEGIN:VCALENDAR" in str(calendar_ics):
+        msg.add_alternative(
+            str(calendar_ics),
+            subtype="calendar",
+            charset="utf-8",
+            params={"method": str(calendar_method or "REQUEST").upper().strip()},
+        )
 
     attached_files: List[Dict[str, Any]] = []
     for att_ref in attachments or ():

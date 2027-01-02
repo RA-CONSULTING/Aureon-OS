@@ -133,6 +133,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
         <button type="button" class="btn" id="btn-followups">Check Replies &amp; Follow-Ups</button>
         <button type="button" class="btn good" id="btn-cycle">Fire Full Live Cycle</button>
+        <button type="button" class="btn" id="btn-sync-cal">Sync 5 Calendars</button>
         <button type="button" class="btn warn" id="btn-urgency">Sync Cost &amp; Urgency</button>
         <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
         <button type="button" class="btn danger" id="btn-kill">Engage Kill-Switch</button>
@@ -167,6 +168,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" role="tab" id="t-decisions" aria-selected="false">Real-Time Decision Stream</button>
         <button type="button" role="tab" id="t-unified" aria-selected="false">All 7 Layers &amp; Systems</button>
         <button type="button" role="tab" id="t-urgency" aria-selected="false">Financial Burn &amp; Urgency</button>
+        <button type="button" role="tab" id="t-calendar" aria-selected="false">Unified Calendar &amp; Slots</button>
       </div>
 
       <div role="tabpanel" aria-labelledby="t-outreach" tabindex="0">
@@ -241,6 +243,17 @@ DASHBOARD_HTML = r"""<!doctype html>
             <table>
               <thead><tr><th>Layer / Commercial Offer</th><th>Lead Squad / Price</th><th>Monthly Burn Share / Coverage</th><th>Tandem Cash-Conversion Duty / Checkout Link</th></tr></thead>
               <tbody id="tb-urgency"><tr><td colspan="4">Loading financial burn &amp; 7-layer tandem urgency...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="t-calendar" hidden="until-found">
+        <div class="tab-inner">
+          <div tabindex="0" role="region" aria-label="Unified 5-Calendar Bookings and Open Conflict-Free Slots" class="table-wrapper">
+            <table>
+              <thead><tr><th>Calendar Desk / Slot</th><th>Session &amp; Attendee / Organiser</th><th>Europe/London Time &amp; Buffer</th><th>Status / Instant Book</th></tr></thead>
+              <tbody id="tb-calendar"><tr><td colspan="4">Loading unified 5-calendar schedule &amp; open slots...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -385,6 +398,21 @@ DASHBOARD_HTML = r"""<!doctype html>
       const layerUrgHtml = (fu.layers_tandem || []).map((lr) => `<tr><th>LAYER · <code>${esc(lr.layer)}</code></th><td><code>${esc(lr.owning_squad)}</code></td><td>£${Number(lr.allocated_survival_burn_monthly_gbp || 0).toFixed(2)}/mo (${esc(lr.cost_share_pct)}%)</td><td>${esc(lr.urgency_duty)}<div class="sub">Handoff -> ${esc(lr.handoff_to)}</div></td></tr>`).join('');
       document.getElementById('tb-urgency').innerHTML = (offerHtml + layerUrgHtml) || '<tr><td colspan="4">Click "Sync Cost & Urgency" to populate live burn & SumUp offers.</td></tr>';
 
+      const uc = st.unified_calendar || {};
+      const bookedHtml = (uc.upcoming_events || []).map((ev) => `<tr>
+        <th>BOOKED · <code>${esc(ev.calendar_id)}</code><div class="sub">Ref: ${esc(ev.booking_id)} (Seq #${esc(ev.sequence_num)})</div></th>
+        <td><strong>${esc(ev.title)}</strong><div class="sub">Attendee: ${esc(ev.attendee_name)} (${esc(ev.attendee_email)}) · Desk: ${esc(ev.organizer_mailbox)}</div></td>
+        <td>${esc((ev.start_local_belfast || '').slice(0,16).replace('T', ' '))} Europe/London<div class="sub">UTC: ${esc(ev.start_utc)} (+${esc(ev.buffer_min)}m buffer)</div></td>
+        <td><span class="pill good">${esc(ev.status)}</span><div class="sub">RSVP: ${esc(ev.rsvp_partstat)}</div></td>
+      </tr>`).join('');
+      const openHtml = (uc.next_open_slots || []).map((sl) => `<tr>
+        <th>OPEN SLOT #${esc(sl.slot_index)}<div class="sub"><code>${esc(sl.calendar_id)}</code></div></th>
+        <td><strong>${esc(sl.slot_type)}</strong><div class="sub">Organiser Desk: ${esc(sl.organizer_mailbox)}</div></td>
+        <td><strong>${esc(sl.human_label)}</strong><div class="sub">${esc(sl.duration_min)}m + ${esc(sl.buffer_min)}m buffer</div></td>
+        <td><button type="button" class="btn good sm" data-book-utc="${esc(sl.start_utc)}" data-book-type="${esc(sl.slot_type)}">Book Director Slot</button></td>
+      </tr>`).join('');
+      document.getElementById('tb-calendar').innerHTML = (bookedHtml + openHtml) || '<tr><td colspan="4">Click "Sync 5 Calendars" to initialize unified corporate schedule.</td></tr>';
+
       const lm = st.layers_matrix || [];
       const oq = st.omnilayer_compliance_and_qc || {};
       document.getElementById('tb-unified').innerHTML = lm.map((row) => `<tr>
@@ -459,6 +487,11 @@ DASHBOARD_HTML = r"""<!doctype html>
     document.getElementById('btn-browse').addEventListener('click', () => postAction('/api/actions/browse-leads'));
     document.getElementById('btn-followups').addEventListener('click', () => postAction('/api/actions/check-followups'));
     document.getElementById('btn-cycle').addEventListener('click', () => postAction('/api/actions/run-cycle'));
+    document.getElementById('btn-sync-cal').addEventListener('click', () => postAction('/api/actions/sync-calendars'));
+    document.getElementById('tb-calendar').addEventListener('click', (ev) => {
+      const bBtn = ev.target.closest('button[data-book-utc]');
+      if (bBtn) postAction('/api/actions/book-calendar-slot', { attendee_name: 'Gary Anthony Leckey', attendee_email: 'gaxlec@gmail.com', attendee_org: 'R&A Consulting Executive Hold', slot_type: bBtn.dataset.bookType, preferred_start_utc: bBtn.dataset.bookUtc, send_live_invite: true });
+    });
     document.getElementById('btn-urgency').addEventListener('click', () => postAction('/api/actions/sync-urgency'));
     document.getElementById('btn-autopilot').addEventListener('click', () => {
       const cur = !!(currentState && currentState.controls && currentState.controls.autopilot_dispatch_armed);
@@ -579,6 +612,35 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/sync-calendars":
+            from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+                run_sovereign_unified_calendar_and_booking_cycle,
+            )
+
+            cr = run_sovereign_unified_calendar_and_booking_cycle(allow_live=True, send_live_director_invite_proof=False, upload_to_gdrive=False, sync_to_obsidian=True)
+            cs = cr.get("calendar_summary") or {}
+            mm = cr.get("mailbox_monitor_sync") or {}
+            self._send_json({"ok": bool(cr.get("ok")), "message": f"Synced {cs.get('calendars_unified', 5)} calendars ({cs.get('active_bookings_count', 0)} active bookings) · checked {mm.get('mailboxes_checked', 0)} mailboxes."})
+            return
+
+        if parsed.path == "/api/actions/book-calendar-slot":
+            from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
+                book_slot_automatically,
+            )
+
+            bk = book_slot_automatically(
+                attendee_name=str(body.get("attendee_name") or "Partner Guest"),
+                attendee_email=str(body.get("attendee_email") or "gaxlec@gmail.com"),
+                attendee_org=str(body.get("attendee_org") or "Partner Organisation"),
+                slot_type=str(body.get("slot_type") or "ENTERPRISE_AI_PILOT_WALKTHROUGH_45M"),
+                preferred_start_utc=str(body.get("preferred_start_utc") or ""),
+                agenda_notes=str(body.get("agenda_notes") or ""),
+                send_live_invite=bool(body.get("send_live_invite", True)),
+                source_channel="mission_control_ui",
+            )
+            self._send_json({"ok": bool(bk.get("ok")), "booking_id": bk.get("booking_id"), "message": f"Booked {bk.get('booking_id')} on {bk.get('calendar_id')} ({(bk.get('event') or {}).get('start_utc')}).", **bk})
             return
 
         if parsed.path == "/api/actions/sync-urgency":
