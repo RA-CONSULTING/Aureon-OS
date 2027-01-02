@@ -1216,6 +1216,74 @@ class UnifiedToolbox:
             )
         )
 
+        for d_name, d_desc, d_eff, d_schema, d_fn, d_tags in [
+            (
+                "vm_docker_browser_pool_status",
+                "Inspect primary `aureon-docker-chrome-vm` (127.0.0.1:7900/4444) plus all active secondary Docker Chrome + noVNC worker containers.",
+                "read_only",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__("aureon.integrations.docker_browser_vm", fromlist=["docker_browser_list_pool"]).docker_browser_list_pool(),
+                ["vm", "docker", "browser", "pool", "novnc", "status"],
+            ),
+            (
+                "vm_docker_browser_pool_spawn",
+                "Provision N secondary isolated loopback Docker Chrome + noVNC worker containers (ports 7901+/4445+) for parallel multi-browser VM fleets.",
+                "vm_action",
+                {"type": "object", "properties": {"worker_count": {"type": "integer"}, "wait_seconds": {"type": "integer"}}, "required": []},
+                lambda a: __import__("aureon.integrations.docker_browser_vm", fromlist=["docker_browser_spawn_worker_pool"]).docker_browser_spawn_worker_pool(
+                    worker_count=int(a.get("worker_count") or 1),
+                    wait_seconds=int(a.get("wait_seconds") or 35),
+                ),
+                ["vm", "docker", "browser", "pool", "parallel", "fleet"],
+            ),
+            (
+                "vm_docker_browser_pool_stop_workers",
+                "Stop and optionally remove secondary Docker Chrome worker containers while leaving primary `aureon-docker-chrome-vm` (port 7900) untouched.",
+                "vm_action",
+                {"type": "object", "properties": {"remove": {"type": "boolean"}}, "required": []},
+                lambda a: __import__("aureon.integrations.docker_browser_vm", fromlist=["docker_browser_stop_workers"]).docker_browser_stop_workers(
+                    remove=bool(a.get("remove", True))
+                ),
+                ["vm", "docker", "browser", "pool", "cleanup"],
+            ),
+            (
+                "vm_docker_browser_unity_run",
+                "Run Aureon's complete 8-Pillar Sovereign Docker VM Browser Ecosystem Unity cycle (W3C primitives, tab-safe LinkedIn guard, Docker Visual CUA, Docker A11y Operator, live corporate website QA, Mission Control recon, multi-container parallel fan-out, Universal QC, Google Drive archive & Obsidian sync).",
+                "vm_action",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "spawn_secondary_worker": {"type": "boolean"},
+                        "cleanup_secondary_worker": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__("aureon.intelligence.sovereign_docker_vm_browser_unity", fromlist=["run_sovereign_docker_vm_browser_unity"]).run_sovereign_docker_vm_browser_unity(
+                    allow_network=bool(a.get("allow_network", True)),
+                    spawn_secondary_worker=bool(a.get("spawn_secondary_worker", True)),
+                    cleanup_secondary_worker=bool(a.get("cleanup_secondary_worker", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["vm", "docker", "browser", "unity", "cua", "fleet", "gdrive", "flagship"],
+            ),
+        ]:
+            self.register(
+                UnifiedToolEntry(
+                    name=d_name,
+                    description=d_desc,
+                    layer="vm_control",
+                    effect=d_eff,
+                    input_schema=d_schema,
+                    handler=d_fn,
+                    tags=d_tags,
+                    origin="aureon.intelligence.sovereign_docker_vm_browser_unity",
+                )
+            )
+
         self.register(
             UnifiedToolEntry(
                 name="vm_run_16_squad_full_arsenal_missions",

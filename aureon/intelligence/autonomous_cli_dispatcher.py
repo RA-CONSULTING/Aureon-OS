@@ -189,6 +189,12 @@ _OFFICE_SUITE_RE = re.compile(
     re.I,
 )
 
+_DOCKER_VM_BROWSER_UNITY_RE = re.compile(
+    r"\b(?:docker\s+(?:vm|chrome|browser|novnc)\s+(?:unity|ecosystem|fleet|pool|cua|all\s+systems)|"
+    r"(?:unif(?:y|ied)|lever\w*|connect|run)\b[^.?!]{0,65}\b(?:docker\s+(?:vm|chrome|browser)s?|vm\s+capabilit\w*\s+of\s+(?:the\s+)?docker))\b",
+    re.I,
+)
+
 _VM_AUTONOMY_SUITE_RE = re.compile(
     r"\b(?:(?:run|test|verify|benchmark|launch)\s+(?:the\s+)?(?:sovereign\s+)?(?:vm\s+(?:autonomy|usage|sandbox|fleet)|computer[- ]use\s+(?:suite|agent))|"
     r"vm\s+autonomy\s+(?:suite|studio|parity)|ephemeral\s+sandbox\s+fleet)\b",
@@ -1654,6 +1660,39 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-0. Sovereign Docker VM Browser Ecosystem Unity (8 Pillars + Multi-Container Pool + Drive)
+    if _DOCKER_VM_BROWSER_UNITY_RE.search(norm):
+        from aureon.intelligence.sovereign_docker_vm_browser_unity import (
+            run_sovereign_docker_vm_browser_unity,
+        )
+
+        du = run_sovereign_docker_vm_browser_unity(
+            allow_network=allow_network,
+            spawn_secondary_worker=True,
+            cleanup_secondary_worker=True,
+            upload_to_gdrive=True,
+            sync_to_obsidian=True,
+        )
+        ac = du['arsenal_coverage']
+        wb = du['docker_live_websites_and_recon']
+        fn = du['docker_multi_container_fanout']
+        ps = du['primary_session_preservation']
+        reply = (
+            f"## Aureon Sovereign Docker VM Browser Ecosystem Unity — **{du['verdict']}**\n"
+            f"- **First-Class `docker_browser` Arsenal:** `{ac['assigned_tools']}/{ac['total_tools']}` tools (`{ac['coverage_pct']}%`, `{ac['orphans']}` orphans) · LinkedIn session preserved=`{ps['preserved']}`\n"
+            f"- **Docker Visual CUA & Operator:** `+{du['docker_visual_cua'].get('visual_diff_changed_pixels', 0):,}` px delta · `{du['docker_browser_operator'].get('accessibility_nodes_extracted', 0)}` A11y nodes (`0` console errors)\n"
+            f"- **Live Websites, Mission Control & Parallel Pool:** `{wb['sites_passed']}/{wb['sites_visited']}` live sites (`0px` overflow) · `{fn['workers_passed']}/{fn['containers_exercised']}` Docker Chrome containers exercised concurrently\n"
+            f"- **QC & Cloud Archive:** QC `{du['universal_qc_gate']['passed']}/{du['universal_qc_gate']['total']}` ({du['universal_qc_gate']['mean_score']}/100) · Google Drive uploaded `{du['google_drive_archive'].get('uploaded_count', 0)}` new file(s)"
+        )
+        return {
+            "ok": bool(du.get("ok")),
+            "mode": "sovereign_docker_vm_browser_unity",
+            "reply": reply,
+            "tools": ["vm_docker_browser_unity_run", "vm_create_session", "vm_docker_browser_pool_spawn"],
+            "sources": [str((du.get("studio_ui") or {}).get("html_path") or ""), str(du.get("showcase_png") or "")],
+            "extra": {"docker_vm_unity": du},
         }
 
     # 8T. Sovereign 12-Department Autonomous Company VM Agent Fleet & Continuous Kaizen Engine

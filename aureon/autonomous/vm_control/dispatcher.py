@@ -30,12 +30,13 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from aureon.autonomous.vm_control.base import (
-    VMController,
     VMAction,
+    VMController,
 )
+from aureon.autonomous.vm_control.docker_browser_backend import DockerBrowserVMController
 from aureon.autonomous.vm_control.local_sandbox_backend import LocalSandboxVMController
 from aureon.autonomous.vm_control.simulated import SimulatedVMController
 from aureon.autonomous.vm_control.ssh_backend import SSHVMController
@@ -49,7 +50,7 @@ class VMControlDispatcher:
 
     def __init__(self):
         self._sessions: Dict[str, VMController] = {}
-        self._default_session_id: Optional[str] = None
+        self._default_session_id: str | None = None
         self._lock = threading.RLock()
         self._thought_bus = None
         self._global_emergency_stop = False
@@ -105,8 +106,11 @@ class VMControlDispatcher:
             controller = SSHVMController(name=name, host=host, **kwargs)
         elif backend == "local_sandbox":
             controller = LocalSandboxVMController(name=name, host=host, **kwargs)
+        elif backend in ("docker_browser", "docker_chrome", "docker"):
+            backend = "docker_browser"
+            controller = DockerBrowserVMController(name=name, host=host, **kwargs)
         else:
-            raise ValueError(f"Unknown backend: {backend}. Use: simulated | winrm | ssh | local_sandbox")
+            raise ValueError(f"Unknown backend: {backend}. Use: simulated | winrm | ssh | local_sandbox | docker_browser")
 
         # Try to connect (backends gracefully fall back to stub)
         try:
@@ -129,7 +133,7 @@ class VMControlDispatcher:
         })
         return sid
 
-    def get_session(self, session_id: Optional[str] = None) -> Optional[VMController]:
+    def get_session(self, session_id: str | None = None) -> VMController | None:
         with self._lock:
             if session_id is None:
                 session_id = self._default_session_id
@@ -203,10 +207,10 @@ class VMControlDispatcher:
     def dispatch(
         self,
         action_name: str,
-        params: Optional[Dict[str, Any]] = None,
-        session_id: Optional[str] = None,
+        params: Dict[str, Any] | None = None,
+        session_id: str | None = None,
         source: str = "agent",
-        confirm_token: Optional[str] = None,
+        confirm_token: str | None = None,
     ) -> Dict[str, Any]:
         """
         Dispatch a VM action.
@@ -292,7 +296,7 @@ class VMControlDispatcher:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-_dispatcher_instance: Optional[VMControlDispatcher] = None
+_dispatcher_instance: VMControlDispatcher | None = None
 _dispatcher_lock = threading.Lock()
 
 

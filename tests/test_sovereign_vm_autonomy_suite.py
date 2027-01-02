@@ -73,7 +73,8 @@ def test_hypervisor_probe_and_parallel_fleet_fanout() -> None:
     hyp = SovereignHypervisorAndFleetManager.probe_host_hypervisors()
     assert hyp["ok"] is True
     assert hyp["available_count"] >= 3
-    assert len(hyp["golden_image_templates"]) == 4
+    assert len(hyp["golden_image_templates"]) >= 5
+    assert any(t["id"] == "docker_chrome_novnc" for t in hyp["golden_image_templates"])
 
     fleet = SovereignHypervisorAndFleetManager.run_parallel_fleet_fanout(max_workers=4)
     assert fleet["ok"] is True

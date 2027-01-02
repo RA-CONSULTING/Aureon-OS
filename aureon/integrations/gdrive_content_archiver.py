@@ -80,15 +80,17 @@ def _run_gdrive(args: List[str], *, timeout: int = 120) -> subprocess.CompletedP
     return subprocess.run([exe, *args], capture_output=True, text=True, timeout=timeout)
 
 
-def _extract_id(output: str) -> str:
+def _extract_id(output: str, *, exclude_names: Sequence[str] = ()) -> str:
+    excluded = {str(n).strip() for n in exclude_names if str(n).strip()}
     for ln in output.splitlines():
         s = ln.strip()
         if not s or s.startswith("-") or s.lower().startswith("id "):
             continue
-        # Match Google Drive IDs (25+ chars, never folder labels like 02_Thumbnails_And_Images)
-        for cand in re.findall(r"\b([A-Za-z0-9_-]{25,})\b", s):
-            if not re.match(r"^\d\d_[A-Z]", cand):
-                return cand
+        # Match Google Drive IDs (25+ chars, never folder labels or uploaded filename stems)
+        for cand in re.findall(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_-]{25,})(?![A-Za-z0-9_.-])", s):
+            if cand in excluded or re.match(r"^\d\d_[A-Z]", cand):
+                continue
+            return cand
     return ""
 
 
@@ -188,7 +190,7 @@ def upload_files_categorized_to_gdrive(
         if up.returncode != 0:
             errors.append(f"{p.name}: {(up.stderr or up.stdout).strip()[:160]}")
             continue
-        fid = _extract_id(up.stdout)
+        fid = _extract_id(up.stdout, exclude_names=(p.name, p.stem))
         rec = {
             "file_name": p.name,
             "category": CATEGORY_FOLDERS[cat],

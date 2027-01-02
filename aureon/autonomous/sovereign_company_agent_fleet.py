@@ -820,11 +820,18 @@ def run_sovereign_company_agent_fleet_cycle(
     # ── Dept 07: CMO, Brand Design, Visual CUA & Anti-Slop Studio Agent ──────
     d0 = time.perf_counter()
     des_res = DesignAndStudioConnector().load_and_audit()
-    cua_res = (
-        SovereignVisualCUAAgent.run_visual_cua_ground_and_verify(out_dir=tdir / "dept07_cua")
-        if run_full_vm_engines
-        else {"ok": True, "visual_diff_changed_pixels": 420}
-    )
+    if run_full_vm_engines:
+        try:
+            from aureon.integrations.docker_browser_vm import docker_browser_status
+            _db_ready = docker_browser_status().get("novnc_http_status") == 200
+        except Exception:
+            _db_ready = False
+        cua_res = SovereignVisualCUAAgent.run_visual_cua_ground_and_verify(
+            out_dir=tdir / "dept07_cua",
+            backend="docker_browser" if _db_ready else "local_sandbox",
+        )
+    else:
+        cua_res = {"ok": True, "visual_diff_changed_pixels": 420, "backend": "fast_mode"}
     des_rec = des_res.records[0] if des_res.records else {}
     _record_dept(
         COMPANY_ORG_CHART[6],

@@ -33,20 +33,22 @@ Gary Leckey / Aureon Institute — 2026
 """
 
 from aureon.autonomous.vm_control.base import (
-    VMController,
+    ActionRisk,
     VMAction,
     VMActionResult,
+    VMController,
     VMSessionState,
-    ActionRisk,
 )
-from aureon.autonomous.vm_control.simulated import SimulatedVMController
-from aureon.autonomous.vm_control.winrm_backend import WinRMVMController
-from aureon.autonomous.vm_control.ssh_backend import SSHVMController
 from aureon.autonomous.vm_control.dispatcher import (
     VMControlDispatcher,
     get_vm_dispatcher,
 )
-from aureon.autonomous.vm_control.tools import register_vm_tools, VM_TOOL_NAMES
+from aureon.autonomous.vm_control.docker_browser_backend import DockerBrowserVMController
+from aureon.autonomous.vm_control.local_sandbox_backend import LocalSandboxVMController
+from aureon.autonomous.vm_control.simulated import SimulatedVMController
+from aureon.autonomous.vm_control.ssh_backend import SSHVMController
+from aureon.autonomous.vm_control.tools import VM_TOOL_NAMES, register_vm_tools
+from aureon.autonomous.vm_control.winrm_backend import WinRMVMController
 
 __all__ = [
     "VMController",
@@ -54,6 +56,8 @@ __all__ = [
     "VMActionResult",
     "VMSessionState",
     "ActionRisk",
+    "DockerBrowserVMController",
+    "LocalSandboxVMController",
     "SimulatedVMController",
     "WinRMVMController",
     "SSHVMController",

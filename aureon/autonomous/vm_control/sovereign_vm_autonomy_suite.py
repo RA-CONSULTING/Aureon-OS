@@ -608,6 +608,14 @@ class SovereignHypervisorAndFleetManager:
             "timeout_s": 25.0,
             "egress_allowlist": ["github.com"],
         },
+        "docker_chrome_novnc": {
+            "id": "docker_chrome_novnc",
+            "title": "Isolated Docker Chrome + noVNC W3C WebDriver VM",
+            "runtime": "docker_selenium_chrome",
+            "max_ram_mb": 2048,
+            "timeout_s": 35.0,
+            "egress_allowlist": ["aureonzorzatechnologies.pl", "srcengineering.co.uk", "github.com", "ted.europa.eu"],
+        },
     }
 
     @classmethod
@@ -626,6 +634,13 @@ class SovereignHypervisorAndFleetManager:
         for name, (binary, _ver_cmd) in probes.items():
             resolved = binary if Path(binary).is_file() else (shutil.which(binary) or "")
             backends.append({"backend": name, "available": bool(resolved), "binary_path": resolved})
+        try:
+            from aureon.integrations.docker_browser_vm import docker_browser_status
+            dbs = docker_browser_status()
+            docker_vm_avail = bool(dbs.get("docker_available"))
+        except Exception:
+            docker_vm_avail = False
+        backends.append({"backend": "docker_browser_novnc_vm", "available": docker_vm_avail, "binary_path": "aureon.autonomous.vm_control.docker_browser_backend"})
         backends.append({"backend": "local_sandbox_playwright_vm", "available": True, "binary_path": "aureon.autonomous.vm_control.local_sandbox_backend"})
         backends.append({"backend": "simulated_vm", "available": True, "binary_path": "aureon.autonomous.vm_control.simulated"})
         avail_count = sum(1 for b in backends if b["available"])
@@ -797,8 +812,16 @@ class SovereignVisualCUAAgent:
         }
 
     @classmethod
-    def run_visual_cua_ground_and_verify(cls, out_dir: Path | str | None = None) -> Dict[str, Any]:
-        """Run a live visual Computer-Use Agent loop through VMControlDispatcher + LocalSandboxVMController."""
+    def run_visual_cua_ground_and_verify(
+        cls,
+        out_dir: Path | str | None = None,
+        *,
+        backend: str = "local_sandbox",
+        container_name: str | None = None,
+        novnc_port: int | None = None,
+        webdriver_port: int | None = None,
+    ) -> Dict[str, Any]:
+        """Run a live visual Computer-Use Agent loop through VMControlDispatcher (supports `docker_browser` & `local_sandbox`)."""
         t0 = time.perf_counter()
         tdir = Path(out_dir) if out_dir is not None else DEFAULT_VM_SUITE_OUT
         tdir.mkdir(parents=True, exist_ok=True)
@@ -856,14 +879,24 @@ class SovereignVisualCUAAgent:
         )
 
         dispatcher = VMControlDispatcher()
-        sid = dispatcher.create_session(
-            backend="local_sandbox",
-            name="cua-visual-agent",
-            make_default=True,
-            enable_browser=True,
-            screen_width=1280,
-            screen_height=720,
-        )
+        sess_kwargs: Dict[str, Any] = {
+            "backend": backend,
+            "name": f"cua-visual-agent-{backend}",
+            "make_default": True,
+            "screen_width": 1280,
+            "screen_height": 720,
+        }
+        if backend == "local_sandbox":
+            sess_kwargs["enable_browser"] = True
+        elif backend == "docker_browser":
+            sess_kwargs["inject_cursor_hud"] = False
+            if container_name:
+                sess_kwargs["container_name"] = container_name
+            if novnc_port:
+                sess_kwargs["novnc_port"] = int(novnc_port)
+            if webdriver_port:
+                sess_kwargs["webdriver_port"] = int(webdriver_port)
+        sid = dispatcher.create_session(**sess_kwargs)
         ctrl = dispatcher.get_session(sid)
         token = f"cua_tok_{uuid.uuid4().hex[:12]}"
         try:
@@ -902,7 +935,10 @@ class SovereignVisualCUAAgent:
             changed_pixels = int((px_diff > 8.0).sum())
             changed_pct = round(100.0 * changed_pixels / float(px_diff.size), 2)
             mean_abs_diff = round(float(px_diff.mean()), 3)
-            dom_banner = str(ctrl._page.locator("#status-banner").inner_text()) if ctrl._page else ""
+            if hasattr(ctrl, "evaluate_js"):
+                dom_banner = str(ctrl.evaluate_js("const el = document.getElementById('status-banner'); return el ? el.innerText : '';") or "")
+            else:
+                dom_banner = str(ctrl._page.locator("#status-banner").inner_text()) if getattr(ctrl, "_page", None) else ""
 
             # Annotate Before screenshot with detected CV bounding boxes & crosshairs, build side-by-side QC proof PNG (1600x760)
             ann_before = im_before.copy()
@@ -936,6 +972,7 @@ class SovereignVisualCUAAgent:
             )
             return {
                 "ok": ok,
+                "backend": backend,
                 "session_id": sid,
                 "grounded_targets": {"deploy_button": g_deploy, "certify_button": g_approve},
                 "actions_dispatched": 4,
@@ -958,8 +995,16 @@ class SovereignAutonomousBrowserOperator:
     """Autonomous Headless Chrome Browser VM with DOM Accessibility Tree extraction, form ops & 0-error audit."""
 
     @classmethod
-    def run_autonomous_browser_workflow(cls, out_dir: Path | str | None = None) -> Dict[str, Any]:
-        """Load a live interactive SaaS portal in Chrome, extract DOM accessibility tree, submit form & assert state."""
+    def run_autonomous_browser_workflow(
+        cls,
+        out_dir: Path | str | None = None,
+        *,
+        backend: str = "playwright_local",
+        container_name: str | None = None,
+        novnc_port: int | None = None,
+        webdriver_port: int | None = None,
+    ) -> Dict[str, Any]:
+        """Load a live interactive SaaS portal in Chrome (local Playwright or isolated Docker VM), extract DOM accessibility tree, submit form & assert state."""
         t0 = time.perf_counter()
         tdir = Path(out_dir) if out_dir is not None else DEFAULT_VM_SUITE_OUT
         tdir.mkdir(parents=True, exist_ok=True)
@@ -1030,49 +1075,94 @@ class SovereignAutonomousBrowserOperator:
 
         console_errors: List[str] = []
         page_errors: List[str] = []
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as pw:
+        if backend == "docker_browser":
+            disp = VMControlDispatcher()
+            dkw: Dict[str, Any] = {
+                "backend": "docker_browser",
+                "name": "docker-browser-operator",
+                "make_default": True,
+            }
+            if container_name:
+                dkw["container_name"] = container_name
+            if novnc_port:
+                dkw["novnc_port"] = int(novnc_port)
+            if webdriver_port:
+                dkw["webdriver_port"] = int(webdriver_port)
+            dsid = disp.create_session(**dkw)
+            dctrl = disp.get_session(dsid)
+            tok = f"op_tok_{uuid.uuid4().hex[:12]}"
             try:
-                browser = pw.chromium.launch(channel="chrome", headless=True)
-            except Exception:
-                browser = pw.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page(viewport={"width": 1280, "height": 700})
-            page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
-            page.on("pageerror", lambda e: page_errors.append(str(e)))
-            page.goto(portal_html.as_uri(), wait_until="load", timeout=15000)
+                dctrl.arm(dry_run=False, confirmation_token=tok)
+                dctrl.navigate(portal_html.as_uri(), hud_label="Operator A11y Scan", wait_s=0.35)
+                a11y_nodes = dctrl.extract_accessibility_tree("main, section, form, input, select, button, table")
+                s_b = disp.dispatch("screenshot", {}, session_id=dsid)
+                before_png_b = base64.b64decode(s_b["data"]["image_b64"])
+                before_rows = int(dctrl.evaluate_js("return document.querySelectorAll('#fleet-body tr').length;") or 0)
+                inp_box = dctrl.evaluate_js(
+                    "const c = document.getElementById('cluster-name').getBoundingClientRect(); "
+                    "const o = document.getElementById('owner-email').getBoundingClientRect(); "
+                    "const b = document.getElementById('submit-vm').getBoundingClientRect(); "
+                    "return {c:[Math.round(c.x+c.width/2),Math.round(c.y+c.height/2)], "
+                    "o:[Math.round(o.x+o.width/2),Math.round(o.y+o.height/2)], "
+                    "b:[Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)]};"
+                )
+                disp.dispatch("left_click", {"x": inp_box["c"][0], "y": inp_box["c"][1]}, session_id=dsid)
+                disp.dispatch("type_text", {"text": "aureon-belfast-autonomy-01"}, session_id=dsid, confirm_token=tok)
+                dctrl.evaluate_js("const s = document.getElementById('vm-template'); s.value = 'cad_compute'; s.dispatchEvent(new Event('change'));")
+                disp.dispatch("left_click", {"x": inp_box["o"][0], "y": inp_box["o"][1]}, session_id=dsid)
+                disp.dispatch("type_text", {"text": "gaxlec@aureon-zorza.uk"}, session_id=dsid, confirm_token=tok)
+                disp.dispatch("left_click", {"x": inp_box["b"][0], "y": inp_box["b"][1]}, session_id=dsid)
+                time.sleep(0.25)
+                after_rows = int(dctrl.evaluate_js("return document.querySelectorAll('#fleet-body tr').length;") or 0)
+                fleet_count_text = str(dctrl.evaluate_js("return document.getElementById('fleet-count').innerText.trim();") or "")
+                last_row_text = str(dctrl.evaluate_js("const r = document.querySelectorAll('#fleet-body tr'); return r.length ? r[r.length-1].innerText.trim() : '';") or "")
+                page_errors = list(dctrl.evaluate_js("return window.__aureon_console_errors || [];") or [])
+                s_a = disp.dispatch("screenshot", {}, session_id=dsid)
+                after_png_b = base64.b64decode(s_a["data"]["image_b64"])
+            finally:
+                disp.destroy_all()
+        else:
+            from playwright.sync_api import sync_playwright
 
-            # Extract structured DOM Accessibility Tree of interactive controls & landmarks
-            a11y_nodes = page.evaluate(
-                """() => {
-                  const els = [...document.querySelectorAll('main, section, form, input, select, button, table')];
-                  return els.map(el => {
-                    const r = el.getBoundingClientRect();
-                    return {
-                      tag: el.tagName.toLowerCase(),
-                      id: el.id || '',
-                      role: el.getAttribute('role') || el.tagName.toLowerCase(),
-                      label: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 48),
-                      bbox: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
-                    };
-                  });
-                }"""
-            )
-            before_png_b = page.screenshot(type="png")
-            before_rows = int(page.locator("#fleet-body tr").count())
+            with sync_playwright() as pw:
+                try:
+                    browser = pw.chromium.launch(channel="chrome", headless=True)
+                except Exception:
+                    browser = pw.chromium.launch(channel="msedge", headless=True)
+                page = browser.new_page(viewport={"width": 1280, "height": 700})
+                page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+                page.on("pageerror", lambda e: page_errors.append(str(e)))
+                page.goto(portal_html.as_uri(), wait_until="load", timeout=15000)
 
-            # Autonomously operate the portal: fill fields, select option, submit
-            page.fill("#cluster-name", "aureon-belfast-autonomy-01")
-            page.select_option("#vm-template", "cad_compute")
-            page.fill("#owner-email", "gaxlec@aureon-zorza.uk")
-            page.click("#submit-vm")
-            time.sleep(0.2)
+                a11y_nodes = page.evaluate(
+                    """() => {
+                      const els = [...document.querySelectorAll('main, section, form, input, select, button, table')];
+                      return els.map(el => {
+                        const r = el.getBoundingClientRect();
+                        return {
+                          tag: el.tagName.toLowerCase(),
+                          id: el.id || '',
+                          role: el.getAttribute('role') || el.tagName.toLowerCase(),
+                          label: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 48),
+                          bbox: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
+                        };
+                      });
+                    }"""
+                )
+                before_png_b = page.screenshot(type="png")
+                before_rows = int(page.locator("#fleet-body tr").count())
 
-            after_rows = int(page.locator("#fleet-body tr").count())
-            fleet_count_text = page.locator("#fleet-count").inner_text().strip()
-            last_row_text = page.locator("#fleet-body tr").last.inner_text().strip()
-            after_png_b = page.screenshot(type="png")
-            browser.close()
+                page.fill("#cluster-name", "aureon-belfast-autonomy-01")
+                page.select_option("#vm-template", "cad_compute")
+                page.fill("#owner-email", "gaxlec@aureon-zorza.uk")
+                page.click("#submit-vm")
+                time.sleep(0.2)
+
+                after_rows = int(page.locator("#fleet-body tr").count())
+                fleet_count_text = page.locator("#fleet-count").inner_text().strip()
+                last_row_text = page.locator("#fleet-body tr").last.inner_text().strip()
+                after_png_b = page.screenshot(type="png")
+                browser.close()
 
         # Composite Before/After proof PNG (1600x680)
         im_b = np.array(Image.open(io.BytesIO(before_png_b)).convert("RGB"), dtype=np.uint8, copy=True)

@@ -37,6 +37,7 @@ def main() -> int:
     ap.add_argument("--capture-chrome", action="store_true", help="Capture full-page Chrome Command Center screenshot")
     ap.add_argument("--sync-obsidian", action="store_true", help="Write Obsidian Note 36 to local vaults")
     ap.add_argument("--produce-content-pack", action="store_true", help="Generate & stage a fresh YouTube 1080p MP4 + LinkedIn post pack each cycle (uploads only when OAuth2 vault tokens are configured)")
+    ap.add_argument("--docker-vm-unity", action="store_true", help="Run unified Docker Chrome VM Browser QA, CUA & procurement recon each cycle (preserving primary LinkedIn tab)")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -104,6 +105,23 @@ def main() -> int:
             cp = produce_youtube_and_linkedin_content_pack(topic_index=cycle - 1, allow_voice=not args.offline, image_engine="procedural_editorial" if args.offline else "auto")
             pub = publish_ready_content_packs(max_packs=1, allow_docker_browser=True) if not args.offline else {"skipped": True}
             summary["content_pack"] = {"ok": cp.get("ok"), "pack_id": cp.get("pack_id"), "youtube_status": cp.get("youtube_status"), "linkedin_status": cp.get("linkedin_status"), "publish_check": pub}
+        if args.docker_vm_unity:
+            from aureon.intelligence.sovereign_docker_vm_browser_unity import (
+                run_sovereign_docker_vm_browser_unity,
+            )
+
+            du = run_sovereign_docker_vm_browser_unity(
+                allow_network=not args.offline,
+                spawn_secondary_worker=False,
+                upload_to_gdrive=not args.offline,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["docker_vm_unity"] = {
+                "ok": du.get("ok"),
+                "verdict": du.get("verdict"),
+                "sites_passed": (du.get("docker_live_websites_and_recon") or {}).get("sites_passed"),
+                "session_preserved": (du.get("primary_session_preservation") or {}).get("preserved"),
+            }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
         if max_cycles != 0 and cycle >= max_cycles:

@@ -912,9 +912,14 @@ def _handle_bare_python_bug(text: str) -> str | None:
 
 def _handle_pytest_generation(text: str) -> str | None:
     low = text.lower()
-    if not (
-        re.search(r"\b(?:write|create|generate|give\s+me|show\s+me|make)\b", low)
-        and re.search(r"\b(?:pytest|unit\s+tests?|test\s+cases?)\b", low)
+    # Only trigger on direct requests to write/generate a pytest/unit test for a function,
+    # never on multi-step architecture/build prompts that say 'run ruff and pytest on your changes'.
+    if len(text) > 220 or re.search(r"\b(?:run|execute)\s+(?:ruff\s+and\s+)?pytest\b", low):
+        return None
+    if not re.search(
+        r"\b(?:write|create|generate|give\s+me|show\s+me|make)\s+(?:me\s+)?"
+        r"(?:a\s+|an\s+|some\s+|clean\s+)?(?:pytest(?:\s+(?:unit\s+)?tests?)?|unit\s+tests?|test\s+cases?)\b",
+        low,
     ):
         return None
     m_sig = re.search(r"\b([a-z_][a-z0-9_]*)\s*\(([^)]*)\)", text)

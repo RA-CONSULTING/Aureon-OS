@@ -34,7 +34,7 @@ Tool list:
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from aureon.autonomous.vm_control.dispatcher import (
     VMControlDispatcher,
@@ -120,7 +120,11 @@ def _make_session_handlers(dispatcher: VMControlDispatcher) -> Dict[str, Any]:
 
             # Build kwargs for the backend constructor
             extra = {}
-            for key in ("username", "password", "key_filename", "port", "transport", "use_ssl", "platform"):
+            for key in (
+                "username", "password", "key_filename", "port", "transport", "use_ssl", "platform",
+                "container_name", "novnc_port", "webdriver_port", "isolate_worker_tab",
+                "auto_start_container", "enable_browser", "screen_width", "screen_height",
+            ):
                 if key in args and args[key] not in (None, ""):
                     extra[key] = args[key]
 
@@ -212,7 +216,7 @@ def _make_session_handlers(dispatcher: VMControlDispatcher) -> Dict[str, Any]:
 
 def register_vm_tools(
     registry: Any,
-    dispatcher: Optional[VMControlDispatcher] = None,
+    dispatcher: VMControlDispatcher | None = None,
 ) -> int:
     """
     Register all VM control tools with an in-house AI ToolRegistry.
@@ -233,14 +237,22 @@ def register_vm_tools(
     registry.define_tool(
         name="vm_create_session",
         description=(
-            "Create a new VM control session. Backend can be 'simulated' (in-memory, "
-            "no real VM needed), 'winrm' (real Windows via PowerShell remoting), or "
-            "'ssh' (cross-platform via SSH). Returns the session_id to use in subsequent calls."
+            "Create a new VM control session. Backend can be 'docker_browser' (isolated Docker "
+            "Chrome + noVNC container via W3C WebDriver with tab-safe session isolation), "
+            "'local_sandbox' (isolated sandbox + headless Chrome), 'simulated', 'winrm', or 'ssh'."
         ),
         input_schema={
             "type": "object",
             "properties": {
-                "backend": {"type": "string", "enum": ["simulated", "winrm", "ssh"], "description": "Backend type"},
+                "backend": {
+                    "type": "string",
+                    "enum": ["simulated", "winrm", "ssh", "local_sandbox", "docker_browser"],
+                    "description": "Backend type",
+                },
+                "container_name": {"type": "string", "description": "Docker container name (docker_browser)"},
+                "novnc_port": {"type": "integer", "description": "Loopback noVNC port, e.g. 7900 (docker_browser)"},
+                "webdriver_port": {"type": "integer", "description": "Loopback WebDriver port, e.g. 4444 (docker_browser)"},
+                "isolate_worker_tab": {"type": "boolean", "description": "Open isolated worker tab preserving user tabs"},
                 "name": {"type": "string", "description": "Friendly name for the session"},
                 "host": {"type": "string", "description": "VM hostname or IP address"},
                 "username": {"type": "string", "description": "Username (winrm/ssh)"},
