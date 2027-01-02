@@ -5100,6 +5100,81 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "unified_email_select_corporate_mailbox",
+                "Select the optimal authenticated corporate business domain mailbox (`aureon@aureonzorzatechnologies.pl`, `gary@aureonzorzatechnologies.com`, `enquiries@srcengineering.co.uk`, `admin@aureonzorzatechnologies.pl`) for any outbound communication — never Gmail drafts.",
+                {"type": "object", "properties": {"intent": {"type": "string"}, "recipient_email": {"type": "string"}, "topic_text": {"type": "string"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher",
+                    fromlist=["classify_communication_intent", "select_optimal_business_mailbox"],
+                ).select_optimal_business_mailbox(
+                    intent=str(a.get("intent") or ""),
+                    recipient_email=str(a.get("recipient_email") or ""),
+                    topic_text=str(a.get("topic_text") or ""),
+                ),
+                ["email", "mailbox", "corporate", "routing", "office"],
+            ),
+            (
+                "unified_email_three_layer_grammar_gate",
+                "Run Aureon's 3-Layer Professional Grammar, UK/US Dialect, Clarity & Anti-Slop Quality Pipeline on an email subject and paragraphs.",
+                {"type": "object", "properties": {"subject": {"type": "string"}, "paragraphs": {"type": "array", "items": {"type": "string"}}, "dialect": {"type": "string"}}, "required": ["subject", "paragraphs"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher",
+                    fromlist=["run_three_layer_professional_grammar_pipeline"],
+                ).run_three_layer_professional_grammar_pipeline(
+                    subject=str(a.get("subject") or ""),
+                    paragraphs=list(a.get("paragraphs") or []),
+                    dialect=str(a.get("dialect") or "en-GB"),
+                ),
+                ["email", "grammar", "clarity", "anti_slop", "writing"],
+            ),
+            (
+                "unified_email_dispatch_autonomous",
+                "Autonomously polish (3 grammar layers), attach context-matched Ed25519-signed PDFs & Office documents (.docx/.xlsx/.pptx), embed verified smart links, and send LIVE via the optimal corporate business mailbox (+BCC gaxlec@gmail.com, zero drafts).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "to": {"type": "string"},
+                        "recipient_org": {"type": "string"},
+                        "subject": {"type": "string"},
+                        "paragraphs": {"type": "array", "items": {"type": "string"}},
+                        "intent": {"type": "string"},
+                        "opportunity_title": {"type": "string"},
+                        "estimated_value_gbp": {"type": "number"},
+                        "include_documents": {"type": "boolean"},
+                        "allow_live_send": {"type": "boolean"},
+                    },
+                    "required": ["to", "recipient_org", "subject", "paragraphs"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher",
+                    fromlist=["dispatch_unified_autonomous_business_email"],
+                ).dispatch_unified_autonomous_business_email(
+                    to=str(a["to"]),
+                    recipient_org=str(a["recipient_org"]),
+                    subject=str(a["subject"]),
+                    paragraphs=list(a["paragraphs"]),
+                    intent=str(a.get("intent") or ""),
+                    opportunity_title=str(a.get("opportunity_title") or ""),
+                    estimated_value_gbp=float(a.get("estimated_value_gbp") or 75000.0),
+                    include_documents=bool(a.get("include_documents", True)),
+                    allow_live_send=bool(a.get("allow_live_send", True)),
+                ),
+                ["email", "autonomous", "smtp", "pdf", "documents", "links"],
+            ),
+            (
+                "unified_email_run_coherence_cycle",
+                "Verify all 4 corporate business domain mailboxes live, enforce zero-Gmail-draft coherence across Aureon-OS, and dispatch live autonomous business emails with 3-layer grammar, signed PDFs, Office docs & smart links.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}, "max_live_external_sends": {"type": "integer"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher",
+                    fromlist=["run_sovereign_unified_business_email_coherence_cycle"],
+                ).run_sovereign_unified_business_email_coherence_cycle(
+                    allow_live=bool(a.get("allow_live", True)),
+                    max_live_external_sends=int(a.get("max_live_external_sends") if a.get("max_live_external_sends") is not None else 2),
+                ),
+                ["email", "coherence", "business_email", "autonomous", "flagship"],
+            ),
+            (
                 "financial_urgency_meter_system_costs",
                 "Meter Aureon-OS's real-time physical hardware power draw (RTX 5060 GPU Watts, CPU/RAM, Docker Chrome VMs @ £0.29/kWh NI tariff) and full UK FRS 102 monthly/daily/hourly survival & sustainable operating burn.",
                 {"type": "object", "properties": {"probe_docker": {"type": "boolean"}}, "required": []},

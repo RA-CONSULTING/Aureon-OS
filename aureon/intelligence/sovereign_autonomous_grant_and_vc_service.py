@@ -1075,7 +1075,7 @@ def execute_autonomous_grant_and_vc_submissions(
     dossier: Dict[str, Any],
     db: GrantsAndVCPipelineDB,
     allow_live_email_send: bool = True,
-    create_gmail_drafts_for_portals: bool = True,
+    create_gmail_drafts_for_portals: bool = False,
     max_live_email_submissions: int = 2,
 ) -> List[Dict[str, Any]]:
     """Autonomously dispatch verified role-inbox submissions (+PDF +BCC Director) & stage portal packages."""
@@ -1103,17 +1103,27 @@ def execute_autonomous_grant_and_vc_submissions(
             and not db.has_live_email_submission(role_email)
             and live_sent_count < max(0, int(max_live_email_submissions))
         ):
+            is_vc_track = str(opp.get("category") or "").upper() == "VENTURE_CAPITAL"
+            svc_to_use = "mailbox_gary_com" if is_vc_track else "business_imap_smtp"
+            sender_addr = "gary@aureonzorzatechnologies.com" if is_vc_track else CORPORATE_SENDER
+            att_bundle = (
+                [pack["brief_pdf_path"], pack["pptx_path"], pack["xlsx_path"]]
+                if is_vc_track
+                else [pack["brief_pdf_path"], pack["docx_path"], pack["xlsx_path"]]
+            )
             send_res = send_custom_domain_email(
                 to=role_email,
                 subject=subj,
                 body=plain_body,
                 html_body=html_body,
-                from_display_name="Gary Anthony Leckey — Aureon Zorza Technologies (NI696693)",
-                attachments=[pack["brief_pdf_path"]],
+                from_display_name="Gary Anthony Leckey — Founder & Director, Aureon Zorza Technologies (NI696693)",
+                reply_to=sender_addr,
+                attachments=att_bundle,
                 extra_headers={
-                    "List-Unsubscribe": f"<mailto:{CORPORATE_SENDER}?subject=unsubscribe>",
+                    "List-Unsubscribe": f"<mailto:{sender_addr}?subject=unsubscribe>",
                     "X-Aureon-Track": opp_id,
                 },
+                service=svc_to_use,
                 approved=True,
                 always_bcc_director=True,
             )
@@ -1372,7 +1382,7 @@ def run_sovereign_autonomous_grant_and_vc_service(
     allow_network: bool = True,
     use_docker_vm_portals: bool = True,
     allow_live_email_send: bool = True,
-    create_gmail_drafts_for_portals: bool = True,
+    create_gmail_drafts_for_portals: bool = False,
     max_grant_packs: int = 3,
     max_vc_packs: int = 3,
     max_live_email_submissions: int = 2,

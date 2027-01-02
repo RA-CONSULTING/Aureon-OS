@@ -73,7 +73,7 @@ DIRECTOR_COMMS_POLICY: Dict[str, Any] = {
         "gary@aureonzorzatechnologies.com",
     ],
     "authorized_auto_notify_recipients": ["gaxlec@gmail.com"],
-    "external_third_party_send_policy": "DRAFT_ONLY_REQUIRES_EXPLICIT_DIRECTOR_APPROVAL",
+    "external_third_party_send_policy": "AUTONOMOUS_CORPORATE_DOMAIN_SMTP_LIVE_WITH_GRAMMAR_DOCS_LINKS_AND_DIRECTOR_BCC",
     "escalation_slas": [
         {"severity": "CRITICAL", "triggers": "Security vulnerability report, production site outage, TLS < 7d, unauthorized access alert", "action": "Immediate Director Briefing email from aureon@ -> gaxlec@gmail.com + ThoughtBus alert"},
         {"severity": "HIGH", "triggers": "New client/partner enquiry, grant deadline, CI/Vercel deployment failure, live-vs-local website drift", "action": "Director Coordination Briefing to gaxlec@gmail.com with proposed draft response / action"},

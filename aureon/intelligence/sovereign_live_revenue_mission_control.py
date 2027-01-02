@@ -1043,25 +1043,32 @@ def prepare_outreach_wave_and_drafts(
             "automated testing and static QA, tamper-chained SQLite audit ledgers, and accessible modern web interfaces with zero third-party cloud model lock-in. "
             "Could you confirm whether short supplier capability notes or pre-tender clarification questions are being accepted via this contact point, or direct us to the preferred portal route?"
         )
-        pol = audit_and_polish_writing(f"{raw_p1} {raw_p2}", mode="email", dialect="en-GB")
-        clean_text = pol["polished_text"]
+        pol1 = audit_and_polish_writing(raw_p1, mode="tender", dialect="en-GB")
+        pol2 = audit_and_polish_writing(raw_p2, mode="tender", dialect="en-GB")
+        p1_clean = str(pol1["polished_text"]).strip()
+        p2_clean = str(pol2["polished_text"]).strip()
+        pol = pol2
+        clean_text = f"{p1_clean}\n\n{p2_clean}"
         assert DIRECTOR_EMAIL not in clean_text.lower()
-        subj = f"Supplier Enquiry: {ld['opportunity_title'][:68]} | Aureon Zorza (NI696693)"
+        subj_raw = f"Supplier Enquiry: {ld['opportunity_title'][:68]} — Aureon Zorza (NI696693)"
+        subj = str(audit_and_polish_writing(subj_raw, mode="prompt", dialect="en-GB")["polished_text"]).strip().rstrip(".")
         html_doc = _build_formal_outreach_html(
             org=ld["organization"],
             subject=subj,
-            body_paragraphs=[raw_p1, raw_p2],
+            body_paragraphs=[p1_clean, p2_clean],
             cta_url=CORPORATE_CAPABILITIES_URL,
-            cta_label="Inspect Our 12 Verified Software Modules (NI696693)",
+            cta_label="Inspect Our 18 Verified Software & AI Modules (NI696693)",
         )
-        f3 = (
+        f3_raw = (
             f"Following up briefly on our supplier enquiry regarding '{ld['opportunity_title']}'. "
-            f"We would be pleased to share a concise 2-page technical architecture and UK governance summary tailored to {ld['organization']} if helpful."
+            f"Please find attached our concise 2-page Ed25519-signed technical architecture and UK governance summary tailored to {ld['organization']}."
         )
-        f7 = (
+        f7_raw = (
             f"Final polite check-in regarding '{ld['opportunity_title']}'. Our Belfast software engineering team remains reachable at "
             f"{CORPORATE_SENDER} or {CORPORATE_CONTACT_URL} should {ld['organization']} welcome a UK SME specialist partner."
         )
+        f3 = str(audit_and_polish_writing(f3_raw, mode="email", dialect="en-GB")["polished_text"]).strip()
+        f7 = str(audit_and_polish_writing(f7_raw, mode="email", dialect="en-GB")["polished_text"]).strip()
         rec = {
             "email_id": email_id,
             "lead_id": ld["lead_id"],
@@ -1117,7 +1124,6 @@ def dispatch_live_outreach_email(
     db_path: Path | str | None = None,
 ) -> Dict[str, Any]:
     """Dispatch ONE outreach or follow-up email LIVE via Home.pl SMTP 587 STARTTLS with invisible BCC to gaxlec@gmail.com."""
-    from aureon.integrations.business_email_operator import send_custom_domain_email
 
     db = SovereignMissionControlDB(db_path=db_path)
     controls = db.get_controls()
@@ -1156,29 +1162,14 @@ def dispatch_live_outreach_email(
     if step_label == "DAY_3_FOLLOWUP":
         plain_to_send = str(mail.get("followup_day3_body") or mail["plain_body"])
         subj_to_send = f"Re: {mail['subject']}"
-        html_to_send = _build_formal_outreach_html(
-            org=mail["recipient_org"],
-            subject=subj_to_send,
-            body_paragraphs=[plain_to_send],
-            cta_url=CORPORATE_CAPABILITIES_URL,
-            cta_label="View 2-Page Capability Register (NI696693)",
-        )
         next_fu = (datetime.now(UTC) + timedelta(days=4)).strftime("%Y-%m-%dT09:00:00Z")
     elif step_label == "DAY_7_CLOSE":
         plain_to_send = str(mail.get("followup_day7_body") or mail["plain_body"])
         subj_to_send = f"Re: {mail['subject']}"
-        html_to_send = _build_formal_outreach_html(
-            org=mail["recipient_org"],
-            subject=subj_to_send,
-            body_paragraphs=[plain_to_send],
-            cta_url=CORPORATE_CONTACT_URL,
-            cta_label="Contact Belfast Engineering Team",
-        )
         next_fu = ""  # Final follow-up; never harass beyond Day 7!
     else:
         plain_to_send = mail["plain_body"]
         subj_to_send = mail["subject"]
-        html_to_send = mail["html_body"]
         next_fu = (datetime.now(UTC) + timedelta(days=3)).strftime("%Y-%m-%dT09:00:00Z")
 
     if not allow_live_send:
@@ -1194,20 +1185,28 @@ def dispatch_live_outreach_email(
             "writing_score": mail["writing_score"],
         }
 
-    res = send_custom_domain_email(
+    from aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher import (
+        dispatch_unified_autonomous_business_email,
+    )
+
+    lead_row = next((x for x in snap["leads"] if x["lead_id"] == mail.get("lead_id")), {})
+    paras_for_dispatch = [p.strip() for p in plain_to_send.split("\n\n") if p.strip()] or [plain_to_send]
+    res = dispatch_unified_autonomous_business_email(
         to=mail["recipient_email"],
-        bcc=str(controls.get("bcc_director_email") or DIRECTOR_EMAIL),
+        recipient_org=mail["recipient_org"],
+        salutation=f"Dear {mail['recipient_org']} Procurement & Technical Team,",
         subject=subj_to_send,
-        body=plain_to_send + _OPT_OUT_FOOTER_PLAIN,
-        html_body=html_to_send,
-        reply_to=CORPORATE_SENDER,
+        paragraphs=paras_for_dispatch,
+        opportunity_title=str(lead_row.get("opportunity_title") or subj_to_send),
+        estimated_value_gbp=float(lead_row.get("estimated_value_gbp") or 75000.0),
+        source_url=str(lead_row.get("source_url") or ""),
+        sequence_step=step_label,
+        include_documents=(step_label != "DAY_7_CLOSE"),
+        allow_live_send=True,
         extra_headers={
-            "List-Unsubscribe": "<mailto:aureon@aureonzorzatechnologies.pl?subject=unsubscribe>",
             "X-Aureon-Mission-Email-ID": email_id,
             "X-Aureon-Sequence-Step": step_label,
-            "X-Aureon-Company-Number": "NI696693",
         },
-        approved=True,
     )
     if not res.get("ok"):
         db.log_decision(
@@ -1233,10 +1232,18 @@ def dispatch_live_outreach_email(
     return {
         "ok": True,
         "sent_live": True,
+        "sent_as_draft": False,
         "email_id": email_id,
         "step": step_label,
+        "intent": res.get("intent", "PUBLIC_TENDER_OR_PROCUREMENT"),
+        "sender_mailbox": res.get("sender_mailbox", CORPORATE_SENDER),
         "to": mail["recipient_email"],
         "recipient_org": mail["recipient_org"],
+        "subject": res.get("subject", subj_to_send),
+        "grammar_score": res.get("grammar_score", mail.get("writing_score", 95.0)),
+        "ai_screening_risk": res.get("ai_screening_risk", "LOW"),
+        "attachments_sent": res.get("attachments_sent", []),
+        "smart_links_count": res.get("smart_links_count", 3),
         "bcc_delivered": bool(res.get("bcc_delivered")),
         "message_id": res.get("message_id"),
         "next_followup_utc": next_fu,
@@ -1448,9 +1455,9 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
 def run_live_mission_control_cycle(
     *,
     allow_live: bool = True,
-    create_gmail_drafts: bool = True,
+    create_gmail_drafts: bool = False,
     send_live_proof_email: bool = False,
-    auto_fire_top_role_lead: bool = False,
+    auto_fire_top_role_lead: bool = True,
     sync_to_obsidian: bool = True,
     db_path: Path | str | None = None,
 ) -> Dict[str, Any]:

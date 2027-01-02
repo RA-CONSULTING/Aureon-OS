@@ -570,7 +570,7 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
 
         if parsed.path == "/api/actions/browse-leads":
             res = browse_live_web_for_revenue_leads(allow_live=True, db_path=self.db_path)
-            prep = prepare_outreach_wave_and_drafts(create_gmail_drafts=True, max_gmail_drafts=2, db_path=self.db_path)
+            prep = prepare_outreach_wave_and_drafts(create_gmail_drafts=False, max_gmail_drafts=0, db_path=self.db_path)
             self._send_json({"ok": True, "message": f"Crawled {res['pages_crawled_live']} pages · {res['leads_discovered_count']} pure AI/Software leads · {prep['emails_prepared']} outreach emails ready.", "browse": res, "outreach": prep})
             return
 
@@ -590,7 +590,7 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/actions/run-cycle":
-            res = run_live_mission_control_cycle(allow_live=True, create_gmail_drafts=True, send_live_proof_email=False, auto_fire_top_role_lead=False, sync_to_obsidian=True, db_path=self.db_path)
+            res = run_live_mission_control_cycle(allow_live=True, create_gmail_drafts=False, send_live_proof_email=False, auto_fire_top_role_lead=True, sync_to_obsidian=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Cycle complete ({res.get('run_id')}) · {sum(1 for d in (res.get('live_dispatches') or []) if d.get('ok'))} SMTP sent (+BCC).", "result": res})
             return
 

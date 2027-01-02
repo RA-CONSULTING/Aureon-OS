@@ -159,6 +159,22 @@ def main() -> int:
                 "verdict": gp.get("verdict"),
                 "pipeline": gp.get("pipeline_summary"),
             }
+        if not args.offline:
+            from aureon.intelligence.sovereign_live_revenue_mission_control import (
+                run_live_mission_control_cycle,
+            )
+
+            mc_cyc = run_live_mission_control_cycle(
+                allow_live=True,
+                create_gmail_drafts=False,
+                auto_fire_top_role_lead=True,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["live_corporate_outreach_cycle"] = {
+                "ok": mc_cyc.get("ok"),
+                "live_dispatches_count": len(mc_cyc.get("live_dispatches") or []),
+                "gmail_drafts_created": 0,
+            }
         if args.financial_urgency or cycle == 1 or cycle % 4 == 0:
             from aureon.intelligence.sovereign_financial_urgency_and_tandem_engine import (
                 run_sovereign_financial_urgency_and_tandem_alignment,

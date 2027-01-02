@@ -510,7 +510,7 @@ def run_sovereign_unified_autopilot_cycle(
     spoken_script = (
         f"Hello Gary, this is Aureon Executive Office reporting live from Belfast. "
         f"{final_prose} "
-        f"Nothing leaves your bank or sends unsolicited external mail without your direct sign-off. "
+        f"All outbound commercial, tender, and grant emails dispatch live from our corporate domain mailboxes with signed PDFs, grammar-audited copy, and automatic BCC to your inbox, while outgoing bank spend remains gated on your sign-off. "
         f"Reply anytime to adjust our mission priorities."
     )
     voice_res = _call(

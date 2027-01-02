@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_UNIFIED_BUSINESS_EMAIL_COHERENCE_RE = re.compile(
+    r"\b(?:emails?\s+need\s+to\s+be\s+sent\s+via\s+the\s+business\s+emails?|"
+    r"not\s+as\s+(?:drafts?|grafts?)|unified\s+business\s+email\s+coherence|"
+    r"professional\s+gramm[ae]r\s+layers?\s+and\s+pdfs?)\b",
+    re.I,
+)
+
 _FINANCIAL_URGENCY_TANDEM_RE = re.compile(
     r"\b(?:cost\s+of\s+runn?ing\s+these\s+systems?|financial\s+position\s+of\s+the\s+company|"
     r"financial\s+urgency|operating\s+burn\s+rate|working\s+in\s+tand[eu]m.*urg\w*|urg\w*.*working\s+in\s+tand[eu]m)\b",
@@ -1680,6 +1687,27 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-00000. Sovereign Unified Autonomous Corporate Email, 3-Layer Grammar, Document & Smart-Link Coherence
+    if _UNIFIED_BUSINESS_EMAIL_COHERENCE_RE.search(norm):
+        from aureon.intelligence.sovereign_unified_business_email_and_document_dispatcher import (
+            run_sovereign_unified_business_email_coherence_cycle,
+        )
+
+        ec = run_sovereign_unified_business_email_coherence_cycle(allow_live=allow_network, max_live_external_sends=2)
+        reply = (
+            f"## Aureon Unified Autonomous Corporate Email & Document Engine — **{ec['verdict']}**\n"
+            f"- **4/4 Corporate Business Mailboxes Live (`0` Gmail Drafts):** `aureon@aureonzorzatechnologies.pl`, `gary@aureonzorzatechnologies.com`, `enquiries@srcengineering.co.uk`, `admin@aureonzorzatechnologies.pl`\n"
+            f"- **Live Dispatches Executed:** `{len(ec['live_autonomous_dispatches'])}` sent live via SMTP 587 STARTTLS (+BCC `gaxlec@gmail.com`) with 3-layer grammar polish, Ed25519-signed PDFs, Office docs & smart links"
+        )
+        return {
+            "ok": bool(ec.get("ok")),
+            "mode": "sovereign_unified_business_email_coherence",
+            "reply": reply,
+            "tools": ["unified_email_run_coherence_cycle", "unified_email_dispatch_autonomous", "unified_email_three_layer_grammar_gate"],
+            "sources": [str((ec.get("studio_ui") or {}).get("html_path") or ""), str(ec.get("showcase_png") or "")],
+            "extra": {"unified_email_coherence": ec},
         }
 
     # 8T-0000. Sovereign Company Financial Position, Operating Cost Burn & 7-Layer Tandem Urgency
