@@ -414,6 +414,31 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
+            # 14b. Whole-Repo Capability Atlas & Unified 12-Organ Game Studio
+            if any(k in low for k in ("repo atlas", "capability atlas", "map everything", "whole repo", "system capability map")):
+                _add(
+                    "repo_atlas_scan_whole_system",
+                    {"write_markdown": True},
+                    "AST-scan and map 100% of Aureon-OS packages, tools, CLI commands, skills & compilers",
+                )
+                continue
+
+            if any(k in low for k in ("game design document", "gdd for", "generate gdd")):
+                _add(
+                    "game_studio_generate_gdd",
+                    {"prompt": cl},
+                    f"Generate genre-benchmarked Game Design Document for `{cl[:60]}`",
+                )
+                continue
+
+            if any(k in low for k in ("12-organ game", "unified game", "design and build a game", "create a commercial game")):
+                _add(
+                    "game_studio_build_unified_game",
+                    {"prompt": cl, "launch_window": False},
+                    f"Run 12-Organ Unified Game Design & Creation Studio for `{cl[:60]}`",
+                )
+                continue
+
             # 15. OSS ecosystem research workflow
             if any(k in low for k in ("open source", "oss", "ecosystem", "community tools")):
                 _add(

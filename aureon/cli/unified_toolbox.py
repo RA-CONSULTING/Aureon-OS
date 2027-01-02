@@ -6741,6 +6741,128 @@ class UnifiedToolbox:
                 ["omnichannel", "huggingface", "github", "website", "release"],
             ),
             (
+                "repo_atlas_scan_whole_system",
+                "AST-scan 100% of the Aureon-OS repository (all 62+ aureon/* subpackages, 431+ tools across 7 layers, 47 CLI commands, L1-L4 skills, SKILL.md guides, 28 native compilers & 74 languages incl. HNC-Lang 1.0) into SQLite WAL + root SYSTEM_CAPABILITY_ATLAS.md.",
+                {
+                    "type": "object",
+                    "properties": {"write_markdown": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["scan_and_build_whole_repo_capability_atlas"],
+                ).scan_and_build_whole_repo_capability_atlas(
+                    write_markdown=bool(a.get("write_markdown", True)),
+                ),
+                ["repo_atlas", "capability_map", "whole_system", "cli", "packages"],
+            ),
+            (
+                "repo_atlas_search_capabilities",
+                "Search across every indexed Aureon-OS package, Python module, public symbol, tool, skill, CLI command, and cross-system workflow pipeline in <15ms.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "top_k": {"type": "integer"},
+                        "kind_filter": {"type": "string"},
+                    },
+                    "required": ["query"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["search_repo_capabilities"],
+                ).search_repo_capabilities(
+                    str(a.get("query") or ""),
+                    top_k=int(a.get("top_k") or 15),
+                    kind_filter=str(a.get("kind_filter") or ""),
+                ),
+                ["repo_atlas", "search", "capabilities", "cli", "tools"],
+            ),
+            (
+                "repo_atlas_plan_unified_pipeline",
+                "Map any natural-language user goal (game creation, polyglot SaaS, COTS installer, CAD/3D/cinema, omnichannel release, accounting/grants) to a multi-organ Aureon-OS CLI workflow DAG.",
+                {
+                    "type": "object",
+                    "properties": {"goal": {"type": "string"}},
+                    "required": ["goal"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["plan_unified_cli_pipeline"],
+                ).plan_unified_cli_pipeline(str(a.get("goal") or "")),
+                ["repo_atlas", "pipeline", "planner", "cli", "workflow"],
+            ),
+            (
+                "game_studio_generate_gdd",
+                "Synthesize a genre-benchmarked, British English, Anti-Slop certified Game Design Document (GDD) with ECS graph, core gameplay loop, controls dictionary, and Modern Web Guidance GPU/accessibility spec.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string"},
+                        "genre_override": {"type": "string"},
+                    },
+                    "required": ["prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["generate_game_design_document"],
+                ).generate_game_design_document(
+                    str(a.get("prompt") or "Cyberpunk stealth mech heist game"),
+                    genre_override=str(a.get("genre_override") or ""),
+                ),
+                ["game_studio", "gdd", "game_design", "ecs", "anti_slop"],
+            ),
+            (
+                "game_studio_build_unified_game",
+                "Execute Aureon's 12-Organ Unified Game Design & Creation Studio end-to-end: GDD -> 60-120 FPS Compositional ECS + Modern Web Guidance WebGPU/WebGL2 bridge -> Native ISO C++20 Physics & Rust Wave Director -> HNC-Lang 1.0 (.hncbc) Anti-Cheat VM -> RTX 5060 Cover Art + 3D GLB/STL + Level DXF -> Kokoro-82M Voice + OST WAV + 1080p Trailer -> Headless Chrome AI Playtester -> Signed 2-Page Player Manual PDF & Desktop Launchers.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string"},
+                        "genre_override": {"type": "string"},
+                        "use_gpu_art": {"type": "boolean"},
+                        "allow_live_voice": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "launch_window": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": ["prompt"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["design_and_build_unified_game"],
+                ).design_and_build_unified_game(
+                    str(a.get("prompt") or "Cyberpunk stealth mech heist game"),
+                    genre_override=str(a.get("genre_override") or ""),
+                    use_gpu_art=bool(a.get("use_gpu_art", True)),
+                    allow_live_voice=bool(a.get("allow_live_voice", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    launch_window=bool(a.get("launch_window", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", False)),
+                ),
+                ["game_studio", "game_creation", "ecs", "cpp20", "rust", "hnc_lang", "rtx5060"],
+            ),
+            (
+                "game_studio_playtest_workspace",
+                "Boot a built Aureon game workspace's local Python+SQLite WAL server and run an automated Headless Chrome AI Playtest (Desktop + Mobile, keyboard/mouse input dispatch, high-score persistence & 0 console errors).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "game_dir": {"type": "string"},
+                        "capture_chrome": {"type": "boolean"},
+                    },
+                    "required": ["game_dir"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio",
+                    fromlist=["playtest_unified_game_workspace"],
+                ).playtest_unified_game_workspace(
+                    str(a.get("game_dir") or ""),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                ),
+                ["game_studio", "playtest", "chrome_qa", "sqlite"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

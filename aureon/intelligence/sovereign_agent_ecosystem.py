@@ -213,6 +213,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("software_factory_catalog_status", {}),
             ("hnc_lang_verify_toolchain", {}),
             ("commercial_installer_status", {}),
+            ("repo_atlas_search_capabilities", {"query": "game_studio", "top_k": 5}),
         ],
     },
     {
@@ -312,6 +313,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("cinema8k_audit_parity", {}),
             ("render_1_10d_audit_parity", {}),
             ("audit_aureon_vs_photo_video_editors", {}),
+            ("game_studio_generate_gdd", {"prompt": "Cyberpunk stealth mech sonar game"}),
         ],
     },
     {
@@ -416,6 +418,10 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
     # Fine-grained domain routing for `intelligence_and_oss`, `operator`, and `skills`
     if any(k in n for k in ("website", "homepl", "github_org_repos", "company_websites", "web_agency")):
         return "S04_websites_devops"
+    if n.startswith("game_studio_"):
+        return "S10_cinema_8k_10d_render"
+    if n.startswith("repo_atlas_"):
+        return "S02_autonomous_swe"
     if any(k in n for k in ("cinema8k", "render_1_10d", "render_1d", "render_3d", "render_4d", "render_7d", "render_10d", "4k_", "feature_film", "photo_editor", "video_editor", "photo_video", "brand_cinema", "motion_graphics")):
         return "S10_cinema_8k_10d_render"
     if any(k in n for k in ("asset3d", "3d_", "cad_", "bim_", "dxf", "mechanical_cad")):

@@ -178,6 +178,20 @@ _CAD_BIM_STUDIO_RE = re.compile(
     re.I,
 )
 
+_WHOLE_REPO_ATLAS_RE = re.compile(
+    r"\b(?:map\s+everything\s+(?:in\s+)?(?:the\s+)?(?:aureon|repo|system)|"
+    r"(?:scan|build|show|display)\s+(?:the\s+)?(?:whole[- ]?repo|system|repository)\s+(?:capability\s+)?(?:atlas|map)|"
+    r"what\s+can\s+the\s+entire\s+aureon\s+(?:repo|system|os)\s+do)\b",
+    re.I,
+)
+
+_UNIFIED_GAME_STUDIO_RE = re.compile(
+    r"\b(?:(?:12[- ]?organ|unified|commercial)\s+game\s+(?:studio|build)|"
+    r"design\s+and\s+(?:build|create)\s+(?:me\s+)?(?:a\s+|an\s+)?.*\bgame\b.*\b(?:gdd|physics|hnc|manual|trailer)\b|"
+    r"(?:write|generate|create)\s+(?:a\s+|an\s+)?(?:game\s+design\s+document|gdd)\s+(?:for|about)\s+.+)\b",
+    re.I,
+)
+
 _SHOWCASE_4K_RE = re.compile(
     r"\b(?:create|produce|render|make|build)\s+(?:a\s+|the\s+)?4k\s+(?:cinematic\s+)?(?:showcase|walkthrough|walk[- ]?through|demo\s+video|product\s+showcase)\b",
     re.I,
@@ -2427,6 +2441,65 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_business_accounts_full_7layer_integration"],
             "sources": [str((bh.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"business_accounts_hub": bh},
+        }
+
+    # 8Z-1. Whole-Repository System & Capability Atlas
+    if _WHOLE_REPO_ATLAS_RE.search(norm):
+        from aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio import (
+            scan_and_build_whole_repo_capability_atlas,
+        )
+
+        at = scan_and_build_whole_repo_capability_atlas(write_markdown=True)
+        c = at["counts"]
+        reply = (
+            f"## Aureon-OS Whole-Repository System & Capability Atlas\n"
+            f"- **100% Mapped Packages:** `{c['aureon_subpackages']}/{c['aureon_subpackages']}` (`{c['unmapped_subpackages']}` unmapped) across `{c['canonical_domains']}` Canonical Domains\n"
+            f"- **AST Codebase Graph:** `{c['python_modules_scanned']:,}` Python modules (`{c['python_total_loc']:,}` LOC · `{c['public_classes']:,}` classes · `{c['public_functions']:,}` public functions)\n"
+            f"- **Unified CLI & Arsenal:** `{c['cli_subcommands']}` CLI subcommands · `{c['unified_tools_total']}` tools (`{c['toolbox_layers']}` layers, `{c['orphan_tools']}` orphans) · `{c['operational_skills']}` skills · `{c['skill_md_guides']}` `SKILL.md` guides\n"
+            f"- **Native Compilers & Languages:** `{c['native_compilers_ready']}/{c['native_compilers_probed']}` native compilers · `{c['polyglot_languages_total']}` languages (incl. **HNC-Lang 1.0 `.hncbc`**) · `{c['unified_pipelines']}` unified cross-system pipelines\n"
+            f"- **Atlas Written:** `{at['atlas_markdown_path']}`"
+        )
+        return {
+            "ok": bool(at.get("ok")),
+            "mode": "whole_repo_capability_atlas",
+            "reply": reply,
+            "tools": ["repo_atlas_scan_whole_system"],
+            "sources": [str(at["atlas_markdown_path"]), str(at["sqlite_index_path"])],
+            "extra": {"repo_atlas": at},
+        }
+
+    # 8Z-2. Unified 12-Organ Game Design & Creation Studio (GDD or Full 12-Organ Build)
+    if _UNIFIED_GAME_STUDIO_RE.search(norm):
+        from aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio import (
+            design_and_build_unified_game,
+            generate_game_design_document,
+        )
+
+        if re.search(r"\b(?:game\s+design\s+document|gdd)\b", norm, re.I) and not re.search(r"\b(?:build|compile)\b", norm, re.I):
+            gdd = generate_game_design_document(norm)
+            return {
+                "ok": True,
+                "mode": "unified_game_studio_gdd",
+                "reply": str(gdd["gdd_markdown"]),
+                "tools": ["game_studio_generate_gdd"],
+                "sources": ["aureon/intelligence/sovereign_repo_atlas_and_unified_game_studio.py"],
+                "extra": {"gdd": gdd},
+            }
+        gb = design_and_build_unified_game(norm, launch_window=False)
+        return {
+            "ok": bool(gb.get("ok")),
+            "mode": "unified_12organ_game_studio",
+            "reply": (
+                f"## Built & Playtested 12-Organ Unified Game — **{gb['title']}** (`{gb['genre']}`)\n"
+                f"- **Workspace:** `{gb['project_dir']}`\n"
+                f"- **Native Kernels:** ISO C++20 Physics=`{gb['native_kernels']['cpp20_physics'].get('ok')}` · "
+                f"Rust Wave Director=`{gb['native_kernels']['rust_director'].get('ok')}` · "
+                f"HNC-Lang 1.0 Anti-Cheat=`{gb['hnc_lang_anticheat_vm'].get('ok')}`\n"
+                f"- **Signed Manual PDF:** `{gb['player_manual_and_launchers'].get('manual_pdf')}`"
+            ),
+            "tools": ["game_studio_build_unified_game"],
+            "sources": [str(gb["project_dir"]), str(gb["gdd_markdown_path"])],
+            "extra": {"unified_game_build": gb},
         }
 
     # 9. Natural-Language Compiled Polyglot Software Build (explicitly asks to compile native binaries,

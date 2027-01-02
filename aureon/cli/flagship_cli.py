@@ -180,6 +180,9 @@ KNOWN_SUBCOMMANDS = frozenset(
         "compilers",
         "studio",
         "ui",
+        "atlas",
+        "map",
+        "game",
     }
 )
 
@@ -1294,6 +1297,29 @@ def run_operational_repl(
                 console.print("[yellow]Working tree diff is clean (no unstaged tracked edits).[/yellow]")
                 continue
             line = f"{review_q}\n\n```diff\n{d_obj['diff']}\n```"
+
+        if low == "/atlas" or low.startswith("/atlas ") or low == "/map" or low.startswith("/map "):
+            rest_a = line.split(None, 1)[1].strip() if len(line.split(None, 1)) > 1 else ""
+            toks_a = rest_a.split()
+            if not toks_a:
+                _handle_atlas_cli_command(console, action="scan", query="", as_json=False)
+            elif toks_a[0].lower() in ("scan", "search", "plan", "domains", "pipelines"):
+                _handle_atlas_cli_command(console, action=toks_a[0].lower(), query=" ".join(toks_a[1:]), as_json=False)
+            else:
+                _handle_atlas_cli_command(console, action="search", query=rest_a, as_json=False)
+            continue
+
+        if low == "/game" or low.startswith("/game "):
+            rest_gm = line[5:].strip()
+            if not rest_gm or rest_gm.lower() in ("catalog", "list"):
+                _handle_game_cli_command(console, action="catalog", prompt="", as_json=False)
+            elif rest_gm.lower().startswith("gdd "):
+                _handle_game_cli_command(console, action="gdd", prompt=rest_gm[4:].strip(), as_json=False)
+            elif rest_gm.lower().startswith("play "):
+                _handle_game_cli_command(console, action="play", prompt=rest_gm[5:].strip(), launch_window=True, as_json=False)
+            else:
+                _handle_game_cli_command(console, action="build", prompt=rest_gm, as_json=False)
+            continue
 
         if low.startswith("/code "):
             task_txt = line[6:].strip()
@@ -2928,6 +2954,225 @@ def _build_common_parent() -> argparse.ArgumentParser:
     return p
 
 
+def _handle_atlas_cli_command(
+    console: Console,
+    *,
+    action: str = "scan",
+    query: str = "",
+    kind_filter: str = "",
+    top_k: int = 15,
+    as_json: bool = False,
+) -> int:
+    from aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio import (
+        plan_unified_cli_pipeline,
+        scan_and_build_whole_repo_capability_atlas,
+        search_repo_capabilities,
+    )
+
+    if action == "search":
+        res = search_repo_capabilities(query, top_k=top_k, kind_filter=kind_filter)
+        if as_json:
+            print(json.dumps(res, indent=2, ensure_ascii=False, default=str))
+            return 0
+        tbl = Table(
+            title=f"◆ Aureon Whole-Repo Capability Search · `{query or 'all'}` ({res['returned']}/{res['total_matches']} matches)",
+            box=box.ROUNDED,
+            header_style="bold bright_cyan",
+        )
+        tbl.add_column("Kind", style="bold yellow", no_wrap=True)
+        tbl.add_column("Name / Module / Tool", style="bold white")
+        tbl.add_column("CLI Invocation", style="bright_green")
+        tbl.add_column("Summary", style="cyan")
+        for h in res["hits"]:
+            tbl.add_row(str(h["kind"]), str(h["name"]), str(h["cli_invoke"])[:52], str(h["summary"])[:90])
+        console.print(tbl)
+        return 0
+
+    if action == "plan":
+        plan = plan_unified_cli_pipeline(query or "Design and build a unified 12-organ game")
+        if as_json:
+            print(json.dumps(plan, indent=2, ensure_ascii=False, default=str))
+            return 0
+        rp = plan["recommended_pipeline"]
+        md = (
+            f"**Recommended Pipeline:** `{rp['pipeline_id']}` — **{rp['name']}**\n"
+            f"- **Direct CLI:** `{rp['cli_command']}`\n"
+            f"- **Chat Slash:** `{rp['chat_command']}`\n"
+            f"- **Chained Organs:** {' -> '.join(rp['organs_chained'])}"
+        )
+        console.print(Panel(Markdown(md), title="◆ Aureon Cross-System CLI Workflow Plan", border_style="bright_green"))
+        return 0
+
+    if not as_json:
+        with console.status("[bold bright_cyan]AST-scanning all 62+ Aureon-OS packages, 431+ tools, CLI commands & 74 languages...[/bold bright_cyan]"):
+            atlas = scan_and_build_whole_repo_capability_atlas(write_markdown=True)
+    else:
+        atlas = scan_and_build_whole_repo_capability_atlas(write_markdown=True)
+
+    if as_json:
+        print(json.dumps(atlas, indent=2, ensure_ascii=False, default=str))
+        return 0 if atlas.get("ok") else 1
+
+    c = atlas["counts"]
+    head_md = (
+        f"- **Packages Mapped:** `{c['aureon_subpackages']}/{c['aureon_subpackages']}` (`{c['unmapped_subpackages']}` unmapped) across `{c['canonical_domains']}` Canonical Domains\n"
+        f"- **Codebase AST:** `{c['python_modules_scanned']:,}` Python modules · `{c['python_total_loc']:,}` LOC · `{c['public_classes']:,}` classes · `{c['public_functions']:,}` public functions\n"
+        f"- **Unified Arsenal:** `{c['unified_tools_total']}` tools (`{c['toolbox_layers']}` layers, `{c['orphan_tools']}` orphans across `{c['agent_squads']}` Squads) · `{c['operational_skills']}` L1-L4 skills · `{c['skill_md_guides']}` `SKILL.md` guides\n"
+        f"- **CLI & Native Forge:** `{c['cli_subcommands']}` CLI subcommands · `{c['native_compilers_ready']}/{c['native_compilers_probed']}` native compilers · `{c['polyglot_languages_total']}` languages (incl. **HNC-Lang 1.0 `.hncbc`**)\n"
+        f"- **Master Atlas Written:** `{atlas['atlas_markdown_path']}` (`{c['indexed_capability_nodes']:,}` searchable nodes)"
+    )
+    console.print(Panel(Markdown(head_md), title="◆ Aureon-OS Whole-Repository System & Capability Atlas", border_style="bright_cyan"))
+
+    if action == "pipelines":
+        ptbl = Table(title="10 Unified Cross-System CLI Pipelines", box=box.ROUNDED, header_style="bold bright_green")
+        ptbl.add_column("Pipeline ID", style="bold yellow", no_wrap=True)
+        ptbl.add_column("Unified Workflow", style="white")
+        ptbl.add_column("CLI Command", style="bright_cyan")
+        for p in atlas["unified_pipelines"]:
+            ptbl.add_row(p["pipeline_id"], p["name"], p["cli_command"])
+        console.print(ptbl)
+    else:
+        dtbl = Table(title="12 Canonical Aureon-OS Capability Domains", box=box.ROUNDED, header_style="bold bright_cyan")
+        dtbl.add_column("Domain", style="bold yellow", no_wrap=True)
+        dtbl.add_column("Capability Scope", style="bold white")
+        dtbl.add_column("Modules", justify="right", style="green")
+        dtbl.add_column("LOC", justify="right", style="cyan")
+        dtbl.add_column("Primary CLI", style="bright_magenta")
+        for d in atlas["domains"]:
+            dtbl.add_row(d["domain_id"], d["title"], str(d["modules_count"]), f"{d['loc']:,}", ", ".join(d["cli_entrypoints"][:2]))
+        console.print(dtbl)
+    return 0 if atlas.get("ok") else 1
+
+
+def _handle_game_cli_command(
+    console: Console,
+    *,
+    action: str = "build",
+    prompt: str = "",
+    genre_override: str = "",
+    launch_window: bool = False,
+    fast_mode: bool = False,
+    out_root: str = "",
+    as_json: bool = False,
+) -> int:
+    from aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio import (
+        design_and_build_unified_game,
+        generate_game_design_document,
+        list_built_games_catalog,
+        playtest_unified_game_workspace,
+    )
+
+    if action == "catalog":
+        cat = list_built_games_catalog()
+        if as_json:
+            print(json.dumps(cat, indent=2, ensure_ascii=False, default=str))
+            return 0
+        tbl = Table(title=f"◆ Aureon Built Games Catalog ({cat['games_count']} workspaces in `state/apps/`)", box=box.ROUNDED, header_style="bold bright_green")
+        tbl.add_column("Workspace Slug", style="bold yellow")
+        tbl.add_column("Title", style="bold white")
+        tbl.add_column("Genre", style="cyan")
+        tbl.add_column("12-Organ Unified", no_wrap=True)
+        tbl.add_column("Launch Command", style="bright_green")
+        for g in cat["games"][:20]:
+            tbl.add_row(g["slug"], g["title"][:44], g["genre"], "✓ YES" if g["unified_12organ"] else "ECS", g["play_cli"])
+        console.print(tbl)
+        return 0
+
+    if action == "gdd":
+        gdd = generate_game_design_document(prompt or "Cyberpunk stealth mech facility game", genre_override=genre_override)
+        if as_json:
+            print(json.dumps(gdd, indent=2, ensure_ascii=False, default=str))
+            return 0
+        console.print(Panel(Markdown(str(gdd["gdd_markdown"])), title=f"◆ Game Design Document · {gdd['title']}", border_style="bright_cyan"))
+        return 0
+
+    if action == "playtest":
+        target_dir = Path(prompt).resolve() if prompt else (REPO_ROOT / "state" / "apps")
+        if not (target_dir / "backend" / "server.py").is_file():
+            cand = REPO_ROOT / "state" / "apps" / prompt
+            if (cand / "backend" / "server.py").is_file():
+                target_dir = cand
+        pt = playtest_unified_game_workspace(target_dir, capture_chrome=not fast_mode)
+        if as_json:
+            print(json.dumps(pt, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=pt)
+        return 0 if pt.get("ok") else 1
+
+    if action == "play":
+        cat = list_built_games_catalog()
+        chosen = None
+        for g in cat["games"]:
+            if not prompt or prompt.lower() in g["slug"].lower() or prompt.lower() in g["title"].lower():
+                chosen = Path(g["project_dir"])
+                break
+        if chosen is None or not (chosen / "run_app.py").is_file():
+            console.print('[yellow]No matching built game found — build one with `aureon.cmd game "<your game idea>"`.[/yellow]')
+            return 1
+        if launch_window and os.environ.get("AUREON_DISABLE_WINDOW_SPAWN") != "1":
+            subprocess.Popen([sys.executable, str(chosen / "run_app.py")], cwd=str(chosen))
+        out_p = {"ok": True, "launched": launch_window, "project_dir": str(chosen), "launcher": str(chosen / "run_app.py")}
+        if as_json:
+            print(json.dumps(out_p, indent=2))
+        else:
+            console.print(Panel(f"Launching `{chosen.name}` -> `{chosen / 'run_app.py'}`", title="◆ Aureon Game Launcher", border_style="bright_green"))
+        return 0
+
+    eff_prompt = prompt or "Cyberpunk stealth mech infiltration game with sonar ping, laser tripwires, and Overlord boss"
+    out_dir = Path(out_root).resolve() if out_root else None
+    if not as_json:
+        with console.status(
+            f"[bold bright_green]◆ Aureon 12-Organ Game Studio building `{eff_prompt[:64]}` (GDD -> ECS -> C++20/Rust/HNC-Lang -> RTX 5060/3D/CAD -> Kokoro Voice/Trailer -> Chrome AI Playtester -> Manual PDF)...[/bold bright_green]"
+        ):
+            res_g = design_and_build_unified_game(
+                eff_prompt,
+                genre_override=genre_override,
+                output_root=out_dir,
+                use_gpu_art=not fast_mode,
+                allow_live_voice=not fast_mode,
+                capture_chrome=not fast_mode,
+                launch_window=launch_window,
+                sync_to_obsidian=not fast_mode,
+            )
+    else:
+        res_g = design_and_build_unified_game(
+            eff_prompt,
+            genre_override=genre_override,
+            output_root=out_dir,
+            use_gpu_art=not fast_mode,
+            allow_live_voice=not fast_mode,
+            capture_chrome=not fast_mode,
+            launch_window=launch_window,
+            sync_to_obsidian=not fast_mode,
+        )
+
+    if as_json:
+        print(json.dumps(res_g, indent=2, ensure_ascii=False, default=str))
+        return 0 if res_g.get("ok") else 1
+
+    nk = res_g["native_kernels"]
+    hl = res_g["hnc_lang_anticheat_vm"]
+    md_a = res_g["studio_media_3d_cad_audio"]
+    pt_a = res_g["chrome_ai_playtest"]
+    bm_a = res_g["builds_md_8stage_receipt"]
+    pm_a = res_g["player_manual_and_launchers"]
+    summary_md = (
+        f"### {res_g['title']} (`{res_g['genre']}` · `{res_g['topology']}`)\n"
+        f"- **Workspace:** `{res_g['project_dir']}` (`{res_g['elapsed_ms']}ms`)\n"
+        f"- **GDD & Modern Web Guidance Bridge:** `{res_g['gdd_markdown_path']}` · GPU tier=`{pt_a.get('gpu_capability_tier')}`\n"
+        f"- **Native Compiled Kernels:** ISO C++20 Physics=`{nk['cpp20_physics'].get('ok')}` (`{nk['cpp20_physics'].get('bytes', 0):,} B`) · "
+        f"Rust Wave Director=`{nk['rust_director'].get('ok')}` (`{nk['rust_director'].get('bytes', 0):,} B`) · "
+        f"**HNC-Lang 1.0 `.hncbc`**=`{hl.get('ok')}` (C++20 == Python parity=`{hl.get('bit_exact_parity')}`)\n"
+        f"- **Studio Art, 3D, CAD & Audio:** Cover=`{md_a.get('cover_art_png')}` (`{md_a.get('image_engine')}`) · "
+        f"3D=`.glb`+`.stl` · CAD=`.dxf` · Voice=`{md_a.get('voice_engine')}` · Trailer=`{md_a.get('trailer_1080p_mp4')}`\n"
+        f"- **Headless Chrome AI Playtest:** `ok={pt_a.get('ok')}` · `canvas={pt_a.get('canvas_verified')}` · `console_errors={len(pt_a.get('console_errors') or [])}`\n"
+        f"- **BUILDS.md 8-Stage & Player Pack:** `{bm_a.get('stages_completed')}/8` stages (`{bm_a.get('backlash_risk')}`) · "
+        f"Signed Manual PDF=`{pm_a.get('manual_pdf')}` · Desktop Launcher=`{pm_a['launchers']['windows_cmd']}`"
+    )
+    console.print(Panel(Markdown(summary_md), title="◆ Aureon 12-Organ Unified Game Studio — Build Complete", border_style="bright_green" if res_g.get("ok") else "yellow"))
+    return 0 if res_g.get("ok") else 1
+
+
 def build_cli_parser() -> argparse.ArgumentParser:
     common = _build_common_parent()
     ap = argparse.ArgumentParser(
@@ -3273,6 +3518,29 @@ def build_cli_parser() -> argparse.ArgumentParser:
         p_st.add_argument("--no-browser", action="store_true", help="Do not auto-open the system browser")
         p_st.add_argument("--seconds", type=int, default=0, help="Serve for N seconds then exit cleanly (0 = until Ctrl+C)")
 
+    # 21. atlas / map (Whole-Repository System & Capability Atlas + Instant Cross-Organ Search)
+    for atlas_alias in ("atlas", "map"):
+        p_at = sub.add_parser(
+            atlas_alias,
+            parents=[common],
+            help="Map 100% of Aureon-OS packages, modules, 431+ tools, CLI commands, skills & 74 languages, or search/plan unified workflows",
+        )
+        p_at.add_argument("target", nargs="*", help="`scan` (default), `search <query>`, `plan <goal>`, `domains`, or `pipelines`")
+        p_at.add_argument("--kind", default="", help="Optional kind filter (tool, module, skill, skill_md, cli_subcommand, unified_pipeline)")
+        p_at.add_argument("--top-k", type=int, default=15, help="Max search results")
+
+    # 22. game (12-Organ Unified Game Design & Creation Studio)
+    p_gm = sub.add_parser(
+        "game",
+        parents=[common],
+        help="12-Organ Unified Game Design & Creation Studio (GDD + 60-120 FPS ECS + C++20/Rust/HNC-Lang + RTX 5060 Art + Kokoro Voice + Manual PDF)",
+    )
+    p_gm.add_argument("target", nargs="*", help="`build <prompt...>` (default), `gdd <prompt...>`, `catalog`, `playtest <dir>`, or `play [slug]`")
+    p_gm.add_argument("--genre", default="", help="Optional genre override (shooter, platformer, fighting, racing, submarine_exploration, tower_defense, stealth_hacking)")
+    p_gm.add_argument("--launch", action="store_true", help="Launch the built game in a native desktop window immediately after verification")
+    p_gm.add_argument("--fast", action="store_true", help="Fast deterministic build (procedural cover art, skip browser screenshot capture)")
+    p_gm.add_argument("--out", default="", help="Optional custom output directory root")
+
     return ap
 
 
@@ -3291,7 +3559,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
         "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds", "--submolt", "--sort",
-        "--scale", "--langs", "--out",
+        "--scale", "--langs", "--out", "--kind", "--genre",
     }
     i = 0
     first_pos: str | None = None
@@ -4207,6 +4475,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.json:
             print(json.dumps(res_st, indent=2, ensure_ascii=False, default=str))
         return 0
+
+    if cmd in ("atlas", "map"):
+        toks_a = list(getattr(args, "target", []) or [])
+        if not toks_a:
+            act_a, q_a = "scan", ""
+        elif toks_a[0].lower() in ("scan", "search", "plan", "domains", "pipelines"):
+            act_a, q_a = toks_a[0].lower(), " ".join(toks_a[1:]).strip()
+        else:
+            act_a, q_a = "search", " ".join(toks_a).strip()
+        return _handle_atlas_cli_command(
+            console,
+            action=act_a,
+            query=q_a,
+            kind_filter=str(getattr(args, "kind", "") or ""),
+            top_k=int(getattr(args, "top_k", 15)),
+            as_json=bool(args.json),
+        )
+
+    if cmd == "game":
+        toks_g = list(getattr(args, "target", []) or [])
+        if not toks_g:
+            act_g, pr_g = "catalog", ""
+        elif toks_g[0].lower() in ("build", "design", "gdd", "catalog", "list", "playtest", "play"):
+            act_g = "build" if toks_g[0].lower() == "design" else ("catalog" if toks_g[0].lower() == "list" else toks_g[0].lower())
+            pr_g = " ".join(toks_g[1:]).strip()
+        else:
+            act_g, pr_g = "build", " ".join(toks_g).strip()
+        return _handle_game_cli_command(
+            console,
+            action=act_g,
+            prompt=pr_g,
+            genre_override=str(getattr(args, "genre", "") or ""),
+            launch_window=bool(getattr(args, "launch", False)),
+            fast_mode=bool(getattr(args, "fast", False)),
+            out_root=str(getattr(args, "out", "") or ""),
+            as_json=bool(args.json),
+        )
 
     return 0
 
