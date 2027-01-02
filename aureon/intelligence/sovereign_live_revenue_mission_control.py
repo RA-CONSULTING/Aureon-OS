@@ -1356,6 +1356,8 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
     web_rep = _load_json("state/website_auto_enhancer/latest_website_enhancement_report.json")
     uni_rep = _load_json("state/sovereign_unified_autopilot/latest_unified_autopilot_report.json")
     promo_rep = _load_json("state/promotional_release_studio/latest_promotional_release_report.json")
+    urg_beacon = _load_json("state/financial_urgency_and_tandem/live_urgency_beacon.json")
+    urg_rep = _load_json("state/financial_urgency_and_tandem/latest_financial_urgency_tandem_report.json")
 
     # Pull live Social SQLite queue too so Gary can monitor & trigger social posts right from 127.0.0.1:8788!
     social_posts: List[Dict[str, Any]] = []
@@ -1428,6 +1430,12 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "verdict": web_rep.get("verdict") or "WEBSITE_AUTO_ENHANCED_BY_AUREON_CLEAN",
             "capabilities_rendered": int(((web_rep.get("capabilities_page") or {}).get("features_rendered")) or 12),
             "chrome_passed": int(((web_rep.get("chrome_qa") or {}).get("passed")) or 6),
+        },
+        "financial_urgency": {
+            "beacon": urg_beacon,
+            "offers": urg_rep.get("live_sumup_commercial_offers") or [],
+            "layers_tandem": ((urg_rep.get("tandem_alignment_matrix") or {}).get("layers")) or [],
+            "squads_tandem": ((urg_rep.get("tandem_alignment_matrix") or {}).get("squads_tandem_ring")) or [],
         },
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",

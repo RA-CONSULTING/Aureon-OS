@@ -5100,6 +5100,66 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "financial_urgency_meter_system_costs",
+                "Meter Aureon-OS's real-time physical hardware power draw (RTX 5060 GPU Watts, CPU/RAM, Docker Chrome VMs @ £0.29/kWh NI tariff) and full UK FRS 102 monthly/daily/hourly survival & sustainable operating burn.",
+                {"type": "object", "properties": {"probe_docker": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_financial_urgency_and_tandem_engine",
+                    fromlist=["meter_system_and_company_operating_costs"],
+                ).meter_system_and_company_operating_costs(probe_docker=bool(a.get("probe_docker", True))),
+                ["finance", "cost", "burn", "hardware", "electricity", "urgency"],
+            ),
+            (
+                "financial_urgency_assess_position",
+                "Assess R&A Consulting's (NI696693) live financial position: 365d vs 30d SumUp settled cash, exact days since last payout, cumulative drought burn, 4-pipeline conversion funnel, and 0-100 Company Urgency Tier.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_financial_urgency_and_tandem_engine",
+                    fromlist=["assess_company_financial_position"],
+                ).assess_company_financial_position(allow_live=bool(a.get("allow_live", True))),
+                ["finance", "sumup", "runway", "urgency", "position", "cfo"],
+            ),
+            (
+                "financial_urgency_tandem_matrix",
+                "Return the unified 7-Layer & 16-Squad Tandem Goal & Cost Accountability Matrix binding every agent layer to net settled Zempler Bank cash minus operating burn.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda mod: mod.build_tandem_7_layer_and_16_squad_matrix(
+                        mod.assess_company_financial_position(allow_live=bool(a.get("allow_live", False)))
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_financial_urgency_and_tandem_engine",
+                        fromlist=["assess_company_financial_position", "build_tandem_7_layer_and_16_squad_matrix"],
+                    )
+                ),
+                ["finance", "urgency", "tandem", "layers", "squads", "alignment"],
+            ),
+            (
+                "financial_urgency_run_full_alignment",
+                "Execute Aureon's complete Financial Position, System Burn Cost & 7-Layer/16-Squad Tandem Urgency Alignment: meter live hardware/company burn, sync 365d/30d SumUp payouts, mint 3 live verified SumUp Hosted Checkout B2B offers, publish the every-call urgency beacon, verify all 7 layers in tandem, and archive proofs.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "mint_live_sumup_offers": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_financial_urgency_and_tandem_engine",
+                    fromlist=["run_sovereign_financial_urgency_and_tandem_alignment"],
+                ).run_sovereign_financial_urgency_and_tandem_alignment(
+                    allow_live=bool(a.get("allow_live", True)),
+                    mint_live_sumup_offers=bool(a.get("mint_live_sumup_offers", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["finance", "urgency", "burn", "tandem", "sumup", "flagship"],
+            ),
+            (
                 "global_outreach_discover_worldwide",
                 "Fan out Aureon's 4 Global Autonomous Agent Teams (UK/NI, Continental Europe, Americas/Global VC, World Bank 189-Nation Multilateral) to discover worldwide opportunities.",
                 {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
@@ -5504,6 +5564,14 @@ class UnifiedToolbox:
             }
             if blocked_flag:
                 payload["blocked"] = True
+            try:
+                from aureon.intelligence.sovereign_financial_urgency_and_tandem_engine import (
+                    meter_single_tool_execution_for_toolbox,
+                )
+
+                payload["financial_urgency"] = meter_single_tool_execution_for_toolbox(dur_ms)
+            except Exception:
+                pass
             return payload
         except Exception as exc:
             return {

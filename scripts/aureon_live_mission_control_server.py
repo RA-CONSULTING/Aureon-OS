@@ -133,10 +133,16 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
         <button type="button" class="btn" id="btn-followups">Check Replies &amp; Follow-Ups</button>
         <button type="button" class="btn good" id="btn-cycle">Fire Full Live Cycle</button>
+        <button type="button" class="btn warn" id="btn-urgency">Sync Cost &amp; Urgency</button>
         <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
         <button type="button" class="btn danger" id="btn-kill">Engage Kill-Switch</button>
       </div>
     </header>
+
+    <div class="banner" id="urgency-banner" style="border-color:#ef4444;background:#2a0a12;" role="region" aria-label="Company Financial Position and Agent Urgency Mandate">
+      <span id="urgency-line" style="color:#fecaca;font-weight:700;">Loading live operating burn &amp; 7-layer agent urgency posture...</span>
+      <span id="urgency-offers" class="mono-badge" style="border-color:#34d399;color:#6ee7b7;">SumUp Instant Offers: --</span>
+    </div>
 
     <div class="banner" role="status" aria-live="polite">
       <span id="status-line">Connecting to live SSE stream...</span>
@@ -160,6 +166,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" role="tab" id="t-social" aria-selected="false">Social &amp; HF Outreach</button>
         <button type="button" role="tab" id="t-decisions" aria-selected="false">Real-Time Decision Stream</button>
         <button type="button" role="tab" id="t-unified" aria-selected="false">All 7 Layers &amp; Systems</button>
+        <button type="button" role="tab" id="t-urgency" aria-selected="false">Financial Burn &amp; Urgency</button>
       </div>
 
       <div role="tabpanel" aria-labelledby="t-outreach" tabindex="0">
@@ -223,6 +230,17 @@ DASHBOARD_HTML = r"""<!doctype html>
             <table>
               <thead><tr><th>System Layer</th><th>Division &amp; Squads</th><th>Live Tools &amp; Telemetry</th><th>Status</th></tr></thead>
               <tbody id="tb-unified"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="t-urgency" hidden="until-found">
+        <div class="tab-inner">
+          <div tabindex="0" role="region" aria-label="Financial Burn, SumUp Instant Checkouts and 7-Layer Tandem Contracts" class="table-wrapper">
+            <table>
+              <thead><tr><th>Layer / Commercial Offer</th><th>Lead Squad / Price</th><th>Monthly Burn Share / Coverage</th><th>Tandem Cash-Conversion Duty / Checkout Link</th></tr></thead>
+              <tbody id="tb-urgency"><tr><td colspan="4">Loading financial burn &amp; 7-layer tandem urgency...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -356,6 +374,17 @@ DASHBOARD_HTML = r"""<!doctype html>
         <td><span class="pill good">${esc(d.status)}</span><div class="sub">SHA256: ${esc((d.entry_hash || '').slice(0, 16))}...</div></td>
       </tr>`).join('') || '<tr><td colspan="4">Waiting for live decisions...</td></tr>';
 
+      const fu = st.financial_urgency || {};
+      const fb = fu.beacon || {};
+      const fo = fu.offers || [];
+      if (fb.urgency_tier) {
+        document.getElementById('urgency-line').textContent = `${fb.urgency_tier} (${fb.urgency_score}/100) · System Survival Burn: £${Number(fb.daily_survival_burn_gbp || 0).toFixed(2)}/day (£${Number(fb.monthly_survival_burn_gbp || 0).toFixed(2)}/mo · £${Number(fb.monthly_sustainable_burn_gbp || 0).toFixed(2)}/mo full) · ${fb.days_since_last_payout || 0}d since last SumUp payout (£${Number(fb.sumup_365d_net_gbp || 0).toLocaleString('en-GB', {minimumFractionDigits:2})} 365d settled)`;
+        document.getElementById('urgency-offers').textContent = `${fo.length} Live SumUp Offers (£${Number(fb.live_payable_offers_total_gbp || 0).toLocaleString('en-GB')})`;
+      }
+      const offerHtml = fo.map((o) => `<tr><th>OFFER · <code>${esc(o.invoice_number)}</code></th><td><strong>£${Number(o.gross_gbp || 0).toLocaleString('en-GB', {minimumFractionDigits:2})}</strong> (0% VAT)</td><td><span class="pill good">Covers ${esc(o.survival_months_covered)}x survival burn</span></td><td><strong>${esc(o.title)}</strong> · <a href="${esc(o.hosted_checkout_url)}" target="_blank" rel="noopener noreferrer">Open Live SumUp Pay Link</a></td></tr>`).join('');
+      const layerUrgHtml = (fu.layers_tandem || []).map((lr) => `<tr><th>LAYER · <code>${esc(lr.layer)}</code></th><td><code>${esc(lr.owning_squad)}</code></td><td>£${Number(lr.allocated_survival_burn_monthly_gbp || 0).toFixed(2)}/mo (${esc(lr.cost_share_pct)}%)</td><td>${esc(lr.urgency_duty)}<div class="sub">Handoff -> ${esc(lr.handoff_to)}</div></td></tr>`).join('');
+      document.getElementById('tb-urgency').innerHTML = (offerHtml + layerUrgHtml) || '<tr><td colspan="4">Click "Sync Cost & Urgency" to populate live burn & SumUp offers.</td></tr>';
+
       const lm = st.layers_matrix || [];
       document.getElementById('tb-unified').innerHTML = lm.map((row) => `<tr>
         <th>${esc(row.layer)}</th>
@@ -428,6 +457,7 @@ DASHBOARD_HTML = r"""<!doctype html>
     document.getElementById('btn-browse').addEventListener('click', () => postAction('/api/actions/browse-leads'));
     document.getElementById('btn-followups').addEventListener('click', () => postAction('/api/actions/check-followups'));
     document.getElementById('btn-cycle').addEventListener('click', () => postAction('/api/actions/run-cycle'));
+    document.getElementById('btn-urgency').addEventListener('click', () => postAction('/api/actions/sync-urgency'));
     document.getElementById('btn-autopilot').addEventListener('click', () => {
       const cur = !!(currentState && currentState.controls && currentState.controls.autopilot_dispatch_armed);
       postAction('/api/actions/toggle-autopilot', { armed: !cur });
@@ -547,6 +577,16 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/sync-urgency":
+            from aureon.intelligence.sovereign_financial_urgency_and_tandem_engine import (
+                run_sovereign_financial_urgency_and_tandem_alignment,
+            )
+
+            ur = run_sovereign_financial_urgency_and_tandem_alignment(allow_live=True, mint_live_sumup_offers=True, upload_to_gdrive=False, sync_to_obsidian=True)
+            b = ur.get('live_urgency_beacon') or {}
+            self._send_json({"ok": bool(ur.get("ok")), "message": f"{b.get('urgency_tier')} ({b.get('urgency_score')}/100) · Survival burn £{b.get('daily_survival_burn_gbp')}/day · {len(ur.get('live_sumup_commercial_offers') or [])} live SumUp offers ready."})
             return
 
         if parsed.path == "/api/actions/run-cycle":

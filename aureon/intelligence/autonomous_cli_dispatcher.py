@@ -292,6 +292,12 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_FINANCIAL_URGENCY_TANDEM_RE = re.compile(
+    r"\b(?:cost\s+of\s+runn?ing\s+these\s+systems?|financial\s+position\s+of\s+the\s+company|"
+    r"financial\s+urgency|operating\s+burn\s+rate|working\s+in\s+tand[eu]m.*urg\w*|urg\w*.*working\s+in\s+tand[eu]m)\b",
+    re.I,
+)
+
 _GLOBAL_WEB_OUTREACH_PROGRAM_RE = re.compile(
     r"\b(?:global\s+(?:web\s+)?outreach\s+(?:program\w*|prom\w*|engine|fleet|agents?)|"
     r"(?:agents?|gets?)\s+can\s+go\s+(?:in|on(?:to)?)\s+the\s+web\b.*\bapply\s+for\s+what\s*ever|"
@@ -1674,6 +1680,35 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-0000. Sovereign Company Financial Position, Operating Cost Burn & 7-Layer Tandem Urgency
+    if _FINANCIAL_URGENCY_TANDEM_RE.search(norm):
+        from aureon.intelligence.sovereign_financial_urgency_and_tandem_engine import (
+            run_sovereign_financial_urgency_and_tandem_alignment,
+        )
+
+        fu = run_sovereign_financial_urgency_and_tandem_alignment(
+            allow_live=allow_network,
+            mint_live_sumup_offers=True,
+            upload_to_gdrive=allow_network,
+            sync_to_obsidian=True,
+        )
+        b = fu['live_urgency_beacon']
+        reply = (
+            f"## Aureon Financial Position, System Burn Cost & 7-Layer Agent Urgency — **{fu['verdict']}**\n"
+            f"- **Live Urgency Posture:** `{b['urgency_tier']}` (`{b['urgency_score']}/100`) · `{b['days_since_last_payout']}` days since last settled SumUp payout\n"
+            f"- **Operating Burn Meter:** `£{b['daily_survival_burn_gbp']:.2f}/day` survival (`£{b['monthly_survival_burn_gbp']:,.2f}/mo`) · `£{b['monthly_sustainable_burn_gbp']:,.2f}/mo` sustainable floor · `£0.00/mo` external cloud LLM cost (`£{b['avoided_external_saas_monthly_gbp']:,.0f}/mo` SaaS avoided)\n"
+            f"- **SumUp Cash & Instant Offers:** `£{b['sumup_365d_net_gbp']:,.2f}` 365d net settled · `{len(fu['live_sumup_commercial_offers'])}` live SumUp Hosted Checkout offers ready (`£{b['live_payable_offers_total_gbp']:,.2f}`)\n"
+            f"- **All 7 Layers & 16 Squads Unified:** Every `UnifiedToolbox.execute()` call now meters marginal burn and enforces `{b['north_star_goal']}`"
+        )
+        return {
+            "ok": bool(fu.get("ok")),
+            "mode": "sovereign_financial_urgency_and_tandem",
+            "reply": reply,
+            "tools": ["financial_urgency_run_full_alignment", "financial_urgency_meter_system_costs", "financial_urgency_assess_position"],
+            "sources": [str((fu.get("studio_ui") or {}).get("html_path") or ""), str(fu.get("showcase_png") or "")],
+            "extra": {"financial_urgency": fu},
         }
 
     # 8T-000. Sovereign 4-Team Global Web Outreach & Universal Autonomous Application Program

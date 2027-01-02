@@ -405,6 +405,7 @@ def run_sovereign_unified_autopilot_cycle(
     _call("social_media_sync_profiles_and_monitor", {"allow_live": allow_live})
     _call("social_media_pipeline_energy_status", {})
     _call("mission_control_dashboard_state", {})
+    _call("financial_urgency_assess_position", {"allow_live": allow_live})
     mandate = _call("autopilot_record_director_mandate", {"cadence_minutes": cadence_minutes, "voice_and_video_updates": True})
 
     # Clean Quote-to-Cash Pipeline snapshot

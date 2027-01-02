@@ -40,6 +40,7 @@ def main() -> int:
     ap.add_argument("--docker-vm-unity", action="store_true", help="Run unified Docker Chrome VM Browser QA, CUA & procurement recon each cycle (preserving primary LinkedIn tab)")
     ap.add_argument("--grants-and-vc", action="store_true", help="Run autonomous Grant & Venture Capital discovery, Data-Room pack generation, portal staging & role-inbox submission")
     ap.add_argument("--global-web-outreach", action="store_true", help="Run 4-Team Global Web Outreach & Universal Autonomous Web-Application Program inside Docker Chrome VM")
+    ap.add_argument("--financial-urgency", action="store_true", help="Synchronize live hardware/company operating burn, SumUp cash position, 3 live SumUp checkout offers & 7-layer urgency beacon")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -157,6 +158,21 @@ def main() -> int:
                 "ok": gp.get("ok"),
                 "verdict": gp.get("verdict"),
                 "pipeline": gp.get("pipeline_summary"),
+            }
+        if args.financial_urgency or cycle == 1 or cycle % 4 == 0:
+            from aureon.intelligence.sovereign_financial_urgency_and_tandem_engine import (
+                run_sovereign_financial_urgency_and_tandem_alignment,
+            )
+
+            fu = run_sovereign_financial_urgency_and_tandem_alignment(
+                allow_live=not args.offline,
+                mint_live_sumup_offers=not args.offline,
+                upload_to_gdrive=False,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["financial_urgency"] = {
+                "ok": fu.get("ok"),
+                "beacon": fu.get("live_urgency_beacon"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
