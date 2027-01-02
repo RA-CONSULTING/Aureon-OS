@@ -91,7 +91,6 @@ from aureon.connectors.grant_and_vc_live_connectors import (
 )
 from aureon.intelligence.sovereign_office_suite import (
     SovereignExcelXLSXEngine,
-    SovereignWordDOCXEngine,
     validate_pdf_file,
     validate_pptx_file,
     validate_xlsx_file,
@@ -928,23 +927,56 @@ def build_tailored_grant_or_vc_pack(
     cert_p = pdir / f"{slug}_ed25519_certificate.json"
     autofill_p = pdir / "portal_autofill_answers.json"
 
-    docx_val = SovereignWordDOCXEngine.write_docx(
-        docx_p,
-        title=f"{opp['funder']} — {opp['title'][:72]}",
-        subtitle=f"{dossier['legal_entity']} ({dossier['companies_house_number']}) · GBP {amt:,.0f} · Belfast, UK",
-        sections=sections,
-        table_headers=["Criterion / Claim", "Verification Status", "Primary Evidence Source"],
-        table_rows=[
-            ["Legal Entity & <5yr Age", f"Active ({dossier['incorporation_date']})", "Companies House NI696693"],
-            ["Gov Innovation Credential", "Innovate NI Silver Level (21 Jul 2025)", "COMPANY.md Certificate"],
-            ["Platform Tooling & Compilers", f"{tc['unified_tools_verified']} Tools · 28 Native Compilers", "github.com/RA-CONSULTING/Aureon-OS"],
-            ["Edge Quantization & Comms", "1.75-bit GPNC CUDA (9.14x) · 36-Ch OCDM", "Implemented Kernel & Benchmarks"],
-            ["Financial & Costing Model", f"GBP {amt:,.0f} ({int(opp.get('funding_rate_pct') or 100)}% Rate)", xlsx_p.name],
-        ],
+    from aureon.intelligence.sovereign_enterprise_document_archetypes import (
+        build_archetype_content_blueprint,
+        build_enterprise_mckinsey_pptx_v2,
+        build_enterprise_styled_docx_v2,
+        build_enterprise_styled_xlsx_v2,
+        build_enterprise_three_page_signed_pdf_v2,
+        build_executive_one_pager_tearsheet_pdf,
+        resolve_document_archetype,
     )
-    xlsx_val = _build_grant_or_vc_xlsx(xlsx_p, opp=opp, dossier=dossier)
-    pptx_val = _build_tailored_pptx_deck(pptx_p, opp=opp, dossier=dossier)
-    pdf_res = _build_signed_executive_brief_pdf(pdf_p, cert_p, opp=opp, dossier=dossier, polished_summary=clean_exec)
+
+    arch = resolve_document_archetype(
+        explicit_archetype="VC_INVESTMENT_MEMO_AND_DATA_ROOM" if is_vc else "GRANT_AND_RND_FUNDING_DOSSIER"
+    )
+    bp = build_archetype_content_blueprint(
+        archetype=arch,
+        counterparty_org=opp["funder"],
+        project_title=opp["title"],
+        target_value_gbp=amt,
+        polished_paragraphs=[clean_exec, sections[1]["paragraphs"][0], sections[3]["paragraphs"][0]],
+        writing_score=float(polished["after"]["overall_writing_score"]),
+        creative_qc_score=96.0,
+        tools_count=int(tc.get("unified_tools_verified") or 366),
+    )
+    chart_p = pdir / f"{slug}_financial_dashboard.png"
+    xlsx_res_v2 = build_enterprise_styled_xlsx_v2(xlsx_p, chart_p, blueprint=bp)
+    xlsx_val = xlsx_res_v2["xlsx_validation"]
+    docx_val = build_enterprise_styled_docx_v2(
+        docx_p,
+        blueprint=bp,
+        creative_png_path=chart_p,
+        financial_png_path=chart_p,
+        creative_variant="big4_financial_and_trl_architecture",
+        creative_qc_score=96.0,
+    )
+    pptx_val = build_enterprise_mckinsey_pptx_v2(
+        pptx_p,
+        pdir / f"{slug}_deck_contact_sheet.png",
+        blueprint=bp,
+        creative_png_path=chart_p,
+        financial_png_path=chart_p,
+    )
+    pdf_res = build_enterprise_three_page_signed_pdf_v2(
+        pdf_p,
+        cert_p,
+        blueprint=bp,
+        creative_png_path=chart_p,
+        financial_png_path=chart_p,
+        winning_variant="big4_financial_and_trl_architecture",
+    )
+    build_executive_one_pager_tearsheet_pdf(pdir / f"{slug}_one_pager.pdf", blueprint=bp, creative_png_path=chart_p)
 
     autofill_payload = {
         "opportunity_id": opp["opportunity_id"],

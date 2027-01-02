@@ -648,6 +648,56 @@ class UnifiedToolbox:
                 ["office", "visio", "miro", "org_chart", "bpmn", "flowchart", "svg"],
             ),
             (
+                "office_list_document_archetypes",
+                "List Aureon Office Suite v2's 8 Market-Leader Enterprise Document Archetypes (RFP Tender, Commercial SOW/CPQ, R&D Grant, VC Memo, ISO/ASME CAD Spec, Commercial Quote/Invoice, Board Pack, Security Whitepaper) and 10 benchmarked market leaders.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_document_archetypes",
+                    fromlist=["list_enterprise_document_archetypes"],
+                ).list_enterprise_document_archetypes(),
+                ["office", "archetypes", "templates", "market_leaders", "v2"],
+            ),
+            (
+                "office_build_archetype_pack",
+                "Build a complete 7-Document Market-Leader Enterprise Archetype v2 Bundle (Styled .docx with headers/footers/KPIs/callouts, 5-Sheet Big-4 styled .xlsx, 8-Slide McKinsey .pptx with native <a:tbl> tables, 3-Page Ed25519 .pdf, 1-Page CXO Tear-Sheet .pdf, Linear Commercial Quote .pdf & .ics).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "archetype": {"type": "string"},
+                        "requesting_squad": {"type": "string"},
+                        "counterparty_org": {"type": "string"},
+                        "project_title": {"type": "string"},
+                        "target_value_gbp": {"type": "number"},
+                        "out_root": {"type": "string"},
+                    },
+                    "required": ["counterparty_org", "project_title"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_office_and_creative_unity_hub",
+                    fromlist=["fulfill_agent_office_and_creative_work_order"],
+                ).fulfill_agent_office_and_creative_work_order(
+                    requesting_squad=str(a.get("requesting_squad") or "S05_email_office"),
+                    requesting_system="office_build_archetype_pack",
+                    goal_category=str(a.get("archetype") or "COMMERCIAL_SOW_AND_CPQ_PROPOSAL"),
+                    explicit_archetype=str(a.get("archetype") or ""),
+                    counterparty_org=str(a["counterparty_org"]),
+                    project_title=str(a["project_title"]),
+                    target_value_gbp=float(a.get("target_value_gbp") or 75000.0),
+                    out_root=a.get("out_root") or None,
+                ),
+                ["office", "archetypes", "sow", "rfp", "board_pack", "whitepaper", "invoice", "v2"],
+            ),
+            (
+                "office_audit_document_layout_quality",
+                "Audit an Office Suite v2 deliverable bundle across OOXML styles.xml, running headers/footers, frozen panes, native PPTX <a:tbl> tables, and multi-page PDF integrity.",
+                {"type": "object", "properties": {"deliverables": {"type": "object"}}, "required": ["deliverables"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_enterprise_document_archetypes",
+                    fromlist=["audit_enterprise_document_pack_layout_quality"],
+                ).audit_enterprise_document_pack_layout_quality(dict(a.get("deliverables") or {})),
+                ["office", "audit", "layout", "qc", "ooxml", "v2"],
+            ),
+            (
                 "office_run_sovereign_suite",
                 "Run Aureon's complete Sovereign Office Productivity Suite end-to-end: 10-leader market recon, 20-capability parity audit, Word .docx, Excel .xlsx, PowerPoint .pptx, Acrobat PII PDF + DocuSign Ed25519 e-Sign, Outlook .ics/.eml, Airtable/Forms/Notion, Visio diagrams, Universal QC Gate, Chrome Studio, Borg & Obsidian sync.",
                 {

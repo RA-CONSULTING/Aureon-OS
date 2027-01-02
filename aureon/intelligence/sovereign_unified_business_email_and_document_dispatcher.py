@@ -483,36 +483,42 @@ def package_context_documents_and_links(
         )
         pack = unity_order["deliverables"]
 
-        # Always attach the Ed25519-sealed 2-Page Executive Capability / Proposal Brief PDF
+        # Always enclose the 3-Page Ed25519-Sealed Archetype Dossier PDF + 1-Page CXO Executive Tear-Sheet PDF
         if Path(pack["brief_pdf_path"]).is_file():
             attachments.append(pack["brief_pdf_path"])
-            attachment_descriptions.append("2-Page Ed25519-Signed Executive Capability & UK Governance Brief (.pdf)")
+            attachment_descriptions.append(f"3-Page Ed25519-Signed {unity_order['archetype_badge'].title()} (.pdf)")
+        if pack.get("one_pager_pdf_path") and Path(pack["one_pager_pdf_path"]).is_file():
+            attachments.append(pack["one_pager_pdf_path"])
+            attachment_descriptions.append("1-Page CXO Executive Tear-Sheet & 30-Second ROI Summary (.pdf)")
 
         if norm_intent == "VENTURE_CAPITAL_OR_ACCELERATOR":
             if Path(pack["pptx_path"]).is_file():
                 attachments.append(pack["pptx_path"])
-                attachment_descriptions.append("8-Slide Widescreen 16:9 Investor Pitch Deck (.pptx)")
+                attachment_descriptions.append("8-Slide McKinsey Pyramid Widescreen 16:9 Investor Deck (.pptx)")
             if Path(pack["xlsx_path"]).is_file():
                 attachments.append(pack["xlsx_path"])
-                attachment_descriptions.append("3-Sheet Live-Formula 36-Month Financial Model (.xlsx)")
+                attachment_descriptions.append("5-Sheet Big-4 Styled Live-Formula Financial Model (.xlsx)")
         elif norm_intent == "GRANT_OR_INNOVATION_FUNDING":
             if Path(pack["docx_path"]).is_file():
                 attachments.append(pack["docx_path"])
-                attachment_descriptions.append("Full Technical Work-Package & Innovation Narrative (.docx)")
+                attachment_descriptions.append("Styled R&D Technical Work-Package & Risk Register Dossier (.docx)")
             if Path(pack["xlsx_path"]).is_file():
                 attachments.append(pack["xlsx_path"])
-                attachment_descriptions.append("3-Sheet Live-Formula R&D Cost & Milestone Workbook (.xlsx)")
-        elif norm_intent in ("B2B_COMMERCIAL_PILOT_OR_BUYER", "ENGINEERING_CAD_BIM_OR_INDUSTRIAL"):
+                attachment_descriptions.append("5-Sheet Big-4 Styled Eligible R&D Cost & Cashflow Model (.xlsx)")
+        elif norm_intent in ("B2B_COMMERCIAL_PILOT_OR_BUYER", "COMMERCIAL_INVOICE_OR_OPERATIONS", "ENGINEERING_CAD_BIM_OR_INDUSTRIAL"):
+            if pack.get("commercial_quote_pdf_path") and Path(pack["commercial_quote_pdf_path"]).is_file():
+                attachments.append(pack["commercial_quote_pdf_path"])
+                attachment_descriptions.append("Itemized Pro-Forma Commercial Quote & Instant Checkout Schedule (.pdf)")
             if Path(pack["docx_path"]).is_file():
                 attachments.append(pack["docx_path"])
-                attachment_descriptions.append("Technical Delivery Specification & Pilot Scope (.docx)")
+                attachment_descriptions.append("Styled Statement of Work (In-Scope/Out-of-Scope) & Technical Spec (.docx)")
         elif (
             norm_intent == "PUBLIC_TENDER_OR_PROCUREMENT"
             and float(estimated_value_gbp or 0.0) >= 50000.0
             and Path(pack["docx_path"]).is_file()
         ):
             attachments.append(pack["docx_path"])
-            attachment_descriptions.append("Detailed Supplier Technical Capability & QA Specification (.docx)")
+            attachment_descriptions.append("Compliant RFP Cross-Reference Matrix & Supplier Specification (.docx)")
 
     return {
         "ok": True,

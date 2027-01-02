@@ -1383,7 +1383,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
 
     layers_matrix = [
         {"layer": "L1 · Operator & Vaults", "division": "DIV-05 / DIV-06", "squads": "S05_email_office, S12_security_vault_trust", "tools": "5-Mailbox IMAP/SMTP + BCC, Windows DPAPI Vault (7 services)", "status": "LIVE_FIRING"},
-        {"layer": "L2 · Office & Documents", "division": "DIV-05 Finance & Office", "squads": "S05_email_office", "tools": "OOXML Word/Excel/PPTX, Ed25519 PDF, en-GB Writing Gate (94-98/100)", "status": "LIVE_FIRING"},
+        {"layer": "L2 · Office & Documents v2", "division": "DIV-05 Finance & Office", "squads": "S05_email_office", "tools": "8 Archetypes · Styled DOCX, 5-Tab Big-4 XLSX, 8-Slide McKinsey PPTX, 3-Pg Ed25519 PDF, 1-Pager & Quote", "status": "LIVE_FIRING"},
         {"layer": "L3 · Azyra ERP & Accounting", "division": "DIV-05 Finance & Treasury", "squads": "S08_finance_erp_risk, S15_azyra_erp_operator", "tools": f"UK FRS 102 GL (£0.00 variance) + SumUp MSAGM9YS (£{sumup_net:,.2f} settled)", "status": "LIVE_FIRING"},
         {"layer": "L4 · VM & Browser Autonomy", "division": "DIV-02 Platform & Compute", "squads": "S03_vm_computer_use, S04_websites_devops", "tools": f"Multi-Viewport Chrome QA + Live HTTPS Web Crawler ({mc['summary']['web_pages_browsed']} pages)", "status": "LIVE_FIRING"},
         {"layer": "L5 · Repo, Polyglot & QC", "division": "DIV-02 / DIV-06", "squads": "S02_autonomous_swe, S16_qc_organism_kaizen", "tools": "28/73 Local Compilers, Stage-0 Code Architect, Universal QC Gate (96.1/100)", "status": "LIVE_FIRING"},
@@ -1415,7 +1415,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 326,
+            "unified_tools_total": 366,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),

@@ -294,6 +294,8 @@ _SUMUP_BANKING_RE = re.compile(
 
 _OFFICE_AND_CREATIVE_UNITY_RE = re.compile(
     r"\b(?:office\s+suite\s+needs\s+to\s+be\s+getting\s+tasks|"
+    r"office\s+suites?\s+documents?\s+need\s+updated\s+and\s+enhanced|"
+    r"types\s+of\s+documents\s+produced.*market\s+leaders|"
     r"best\s+version\s+of\s+what\s*ever(?:y)?\s+documents?.*creat\w*\s+studio|"
     r"office\s+suite.*creative\s+studio.*unity)\b",
     re.I,

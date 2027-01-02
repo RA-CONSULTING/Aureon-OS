@@ -237,26 +237,69 @@ class SovereignWordDOCXEngine:
 
         if table_headers and table_rows:
             tbl_xml = [
-                "<w:tbl><w:tblPr><w:tblBorders>"
-                "<w:top w:val='single' w:sz='6' w:color='CBD5E1'/><w:bottom w:val='single' w:sz='6' w:color='CBD5E1'/>"
+                "<w:tbl><w:tblPr><w:tblW w:w='5000' w:type='pct'/>"
+                "<w:tblCellMar><w:top w:w='75' w:type='dxa'/><w:left w:w='105' w:type='dxa'/>"
+                "<w:bottom w:w='75' w:type='dxa'/><w:right w:w='105' w:type='dxa'/></w:tblCellMar>"
+                "<w:tblBorders>"
+                "<w:top w:val='single' w:sz='6' w:color='0F172A'/><w:bottom w:val='single' w:sz='8' w:color='0F172A'/>"
                 "<w:left w:val='single' w:sz='4' w:color='CBD5E1'/><w:right w:val='single' w:sz='4' w:color='CBD5E1'/>"
-                "<w:insideH w:val='single' w:sz='4' w:color='E2E8F0'/><w:insideV w:val='single' w:sz='4' w:color='E2E8F0'/>"
+                "<w:insideH w:val='single' w:sz='4' w:color='CBD5E1'/><w:insideV w:val='single' w:sz='4' w:color='E2E8F0'/>"
                 "</w:tblBorders></w:tblPr>"
             ]
-            # Header row
-            tbl_xml.append("<w:tr>" + "".join(f"<w:tc><w:tcPr><w:shd w:val='clear' w:fill='0F172A'/></w:tcPr>{para_xml(h, bold=True, size_hp=20, color='F8FAFC', space_after=40)}</w:tc>" for h in table_headers) + "</w:tr>")
-            for row in table_rows:
-                tbl_xml.append("<w:tr>" + "".join(f"<w:tc>{para_xml(c, bold=False, size_hp=19, color='1E293B', space_after=40)}</w:tc>" for c in row) + "</w:tr>")
+            tbl_xml.append("<w:tr>" + "".join(f"<w:tc><w:tcPr><w:shd w:val='clear' w:fill='0F172A'/></w:tcPr>{para_xml(h, bold=True, size_hp=20, color='F8FAFC', space_after=30)}</w:tc>" for h in table_headers) + "</w:tr>")
+            for r_i, row in enumerate(table_rows):
+                z_fill = "F8FAFC" if r_i % 2 == 1 else "FFFFFF"
+                tbl_xml.append("<w:tr>" + "".join(f"<w:tc><w:tcPr><w:shd w:val='clear' w:fill='{z_fill}'/></w:tcPr>{para_xml(c, bold=(c_i == 0), size_hp=19, color='1E293B', space_after=30)}</w:tc>" for c_i, c in enumerate(row)) + "</w:tr>")
             tbl_xml.append("</w:tbl>")
             body_parts.append("".join(tbl_xml))
 
-        doc_xml = f"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:document xmlns:w='{w_ns}'><w:body>{''.join(body_parts)}<w:sectPr/></w:body></w:document>"
+        r_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        sect_pr = (
+            "<w:sectPr>"
+            "<w:headerReference w:type='default' r:id='rIdHdr1'/>"
+            "<w:footerReference w:type='default' r:id='rIdFtr1'/>"
+            "<w:pgSz w:w='11906' w:h='16838'/>"
+            "<w:pgMar w:top='1080' w:right='1080' w:bottom='1080' w:left='1080' w:header='540' w:footer='540' w:gutter='0'/>"
+            "</w:sectPr>"
+        )
+        doc_xml = f"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:document xmlns:w='{w_ns}' xmlns:r='{r_ns}'><w:body>{''.join(body_parts)}{sect_pr}</w:body></w:document>"
+        styles_xml = (
+            f"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:styles xmlns:w='{w_ns}'>"
+            "<w:style w:type='paragraph' w:default='1' w:styleId='Normal'><w:name w:val='Normal'/>"
+            "<w:rPr><w:rFonts w:ascii='Calibri' w:hAnsi='Calibri'/><w:sz w:val='21'/><w:color w:val='1E293B'/></w:rPr></w:style>"
+            "</w:styles>"
+        )
+        hdr_xml = (
+            f"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:hdr xmlns:w='{w_ns}'>"
+            "<w:p><w:pPr><w:pBdr><w:bottom w:val='single' w:sz='4' w:space='4' w:color='CBD5E1'/></w:pBdr></w:pPr>"
+            f"<w:r><w:rPr><w:b/><w:sz w:val='16'/><w:color w:val='0284C7'/></w:rPr><w:t>{xml_escape('AUREON ZORZA TECHNOLOGIES · R&A CONSULTING (NI696693) · ' + title[:64])}</w:t></w:r></w:p></w:hdr>"
+        )
+        ftr_xml = (
+            f"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><w:ftr xmlns:w='{w_ns}'>"
+            "<w:p><w:pPr><w:pBdr><w:top w:val='single' w:sz='4' w:space='4' w:color='CBD5E1'/></w:pBdr></w:pPr>"
+            "<w:r><w:rPr><w:sz w:val='16'/><w:color w:val='64748B'/></w:rPr><w:t xml:space='preserve'>1 Quadrant Place, Belfast, BT12 4HX · Confidential · Page </w:t></w:r>"
+            "<w:fldSimple w:instr='PAGE'><w:r><w:rPr><w:b/><w:sz w:val='16'/><w:color w:val='0F172A'/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>"
+            "<w:r><w:rPr><w:sz w:val='16'/><w:color w:val='64748B'/></w:rPr><w:t xml:space='preserve'> of </w:t></w:r>"
+            "<w:fldSimple w:instr='NUMPAGES'><w:r><w:rPr><w:b/><w:sz w:val='16'/><w:color w:val='0F172A'/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>"
+            "</w:p></w:ftr>"
+        )
+        doc_rels_xml = (
+            "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
+            "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>"
+            "<Relationship Id='rIdStyles' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles' Target='styles.xml'/>"
+            "<Relationship Id='rIdHdr1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/header' Target='header1.xml'/>"
+            "<Relationship Id='rIdFtr1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer' Target='footer1.xml'/>"
+            "</Relationships>"
+        )
         ct_xml = (
             "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
             "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'>"
             "<Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/>"
             "<Default Extension='xml' ContentType='application/xml'/>"
             "<Override PartName='/word/document.xml' ContentType='application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'/>"
+            "<Override PartName='/word/styles.xml' ContentType='application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml'/>"
+            "<Override PartName='/word/header1.xml' ContentType='application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml'/>"
+            "<Override PartName='/word/footer1.xml' ContentType='application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml'/>"
             "<Override PartName='/docProps/core.xml' ContentType='application/vnd.openxmlformats-package.core-properties+xml'/>"
             "</Types>"
         )
@@ -276,6 +319,10 @@ class SovereignWordDOCXEngine:
             zf.writestr("[Content_Types].xml", ct_xml)
             zf.writestr("_rels/.rels", rels_xml)
             zf.writestr("word/document.xml", doc_xml)
+            zf.writestr("word/styles.xml", styles_xml)
+            zf.writestr("word/header1.xml", hdr_xml)
+            zf.writestr("word/footer1.xml", ftr_xml)
+            zf.writestr("word/_rels/document.xml.rels", doc_rels_xml)
             zf.writestr("docProps/core.xml", core_xml)
         return validate_docx_file(p)
 
