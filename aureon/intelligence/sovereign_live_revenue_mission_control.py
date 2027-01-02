@@ -1365,6 +1365,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
     promo_rep = _load_json("state/promotional_release_studio/latest_promotional_release_report.json")
     urg_beacon = _load_json("state/financial_urgency_and_tandem/live_urgency_beacon.json")
     urg_rep = _load_json("state/financial_urgency_and_tandem/latest_financial_urgency_tandem_report.json")
+    studio_unity_rep = _load_json("state/office_and_creative_unity_hub/latest_office_creative_unity_report.json")
 
     # Pull live Social SQLite queue too so Gary can monitor & trigger social posts right from 127.0.0.1:8788!
     social_posts: List[Dict[str, Any]] = []
@@ -1444,6 +1445,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "layers_tandem": ((urg_rep.get("tandem_alignment_matrix") or {}).get("layers")) or [],
             "squads_tandem": ((urg_rep.get("tandem_alignment_matrix") or {}).get("squads_tandem_ring")) or [],
         },
+        "office_and_creative_unity": studio_unity_rep.get("task_bus_summary") or {},
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),

@@ -41,6 +41,7 @@ def main() -> int:
     ap.add_argument("--grants-and-vc", action="store_true", help="Run autonomous Grant & Venture Capital discovery, Data-Room pack generation, portal staging & role-inbox submission")
     ap.add_argument("--global-web-outreach", action="store_true", help="Run 4-Team Global Web Outreach & Universal Autonomous Web-Application Program inside Docker Chrome VM")
     ap.add_argument("--financial-urgency", action="store_true", help="Synchronize live hardware/company operating burn, SumUp cash position, 3 live SumUp checkout offers & 7-layer urgency beacon")
+    ap.add_argument("--office-creative-unity", action="store_true", help="Drain & fulfill multi-squad Agent Work Orders across Office Suite & Creative Studio (Best-of-N visuals embedded in Best-Version docs)")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -189,6 +190,22 @@ def main() -> int:
             summary["financial_urgency"] = {
                 "ok": fu.get("ok"),
                 "beacon": fu.get("live_urgency_beacon"),
+            }
+        if args.office_creative_unity or cycle == 1 or cycle % 3 == 0:
+            from aureon.intelligence.sovereign_agent_office_and_creative_unity_hub import (
+                run_sovereign_office_and_creative_unity_cycle,
+            )
+
+            su = run_sovereign_office_and_creative_unity_cycle(
+                allow_live=not args.offline,
+                produce_social_video_pack=False,
+                upload_to_gdrive=not args.offline,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["office_creative_unity"] = {
+                "ok": su.get("ok"),
+                "verdict": su.get("verdict"),
+                "task_bus": su.get("task_bus_summary"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

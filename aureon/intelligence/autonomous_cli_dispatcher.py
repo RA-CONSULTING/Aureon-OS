@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_OFFICE_AND_CREATIVE_UNITY_RE = re.compile(
+    r"\b(?:office\s+suite\s+needs\s+to\s+be\s+getting\s+tasks|"
+    r"best\s+version\s+of\s+what\s*ever(?:y)?\s+documents?.*creat\w*\s+studio|"
+    r"office\s+suite.*creative\s+studio.*unity)\b",
+    re.I,
+)
+
 _UNIFIED_BUSINESS_EMAIL_COHERENCE_RE = re.compile(
     r"\b(?:emails?\s+need\s+to\s+be\s+sent\s+via\s+the\s+business\s+emails?|"
     r"not\s+as\s+(?:drafts?|grafts?)|unified\s+business\s+email\s+coherence|"
@@ -1687,6 +1694,28 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-000000. Sovereign Agent-Driven Office Suite & Creative Studio Unity Hub
+    if _OFFICE_AND_CREATIVE_UNITY_RE.search(norm):
+        from aureon.intelligence.sovereign_agent_office_and_creative_unity_hub import (
+            run_sovereign_office_and_creative_unity_cycle,
+        )
+
+        su = run_sovereign_office_and_creative_unity_cycle(allow_live=allow_network, upload_to_gdrive=allow_network)
+        ts = su['task_bus_summary']
+        reply = (
+            f"## Aureon Agent-Driven Office Suite & Creative Studio Unity Hub — **{su['verdict']}**\n"
+            f"- **Multi-Squad Work Orders Fulfilled:** `{ts['completed_best_version_orders']}` (`{ts['cross_embedded_creative_in_office_count']}` with inline Creative Studio visuals embedded inside `.docx`, `.pptx` & Ed25519 `.pdf`)\n"
+            f"- **Quality Scores:** Creative Winner Mean QC `{ts['mean_creative_winner_qc_score']}/100` · Office Best-Version Writing `{ts['mean_office_best_writing_score']}/100`"
+        )
+        return {
+            "ok": bool(su.get("ok")),
+            "mode": "sovereign_office_and_creative_unity",
+            "reply": reply,
+            "tools": ["office_creative_run_unity_cycle", "office_creative_submit_and_fulfill_task", "office_creative_tournament_visual"],
+            "sources": [str((su.get("studio_ui") or {}).get("html_path") or ""), str(su.get("showcase_png") or "")],
+            "extra": {"office_creative_unity": su},
         }
 
     # 8T-00000. Sovereign Unified Autonomous Corporate Email, 3-Layer Grammar, Document & Smart-Link Coherence

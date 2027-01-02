@@ -189,7 +189,20 @@ def upload_files_categorized_to_gdrive(
             continue
         cat = classify_content_category(p)
         parent_id = str(cat_ids.get(cat) or folders["root_folder_id"])
+        import time as _time
+
+        if len(uploaded) >= 8:
+            _time.sleep(0.45)
         up = _run_gdrive(["mutate", "upload", str(p), "--parent", parent_id], timeout=180)
+        for backoff_s in (4.0, 9.0):
+            if up.returncode == 0:
+                break
+            err_txt = (up.stderr or up.stdout or "").lower()
+            if "quota exceeded" in err_txt or "ratelimit" in err_txt or "429" in err_txt:
+                _time.sleep(backoff_s)
+                up = _run_gdrive(["mutate", "upload", str(p), "--parent", parent_id], timeout=180)
+            else:
+                break
         if up.returncode != 0:
             errors.append(f"{p.name}: {(up.stderr or up.stdout).strip()[:160]}")
             continue

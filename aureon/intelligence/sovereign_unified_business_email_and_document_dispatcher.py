@@ -58,9 +58,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from aureon.connectors.grant_and_vc_live_connectors import (
-    CompanyMetadataAndEvidenceConnector,
-)
 from aureon.integrations.business_email_operator import (
     send_custom_domain_email,
     test_custom_domain_mailbox_connection,
@@ -68,10 +65,6 @@ from aureon.integrations.business_email_operator import (
 from aureon.integrations.sumup_bank_payments_engine import (
     DEFAULT_SUMUP_OUT,
     SovereignSumUpOperationsLedger,
-)
-from aureon.intelligence.sovereign_autonomous_grant_and_vc_service import (
-    GrantsAndVCPipelineDB,
-    build_tailored_grant_or_vc_pack,
 )
 from aureon.intelligence.sovereign_writing_grammar_clarity_suite import (
     audit_and_polish_writing,
@@ -474,29 +467,21 @@ def package_context_documents_and_links(
 
     # Generate tailored cryptographic PDF + Office files automatically when required & not already supplied
     if include_documents and not attachments and norm_intent != "DAY_7_CLOSE":
-        slug = re.sub(r"[^a-z0-9]+", "_", f"{organization}_{opportunity_title}".lower()).strip("_")[:44]
-        opp_id = f"OUTCOME-{slug.upper()}"
-        is_vc = norm_intent == "VENTURE_CAPITAL_OR_ACCELERATOR"
-        dossier = CompanyMetadataAndEvidenceConnector().build_company_dossier(allow_live_probes=False).records[0]
-        gvc_db = GrantsAndVCPipelineDB(tdir / "outcome_packs_meta.db")
-
-        pack = build_tailored_grant_or_vc_pack(
-            {
-                "opportunity_id": opp_id,
-                "category": "VENTURE_CAPITAL" if is_vc else "GRANT",
-                "track_type": norm_intent,
-                "funder": organization or "Prospective Counterparty",
-                "title": opportunity_title or "Sovereign Local-First AI & Digital Platform Delivery",
-                "url": source_url or SHOWCASE_CAPABILITIES_URL,
-                "typical_award_gbp": max(25000.0, float(estimated_value_gbp or 75000.0)),
-                "target_raise_gbp": max(250000.0, float(estimated_value_gbp or 500000.0)),
-                "funding_rate_pct": 100,
-                "aureon_project_angle": f"Tailored Local-First AI, Evidence Automation & Verified Software Delivery for {organization}",
-            },
-            dossier=dossier,
-            out_root=tdir,
-            db=gvc_db,
+        from aureon.intelligence.sovereign_agent_office_and_creative_unity_hub import (
+            fulfill_agent_office_and_creative_work_order,
         )
+
+        unity_order = fulfill_agent_office_and_creative_work_order(
+            requesting_squad="S05_email_office",
+            requesting_system="unified_business_email_dispatcher",
+            goal_category=norm_intent,
+            counterparty_org=organization or "Prospective Counterparty",
+            project_title=opportunity_title or "Sovereign Local-First AI & Digital Platform Delivery",
+            target_value_gbp=max(25000.0, float(estimated_value_gbp or 75000.0)),
+            source_url=source_url or SHOWCASE_CAPABILITIES_URL,
+            out_root=tdir,
+        )
+        pack = unity_order["deliverables"]
 
         # Always attach the Ed25519-sealed 2-Page Executive Capability / Proposal Brief PDF
         if Path(pack["brief_pdf_path"]).is_file():

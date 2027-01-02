@@ -5100,6 +5100,85 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "office_creative_submit_and_fulfill_task",
+                "Submit an agent work order to Aureon's unified Office Suite & Creative Studio Hub: runs a Best-of-N Creative Studio visual/CAD/ACES tournament and embeds the winning visual inside Best-Version .docx, 16:9 .pptx, Ed25519-signed .pdf, 3-sheet live-formula .xlsx & .ics deliverables.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "requesting_squad": {"type": "string"},
+                        "goal_category": {"type": "string"},
+                        "counterparty_org": {"type": "string"},
+                        "project_title": {"type": "string"},
+                        "target_value_gbp": {"type": "number"},
+                    },
+                    "required": ["counterparty_org", "project_title"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_office_and_creative_unity_hub",
+                    fromlist=["fulfill_agent_office_and_creative_work_order"],
+                ).fulfill_agent_office_and_creative_work_order(
+                    requesting_squad=str(a.get("requesting_squad") or "S06_crm_sales_rpa"),
+                    requesting_system="unified_toolbox_agent_call",
+                    goal_category=str(a.get("goal_category") or "B2B_COMMERCIAL_PILOT_OR_BUYER"),
+                    counterparty_org=str(a["counterparty_org"]),
+                    project_title=str(a["project_title"]),
+                    target_value_gbp=float(a.get("target_value_gbp") or 75000.0),
+                ),
+                ["office", "creative_studio", "docx", "pptx", "xlsx", "pdf", "cad", "unity"],
+            ),
+            (
+                "office_creative_tournament_visual",
+                "Run Aureon Creative Studio's Best-of-N Visual, CAD Blueprint & ACES Cinema Grading Tournament for an agent goal and return the highest-QC winning visual asset.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "goal_category": {"type": "string"},
+                        "counterparty_org": {"type": "string"},
+                        "project_title": {"type": "string"},
+                        "target_value_gbp": {"type": "number"},
+                    },
+                    "required": ["counterparty_org", "project_title"],
+                },
+                lambda a: (
+                    lambda mod: mod.fulfill_creative_studio_task(
+                        order_dir=mod.DEFAULT_UNITY_HUB_DIR / "ad_hoc_creative",
+                        goal_category=str(a.get("goal_category") or "B2B_COMMERCIAL_PILOT_OR_BUYER"),
+                        counterparty_org=str(a["counterparty_org"]),
+                        project_title=str(a["project_title"]),
+                        target_value_gbp=float(a.get("target_value_gbp") or 75000.0),
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_agent_office_and_creative_unity_hub",
+                        fromlist=["DEFAULT_UNITY_HUB_DIR", "fulfill_creative_studio_task"],
+                    )
+                ),
+                ["creative_studio", "visual", "cad", "aces", "tournament", "qc"],
+            ),
+            (
+                "office_creative_task_bus_status",
+                "Inspect SQLite metrics for Aureon's Agent-to-Office-Suite & Creative-Studio Work-Order Task Bus.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_agent_office_and_creative_unity_hub",
+                    fromlist=["AgentOfficeCreativeTaskBusDB"],
+                ).AgentOfficeCreativeTaskBusDB().summary(),
+                ["office", "creative_studio", "task_bus", "status"],
+            ),
+            (
+                "office_creative_run_unity_cycle",
+                "Harvest live multi-squad agent tasks across Procurement, SRC Engineering CAD, Grants/VC, Commercial Pilots & Social Cinema, fulfill Best-of-N Creative visuals embedded inside Best-Version Office packs (.docx/.xlsx/.pptx/Ed25519 .pdf/.ics), and archive to Google Drive.",
+                {"type": "object", "properties": {"allow_live": {"type": "boolean"}, "upload_to_gdrive": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_agent_office_and_creative_unity_hub",
+                    fromlist=["run_sovereign_office_and_creative_unity_cycle"],
+                ).run_sovereign_office_and_creative_unity_cycle(
+                    allow_live=bool(a.get("allow_live", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", True)),
+                ),
+                ["office", "creative_studio", "unity", "agents", "flagship"],
+            ),
+            (
                 "unified_email_select_corporate_mailbox",
                 "Select the optimal authenticated corporate business domain mailbox (`aureon@aureonzorzatechnologies.pl`, `gary@aureonzorzatechnologies.com`, `enquiries@srcengineering.co.uk`, `admin@aureonzorzatechnologies.pl`) for any outbound communication — never Gmail drafts.",
                 {"type": "object", "properties": {"intent": {"type": "string"}, "recipient_email": {"type": "string"}, "topic_text": {"type": "string"}}, "required": []},
