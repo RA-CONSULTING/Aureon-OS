@@ -1,4 +1,4 @@
-/* Aureon v45 Institutional Software Storefront styles (strict CSP external stylesheet). */
+/* Aureon v45 Institutional Software Storefront & 1080p Video Studio styles (strict CSP external stylesheet). */
 body.platform-record-page .platform-record-facts strong {
   color: #07131f !important;
 }
@@ -48,7 +48,7 @@ body.platform-record-page .platform-record-facts strong {
 
 .sf-suite-badge {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.71rem;
+  font-size: 0.7rem;
   font-weight: 600;
   padding: 0.22rem 0.58rem;
   border-radius: 999px;
@@ -68,9 +68,9 @@ body.platform-record-page .platform-record-facts strong {
 
 .sf-suite-code {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: #7c5816;
   margin-bottom: 0.45rem;
 }
@@ -78,7 +78,7 @@ body.platform-record-page .platform-record-facts strong {
 .sf-suite-body h3 {
   margin: 0 0 0.65rem;
   font-family: "Source Serif 4", Georgia, serif;
-  font-size: clamp(1.28rem, 1.15rem + 0.45vw, 1.52rem);
+  font-size: clamp(1.26rem, 1.14rem + 0.45vw, 1.5rem);
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: #07131f !important;
@@ -86,13 +86,13 @@ body.platform-record-page .platform-record-facts strong {
 
 .sf-suite-tagline {
   margin: 0 0 1.1rem;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   line-height: 1.55;
   color: #334155 !important;
 }
 
 .sf-spec-dl {
-  margin: 0 0 1.3rem;
+  margin: 0 0 1.25rem;
   border-top: 1px solid #e2e8f0;
 }
 
@@ -100,9 +100,9 @@ body.platform-record-page .platform-record-facts strong {
   display: grid;
   grid-template-columns: 8.5rem minmax(0, 1fr);
   gap: 0.65rem;
-  padding: 0.58rem 0;
+  padding: 0.55rem 0;
   border-bottom: 1px solid #e2e8f0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   line-height: 1.45;
 }
 
@@ -115,7 +115,7 @@ body.platform-record-page .platform-record-facts strong {
 
 .sf-spec-dl dt {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -128,18 +128,94 @@ body.platform-record-page .platform-record-facts strong {
 }
 
 .sf-spec-dl code {
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   padding: 0.08rem 0.35rem;
   border-radius: 4px;
   background: #f1f5f9;
   color: #07131f;
 }
 
-.sf-suite-actions {
+.sf-suite-actions,
+.sf-card-links {
   margin-top: auto;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: 0.5rem;
+}
+
+.sf-card-links {
+  margin-top: 1rem;
+}
+
+.sf-video-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.35rem;
+  margin-top: 1.8rem;
+}
+
+@media (max-width: 960px) {
+  .sf-video-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sf-video-card {
+  background: #ffffff;
+  border: 1px solid rgba(7, 19, 31, 0.14);
+  border-radius: 14px;
+  padding: 1.25rem 1.3rem;
+  box-shadow: 0 10px 26px rgba(7, 19, 31, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.sf-video-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.sf-video-card h3 {
+  margin: 0;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.2rem;
+  color: #07131f !important;
+}
+
+.sf-video-player {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #071522;
+  border: 1px solid rgba(7, 19, 31, 0.2);
+  display: block;
+}
+
+.sf-transcript {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.55rem;
+  font-size: 0.84rem;
+  color: #334155;
+}
+
+.sf-transcript summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #07131f;
+}
+
+.sf-transcript p {
+  margin: 0.5rem 0 0;
+  line-height: 1.55;
+  color: #334155 !important;
 }
 
 .sf-tabs {
@@ -198,7 +274,7 @@ body.platform-record-page .platform-record-facts strong {
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.9rem;
-  --label-2: "Architecture & Runtime";
+  --label-2: "Architecture & Built-In Legal";
   --label-3: "Trial & Enterprise Licensing";
   --label-4: "Downloads & Checkout";
 }
@@ -243,7 +319,7 @@ body.platform-record-page .platform-record-facts strong {
   inset-inline-start: 0;
   z-index: 1;
   background: #f8fafc !important;
-  min-width: 210px;
+  min-width: 205px;
 }
 
 .sf-cell-sub {
@@ -324,30 +400,50 @@ body.platform-record-page .platform-record-facts strong {
 }
 
 .sf-step-card,
-.sf-market-card {
+.sf-market-card,
+.sf-legal-doc-box {
   background: #ffffff;
   border: 1px solid rgba(7, 19, 31, 0.14);
   border-radius: 12px;
-  padding: 1.3rem 1.35rem;
+  padding: 1.3rem 1.4rem;
   color: #0f172a;
+}
+
+.sf-legal-doc-box h3 {
+  margin: 0 0 0.6rem;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.32rem;
+  color: #07131f !important;
+}
+
+.sf-legal-doc-box h4 {
+  margin: 1.15rem 0 0.35rem;
+  font-size: 1rem;
+  color: #07131f !important;
+}
+
+.sf-legal-doc-box p,
+.sf-legal-doc-box li {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #334155 !important;
 }
 
 .sf-step-num {
   display: inline-block;
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 600;
   color: #7c5816;
   background: #fef3c7;
   border: 1px solid #fde68a;
   border-radius: 999px;
   padding: 0.15rem 0.58rem;
-  margin-bottom: 0.6rem;
 }
 
 .sf-step-card h3,
 .sf-market-card h3 {
-  margin: 0 0 0.5rem;
+  margin: 0.55rem 0 0.5rem;
   font-size: 1.08rem;
   color: #07131f !important;
 }

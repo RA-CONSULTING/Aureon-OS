@@ -48,6 +48,7 @@ def main() -> int:
     ap.add_argument("--ceo-5wh-pack", action="store_true", help="Continuously synchronize the CEO 5W+H Operational Database (Time/Who/What/Where/When/How, Replies/Outcomes, Builds & Agents) and mint anti-overload CEO Pack PDF/XLSX/DOCX")
     ap.add_argument("--hnc-snr-agi-monitor", action="store_true", help="Continuously monitor Company-Wide HNC Signal-to-Noise Ratio, run Kaizen SNR self-healing, and govern 16-Squad Tier-5 AGI Level-of-Authority")
     ap.add_argument("--software-factory-sync", action="store_true", help="Verify 7-Layer Enterprise Software Production Factory catalog, Free-Trial ZIPs, offline Ed25519 licensing & website/software/ storefront")
+    ap.add_argument("--cots-gtm-sync", action="store_true", help="Verify 10-Stage Commercial COTS Legal, In-App Click-Wrap, 1080p Walkthrough/Promo Videos, ASA/CAP Ads, Buyer CRM Outreach & /software/legal/ hub")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -285,6 +286,31 @@ def main() -> int:
                 "products_certified_7of7": sf_snap["products_certified_7of7"],
                 "catalog_bundle_gbp": sf_snap["single_seat_catalog_bundle_gbp"],
                 "marketplace_bundles": sf_snap["marketplace_bundles_count"],
+            }
+        if getattr(args, "cots_gtm_sync", False) or cycle == 1 or cycle % 6 == 0:
+            from aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline import (
+                SovereignCommercialCOTSLedgerDB,
+                run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline,
+            )
+
+            cg_snap = SovereignCommercialCOTSLedgerDB().snapshot()
+            if cg_snap["stages_passed"] < 10 or cg_snap["products_cots_ready"] < 3:
+                cg_rep = run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline(
+                    allow_live_gpu_and_voice=not args.offline,
+                    capture_browser=not args.offline,
+                    allow_live_outreach=not args.offline,
+                    max_live_outreach_sends=1,
+                    publish_to_website=True,
+                    sync_to_obsidian=bool(args.sync_obsidian),
+                    upload_to_gdrive=False,
+                )
+                cg_snap = cg_rep["snapshot"]
+            summary["commercial_cots_gtm_pipeline"] = {
+                "ok": cg_snap["stages_passed"] == 10,
+                "stages_passed": cg_snap["stages_passed"],
+                "videos_1080p": cg_snap["videos_1080p_mastered_count"],
+                "campaigns_asa_cap": cg_snap["campaigns_count"],
+                "buyers_pipeline": cg_snap["buyers_in_pipeline_count"],
             }
         if args.hnc_snr_agi_monitor or not args.offline:
             from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

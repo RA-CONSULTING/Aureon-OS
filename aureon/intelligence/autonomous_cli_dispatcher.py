@@ -292,6 +292,15 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_COMMERCIAL_COTS_GTM_PIPELINE_RE = re.compile(
+    r"\b(?:off[- ]the[- ]shelf\s+software|"
+    r"terms\s+and\s+conditions.*li[sc]{1,3}[ae]n[sc]e\s+ag\w*|"
+    r"eula.*terms.*privacy.*walkthrough|"
+    r"video\s+walk[- ]?throughs?.*(?:explainers?|video\s+promos?|potential\s+buyers?)|"
+    r"cots\s+(?:gtm|legal|software)\s+pipeline)\b",
+    re.I,
+)
+
 _SOFTWARE_PRODUCTION_FACTORY_RE = re.compile(
     r"\b(?:software\s+production\s+factory|"
     r"enterprise\s+software\s+(?:factory|storefront|catalog)|"
@@ -1752,6 +1761,43 @@ def try_autonomous_cli_dispatch(
         }
 
     # 8T-SOFTFACTORY. 7-Layer Enterprise Software Production Factory, Free Trials & Multi-Marketplace Publisher
+    # 8T-COTSGTM. 10-Stage Commercial Off-The-Shelf (COTS) Software Legal, 1080p Video, Ad & Buyer Pipeline
+    if _COMMERCIAL_COTS_GTM_PIPELINE_RE.search(norm):
+        from aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline import (
+            run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline,
+        )
+
+        cr = run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline(
+            allow_live_gpu_and_voice=allow_network,
+            capture_browser=True,
+            allow_live_outreach=allow_network,
+            max_live_outreach_sends=1,
+            publish_to_website=True,
+            sync_to_obsidian=True,
+            upload_to_gdrive=allow_network,
+        )
+        sn = cr["snapshot"]
+        dl = cr["deliverables"]
+        reply = (
+            f"## Aureon 10-Stage Commercial COTS Software Legal, 1080p Video & Buyer Pipeline — **{cr['verdict']}**\n"
+            f"- **Built-In & Online Legal Suite (`{sn['in_app_clickwrap_verified_count']}/{sn['products_cots_ready']}` Verified):** `EULA.md`, `TERMS_AND_CONDITIONS.md`, Zero-Telemetry UK GDPR `PRIVACY_POLICY_AND_DPA.md`, `SLA_SUPPORT_AND_NOTICES.md`, `SBOM_CYCLONEDX.json`, in-app `/api/v1/legal` click-wrap & `{cr['website_publication'].get('legal_hub_url')}`\n"
+            f"- **1080p Walkthrough & Promo Videos:** `{sn['videos_1080p_mastered_count']}` H.264/AAC MP4s + WebVTT/SRT captions embedded lazy-loaded on `{cr['website_publication'].get('storefront_url')}`\n"
+            f"- **ASA/CAP Ads & Buyer Outreach CRM:** `{sn['campaigns_count']}` compliant ad packs (`£0` unapproved spend) · `{sn['buyers_in_pipeline_count']}` matched buyers (`£{sn['buyer_pipeline_gross_gbp']:,.0f}` gross pipeline · `live_sent={sn['buyers_live_outreach_sent']}`)"
+        )
+        return {
+            "ok": bool(cr.get("ok")),
+            "mode": "sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+            "reply": reply,
+            "tools": [
+                "cots_gtm_run_full_pipeline",
+                "cots_gtm_generate_legal_suite",
+                "cots_gtm_produce_videos_and_ads",
+                "cots_gtm_run_buyer_outreach",
+            ],
+            "sources": [dl["report_pdf"], dl["master_xlsx"], dl["showcase_png"]],
+            "extra": {"cots_gtm_pipeline": cr},
+        }
+
     if _SOFTWARE_PRODUCTION_FACTORY_RE.search(norm):
         from aureon.intelligence.sovereign_enterprise_software_production_factory import (
             run_sovereign_enterprise_software_production_factory,

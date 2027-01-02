@@ -6178,6 +6178,183 @@ class UnifiedToolbox:
                 ["software_factory", "enterprise", "marketplace", "pipeline", "flagship"],
             ),
             (
+                "cots_gtm_generate_legal_suite",
+                "Generate statutory UK/Northern Ireland (NI696693) Commercial Off-The-Shelf Software EULA, Terms & Conditions of Sale, Zero-Telemetry UK GDPR/DPA 2018/DUAA 2025 Privacy Policy, P1-P4 Support SLA, CycloneDX 1.5 SBOM & 2-Page Ed25519-Signed Legal PDF for a manufactured software product.",
+                {
+                    "type": "object",
+                    "properties": {"slug": {"type": "string"}},
+                    "required": [],
+                },
+                lambda a: (
+                    lambda sf, cm: cm.generate_product_cots_legal_suite(
+                        next(
+                            (
+                                p
+                                for p in sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"]
+                                if not a.get("slug") or p["slug"] == str(a.get("slug"))
+                            ),
+                            sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"][0],
+                        ),
+                        out_dir=cm.DEFAULT_COTS_GTM_DIR / "legal" / str(a.get("slug") or "aureon-sentinel-uk-gdpr-ai-compliance-hub")[:24],
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB"],
+                    ),
+                    __import__(
+                        "aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+                        fromlist=["DEFAULT_COTS_GTM_DIR", "generate_product_cots_legal_suite"],
+                    ),
+                ),
+                ["cots_gtm", "legal", "eula", "terms", "privacy", "sbom"],
+            ),
+            (
+                "cots_gtm_produce_videos_and_ads",
+                "Boot a manufactured Aureon software appliance live on localhost, capture 1920x1080 running-UI frames in Chrome, synthesize Kokoro-82M British voiceovers, master 1080p H.264/AAC Technical Walkthrough & Explainer Promo MP4 videos with WebVTT/SRT captions, and generate UK ASA/CAP-compliant ad campaigns.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string"},
+                        "allow_live_gpu_and_voice": {"type": "boolean"},
+                        "capture_browser": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda sf, cm: (
+                        lambda prod: (
+                            lambda med: {
+                                "ok": med["ok"],
+                                "media": med,
+                                "ads": cm.build_and_stage_product_advertising_campaigns(
+                                    [prod],
+                                    {prod["slug"]: med},
+                                    cm.SovereignCommercialCOTSLedgerDB(),
+                                    out_dir=cm.DEFAULT_COTS_GTM_DIR / "advertising_campaigns",
+                                ),
+                            }
+                        )(
+                            cm.produce_product_1080p_videos_and_ad_creatives(
+                                prod,
+                                out_dir=cm.DEFAULT_COTS_GTM_DIR / "media" / prod["slug"][:24],
+                                allow_live_gpu_and_voice=bool(a.get("allow_live_gpu_and_voice", True)),
+                                capture_browser=bool(a.get("capture_browser", True)),
+                            )
+                        )
+                    )(
+                        next(
+                            (
+                                p
+                                for p in sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"]
+                                if not a.get("slug") or p["slug"] == str(a.get("slug"))
+                            ),
+                            sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"][0],
+                        )
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB"],
+                    ),
+                    __import__(
+                        "aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+                        fromlist=[
+                            "DEFAULT_COTS_GTM_DIR",
+                            "SovereignCommercialCOTSLedgerDB",
+                            "build_and_stage_product_advertising_campaigns",
+                            "produce_product_1080p_videos_and_ad_creatives",
+                        ],
+                    ),
+                ),
+                ["cots_gtm", "video", "walkthrough", "promo", "advertising", "asa_cap"],
+            ),
+            (
+                "cots_gtm_run_buyer_outreach",
+                "Harvest compliant corporate & public-sector role-mailbox software buyers, score ICP product fit across Aureon Sentinel/Nexus/Aegis, polish 3-Layer en-GB LOW-AI-risk outreach emails with signed Technical & Legal PDFs, and optionally dispatch live corporate SMTP (+BCC Director).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live_outreach": {"type": "boolean"},
+                        "max_live_sends": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda sf, cm: (
+                        lambda prods: cm.run_potential_buyer_discovery_and_outreach_pipeline(
+                            prods,
+                            {
+                                p["slug"]: {"legal_pdf_path": str(cm.DEFAULT_COTS_GTM_DIR / "legal" / p["slug"][:24] / f"{p['slug']}-legal-eula-terms-privacy.pdf")}
+                                for p in prods
+                            },
+                            {
+                                p["slug"]: {"pdf_path": str(cm.DEFAULT_COTS_GTM_DIR / "tech" / p["slug"][:24] / f"{p['slug']}-technical-walkthrough.pdf")}
+                                for p in prods
+                            },
+                            cm.SovereignCommercialCOTSLedgerDB(),
+                            allow_live_outreach=bool(a.get("allow_live_outreach", False)),
+                            max_live_sends=int(a.get("max_live_sends") or 1),
+                            out_dir=cm.DEFAULT_COTS_GTM_DIR / "buyer_outreach",
+                        )
+                    )(sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"])
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB"],
+                    ),
+                    __import__(
+                        "aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+                        fromlist=[
+                            "DEFAULT_COTS_GTM_DIR",
+                            "SovereignCommercialCOTSLedgerDB",
+                            "run_potential_buyer_discovery_and_outreach_pipeline",
+                        ],
+                    ),
+                ),
+                ["cots_gtm", "buyers", "outreach", "crm", "pipeline", "sales"],
+            ),
+            (
+                "cots_gtm_pipeline_status",
+                "Return the live SQLite WAL snapshot of Aureon's 10-Stage Commercial Off-The-Shelf (COTS) Software Legal, In-App Click-Wrap, 1080p Video, ASA/CAP Ad Campaign & Potential-Buyer CRM Pipeline.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+                    fromlist=["get_commercial_cots_gtm_status"],
+                ).get_commercial_cots_gtm_status(),
+                ["cots_gtm", "status", "legal", "videos", "campaigns", "buyers"],
+            ),
+            (
+                "cots_gtm_run_full_pipeline",
+                "Execute and verify all 10 stages of Aureon's Unified Commercial Off-The-Shelf Software Legal (EULA, Terms, Zero-Telemetry UK GDPR DPA, SLA, CycloneDX SBOM), In-App Click-Wrap, en-GB Technical Walkthroughs, 1080p Video Walkthroughs & Promo Explainers, UK ASA/CAP Ad Campaigns, Potential-Buyer Outreach CRM, and v45 `/software/` + `/software/legal/` Website Publication.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live_gpu_and_voice": {"type": "boolean"},
+                        "capture_browser": {"type": "boolean"},
+                        "allow_live_outreach": {"type": "boolean"},
+                        "max_live_outreach_sends": {"type": "integer"},
+                        "publish_to_website": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline",
+                    fromlist=["run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline"],
+                ).run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline(
+                    allow_live_gpu_and_voice=bool(a.get("allow_live_gpu_and_voice", True)),
+                    capture_browser=bool(a.get("capture_browser", True)),
+                    allow_live_outreach=bool(a.get("allow_live_outreach", False)),
+                    max_live_outreach_sends=int(a.get("max_live_outreach_sends") or 1),
+                    publish_to_website=bool(a.get("publish_to_website", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["cots_gtm", "legal", "video", "advertising", "buyers", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

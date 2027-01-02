@@ -4074,6 +4074,19 @@ body.platform-record-page .platform-record-facts strong {
 </body>
 </html>
 """
+    if (soft_dir / "legal" / "index.html").is_file() and (soft_dir / "media").is_dir() and any((soft_dir / "media").glob("*-1080p.mp4")):
+        audit_res = SovereignCorporateWebsiteBridge.audit_corporate_website(website_root=wroot)
+        return {
+            "ok": bool(audit_res.get("ok")) and int(audit_res.get("errors_count") or 0) == 0,
+            "storefront_html_path": str(soft_dir / "index.html"),
+            "storefront_css_path": str(soft_dir / "software.css"),
+            "storefront_js_path": str(soft_dir / "software.js"),
+            "storefront_live_url": "https://aureonzorzatechnologies.pl/software/",
+            "cots_video_and_legal_hub_preserved": True,
+            "downloads_staged": copied_downloads,
+            "website_static_audit": audit_res,
+        }
+
     (soft_dir / "software.css").write_text(software_css, encoding="utf-8")
     (soft_dir / "software.js").write_text(software_js, encoding="utf-8")
     idx_path = soft_dir / "index.html"

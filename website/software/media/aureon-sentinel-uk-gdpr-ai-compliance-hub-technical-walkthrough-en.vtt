@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:16.000
+Welcome to the technical setup and architecture walkthrough for Aureon Sentinel — Enterprise UK GDPR, AI Governance & ROPA/DPIA Audit Hub, built in Belfast by R and A Consulting and Brokerage Services Limited.
+
+00:00:16.050 --> 00:00:32.051
+Step one: download the fourteen-day free trial archive from aureonzorzatechnologies.pl slash software, run the bundled unit test suite, and launch the server on port 8091 with zero external Python packages.
+
+00:00:32.101 --> 00:00:48.101
+Step two: inside the web workspace, create and filter operational records backed by SQLite write-ahead logging, tamper-chained SHA-256 audit digests, and a compiled RUST compute kernel.
+
+00:00:48.151 --> 00:01:04.151
+Step three and four: inspect the built-in EULA, UK GDPR zero-telemetry privacy policy, and CycloneDX SBOM in Tab four, then paste your offline Ed25519 enterprise key to unlock unlimited capacity without cloud callbacks.

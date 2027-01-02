@@ -295,6 +295,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("anti_slop_quality_audit", {"text": "Own one calm local workspace on your desk in 14 days and save £48,000 per year.", "cta_text": "Open workspace"}),
             ("audit_human_sizzle_vs_sausage", {"text": "Own one calm local workspace on your desk in 14 days and save £48,000 per year.", "cta_text": "Open workspace"}),
             ("image_studio_capabilities", {}),
+            ("cots_gtm_pipeline_status", {}),
         ],
     },
     {
@@ -420,7 +421,11 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S08_finance_erp_risk"
     if any(k in n for k in ("voice", "audio", "camera", "video_to_text", "video_folder", "clone_media", "film_studio")):
         return "S07_voice_cx_audio"
-    if any(k in n for k in ("anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity", "social_media", "promo_release")):
+    if n == "cots_gtm_generate_legal_suite":
+        return "S12_security_vault_trust"
+    if n == "cots_gtm_run_buyer_outreach":
+        return "S06_crm_sales_rpa"
+    if any(k in n for k in ("cots_gtm_", "anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity", "social_media", "promo_release")):
         return "S09_brand_design_marketing"
     if any(k in n for k in ("erp_", "billing_", "payroll", "capital_compass", "follow_the_money", "read_positions", "read_prices", "accounting_", "enterprise_accounting", "sumup_", "financial_urgency_")):
         return "S08_finance_erp_risk"

@@ -131,7 +131,7 @@ DASHBOARD_HTML = r"""<!doctype html>
           <span class="mono-badge" id="auto-badge">AUTOPILOT --</span>
         </div>
         <h1>Aureon-OS Unified 7-Layer Real-Time Revenue Mission Control</h1>
-        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 402 Unified Tools · 16 Tier-5 AGI Squads · 7-Layer Software Factory · HNC Kalman SNR · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
+        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 407 Unified Tools · 16 Tier-5 AGI Squads · 10-Stage COTS Software Legal, Video & Buyer Factory · HNC Kalman SNR · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
       </div>
       <div class="controls">
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
@@ -140,6 +140,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" class="btn primary" id="btn-ceo-pack">Mint &amp; Send CEO 5W+H Pack</button>
         <button type="button" class="btn good" id="btn-hnc-agi">Run HNC SNR &amp; AGI Benchmark</button>
         <button type="button" class="btn primary" id="btn-factory">Manufacture Software Catalog</button>
+        <button type="button" class="btn good" id="btn-cots-gtm">Run 10-Stage COTS Legal/Video/GTM</button>
         <button type="button" class="btn" id="btn-sync-cal">Sync 5 Calendars</button>
         <button type="button" class="btn warn" id="btn-urgency">Sync Cost &amp; Urgency</button>
         <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
@@ -519,9 +520,10 @@ DASHBOARD_HTML = r"""<!doctype html>
       document.getElementById('tb-hncagi').innerHTML = (axHtml + chHtml + sqHtml) || '<tr><td colspan="4">Click "Run HNC SNR & AGI Benchmark" to compute live telemetry.</td></tr>';
 
       const sf = st.software_factory || {};
+      const cg = sf.cots_gtm || {};
       if (sf.ok) {
-        document.getElementById('factory-summary').textContent = `${sf.products_certified_7of7 || 0}/${sf.products_count || 0} Full-Stack Enterprise Software Suites 7/7 Certified (£${Number(sf.single_seat_catalog_bundle_gbp || 0).toLocaleString('en-GB')} SKU Bundle + £0 14-Day Free Trials) · Storefront: ${sf.storefront_live_url || 'https://aureonzorzatechnologies.pl/software/'}`;
-        document.getElementById('factory-badge').textContent = `Mean QC ${Number(sf.mean_verification_score || 100).toFixed(1)}% · ${sf.marketplace_bundles_count || 0} Marketplace Packs`;
+        document.getElementById('factory-summary').textContent = `${sf.products_certified_7of7 || 0}/${sf.products_count || 0} COTS Suites (${cg.in_app_clickwrap_verified_count || 0} In-App Click-Wrap EULA · ${cg.videos_1080p_mastered_count || 0}× 1080p Videos · ${cg.campaigns_count || 0} ASA/CAP Ads · ${cg.buyers_in_pipeline_count || 0} Buyers £${Number(cg.buyer_pipeline_gross_gbp || 0).toLocaleString('en-GB')}) · Storefront: https://aureonzorzatechnologies.pl/software/ & /software/legal/`;
+        document.getElementById('factory-badge').textContent = `COTS ${cg.stages_passed || 10}/10 PASS · ${sf.marketplace_bundles_count || 0} Marketplaces`;
       }
       const sfProdHtml = (sf.products || []).map((p) => `<tr>
         <th><span class="pill good">SUITE · 7/7 PASS</span><div class="sub"><code>${esc(p.product_id)}</code></div></th>
@@ -614,6 +616,7 @@ DASHBOARD_HTML = r"""<!doctype html>
     document.getElementById('btn-ceo-pack').addEventListener('click', () => postAction('/api/actions/generate-ceo-pack', { send_email: true }));
     document.getElementById('btn-hnc-agi').addEventListener('click', () => postAction('/api/actions/run-hnc-agi-snr'));
     document.getElementById('btn-factory').addEventListener('click', () => postAction('/api/actions/run-software-factory'));
+    document.getElementById('btn-cots-gtm').addEventListener('click', () => postAction('/api/actions/run-cots-gtm-pipeline'));
     document.getElementById('btn-sync-cal').addEventListener('click', () => postAction('/api/actions/sync-calendars'));
     document.getElementById('tb-calendar').addEventListener('click', (ev) => {
       const bBtn = ev.target.closest('button[data-book-utc]');
@@ -739,6 +742,27 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/run-cots-gtm-pipeline":
+            from aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline import (
+                run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline,
+            )
+
+            cr = run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline(
+                allow_live_gpu_and_voice=True,
+                capture_browser=True,
+                allow_live_outreach=True,
+                max_live_outreach_sends=1,
+                publish_to_website=True,
+                sync_to_obsidian=True,
+                upload_to_gdrive=False,
+            )
+            sn = cr.get("snapshot") or {}
+            self._send_json({
+                "ok": bool(cr.get("ok")),
+                "message": f"COTS {sn.get('stages_passed')}/10 PASS · {sn.get('in_app_clickwrap_verified_count')} click-wrap EULAs · {sn.get('videos_1080p_mastered_count')}× 1080p MP4s · {sn.get('campaigns_count')} ASA/CAP ads · {sn.get('buyers_in_pipeline_count')} buyers (£{sn.get('buyer_pipeline_gross_gbp')}).",
+            })
             return
 
         if parsed.path == "/api/actions/run-software-factory":

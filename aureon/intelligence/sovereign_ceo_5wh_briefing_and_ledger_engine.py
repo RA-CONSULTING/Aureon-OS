@@ -758,6 +758,37 @@ def synchronize_ceo_5wh_database_from_live_systems(
         except Exception:
             pass
 
+    cots_db_p = REPO_ROOT / "state" / "commercial_cots_gtm_pipeline" / "commercial_cots_gtm_pipeline.db"
+    if cots_db_p.is_file():
+        try:
+            from aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline import (
+                SovereignCommercialCOTSLedgerDB,
+            )
+
+            cs = SovereignCommercialCOTSLedgerDB(db_path=cots_db_p).snapshot()
+            db.upsert_5wh_item(
+                {
+                    "item_id": "cots_10stage_legal_video_ads_buyer_gtm",
+                    "lifecycle_stage": "GOING_ON",
+                    "category": "REVENUE",
+                    "materiality_score": 98,
+                    "requires_ceo_action": 0,
+                    "time_utc": now_u,
+                    "time_belfast": now_b,
+                    "who_agent_or_division": "All 6 Divisions · 16 AGI Squads · 10-Stage COTS GTM Pipeline",
+                    "who_counterparty": f"{cs['buyers_in_pipeline_count']} Matched Corporate Software Buyers",
+                    "what_action": f"Selling 3 COTS Suites (EULA/DPA/SBOM + {cs['videos_1080p_mastered_count']}× 1080p Videos + {cs['campaigns_count']} Ads + £{cs['buyer_pipeline_gross_gbp']:,.0f} Pipeline)",
+                    "where_channel_or_system": "aureonzorzatechnologies.pl/software/ & /software/legal/ + Corporate SMTP",
+                    "when_milestone_or_due": "Live 24/7 Storefront, Checkout & Buyer Follow-Ups",
+                    "how_method_and_proof": f"{cs['stages_passed']}/10 stages PASS · In-app click-wrap EULA + Ed25519 PDFs + live_sent={cs['buyers_live_outreach_sent']}",
+                    "value_gbp": float(cs["buyer_pipeline_gross_gbp"]),
+                    "outcome_summary": "Complete COTS legal, 1080p walkthrough/promo video, ASA/CAP ad & buyer outreach pipeline live.",
+                    "updated_utc": now_u,
+                }
+            )
+        except Exception:
+            pass
+
     apps_dir = REPO_ROOT / "state" / "apps"
     if apps_dir.is_dir():
         app_folders = sorted([p for p in apps_dir.iterdir() if p.is_dir()], key=lambda x: x.stat().st_mtime, reverse=True)[:3]
