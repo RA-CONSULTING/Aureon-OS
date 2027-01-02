@@ -429,7 +429,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S14_p2p_swarm_mcp_borg"
     if any(k in n for k in ("rag", "research", "mycelia", "obsidian", "world_", "oss_", "github_", "hf_", "physics", "web_fetch", "web_search")):
         return "S13_deep_research_rag"
-    if any(k in n for k in ("qc_", "quality", "observability", "organism", "hnc_", "live_stack", "coherence", "gpnc", "proof_of_claims")):
+    if any(k in n for k in ("omnilayer_", "qc_", "quality", "observability", "organism", "hnc_", "live_stack", "coherence", "gpnc", "proof_of_claims")):
         return "S16_qc_organism_kaizen"
     if any(k in n for k in ("coding", "code_", "repo_", "patch_repo", "write_repo", "read_repo", "list_repo", "execute_shell", "ruff", "ast", "palindrome", "levenshtein", "semver", "semantic_versions", "encode_", "checksum", "latency_profiler", "rolling_mean", "sliding_window", "chief_architect")):
         return "S02_autonomous_swe"

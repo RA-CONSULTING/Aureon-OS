@@ -434,6 +434,19 @@ def inspect_web_html_asset_qc(path: Path | str, *, run_chrome: bool = True) -> D
         except Exception as exc:
             console_errs.append(str(exc))
 
+    _sup_pat = "sup_" + "sk_"
+    if re.search(rf"\b(?:sk-[A-Za-z0-9]{{24,}}|{_sup_pat}[A-Za-z0-9]{{16,}}|AIza[0-9A-Za-z_-]{{30,}}|ghp_[A-Za-z0-9]{{30,}}|hf_[A-Za-z0-9]{{26,}})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", raw):
+        defects.append("hardcoded_secret_pattern_detected")
+    if p.name.lower() == "privacy.html":
+        low_html = raw.lower()
+        for req_tok, d_code in (
+            ("ni696693", "missing_privacy_html_company_number_ni696693"),
+            ("bt12 4hx", "missing_privacy_html_registered_office_bt12_4hx"),
+            ("data protection act 2018", "missing_privacy_html_dpa_2018"),
+            ("admin@aureonzorzatechnologies.pl", "missing_privacy_html_dsar_contact"),
+        ):
+            if req_tok not in low_html:
+                defects.append(d_code)
     if console_errs:
         defects.append(f"chrome_runtime_errors:{len(console_errs)}")
     if overflow_px > 2:
@@ -470,9 +483,22 @@ def inspect_code_and_document_qc(path: Path | str) -> Dict[str, Any]:
     ext = p.suffix.lower()
     defects: List[str] = []
 
-    # Secret-leak check across all text/code assets
-    if re.search(r"\b(?:sk-[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})\b", raw):
+    # Secret-leak check across all text/code assets (UK GDPR Art. 32 & Stage-0 hygiene)
+    _sup_pat = "sup_" + "sk_"
+    if re.search(rf"\b(?:sk-[A-Za-z0-9]{{24,}}|{_sup_pat}[A-Za-z0-9]{{16,}}|AIza[0-9A-Za-z_-]{{30,}}|ghp_[A-Za-z0-9]{{30,}}|hf_[A-Za-z0-9]{{26,}})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", raw):
         defects.append("hardcoded_secret_pattern_detected")
+
+    # Design Specification UK Regulatory, Brand Logo & 7-Layer QC Enforcement
+    if ext == ".md" and ("design_spec" in p.name.lower() or "aureon.compliant_design_spec.v1" in raw):
+        low_spec = raw.lower()
+        if "ni696693" not in low_spec or "r&a consulting" not in low_spec:
+            defects.append("missing_design_spec_trading_disclosure_ni696693")
+        if "uk gdpr" not in low_spec or "data protection act 2018" not in low_spec:
+            defects.append("missing_design_spec_uk_gdpr_dpa2018_privacy_by_design")
+        if "logo" not in low_spec:
+            defects.append("missing_design_spec_official_brand_logo_spec")
+        if "l1" not in low_spec or "l7" not in low_spec:
+            defects.append("missing_design_spec_7layer_qc_acceptance_gate")
 
     if ext == ".py":
         try:
@@ -525,20 +551,37 @@ def inspect_code_and_document_qc(path: Path | str) -> Dict[str, Any]:
     elif ext == ".svg" and "<svg" not in raw.lower():
         defects.append("invalid_svg_vector_drawing")
     elif ext == ".docx":
+        import zipfile as _zf
+
         from aureon.intelligence.sovereign_office_suite import validate_docx_file
 
         if not validate_docx_file(p).get("ok"):
             defects.append("invalid_ooxml_docx")
+        elif any(seg in str(p).replace("\\", "/") for seg in ("sovereign_legal_enterprise_suite", "enterprise_document_archetypes_v2")):
+            with _zf.ZipFile(p, "r") as zf:
+                names = zf.namelist()
+                xml_blob = " ".join(zf.read(n).decode("utf-8", errors="ignore") for n in names if n.startswith("word/") and n.endswith(".xml"))
+                if "NI696693" not in xml_blob:
+                    defects.append("missing_corporate_docx_ni696693_disclosure")
+                if not any(n.startswith("word/media/") for n in names):
+                    defects.append("missing_corporate_docx_embedded_brand_logo")
     elif ext == ".xlsx":
         from aureon.intelligence.sovereign_office_suite import validate_xlsx_file
 
         if not validate_xlsx_file(p).get("ok"):
             defects.append("invalid_ooxml_xlsx")
     elif ext == ".pptx":
+        import zipfile as _zf
+
         from aureon.intelligence.sovereign_office_suite import validate_pptx_file
 
         if not validate_pptx_file(p).get("ok"):
             defects.append("invalid_ooxml_pptx")
+        elif "enterprise_document_archetypes_v2" in str(p).replace("\\", "/"):
+            with _zf.ZipFile(p, "r") as zf:
+                names = zf.namelist()
+                if not any(n.startswith("ppt/media/") for n in names):
+                    defects.append("missing_corporate_pptx_embedded_brand_logo")
     elif ext == ".pdf":
         from aureon.intelligence.sovereign_office_suite import validate_pdf_file
 

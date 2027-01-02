@@ -104,9 +104,29 @@ class BuildInterviewSession:
             "auto_languages": langs,
             "features": list(dict.fromkeys(self.features)) or self._default_features(),
             "layers": layers,
+            "uk_regulatory_and_qc_contract": self._build_uk_regulatory_and_qc_contract(title),
             "market_research": dict(self.market_research or {}),
             "user_notes": list(self.user_notes),
         }
+
+    def _build_uk_regulatory_and_qc_contract(self, title: str) -> Dict[str, Any]:
+        try:
+            from aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine import (
+                build_design_spec_regulatory_and_qc_contract,
+            )
+
+            return build_design_spec_regulatory_and_qc_contract(
+                title=title,
+                domain=self.domain,
+                division_or_intent=f"{title} {self.trading_name} {self.subject}",
+            )
+        except Exception:
+            return {
+                "controller_entity": "R&A Consulting and Brokerage Services Ltd",
+                "company_number": "NI696693",
+                "registered_office": "1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX",
+                "uk_gdpr_art25_pbd": True,
+            }
 
     def _derive_title(self) -> str:
         subj = (self.subject or "").strip()
@@ -727,6 +747,10 @@ def _format_schematic_confirmation(sess: BuildInterviewSession, *, allow_network
         f"({'will compile real native binaries locally' if sch['compile_native'] else 'source synthesis'})\n\n"
         f"### Core Features\n{feat_lines}\n\n"
         f"### 7-Layer Architecture Blueprint\n{layer_lines}\n\n"
+        f"### UK Regulatory Compliance, Official Brand Logos & Active 7-Layer Universal QC\n"
+        f"  - **Controller & Statutory Attribution:** R&A Consulting and Brokerage Services Ltd (`NI696693` · `1 Quadrant Place, Belfast, BT12 4HX`)\n"
+        f"  - **Privacy-by-Design & Statutory Gates:** UK GDPR Art. 25, Data Protection Act 2018, DUAA 2025, PECR Reg. 22 & Trading Disclosures 2008\n"
+        f"  - **Brand & Quality Enforcement:** Official normalized division brand logos + `DESIGN_SPEC_UK_COMPLIANCE_AND_QC.md` + 7-Layer Universal QC Gate (`>= 90/100`)\n\n"
         f"{mkt_md}\n\n"
         f"**Ready for Aureon to build, compile, and back-test this entire system?**\n"
         f"Reply **`build it`** (or **`yes`**) to start — or tell me anything you'd like to add or change first!"

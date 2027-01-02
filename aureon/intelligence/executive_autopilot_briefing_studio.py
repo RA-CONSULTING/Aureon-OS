@@ -240,15 +240,30 @@ def _generate_corporate_email_icons(assets_dir: Path) -> Dict[str, Path]:
     assets_dir.mkdir(parents=True, exist_ok=True)
     paths: Dict[str, Path] = {}
 
-    # 1. Brand Crest Medallion (192x192 supersampled -> 96x96 crisp)
+    # 1. Official Brand Crest (loaded from SovereignCorporateBrandAndMetadataAuthority official Aureon Zorza logo)
     crest_p = assets_dir / "aureon_crest.png"
-    im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(im)
-    dr.rounded_rectangle([6, 6, 186, 186], radius=42, fill=(10, 22, 46, 255), outline=(56, 189, 248, 255), width=6)
-    dr.polygon([(96, 28), (156, 96), (96, 164), (36, 96)], outline=(245, 196, 81, 255), width=6)
-    dr.polygon([(96, 54), (132, 96), (96, 138), (60, 96)], fill=(56, 189, 248, 255))
-    dr.ellipse([84, 84, 108, 108], fill=(10, 22, 46, 255), outline=(248, 250, 252, 255), width=4)
-    im.resize((96, 96), Image.Resampling.LANCZOS).save(crest_p, "PNG")
+    used_official = False
+    try:
+        from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+            SovereignCorporateBrandAndMetadataAuthority,
+        )
+
+        logos = SovereignCorporateBrandAndMetadataAuthority.ensure_official_brand_logos()
+        off_png = Path(str((logos.get("aureon_zorza") or {}).get("official_png_path") or ""))
+        if off_png.is_file():
+            with Image.open(off_png) as src_im:
+                rgb = src_im.convert("RGB")
+                rgb.thumbnail((160, 96), Image.Resampling.LANCZOS)
+                rgb.save(crest_p, "PNG")
+                used_official = True
+    except Exception:
+        used_official = False
+    if not used_official:
+        im = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(im)
+        dr.rounded_rectangle([6, 6, 186, 186], radius=42, fill=(10, 22, 46, 255), outline=(56, 189, 248, 255), width=6)
+        dr.polygon([(96, 28), (156, 96), (96, 164), (36, 96)], fill=(56, 189, 248, 255))
+        im.resize((96, 96), Image.Resampling.LANCZOS).save(crest_p, "PNG")
     paths["aureon_crest"] = crest_p
 
     # Helper for 64x64 rounded executive KPI badges
@@ -784,9 +799,9 @@ def compose_formal_corporate_email(
                     <div style="font-size:15px;font-weight:800;color:#0f172a;">Aureon-OS Executive Office</div>
                     <div style="font-size:12.5px;font-weight:600;color:#0369a1;margin-top:2px;">Autonomous Chief of Staff &amp; Operations Command</div>
                     <div style="font-size:12px;color:#334155;margin-top:6px;line-height:1.5;">
-                      <strong>R&amp;A Consulting and Brokerage Services Ltd</strong> (trading as Aureon Zorza Technologies &amp; Aureon Institute)<br/>
-                      Company Reg. No. <strong>NI696693</strong> &nbsp;·&nbsp; Registered in Northern Ireland, United Kingdom &nbsp;·&nbsp; SumUp Merchant <strong>MSAGM9YS</strong><br/>
-                      <a href="mailto:{SENDER_EMAIL}" style="color:#0369a1;text-decoration:none;">{SENDER_EMAIL}</a> &nbsp;·&nbsp; <a href="https://aureonzorzatechnologies.pl/" style="color:#0369a1;text-decoration:none;">aureonzorzatechnologies.pl</a>
+                      <strong>R&amp;A Consulting and Brokerage Services Ltd</strong> (trading as Aureon Zorza Technologies, SRC Engineering &amp; Aureon Institute)<br/>
+                      Company Reg. No. <strong>NI696693</strong> (Registered in Northern Ireland) &nbsp;·&nbsp; Registered Office: <strong>1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX</strong><br/>
+                      <a href="mailto:{SENDER_EMAIL}" style="color:#0369a1;text-decoration:none;">{SENDER_EMAIL}</a> &nbsp;·&nbsp; <a href="https://aureonzorzatechnologies.pl/" style="color:#0369a1;text-decoration:none;">aureonzorzatechnologies.pl</a> &nbsp;·&nbsp; <a href="https://aureonzorzatechnologies.pl/privacy.html" style="color:#0369a1;text-decoration:none;">Privacy Notice</a>
                     </div>
                   </td>
                 </tr>
@@ -797,8 +812,8 @@ def compose_formal_corporate_email(
           <!-- Live Cryptographic Metadata & UK GDPR Strip -->
           <tr>
             <td style="background:#f8fafc;padding:14px 26px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;line-height:1.55;">
-              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 312)} tools / 7 layers</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
-              <div style="margin-top:5px;">Confidential executive communication intended solely for the Director of R&amp;A Consulting and Brokerage Services Ltd (NI696693). Processed locally under UK GDPR with zero external cloud LLM transfer and encrypted Windows DPAPI credentials.</div>
+              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 378)} tools / 7 layers</code> &nbsp;·&nbsp; Active Universal QC <code>ON</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
+              <div style="margin-top:5px;">Controller: R&amp;A Consulting and Brokerage Services Ltd (NI696693, 1 Quadrant Place, Belfast, BT12 4HX). Governed by UK GDPR, Data Protection Act 2018 (DPA 2018), Data (Use and Access) Act 2025 (DUAA 2025) &amp; Companies (Trading Disclosures) Regulations 2008. DSAR Desk: admin@aureonzorzatechnologies.pl · Full Notice: https://aureonzorzatechnologies.pl/privacy.html</div>
             </td>
           </tr>
         </table>

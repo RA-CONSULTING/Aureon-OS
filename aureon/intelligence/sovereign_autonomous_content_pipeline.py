@@ -528,10 +528,38 @@ def produce_youtube_and_linkedin_content_pack(
     srt_p = pdir / f"{topic['slug']}.srt"
     srt_p.write_text(f"1\n{_ts_srt(0.0)} --> {_ts_srt(duration_sec)}\n{topic['narration']}\n", encoding="utf-8")
 
+    from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+        SovereignCorporateBrandAndMetadataAuthority,
+    )
+
+    brand_prof = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(target_channel)
+    # Stamp official division brand logo badge cleanly onto top-right of YouTube/LinkedIn thumbnail
+    try:
+        badge_p = Path(str(brand_prof.get("primary_logo_badge_png") or ""))
+        if badge_p.is_file() and thumb_p.is_file():
+            with Image.open(thumb_p).convert("RGBA") as base_im, Image.open(badge_p).convert("RGBA") as lg_im:
+                lg_copy = lg_im.copy()
+                lg_copy.thumbnail((190, 74), Image.Resampling.LANCZOS)
+                bx = max(16, base_im.width - lg_copy.width - 28)
+                by = 24
+                base_im.paste(lg_copy, (bx, by), lg_copy)
+                base_im.convert("RGB").save(thumb_p, "PNG", optimize=True)
+    except Exception:
+        pass
+
+    statutory_footer = (
+        f"{brand_prof['legal_entity']} (Companies House {brand_prof['company_number']}, "
+        f"Registered Office: {brand_prof['registered_office']}) · Privacy Notice: {brand_prof['privacy_policy_url']}"
+    )
     yt_meta = {
         "snippet": {
             "title": topic["title"][:98],
-            "description": f"{topic['narration']}\n\nMore: https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/\nGitHub: https://github.com/RA-CONSULTING/Aureon-OS",
+            "description": (
+                f"{topic['narration']}\n\n"
+                f"More: https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/\n"
+                f"GitHub: https://github.com/RA-CONSULTING/Aureon-OS\n"
+                f"Privacy & Statutory Disclosure (UK GDPR / DPA 2018): {statutory_footer}"
+            ),
             "tags": [t.strip() for t in topic["tags"].split(",") if t.strip()],
             "categoryId": "28",
         },
@@ -543,6 +571,11 @@ def produce_youtube_and_linkedin_content_pack(
     li_post = {
         "pack_id": pack_id,
         "channel": target_channel,
+        "brand_key": brand_prof["brand_key"],
+        "company_number": brand_prof["company_number"],
+        "statutory_disclosure": statutory_footer,
+        "privacy_policy_url": brand_prof["privacy_policy_url"],
+        "official_logo_badge_png": brand_prof["primary_logo_badge_png"],
         "content_sha256": content_sha256(pol["polished_text"]),
         "text": pol["polished_text"],
         "writing_score": float(pol["after"]["overall_writing_score"]),

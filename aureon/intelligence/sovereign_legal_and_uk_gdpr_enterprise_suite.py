@@ -233,7 +233,10 @@ class SovereignCorporateBrandAndMetadataAuthority:
                     pad_x, pad_y = 36, 20
                     bg = Image.new("RGBA", (rgba.width + pad_x * 2, rgba.height + pad_y * 2), (11, 21, 40, 255))
                     bg.paste(rgba, (pad_x, pad_y), rgba)
-                    rgb_full = ImageOps.expand(bg.convert("RGB"), border=3, fill=(245, 158, 11))
+                    rgb_full = ImageOps.expand(bg.convert("RGB"), border=4, fill=(245, 158, 11))
+                    if rgb_full.height < 520:
+                        scale = 520.0 / float(max(1, rgb_full.height))
+                        rgb_full = rgb_full.resize((int(round(rgb_full.width * scale)), 520), Image.Resampling.LANCZOS)
                 else:
                     rgb_full = img.convert("RGB")
 

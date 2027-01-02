@@ -5624,6 +5624,99 @@ class UnifiedToolbox:
                 ["website", "publish", "deploy", "homepl", "autonomous", "qa"],
             ),
             (
+                "omnilayer_qc_inspect_output_payload",
+                "Inspect & fail-closed sanitize any outbound text or JSON payload across Aureon-OS for UK GDPR Art. 32 raw secrets, private keys, unmasked UK National Insurance numbers, or payment card PANs.",
+                {"type": "object", "properties": {"payload": {}}, "required": ["payload"]},
+                lambda a: (
+                    lambda mod: (
+                        lambda san, fnd, sc, pc: {
+                            "ok": bool(sc and pc),
+                            "sanitized_payload": san,
+                            "findings": fnd,
+                            "secrets_clean": sc,
+                            "pii_clean": pc,
+                        }
+                    )(*mod.scan_and_sanitize_outbound_data_payload(a.get("payload")))
+                )(__import__("aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine", fromlist=["scan_and_sanitize_outbound_data_payload"])),
+                ["omnilayer", "qc", "compliance", "uk_gdpr", "sanitizer"],
+            ),
+            (
+                "omnilayer_qc_compile_compliant_design_spec",
+                "Compile, write, and Universal-QC-certify an enterprise Design Specification (`DESIGN_SPEC_UK_COMPLIANCE_AND_QC.md`) embedding Companies House NI696693, official division brand logos, UK GDPR Art. 25 Privacy-by-Design, DPA 2018, DUAA 2025, PECR Reg. 22, and 7-Layer Universal QC gates.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "domain": {"type": "string"},
+                        "prompt": {"type": "string"},
+                        "division_or_intent": {"type": "string"},
+                    },
+                    "required": ["title"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine",
+                    fromlist=["compile_compliant_design_specification"],
+                ).compile_compliant_design_specification(
+                    title=str(a["title"]),
+                    domain=str(a.get("domain") or "saas_app"),
+                    prompt=str(a.get("prompt") or ""),
+                    division_or_intent=str(a.get("division_or_intent") or ""),
+                ),
+                ["omnilayer", "qc", "design_spec", "uk_gdpr", "logos"],
+            ),
+            (
+                "omnilayer_qc_audit_design_spec",
+                "Audit any Design Specification file path or Markdown string against Aureon's 9-point UK regulatory, official brand logo, Privacy-by-Design & 7-Layer Universal QC contract.",
+                {"type": "object", "properties": {"spec_text_or_path": {"type": "string"}}, "required": ["spec_text_or_path"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine",
+                    fromlist=["audit_design_specification_compliance"],
+                ).audit_design_specification_compliance(str(a["spec_text_or_path"])),
+                ["omnilayer", "qc", "design_spec", "audit", "compliance"],
+            ),
+            (
+                "omnilayer_qc_verify_all_7_layers",
+                "Execute live probes across all 7 Aureon-OS layers (`operator`, `office`, `azyra`, `vm_control`, `repo_and_quality`, `intelligence_and_oss`, `skills`) and verify active Universal QC & UK GDPR compliance enforcement on every layer.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine",
+                    fromlist=["exercise_and_verify_active_qc_across_all_7_layers"],
+                ).exercise_and_verify_active_qc_across_all_7_layers(),
+                ["omnilayer", "qc", "layers", "verification", "compliance"],
+            ),
+            (
+                "omnilayer_qc_ledger_status",
+                "Read live SQLite telemetry from `omnilayer_qc_ledger.db` covering all 7 active OS layers, 7 outbound data channels, and certified Design Specifications.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine",
+                    fromlist=["SovereignOmnilayerComplianceAndQCDB"],
+                ).SovereignOmnilayerComplianceAndQCDB().summary(),
+                ["omnilayer", "qc", "ledger", "status", "telemetry"],
+            ),
+            (
+                "omnilayer_run_full_compliance_and_qc_audit",
+                "Run Aureon's complete Omni-Layer UK GDPR Compliance, Design-Spec & Active 7-Layer Universal QC Audit across all 7 OS layers and all 7 outbound data channels, render Modern Web Guidance Studio HTML + 4-Panel Showcase PNG, sync Obsidian Note 52, and optionally upload to Google Drive.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "capture_chrome": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine",
+                    fromlist=["run_omnilayer_compliance_and_active_qc_audit"],
+                ).run_omnilayer_compliance_and_active_qc_audit(
+                    capture_chrome=bool(a.get("capture_chrome", False)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["omnilayer", "qc", "compliance", "design_specs", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
@@ -5875,6 +5968,21 @@ class UnifiedToolbox:
                 )
 
                 payload["uk_legal_compliance"] = stamp_tool_execution_legal_compliance(entry.layer)
+            except Exception:
+                pass
+            try:
+                from aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine import (
+                    inspect_and_certify_layer_output,
+                )
+
+                san_res, oqc_rcpt = inspect_and_certify_layer_output(
+                    tool_name=entry.name,
+                    layer=entry.layer,
+                    tool_ok=ok_flag,
+                    result_payload=payload["result"],
+                )
+                payload["result"] = san_res
+                payload["omnilayer_qc_and_compliance"] = oqc_rcpt
             except Exception:
                 pass
             return payload

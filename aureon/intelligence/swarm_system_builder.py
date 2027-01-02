@@ -384,6 +384,40 @@ def finalize_workspace_swarm_and_scale(
                 "elapsed_ms": asset_ms,
             })
 
+    if system_kind in ("game", "saas", "website", "app", "fullstack"):
+        try:
+            from aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine import (
+                inject_workspace_compliance_and_qc_pack,
+            )
+
+            tc_qc = time.perf_counter()
+            comp_pack = inject_workspace_compliance_and_qc_pack(
+                root,
+                title=title,
+                system_kind=system_kind,
+                prompt=prompt,
+            )
+            extra_drones.append({
+                "drone_id": "drone_uk_compliance_and_universal_qc",
+                "layer": "L5/L6",
+                "wave": 3,
+                "piece": (
+                    f"UK GDPR Art. 25 Design Spec, Official Brand Logos ({comp_pack.get('brand_key')}) & "
+                    f"Active Universal QC Gate ({comp_pack['qc_gate']['mean_score']}/100)"
+                ),
+                "status": "PASS" if comp_pack.get("ok") else "FAIL",
+                "files": list(comp_pack.get("files") or []),
+                "files_count": len(comp_pack.get("files") or []),
+                "lines": 0,
+                "detail": (
+                    f"NI696693 compliant={comp_pack.get('compliance_score')}%, "
+                    f"qc={comp_pack['qc_gate']['passed']}/{comp_pack['qc_gate']['total']}"
+                ),
+                "elapsed_ms": int((time.perf_counter() - tc_qc) * 1000),
+            })
+        except Exception:
+            pass
+
     scale_report = analyze_project_scale(root, system_kind=system_kind, title=title)
 
     if drones_override is not None:

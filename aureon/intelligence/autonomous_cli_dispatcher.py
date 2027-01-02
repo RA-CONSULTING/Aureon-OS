@@ -292,6 +292,15 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_OMNILAYER_COMPLIANCE_AND_QC_RE = re.compile(
+    r"\b(?:omnilayer\s+(?:compliance|qc)|"
+    r"compl[ai]{1,3}n?c[ae]\s+is\s+at\s+every\s+level|"
+    r"data\s+being\s+put\s+out\s+and\s+in\s+design\s+specs?|"
+    r"quality\s+control\s+system\s+(?:is|if)\s+active\s+on\s+every\s+layer|"
+    r"active\s+7[- ]?layer\s+universal\s+qc)\b",
+    re.I,
+)
+
 _LEGAL_AND_UK_GDPR_SUITE_RE = re.compile(
     r"\b(?:legal\s+software\s+solution\s+enterprise\s+suite|"
     r"(?:uk\s+regulat\w*|gdpr|dpa\s*2018|priv\w*\s+policy).*(?:legal|logo|meta\s*data|audit)|"
@@ -1703,6 +1712,33 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-OMNILAYER. Omni-Layer UK Compliance, Design Specs & Active 7-Layer Universal QC
+    if _OMNILAYER_COMPLIANCE_AND_QC_RE.search(norm):
+        from aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine import (
+            run_omnilayer_compliance_and_active_qc_audit,
+        )
+
+        om = run_omnilayer_compliance_and_active_qc_audit(upload_to_gdrive=allow_network)
+        lv = om["active_7layer_qc_verification"]
+        ch = om["outbound_7channel_audit"]
+        reply = (
+            f"## Aureon Omni-Layer UK Compliance, Design Specs & Active 7-Layer Universal QC — **{om['verdict']}**\n"
+            f"- **Active 7-Layer Universal QC Gate:** `{lv['layers_passed']}/7` OS layers actively enforcing (`{lv['mean_compliance_score']}%` UK compliance · `{lv['mean_qc_score']}/100` QC)\n"
+            f"- **7 Outbound Data & Design-Spec Channels:** `{ch['channels_passed']}/7` certified (`{om['ledger_summary']['certified_design_specs_count']}` certified UK GDPR Art. 25 Design Specs)"
+        )
+        return {
+            "ok": bool(om.get("ok")),
+            "mode": "sovereign_omnilayer_compliance_and_active_qc",
+            "reply": reply,
+            "tools": [
+                "omnilayer_run_full_compliance_and_qc_audit",
+                "omnilayer_qc_verify_all_7_layers",
+                "omnilayer_qc_compile_compliant_design_spec",
+            ],
+            "sources": [str((om.get("studio_ui") or {}).get("html_path") or ""), str(om.get("showcase_png") or "")],
+            "extra": {"omnilayer_compliance_and_qc": om},
         }
 
     # 8T-LEGAL. Sovereign Legal, Official Brand Logo & UK GDPR/DPA 2018/DUAA 2025 Enterprise Suite

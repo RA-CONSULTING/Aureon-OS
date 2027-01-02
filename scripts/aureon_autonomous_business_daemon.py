@@ -43,6 +43,7 @@ def main() -> int:
     ap.add_argument("--financial-urgency", action="store_true", help="Synchronize live hardware/company operating burn, SumUp cash position, 3 live SumUp checkout offers & 7-layer urgency beacon")
     ap.add_argument("--office-creative-unity", action="store_true", help="Drain & fulfill multi-squad Agent Work Orders across Office Suite & Creative Studio (Best-of-N visuals embedded in Best-Version docs)")
     ap.add_argument("--legal-compliance-audit", action="store_true", help="Continuously audit & auto-revise 7-layer UK GDPR/DPA 2018/DUAA 2025/PECR policies, website privacy.html, official brand logos & live metadata")
+    ap.add_argument("--omnilayer-qc-compliance", action="store_true", help="Verify active Universal QC & UK GDPR output data compliance across all 7 OS layers, 7 outbound channels & Design Specs")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -224,6 +225,22 @@ def main() -> int:
                 "verdict": lg.get("verdict"),
                 "compliance_score": lg.get("compliance_score"),
                 "website_privacy_revisions": (lg.get("website_privacy_sync") or {}).get("revisions_applied", 0),
+            }
+        if args.omnilayer_qc_compliance or cycle == 1 or cycle % 2 == 0:
+            from aureon.intelligence.sovereign_omnilayer_compliance_and_qc_engine import (
+                run_omnilayer_compliance_and_active_qc_audit,
+            )
+
+            om = run_omnilayer_compliance_and_active_qc_audit(
+                capture_chrome=False,
+                upload_to_gdrive=False,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["omnilayer_qc_and_compliance"] = {
+                "ok": om.get("ok"),
+                "verdict": om.get("verdict"),
+                "layers_passed": (om.get("active_7layer_qc_verification") or {}).get("layers_passed"),
+                "channels_passed": (om.get("outbound_7channel_audit") or {}).get("channels_passed"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
