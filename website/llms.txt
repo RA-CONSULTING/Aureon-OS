@@ -1,0 +1,32 @@
+# Aureon Zorza Technologies — R&A Consulting and Brokerage Services Ltd (NI696693)
+
+> Research-led deep-tech systems & self-hosted enterprise software company based in Belfast, Northern Ireland (1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX). Creator of the Harmonic Nexus Core (HNC) systems framework, Aureon OS (425 local-first tools across 7 layers, 16 agent squads, 74 languages including proprietary HNC-Lang 1.0 `.hncbc`), from-scratch Aureon 7B (trained on UKRI AIRR Isambard-AI GH200), and three commercial self-hosted sandboxed desktop software appliances (Aureon Sentinel, Aureon Nexus, Aureon Aegis). Updated 2027-01-02.
+
+## Statutory Corporate Identity
+- Legal Entity: R&A Consulting and Brokerage Services Ltd
+- UK Companies House Number: NI696693 (https://find-and-update.company-information.service.gov.uk/company/NI696693)
+- Registered Office: 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX
+- Founder, CEO & Sole Director: Gary Anthony Leckey (ORCID: https://orcid.org/0009-0004-2792-4649)
+- Public Recognition: Silver Level — Innovate NI Innovation Framework
+- Governance & Evidence Boundary: https://github.com/RA-CONSULTING/Aureon-OS/blob/main/website/OWNER_CONTROL.md
+
+## Enterprise Software Storefront, Step-by-Step Buyer Tutorials & Legal Hub
+- [Enterprise Software Storefront](https://aureonzorzatechnologies.pl/software/): Download 14-day free evaluation trials & cross-platform sandboxed desktop installers (Windows `Setup-*-win64.exe`, macOS `.app`, Linux `.desktop`) for Aureon Sentinel (£1,495), Aureon Nexus (£1,795), and Aureon Aegis (£1,695).
+- [Step-by-Step Buyer Tutorials & Feature Dictionary](https://aureonzorzatechnologies.pl/software/tutorials/): 6-step OS setup instructions, 9-control "what everything does" reference tables, 4 hands-on buyer use-case tutorials, 4-page Ed25519-signed PDF manuals, and 8-scene narrated 1080p walkthrough videos.
+- [Commercial EULA, Terms, Zero-Telemetry UK GDPR DPA & CycloneDX 1.5 SBOM Hub](https://aureonzorzatechnologies.pl/software/legal/): Full off-the-shelf software legal agreements governed by Northern Ireland law.
+- [Unified Walkthrough & Pilot Booking Portal](https://aureonzorzatechnologies.pl/booking/): Automated conflict-free slot booking (`Europe/London` RFC 5545 `.ics`).
+
+## Platform, Research & Diligence Routes
+- [Homepage](https://aureonzorzatechnologies.pl/): Company thesis, HNC architecture map, and verified 28-module platform overview.
+- [28-Module Capabilities & Interactive Scope Studio](https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/): Live filterable register of all 28 verified local-first Aureon OS modules across 7 layers.
+- [Aureon OS & Evidence OS Architecture](https://aureonzorzatechnologies.pl/projects/aureon-os/): Provenance, claim-state, human review gate, and decision receipts.
+- [Research & 82+ ORCID/Zenodo Records](https://aureonzorzatechnologies.pl/research/): Harmonic Nexus Core papers, preprints, and reproduction boundaries.
+- [Public Diligence & Evidence Language](https://aureonzorzatechnologies.pl/diligence/): Explicit separation of source-linked facts, company-built implementations, and open external validation.
+- [Investor Brief](https://aureonzorzatechnologies.pl/funding/investor-deck/): Investment case, mission blades, and partner milestones.
+- [Company & Founder Record](https://aureonzorzatechnologies.pl/about/): Statutory structure and Innovate NI Silver recognition.
+
+## Open-Source & Open-Weight Repositories (5,160+ Downloads Across 15 HF Repos)
+- [GitHub — RA-CONSULTING/Aureon-OS](https://github.com/RA-CONSULTING/Aureon-OS)
+- [Hugging Face Organization — AureonZorza](https://huggingface.co/AureonZorza)
+- [Hugging Face Author — GaryLeckey](https://huggingface.co/GaryLeckey)
+- [Hugging Face Showcase Portal Space](https://huggingface.co/spaces/AureonZorza/aureon-zorza-showcase)

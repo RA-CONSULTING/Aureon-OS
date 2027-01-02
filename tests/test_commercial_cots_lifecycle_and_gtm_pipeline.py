@@ -99,7 +99,7 @@ def test_full_10stage_cots_pipeline_1080p_videos_ads_buyers_storefront_and_407_t
     )
 
     tb = UnifiedToolbox()
-    assert tb.summary()["total_tools_and_skills"] == 419
+    assert tb.summary()["total_tools_and_skills"] == 425
     cov = audit_full_arsenal_coverage(toolbox=tb)
     assert cov["unassigned_tools_count"] == 0
     assert cov["arsenal_coverage_pct"] == 100.0

@@ -299,6 +299,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("image_studio_capabilities", {}),
             ("cots_gtm_pipeline_status", {}),
             ("creative_guard_pipeline_ledger_status", {}),
+            ("omnichannel_get_live_metadata_manifest", {"query_live_hf": False}),
         ],
     },
     {
@@ -425,11 +426,13 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S08_finance_erp_risk"
     if any(k in n for k in ("voice", "audio", "camera", "video_to_text", "video_folder", "clone_media", "film_studio")):
         return "S07_voice_cx_audio"
-    if n in ("cots_gtm_generate_legal_suite", "creative_guard_audit_antislop_and_legal_safety", "creative_guard_verify_builds_md_standard"):
+    if n == "omnichannel_enhance_entire_company_website":
+        return "S04_websites_devops"
+    if n in ("cots_gtm_generate_legal_suite", "creative_guard_audit_antislop_and_legal_safety", "creative_guard_verify_builds_md_standard", "omnichannel_get_live_metadata_manifest"):
         return "S12_security_vault_trust"
     if n == "cots_gtm_run_buyer_outreach":
         return "S06_crm_sales_rpa"
-    if any(k in n for k in ("creative_guard_", "cots_gtm_", "anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity", "social_media", "promo_release")):
+    if any(k in n for k in ("omnichannel_", "creative_guard_", "cots_gtm_", "anti_slop", "sizzle", "design", "image_", "seo_", "content_studio", "agency_studio", "commercial_script", "ocr_visual", "marketing_agency", "marketing_advertising", "writing_suite", "writing_grammar_clarity", "social_media", "promo_release")):
         return "S09_brand_design_marketing"
     if any(k in n for k in ("erp_", "billing_", "payroll", "capital_compass", "follow_the_money", "read_positions", "read_prices", "accounting_", "enterprise_accounting", "sumup_", "financial_urgency_")):
         return "S08_finance_erp_risk"

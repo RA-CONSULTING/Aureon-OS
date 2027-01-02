@@ -1,9 +1,33 @@
 [
   {
+    "id": "aureon-cots-software-storefront-and-step-by-step-tutorials-2027",
+    "date": "2027-01-02",
+    "title": "Self-hosted enterprise software storefront, HNC-Lang 1.0 installers and step-by-step buyer tutorial hub published",
+    "summary": "Published Aureon Sentinel, Aureon Nexus and Aureon Aegis on /software/ with Windows, macOS and Linux sandboxed desktop installers, sealed HNC-Lang 1.0 (.hncbc) bytecode, offline Ed25519 14-day trials, 4-page signed buyer manuals, 8-scene 1080p walkthrough videos and /software/tutorials/.",
+    "category": "Platform",
+    "investor_relevance": "Establishes packaged, downloadable self-hosted software evaluations with built-in commercial EULA/DPA terms and step-by-step onboarding; not a claim of external customer revenue or third-party certification.",
+    "source_name": "Aureon Software Storefront & Buyer Tutorial Hub · updated 2027-01-02",
+    "source_label": "Open the software storefront",
+    "source_url": "software/",
+    "next_validation": "Convert 14-day self-hosted evaluations into scoped enterprise design-partner deployments."
+  },
+  {
+    "id": "aureon-huggingface-15-repo-open-weight-milestone-2027",
+    "date": "2027-01-02",
+    "title": "Hugging Face open-weight and research ecosystem reaches 5,160+ cumulative downloads across 15 repositories",
+    "summary": "Synchronised statutory NI696693 metadata, citation records and 425-tool architecture documentation across all 15 AureonZorza and GaryLeckey Hugging Face models, Isambard-AI datasets and interactive Spaces.",
+    "category": "Research authority",
+    "investor_relevance": "Demonstrates measurable open-weight developer and researcher distribution across 15 public repositories; downloads are an attention signal, not commercial adoption or scientific endorsement.",
+    "source_name": "Hugging Face Hub public API · checked 2027-01-02",
+    "source_label": "Open AureonZorza on Hugging Face",
+    "source_url": "https://huggingface.co/AureonZorza",
+    "next_validation": "Pair open-weight technical reach with independent benchmark reproduction and enterprise trials."
+  },
+  {
     "id": "aureon-os-agent-capabilities-register-2027",
     "date": "2027-01-02",
     "title": "Aureon OS expands inspectable local-first modules with incremental web governance",
-    "summary": "Aureon OS now maintains 19 documented autonomous capability suites (corporate structure, marketing, editorial clarity and web maintenance) published to an inspectable capabilities register under Director approval controls.",
+    "summary": "Aureon OS now maintains 28 documented local-first capability modules and 425 unified tools across 7 layers, published to an inspectable capabilities register under Director approval controls.",
     "category": "Platform",
     "investor_relevance": "Demonstrates compounding local-first engineering output with automated static audits, multi-viewport Chrome QA and human publish authority; not a claim of third-party certification.",
     "source_name": "Aureon OS repository & capabilities register · updated 2027-01-02",

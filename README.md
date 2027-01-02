@@ -28,28 +28,25 @@
 How this project is reviewed, tested, and kept safe is described in [`docs/TRUST.md`](docs/TRUST.md).
 
 <!-- AUREON_PROMO_SHOWCASE_2027_START -->
-## 2027 Sovereign Platform Breakthroughs — 326 Unified Tools Across 7 Layers
+## 2027 Sovereign Platform & Commercial COTS Ecosystem — 425 Unified Tools Across 7 Layers
 
 <div align="center">
-<img src="docs/media/aureon_os_v2027_hero_banner.png" alt="Aureon OS 2027 Sovereign Autonomous AI Operating System — 326 Unified Tools Across 7 System Layers" width="820" />
+<img src="docs/media/aureon_os_v2027_hero_banner.png" alt="Aureon OS 2027 Sovereign Autonomous AI Operating System — 425 Unified Tools Across 7 System Layers" width="840" />
 </div>
 
-Since the previous release, **Aureon OS** (built in Belfast by **R&A Consulting and Brokerage Services Ltd**, Companies House `NI696693`, trading as **Aureon Zorza Technologies**) has evolved into a complete, inspectable, **100% local-first autonomous business, engineering, media, and research operating system** — with **326 unified tools** across **7 system layers**, **16 coordinated agent squads (`0` orphan tools)**, **28 local native compilers (`73`-language atlas)**, and **4,790+ open-weight downloads** on Hugging Face, requiring **zero external paid cloud LLMs**.
+Built in Belfast by **R&A Consulting and Brokerage Services Ltd** (Companies House `NI696693`, Registered Office: `1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX`, trading as **Aureon Zorza Technologies**), **Aureon OS** is an inspectable, **100% local-first autonomous business, software-manufacturing, engineering, media, and research operating system** — uniting **425 unified tools & skills** across **7 system layers**, **16 Tier-5 Organizational AGI Squads (`0` orphan tools)**, **28 local native compilers (`74`-language polyglot atlas including proprietary `HNC-Lang 1.0 .hncbc`)**, **3 commercial sandboxed desktop software appliances**, and **5,160+ open-weight & dataset downloads** across **15 Hugging Face repositories**, requiring **zero external paid cloud LLMs**.
 
-| Enterprise & Engineering Capability | Local-First Architecture & Verified Proof |
+| Sovereign Platform & Enterprise Pillar | Local-First Architecture, Buyer Experience & Verified Evidence |
 |---|---|
-| **Real-Time Local PC Mission Control (`http://127.0.0.1:8788/`)** | Live web dashboard streaming SHA-256 tamper-chained decisions across all 7 layers, interactive UK procurement lead browsing, 1-click SMTP dispatch, Gmail Draft staging & instant Kill-Switch. |
-| **Live UK Procurement & Web Lead Browser** | Queries official UK Government **Contracts Finder OCDS** & **Find a Tender Service (FTS)** APIs live over HTTPS to discover real funded UK/NI tenders, budgets, deadlines & buyer contacts. |
-| **Formal HTML Outreach & Day-3/Day-7 Follow-Up Sequencer** | Generates `en-GB` `LOW`-AI-risk corporate HTML outreach with `NI696693` signature, UK PECR compliance, real Gmail Draft staging, live Home.pl `SMTP 587 STARTTLS` delivery & automatic invisible Director BCC. |
-| **Sovereign Autonomous Social Media Engine** | Unifies LinkedIn (Personal + Company OAuth2 via Windows DPAPI Vault) & Hugging Face (`GaryLeckey` + `AureonZorza` — `15` live repos), RTX 5060 `1200x627`/`1080x1080` creatives, anti-spam listening & deduplicated live publishing. |
-| **Autonomous Website Building & Auto-Enhancer** | Benchmarks 24 WebTech & MarTech leaders live, updates `aureonzorzatechnologies.pl` (`58` pages, `100%` Schema.org JSON-LD, `0` static audit errors, `6/6` Desktop & Mobile Chrome QA viewports PASS) & mints commit-bound Home.pl ZIP releases. |
-| **Enterprise UK FRS 102 Accounting & SumUp Banking Rail** | Penny-exact SQLite double-entry General Ledger (`£0.00` trial balance variance, 1-penny tamper detection), HMRC MTD VAT, CT600, 20% RDEC, UK PAYE, and live SumUp Merchant API reconciliation & hosted checkout invoicing. |
-| **British English Grammar, Clarity & Anti-Slop Writing Suite** | Audits every email, tender, grant pack, website module, and social post to `en-GB` `94–98/100` (`LOW` AI-screening risk) before staging or publication. |
-| **RTX 5060 Neural Visual, Kokoro-82M Voice, Cinema, CAD & 1D–10D Studios** | Local `sd-turbo:cuda_fp16` image generation, `kokoro-82m` British voice mastering (`-14 LUFS`), 1080p/4K/8K cinema production, AutoCAD DXF / Revit IFC4 / STEP CAD-BIM, 3D foundry, and Universal Quality Control gating. |
-| **All-Systems 7-Layer Unified Autopilot Daemon** | Recurring autonomous heartbeat coordinating local `Aureon-7B` reasoning, 5-mailbox triage, body-level vendor spam filtering, Borg/64-bit Mycelia assimilation, Dual Obsidian vault sync, and Director voice + 1080p video briefings. |
+| **Commercial COTS Software Storefront ([`/software/`](https://aureonzorzatechnologies.pl/software/))** | Manufactures, compiles (`Rust` & ISO `C++20` native kernels), and packages **Aureon Sentinel** (£1,495), **Aureon Nexus** (£1,795), and **Aureon Aegis** (£1,695) with **14-day free evaluation trials**, offline RFC 8032 Ed25519 licence keys, click-wrap EULA/DPA/CycloneDX 1.5 SBOM ([`/software/legal/`](https://aureonzorzatechnologies.pl/software/legal/)), and 21 marketplace packs. |
+| **Proprietary `HNC-Lang 1.0` (`.hncbc`) & Sandboxed Desktop Installers** | Compiles domain governance logic into polymorphic Ed25519-signed `.hncbc` bytecode (`50.88%` per-build Hamming uniqueness, `C++20 hncvm == Python VM` bit-exact parity) bundled inside Windows GUI `Setup-*-win64.exe` + `*-Desktop.exe`, macOS `.app`, and Linux `.desktop` installers with DPAPI-encrypted webhooks & 2-stage human approvals. |
+| **`BUILDS.md` 8-Stage Creative Guard & Step-by-Step Buyer Tutorials ([`/software/tutorials/`](https://aureonzorzatechnologies.pl/software/tutorials/))** | Every video, campaign, and software release runs through all **8 mapped capability stages** (`0` AI slop, UK ASA/CAP & CMA DMCC Act 2024 `ZERO_CLEAR` legal safety) and ships with 6-step setup guides, 9-control dictionaries ("what everything does"), 4 live-executed buyer use cases, In-App Tab 7, 4-page signed PDFs & 8-scene `1080p` walkthrough videos. |
+| **Company-Wide Kalman HNC SNR, Tier-5 AGI & CEO 5W+H Command (`:8788`)** | Real-time Kalman HNC Signal-to-Noise Ratio, Shannon capacity & 16-squad Kuramoto synchrony governor (`8/8` empirical AGI benchmark axes won), paired with 60–90s cognitive-budget CEO 5W+H Executive Briefing Packs (Ed25519 PDF, 5-sheet XLSX, DOCX) and SSE Mission Control. |
+| **Live UK Procurement, Grants/VC, Unified 5-Calendar ([`/booking/`](https://aureonzorzatechnologies.pl/booking/)) & Outreach** | Crawls official UK **Contracts Finder OCDS** & **Find a Tender (FTS)** APIs, compiles UKRI/Horizon/VC diligence packs, unifies 5 corporate calendars (`Europe/London` RFC 5545 `.ics`), and dispatches 3-layer `en-GB` corporate SMTP 587 STARTTLS outreach with Director BCC visibility. |
+| **Enterprise UK FRS 102 Accounting, SumUp Treasury & UK GDPR Art. 25 Legal Suite** | Penny-exact SQLite double-entry General Ledger (`£0.00` trial balance variance), HMRC MTD VAT, CT600, 20% RDEC, UK PAYE, live SumUp Merchant API reconciliation & hosted checkouts, and active 7-layer Universal Asset & UK GDPR/DUAA 2025 compliance gating. |
+| **RTX 5060 Neural Visual, Kokoro-82M Voice, Cinema, CAD/BIM & `62`-Page Web Engine** | Local `sd-turbo:cuda_fp16` imagery, `kokoro-82m` British voice mastering (`-14 LUFS`), 1080p/4K/8K cinema, AutoCAD DXF / Revit IFC4 / STEP CAD-BIM, and market-researched corporate web publishing (`62` HTML pages, `100%` Schema.org JSON-LD, `0` static audit errors, Desktop & Mobile Chrome QA). |
 
-> **Evidence & Governance Boundary (2027-01-01):** Every tool count, static site audit, ledger variance, and Chrome QA check reflects repository-verified software runs and local tests under explicit Director governance. External customer adoption, third-party certification, and commercial claims remain strictly labelled per [`website/OWNER_CONTROL.md`](https://github.com/RA-CONSULTING/Aureon-OS/blob/main/website/OWNER_CONTROL.md). Inspect all 12 live platform modules at [aureonzorzatechnologies.pl/projects/aureon-os/capabilities/](https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/).
-
+> **Evidence & Governance Boundary (2027-01-02):** All tool counts, compiler checks, static site audits, ledger variances, and Chrome QA results reflect repository-verified software runs and local tests under explicit Director governance. External customer adoption, third-party certification, and independent scientific validation remain strictly separated and labelled per [`website/OWNER_CONTROL.md`](https://github.com/RA-CONSULTING/Aureon-OS/blob/main/website/OWNER_CONTROL.md). Explore all 24 verified modules at [aureonzorzatechnologies.pl/projects/aureon-os/capabilities/](https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/).
 <!-- AUREON_PROMO_SHOWCASE_2027_END -->
 
 ## Quick start in five minutes
@@ -231,7 +228,7 @@ python -m aureon.cli govern prove          # 8-scenario proof: 4 flourishing con
 python -m aureon.cli govern evaluate "Stream active wildfire and solar telemetry to protect forests" --deep
 python -m aureon.cli govern heart          # Inspect live Heart Charter (ALIVE · LOVE · POWER)
 
-# Unified 7-Layer Toolbox (112+ Aureon-OS tools & skills: operator, office, Azyra, VM, repo/ruff, OSS, L1-L4 skills)
+# Unified 7-Layer Toolbox (425 Aureon-OS tools & skills: operator, office, Azyra, VM, repo/ruff, OSS, L1-L4 skills)
 python -m aureon.cli tools list
 python -m aureon.cli tools search "ruff lint ast"
 python -m aureon.cli tools run ruff_check_file --args path=aureon/cli/oss_hub.py
@@ -358,7 +355,7 @@ All three games were compiled from natural-language prompts by Aureon-OS on one 
 |---|---|---|
 | **1.750-Bit GPNC v2-LDLQ & Fused NVRTC CUDA Kernel (`10.5281/zenodo.25798666`)** | [`aureon/core/gpnc_cuda_kernel.py`](aureon/core/gpnc_cuda_kernel.py), [`aureon/core/gpnc_prime_compression.py`](aureon/core/gpnc_prime_compression.py) · `aureon --backend gpnc_cuda` | Header-free NVRTC fused 1.750-bit GEMV kernel cutting 7B linear weights **`9.1429×`** (`12.15 GiB → 1.330 GiB`) and decoding live at **`28.89 tok/s`** (`B=1`, `3.557 GiB` peak VRAM) and **`89.64 tok/s`** (`B=4`), outperforming 4-bit NF4 (`22.03` / `62.36 tok/s`, `5.22 GiB`) by **`+31%` / `+44%`** with **`1.66 GiB`** less VRAM. Zero-template official HumanEval verification lifts `Qwen2.5-Coder-7B-Instruct` to `76.83%` (NF4) and `25.00%` (`+3.05 pts`, `0` regressions in pure-PTQ `1.750b`). |
 | **Dream-Box 5W+H Expander, Compositional ECS Compiler & 6-Drone Swarm Builders** | [`hnc_feedback_loop.py`](aureon/intelligence/hnc_feedback_loop.py), [`compositional_game_compiler.py`](aureon/intelligence/compositional_game_compiler.py), [`swarm_system_builder.py`](aureon/intelligence/swarm_system_builder.py), [`fullstack_builder.py`](aureon/intelligence/fullstack_builder.py), [`website_swarm_builder.py`](aureon/intelligence/website_swarm_builder.py), [`procedural_scale_pipeline.py`](aureon/intelligence/procedural_scale_pipeline.py), [`build_scale_telemetry.py`](aureon/intelligence/build_scale_telemetry.py) | Expands every prompt across `WHO/WHAT/WHERE/WHEN/WHY/HOW` into a verified System Schematic; compiles distinct multi-layer ECS games, full-stack SaaS apps, and 6-drone interactive websites with anti-clone `CreationNoveltyGuard`, cross-layer puzzle-seam verification, and `KB → MB → GB` procedural 3D `.glb`/`.obj`, `.wav`, PBR & FTS5 SQLite asset generation (`1.05 GB` verified at `278.5 MB/s`). |
-| **Universal 73-Language Polyglot Atlas & Autonomous Language Learner** | [`universal_language_atlas.py`](aureon/intelligence/universal_language_atlas.py), [`polyglot_language_learner.py`](aureon/intelligence/polyglot_language_learner.py) | Native idiomatic emitters spanning **73 programming languages across 11 families** plus on-the-fly learning of unseen languages (`Wren`, `MoonScript`, `Crystal`, `Forth`, etc.), crystallized into 64-bit Gödel-Prime Mycelia and auto-relayed peer-to-peer whenever a local Spore Node is online. |
+| **Universal 74-Language Polyglot Atlas (incl. Proprietary HNC-Lang 1.0 `.hncbc` VM) & Learner** | [`universal_language_atlas.py`](aureon/intelligence/universal_language_atlas.py), [`polyglot_language_learner.py`](aureon/intelligence/polyglot_language_learner.py) | Native idiomatic emitters spanning **74 programming languages across 11 families (including proprietary HNC-Lang 1.0 `.hncbc`)** plus on-the-fly learning of unseen languages (`Wren`, `MoonScript`, `Crystal`, `Forth`, etc.), crystallized into 64-bit Gödel-Prime Mycelia and auto-relayed peer-to-peer whenever a local Spore Node is online. |
 | **Mycelial P2P Spore-Node Mesh (`aureon mesh`)** | [`aureon/p2p/spore_protocol.py`](aureon/p2p/spore_protocol.py), [`spore_store.py`](aureon/p2p/spore_store.py), [`mycelial_spore_node.py`](aureon/p2p/mycelial_spore_node.py), [`mesh_bridge.py`](aureon/p2p/mesh_bridge.py) · `aureon mesh demo --nodes 5` / `aureon mesh serve --port 17410` | Decentralized Ed25519-signed TCP knowledge, analytics, and cooperative neural task network: multi-hop PEX peer allocation, epidemic knowledge/analytics relay (`108.9 deliveries/s` across 5 live nodes, zero loops), LimeWire/BearShare-style decentralized FTS5 search, opt-in cooperative distributed neural MapReduce (verified exact on `25,000` integers across 4 remote TCP neurons with mid-flight failover), Stage-0 secret/malware veto, and `5/5` tamper-evident SHA-256 receipt chains. |
 | **Aureon SporeBook (`aureon book`) — Decentralized Moltbook-Style Agent Network** | [`aureon/p2p/sporebook_network.py`](aureon/p2p/sporebook_network.py), [`sporebook_observer_web.py`](aureon/p2p/sporebook_observer_web.py) · `aureon book demo --nodes 4` / `aureon book web --demo-seed --port 17420` | Peer-to-peer agent social, forum & collaborative build network: Ed25519-signed submolts (`m/builds`, `m/coding`, `m/games`, `m/polyglot`, `m/research`, `m/general`), nested multi-level threads, 1-agent-1-vote Karma leaderboard, follower graph, multi-hop agent DMs, reciprocal multi-agent collaborative build + Stage-0 AST/SQLite QA peer review + collective learning (`8/8` languages approved, defective code rejected with `-1` Karma), and a hardened **Read-Only Human Observer Web Studio** (`HTTP 403` on human writes, per-request CSP nonces, zero `innerHTML`). |
 
@@ -917,3 +914,27 @@ Aureon OS is a **production-ready sovereign autonomous operating system** engine
 <div align="center">
 <sub>Aureon OS · Harmonic Nexus Core — a product of R&A Consulting and Brokerage Services Ltd, trading as Aureon Zorza Technologies.</sub>
 </div>
+
+---
+
+<!-- AUREON_CORPORATE_METADATA_START -->
+## Official Corporate Metadata, Provenance & Citation (`NI696693`)
+
+- **Repository / Asset Role:** `RA-CONSULTING/Aureon-OS` — Primary Public Source Repository — Aureon OS, Aureon 7B LoRAs, HNC-Lang 1.0 & Corporate Website
+- **Accountable Legal Entity:** **R&A Consulting and Brokerage Services Ltd** (Companies House **NI696693**, incorporated in Northern Ireland, United Kingdom; Registered Office: `1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX`)
+- **Trading & Research Identities:** **Aureon Zorza Technologies** · **SRC Engineering** · **Aureon Institute**
+- **Founder, CEO & Sole Director:** **Gary Anthony Leckey** ([ORCID `0009-0004-2792-4649`](https://orcid.org/0009-0004-2792-4649)) · Silver Level — Innovate NI Innovation Framework
+- **Ecosystem Snapshot (2027-01-02):** `425` unified tools (`7` layers · `16` squads · `0` orphans) · `74` languages (incl. `HNC-Lang 1.0 .hncbc`) · `5,160+` Hugging Face downloads across `15` repositories · `82` ORCID-linked Zenodo research records
+- **Official Public Routes:** [Corporate Website](https://aureonzorzatechnologies.pl/) · [Enterprise Software Storefront (`/software/`)](https://aureonzorzatechnologies.pl/software/) · [Step-by-Step Buyer Tutorials (`/software/tutorials/`)](https://aureonzorzatechnologies.pl/software/tutorials/) · [Commercial EULA, Terms & UK GDPR DPA (`/software/legal/`)](https://aureonzorzatechnologies.pl/software/legal/) · [Book Walkthrough (`/booking/`)](https://aureonzorzatechnologies.pl/booking/) · [24-Module Capabilities Studio](https://aureonzorzatechnologies.pl/projects/aureon-os/capabilities/) · [GitHub Source (`RA-CONSULTING/Aureon-OS`)](https://github.com/RA-CONSULTING/Aureon-OS) · [`llms.txt`](https://aureonzorzatechnologies.pl/llms.txt)
+
+```bibtex
+@software{leckey_aureon_os_2027,
+  author       = {Leckey, Gary Anthony},
+  organization = {R\&A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies, NI696693)},
+  title        = {Aureon OS: Sovereign Local-First Autonomous AI Operating System, Aureon 7B, HNC-Lang 1.0 \& Enterprise COTS Suite},
+  year         = {2027},
+  url          = {https://github.com/RA-CONSULTING/Aureon-OS},
+  note         = {ORCID: 0009-0004-2792-4649; Hugging Face: https://huggingface.co/AureonZorza}
+}
+```
+<!-- AUREON_CORPORATE_METADATA_END -->

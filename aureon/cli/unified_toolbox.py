@@ -6622,6 +6622,125 @@ class UnifiedToolbox:
                 ["builds_md", "buyer_tutorials", "anti_slop", "zero_backlash", "company_sweep"],
             ),
             (
+                "omnichannel_get_live_metadata_manifest",
+                "Assemble Aureon's canonical NI696693 corporate, 425-tool platform, 74-language HNC-Lang, 15-repository Hugging Face, GitHub, and 62-page website metadata manifest.",
+                {
+                    "type": "object",
+                    "properties": {"query_live_hf": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                    fromlist=["build_live_omnichannel_metadata_manifest"],
+                ).build_live_omnichannel_metadata_manifest(
+                    query_live_hf=bool(a.get("query_live_hf", True)),
+                ),
+                ["omnichannel", "metadata", "ni696693", "huggingface", "github", "website"],
+            ),
+            (
+                "omnichannel_produce_media_and_verify_8stage",
+                "Generate RTX 5060 omnichannel hero banners, WebP website visual & Kokoro-82M 1080p teaser video and certify through BUILDS.md 8/8 mapped capability stages (ZERO_CLEAR backlash risk).",
+                {
+                    "type": "object",
+                    "properties": {"allow_live": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: (
+                    lambda mod: mod.produce_omnichannel_media_and_verify_8stage(
+                        mod.build_live_omnichannel_metadata_manifest(query_live_hf=bool(a.get("allow_live", True))),
+                        allow_live=bool(a.get("allow_live", True)),
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                        fromlist=["build_live_omnichannel_metadata_manifest", "produce_omnichannel_media_and_verify_8stage"],
+                    )
+                ),
+                ["omnichannel", "rtx5060", "kokoro", "builds_md", "media"],
+            ),
+            (
+                "omnichannel_sync_all_15_huggingface_repos",
+                "Update YAML frontmatter metadata, RTX 5060 hero banners, 2027 showcase, NI696693 BibTeX citation & Showcase Space index.html across ALL 15 GaryLeckey/* & AureonZorza/* Hugging Face repositories.",
+                {
+                    "type": "object",
+                    "properties": {"allow_live_upload": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                    fromlist=["sync_entire_huggingface_ecosystem"],
+                ).sync_entire_huggingface_ecosystem(
+                    allow_live_upload=bool(a.get("allow_live_upload", True)),
+                ),
+                ["omnichannel", "huggingface", "15_repos", "metadata", "models", "datasets", "spaces"],
+            ),
+            (
+                "omnichannel_upgrade_github_readme_and_repo",
+                "Align root GitHub README.md (425 unified tools, 74 languages incl. HNC-Lang 1.0 .hncbc, 3 COTS desktop suites, 5,160+ HF downloads & NI696693 BibTeX) and live GitHub repository description/homepage.",
+                {
+                    "type": "object",
+                    "properties": {"update_remote_github_metadata": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                    fromlist=["upgrade_github_readme_and_repo_metadata"],
+                ).upgrade_github_readme_and_repo_metadata(
+                    update_remote_github_metadata=bool(a.get("update_remote_github_metadata", True)),
+                ),
+                ["omnichannel", "github", "readme", "metadata"],
+            ),
+            (
+                "omnichannel_enhance_entire_company_website",
+                "Use all Aureon systems to enhance & harmonize all 62 HTML pages in website/ (en-GB, site-wide Software/Tutorials/Booking navigation, 24 capabilities modules, /llms.txt, sameAs JSON-LD, 0 static audit errors & multi-viewport Chrome QA).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                    fromlist=["enhance_entire_company_website_all_systems"],
+                ).enhance_entire_company_website_all_systems(
+                    allow_live=bool(a.get("allow_live", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                ),
+                ["omnichannel", "website", "62_pages", "chrome_qa", "llms_txt"],
+            ),
+            (
+                "omnichannel_run_full_release_suite",
+                "Execute Aureon's complete Omnichannel 15-Repo Hugging Face + GitHub README.md + 62-Page Full-Company Website Enhancement Suite, mint 2-Page Ed25519 Report PDF + 5-Sheet XLSX + 4-Panel PNG, and sync Dual Obsidian Note 60.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "upload_huggingface": {"type": "boolean"},
+                        "update_github_readme": {"type": "boolean"},
+                        "enhance_website": {"type": "boolean"},
+                        "capture_chrome": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher",
+                    fromlist=["run_sovereign_omnichannel_hf_github_and_website_release"],
+                ).run_sovereign_omnichannel_hf_github_and_website_release(
+                    allow_live=bool(a.get("allow_live", True)),
+                    upload_huggingface=bool(a.get("upload_huggingface", True)),
+                    update_github_readme=bool(a.get("update_github_readme", True)),
+                    enhance_website=bool(a.get("enhance_website", True)),
+                    capture_chrome=bool(a.get("capture_chrome", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["omnichannel", "huggingface", "github", "website", "release"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

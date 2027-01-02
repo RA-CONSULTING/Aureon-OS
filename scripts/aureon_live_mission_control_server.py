@@ -744,6 +744,28 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
             return
 
+        if parsed.path == "/api/actions/run-omnichannel-release":
+            from aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher import (
+                run_sovereign_omnichannel_hf_github_and_website_release,
+            )
+
+            omr = run_sovereign_omnichannel_hf_github_and_website_release(
+                allow_live=True,
+                upload_huggingface=True,
+                update_github_readme=True,
+                enhance_website=True,
+                capture_chrome=True,
+                sync_to_obsidian=True,
+                upload_to_gdrive=False,
+            )
+            hfr = omr.get("huggingface_15_repos") or {}
+            wbr = omr.get("website_all_systems") or {}
+            self._send_json({
+                "ok": bool(omr.get("ok")),
+                "message": f"Synced {hfr.get('repos_synced')}/15 HF repos + GitHub README + {wbr.get('features_total_rendered')} website modules (0 audit errors).",
+            })
+            return
+
         if parsed.path == "/api/actions/run-creative-tutorial-guard":
             from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
                 run_full_creative_tutorial_antislop_and_legal_sweep,

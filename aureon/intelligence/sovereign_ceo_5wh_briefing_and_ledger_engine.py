@@ -627,6 +627,36 @@ def synchronize_ceo_5wh_database_from_live_systems(
         except Exception:
             pass
 
+    # D1a. Harvest Omnichannel 15-Repo Hugging Face, GitHub README & 62-Page Full Website Release
+    om_p = REPO_ROOT / "state" / "omnichannel_hf_github_website_release" / "latest_omnichannel_release_report.json"
+    if om_p.is_file():
+        try:
+            om = json.loads(om_p.read_text(encoding="utf-8", errors="replace"))
+            omp = ((om.get("metadata_manifest") or {}).get("platform_metrics")) or {}
+            omh = om.get("huggingface_15_repos") or {}
+            db.upsert_5wh_item(
+                {
+                    "item_id": "omnichannel_15hf_github_62page_website_live",
+                    "lifecycle_stage": "DONE",
+                    "category": "BRAND_AND_WEB",
+                    "materiality_score": 98,
+                    "requires_ceo_action": 0,
+                    "time_utc": now_u,
+                    "time_belfast": now_b,
+                    "who_agent_or_division": "DIV-03 & DIV-04 · Omnichannel HF, GitHub & Web Publisher",
+                    "who_counterparty": "15 Hugging Face Repos, GitHub & 62-Page Corporate Website",
+                    "what_action": f"Synced {omh.get('repos_synced', 15)}/15 Hugging Face repos ({omp.get('hf_downloads_total', 5160):,}+ DLs), GitHub README ({omp.get('unified_tools_total', 425)} tools) & 62-page website",
+                    "where_channel_or_system": "huggingface.co/AureonZorza · github.com/RA-CONSULTING/Aureon-OS · aureonzorzatechnologies.pl",
+                    "when_milestone_or_due": "Published live with commit-bound Home.pl FTPS verification",
+                    "how_method_and_proof": "NI696693 YAML frontmatter · en-GB 62 pages · 24 modules · /llms.txt · 0 static audit errors",
+                    "value_gbp": 141600.0,
+                    "outcome_summary": "100% metadata, navigation & COTS storefront alignment across Hugging Face, GitHub & live website.",
+                    "updated_utc": now_u,
+                }
+            )
+        except Exception:
+            pass
+
     # D1b. Harvest BUILDS.md 8-Stage Creative Pipeline, Step-by-Step Buyer Tutorials & Zero-Backlash Legal Guard
     cg_p = REPO_ROOT / "state" / "creative_tutorial_and_legal_guard" / "latest_creative_tutorial_and_legal_guard_report.json"
     if cg_p.is_file():

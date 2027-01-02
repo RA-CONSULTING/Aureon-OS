@@ -51,6 +51,7 @@ def main() -> int:
     ap.add_argument("--cots-gtm-sync", action="store_true", help="Verify 10-Stage Commercial COTS Legal, In-App Click-Wrap, 1080p Walkthrough/Promo Videos, ASA/CAP Ads, Buyer CRM Outreach & /software/legal/ hub")
     ap.add_argument("--hnc-desktop-installer-sync", action="store_true", help="Verify HNC-Lang 1.0 (.hncbc) cross-platform VM & Win64/macOS/Linux Sandboxed Commercial Desktop Installers")
     ap.add_argument("--creative-tutorial-legal-guard", action="store_true", help="Enforce BUILDS.md 8-Stage Creative Pipeline, Step-by-Step Buyer Tutorial Manuals/1080p Videos, Anti-AI-Slop & Zero-Backlash Legal Guard")
+    ap.add_argument("--omnichannel-hf-github-website-sync", action="store_true", help="Keep all 15 Hugging Face repos, GitHub README.md & all 62 corporate website pages aligned with live NI696693 metadata")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -358,6 +359,19 @@ def main() -> int:
                 "runs_8of8": cg_snap["all_8_stages_completed_runs"],
                 "stage_steps_logged": cg_snap["completed_stage_steps_logged"],
                 "sellable_tutorial_suites": cg_snap["sellable_tutorial_suites"],
+            }
+        if getattr(args, "omnichannel_hf_github_website_sync", False) and (cycle == 1 or cycle % 12 == 0):
+            from aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher import (
+                build_live_omnichannel_metadata_manifest,
+            )
+
+            om_mf = build_live_omnichannel_metadata_manifest(query_live_hf=not args.offline)
+            summary["omnichannel_hf_github_website"] = {
+                "ok": om_mf["platform_metrics"]["orphan_tools"] == 0,
+                "unified_tools": om_mf["platform_metrics"]["unified_tools_total"],
+                "hf_repos": om_mf["platform_metrics"]["hf_repos_total"],
+                "hf_downloads": om_mf["platform_metrics"]["hf_downloads_total"],
+                "website_pages": om_mf["platform_metrics"]["website_html_pages_count"],
             }
         if args.hnc_snr_agi_monitor or not args.offline:
             from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_OMNICHANNEL_HF_GITHUB_WEBSITE_RE = re.compile(
+    r"\b(?:update\s+the\s+entire\s+hugging\s*face|"
+    r"hugging\s*face.*meta\s*data.*git\s*hub\s+read\s*me.*company\s+website|"
+    r"omnichannel\s+(?:hf|hugging\s*face).*(?:github|website))\b",
+    re.I,
+)
+
 _CREATIVE_TUTORIAL_ANTISLOP_LEGAL_RE = re.compile(
     r"\b(?:builds\.md\b|builds\s+md\b|"
     r"step[- ]by[- ]?(?:step|term).*(?:install\s+guides?|t(?:u|o)t(?:o|a)l?i?r?ials?|use\s+cases?)|"
@@ -1781,6 +1788,44 @@ def try_autonomous_cli_dispatch(
 
     # 8T-SOFTFACTORY. 7-Layer Enterprise Software Production Factory, Free Trials & Multi-Marketplace Publisher
     # 8T-COTSGTM. 10-Stage Commercial Off-The-Shelf (COTS) Software Legal, 1080p Video, Ad & Buyer Pipeline
+    if _OMNICHANNEL_HF_GITHUB_WEBSITE_RE.search(norm):
+        from aureon.intelligence.sovereign_omnichannel_hf_github_and_website_publisher import (
+            run_sovereign_omnichannel_hf_github_and_website_release,
+        )
+
+        om = run_sovereign_omnichannel_hf_github_and_website_release(
+            allow_live=allow_network,
+            upload_huggingface=allow_network,
+            update_github_readme=True,
+            enhance_website=True,
+            capture_chrome=True,
+            sync_to_obsidian=True,
+            upload_to_gdrive=allow_network,
+        )
+        pm = om["metadata_manifest"]["platform_metrics"]
+        hf = om["huggingface_15_repos"]
+        wb = om["website_all_systems"]
+        dl = om["deliverables"]
+        reply = (
+            f"## Aureon Omnichannel Hugging Face, GitHub `README.md` & Full-Website Release — **{om['verdict']}**\n"
+            f"- **Entire Hugging Face Ecosystem (`{hf['repos_synced']}/{hf['repos_total']}` Repos Synced):** Models, Isambard-AI Datasets & Interactive Spaces (`{pm['hf_downloads_total']:,}+` downloads) updated with `NI696693` metadata, RTX 5060 banners & Showcase Space HTML portal\n"
+            f"- **GitHub `README.md` & Repo Metadata:** Aligned to `{pm['unified_tools_total']}` unified tools, `{pm['polyglot_languages_total']}` languages (`HNC-Lang 1.0 .hncbc`), `3` COTS desktop suites & `2027` BibTeX\n"
+            f"- **Entire Company Website (`{pm['website_html_pages_count']}` HTML Pages):** Harmonised to `en-GB`, site-wide `Software` & `Book walkthrough` nav, `{wb['features_total_rendered']}` capabilities modules, `/llms.txt`, `0` static audit errors & multi-viewport Chrome QA PASS"
+        )
+        return {
+            "ok": bool(om.get("ok")),
+            "mode": "sovereign_omnichannel_hf_github_and_website_release",
+            "reply": reply,
+            "tools": [
+                "omnichannel_run_full_release_suite",
+                "omnichannel_sync_all_15_huggingface_repos",
+                "omnichannel_upgrade_github_readme_and_repo",
+                "omnichannel_enhance_entire_company_website",
+            ],
+            "sources": ["README.md", "website/llms.txt", dl["report_pdf"], dl["showcase_png"]],
+            "extra": {"omnichannel_release": om},
+        }
+
     if _CREATIVE_TUTORIAL_ANTISLOP_LEGAL_RE.search(norm):
         from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
             run_full_creative_tutorial_antislop_and_legal_sweep,

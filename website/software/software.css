@@ -467,3 +467,33 @@ body.platform-record-page .platform-record-facts strong {
   font-size: 0.79rem;
   overflow-x: auto;
 }
+
+[data-page="software-tutorials"] {
+  overflow-x: clip;
+}
+
+[data-page="software-tutorials"] main,
+[data-page="software-tutorials"] .wrap,
+[data-page="software-tutorials"] .tut-step-list,
+[data-page="software-tutorials"] .tut-step-list li,
+[data-page="software-tutorials"] .sf-transcript,
+[data-page="software-tutorials"] .sf-table th,
+[data-page="software-tutorials"] .sf-table td,
+[data-page="software-tutorials"] code {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+[data-page="software-tutorials"] .actions {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+
+[data-page="software-tutorials"] .actions .btn {
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: center;
+  box-sizing: border-box;
+}

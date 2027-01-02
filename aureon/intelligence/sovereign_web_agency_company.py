@@ -909,29 +909,28 @@ def verify_website_pages_in_chrome(
             "results": [],
         }
 
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = int(sock.getsockname()[1])
-    srv_code = (
-        "import functools, http.server, sys\n"
-        "class S(http.server.ThreadingHTTPServer):\n"
-        "  allow_reuse_address=True; daemon_threads=True; request_queue_size=128\n"
-        "class H(http.server.SimpleHTTPRequestHandler):\n"
-        "  def log_message(self,*a): pass\n"
-        "S(('127.0.0.1', int(sys.argv[1])), functools.partial(H, directory=sys.argv[2])).serve_forever()\n"
-    )
-    srv_proc = subprocess.Popen(
-        [sys.executable, "-c", srv_code, str(port), str(wdir)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    for _ in range(30):
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/robots.txt", timeout=0.4) as _pr:
-                _pr.read()
-                break
-        except Exception:
-            time.sleep(0.08)
+    import functools
+    import http.server
+    import threading
+
+    class _LoopbackServer(http.server.ThreadingHTTPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+        request_queue_size = 128
+
+        def handle_error(self, request: Any, client_address: Any) -> None:
+            pass
+
+    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    httpd = _LoopbackServer(("127.0.0.1", 0), functools.partial(_QuietHandler, directory=str(wdir)))
+    port = int(httpd.server_address[1])
+    srv_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    srv_thread.start()
 
     results: List[Dict[str, Any]] = []
     try:
@@ -944,6 +943,8 @@ def verify_website_pages_in_chrome(
                 browser = pw.chromium.launch(channel="msedge", headless=True)
 
             page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.route("https://fonts.googleapis.com/**", lambda route: route.fulfill(status=200, content_type="text/css", body=""))
+            page.route("https://fonts.gstatic.com/**", lambda route: route.fulfill(status=200, content_type="font/woff2", body=b""))
             errs: List[str] = []
             page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda exc: errs.append(str(exc)))
@@ -951,20 +952,23 @@ def verify_website_pages_in_chrome(
                 r_norm = r if r.startswith("/") else "/" + r
                 slug = re.sub(r"[^a-z0-9]+", "_", r_norm.strip("/")) or "home"
                 for vp_name, vp in (("desktop_1440", {"width": 1440, "height": 900}), ("mobile_390", {"width": 390, "height": 844})):
-                    errs.clear()
                     page.set_viewport_size(vp)
-                    page.goto(f"http://127.0.0.1:{port}{r_norm}", wait_until="load", timeout=20000)
-                    page.evaluate(
-                        """async () => {
-                            for (const img of [...document.querySelectorAll("img")]) {
-                                img.loading = "eager";
-                                if (!img.complete) {
-                                    await new Promise((res) => { img.onload = res; img.onerror = res; setTimeout(res, 1200); });
+                    for _attempt in range(2):
+                        errs.clear()
+                        page.goto(f"http://127.0.0.1:{port}{r_norm}", wait_until="domcontentloaded", timeout=20000)
+                        page.evaluate(
+                            """async () => {
+                                for (const img of [...document.querySelectorAll("img")]) {
+                                    img.loading = "eager";
+                                    if (!img.complete) {
+                                        await new Promise((res) => { img.onload = res; img.onerror = res; setTimeout(res, 1200); });
+                                    }
                                 }
-                            }
-                        }"""
-                    )
-                    time.sleep(0.35)
+                            }"""
+                        )
+                        time.sleep(0.25)
+                        if not any("ERR_CONNECTION_RESET" in str(e) for e in errs):
+                            break
                     metrics = page.evaluate(
                         """() => ({
                             overflow_px: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
@@ -991,11 +995,8 @@ def verify_website_pages_in_chrome(
                     )
             browser.close()
     finally:
-        srv_proc.terminate()
-        try:
-            srv_proc.wait(timeout=5)
-        except Exception:
-            srv_proc.kill()
+        httpd.shutdown()
+        httpd.server_close()
 
     return {
         "ok": bool(results) and all(r["ok"] for r in results),
