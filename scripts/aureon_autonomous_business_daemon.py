@@ -38,6 +38,7 @@ def main() -> int:
     ap.add_argument("--sync-obsidian", action="store_true", help="Write Obsidian Note 36 to local vaults")
     ap.add_argument("--produce-content-pack", action="store_true", help="Generate & stage a fresh YouTube 1080p MP4 + LinkedIn post pack each cycle (uploads only when OAuth2 vault tokens are configured)")
     ap.add_argument("--docker-vm-unity", action="store_true", help="Run unified Docker Chrome VM Browser QA, CUA & procurement recon each cycle (preserving primary LinkedIn tab)")
+    ap.add_argument("--grants-and-vc", action="store_true", help="Run autonomous Grant & Venture Capital discovery, Data-Room pack generation, portal staging & role-inbox submission")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -121,6 +122,23 @@ def main() -> int:
                 "verdict": du.get("verdict"),
                 "sites_passed": (du.get("docker_live_websites_and_recon") or {}).get("sites_passed"),
                 "session_preserved": (du.get("primary_session_preservation") or {}).get("preserved"),
+            }
+        if args.grants_and_vc:
+            from aureon.intelligence.sovereign_autonomous_grant_and_vc_service import (
+                run_sovereign_autonomous_grant_and_vc_service,
+            )
+
+            gv = run_sovereign_autonomous_grant_and_vc_service(
+                allow_network=not args.offline,
+                use_docker_vm_portals=not args.offline,
+                allow_live_email_send=not args.offline,
+                upload_to_gdrive=not args.offline,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["grants_and_vc"] = {
+                "ok": gv.get("ok"),
+                "verdict": gv.get("verdict"),
+                "pipeline": gv.get("pipeline_summary"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

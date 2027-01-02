@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_AUTONOMOUS_GRANTS_VC_SERVICE_RE = re.compile(
+    r"\b(?:grant\s+(?:applications?|aplaictaions?|building|submitting)\b.*\b(?:service|venture\s+capital|vc|autonom\w*)|"
+    r"apply\s+for\s+grants?\s+(?:and|&)\s+venture\s+capital|"
+    r"grants?\s+(?:and|&)\s+venture\s+capital\s+(?:service|autopilot|pipeline|submissions?))\b",
+    re.I,
+)
+
 _REVENUE_WAR_ROOM_RE = re.compile(
     r"\b(?:(?:put|set|run|launch|activate|execute)\s+(?:all\s+(?:the\s+)?)?(?:agents?\s+on\s+)?live\s+autonom\w*\s+exec\w*|"
     r"(?:live\s+autonom\w*\s+)?revenue\s+war\s+room|"
@@ -1660,6 +1667,36 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-00. Sovereign Autonomous Grant Application, Venture Capital & Submission Service
+    if _AUTONOMOUS_GRANTS_VC_SERVICE_RE.search(norm):
+        from aureon.intelligence.sovereign_autonomous_grant_and_vc_service import (
+            run_sovereign_autonomous_grant_and_vc_service,
+        )
+
+        gv = run_sovereign_autonomous_grant_and_vc_service(
+            allow_network=allow_network,
+            use_docker_vm_portals=True,
+            allow_live_email_send=True,
+            upload_to_gdrive=True,
+            sync_to_obsidian=True,
+        )
+        ps = gv['pipeline_summary']
+        reply = (
+            f"## Aureon Autonomous Grant & Venture Capital Submission Service — **{gv['verdict']}**\n"
+            f"- **Live Pipeline (`NI696693`):** `{ps['eligible_grants_count']}` eligible Grants (`£{ps['eligible_grants_value_gbp']:,.0f}`) + `{ps['eligible_vc_count']}` Deep-Tech Seed VC funds (`£{ps['eligible_vc_target_raise_gbp']:,.0f}`)\n"
+            f"- **Data-Room Packs Forged:** `{len(gv['packs_built'])}` complete bundles (`.docx`, live-formula `.xlsx`, 16:9 `.pptx`, Ed25519 `.pdf` · Mean Clarity `{ps['mean_writing_clarity_score']}/100`)\n"
+            f"- **Autonomous Submissions & Docker VM Portals:** `{ps['submissions_by_status']}` (+BCC `gaxlec@gmail.com`)\n"
+            f"- **Google Drive & QC:** Uploaded `{gv['google_drive_archive'].get('uploaded_count', 0)}` files to `06_Grants_And_VC_Applications` · QC `{gv['universal_qc_gate']['passed']}/{gv['universal_qc_gate']['total']}` ({gv['universal_qc_gate']['mean_score']}/100)"
+        )
+        return {
+            "ok": bool(gv.get("ok")),
+            "mode": "sovereign_autonomous_grant_and_vc_service",
+            "reply": reply,
+            "tools": ["grants_vc_run_autonomous_service", "grants_vc_discover_live_opportunities", "grants_vc_company_dossier"],
+            "sources": [str((gv.get("studio_ui") or {}).get("html_path") or ""), str(gv.get("showcase_png") or "")],
+            "extra": {"grants_and_vc": gv},
         }
 
     # 8T-0. Sovereign Docker VM Browser Ecosystem Unity (8 Pillars + Multi-Container Pool + Drive)

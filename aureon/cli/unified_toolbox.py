@@ -5100,6 +5100,74 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "grants_vc_company_dossier",
+                "Aggregate R&A Consulting (`NI696693`, Belfast, Innovate NI Silver Level) statutory metadata, submitted grant ledger protection, and live multi-connector traction into a SHA-256 verified Company Dossier.",
+                {"type": "object", "properties": {"allow_live_probes": {"type": "boolean"}}, "required": []},
+                lambda a: __import__(
+                    "aureon.connectors.grant_and_vc_live_connectors",
+                    fromlist=["CompanyMetadataAndEvidenceConnector"],
+                ).CompanyMetadataAndEvidenceConnector().build_company_dossier(
+                    allow_live_probes=bool(a.get("allow_live_probes", True))
+                ).records[0],
+                ["grants", "venture_capital", "company_dossier", "ni696693", "connectors"],
+            ),
+            (
+                "grants_vc_discover_live_opportunities",
+                "Discover and eligibility-rank live UK/NI/EU R&D Grants (GOV.UK API, Innovate UK IFS, Invest NI, Techstart NI, ESA BIC UK, DASA, ARIA) and Deep-Tech Seed Venture Capital funds, optionally inspecting portals inside Docker Chrome VM.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}, "use_docker_vm_portals": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda mod: mod.discover_and_rank_grants_and_vc(
+                        db=mod.GrantsAndVCPipelineDB(),
+                        out_dir=mod.DEFAULT_GRANTS_VC_OUT,
+                        allow_network=bool(a.get("allow_network", True)),
+                        use_docker_vm_portals=bool(a.get("use_docker_vm_portals", False)),
+                    )
+                )(__import__("aureon.intelligence.sovereign_autonomous_grant_and_vc_service", fromlist=["DEFAULT_GRANTS_VC_OUT", "GrantsAndVCPipelineDB", "discover_and_rank_grants_and_vc"])),
+                ["grants", "venture_capital", "innovate_uk", "invest_ni", "discovery"],
+            ),
+            (
+                "grants_vc_pipeline_status",
+                "Read current SQLite pipeline totals for eligible non-dilutive grants, Deep-Tech Seed VC funds, generated multi-format Data-Room packs, and autonomous submission statuses.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_autonomous_grant_and_vc_service",
+                    fromlist=["GrantsAndVCPipelineDB"],
+                ).GrantsAndVCPipelineDB().summary(),
+                ["grants", "venture_capital", "pipeline", "status"],
+            ),
+            (
+                "grants_vc_run_autonomous_service",
+                "Run Aureon's complete Autonomous Grant Application, Venture Capital & Multi-Channel Submission Service: 6 live connectors, Docker Chrome VM portal staging, .docx/.xlsx/.pptx/Ed25519-.pdf Data-Room Forge, live SMTP role-inbox dispatch (+BCC Director), and Google Drive 06_Grants_And_VC_Applications archiving.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "use_docker_vm_portals": {"type": "boolean"},
+                        "allow_live_email_send": {"type": "boolean"},
+                        "max_grant_packs": {"type": "integer"},
+                        "max_vc_packs": {"type": "integer"},
+                        "max_live_email_submissions": {"type": "integer"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_autonomous_grant_and_vc_service",
+                    fromlist=["run_sovereign_autonomous_grant_and_vc_service"],
+                ).run_sovereign_autonomous_grant_and_vc_service(
+                    allow_network=bool(a.get("allow_network", True)),
+                    use_docker_vm_portals=bool(a.get("use_docker_vm_portals", True)),
+                    allow_live_email_send=bool(a.get("allow_live_email_send", True)),
+                    max_grant_packs=int(a.get("max_grant_packs") or 3),
+                    max_vc_packs=int(a.get("max_vc_packs") or 3),
+                    max_live_email_submissions=int(a.get("max_live_email_submissions") or 2),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["grants", "venture_capital", "submit", "docx", "xlsx", "pptx", "gdrive", "flagship"],
+            ),
+            (
                 "gdrive_archive_categorized_content",
                 "Upload & categorize Aureon videos, images, CAD/3D files, LinkedIn packs, and audio into `Aureon-OS Content Library/` in Google Drive with SHA-256 deduplication.",
                 {"type": "object", "properties": {"file_paths": {"type": "array", "items": {"type": "string"}}}, "required": ["file_paths"]},

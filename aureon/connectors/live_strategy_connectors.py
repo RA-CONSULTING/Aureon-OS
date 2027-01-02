@@ -399,6 +399,25 @@ def probe_all_live_connectors() -> Dict[str, Any]:
     except Exception as exc:
         out["business_ecosystem_connectors"] = ConnectorStatus.blocked(f"probe_error:{exc}").to_dict()
 
+    try:
+        from aureon.connectors.grant_and_vc_live_connectors import (
+            CompanyMetadataAndEvidenceConnector,
+            DockerVMPortalFormInspectorConnector,
+            GovUKGrantsAndFinanceLiveConnector,
+            InnovateUKIFSLiveCompetitionConnector,
+            RegionalNIAndEuropeanFrontierGrantConnector,
+            VentureCapitalAndSeedSyndicateLiveConnector,
+        )
+
+        out["company_metadata_dossier"] = CompanyMetadataAndEvidenceConnector().status().to_dict()
+        out["govuk_grants_search_api"] = GovUKGrantsAndFinanceLiveConnector().status().to_dict()
+        out["innovate_uk_ifs_live"] = InnovateUKIFSLiveCompetitionConnector().status().to_dict()
+        out["ni_uk_eu_frontier_grants"] = RegionalNIAndEuropeanFrontierGrantConnector().status().to_dict()
+        out["uk_ni_deeptech_venture_capital"] = VentureCapitalAndSeedSyndicateLiveConnector().status().to_dict()
+        out["docker_vm_grant_vc_portal_operator"] = DockerVMPortalFormInspectorConnector().status().to_dict()
+    except Exception as exc:
+        out["grant_and_vc_connectors"] = ConnectorStatus.blocked(f"probe_error:{exc}").to_dict()
+
     ready_n = sum(1 for v in out.values() if v.get("available"))
     return {
         "ok": ready_n >= 5,

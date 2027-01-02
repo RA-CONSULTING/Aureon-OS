@@ -43,6 +43,7 @@ CATEGORY_FOLDERS: Dict[str, str] = {
     "cad_3d": "03_CAD_And_3D_Assets",
     "social": "04_LinkedIn_Social_Packs",
     "audio": "05_Audio_Voice_And_Briefings",
+    "grants_vc": "06_Grants_And_VC_Applications",
 }
 
 
@@ -54,6 +55,8 @@ def classify_content_category(path: Path | str) -> str:
         return "videos"
     if ext in (".mp3", ".wav", ".ogg", ".flac"):
         return "audio"
+    if ext in (".docx", ".xlsx", ".pptx", ".pdf") or any(k in name for k in ("grant", "vc_", "portal_", "pitch_deck", "financial_model", "executive_brief")):
+        return "grants_vc"
     if ext in (".step", ".stp", ".dxf", ".glb", ".gltf", ".stl", ".3mf", ".nc", ".ifc"):
         return "cad_3d"
     if name in ("linkedin_post_pack.json", "pack_manifest.json") or "linkedin" in name:
