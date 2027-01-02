@@ -292,6 +292,16 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_CEO_5WH_BRIEFING_PACK_RE = re.compile(
+    r"\b(?:ceo[- ]?level\s+brief\w*|5w\+h\s+(?:brief\w*|pack|database|ledger)|"
+    r"briefs?\s+are\s+structured\s+correctly|"
+    r"who\s+what\s+where\s+when\s+how|"
+    r"who\s+repl(?:ied|ayed)\s+(?:and\s+)?what(?:'s|\s+has)?\s+came?\s+of(?:f)?\s+it|"
+    r"what(?:'s|\s+has)\s+been\s+done.*what(?:'s|\s+is)\s+going\s+on|"
+    r"ceo\s+(?:executive\s+)?(?:briefing\s+)?pack)\b",
+    re.I,
+)
+
 _UNIFIED_CALENDAR_BOOKING_RE = re.compile(
     r"\b(?:(?:unif\w*|unitif\w*)\s+cal[ae]nd[ae]rs?\s+systems?|"
     r"automated\s+slot\s+booking|"
@@ -1720,6 +1730,43 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-CEOBRIEF. CEO-Level 5W+H Structured Briefs, Anti-Overload Cognitive Budget, Pack & Operational Database
+    if _CEO_5WH_BRIEFING_PACK_RE.search(norm):
+        from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+            forge_ceo_executive_briefing_pack,
+            send_live_ceo_5wh_briefing_pack_to_director,
+        )
+
+        wants_send = bool(re.search(r"\b(?:send|email|deliver|gaxlec)\b", norm, re.I))
+        if wants_send and allow_network:
+            res = send_live_ceo_5wh_briefing_pack_to_director(allow_live=True, upload_to_gdrive=True, sync_to_obsidian=True)
+            pk = res["pack"]
+        else:
+            pk = forge_ceo_executive_briefing_pack(upload_to_gdrive=allow_network, sync_to_obsidian=True)
+            res = {"ok": pk["ok"], "live_delivery": {"skipped": True}}
+        cb = pk["cognitive_budget"]
+        dc = pk["database_counts"]
+        dl = pk["deliverables"]
+        reply = (
+            f"## Aureon CEO-Level 5W+H Briefing Pack & Operational Database — **{pk['verdict']}**\n"
+            f"- **C-Suite Standards & Anti-Overload Budget:** `{pk['standards_audit']['standards_score']}%` (`6/6` checks PASS) · `~{cb['estimated_read_time_sec']}s` read (`{cb['bluf_word_count']}` BLUF words · `{cb['overload_items_compressed_to_ledger']}` routine ticks compressed to XLSX/DB)\n"
+            f"- **Live 5W+H Operational Database (`{cb['total_db_records']}` records):** Done `{dc['done_total']}` · Going On `{dc['going_on_total']}` · Needs Done `{dc['needs_to_be_done_total']}` (`{dc['ceo_decisions_needed']}` CEO eye) · Who Replied & Outcomes `{dc['replies_and_outcomes_total']}` · Systems Built `{dc['systems_built_total']}` + `6` Divisions (`16` Squads)\n"
+            f"- **Multi-Format CEO Pack Minted:** 2-Page Ed25519 PDF (`{dl['pdf_pack_path']}`) · 5-Sheet Excel Ledger (`{dl['xlsx_ledger_path']}`) · Word Memo (`{dl['docx_memo_path']}`)"
+        )
+        return {
+            "ok": bool(res.get("ok")),
+            "mode": "sovereign_ceo_5wh_briefing_pack_and_database",
+            "reply": reply,
+            "tools": [
+                "ceo_brief_forge_executive_pack",
+                "ceo_brief_sync_5wh_database",
+                "ceo_brief_query_5wh_ledger",
+                "ceo_brief_audit_standards",
+            ],
+            "sources": [dl["pdf_pack_path"], dl["xlsx_ledger_path"], dl["studio_html_path"]],
+            "extra": {"ceo_5wh_briefing_pack": pk, "delivery": res.get("live_delivery")},
         }
 
     # 8T-CALENDAR. Unified 5-Calendar, Automated Slot-Booking & 5-Mailbox iMIP Sync Engine

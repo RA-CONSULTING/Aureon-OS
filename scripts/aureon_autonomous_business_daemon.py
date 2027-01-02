@@ -45,6 +45,7 @@ def main() -> int:
     ap.add_argument("--legal-compliance-audit", action="store_true", help="Continuously audit & auto-revise 7-layer UK GDPR/DPA 2018/DUAA 2025/PECR policies, website privacy.html, official brand logos & live metadata")
     ap.add_argument("--omnilayer-qc-compliance", action="store_true", help="Verify active Universal QC & UK GDPR output data compliance across all 7 OS layers, 7 outbound channels & Design Specs")
     ap.add_argument("--calendar-monitor-sync", action="store_true", help="Continuously monitor all 5 business mailboxes for .ics RSVPs, cancellations, reschedules & slot-booking requests and update unified calendars")
+    ap.add_argument("--ceo-5wh-pack", action="store_true", help="Continuously synchronize the CEO 5W+H Operational Database (Time/Who/What/Where/When/How, Replies/Outcomes, Builds & Agents) and mint anti-overload CEO Pack PDF/XLSX/DOCX")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -260,6 +261,23 @@ def main() -> int:
                 "verdict": cal_rep.get("verdict"),
                 "active_bookings": (cal_rep.get("calendar_summary") or {}).get("active_bookings_count"),
                 "mailboxes_monitored": (cal_rep.get("mailbox_monitor_sync") or {}).get("mailboxes_checked"),
+            }
+        if args.ceo_5wh_pack or not args.offline:
+            from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+                forge_ceo_executive_briefing_pack,
+            )
+
+            ceo_rep = forge_ceo_executive_briefing_pack(
+                upload_to_gdrive=False,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["ceo_5wh_briefing_pack"] = {
+                "ok": ceo_rep.get("ok"),
+                "brief_id": ceo_rep.get("brief_id"),
+                "standards_score": (ceo_rep.get("standards_audit") or {}).get("standards_score"),
+                "read_time_sec": (ceo_rep.get("cognitive_budget") or {}).get("estimated_read_time_sec"),
+                "total_db_records": (ceo_rep.get("cognitive_budget") or {}).get("total_db_records"),
+                "overload_compressed": (ceo_rep.get("cognitive_budget") or {}).get("overload_items_compressed_to_ledger"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

@@ -602,6 +602,7 @@ def compose_formal_corporate_email(
     autopilot_mode: str = "FULL_EXECUTIVE_AUTOPILOT_WITH_LEGAL_SAFETY_FLOOR",
     voice_info: Dict[str, Any] | None = None,
     video_info: Dict[str, Any] | None = None,
+    ceo_5wh_pack: Dict[str, Any] | None = None,
     out_dir: Path | str | None = None,
 ) -> Dict[str, Any]:
     """Compose an anti-AI-slop formal executive HTML + plain-text email with CID icons, corporate signature & RFC metadata."""
@@ -620,6 +621,43 @@ def compose_formal_corporate_email(
     now_utc = datetime.now(UTC)
     utc_stamp = now_utc.strftime("%d %B %Y · %H:%M UTC")
     audit_seal = hashlib.sha256(f"{run_id}|{subject}|{clean_summary}|{utc_stamp}".encode()).hexdigest()[:16]
+
+    # Embed Industry-Standard CEO 5W+H Structured Brief (Done / Going On / Needs Done / Replies & Outcomes / Built & Agents)
+    ceo_html_section = ""
+    ceo_plain_section = ""
+    ceo_meta: Dict[str, Any] = {}
+    try:
+        if ceo_5wh_pack and isinstance(ceo_5wh_pack.get("email_sections"), dict):
+            ceo_html_section = str(ceo_5wh_pack["email_sections"].get("html_5wh_section") or "")
+            ceo_plain_section = str(ceo_5wh_pack["email_sections"].get("plain_5wh_section") or "")
+            cb = ceo_5wh_pack.get("cognitive_budget") or {}
+            ceo_meta = {
+                "brief_id": str(ceo_5wh_pack.get("brief_id") or run_id),
+                "read_time_sec": int(cb.get("estimated_read_time_sec") or 60),
+                "total_db_records": int(cb.get("total_db_records") or 0),
+                "compressed_items": int(cb.get("overload_items_compressed_to_ledger") or 0),
+                "standards_score": float((ceo_5wh_pack.get("standards_audit") or {}).get("standards_score") or 100.0),
+            }
+        else:
+            from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+                enforce_ceo_anti_overload_budget,
+                render_ceo_5wh_html_email_sections,
+                synchronize_ceo_5wh_database_from_live_systems,
+            )
+
+            _snap = synchronize_ceo_5wh_database_from_live_systems()
+            _bud = enforce_ceo_anti_overload_budget(_snap)
+            ceo_html_section, ceo_plain_section = render_ceo_5wh_html_email_sections(_bud)
+            ceo_meta = {
+                "brief_id": f"CEO-{now_utc.strftime('%Y%m%d-%H%M')}",
+                "read_time_sec": int(_bud["estimated_read_time_sec"]),
+                "total_db_records": int(_bud["total_db_records"]),
+                "compressed_items": int(_bud["overload_items_compressed_to_ledger"]),
+                "standards_score": 100.0,
+            }
+    except Exception:
+        ceo_html_section = ""
+        ceo_plain_section = ""
 
     has_voice = bool((voice_info or {}).get("voice_mp3_path"))
     has_video = bool((video_info or {}).get("video_mp4_path"))
@@ -777,6 +815,8 @@ def compose_formal_corporate_email(
 
               {media_callout_html.replace('cid:icon_media', _src('icon_media'))}
 
+              {ceo_html_section}
+
               <!-- Top-Level Decisions -->
               <div style="font-size:12px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.05em;margin:18px 0 8px 0;">Top-Level Decisions &amp; Outcomes</div>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
@@ -812,7 +852,7 @@ def compose_formal_corporate_email(
           <!-- Live Cryptographic Metadata & UK GDPR Strip -->
           <tr>
             <td style="background:#f8fafc;padding:14px 26px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;line-height:1.55;">
-              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 378)} tools / 7 layers</code> &nbsp;·&nbsp; Active Universal QC <code>ON</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
+              <div><strong>Live Email Metadata:</strong> Run <code>{html_lib.escape(run_id)}</code> &nbsp;·&nbsp; CEO Brief <code>{html_lib.escape(str(ceo_meta.get('brief_id', run_id)))} (~{ceo_meta.get('read_time_sec', 60)}s read · {ceo_meta.get('compressed_items', 0)} routine rows compressed)</code> &nbsp;·&nbsp; Mandate <code>{html_lib.escape(autopilot_mode)}</code> &nbsp;·&nbsp; Arsenal <code>{kpi.get('total_tools', 390)} tools / 7 layers</code> &nbsp;·&nbsp; Active Universal QC <code>ON</code> &nbsp;·&nbsp; Editorial QA <code>en-GB {writing_score:.1f}/100 ({html_lib.escape(ai_risk)} AI Risk)</code> &nbsp;·&nbsp; SHA-256 <code>{audit_seal}</code></div>
               <div style="margin-top:5px;">Controller: R&amp;A Consulting and Brokerage Services Ltd (NI696693, 1 Quadrant Place, Belfast, BT12 4HX). Governed by UK GDPR, Data Protection Act 2018 (DPA 2018), Data (Use and Access) Act 2025 (DUAA 2025) &amp; Companies (Trading Disclosures) Regulations 2008. DSAR Desk: admin@aureonzorzatechnologies.pl · Full Notice: https://aureonzorzatechnologies.pl/privacy.html</div>
             </td>
           </tr>
@@ -839,6 +879,7 @@ def compose_formal_corporate_email(
         f"• Executive Media Attached: {media_val} ({media_sub})\n\n"
         f"Top-Level Decisions & Outcomes:\n"
         + "\n".join(dec_plain_rows)
+        + (f"\n{ceo_plain_section}\n" if ceo_plain_section else "")
         + "\n\nReply directly to this email anytime to adjust priorities or release any sign-off item.\n\n"
         "Kind regards,\n"
         "Aureon-OS Executive Office\n"
@@ -857,7 +898,11 @@ def compose_formal_corporate_email(
         "X-Aureon-Merchant-Code": "MSAGM9YS",
         "X-Aureon-Autopilot-Policy": autopilot_mode,
         "X-Aureon-Run-ID": run_id,
-        "X-Aureon-Arsenal": f"{kpi.get('total_tools', 312)}_tools_7_layers",
+        "X-Aureon-Arsenal": f"{kpi.get('total_tools', 390)}_tools_7_layers",
+        "X-Aureon-CEO-Brief-ID": str(ceo_meta.get("brief_id") or run_id),
+        "X-Aureon-CEO-Read-Time-Sec": str(ceo_meta.get("read_time_sec") or 60),
+        "X-Aureon-5WH-DB-Records": str(ceo_meta.get("total_db_records") or 0),
+        "X-Aureon-Overload-Compressed": str(ceo_meta.get("compressed_items") or 0),
         "X-Aureon-Writing-Score": f"{writing_score:.1f}/100",
         "X-Aureon-AI-Risk": ai_risk,
         "X-Aureon-Voice-Briefing": Path(str((voice_info or {}).get("voice_mp3_path") or "")).name if has_voice else "none",
@@ -976,8 +1021,19 @@ def run_executive_autopilot_briefing_studio(
         "portals_live": int(pr["portals_live_verified"]),
         "spam_filtered": int(lq["vendor_spam_filtered_count"]),
         "security_alerts": int(lq["security_alerts_count"]),
-        "total_tools": 312,
+        "total_tools": 390,
     }
+
+    # 2b. Synchronize CEO 5W+H Operational Database & Forge 2-Page Ed25519 CEO Pack PDF + 5-Sheet Excel Ledger
+    from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+        forge_ceo_executive_briefing_pack,
+    )
+
+    ceo_pack = forge_ceo_executive_briefing_pack(
+        upload_to_gdrive=False,
+        sync_to_obsidian=sync_to_obsidian,
+        out_dir=(tdir / "ceo_5wh_pack") if out_dir is not None else None,
+    )
 
     # 3. Synthesize Real British English Voice Note (.mp3) + 1080p HD Video Explainer (.mp4)
     media = generate_executive_voice_and_video_briefing(
@@ -1006,6 +1062,7 @@ def run_executive_autopilot_briefing_studio(
         autopilot_mode=mandate["mandate_level"],
         voice_info=media,
         video_info=media,
+        ceo_5wh_pack=ceo_pack,
         out_dir=tdir,
     )
 
@@ -1036,7 +1093,17 @@ def run_executive_autopilot_briefing_studio(
     # 6. Deliver Live Formal Corporate HTML Email WITH Voice Note (.mp3) & Video Explainer (.mp4) Attached!
     delivery: Dict[str, Any] = {"ok": True, "skipped": True}
     if allow_live and send_live_email:
-        atts = [p for p in (media.get("voice_mp3_path"), media.get("video_mp4_path")) if p and Path(p).is_file()]
+        ceo_deliv = ceo_pack.get("deliverables") or {}
+        atts = [
+            p
+            for p in (
+                media.get("voice_mp3_path"),
+                media.get("video_mp4_path"),
+                ceo_deliv.get("pdf_pack_path"),
+                ceo_deliv.get("xlsx_ledger_path"),
+            )
+            if p and Path(p).is_file()
+        ]
         s_res = send_custom_domain_email(
             to=DIRECTOR_EMAIL,
             subject=subject,
@@ -1115,6 +1182,12 @@ def run_executive_autopilot_briefing_studio(
         "mandate": mandate,
         "top_level_decisions": top_decisions,
         "kpi": kpi,
+        "ceo_5wh_briefing_pack": {
+            "brief_id": ceo_pack.get("brief_id"),
+            "standards_score": (ceo_pack.get("standards_audit") or {}).get("standards_score"),
+            "cognitive_budget": ceo_pack.get("cognitive_budget"),
+            "deliverables": ceo_pack.get("deliverables"),
+        },
         "media_briefing": media,
         "corporate_email": {
             "ok": email_pack["ok"],

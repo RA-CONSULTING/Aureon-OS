@@ -1345,6 +1345,47 @@ def check_replies_and_fire_due_followups(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _build_mc_ceo_5wh_snapshot() -> Dict[str, Any]:
+    try:
+        from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+            DEFAULT_CEO_BRIEF_DB,
+            DEFAULT_CEO_BRIEF_DIR,
+            SovereignCEO5WHLedgerDB,
+            enforce_ceo_anti_overload_budget,
+            synchronize_ceo_5wh_database_from_live_systems,
+        )
+
+        db = SovereignCEO5WHLedgerDB(db_path=DEFAULT_CEO_BRIEF_DB)
+        snap = db.snapshot()
+        if int((snap.get("counts") or {}).get("total_database_records") or 0) == 0:
+            snap = synchronize_ceo_5wh_database_from_live_systems(db_path=DEFAULT_CEO_BRIEF_DB)
+        bud = enforce_ceo_anti_overload_budget(snap)
+        packs_dir = DEFAULT_CEO_BRIEF_DIR / "packs"
+        return {
+            "ok": True,
+            "bluf_summary": bud["bluf_summary"],
+            "estimated_read_time_sec": bud["estimated_read_time_sec"],
+            "bluf_word_count": bud["bluf_word_count"],
+            "shown_high_signal_items": bud["shown_high_signal_items"],
+            "total_db_records": bud["total_db_records"],
+            "overload_items_compressed_to_ledger": bud["overload_items_compressed_to_ledger"],
+            "ceo_decisions_needed_count": bud["ceo_decisions_needed_count"],
+            "counts": snap["counts"],
+            "done_top": bud["done_top"],
+            "going_on_top": bud["going_on_top"],
+            "needs_to_be_done_top": bud["needs_to_be_done_top"],
+            "replies_and_outcomes_top": bud["replies_and_outcomes_top"],
+            "systems_built_top": bud["systems_built_top"],
+            "agent_divisions_rollup": bud["agent_divisions_rollup"],
+            "pdf_pack_ready": (packs_dir / "Aureon_CEO_Executive_5WH_Briefing_Pack.pdf").is_file(),
+            "xlsx_ledger_ready": (packs_dir / "Aureon_CEO_5WH_Operational_Ledger.xlsx").is_file(),
+            "pdf_pack_path": str(packs_dir / "Aureon_CEO_Executive_5WH_Briefing_Pack.pdf"),
+            "xlsx_ledger_path": str(packs_dir / "Aureon_CEO_5WH_Operational_Ledger.xlsx"),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:160], "counts": {}, "done_top": [], "going_on_top": [], "needs_to_be_done_top": [], "replies_and_outcomes_top": [], "systems_built_top": [], "agent_divisions_rollup": []}
+
+
 def _build_mc_calendar_snapshot() -> Dict[str, Any]:
     try:
         from aureon.intelligence.sovereign_unified_calendar_and_booking_engine import (
@@ -1440,7 +1481,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 384,
+            "unified_tools_total": 390,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),
@@ -1487,6 +1528,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "total_tool_executions_qc_audited": int(omnilayer_beacon.get("total_tool_executions_qc_audited") or 0),
         },
         "unified_calendar": _build_mc_calendar_snapshot(),
+        "ceo_5wh_briefing": _build_mc_ceo_5wh_snapshot(),
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),

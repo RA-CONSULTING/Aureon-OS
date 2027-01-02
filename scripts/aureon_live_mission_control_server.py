@@ -106,11 +106,15 @@ DASHBOARD_HTML = r"""<!doctype html>
     .preview-box { background:#060c18; border:1px solid var(--border); border-radius:8px; padding:0.8rem; font-size:0.81rem; color:#cbd5e1; max-height:280px; overflow:auto; white-space:pre-wrap; margin:0.65rem 0 0.9rem; }
     .dlg-actions { display:flex; justify-content:flex-end; gap:0.55rem; flex-wrap:wrap; }
     .mono-badge { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.7rem; padding:0.12rem 0.45rem; border-radius:6px; background:var(--surface2); border:1px solid var(--border); color:var(--info); }
+    table { --label-2:"Column 2"; --label-3:"Column 3"; --label-4:"Column 4"; }
     @container (width < 600px) {
       table, thead, tbody, tr, th, td { display:block; width:100%; }
       thead { display:none; }
       tr { margin-block-end:0.85rem; border:1px solid var(--border); border-radius:8px; padding:0.4rem; }
       tbody th { position:sticky; inset-block-start:0; z-index:2; background:var(--surface2); }
+      td:nth-child(2)::before { content: var(--label-2) ": "; font-weight:700; color:var(--accent); }
+      td:nth-child(3)::before { content: var(--label-3) ": "; font-weight:700; color:var(--accent); }
+      td:nth-child(4)::before { content: var(--label-4) ": "; font-weight:700; color:var(--accent); }
     }
     @media (max-width:1150px) { .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width:640px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -127,12 +131,13 @@ DASHBOARD_HTML = r"""<!doctype html>
           <span class="mono-badge" id="auto-badge">AUTOPILOT --</span>
         </div>
         <h1>Aureon-OS Unified 7-Layer Real-Time Revenue Mission Control</h1>
-        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 326 Unified Tools · 16 Squads · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
+        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 390 Unified Tools · 16 Squads · CEO 5W+H Anti-Overload Briefs · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
       </div>
       <div class="controls">
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
         <button type="button" class="btn" id="btn-followups">Check Replies &amp; Follow-Ups</button>
         <button type="button" class="btn good" id="btn-cycle">Fire Full Live Cycle</button>
+        <button type="button" class="btn primary" id="btn-ceo-pack">Mint &amp; Send CEO 5W+H Pack</button>
         <button type="button" class="btn" id="btn-sync-cal">Sync 5 Calendars</button>
         <button type="button" class="btn warn" id="btn-urgency">Sync Cost &amp; Urgency</button>
         <button type="button" class="btn warn" id="btn-autopilot">Arm/Pause Autopilot</button>
@@ -169,6 +174,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         <button type="button" role="tab" id="t-unified" aria-selected="false">All 7 Layers &amp; Systems</button>
         <button type="button" role="tab" id="t-urgency" aria-selected="false">Financial Burn &amp; Urgency</button>
         <button type="button" role="tab" id="t-calendar" aria-selected="false">Unified Calendar &amp; Slots</button>
+        <button type="button" role="tab" id="t-ceobrief" aria-selected="false">CEO 5W+H Brief &amp; Pack</button>
       </div>
 
       <div role="tabpanel" aria-labelledby="t-outreach" tabindex="0">
@@ -258,6 +264,21 @@ DASHBOARD_HTML = r"""<!doctype html>
           </div>
         </div>
       </div>
+
+      <div role="tabpanel" aria-labelledby="t-ceobrief" hidden="until-found">
+        <div class="tab-inner">
+          <div class="banner" id="ceo-bluf-banner" style="margin-bottom:0.75rem;border-color:#38bdf8;background:#0b1930;">
+            <span id="ceo-bluf-text" style="color:#e2e8f0;">Loading CEO 5W+H BLUF &amp; Anti-Overload Cognitive Budget...</span>
+            <span class="mono-badge" id="ceo-budget-badge">--</span>
+          </div>
+          <div tabindex="0" role="region" aria-label="CEO 5W+H Operational Database and Anti-Overload Pack" class="table-wrapper">
+            <table style="--label-2:'Who';--label-3:'What &amp; Where';--label-4:'How &amp; Outcome';">
+              <thead><tr><th>Pillar · Time &amp; When</th><th>Who (Counterparty &amp; Agent)</th><th>What &amp; Where</th><th>How / What Came Of It</th></tr></thead>
+              <tbody id="tb-ceobrief"><tr><td colspan="4">Loading CEO 5W+H Operational Ledger...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -279,7 +300,7 @@ DASHBOARD_HTML = r"""<!doctype html>
         const active = t === target;
         t.setAttribute('aria-selected', String(active));
         t.toggleAttribute('focusgroupstart', active);
-        if (active) { panels[i].removeAttribute('hidden'); panels[i].setAttribute('tabindex', '0'); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+        if (active) { panels[i].removeAttribute('hidden'); panels[i].setAttribute('tabindex', '0'); t.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' }); }
         else { panels[i].setAttribute('hidden', 'until-found'); panels[i].removeAttribute('tabindex'); }
       });
     }
@@ -413,6 +434,31 @@ DASHBOARD_HTML = r"""<!doctype html>
       </tr>`).join('');
       document.getElementById('tb-calendar').innerHTML = (bookedHtml + openHtml) || '<tr><td colspan="4">Click "Sync 5 Calendars" to initialize unified corporate schedule.</td></tr>';
 
+      const cb = st.ceo_5wh_briefing || {};
+      if (cb.bluf_summary) {
+        document.getElementById('ceo-bluf-text').textContent = cb.bluf_summary;
+        document.getElementById('ceo-budget-badge').textContent = `~${cb.estimated_read_time_sec || 60}s Read · ${cb.shown_high_signal_items || 0} High-Signal / ${cb.total_db_records || 0} DB (${cb.overload_items_compressed_to_ledger || 0} Compressed)`;
+      }
+      const mk5 = (pill, cls, rows) => (rows || []).map((r) => `<tr>
+        <th><span class="pill ${cls}">${pill}</span><div class="sub">${esc(r.time_belfast)} · When: ${esc(r.when_milestone_or_due)}</div></th>
+        <td><strong>${esc(r.who_counterparty)}</strong><div class="sub">${esc(r.who_agent_or_division)}</div></td>
+        <td><strong>${esc(r.what_action)}</strong><div class="sub">Where: ${esc(r.where_channel_or_system)}</div></td>
+        <td><code>${esc(r.how_method_and_proof)}</code><div class="sub">${esc(r.outcome_summary || '')}</div></td>
+      </tr>`).join('');
+      const rep5 = (cb.replies_and_outcomes_top || []).map((r) => `<tr>
+        <th><span class="pill info">REPLIED · ${esc(r.reply_classification)}</span><div class="sub">${esc(r.received_belfast)}</div></th>
+        <td><strong>${esc(r.who_replied)}</strong><div class="sub">${esc(r.who_org)}</div></td>
+        <td><strong>${esc(r.subject_or_topic)}</strong><div class="sub">Where: ${esc(r.where_mailbox_or_channel)}</div></td>
+        <td><strong>${esc(r.what_came_of_it)}</strong><div class="sub">Next: ${esc(r.next_step_when)}</div></td>
+      </tr>`).join('');
+      const bld5 = [...(cb.systems_built_top || []), ...(cb.agent_divisions_rollup || [])].map((b) => `<tr>
+        <th><span class="pill good">${esc(b.record_kind)}</span><div class="sub">${esc(b.time_belfast)}</div></th>
+        <td><strong>${esc(b.who_owner_squad)}</strong></td>
+        <td><strong>${esc(b.what_built_or_doing)}</strong><div class="sub">Where: ${esc(b.where_path_or_layer)}</div></td>
+        <td><code>${esc(b.how_verified)}</code></td>
+      </tr>`).join('');
+      document.getElementById('tb-ceobrief').innerHTML = (mk5('DONE', 'good', cb.done_top) + mk5('GOING ON', 'info', cb.going_on_top) + mk5('NEEDS DONE', 'warn', cb.needs_to_be_done_top) + rep5 + bld5) || '<tr><td colspan="4">Click "Mint & Send CEO 5W+H Pack" to build the CEO 5W+H Operational Database & Pack.</td></tr>';
+
       const lm = st.layers_matrix || [];
       const oq = st.omnilayer_compliance_and_qc || {};
       document.getElementById('tb-unified').innerHTML = lm.map((row) => `<tr>
@@ -487,6 +533,7 @@ DASHBOARD_HTML = r"""<!doctype html>
     document.getElementById('btn-browse').addEventListener('click', () => postAction('/api/actions/browse-leads'));
     document.getElementById('btn-followups').addEventListener('click', () => postAction('/api/actions/check-followups'));
     document.getElementById('btn-cycle').addEventListener('click', () => postAction('/api/actions/run-cycle'));
+    document.getElementById('btn-ceo-pack').addEventListener('click', () => postAction('/api/actions/generate-ceo-pack', { send_email: true }));
     document.getElementById('btn-sync-cal').addEventListener('click', () => postAction('/api/actions/sync-calendars'));
     document.getElementById('tb-calendar').addEventListener('click', (ev) => {
       const bBtn = ev.target.closest('button[data-book-utc]');
@@ -612,6 +659,22 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/generate-ceo-pack":
+            from aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine import (
+                forge_ceo_executive_briefing_pack,
+                send_live_ceo_5wh_briefing_pack_to_director,
+            )
+
+            if bool(body.get("send_email", False)):
+                cr = send_live_ceo_5wh_briefing_pack_to_director(allow_live=True, upload_to_gdrive=False, sync_to_obsidian=True)
+                cb = (cr.get("pack") or {}).get("cognitive_budget") or {}
+                self._send_json({"ok": bool(cr.get("ok")), "brief_id": cr.get("brief_id"), "message": f"Minted & emailed CEO 5W+H Pack {cr.get('brief_id')} (~{cb.get('estimated_read_time_sec', 60)}s read · PDF + XLSX + DOCX attached) to gaxlec@gmail.com."})
+            else:
+                pk = forge_ceo_executive_briefing_pack(upload_to_gdrive=False, sync_to_obsidian=True)
+                cb = pk.get("cognitive_budget") or {}
+                self._send_json({"ok": bool(pk.get("ok")), "brief_id": pk.get("brief_id"), "message": f"Synced CEO 5W+H DB ({cb.get('total_db_records', 0)} records) & minted {pk.get('brief_id')} Pack."})
             return
 
         if parsed.path == "/api/actions/sync-calendars":

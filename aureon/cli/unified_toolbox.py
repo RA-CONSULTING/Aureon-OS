@@ -5840,6 +5840,114 @@ class UnifiedToolbox:
                 ["omnilayer", "qc", "compliance", "design_specs", "flagship"],
             ),
             (
+                "ceo_brief_sync_5wh_database",
+                "Synchronize Aureon's CEO 5W+H Operational Intelligence SQLite Database (`ceo_5wh_operational_ledger.db`) across live Outreach, 5 Mailboxes, 5 Calendars, Grants & VC, SumUp/FRS 102 Treasury, GitHub releases, Compiled Apps, and all 6 Executive Divisions / 16 Agent Squads.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["synchronize_ceo_5wh_database_from_live_systems"],
+                ).synchronize_ceo_5wh_database_from_live_systems(),
+                ["ceo_brief", "5wh", "database", "sync", "executive"],
+            ),
+            (
+                "ceo_brief_query_5wh_ledger",
+                "Query Aureon's CEO 5W+H Operational Database by pillar (`DONE`, `GOING_ON`, `NEEDS_TO_BE_DONE`, `REPLIES`, `BUILDS_AGENTS`, or `ALL`), category, or keyword with anti-overload row capping.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "pillar": {"type": "string"},
+                        "category": {"type": "string"},
+                        "search": {"type": "string"},
+                        "limit": {"type": "integer"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["query_ceo_5wh_ledger"],
+                ).query_ceo_5wh_ledger(
+                    pillar=str(a.get("pillar") or "ALL"),
+                    category=str(a.get("category") or ""),
+                    search=str(a.get("search") or ""),
+                    limit=int(a.get("limit") or 20),
+                ),
+                ["ceo_brief", "5wh", "query", "replies", "outcomes", "builds"],
+            ),
+            (
+                "ceo_brief_log_5wh_or_reply",
+                "Log a custom 5W+H operational item (`5wh_item`: Time, Who, What, Where, When, How), inbound reply & outcome (`reply_outcome`), or system build/agent activity (`build_or_agent`) into the CEO 5W+H database.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "record_type": {"type": "string"},
+                        "payload": {"type": "object"},
+                    },
+                    "required": ["payload"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["log_custom_5wh_or_reply_event"],
+                ).log_custom_5wh_or_reply_event(
+                    record_type=str(a.get("record_type") or "5wh_item"),
+                    payload=dict(a.get("payload") or {}),
+                ),
+                ["ceo_brief", "5wh", "log", "reply", "outcome"],
+            ),
+            (
+                "ceo_brief_audit_standards",
+                "Audit Aureon's CEO Briefing against all 6 global C-suite executive briefing standards (McKinsey Pyramid BLUF, Axios Smart Brevity <90s anti-overload cognitive budget, Palantir 5W+H completeness, closed-loop reply outcomes, multi-format CEO Pack, and British English LOW AI-slop risk).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["audit_ceo_briefing_standards_live"],
+                ).audit_ceo_briefing_standards_live(),
+                ["ceo_brief", "standards", "audit", "anti_overload", "bluf"],
+            ),
+            (
+                "ceo_brief_forge_executive_pack",
+                "Synchronize the CEO 5W+H Database, enforce the Anti-Overload Cognitive Budget (Top-5 materiality cap inline, routine overflow compressed), and mint the Official-Logo-Branded 2-Page Ed25519 CEO Pack PDF + 5-Sheet Styled Excel `.xlsx` 5W+H Ledger + Boardroom Word `.docx` Memo + Modern Web Guidance Cockpit HTML + 4-Panel Showcase PNG.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "max_rows_per_section": {"type": "integer"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["forge_ceo_executive_briefing_pack"],
+                ).forge_ceo_executive_briefing_pack(
+                    max_rows_per_section=int(a.get("max_rows_per_section") or 5),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["ceo_brief", "pack", "pdf", "xlsx", "docx", "5wh", "flagship"],
+            ),
+            (
+                "ceo_brief_send_live_pack_to_director",
+                "Mint the latest 2-Page Ed25519 CEO 5W+H Briefing Pack PDF, 5-Sheet Excel `.xlsx` Operational Ledger, and `.docx` Memo, compose the anti-overload formal corporate HTML email, send live from `aureon@aureonzorzatechnologies.pl` to `gaxlec@gmail.com`, and verify Gmail receipt.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_live": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_ceo_5wh_briefing_and_ledger_engine",
+                    fromlist=["send_live_ceo_5wh_briefing_pack_to_director"],
+                ).send_live_ceo_5wh_briefing_pack_to_director(
+                    allow_live=bool(a.get("allow_live", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["ceo_brief", "send", "director", "gaxlec", "pack", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

@@ -505,6 +505,7 @@ def run_sovereign_unified_autopilot_cycle(
     polished_res = _call("office_polish_and_audit_writing", {"text": llm_res["text"], "mode": "email", "dialect": "en-GB"})
     final_prose = str(polished_res.get("polished_text") or llm_res["text"])
     signed_pdf_res = _call("office_create_pdf_and_esign", {})
+    ceo_pack_res = _call("ceo_brief_forge_executive_pack", {"upload_to_gdrive": False, "sync_to_obsidian": sync_to_obsidian})
 
     # ── AUREON'S OWN KOKORO-82M NEURAL BRITISH EXECUTIVE VOICE STUDIO (`bm_lewis`) ──
     spoken_script = (
@@ -669,6 +670,7 @@ def run_sovereign_unified_autopilot_cycle(
         autopilot_mode=str(mandate.get("mandate_level") or "FULL_EXECUTIVE_AUTOPILOT_WITH_LEGAL_SAFETY_FLOOR"),
         voice_info=media_bundle,
         video_info=media_bundle,
+        ceo_5wh_pack=ceo_pack_res if isinstance(ceo_pack_res, dict) and ceo_pack_res.get("ok") else None,
         out_dir=tdir,
     )
     email_pack["extra_headers"]["X-Aureon-Layers-Executed"] = f"{len(layers_hit)}/7"
@@ -705,7 +707,17 @@ def run_sovereign_unified_autopilot_cycle(
     # Deliver live Formal Corporate HTML Email WITH Kokoro Voice Note (.mp3) + Multi-Studio 1080p HD Video (.mp4)!
     delivery: Dict[str, Any] = {"ok": True, "skipped": True}
     if allow_live and send_live_email:
-        atts = [p for p in (media_bundle["voice_mp3_path"], media_bundle["video_mp4_path"]) if p and Path(p).is_file()]
+        ceo_deliv = (ceo_pack_res.get("deliverables") or {}) if isinstance(ceo_pack_res, dict) else {}
+        atts = [
+            p
+            for p in (
+                media_bundle["voice_mp3_path"],
+                media_bundle["video_mp4_path"],
+                ceo_deliv.get("pdf_pack_path"),
+                ceo_deliv.get("xlsx_ledger_path"),
+            )
+            if p and Path(p).is_file()
+        ]
         s_res = send_custom_domain_email(
             to=DIRECTOR_EMAIL,
             subject=subject,
@@ -804,6 +816,12 @@ def run_sovereign_unified_autopilot_cycle(
             "q2c_gross_gbp": kpi["q2c_gross_gbp"],
             "mmm_roas": kpi["mmm_roas"],
             "arsenal_total_tools": kpi["total_tools"],
+        },
+        "ceo_5wh_briefing_pack": {
+            "ok": bool(ceo_pack_res.get("ok")) if isinstance(ceo_pack_res, dict) else False,
+            "brief_id": ceo_pack_res.get("brief_id") if isinstance(ceo_pack_res, dict) else "",
+            "cognitive_budget": ceo_pack_res.get("cognitive_budget") if isinstance(ceo_pack_res, dict) else {},
+            "deliverables": ceo_pack_res.get("deliverables") if isinstance(ceo_pack_res, dict) else {},
         },
         "media_bundle": media_bundle,
         "universal_qc_gate": {
