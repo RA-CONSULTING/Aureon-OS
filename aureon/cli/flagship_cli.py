@@ -1330,14 +1330,23 @@ def run_operational_repl(
 
         if low == "/game" or low.startswith("/game "):
             rest_gm = line[5:].strip()
-            if not rest_gm or rest_gm.lower() in ("catalog", "list"):
+            low_gm = rest_gm.lower()
+            if not rest_gm or low_gm in ("catalog", "list"):
                 _handle_game_cli_command(console, action="catalog", prompt="", as_json=False)
-            elif rest_gm.lower().startswith("gdd "):
+            elif low_gm in ("tiers", "competitors"):
+                _handle_game_cli_command(console, action="tiers", prompt="", as_json=False)
+            elif low_gm in ("showcase", "benchmark") or low_gm.startswith(("showcase ", "benchmark ")):
+                _handle_game_cli_command(console, action="showcase", prompt="", as_json=False)
+            elif low_gm.startswith("record "):
+                _handle_game_cli_command(console, action="record", prompt=rest_gm[7:].strip(), as_json=False)
+            elif low_gm.startswith("gdd "):
                 _handle_game_cli_command(console, action="gdd", prompt=rest_gm[4:].strip(), as_json=False)
-            elif rest_gm.lower().startswith("play "):
+            elif low_gm.startswith("play "):
                 _handle_game_cli_command(console, action="play", prompt=rest_gm[5:].strip(), launch_window=True, as_json=False)
+            elif low_gm.startswith("frontier "):
+                _handle_game_cli_command(console, action="frontier", prompt=rest_gm[9:].strip(), as_json=False)
             else:
-                _handle_game_cli_command(console, action="build", prompt=rest_gm, as_json=False)
+                _handle_game_cli_command(console, action="frontier", prompt=rest_gm, as_json=False)
             continue
 
         if low.startswith("/code "):
@@ -3224,9 +3233,13 @@ def _handle_atlas_cli_command(
 def _handle_game_cli_command(
     console: Console,
     *,
-    action: str = "build",
+    action: str = "frontier",
     prompt: str = "",
     genre_override: str = "",
+    tier_key: str = "",
+    duration_sec: float = 6.0,
+    upload_gdrive: bool = False,
+    legacy_2d: bool = False,
     launch_window: bool = False,
     fast_mode: bool = False,
     out_root: str = "",
@@ -3238,6 +3251,132 @@ def _handle_game_cli_command(
         list_built_games_catalog,
         playtest_unified_game_workspace,
     )
+
+    if action == "tiers":
+        from aureon.intelligence.sovereign_frontier_competitive_game_engine import (
+            COMPETITIVE_GAME_TIERS,
+            MARKET_COMPETITOR_BENCHMARK_MATRIX,
+        )
+
+        payload_t = {
+            "ok": True,
+            "tiers": list(COMPETITIVE_GAME_TIERS.values()),
+            "market_competitors": MARKET_COMPETITOR_BENCHMARK_MATRIX,
+        }
+        if as_json:
+            print(json.dumps(payload_t, indent=2, ensure_ascii=False, default=str))
+            return 0
+        ttbl = Table(title="◆ Aureon Frontier 4 Competitive 3D WebGL 2.0 PBR Game Tiers", box=box.ROUNDED, header_style="bold bright_cyan")
+        ttbl.add_column("Tier", style="bold yellow", no_wrap=True)
+        ttbl.add_column("Showcase Title", style="bold white")
+        ttbl.add_column("3D Target", justify="right", style="bright_green")
+        ttbl.add_column("Industry Benchmarks", style="cyan")
+        for tv in COMPETITIVE_GAME_TIERS.values():
+            ttbl.add_row(f"Tier {tv['tier_number']}", tv["default_title"], f"{tv['target_instances']:,} inst", ", ".join(tv["benchmarks"][:3]))
+        console.print(ttbl)
+        return 0
+
+    if action in ("showcase", "benchmark"):
+        from aureon.intelligence.sovereign_frontier_competitive_game_engine import (
+            run_frontier_4tier_showcase_and_market_benchmark,
+        )
+
+        out_b = Path(out_root).resolve() if out_root else None
+        if not as_json:
+            with console.status(
+                "[bold bright_green]◆ Building all 4 Competitive 3D WebGL2 PBR Tiers + 4 Native Compilers + Capturing 1080p Gameplay Proof & Market Benchmark...[/bold bright_green]"
+            ):
+                rep_f = run_frontier_4tier_showcase_and_market_benchmark(
+                    per_tier_duration_sec=duration_sec,
+                    use_gpu_art=not fast_mode,
+                    allow_live_voice=not fast_mode,
+                    upload_to_gdrive=upload_gdrive,
+                    out_dir=out_b,
+                )
+        else:
+            rep_f = run_frontier_4tier_showcase_and_market_benchmark(
+                per_tier_duration_sec=duration_sec,
+                use_gpu_art=not fast_mode,
+                allow_live_voice=not fast_mode,
+                upload_to_gdrive=upload_gdrive,
+                out_dir=out_b,
+            )
+        if as_json:
+            print(json.dumps(rep_f, indent=2, ensure_ascii=False, default=str))
+            return 0 if rep_f.get("ok") else 1
+        bs = rep_f["benchmark_summary"]
+        mf = rep_f["master_1080p_gameplay_reel"]["forensics"]
+        dl = rep_f["deliverables"]
+        nt = bs["native_throughput"]
+        md_f = "\n".join([
+            f"### Verdict: `{rep_f['verdict']}` (`{rep_f['elapsed_ms']}ms`)",
+            f"- **4 Competitive 3D Tiers Built & Verified:** `{bs['tiers_built']}/4 PASS` · Peak `{bs['peak_instanced_entities']:,}` 3D objects in `{bs['mean_draw_calls']:.0f}` draw calls (`{bs['draw_call_compression_x']}x` reduction)",
+            f"- **Master 1080p 30 FPS Gameplay Video Proof:** `{rep_f['master_1080p_gameplay_reel']['master_1080p_mp4']}` (`{mf['frames_total']}` GPU frames · `{mf['unique_dhash_pct']}%` unique dHash · `{mf['mean_optical_flow_px']} px/fr` Farnebäck optical flow)",
+            f"- **4 Native Compilers + HNC-Lang 1.0:** C++20 `{nt['cpp20_body_steps_per_sec']:,.0f}` body-steps/s · Rust `{nt['rust_goap_evals_per_sec']:,.0f}` GOAP evals/s · Zig `{nt['zig_entity_frames_per_sec']:,.0f}` entity-frames/s · Go `{nt['go_events_per_sec']:,.0f}` events/s",
+            f"- **Signed Benchmark Report PDF:** `{dl['report_pdf']}` · Contact Sheet: `{dl['contact_sheet_png']}`",
+        ])
+        console.print(Panel(Markdown(md_f), title="◆ Aureon Frontier 4-Tier 3D Gameplay Proof & Market Benchmark", border_style="bright_green"))
+        return 0 if rep_f.get("ok") else 1
+
+    if action == "record":
+        from aureon.intelligence.sovereign_frontier_competitive_game_engine import (
+            capture_and_validate_live_gameplay_video,
+        )
+
+        tdir_r = Path(prompt).resolve() if prompt and Path(prompt).is_dir() else (REPO_ROOT / "state" / "apps" / (prompt or "tier4_aureon_chronos_harmonic_titan"))
+        rec_r = capture_and_validate_live_gameplay_video(tdir_r, duration_sec=duration_sec, fps=30)
+        if as_json:
+            print(json.dumps(rec_r, indent=2, ensure_ascii=False, default=str))
+        else:
+            console.print_json(data=json.loads(json.dumps(rec_r, default=str)))
+        return 0 if rec_r.get("ok") else 1
+
+    if action in ("frontier", "build") and not legacy_2d and (action == "frontier" or tier_key or not genre_override):
+        from aureon.intelligence.sovereign_frontier_competitive_game_engine import (
+            build_frontier_competitive_game,
+        )
+
+        out_f = Path(out_root).resolve() if out_root else None
+        if not as_json:
+            with console.status(
+                f"[bold bright_green]◆ Aureon Frontier 3D WebGL2 PBR Engine building `{prompt or tier_key or 'Tier 4 Boss Raid'}` + 4 Native Compilers + 30 FPS Gameplay Video Proof...[/bold bright_green]"
+            ):
+                fg = build_frontier_competitive_game(
+                    prompt,
+                    tier_key=tier_key,
+                    output_root=out_f,
+                    gameplay_duration_sec=duration_sec,
+                    use_gpu_art=not fast_mode,
+                    allow_live_voice=not fast_mode,
+                    launch_window=launch_window,
+                )
+        else:
+            fg = build_frontier_competitive_game(
+                prompt,
+                tier_key=tier_key,
+                output_root=out_f,
+                gameplay_duration_sec=duration_sec,
+                use_gpu_art=not fast_mode,
+                allow_live_voice=not fast_mode,
+                launch_window=launch_window,
+            )
+        if as_json:
+            print(json.dumps(fg, indent=2, ensure_ascii=False, default=str))
+            return 0 if fg.get("ok") else 1
+        vp_f = fg["live_gameplay_video_proof"]
+        vf_f = vp_f["video_forensics"]
+        et_f = vp_f["engine_telemetry"]
+        nat_f = fg["native_4compilers_and_hnclang"]
+        md_fg = "\n".join([
+            f"### {fg['title']} (`{fg['tier_label']}`)",
+            f"- **Workspace:** `{fg['project_dir']}` (`{fg['elapsed_ms']}ms`)",
+            f"- **Hardware 3D WebGL 2.0 PBR:** `{et_f.get('gpu_renderer')}` · `{et_f.get('instanced_entities', 0):,}` 3D objects in `{et_f.get('draw_calls_per_frame')}` draw calls (`{et_f.get('triangles_per_frame', 0):,}` tris/frame)",
+            f"- **4 Native Compilers + HNC-Lang:** `{nat_f['native_compilers_passed']}/4` PASS (C++20, Rust, Zig, Go) · HNC-Lang parity=`{nat_f['hnc_lang_anticheat'].get('bit_exact_parity')}`",
+            f"- **Validated 30 FPS Gameplay Video Proof:** `{vp_f['gameplay_mp4']}` (`{vf_f['frames_total']}` frames · dHash=`{vf_f['unique_dhash_pct']}%` · Optical Flow=`{vf_f['mean_optical_flow_px']} px/fr`)",
+            f"- **Signed Manual & Launcher:** `{fg['player_manual_and_launchers']['manual_pdf']}` · `{fg['player_manual_and_launchers']['launchers']['windows_cmd']}`",
+        ])
+        console.print(Panel(Markdown(md_fg), title="◆ Aureon Frontier 3D WebGL 2.0 PBR Game — Build & Video Proof Complete", border_style="bright_green"))
+        return 0 if fg.get("ok") else 1
 
     if action == "catalog":
         cat = list_built_games_catalog()
@@ -3706,16 +3845,20 @@ def build_cli_parser() -> argparse.ArgumentParser:
         p_at.add_argument("--kind", default="", help="Optional kind filter (tool, module, skill, skill_md, cli_subcommand, unified_pipeline)")
         p_at.add_argument("--top-k", type=int, default=15, help="Max search results")
 
-    # 22. game (12-Organ Unified Game Design & Creation Studio)
+    # 22. game (Frontier 4-Tier 3D WebGL2 PBR Game Engine + 12-Organ Studio + Live Gameplay Video Proof)
     p_gm = sub.add_parser(
         "game",
         parents=[common],
-        help="12-Organ Unified Game Design & Creation Studio (GDD + 60-120 FPS ECS + C++20/Rust/HNC-Lang + RTX 5060 Art + Kokoro Voice + Manual PDF)",
+        help="Frontier 4-Tier 3D WebGL 2.0 PBR Game Engine, Live 30 FPS Gameplay Video Forensics & Market Competition Benchmark",
     )
-    p_gm.add_argument("target", nargs="*", help="`build <prompt...>` (default), `gdd <prompt...>`, `catalog`, `playtest <dir>`, or `play [slug]`")
-    p_gm.add_argument("--genre", default="", help="Optional genre override (shooter, platformer, fighting, racing, submarine_exploration, tower_defense, stealth_hacking)")
+    p_gm.add_argument("target", nargs="*", help="`frontier <prompt...>` (default), `showcase`, `benchmark`, `tiers`, `record <slug>`, `gdd <prompt...>`, `catalog`, `playtest <dir>`, or `play [slug]`")
+    p_gm.add_argument("--tier", default="", help="Competitive 3D tier override (`1`=Esports, `2`=Tactical Mech PBR, `3`=Volumetric Canyon 6-DoF, `4`=Polyglot AAA Raid)")
+    p_gm.add_argument("--duration", type=float, default=6.0, help="Live 30 FPS GPU gameplay video proof duration in seconds per game (default 6.0)")
+    p_gm.add_argument("--upload-gdrive", action="store_true", help="Archive 1080p gameplay video proof, signed PDF & XLSX benchmark pack to Google Drive")
+    p_gm.add_argument("--legacy-2d", action="store_true", help="Use classic 2D ECS topology compiler instead of Frontier 3D WebGL 2.0 PBR engine")
+    p_gm.add_argument("--genre", default="", help="Optional genre override for GDD / classic ECS topology")
     p_gm.add_argument("--launch", action="store_true", help="Launch the built game in a native desktop window immediately after verification")
-    p_gm.add_argument("--fast", action="store_true", help="Fast deterministic build (procedural cover art, skip browser screenshot capture)")
+    p_gm.add_argument("--fast", action="store_true", help="Fast deterministic build (procedural PBR textures & synth OST)")
     p_gm.add_argument("--out", default="", help="Optional custom output directory root")
 
     # 23. organs (Universal 62-Package CLI Organ Bridge: list, inspect, probe, or call any mapped Aureon organ/symbol)
@@ -3762,7 +3905,7 @@ def _normalize_argv(raw_argv: Sequence[str]) -> List[str]:
         "--layer", "--top-k", "--language", "--license", "--task", "--repo-type", "--limit", "--max-steps",
         "--repair", "--tests", "-o", "--output", "--pytest", "--pytest-k", "--tool", "--voice", "--dialect",
         "--theme", "--interval", "--frames", "--peer", "--nodes", "--seconds", "--submolt", "--sort",
-        "--scale", "--langs", "--out", "--kind", "--genre",
+        "--scale", "--langs", "--out", "--kind", "--genre", "--tier", "--duration",
     }
     i = 0
     first_pos: str | None = None
@@ -3834,18 +3977,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         if fast_cmd == "game":
             toks_g = list(getattr(args, "target", []) or [])
-            if not toks_g:
+            known_g_acts = ("frontier", "showcase", "benchmark", "tiers", "record", "build", "design", "gdd", "catalog", "list", "playtest", "play")
+            if not toks_g and not getattr(args, "tier", ""):
                 act_g, pr_g = "catalog", ""
-            elif toks_g[0].lower() in ("build", "design", "gdd", "catalog", "list", "playtest", "play"):
-                act_g = "build" if toks_g[0].lower() == "design" else ("catalog" if toks_g[0].lower() == "list" else toks_g[0].lower())
+            elif toks_g and toks_g[0].lower() in known_g_acts:
+                raw_a = toks_g[0].lower()
+                act_g = "frontier" if raw_a == "design" else ("catalog" if raw_a == "list" else raw_a)
                 pr_g = " ".join(toks_g[1:]).strip()
             else:
-                act_g, pr_g = "build", " ".join(toks_g).strip()
+                act_g, pr_g = "frontier", " ".join(toks_g).strip()
             return _handle_game_cli_command(
                 console,
                 action=act_g,
                 prompt=pr_g,
                 genre_override=str(getattr(args, "genre", "") or ""),
+                tier_key=str(getattr(args, "tier", "") or ""),
+                duration_sec=float(getattr(args, "duration", 6.0) or 6.0),
+                upload_gdrive=bool(getattr(args, "upload_gdrive", False)),
+                legacy_2d=bool(getattr(args, "legacy_2d", False)),
                 launch_window=bool(getattr(args, "launch", False)),
                 fast_mode=bool(getattr(args, "fast", False)),
                 out_root=str(getattr(args, "out", "") or ""),
@@ -4755,18 +4904,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if cmd == "game":
         toks_g = list(getattr(args, "target", []) or [])
-        if not toks_g:
+        known_g_acts = ("frontier", "showcase", "benchmark", "tiers", "record", "build", "design", "gdd", "catalog", "list", "playtest", "play")
+        if not toks_g and not getattr(args, "tier", ""):
             act_g, pr_g = "catalog", ""
-        elif toks_g[0].lower() in ("build", "design", "gdd", "catalog", "list", "playtest", "play"):
-            act_g = "build" if toks_g[0].lower() == "design" else ("catalog" if toks_g[0].lower() == "list" else toks_g[0].lower())
+        elif toks_g and toks_g[0].lower() in known_g_acts:
+            raw_a = toks_g[0].lower()
+            act_g = "frontier" if raw_a == "design" else ("catalog" if raw_a == "list" else raw_a)
             pr_g = " ".join(toks_g[1:]).strip()
         else:
-            act_g, pr_g = "build", " ".join(toks_g).strip()
+            act_g, pr_g = "frontier", " ".join(toks_g).strip()
         return _handle_game_cli_command(
             console,
             action=act_g,
             prompt=pr_g,
             genre_override=str(getattr(args, "genre", "") or ""),
+            tier_key=str(getattr(args, "tier", "") or ""),
+            duration_sec=float(getattr(args, "duration", 6.0) or 6.0),
+            upload_gdrive=bool(getattr(args, "upload_gdrive", False)),
+            legacy_2d=bool(getattr(args, "legacy_2d", False)),
             launch_window=bool(getattr(args, "launch", False)),
             fast_mode=bool(getattr(args, "fast", False)),
             out_root=str(getattr(args, "out", "") or ""),

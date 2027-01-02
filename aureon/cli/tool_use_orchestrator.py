@@ -440,6 +440,14 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
+            if any(k in low for k in ("4-tier game", "frontier game", "benchmark game", "gameplay video proof", "competitive game")):
+                _add(
+                    "game_studio_frontier_run_4tier_showcase_and_market_benchmark",
+                    {"per_tier_duration_sec": 6.0},
+                    "Build all 4 Competitive 3D WebGL 2.0 PBR Game Tiers, capture 1080p gameplay video proof & benchmark vs 8 market competitors",
+                )
+                continue
+
             if any(k in low for k in ("game design document", "gdd for", "generate gdd")):
                 _add(
                     "game_studio_generate_gdd",

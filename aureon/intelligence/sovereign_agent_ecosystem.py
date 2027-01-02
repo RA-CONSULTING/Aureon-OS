@@ -315,6 +315,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("render_1_10d_audit_parity", {}),
             ("audit_aureon_vs_photo_video_editors", {}),
             ("game_studio_generate_gdd", {"prompt": "Cyberpunk stealth mech sonar game"}),
+            ("game_studio_frontier_list_tiers_and_competitors", {}),
         ],
     },
     {

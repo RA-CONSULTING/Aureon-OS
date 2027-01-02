@@ -256,8 +256,8 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         [
             ("/organs [list|inspect|probe|call]", "/organs", "Universal 62-Package CLI Organ Bridge: inspect, probe, or invoke any mapped Aureon organ/symbol"),
             ("/unify | /cli-bench", "/unify", "16-Squad closed-loop Pass-1 Audit -> Self-Repair -> Pass-2 Retest & 8-Axis CLI Agent Benchmark"),
-            ("/atlas [search <q>|plan <goal>] | /map", "/atlas", "Map 100% of Aureon-OS (62+ packages, 437+ tools, 51 CLI commands, 74 langs) & instant search"),
-            ("/game <prompt> | /game catalog", "/game", "12-Organ Game Studio: GDD + 60-120 FPS ECS + C++20/Rust/HNC-Lang + RTX 5060 Art + Kokoro Voice + Manual PDF"),
+            ("/atlas [search <q>|plan <goal>] | /map", "/atlas", "Map 100% of Aureon-OS (62+ packages, 441+ tools, 51 CLI commands, 74 langs) & instant search"),
+            ("/game [frontier|showcase|benchmark|tiers|<prompt>]", "/game", "Frontier 4-Tier 3D WebGL2 PBR Game Engine: 2048 PCF Shadows + C++20/Rust/Zig/Go + HNC-Lang + 30 FPS Gameplay MP4 Proof"),
             ("/design <idea> | /interview", "/design", "Guided plain-English back-and-forth build interview -> full 7-layer schematic -> compiled system"),
             ("/build <spec> [--scale mb]", "/build", "Synthesize & natively compile multi-language software systems (KB -> MB -> GB, 7 layers)"),
             ("/audit [scope] [--fix]", "/audit", "5-stage System-Wide Coding Audit & Debug across all 3,055+ files + 24 subsystem imports"),
@@ -327,7 +327,7 @@ def render_command_palette(console: Console, *, theme: UITheme | None = None) ->
             tbl.add_row(syntax_s, desc_s)
         console.print(Panel(tbl, border_style=grp_color, padding=(0, 1)))
     console.print(
-        f"  [{th.muted}]Tip: Press [bold white]Tab[/bold white] to autocomplete `/commands`, `@repo/files.py`, `skill_*`, and `437+` tools · "
+        f"  [{th.muted}]Tip: Press [bold white]Tab[/bold white] to autocomplete `/commands`, `@repo/files.py`, `skill_*`, and `441+` tools · "
         f"[bold white]Up/Down[/bold white] for persistent command history.[/{th.muted}]\n"
     )
 

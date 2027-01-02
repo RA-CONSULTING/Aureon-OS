@@ -6963,6 +6963,91 @@ class UnifiedToolbox:
                 ["cli_unify", "audit", "retest", "benchmark", "62_organs"],
             ),
             (
+                "game_studio_frontier_list_tiers_and_competitors",
+                "List Aureon's 4 Competitive 3D WebGL 2.0 PBR Game Creation Tiers (Esports Bullet-Hell, AA Tactical 3D Mech with 2048 PCF Soft Shadows, Open-World 6-DoF Volumetric Canyon Sim, and 4-Compiler Polyglot AAA Boss Raid) and the 8-Competitor Market Benchmark Matrix.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: {
+                    "ok": True,
+                    "tiers": list(
+                        __import__(
+                            "aureon.intelligence.sovereign_frontier_competitive_game_engine",
+                            fromlist=["COMPETITIVE_GAME_TIERS"],
+                        ).COMPETITIVE_GAME_TIERS.values()
+                    ),
+                    "market_competitors": __import__(
+                        "aureon.intelligence.sovereign_frontier_competitive_game_engine",
+                        fromlist=["MARKET_COMPETITOR_BENCHMARK_MATRIX"],
+                    ).MARKET_COMPETITOR_BENCHMARK_MATRIX,
+                },
+                ["game_studio", "frontier_3d", "webgl2_pbr", "market_benchmark"],
+            ),
+            (
+                "game_studio_frontier_build_3d_game_with_video_proof",
+                "Build a Frontier 3D WebGL 2.0 Cook-Torrance GGX PBR + 2048 PCF Shadow + Dual-Pass ACES Bloom game with 4 Native Co-Processors (C++20, Rust, Zig, Go), HNC-Lang 1.0 Anti-Cheat VM, RTX 5060 Neural PBR Textures, Kokoro-82M Voice, and Live OpenCV-Validated 30 FPS Gameplay MP4 Video Proof.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "prompt": {"type": "string"},
+                        "tier_key": {"type": "string"},
+                        "gameplay_duration_sec": {"type": "number"},
+                        "use_gpu_art": {"type": "boolean"},
+                        "allow_live_voice": {"type": "boolean"},
+                        "launch_window": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_frontier_competitive_game_engine",
+                    fromlist=["build_frontier_competitive_game"],
+                ).build_frontier_competitive_game(
+                    str(a.get("prompt") or ""),
+                    tier_key=str(a.get("tier_key") or ""),
+                    gameplay_duration_sec=float(a.get("gameplay_duration_sec") or 6.0),
+                    use_gpu_art=bool(a.get("use_gpu_art", True)),
+                    allow_live_voice=bool(a.get("allow_live_voice", True)),
+                    launch_window=bool(a.get("launch_window", False)),
+                ),
+                ["game_studio", "frontier_3d", "webgl2_pbr", "video_proof", "cpp20", "rust", "zig", "go"],
+            ),
+            (
+                "game_studio_frontier_validate_gameplay_video_forensics",
+                "Run OpenCV dense Farnebäck optical-flow, perceptual dHash frame uniqueness, pixel-delta, luminance/colour entropy, and AAC audio forensics on a recorded gameplay MP4 video.",
+                {
+                    "type": "object",
+                    "properties": {"mp4_path": {"type": "string"}},
+                    "required": ["mp4_path"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_frontier_competitive_game_engine",
+                    fromlist=["validate_gameplay_video_forensics"],
+                ).validate_gameplay_video_forensics(str(a.get("mp4_path") or "")),
+                ["game_studio", "video_forensics", "optical_flow", "opencv"],
+            ),
+            (
+                "game_studio_frontier_run_4tier_showcase_and_market_benchmark",
+                "Push Aureon-OS across all 4 competitive 3D game creation tiers, stitch the 1920x1080 Master Gameplay Proof Reel MP4, validate optical-flow forensics, and benchmark against 8 commercial & AI game platforms.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "per_tier_duration_sec": {"type": "number"},
+                        "use_gpu_art": {"type": "boolean"},
+                        "allow_live_voice": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_frontier_competitive_game_engine",
+                    fromlist=["run_frontier_4tier_showcase_and_market_benchmark"],
+                ).run_frontier_4tier_showcase_and_market_benchmark(
+                    per_tier_duration_sec=float(a.get("per_tier_duration_sec") or 6.0),
+                    use_gpu_art=bool(a.get("use_gpu_art", True)),
+                    allow_live_voice=bool(a.get("allow_live_voice", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["game_studio", "4tier_showcase", "market_benchmark", "1080p_gameplay"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

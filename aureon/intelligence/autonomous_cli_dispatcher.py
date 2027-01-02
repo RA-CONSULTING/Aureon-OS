@@ -2471,6 +2471,26 @@ def try_autonomous_cli_dispatch(
             "extra": {"organs_probe": pr, "benchmark": bm},
         }
 
+    # 8Z-0b. Frontier 4-Tier Competitive 3D Game Engine & Market Benchmark Info
+    if re.search(r"\b(?:frontier\s+3d\s+game|4[- ]?tier\s+competitive\s+game|game\s+market\s+benchmark)\b", norm, re.I):
+        from aureon.intelligence.sovereign_frontier_competitive_game_engine import (
+            COMPETITIVE_GAME_TIERS,
+            MARKET_COMPETITOR_BENCHMARK_MATRIX,
+        )
+
+        return {
+            "ok": True,
+            "mode": "frontier_competitive_game_tiers",
+            "reply": (
+                f"## Aureon Frontier 4-Tier Competitive 3D WebGL 2.0 PBR Game Engine\n"
+                f"- **Tiers Available:** `{len(COMPETITIVE_GAME_TIERS)}` (Esports 3D Bullet-Hell -> AA Tactical Mech PBR -> 6-DoF Volumetric Canyon -> Polyglot AAA Boss Raid)\n"
+                f"- **Market Competitors Benchmarked:** `{len(MARKET_COMPETITOR_BENCHMARK_MATRIX)}` platforms · Run `aureon.cmd game showcase` for full 1080p live gameplay video proof."
+            ),
+            "tools": ["game_studio_frontier_list_tiers_and_competitors"],
+            "sources": ["skills/aureon-frontier-competitive-game-engine/SKILL.md"],
+            "extra": {"tiers": list(COMPETITIVE_GAME_TIERS.keys())},
+        }
+
     # 8Z-1. Whole-Repository System & Capability Atlas
     if _WHOLE_REPO_ATLAS_RE.search(norm):
         from aureon.intelligence.sovereign_repo_atlas_and_unified_game_studio import (
