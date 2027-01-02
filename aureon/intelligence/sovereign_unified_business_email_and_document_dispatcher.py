@@ -580,15 +580,24 @@ def render_coherent_corporate_email_bodies(
         )
         links_plain = "\n\nDirect Reference & Verification Links:\n" + "\n".join(f"  * {lk['label']}: {lk['url']}" for lk in smart_links)
 
+    from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+        SovereignCorporateBrandAndMetadataAuthority,
+    )
+
+    brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(sender_addr)
     opt_out_html = (
-        f"<div style='font-size:11px;color:#94a3b8;margin-top:11px;'>Corporate B2B correspondence from R&amp;A Consulting and Brokerage Services Ltd (Companies House NI696693, 1 Quadrant Place, Belfast, BT12 4HX). To opt out permanently, reply &ldquo;unsubscribe&rdquo; to {html_lib.escape(sender_addr)}; every request is actioned automatically.</div>"
+        f"<div style='font-size:11px;color:#64748b;margin-top:11px;line-height:1.48;'>"
+        f"<strong>UK Statutory &amp; Data Protection Disclosure:</strong> {html_lib.escape(brand['trading_disclosure_line'])} "
+        f"Processed under UK GDPR, Data Protection Act 2018 (DPA 2018), Data (Use and Access) Act 2025 (DUAA 2025) &amp; PECR Reg. 22 corporate-subscriber legitimate interests. "
+        f"Privacy Notice &amp; DSAR Rights: <a href='{html_lib.escape(brand['privacy_policy_url'])}' style='color:#0284c7;'>{html_lib.escape(brand['privacy_policy_url'])}</a>. "
+        f"To opt out permanently, reply &ldquo;unsubscribe&rdquo; to {html_lib.escape(sender_addr)}.</div>"
         if include_opt_out
-        else ""
+        else f"<div style='font-size:11px;color:#64748b;margin-top:11px;'>{html_lib.escape(brand['trading_disclosure_line'])} &middot; <a href='{html_lib.escape(brand['privacy_policy_url'])}' style='color:#0284c7;'>UK GDPR Privacy Notice</a></div>"
     )
     opt_out_plain = (
-        f"\n\n--\nTo opt out permanently, reply 'unsubscribe' to {sender_addr}. Every request is actioned automatically."
+        f"\n\n--\n{brand['trading_disclosure_line']}\nUK GDPR, Data Protection Act 2018 & DUAA 2025 Privacy Notice: {brand['privacy_policy_url']}\nTo opt out permanently under PECR Reg. 22 / UK GDPR Art. 21, reply 'unsubscribe' to {sender_addr}."
         if include_opt_out
-        else ""
+        else f"\n\n--\n{brand['trading_disclosure_line']}\nUK GDPR & Data Protection Act 2018 Privacy Notice: {brand['privacy_policy_url']}"
     )
 
     html_body = f"""<!doctype html>
@@ -597,9 +606,16 @@ def render_coherent_corporate_email_bodies(
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="650" cellspacing="0" cellpadding="0" style="max-width:650px;width:100%;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
-        <tr><td style="background:#07131f;padding:22px 28px;border-bottom:3px solid #d4a648;">
-          <div style="font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:#d4a648;font-weight:700;">Aureon Zorza Technologies &middot; R&amp;A Consulting (NI696693) &middot; Innovate NI Silver Innovator</div>
-          <div style="font-size:17.5px;color:#f8fafc;font-weight:700;margin-top:5px;">{html_lib.escape(subject)}</div>
+        <tr><td style="background:#07131f;padding:20px 28px;border-bottom:3px solid #d4a648;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+            <td style="vertical-align:middle;">
+              <div style="font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:#d4a648;font-weight:700;">{html_lib.escape(brand['brand_display_name'])} &middot; NI696693 &middot; Innovate NI Silver</div>
+              <div style="font-size:17px;color:#f8fafc;font-weight:700;margin-top:5px;">{html_lib.escape(subject)}</div>
+            </td>
+            <td align="right" style="vertical-align:middle;padding-left:14px;white-space:nowrap;">
+              <img src="{brand['primary_logo_data_uri']}" alt="{html_lib.escape(brand['brand_display_name'])}" width="96" style="display:inline-block;height:auto;max-height:46px;border-radius:4px;border:1px solid #243554;" />
+            </td>
+          </tr></table>
         </td></tr>
         <tr><td style="padding:26px 28px 20px;">
           <p style="margin:0 0 14px;color:#0f172a;font-size:15px;font-weight:600;">{html_lib.escape(salutation)}</p>
@@ -666,6 +682,18 @@ def dispatch_unified_autonomous_business_email(
     db_path: Path | str | None = None,
 ) -> Dict[str, Any]:
     """Polish (3 layers), package PDFs/documents/links, and send LIVE via optimal corporate domain mailbox (+BCC Director)."""
+    from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+        PRIVACY_POLICY_PUBLIC_URL,
+        SovereignLegalComplianceGRCDB,
+    )
+
+    if SovereignLegalComplianceGRCDB().is_suppressed(to):
+        return {
+            "ok": False,
+            "blocked": True,
+            "error": f"Recipient {to} is permanently suppressed under UK GDPR Art. 17/21 & PECR Reg. 22 ledger.",
+        }
+
     resolved_intent = classify_communication_intent(
         explicit_intent=intent,
         opportunity_title=opportunity_title or subject,
@@ -743,6 +771,7 @@ def dispatch_unified_autonomous_business_email(
         "X-Aureon-Coherence-Policy": UNIFIED_EMAIL_COHERENCE_POLICY["policy_id"],
         "X-Aureon-Intent": resolved_intent,
         "X-Aureon-Company-Number": "NI696693",
+        "X-Aureon-UK-GDPR-Privacy-Notice": PRIVACY_POLICY_PUBLIC_URL,
         **(extra_headers or {}),
     }
     send_res = send_custom_domain_email(

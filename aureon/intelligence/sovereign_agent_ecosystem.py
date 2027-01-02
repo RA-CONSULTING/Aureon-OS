@@ -326,6 +326,8 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
         "competitor_benchmark": "ServiceNow SecOps · CyberArk · Okta",
         "goal": "Verify zero-secret DPAPI vault posture, intrinsic self-governance veto checks, and SHA-256 integrity.",
         "mission_tools": [
+            ("legal_get_live_corporate_metadata_and_logos", {}),
+            ("legal_benchmark_enterprise_competitors", {}),
             ("business_credential_vault_status", {}),
             ("self_governance_evaluate", {"subject": "Audit company website and triage business inbox safely"}),
             ("skill:skill_sha_256_checksum_aureon_sovereign", {}),
@@ -421,7 +423,7 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S08_finance_erp_risk"
     if any(k in n for k in ("commerce_", "helpdesk", "agile_sprint", "workflow_dag", "commercial_ecosystem", "revenue_war_room", "quote_to_cash", "mission_control", "grants_vc_", "global_outreach_")):
         return "S06_crm_sales_rpa"
-    if any(k in n for k in ("vault", "governance", "security", "sha_256", "firewall")):
+    if any(k in n for k in ("vault", "governance", "security", "sha_256", "firewall", "legal_", "gdpr", "privacy")):
         return "S12_security_vault_trust"
     if any(k in n for k in ("borg", "spore", "mcp_", "skill_md", "nine_clone", "hnc_mirror_arena")):
         return "S14_p2p_swarm_mcp_borg"

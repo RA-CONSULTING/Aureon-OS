@@ -648,6 +648,99 @@ class UnifiedToolbox:
                 ["office", "visio", "miro", "org_chart", "bpmn", "flowchart", "svg"],
             ),
             (
+                "legal_get_live_corporate_metadata_and_logos",
+                "Return R&A Consulting Ltd's (NI696693) live cited corporate metadata from COMPANY.md, SHA-256 metadata fingerprint, UK GDPR/DPA 2018/DUAA 2025/PECR statutory disclosures, and official multi-brand logo PNG paths (Aureon Zorza, R&A Consulting, SRC Engineering, Innovate NI Silver).",
+                {"type": "object", "properties": {"division_or_intent": {"type": "string"}}, "required": []},
+                lambda a: (
+                    __import__(
+                        "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                        fromlist=["SovereignCorporateBrandAndMetadataAuthority"],
+                    ).SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(str(a.get("division_or_intent") or ""))
+                    if a.get("division_or_intent")
+                    else __import__(
+                        "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                        fromlist=["SovereignCorporateBrandAndMetadataAuthority"],
+                    ).SovereignCorporateBrandAndMetadataAuthority.get_live_corporate_metadata()
+                ),
+                ["legal", "gdpr", "metadata", "logos", "brand", "ni696693"],
+            ),
+            (
+                "legal_benchmark_enterprise_competitors",
+                "Automatically benchmark Aureon's Sovereign Legal & UK GDPR/DPA 2018/DUAA 2025 Enterprise Suite against 10 global legal-tech & GRC leaders (OneTrust, TrustArc, Ironclad, DocuSign CLM, Harvey AI, Luminance, CoCounsel, Vanta, Drata, Clio — £91,400/yr avoided).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                    fromlist=["benchmark_against_legal_tech_competitors"],
+                ).benchmark_against_legal_tech_competitors(),
+                ["legal", "benchmark", "onetrust", "ironclad", "harvey", "vanta"],
+            ),
+            (
+                "legal_generate_uk_contract_or_policy",
+                "Forge an official-logo-branded, UK/Northern Ireland-law governed, Ed25519-sealed legal agreement or GDPR policy (.docx + .pdf) across 6 templates: UK Privacy Policy, Art. 28 DPA, UK MSA, Mutual NDA, PECR LIA + AI DPIA, or Trading Disclosures Register.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "template_type": {"type": "string"},
+                        "counterparty": {"type": "string"},
+                        "division_or_intent": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                    fromlist=["generate_uk_legal_contract_or_policy"],
+                ).generate_uk_legal_contract_or_policy(
+                    template_type=str(a.get("template_type") or "UK_PRIVACY_AND_DATA_PROTECTION_POLICY"),
+                    counterparty=str(a.get("counterparty") or "All Corporate Stakeholders"),
+                    division_or_intent=str(a.get("division_or_intent") or "aureon_zorza"),
+                ),
+                ["legal", "clm", "contract", "gdpr", "dpa", "msa", "nda", "privacy_policy"],
+            ),
+            (
+                "legal_analyze_contract_clauses_uk_law",
+                "Harvey AI / Luminance parity: scan draft contract text against 10 UK corporate & GDPR playbook rules (uncapped liability, foreign jurisdiction, IP giveaway, missing NI696693 or UK GDPR clauses) and return auto-redlined UK-law text.",
+                {"type": "object", "properties": {"contract_text": {"type": "string"}}, "required": ["contract_text"]},
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                    fromlist=["analyze_and_redline_contract_uk_law"],
+                ).analyze_and_redline_contract_uk_law(str(a["contract_text"])),
+                ["legal", "redline", "clauses", "risk", "uk_law", "luminance"],
+            ),
+            (
+                "legal_process_gdpr_dsar_or_suppression",
+                "OneTrust DSAR parity: process a UK GDPR Art. 15-22 / DUAA 2025 Subject Rights or PECR Reg. 22 Opt-Out request with a 30-day statutory SLA ledger entry and immediate permanent email suppression.",
+                {
+                    "type": "object",
+                    "properties": {"subject_email": {"type": "string"}, "request_type": {"type": "string"}},
+                    "required": ["subject_email"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                    fromlist=["SovereignLegalComplianceGRCDB"],
+                ).SovereignLegalComplianceGRCDB().process_dsar_or_erasure_request(
+                    subject_email=str(a["subject_email"]),
+                    request_type=str(a.get("request_type") or "ERASURE_AND_OPT_OUT"),
+                ),
+                ["legal", "gdpr", "dsar", "erasure", "pecr", "suppression"],
+            ),
+            (
+                "legal_run_continuous_uk_compliance_audit_and_revise",
+                "Vanta / Drata parity: audit all 7 Aureon OS layers & 16 agent squads for official logo usage, live metadata currency, UK GDPR/DPA 2018/DUAA 2025/PECR compliance, auto-revise drifted website/privacy.html & CLM policies, and sync Obsidian Note 51.",
+                {
+                    "type": "object",
+                    "properties": {"auto_revise": {"type": "boolean"}, "upload_to_gdrive": {"type": "boolean"}},
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite",
+                    fromlist=["audit_and_auto_revise_all_layers"],
+                ).audit_and_auto_revise_all_layers(
+                    auto_revise=bool(a.get("auto_revise", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["legal", "audit", "gdpr", "dpa", "compliance", "auto_revise", "flagship"],
+            ),
+            (
                 "office_list_document_archetypes",
                 "List Aureon Office Suite v2's 8 Market-Leader Enterprise Document Archetypes (RFP Tender, Commercial SOW/CPQ, R&D Grant, VC Memo, ISO/ASME CAD Spec, Commercial Quote/Invoice, Board Pack, Security Whitepaper) and 10 benchmarked market leaders.",
                 {"type": "object", "properties": {}, "required": []},
@@ -5774,6 +5867,14 @@ class UnifiedToolbox:
                 )
 
                 payload["financial_urgency"] = meter_single_tool_execution_for_toolbox(dur_ms)
+            except Exception:
+                pass
+            try:
+                from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+                    stamp_tool_execution_legal_compliance,
+                )
+
+                payload["uk_legal_compliance"] = stamp_tool_execution_legal_compliance(entry.layer)
             except Exception:
                 pass
             return payload

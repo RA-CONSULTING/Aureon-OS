@@ -892,7 +892,13 @@ def build_enterprise_styled_docx_v2(
     wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
     a_ns = "http://schemas.openxmlformats.org/drawingml/2006/main"
     pic_ns = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+    from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+        SovereignCorporateBrandAndMetadataAuthority,
+    )
 
+    brand_prof = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(blueprint["archetype_id"])
+    logo_badge_p = Path(brand_prof["primary_logo_badge_png"])
+    has_logo = logo_badge_p.is_file()
     has_c_img = bool(creative_png_path and creative_png_path.is_file())
     has_f_img = bool(financial_png_path and financial_png_path.is_file())
 
@@ -1033,9 +1039,23 @@ def build_enterprise_styled_docx_v2(
         ],
     )
 
+    logo_banner_draw = (
+        f"<w:p><w:pPr><w:spacing w:after='50'/></w:pPr><w:r><w:drawing>"
+        f"<wp:inline xmlns:wp='{wp_ns}' distT='0' distB='0' distL='0' distR='0'>"
+        "<wp:extent cx='1900000' cy='760000'/><wp:docPr id='77' name='OfficialBrandLogo'/>"
+        f"<a:graphic xmlns:a='{a_ns}'><a:graphicData uri='{pic_ns}'>"
+        f"<pic:pic xmlns:pic='{pic_ns}'><pic:nvPicPr><pic:cNvPr id='0' name='company_logo.png'/><pic:cNvPicPr/></pic:nvPicPr>"
+        "<pic:blipFill><a:blip r:embed='rIdLogo1'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+        "<pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1900000' cy='760000'/></a:xfrm>"
+        "<a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>"
+        "</wp:inline></w:drawing></w:r></w:p>"
+        if has_logo
+        else ""
+    )
     body_parts: List[str] = [
+        logo_banner_draw,
         cover_banner_xml,
-        p_xml("", size_hp=10, space_after=60),
+        p_xml(brand_prof["uk_gdpr_controller_line"], size_hp=16, color="475569", space_after=60),
         kpi_strip_xml,
         p_xml("1. Executive Summary (Situation · Complication · Resolution)", bold=True, size_hp=26, color="0F172A", space_before=180, space_after=80),
         *[p_xml(par, size_hp=21, color="1E293B", space_after=95) for par in blueprint["scr_paragraphs"]],
@@ -1137,12 +1157,14 @@ def build_enterprise_styled_docx_v2(
         "<Relationship Id='rIdHdr1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/header' Target='header1.xml'/>",
         "<Relationship Id='rIdFtr1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer' Target='footer1.xml'/>",
     ]
+    if has_logo:
+        doc_rels.append("<Relationship Id='rIdLogo1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='media/company_logo.png'/>")
     if has_c_img:
         doc_rels.append("<Relationship Id='rIdImg1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='media/creative_fig1.png'/>")
     if has_f_img:
         doc_rels.append("<Relationship Id='rIdImg2' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='media/financial_fig2.png'/>")
 
-    png_def = "<Default Extension='png' ContentType='image/png'/>" if (has_c_img or has_f_img) else ""
+    png_def = "<Default Extension='png' ContentType='image/png'/>" if (has_logo or has_c_img or has_f_img) else ""
     ct_xml = (
         "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
         "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'>"
@@ -1182,6 +1204,8 @@ def build_enterprise_styled_docx_v2(
             f"<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>{''.join(doc_rels)}</Relationships>",
         )
         zf.writestr("docProps/core.xml", core_xml)
+        if has_logo:
+            zf.writestr("word/media/company_logo.png", logo_badge_p.read_bytes())
         if has_c_img and creative_png_path is not None:
             zf.writestr("word/media/creative_fig1.png", creative_png_path.read_bytes())
         if has_f_img and financial_png_path is not None:
@@ -1208,8 +1232,15 @@ def build_enterprise_mckinsey_pptx_v2(
     financial_png_path: Path | None,
 ) -> Dict[str, Any]:
     """Write an 8-slide McKinsey Pyramid 16:9 `.pptx` with Action Titles, 4-KPI cards, native `<a:tbl>` tables & 2 figures."""
+    from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+        SovereignCorporateBrandAndMetadataAuthority,
+    )
+
     pptx_path.parent.mkdir(parents=True, exist_ok=True)
     contact_sheet_png.parent.mkdir(parents=True, exist_ok=True)
+    ppt_brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(blueprint["archetype_id"])
+    ppt_logo_p = Path(ppt_brand["primary_logo_badge_png"])
+    has_ppt_logo = ppt_logo_p.is_file()
 
     has_c_img = bool(creative_png_path and creative_png_path.is_file())
     has_f_img = bool(financial_png_path and financial_png_path.is_file())
@@ -1394,7 +1425,14 @@ def build_enterprise_mckinsey_pptx_v2(
                 "<a:prstGeom prst='rect'><a:avLst/></a:prstGeom></p:spPr></p:pic>"
             )
 
-        footer_txt = f"R&A Consulting and Brokerage Services Ltd (NI696693)  ·  {blueprint['doc_id']}  ·  Confidential  ·  Slide {sl['num']} of {len(slides)}"
+        if has_ppt_logo and sl["num"] in (1, 8):
+            extra_shapes.append(
+                "<p:pic><p:nvPicPr><p:cNvPr id='88' name='OfficialCompanyLogo'/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>"
+                "<p:blipFill><a:blip r:embed='rIdImgLogo'/><a:stretch><a:fillRect/></a:stretch></p:blipFill>"
+                "<p:spPr><a:xfrm><a:off x='9750000' y='280000'/><a:ext cx='1750000' cy='720000'/></a:xfrm>"
+                "<a:prstGeom prst='rect'><a:avLst/></a:prstGeom></p:spPr></p:pic>"
+            )
+        footer_txt = f"R&A Consulting Ltd (NI696693 · Belfast BT12 4HX) · UK GDPR & DPA 2018 ({ppt_brand['privacy_policy_url']}) · Slide {sl['num']} of {len(slides)}"
         footer_sp = (
             "<p:sp><p:nvSpPr><p:cNvPr id='99' name='Footer'/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>"
             "<p:spPr><a:xfrm><a:off x='685800' y='6350000'/><a:ext cx='10820400' cy='360000'/></a:xfrm></p:spPr>"
@@ -1440,7 +1478,7 @@ def build_enterprise_mckinsey_pptx_v2(
         + "".join(f"<Relationship Id='rId{s['num']}' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide' Target='slides/slide{s['num']}.xml'/>" for s in slides)
         + "</Relationships>"
     )
-    png_def = "<Default Extension='png' ContentType='image/png'/>" if (has_c_img or has_f_img) else ""
+    png_def = "<Default Extension='png' ContentType='image/png'/>" if (has_ppt_logo or has_c_img or has_f_img) else ""
     ct_overrides = ["<Override PartName='/ppt/presentation.xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'/>"]
     for s in slides:
         ct_overrides.append(f"<Override PartName='/ppt/slides/slide{s['num']}.xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.slide+xml'/>")
@@ -1463,6 +1501,8 @@ def build_enterprise_mckinsey_pptx_v2(
         zf.writestr("_rels/.rels", root_rels)
         zf.writestr("ppt/presentation.xml", pres_xml)
         zf.writestr("ppt/_rels/presentation.xml.rels", pres_rels)
+        if has_ppt_logo:
+            zf.writestr("ppt/media/company_logo.png", ppt_logo_p.read_bytes())
         if has_c_img and creative_png_path is not None:
             zf.writestr("ppt/media/creative_slide2.png", creative_png_path.read_bytes())
         if has_f_img and financial_png_path is not None:
@@ -1471,10 +1511,12 @@ def build_enterprise_mckinsey_pptx_v2(
             zf.writestr(f"ppt/slides/slide{s['num']}.xml", slide_xml(s))
             zf.writestr(f"ppt/notesSlides/notesSlide{s['num']}.xml", notes_xml(s))
             extra_rel = ""
+            if has_ppt_logo and s["num"] in (1, 8):
+                extra_rel += "<Relationship Id='rIdImgLogo' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/company_logo.png'/>"
             if s.get("img_rel") == "rIdImgCreative":
-                extra_rel = "<Relationship Id='rIdImgCreative' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/creative_slide2.png'/>"
+                extra_rel += "<Relationship Id='rIdImgCreative' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/creative_slide2.png'/>"
             elif s.get("img_rel") == "rIdImgFinancial":
-                extra_rel = "<Relationship Id='rIdImgFinancial' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/financial_slide6.png'/>"
+                extra_rel += "<Relationship Id='rIdImgFinancial' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/financial_slide6.png'/>"
             zf.writestr(
                 f"ppt/slides/_rels/slide{s['num']}.xml.rels",
                 "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
@@ -1657,21 +1699,36 @@ def build_enterprise_three_page_signed_pdf_v2(
         ax1.set_ylim(0, 1)
         ax1.axis("off")
 
-        # Deep-Navy Top Masthead Banner
+        from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+            SovereignCorporateBrandAndMetadataAuthority,
+        )
+
+        pdf_brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(blueprint["archetype_id"])
+        p_logo1 = Path(pdf_brand["parent_logo_badge_png"])
+        p_logo2 = Path(pdf_brand["primary_logo_badge_png"])
+
+        # Deep-Navy Top Masthead Banner + Official Corporate Logos
         ax1.add_patch(Rectangle((0.0, 0.862), 1.0, 0.138, facecolor="#07131f", edgecolor="none"))
         ax1.add_patch(Rectangle((0.0, 0.857), 1.0, 0.005, facecolor="#d4a648", edgecolor="none"))
-        ax1.text(0.055, 0.972, f"{blueprint['archetype_badge']}  ·  {blueprint['doc_id']}", fontsize=8.0, fontweight="bold", color="#38bdf8", va="top")
-        ax1.text(0.945, 0.972, f"ISSUED: {blueprint['issued_date']}", fontsize=7.6, fontweight="bold", color="#d4a648", ha="right", va="top")
-        title_lines = "\n".join(textwrap.wrap(f"{blueprint['counterparty_org']} — {blueprint['project_title']}", width=56)[:2])
-        ax1.text(0.055, 0.942, title_lines, fontsize=13.2, fontweight="bold", color="#f8fafc", va="top", linespacing=1.22)
+        ax1.text(0.055, 0.974, f"{blueprint['archetype_badge'][:44]}  ·  {blueprint['doc_id']}  ·  {blueprint['issued_date']}", fontsize=7.5, fontweight="bold", color="#38bdf8", va="top")
+        title_lines = "\n".join(textwrap.wrap(f"{blueprint['counterparty_org']} — {blueprint['project_title']}", width=43)[:2])
+        ax1.text(0.055, 0.944, title_lines, fontsize=12.2, fontweight="bold", color="#f8fafc", va="top", linespacing=1.22)
         ax1.text(
             0.055,
             0.878,
-            "R&A Consulting and Brokerage Services Ltd (Companies House NI696693 · Belfast, UK) · Silver Level Innovator, Innovate NI",
-            fontsize=7.7,
+            "R&A Consulting Ltd (NI696693 · Belfast BT12 4HX) · UK GDPR & DPA 2018 · Innovate NI Silver",
+            fontsize=7.3,
             color="#cbd5e1",
             va="top",
         )
+        if p_logo1.is_file():
+            ax_lg1 = fig1.add_axes([0.705, 0.876, 0.110, 0.102], facecolor="#07131f")
+            ax_lg1.imshow(np.array(Image.open(p_logo1).convert("RGB"), dtype=np.uint8, copy=True))
+            ax_lg1.axis("off")
+        if p_logo2.is_file():
+            ax_lg2 = fig1.add_axes([0.823, 0.876, 0.122, 0.102], facecolor="#07131f")
+            ax_lg2.imshow(np.array(Image.open(p_logo2).convert("RGB"), dtype=np.uint8, copy=True))
+            ax_lg2.axis("off")
 
         # 4-Card KPI Strip (y = 0.770..0.842)
         card_w = 0.211
@@ -1825,7 +1882,7 @@ def build_enterprise_three_page_signed_pdf_v2(
             ("Companies House: NI696693 (Inc. 26 April 2023)", False, "#334155"),
             ("Office: 1 Quadrant Place, Belfast, NI, BT12 4HX", False, "#334155"),
             ("Award: Silver Level Innovator, Innovate NI (Jul 2025)", False, "#334155"),
-            ("Trading Divisions: Aureon Zorza · SRC Engineering", False, "#334155"),
+            ("UK GDPR & Privacy: aureonzorzatechnologies.pl/privacy.html", False, "#0369a1"),
         ]
         ly = 0.538
         for txt, bld, col in left_lines:
@@ -1934,11 +1991,22 @@ def build_executive_one_pager_tearsheet_pdf(
         ax.set_ylim(0, 1)
         ax.axis("off")
 
-        # Compact Top Banner
+        from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+            SovereignCorporateBrandAndMetadataAuthority,
+        )
+
+        op_brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(blueprint["archetype_id"])
+        op_logo = Path(op_brand["primary_logo_badge_png"])
+
+        # Compact Top Banner + Official Brand Logo
         ax.add_patch(Rectangle((0, 0.892), 1, 0.108, facecolor="#07131f", edgecolor="none"))
         ax.add_patch(Rectangle((0, 0.888), 1, 0.004, facecolor="#38bdf8", edgecolor="none"))
-        ax.text(0.055, 0.974, f"EXECUTIVE ONE-PAGER TEAR-SHEET  ·  {blueprint['doc_id']}  ·  NI696693", fontsize=7.8, fontweight="bold", color="#d4a648", va="top")
-        ax.text(0.055, 0.946, "\n".join(textwrap.wrap(f"{blueprint['counterparty_org']} — {blueprint['project_title']}", width=60)[:2]), fontsize=12.0, fontweight="bold", color="#f8fafc", va="top")
+        ax.text(0.055, 0.974, f"EXECUTIVE ONE-PAGER TEAR-SHEET  ·  {blueprint['doc_id']}  ·  NI696693  ·  UK GDPR COMPLIANT", fontsize=7.4, fontweight="bold", color="#d4a648", va="top")
+        ax.text(0.055, 0.946, "\n".join(textwrap.wrap(f"{blueprint['counterparty_org']} — {blueprint['project_title']}", width=48)[:2]), fontsize=11.4, fontweight="bold", color="#f8fafc", va="top")
+        if op_logo.is_file():
+            ax_opl = fig.add_axes([0.812, 0.902, 0.133, 0.084], facecolor="#07131f")
+            ax_opl.imshow(np.array(Image.open(op_logo).convert("RGB"), dtype=np.uint8, copy=True))
+            ax_opl.axis("off")
 
         # 4-KPI Strip
         cw = 0.211
@@ -2010,9 +2078,20 @@ def build_linear_commercial_quote_invoice_pdf(
         ax.set_ylim(0, 1)
         ax.axis("off")
 
-        # Linear Top Header
-        ax.text(0.055, 0.946, "PRO-FORMA QUOTE / COMMERCIAL SCHEDULE", fontsize=13.6, fontweight="bold", color="#0f172a", va="top")
-        ax.text(0.055, 0.917, "R&A Consulting and Brokerage Services Ltd (NI696693) · Aureon Zorza & SRC Engineering", fontsize=7.6, color="#475569", va="top")
+        from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+            SovereignCorporateBrandAndMetadataAuthority,
+        )
+
+        qt_brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile(blueprint["archetype_id"])
+        qt_logo = Path(qt_brand["primary_logo_badge_png"])
+
+        # Linear Top Header + Official Brand Logo Badge
+        ax.text(0.055, 0.948, "PRO-FORMA QUOTE & SCHEDULE", fontsize=13.0, fontweight="bold", color="#0f172a", va="top")
+        ax.text(0.055, 0.923, "R&A Consulting Ltd (NI696693 · Belfast BT12 4HX)\nUK GDPR Privacy: aureonzorzatechnologies.pl/privacy.html", fontsize=6.7, color="#475569", va="top", linespacing=1.22)
+        if qt_logo.is_file():
+            ax_qtl = fig.add_axes([0.535, 0.904, 0.125, 0.052], facecolor="#ffffff")
+            ax_qtl.imshow(np.array(Image.open(qt_logo).convert("RGB"), dtype=np.uint8, copy=True))
+            ax_qtl.axis("off")
         ax.add_patch(FancyBboxPatch((0.675, 0.908), 0.270, 0.042, boxstyle="round,pad=0.005", facecolor="#07131f", edgecolor="#0284c7", lw=1.0))
         ax.text(0.810, 0.929, f"QUOTE #{blueprint['doc_id']}", fontsize=7.6, fontweight="bold", color="#38bdf8", ha="center", va="center")
         ax.plot([0.055, 0.945], [0.892, 0.892], color="#0f172a", lw=1.4)
@@ -2086,6 +2165,7 @@ def audit_enterprise_document_pack_layout_quality(deliverables: Dict[str, str]) 
             checks["docx_has_styles_xml"] = "word/styles.xml" in names
             checks["docx_has_running_header_footer"] = {"word/header1.xml", "word/footer1.xml"}.issubset(names)
             checks["docx_embeds_creative_and_financial_figures"] = "word/media/creative_fig1.png" in names
+            checks["docx_embeds_official_company_logo"] = "word/media/company_logo.png" in names
 
     xlsx_p = Path(str(deliverables.get("xlsx_path") or ""))
     if xlsx_p.is_file():
@@ -2104,6 +2184,7 @@ def audit_enterprise_document_pack_layout_quality(deliverables: Dict[str, str]) 
             s3 = zf.read("ppt/slides/slide3.xml").decode("utf-8", errors="replace") if "ppt/slides/slide3.xml" in zf.namelist() else ""
             checks["pptx_is_8_slide_mckinsey_pyramid"] = pv.get("slides", 0) == 8 and pv.get("notes_slides", 0) == 8
             checks["pptx_has_native_ooxml_tables"] = "<a:tbl>" in s3
+            checks["pptx_embeds_official_company_logo"] = "ppt/media/company_logo.png" in zf.namelist()
 
     for k, expected_min_pages in (("brief_pdf_path", 3), ("one_pager_pdf_path", 1), ("commercial_quote_pdf_path", 1)):
         fp = Path(str(deliverables.get(k) or ""))

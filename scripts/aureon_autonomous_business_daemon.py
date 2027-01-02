@@ -42,6 +42,7 @@ def main() -> int:
     ap.add_argument("--global-web-outreach", action="store_true", help="Run 4-Team Global Web Outreach & Universal Autonomous Web-Application Program inside Docker Chrome VM")
     ap.add_argument("--financial-urgency", action="store_true", help="Synchronize live hardware/company operating burn, SumUp cash position, 3 live SumUp checkout offers & 7-layer urgency beacon")
     ap.add_argument("--office-creative-unity", action="store_true", help="Drain & fulfill multi-squad Agent Work Orders across Office Suite & Creative Studio (Best-of-N visuals embedded in Best-Version docs)")
+    ap.add_argument("--legal-compliance-audit", action="store_true", help="Continuously audit & auto-revise 7-layer UK GDPR/DPA 2018/DUAA 2025/PECR policies, website privacy.html, official brand logos & live metadata")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -206,6 +207,23 @@ def main() -> int:
                 "ok": su.get("ok"),
                 "verdict": su.get("verdict"),
                 "task_bus": su.get("task_bus_summary"),
+            }
+        if args.legal_compliance_audit or cycle == 1 or cycle % 2 == 0:
+            from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+                audit_and_auto_revise_all_layers,
+            )
+
+            lg = audit_and_auto_revise_all_layers(
+                auto_revise=True,
+                forge_all_6_legal_packs=(cycle == 1),
+                upload_to_gdrive=False,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["legal_uk_gdpr_watchdog"] = {
+                "ok": lg.get("ok"),
+                "verdict": lg.get("verdict"),
+                "compliance_score": lg.get("compliance_score"),
+                "website_privacy_revisions": (lg.get("website_privacy_sync") or {}).get("revisions_applied", 0),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

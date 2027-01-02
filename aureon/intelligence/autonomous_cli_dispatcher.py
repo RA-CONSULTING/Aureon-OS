@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_LEGAL_AND_UK_GDPR_SUITE_RE = re.compile(
+    r"\b(?:legal\s+software\s+solution\s+enterprise\s+suite|"
+    r"(?:uk\s+regulat\w*|gdpr|dpa\s*2018|priv\w*\s+policy).*(?:legal|logo|meta\s*data|audit)|"
+    r"sovereign\s+legal\s+(?:and\s+uk\s+gdpr\s+)?suite)\b",
+    re.I,
+)
+
 _OFFICE_AND_CREATIVE_UNITY_RE = re.compile(
     r"\b(?:office\s+suite\s+needs\s+to\s+be\s+getting\s+tasks|"
     r"office\s+suites?\s+documents?\s+need\s+updated\s+and\s+enhanced|"
@@ -1696,6 +1703,32 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-LEGAL. Sovereign Legal, Official Brand Logo & UK GDPR/DPA 2018/DUAA 2025 Enterprise Suite
+    if _LEGAL_AND_UK_GDPR_SUITE_RE.search(norm):
+        from aureon.intelligence.sovereign_legal_and_uk_gdpr_enterprise_suite import (
+            audit_and_auto_revise_all_layers,
+        )
+
+        lg = audit_and_auto_revise_all_layers(auto_revise=True, upload_to_gdrive=allow_network)
+        bm = lg["competitor_benchmark"]
+        reply = (
+            f"## Aureon Sovereign Legal, Brand Logo & UK GDPR Enterprise Suite — **{lg['verdict']}**\n"
+            f"- **7-Layer Compliance & Auto-Revision:** `{lg['compliance_score']}%` across all 7 OS layers · Metadata Fingerprint `{lg['corporate_metadata']['metadata_fingerprint'][:12]}`\n"
+            f"- **10-Competitor Legal-Tech Benchmark:** `{bm['parity_pct']}%` parity (£{bm['annual_legal_saas_avoided_gbp']:,}/yr SaaS avoided across OneTrust, Ironclad, Harvey AI, Luminance, Vanta & Drata)"
+        )
+        return {
+            "ok": bool(lg.get("ok")),
+            "mode": "sovereign_legal_and_uk_gdpr_suite",
+            "reply": reply,
+            "tools": [
+                "legal_run_continuous_uk_compliance_audit_and_revise",
+                "legal_get_live_corporate_metadata_and_logos",
+                "legal_benchmark_enterprise_competitors",
+            ],
+            "sources": [str((lg.get("studio_ui") or {}).get("html_path") or ""), str(lg.get("showcase_png") or "")],
+            "extra": {"legal_suite": lg},
         }
 
     # 8T-000000. Sovereign Agent-Driven Office Suite & Creative Studio Unity Hub

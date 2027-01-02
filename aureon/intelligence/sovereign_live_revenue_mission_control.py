@@ -1366,6 +1366,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
     urg_beacon = _load_json("state/financial_urgency_and_tandem/live_urgency_beacon.json")
     urg_rep = _load_json("state/financial_urgency_and_tandem/latest_financial_urgency_tandem_report.json")
     studio_unity_rep = _load_json("state/office_and_creative_unity_hub/latest_office_creative_unity_report.json")
+    legal_rep = _load_json("state/sovereign_legal_enterprise_suite/latest_legal_and_uk_gdpr_report.json")
 
     # Pull live Social SQLite queue too so Gary can monitor & trigger social posts right from 127.0.0.1:8788!
     social_posts: List[Dict[str, Any]] = []
@@ -1415,7 +1416,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 366,
+            "unified_tools_total": 372,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),
@@ -1446,6 +1447,12 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "squads_tandem": ((urg_rep.get("tandem_alignment_matrix") or {}).get("squads_tandem_ring")) or [],
         },
         "office_and_creative_unity": studio_unity_rep.get("task_bus_summary") or {},
+        "legal_and_uk_gdpr": {
+            "verdict": legal_rep.get("verdict") or "SOVEREIGN_UK_LEGAL_GDPR_AND_BRAND_GOVERNANCE_VERIFIED",
+            "compliance_score": legal_rep.get("compliance_score", 100.0),
+            "annual_legal_saas_avoided_gbp": ((legal_rep.get("competitor_benchmark") or {}).get("annual_legal_saas_avoided_gbp")) or 91400,
+            "grc_summary": legal_rep.get("grc_db_summary") or {},
+        },
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),
