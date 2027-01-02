@@ -3295,17 +3295,17 @@ def publish_enterprise_software_storefront_to_website(
     *,
     website_root: Path | None = None,
 ) -> Dict[str, Any]:
-    """Publish manufactured Enterprise Software Free Trials, Setup Walkthrough PDFs & SumUp links to `website/software/`."""
+    """Publish manufactured Enterprise Software Free Trials, Setup Walkthrough PDFs & SumUp links to `website/software/` using the canonical v45 institutional design system and strict external-only CSP (`style-src 'self'; script-src 'self'`)."""
     wroot = Path(website_root) if website_root is not None else (REPO_ROOT / "website")
     soft_dir = wroot / "software"
     dl_dir = soft_dir / "downloads"
     dl_dir.mkdir(parents=True, exist_ok=True)
-    brand = SovereignCorporateBrandAndMetadataAuthority.resolve_brand_profile("aureon_zorza")
 
     copied_downloads: List[str] = []
     cards_html: List[str] = []
     table_rows_html: List[str] = []
     ld_items: List[Dict[str, Any]] = []
+    bundle_total_gbp = sum(float(p["price_gbp"]) for p in products)
 
     for idx, p in enumerate(products, start=1):
         t_src = Path(p["trial_zip_path"])
@@ -3338,204 +3338,744 @@ def publish_enterprise_software_storefront_to_website(
             }
         )
 
+        lang_badge = html_lib.escape(str(p["native_lang"]).upper())
+        price_fmt = f"{float(p['price_gbp']):,.0f}"
         cards_html.append(
-            f"""      <article class="prod-card">
-        <div class="prod-top">
-          <span class="pill">{html_lib.escape(p['category'])}</span>
-          <span class="mono">v{html_lib.escape(p['version'])} · 7/7 Verified</span>
-        </div>
-        <h2>{html_lib.escape(p['title'])}</h2>
-        <p class="prod-desc">{html_lib.escape(p['tagline'])}</p>
-        <ul class="spec-list">
-          <li><strong>14-Day Free Trial:</strong> Full local HTTP/SQLite/UI stack ({int(p['trial_record_cap'])} live records · zero cloud lock-in).</li>
-          <li><strong>Compiled Native Engine:</strong> High-speed <code>{html_lib.escape(str(p['native_lang']).upper())}</code> binary + SHA-256 tamper-chained audit log.</li>
-          <li><strong>Enterprise Edition (£{float(p['price_gbp']):,.0f} GBP):</strong> Unlimited capacity unlocked offline via RFC 8032 Ed25519 key.</li>
-        </ul>
-        <div class="cta-row">
-          <a class="btn-trial" href="downloads/{html_lib.escape(t_name)}" download>Download 14-Day Free Trial (.zip)</a>
-          <a class="btn-buy" href="{html_lib.escape(p['sumup_checkout_url'])}" target="_blank" rel="noopener noreferrer">Buy Enterprise (£{float(p['price_gbp']):,.0f})</a>
-          <a class="btn-sec" href="downloads/{html_lib.escape(d_name)}" target="_blank" rel="noopener noreferrer">Setup Walkthrough (PDF)</a>
-        </div>
-      </article>"""
+            f"""          <article class="sf-suite-card">
+            <header class="sf-suite-ribbon">
+              <span class="sf-suite-cat">{html_lib.escape(p['category'])}</span>
+              <span class="sf-suite-badge">v{html_lib.escape(p['version'])} &middot; 7/7 VERIFIED</span>
+            </header>
+            <div class="sf-suite-body">
+              <div class="sf-suite-code">SUITE 0{idx} &middot; {lang_badge} NATIVE KERNEL</div>
+              <h3>{html_lib.escape(p['title'])}</h3>
+              <p class="sf-suite-tagline">{html_lib.escape(p['tagline'])}</p>
+              <dl class="sf-spec-dl">
+                <div><dt>14-day trial</dt><dd>&pound;0 evaluation archive ({int(p['trial_record_cap'])} live records &middot; zero cloud dependency)</dd></div>
+                <div><dt>Native stack</dt><dd>Compiled <code>{lang_badge}</code> analytics binary + Python 3.11 HTTP/JSON + SQLite WAL</dd></div>
+                <div><dt>Enterprise licence</dt><dd><strong>&pound;{price_fmt} GBP</strong> single-organisation unlock via offline RFC 8032 Ed25519 key</dd></div>
+                <div><dt>Evidence state</dt><dd>Company-built &middot; 7 automated build, lint, HTTP E2E &amp; licence gates passed</dd></div>
+              </dl>
+              <div class="sf-suite-actions">
+                <a class="btn primary" href="downloads/{html_lib.escape(t_name)}" download>Download 14-day trial (.zip)</a>
+                <a class="btn" href="{html_lib.escape(p['sumup_checkout_url'])}" target="_blank" rel="noopener noreferrer">Buy enterprise (&pound;{price_fmt})</a>
+                <a class="btn" href="downloads/{html_lib.escape(d_name)}" target="_blank" rel="noopener noreferrer">Datasheet &amp; setup (PDF)</a>
+              </div>
+            </div>
+          </article>"""
         )
 
         table_rows_html.append(
-            f"""              <tr>
-                <th>{html_lib.escape(p['short_name'])}<div class="sub"><code>{html_lib.escape(p['slug'])}</code></div></th>
-                <td>{html_lib.escape(p['category'])}<div class="sub">Native <code>{html_lib.escape(str(p['native_lang']).upper())}</code> + Python 3.11+ + SQLite WAL + Docker</div></td>
-                <td><strong>£0 Free Trial</strong> ({int(p['trial_days'])}d) / <strong>£{float(p['price_gbp']):,.0f}</strong> Enterprise</td>
-                <td><a href="downloads/{html_lib.escape(t_name)}" download>Free Trial ZIP</a> · <a href="downloads/{html_lib.escape(d_name)}" target="_blank" rel="noopener noreferrer">Walkthrough PDF</a> · <a href="../booking/">Book Demo</a></td>
-              </tr>"""
+            f"""                  <tr>
+                    <th scope="row"><strong>{html_lib.escape(p['short_name'])}</strong><div class="sf-cell-sub"><code>{html_lib.escape(p['slug'])}</code></div></th>
+                    <td>{html_lib.escape(p['category'])}<div class="sf-cell-sub">Compiled <code>{lang_badge}</code> + Python 3.11+ + SQLite WAL + Docker Compose</div></td>
+                    <td><strong>&pound;0 Free Trial</strong> ({int(p['trial_days'])} days, {int(p['trial_record_cap'])} records)<div class="sf-cell-sub"><strong>&pound;{price_fmt} GBP</strong> Enterprise (unlimited offline Ed25519 key)</div></td>
+                    <td><div class="sf-row-links"><a href="downloads/{html_lib.escape(t_name)}" download>Free Trial (.zip)</a><a href="downloads/{html_lib.escape(d_name)}" target="_blank" rel="noopener noreferrer">Walkthrough (PDF)</a><a href="{html_lib.escape(p['sumup_checkout_url'])}" target="_blank" rel="noopener noreferrer">SumUp Checkout &nearr;</a></div></td>
+                  </tr>"""
         )
 
     jsonld = json.dumps(
         {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
-            "name": "Enterprise Software Solutions & 14-Day Free Trials | Aureon Zorza Technologies",
+            "name": "Enterprise Software Appliances & 14-Day Free Trials | Aureon Zorza Technologies",
             "url": "https://aureonzorzatechnologies.pl/software/",
             "inLanguage": "en-GB",
+            "isPartOf": {
+                "@type": "WebSite",
+                "name": "Aureon Zorza Technologies",
+                "url": "https://aureonzorzatechnologies.pl/",
+            },
+            "publisher": {
+                "@type": "Organization",
+                "name": "R&A Consulting and Brokerage Services Ltd",
+                "identifier": "NI696693",
+            },
             "mainEntity": {"@type": "ItemList", "itemListElement": ld_items},
         },
+        indent=2,
         ensure_ascii=False,
     )
 
+    software_css = """/* Aureon v45 Institutional Software Storefront styles (strict CSP external stylesheet). */
+body.platform-record-page .platform-record-facts strong {
+  color: #07131f !important;
+}
+
+.sf-suite-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+  margin-top: 2rem;
+}
+
+@media (max-width: 1080px) {
+  .sf-suite-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sf-suite-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid rgba(7, 19, 31, 0.14);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(7, 19, 31, 0.07);
+}
+
+.sf-suite-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.9rem 1.3rem;
+  background: #071522;
+  border-bottom: 1px solid rgba(231, 189, 99, 0.28);
+}
+
+.sf-suite-cat {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #f0d083;
+}
+
+.sf-suite-badge {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  background: rgba(99, 216, 191, 0.14);
+  border: 1px solid rgba(99, 216, 191, 0.44);
+  color: #8fe7cc;
+  white-space: nowrap;
+}
+
+.sf-suite-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 1.45rem 1.45rem 1.55rem;
+  color: #0f172a;
+}
+
+.sf-suite-code {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #7c5816;
+  margin-bottom: 0.45rem;
+}
+
+.sf-suite-body h3 {
+  margin: 0 0 0.65rem;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: clamp(1.28rem, 1.15rem + 0.45vw, 1.52rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #07131f !important;
+}
+
+.sf-suite-tagline {
+  margin: 0 0 1.1rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: #334155 !important;
+}
+
+.sf-spec-dl {
+  margin: 0 0 1.3rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sf-spec-dl > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0.58rem 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .sf-spec-dl > div {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+}
+
+.sf-spec-dl dt {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569 !important;
+}
+
+.sf-spec-dl dd {
+  margin: 0;
+  color: #0f172a !important;
+}
+
+.sf-spec-dl code {
+  font-size: 0.78rem;
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #07131f;
+}
+
+.sf-suite-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.sf-tabs {
+  margin-top: 1.5rem;
+}
+
+.sf-tablist {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.35rem;
+  border-bottom: 1px solid rgba(7, 19, 31, 0.18);
+  scroll-snap-type: inline proximity;
+}
+
+.sf-tablist button {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  background: transparent;
+  color: #475569;
+  border: none;
+  padding: 0.78rem 1.05rem;
+  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sf-tablist button[aria-selected="true"] {
+  color: #07131f;
+}
+
+.sf-tablist button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #07131f;
+}
+
+.sf-tab-inner {
+  padding-top: 1.35rem;
+}
+
+.sf-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  container-type: inline-size;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(7, 19, 31, 0.06);
+}
+
+.sf-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  --label-2: "Architecture & Runtime";
+  --label-3: "Trial & Enterprise Licensing";
+  --label-4: "Downloads & Checkout";
+}
+
+.sf-table caption {
+  text-align: left;
+  padding: 0.85rem 1.1rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.sf-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: #071522;
+}
+
+.sf-table thead th {
+  color: #f8fafc !important;
+  font-weight: 700;
+  padding: 0.9rem 1.05rem;
+  text-align: left;
+  border-bottom: 2px solid #10263a;
+}
+
+.sf-table tbody th,
+.sf-table tbody td {
+  padding: 0.95rem 1.05rem;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+  color: #0f172a !important;
+  background: #ffffff;
+}
+
+.sf-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #f8fafc !important;
+  min-width: 210px;
+}
+
+.sf-cell-sub {
+  font-size: 0.8rem;
+  color: #475569 !important;
+  margin-top: 0.22rem;
+}
+
+.sf-row-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
+}
+
+.sf-row-links a {
+  color: #07131f !important;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@container (width < 640px) {
+  .sf-table,
+  .sf-table thead,
+  .sf-table tbody,
+  .sf-table tr,
+  .sf-table th,
+  .sf-table td {
+    display: block;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .sf-table thead {
+    display: none;
+  }
+
+  .sf-table tr {
+    margin-block-end: 0.85rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.45rem;
+  }
+
+  .sf-table tbody th {
+    position: static;
+    min-width: 0;
+    border-radius: 6px;
+  }
+
+  .sf-table td:nth-child(2)::before {
+    content: var(--label-2) ": ";
+    font-weight: 700;
+    display: block;
+    color: #334155;
+  }
+
+  .sf-table td:nth-child(3)::before {
+    content: var(--label-3) ": ";
+    font-weight: 700;
+    display: block;
+    color: #334155;
+  }
+
+  .sf-table td:nth-child(4)::before {
+    content: var(--label-4) ": ";
+    font-weight: 700;
+    display: block;
+    color: #334155;
+  }
+}
+
+.sf-step-grid,
+.sf-market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 1.15rem;
+}
+
+.sf-step-card,
+.sf-market-card {
+  background: #ffffff;
+  border: 1px solid rgba(7, 19, 31, 0.14);
+  border-radius: 12px;
+  padding: 1.3rem 1.35rem;
+  color: #0f172a;
+}
+
+.sf-step-num {
+  display: inline-block;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #7c5816;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  padding: 0.15rem 0.58rem;
+  margin-bottom: 0.6rem;
+}
+
+.sf-step-card h3,
+.sf-market-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.08rem;
+  color: #07131f !important;
+}
+
+.sf-step-card p,
+.sf-market-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #334155 !important;
+}
+
+.sf-cmd {
+  display: block;
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: #071522;
+  color: #8fe7cc;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.79rem;
+  overflow-x: auto;
+}
+"""
+
+    software_js = """(() => {
+  "use strict";
+  const tabs = [...document.querySelectorAll('.sf-tablist [role="tab"]')];
+  const panels = [...document.querySelectorAll('.sf-tabs [role="tabpanel"]')];
+  if (!tabs.length || !panels.length) return;
+
+  if (!("onbeforematch" in HTMLElement.prototype)) {
+    panels.forEach((p, i) => {
+      if (i > 0) p.setAttribute("hidden", "");
+    });
+  }
+
+  function selectTab(target) {
+    tabs.forEach((t, i) => {
+      const active = t === target;
+      t.setAttribute("aria-selected", String(active));
+      t.toggleAttribute("focusgroupstart", active);
+      const panel = panels[i];
+      if (!panel) return;
+      if (active) {
+        panel.removeAttribute("hidden");
+        panel.setAttribute("tabindex", "0");
+        t.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else {
+        panel.setAttribute("hidden", "onbeforematch" in HTMLElement.prototype ? "until-found" : "");
+        panel.removeAttribute("tabindex");
+      }
+    });
+  }
+
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => selectTab(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const next = tabs[(i + 1) % tabs.length];
+        next.focus();
+        selectTab(next);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const prev = tabs[(i - 1 + tabs.length) % tabs.length];
+        prev.focus();
+        selectTab(prev);
+      }
+    });
+  });
+
+  panels.forEach((p, i) => {
+    p.addEventListener("beforematch", () => selectTab(tabs[i]));
+  });
+})();
+"""
+
     page_html = f"""<!doctype html>
-<html lang="en-GB">
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Enterprise Software Solutions &amp; Free Trials | Aureon Zorza Technologies (NI696693)</title>
-  <meta name="description" content="Download 14-day free evaluation trials or purchase sovereign self-hosted UK GDPR, FinOps, and AI Agent Observability enterprise software built by Aureon Zorza Technologies." />
-  <link rel="canonical" href="https://aureonzorzatechnologies.pl/software/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Aureon Zorza Technologies" />
-  <meta property="og:title" content="Enterprise Software Solutions &amp; 14-Day Free Trials | Aureon Zorza Technologies" />
-  <meta property="og:description" content="Self-hosted corporate enterprise software suites with SQLite WAL, native compiled analytics, step-by-step setup walkthroughs, and offline Ed25519 licensing." />
-  <meta property="og:url" content="https://aureonzorzatechnologies.pl/software/" />
-  <script type="application/ld+json">{jsonld}</script>
-  <style>
-    :root {{ --bg:#07101f; --surface:#0f1d35; --surface2:#162847; --border:#273e63; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; }}
-    * {{ box-sizing:border-box; }}
-    body {{ margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }}
-    .wrap {{ max-width:1300px; margin:0 auto; padding:1.6rem 1.4rem 3.4rem; display:flex; flex-direction:column; gap:1.4rem; }}
-    header {{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; border-bottom:1px solid var(--border); padding-bottom:1.15rem; }}
-    .brand {{ display:flex; align-items:center; gap:0.95rem; }}
-    .nav-links {{ display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; }}
-    h1 {{ margin:0.2rem 0 0.25rem; font-size:clamp(1.38rem,1.1rem + 1.3vw,2.05rem); }}
-    h2 {{ margin:0.2rem 0 0.35rem; font-size:1.16rem; color:#f8fafc; }}
-    .sub {{ font-size:0.82rem; color:var(--muted); margin:0; }}
-    .mono {{ font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:0.75rem; color:#7dd3fc; }}
-    .pill {{ display:inline-flex; align-items:center; padding:0.2rem 0.65rem; border-radius:999px; font-size:0.73rem; font-weight:700; background:#064e3b; color:var(--ok); }}
-    .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(350px,1fr)); gap:1.05rem; }}
-    .prod-card {{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:1.25rem 1.35rem; display:flex; flex-direction:column; gap:0.7rem; }}
-    .prod-top {{ display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; }}
-    .prod-desc {{ margin:0; font-size:0.87rem; color:#cbd5e1; }}
-    .spec-list {{ margin:0; padding-left:1.15rem; font-size:0.82rem; color:var(--muted); display:flex; flex-direction:column; gap:0.3rem; }}
-    .spec-list strong {{ color:var(--text); }}
-    .cta-row {{ display:flex; flex-wrap:wrap; gap:0.55rem; margin-top:auto; padding-top:0.5rem; }}
-    .btn-trial, .btn-buy, .btn-sec {{ border-radius:8px; padding:0.58rem 0.92rem; font-size:0.81rem; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; }}
-    .btn-trial {{ background:#0284c7; border:1px solid var(--accent); color:#ffffff; }}
-    .btn-buy {{ background:#065f46; border:1px solid var(--ok); color:#ecfdf5; }}
-    .btn-sec {{ background:var(--surface2); border:1px solid var(--border); color:var(--text); }}
-    .tablist {{ display:flex; overflow-x:auto; gap:0.3rem; border-bottom:1px solid var(--border); scroll-snap-type:inline proximity; }}
-    .tablist button {{ position:relative; flex:none; scroll-snap-align:start; background:transparent; color:var(--muted); border:none; padding:0.72rem 1rem; font-size:0.84rem; font-weight:700; cursor:pointer; }}
-    .tablist button[aria-selected="true"] {{ color:var(--accent); }}
-    .tablist button[aria-selected="true"]::after {{ content:""; position:absolute; inset:auto 0 0; border-block-end:3px solid var(--accent); }}
-    .panel-box {{ padding-top:1rem; }}
-    .table-wrapper {{ overflow:auto; max-inline-size:100%; border:1px solid var(--border); border-radius:12px; container-type:inline-size; background:var(--surface); }}
-    table {{ width:100%; border-collapse:separate; border-spacing:0; font-size:0.83rem; --label-2:"Architecture"; --label-3:"Commercial Licensing"; --label-4:"Downloads & Onboarding"; }}
-    thead {{ position:sticky; inset-block-start:0; z-index:2; background:var(--surface2); }}
-    th, td {{ padding:0.68rem 0.88rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }}
-    tbody th {{ position:sticky; inset-inline-start:0; background:var(--surface); z-index:1; }}
-    td a {{ color:var(--accent); font-weight:600; }}
-    .walk-card {{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.2rem 1.35rem; font-size:0.86rem; }}
-    code {{ color:#7dd3fc; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:0.79rem; }}
-    footer {{ border-top:1px solid var(--border); padding-top:1.1rem; font-size:0.78rem; color:var(--muted); display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.75rem; }}
-    footer a {{ color:var(--accent); }}
-    @container (width < 640px) {{
-      table, thead, tbody, tr, th, td {{ display:block; width:100%; }}
-      thead {{ display:none; }}
-      tr {{ margin-block-end:0.75rem; border:1px solid var(--border); border-radius:8px; padding:0.4rem; }}
-      tbody th {{ position:sticky; inset-block-start:0; z-index:2; background:var(--surface2); }}
-      td:nth-child(2)::before {{ content: var(--label-2) ": "; font-weight:700; color:var(--accent); }}
-      td:nth-child(3)::before {{ content: var(--label-3) ": "; font-weight:700; color:var(--accent); }}
-      td:nth-child(4)::before {{ content: var(--label-4) ": "; font-weight:700; color:var(--accent); }}
-    }}
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enterprise Software Appliances &amp; 14-Day Trials | Aureon Zorza</title>
+  <meta name="description" content="Download 14-day local evaluation trials or license self-hosted UK GDPR, FRS 102 FinOps and AI Agent Observability software appliances built by Aureon Zorza Technologies.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#07131f">
+  <link rel="canonical" href="https://aureonzorzatechnologies.pl/software/">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="../site.webmanifest">
+  <link rel="stylesheet" href="../styles.css?v=aureon-v45-20260820">
+  <link rel="stylesheet" href="../tokens.css?v=aureon-v45-20260820">
+  <link rel="stylesheet" href="software.css?v=aureon-v47-20270102">
+  <meta name="author" content="R&amp;A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aureon Zorza Technologies">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:title" content="Self-hosted corporate software, open to 14-day evaluation | Aureon Zorza">
+  <meta property="og:description" content="Three 7-stage-verified corporate software appliances with SQLite WAL, compiled Rust and C++20 native kernels, setup walkthrough PDFs and offline Ed25519 licensing.">
+  <meta property="og:url" content="https://aureonzorzatechnologies.pl/software/">
+  <meta property="og:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="Aureon OS evidence-native software architecture and human approval controls">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Self-hosted corporate software, open to 14-day evaluation | Aureon Zorza">
+  <meta name="twitter:description" content="Download 14-day free evaluation archives or license self-hosted UK GDPR, FinOps and AI Observability appliances.">
+  <meta name="twitter:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <meta name="twitter:image:alt" content="Aureon OS evidence-native software architecture and human approval controls">
+  <script type="application/ld+json">
+{jsonld}
+  </script>
 </head>
-<body>
-  <div class="wrap">
-    <header>
-      <div class="brand">
-        <img src="{brand['primary_logo_data_uri']}" alt="Aureon Zorza Technologies official brand mark" width="110" height="44" style="height:44px;width:auto;border-radius:8px;" />
-        <div>
-          <div class="sub" style="color:var(--warn);font-weight:700;text-transform:uppercase;">Aureon Enterprise Software Production Factory · UK Verified Suites</div>
-          <h1>Sovereign Corporate Software Solutions &amp; 14-Day Free Trials</h1>
-          <p class="sub">Full-stack self-hosted enterprise appliances with compiled native compute kernels, step-by-step setup guides, and offline Ed25519 licensing.</p>
+<body data-page="software" class="platform-record-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="header">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand brand-lockup" href="../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Evidence systems &amp; deep-tech</small></span></a>
+      <div class="links"><a data-nav="projects" href="../projects/#core">Core</a><a data-nav="applications" href="../projects/#blades">Applications</a><a class="active" aria-current="page" data-nav="software" href="./">Software</a><a data-nav="research" href="../research/">Research</a><a data-nav="publications" href="../publications/">Evidence</a><a data-nav="about" href="../about/">Company</a><a class="nav-cta" data-nav="investor" href="../funding/investor-deck/">Investor brief</a></div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <section class="platform-record-hero">
+      <div class="wrap platform-record-hero-grid">
+        <div class="platform-record-copy">
+          <a class="breadcrumbs" href="../projects/">Back to Platform</a>
+          <div class="eyebrow eyebrow-gold">Aureon Enterprise Software Factory &middot; 7-Layer Verified Appliances</div>
+          <h1>Self-hosted corporate software, open to 14-day evaluation.</h1>
+          <p class="lead">Aureon manufactures standalone corporate software appliances that run entirely on your own infrastructure. Each package combines a Python 3.11 HTTP/JSON and SQLite WAL backend, an accessible web workspace, a compiled Rust or C++20 native analytics binary, a zero-dependency 14-day Free Trial archive, and offline RFC 8032 Ed25519 enterprise licensing.</p>
+          <div class="actions">
+            <a class="btn primary" href="#software-catalogue">Explore {len(products)} verified suites</a>
+            <a class="btn" href="#setup-and-marketplaces">60-second setup guide</a>
+            <a class="btn" href="../booking/?type=ENTERPRISE_AI_PILOT_WALKTHROUGH_45M">Book a guided walkthrough</a>
+          </div>
+          <p class="platform-record-boundary"><strong>Verification &amp; commercial boundary:</strong> every release passes 7 automated Aureon OS build, lint, native-binary, live HTTP/SQLite E2E, offline Ed25519 licence and documentation checks. Third-party security certification and external customer outcomes are not implied.</p>
+        </div>
+
+        <div class="platform-console" aria-label="Enterprise Software Production Factory 7-stage release summary">
+          <div class="platform-console-bar"><span>SOFTWARE FACTORY / RELEASE GATE</span><span>7/7 VERIFIED</span></div>
+          <div class="platform-console-question"><span>Evaluation &amp; licensing model</span><strong>Run locally first. License without cloud lock-in.</strong></div>
+          <div class="platform-console-route" aria-hidden="true">
+            <span class="is-complete"><i>01</i>Spec &amp; AST</span>
+            <span class="is-complete"><i>02</i>Rust / C++20</span>
+            <span class="is-complete"><i>03</i>HTTP E2E</span>
+            <span class="is-current"><i>04</i>Ed25519 Key</span>
+          </div>
+          <dl class="platform-console-ledger">
+            <div><dt>Evaluation trial</dt><dd>14 days &middot; &pound;0</dd></div>
+            <div><dt>3-suite catalogue</dt><dd>&pound;{bundle_total_gbp:,.0f} GBP</dd></div>
+            <div><dt>Key verification</dt><dd>Offline RFC 8032</dd></div>
+          </dl>
+          <div class="platform-console-status"><span></span>Published by R&amp;A Consulting and Brokerage Services Ltd &middot; NI696693</div>
         </div>
       </div>
-      <nav class="nav-links" aria-label="Software Store Navigation">
-        <a class="btn-sec" href="../">Home</a>
-        <a class="btn-sec" href="../projects/">Projects</a>
-        <a class="btn-sec" href="../booking/">Book Demo Slot</a>
-        <a class="btn-sec" href="../contact/">Contact Sales</a>
-      </nav>
-    </header>
 
-    <main id="main-content">
-      <section class="grid" aria-label="Flagship Enterprise Software Catalog">
+      <div class="wrap platform-record-facts" aria-label="Current software storefront facts">
+        <div><span>Verified appliances</span><strong>{len(products)} Suites</strong><small>21/21 automated pipeline gates passed</small></div>
+        <div><span>Native acceleration</span><strong>Rust &amp; C++20</strong><small>Compiled risk, FinOps &amp; Kalman SNR kernels</small></div>
+        <div><span>Evaluation access</span><strong>14-Day Free Trial</strong><small>Direct .zip download &middot; zero pip dependencies</small></div>
+        <div><span>Distribution packs</span><strong>21 Bundles</strong><small>Direct, GitHub, Hugging Face, Docker &amp; Cloud</small></div>
+      </div>
+    </section>
+
+    <section class="band" id="software-catalogue" aria-labelledby="software-catalogue-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow eyebrow-gold">Corporate appliance catalogue &middot; local-first deployment</div>
+            <h2 id="software-catalogue-title">Choose an appliance. Evaluate locally before purchasing.</h2>
+          </div>
+          <p>Every 14-day Free Trial archive includes the complete local web UI, REST API, SQLite WAL schema, unit-test suite and 2-page Ed25519-signed setup walkthrough. Purchasing an Enterprise licence via SumUp (or corporate invoice) unlocks unlimited records offline with zero telemetry.</p>
+        </div>
+
+        <div class="sf-suite-grid">
 {chr(10).join(cards_html)}
-      </section>
+        </div>
+      </div>
+    </section>
 
-      <section style="margin-top:1.5rem;" aria-label="Comparison, Setup Walkthrough and Marketplace Distribution">
-        <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Software Factory Details">
-          <button type="button" role="tab" id="st-matrix" aria-selected="true" focusgroupstart>1. Technical &amp; Commercial Matrix</button>
-          <button type="button" role="tab" id="st-walkthrough" aria-selected="false">2. 60-Second Setup Walkthrough</button>
-          <button type="button" role="tab" id="st-marketplaces" aria-selected="false">3. Enterprise &amp; Cloud Marketplaces</button>
+    <section class="band alt" id="setup-and-marketplaces" aria-labelledby="setup-section-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Technical specification &middot; onboarding &middot; marketplace distribution</div>
+            <h2 id="setup-section-title">Inspect the architecture, 60-second setup and distribution channels.</h2>
+          </div>
+          <p>Built to run cleanly on any workstation, VM or container host with Python 3.11+ or Docker Compose, without external SaaS callbacks.</p>
         </div>
 
-        <div role="tabpanel" aria-labelledby="st-matrix" tabindex="0" class="panel-box">
-          <div tabindex="0" role="region" aria-label="Enterprise Software Technical Matrix" class="table-wrapper">
-            <table>
-              <thead><tr><th>Software Suite</th><th>Full-Stack &amp; Native Architecture</th><th>Trial &amp; Enterprise Pricing</th><th>Direct Assets &amp; Demo</th></tr></thead>
-              <tbody>
+        <div class="sf-tabs">
+          <div class="sf-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Software specifications, setup walkthrough and marketplaces">
+            <button type="button" role="tab" id="sf-tab-matrix" aria-selected="true" focusgroupstart>01 &middot; Technical &amp; Commercial Matrix</button>
+            <button type="button" role="tab" id="sf-tab-walkthrough" aria-selected="false">02 &middot; 60-Second Setup Walkthrough</button>
+            <button type="button" role="tab" id="sf-tab-marketplaces" aria-selected="false">03 &middot; Outsourced &amp; Cloud Marketplaces</button>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="sf-tab-matrix" tabindex="0">
+            <div class="sf-tab-inner">
+              <div tabindex="0" role="region" aria-labelledby="sf-matrix-caption" class="sf-table-wrap">
+                <table class="sf-table">
+                  <caption id="sf-matrix-caption">Aureon Enterprise Software Appliances — verified architecture, trial limits, commercial pricing and direct downloads</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Appliance &amp; Identifier</th>
+                      <th scope="col">Architecture &amp; Runtime</th>
+                      <th scope="col">Trial &amp; Enterprise Licensing</th>
+                      <th scope="col">Downloads &amp; Checkout</th>
+                    </tr>
+                  </thead>
+                  <tbody>
 {chr(10).join(table_rows_html)}
-              </tbody>
-            </table>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="sf-tab-walkthrough" hidden="until-found">
+            <div class="sf-tab-inner">
+              <div class="sf-step-grid">
+                <article class="sf-step-card">
+                  <span class="sf-step-num">STEP 01</span>
+                  <h3>Download &amp; extract the trial archive</h3>
+                  <p>Select <strong>Download 14-day trial (.zip)</strong> on any appliance above and extract the folder on Windows, Linux or macOS. No external Python packages or cloud API keys are required.</p>
+                  <code class="sf-cmd">unzip aureon-sentinel-*-free-trial-v1.0.0.zip</code>
+                </article>
+                <article class="sf-step-card">
+                  <span class="sf-step-num">STEP 02</span>
+                  <h3>Run the bundled verification suite</h3>
+                  <p>Verify SQLite WAL persistence, SHA-256 audit-chain integrity, REST API endpoints, CSV export and RFC 8032 Ed25519 signature verification directly on your host.</p>
+                  <code class="sf-cmd">python -m unittest discover -s tests -v</code>
+                </article>
+                <article class="sf-step-card">
+                  <span class="sf-step-num">STEP 03</span>
+                  <h3>Start the web workspace or container</h3>
+                  <p>Launch the standalone HTTP/JSON and accessible web interface locally on port 8091, or deploy inside an isolated container via the included <code>docker-compose.yml</code>.</p>
+                  <code class="sf-cmd">python run_app.py --host 127.0.0.1 --port 8091</code>
+                </article>
+                <article class="sf-step-card">
+                  <span class="sf-step-num">STEP 04</span>
+                  <h3>Activate your offline Ed25519 licence</h3>
+                  <p>Complete checkout via SumUp (or request a UK VAT/commercial invoice via <a href="../booking/">/booking/</a>) and paste your <code>AUREON-ENT-v1...</code> token into <em>Activate Enterprise Key</em>.</p>
+                  <code class="sf-cmd">POST /api/v1/license/activate (100% offline)</code>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="sf-tab-marketplaces" hidden="until-found">
+            <div class="sf-tab-inner">
+              <div class="sf-market-grid">
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 01</span>
+                  <h3>Direct Corporate Storefront</h3>
+                  <p>Immediate 14-day Free Trial ZIP downloads, Ed25519-signed 2-page PDF datasheets and hosted SumUp B2B checkouts right here on <code>aureonzorzatechnologies.pl/software/</code>.</p>
+                </article>
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 02</span>
+                  <h3>GitHub Releases &amp; Marketplace</h3>
+                  <p>Source-linked release bundles, SHA-256 checksums and automated CI verification workflows aligned with <a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener noreferrer">RA-CONSULTING/Aureon-OS</a>.</p>
+                </article>
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 03</span>
+                  <h3>AWS Marketplace (Container)</h3>
+                  <p>Turnkey OCI container manifests, IAM least-privilege templates and seller onboarding walkthroughs prepared for AWS Marketplace self-hosted container deployment.</p>
+                </article>
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 04</span>
+                  <h3>Microsoft Azure Marketplace &amp; AppSource</h3>
+                  <p>Managed-application ARM/container packaging manifests and step-by-step Partner Center walkthroughs included in every enterprise distribution pack.</p>
+                </article>
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 05</span>
+                  <h3>Hugging Face Docker Spaces</h3>
+                  <p>Interactive Docker Space evaluation manifests aligned with the <code>AureonZorza</code> organisation for live browser-hosted technical previews.</p>
+                </article>
+                <article class="sf-market-card">
+                  <span class="sf-step-num">CHANNEL 06</span>
+                  <h3>Docker Hub, GHCR &amp; PyPI</h3>
+                  <p>Standard PEP 621 <code>pyproject.toml</code> wheels and multi-stage <code>Dockerfile</code> images ready for internal enterprise registries, GHCR and Docker Hub.</p>
+                </article>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div role="tabpanel" aria-labelledby="st-walkthrough" hidden="until-found" class="panel-box">
-          <div class="walk-card">
-            <h2>60-Second Zero-Dependency Installation &amp; Offline Ed25519 Activation Walkthrough</h2>
-            <ol>
-              <li><strong>Download &amp; Extract:</strong> Click <em>Download 14-Day Free Trial (.zip)</em> on any suite above and unzip on Windows, Linux, or macOS.</li>
-              <li><strong>Run Bundled Self-Test:</strong> Execute <code>python -m unittest discover -s tests -v</code> to verify local SQLite WAL, REST API CRUD, CSV export, and Ed25519 verification on your host.</li>
-              <li><strong>Start Web UI &amp; REST Server:</strong> Run <code>python run_app.py --host 127.0.0.1 --port 8091</code> (or <code>docker compose up -d --build</code>) and open <code>http://127.0.0.1:8091/</code>.</li>
-              <li><strong>Unlock Unlimited Enterprise Capacity:</strong> Complete instant B2B checkout via SumUp (or request a procurement invoice via <a href="../booking/" style="color:var(--accent);">/booking/</a>) and paste your <code>AUREON-ENT-v1...</code> license key into <em>Activate Enterprise Key</em> — verified 100% offline with zero phone-home telemetry.</li>
-            </ol>
-          </div>
+    <section class="diligence-close" aria-labelledby="sf-close-title">
+      <div class="wrap">
+        <p class="institutional-kicker">Enterprise procurement, custom pilots &amp; technical diligence</p>
+        <h2 id="sf-close-title">Evaluate the 14-day trial. Scope a pilot. Deploy on your own infrastructure.</h2>
+        <div class="diligence-route-grid">
+          <a href="../booking/?type=ENTERPRISE_AI_PILOT_WALKTHROUGH_45M"><span>01</span><strong>Guided walkthrough</strong><small>Book a 45-minute live technical &amp; deployment session</small></a>
+          <a href="../projects/aureon-os/capabilities/"><span>02</span><strong>Capabilities register</strong><small>Inspect all 19 verified Aureon OS modules across 7 layers</small></a>
+          <a href="../contact/?route=pilot"><span>03</span><strong>Procurement &amp; invoicing</strong><small>Request a UK commercial invoice, PO onboarding or custom blade</small></a>
         </div>
-
-        <div role="tabpanel" aria-labelledby="st-marketplaces" hidden="until-found" class="panel-box">
-          <div class="walk-card">
-            <h2>Multi-Platform &amp; Cloud Marketplace Distribution</h2>
-            <p>Every Aureon Enterprise Software Suite ships with OCI Docker images, <code>docker-compose.yml</code>, PEP 621 <code>pyproject.toml</code>, and verified manifests for direct corporate download here on <strong>aureonzorzatechnologies.pl/software/</strong>, <strong>GitHub Releases (RA-CONSULTING/Aureon-OS)</strong>, <strong>Hugging Face Docker Spaces (AureonZorza)</strong>, <strong>Docker Hub / GHCR</strong>, <strong>AWS Marketplace</strong>, and <strong>Microsoft Azure Marketplace / AppSource</strong>.</p>
-          </div>
+        <div class="actions">
+          <a class="btn primary" href="../booking/?type=ENTERPRISE_AI_PILOT_WALKTHROUGH_45M">Book an evaluation slot</a>
+          <a class="btn" href="../contact/?route=pilot">Contact enterprise sales</a>
         </div>
-      </section>
-    </main>
+      </div>
+    </section>
+  </main>
 
-    <footer>
-      <div><strong>R&amp;A Consulting and Brokerage Services Ltd</strong> (Companies House <strong>NI696693</strong>) · 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX</div>
-      <div><a href="../privacy.html">UK GDPR Privacy Notice</a> · <a href="../accessibility.html">Accessibility</a> · Enquiries: <a href="mailto:aureon@aureonzorzatechnologies.pl">aureon@aureonzorzatechnologies.pl</a></div>
-    </footer>
-  </div>
-  <script>
-    const tabs = [...document.querySelectorAll('.tablist [role="tab"]')];
-    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
-    function selectTab(target) {{
-      tabs.forEach((t, i) => {{
-        const active = t === target;
-        t.setAttribute('aria-selected', String(active));
-        t.toggleAttribute('focusgroupstart', active);
-        if (active) {{ panels[i].removeAttribute('hidden'); panels[i].setAttribute('tabindex', '0'); }}
-        else {{ panels[i].setAttribute('hidden', 'until-found'); panels[i].removeAttribute('tabindex'); }}
-      }});
-    }}
-    tabs.forEach((t, i) => {{
-      t.addEventListener('click', () => selectTab(t));
-      t.addEventListener('keydown', (e) => {{
-        if (e.key === 'ArrowRight') {{ e.preventDefault(); const n = tabs[(i + 1) % tabs.length]; n.focus(); selectTab(n); }}
-        else if (e.key === 'ArrowLeft') {{ e.preventDefault(); const p = tabs[(i - 1 + tabs.length) % tabs.length]; p.focus(); selectTab(p); }}
-      }});
-    }});
-    panels.forEach((p, i) => p.addEventListener('beforematch', () => selectTab(tabs[i])));
-  </script>
+  <footer class="footer brand-footer institutional-footer">
+    <div class="wrap institutional-footer-grid">
+      <div class="footer-identity">
+        <a class="brand brand-lockup" href="../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Evidence systems &amp; deep-tech</small></span></a>
+        <p>Technology and R&amp;D programme of R&amp;A Consulting and Brokerage Services Ltd.</p>
+      </div>
+      <nav aria-label="Platform links"><strong>Review</strong><a href="../projects/">Platform</a><a href="./">Software</a><a href="../research/">Research</a><a href="../publications/">Evidence</a><a href="../diligence/">Diligence</a></nav>
+      <nav aria-label="Public record links"><strong>Public records</strong><a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener noreferrer">ORCID</a><a href="https://zenodo.org/search?q=metadata.creators.person_or_org.name%3A%22Leckey%2C%20Gary%22" target="_blank" rel="noopener noreferrer">Zenodo</a><a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://find-and-update.company-information.service.gov.uk/company/NI696693" target="_blank" rel="noopener noreferrer">Companies House</a></nav>
+      <nav aria-label="Company links"><strong>Company</strong><a href="../about/">About</a><a href="../booking/">Book a slot</a><a href="../contact/">Contact</a><a href="../privacy.html">Privacy</a><a href="../accessibility.html">Accessibility</a></nav>
+    </div>
+    <div class="wrap institutional-footer-legal">
+      <p>&copy; 2026&ndash;2027 R&amp;A Consulting and Brokerage Services Ltd &middot; NI696693 &middot; 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX.</p>
+      <p>14-day evaluation trials and enterprise licences execute locally on customer-controlled infrastructure; independent third-party certification is not claimed.</p>
+    </div>
+  </footer>
+  <script src="../script.js?v=aureon-v45-20260820"></script>
+  <script src="software.js?v=aureon-v47-20270102" defer></script>
 </body>
 </html>
 """
+    (soft_dir / "software.css").write_text(software_css, encoding="utf-8")
+    (soft_dir / "software.js").write_text(software_js, encoding="utf-8")
     idx_path = soft_dir / "index.html"
     idx_path.write_text(page_html, encoding="utf-8")
 
@@ -3551,6 +4091,8 @@ def publish_enterprise_software_storefront_to_website(
     return {
         "ok": bool(audit_res.get("ok")) and int(audit_res.get("errors_count") or 0) == 0,
         "storefront_html_path": str(idx_path),
+        "storefront_css_path": str(soft_dir / "software.css"),
+        "storefront_js_path": str(soft_dir / "software.js"),
         "storefront_live_url": target_loc,
         "downloads_staged": copied_downloads,
         "website_static_audit": audit_res,

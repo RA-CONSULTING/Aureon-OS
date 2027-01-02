@@ -1237,6 +1237,7 @@
     const tabs = [
       ["projects", "Core", "projects/#core"],
       ["applications", "Applications", "projects/#blades"],
+      ["software", "Software", "software/"],
       ["research", "Research", "research/"],
       ["publications", "Evidence", "publications/"],
       ["about", "Company", "about/"],

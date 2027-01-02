@@ -927,9 +927,10 @@ def verify_website_pages_in_chrome(
     )
     for _ in range(30):
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.15):
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/robots.txt", timeout=0.4) as _pr:
+                _pr.read()
                 break
-        except OSError:
+        except Exception:
             time.sleep(0.08)
 
     results: List[Dict[str, Any]] = []
@@ -938,9 +939,9 @@ def verify_website_pages_in_chrome(
 
         with sync_playwright() as pw:
             try:
-                browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-proxy-server"])
+                browser = pw.chromium.launch(channel="chrome", headless=True)
             except Exception:
-                browser = pw.chromium.launch(channel="msedge", headless=True, args=["--no-proxy-server"])
+                browser = pw.chromium.launch(channel="msedge", headless=True)
 
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             errs: List[str] = []

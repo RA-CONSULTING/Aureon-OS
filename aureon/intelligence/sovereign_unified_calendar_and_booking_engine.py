@@ -1451,7 +1451,15 @@ def render_public_slot_booking_portal_html(
         fg = " focusgroupstart" if idx == 0 else ""
         hid = "" if idx == 0 else ' hidden="until-found"'
         tidx = ' tabindex="0"' if idx == 0 else ""
-        short_lbl = spec["title"].split("(")[0].strip()[:34]
+        _tab_names = {
+            "INVESTOR_DILIGENCE_30M": "Investor & Thesis (30m)",
+            "ENTERPRISE_AI_PILOT_WALKTHROUGH_45M": "Enterprise AI & Software Pilot (45m)",
+            "PUBLIC_TENDER_CLARIFICATION_30M": "Public Procurement & Tender (30m)",
+            "GRANT_CONSORTIUM_RND_SYNC_30M": "R&D Grant Consortium (30m)",
+            "SRC_ENGINEERING_CAD_BIM_REVIEW_45M": "SRC Engineering CAD & BIM (45m)",
+            "COMMERCIAL_ONBOARDING_AND_LEGAL_30M": "Commercial & SumUp Onboarding (30m)",
+        }
+        short_lbl = _tab_names.get(st_key, spec["title"].split("(")[0].strip())
         tab_buttons.append(
             f'<button type="button" role="tab" id="tab-{st_key}" data-st="{st_key}" aria-selected="{sel}"{fg}>{html_lib.escape(short_lbl)}</button>'
         )
@@ -1717,6 +1725,549 @@ def render_public_slot_booking_portal_html(
     return out_p
 
 
+def publish_booking_portal_to_website(
+    *,
+    website_root: Path | None = None,
+    db_path: Path | str | None = None,
+) -> Dict[str, Any]:
+    """Publish `website/booking/index.html`, `booking.css`, `booking.js`, and `booking-data.json` using the canonical v45 institutional design system and strict external-only CSP (`style-src 'self'; script-src 'self'`)."""
+    wroot = Path(website_root) if website_root is not None else (REPO_ROOT / "website")
+    bdir = wroot / "booking"
+    bdir.mkdir(parents=True, exist_ok=True)
+
+    slots_by_type: Dict[str, List[Dict[str, Any]]] = {}
+    for st_key in BOOKING_SLOT_TYPES:
+        av = compute_available_booking_slots(slot_type=st_key, days_ahead=12, max_slots=8, db_path=db_path)
+        slots_by_type[st_key] = av["slots"]
+
+    tab_buttons: List[str] = []
+    tab_panels: List[str] = []
+    for idx, (st_key, spec) in enumerate(BOOKING_SLOT_TYPES.items()):
+        sel = "true" if idx == 0 else "false"
+        fg = " focusgroupstart" if idx == 0 else ""
+        hid = "" if idx == 0 else ' hidden="until-found"'
+        tidx = ' tabindex="0"' if idx == 0 else ""
+        _tab_names = {
+            "INVESTOR_DILIGENCE_30M": "Investor & Thesis (30m)",
+            "ENTERPRISE_AI_PILOT_WALKTHROUGH_45M": "Enterprise AI & Software Pilot (45m)",
+            "PUBLIC_TENDER_CLARIFICATION_30M": "Public Procurement & Tender (30m)",
+            "GRANT_CONSORTIUM_RND_SYNC_30M": "R&D Grant Consortium (30m)",
+            "SRC_ENGINEERING_CAD_BIM_REVIEW_45M": "SRC Engineering CAD & BIM (45m)",
+            "COMMERCIAL_ONBOARDING_AND_LEGAL_30M": "Commercial & SumUp Onboarding (30m)",
+        }
+        short_lbl = _tab_names.get(st_key, spec["title"].split("(")[0].strip())
+        tab_buttons.append(
+            f'            <button type="button" role="tab" id="tab-{st_key}" data-st="{st_key}" aria-selected="{sel}"{fg}>{html_lib.escape(short_lbl)}</button>'
+        )
+        cards = "".join(
+            f"<button type='button' class='bk-slot-btn' data-slot-type='{st_key}' data-start='{html_lib.escape(s['start_utc'])}' "
+            f"data-end='{html_lib.escape(s['end_utc'])}' data-org-mail='{html_lib.escape(s['organizer_mailbox'])}' "
+            f"data-human='{html_lib.escape(s['human_label'])}'>"
+            f"<strong>{html_lib.escape(s['human_label'])}</strong>"
+            f"<span class='bk-slot-local' data-utc='{html_lib.escape(s['start_utc'])}'>Europe/London (Belfast)</span>"
+            f"<span class='bk-slot-desk'>Desk: {html_lib.escape(s['organizer_mailbox'])} &middot; {s['duration_min']}m + {s['buffer_min']}m buffer</span>"
+            f"</button>"
+            for s in slots_by_type[st_key]
+        ) or "<p class='bk-empty'>No open slots in the 12-day window &mdash; contact gary@aureonzorzatechnologies.com directly.</p>"
+        tab_panels.append(
+            f'          <div role="tabpanel" aria-labelledby="tab-{st_key}"{tidx}{hid}>\n'
+            f'            <div class="bk-panel-inner">\n'
+            f'              <div class="bk-desk-head"><div><h3>{html_lib.escape(spec["title"])}</h3>'
+            f'<p class="bk-sub">{html_lib.escape(spec["default_agenda"])}</p></div>'
+            f'<span class="bk-pill">Organiser: {html_lib.escape(spec["organizer_mailbox"])}</span></div>\n'
+            f'              <div class="bk-slot-grid">{cards}</div>\n'
+            f"            </div>\n          </div>"
+        )
+
+    booking_css = """/* Aureon v45 Institutional Slot-Booking styles (strict CSP external stylesheet). */
+.bk-tabs { margin-top: 1.25rem; }
+.bk-tablist {
+  display: flex;
+  overflow-x: auto;
+  gap: 0.35rem;
+  border-bottom: 1px solid rgba(7, 19, 31, 0.18);
+  scroll-snap-type: inline proximity;
+}
+.bk-tablist button {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  background: transparent;
+  color: #475569;
+  border: none;
+  padding: 0.78rem 1rem;
+  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bk-tablist button[aria-selected="true"] { color: #07131f; }
+.bk-tablist button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #07131f;
+}
+.bk-panel-inner { padding-top: 1.35rem; }
+.bk-desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin-bottom: 1.15rem;
+}
+.bk-desk-head h3 {
+  margin: 0 0 0.3rem;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.4rem;
+  color: #07131f !important;
+}
+.bk-sub { margin: 0; font-size: 0.92rem; color: #334155 !important; }
+.bk-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #071522;
+  color: #8fe7cc;
+  white-space: nowrap;
+}
+.bk-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 0.9rem;
+}
+.bk-slot-btn {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid rgba(7, 19, 31, 0.16);
+  color: #07131f;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  box-shadow: 0 4px 14px rgba(7, 19, 31, 0.05);
+}
+.bk-slot-btn strong { font-size: 0.94rem; color: #07131f; }
+.bk-slot-btn.selected {
+  background: #071522;
+  border-color: #e7bd63;
+  color: #f8fafc;
+}
+.bk-slot-btn.selected strong { color: #fbfaf7; }
+.bk-slot-local {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #0f766e;
+}
+.bk-slot-btn.selected .bk-slot-local { color: #8fe7cc; }
+.bk-slot-desk { font-size: 0.76rem; color: #475569; }
+.bk-slot-btn.selected .bk-slot-desk { color: #cbd5e1; }
+.bk-form-card {
+  background: #ffffff;
+  border: 1px solid rgba(7, 19, 31, 0.14);
+  border-radius: 14px;
+  padding: 1.65rem 1.75rem;
+  box-shadow: 0 12px 32px rgba(7, 19, 31, 0.07);
+}
+.bk-chosen-banner {
+  margin: 0.35rem 0 1.15rem;
+  padding: 0.68rem 0.95rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.82rem;
+  color: #07131f !important;
+}
+.bk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.1rem;
+}
+.bk-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.bk-field-full { margin-top: 1.1rem; }
+.bk-field label { font-size: 0.88rem; font-weight: 700; color: #07131f; }
+.bk-hint { font-size: 0.78rem; color: #475569; }
+.bk-field input,
+.bk-field textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+  width: 100%;
+  padding: 0.68rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #767676;
+  background: #ffffff;
+  color: #07131f;
+  box-sizing: border-box;
+}
+.bk-error { display: none; font-size: 0.8rem; font-weight: 600; color: #b91c1c; margin-top: 0.2rem; }
+.bk-field :is(input, textarea):user-invalid { border-color: #b91c1c; }
+.bk-field :is(input, textarea):user-invalid + .bk-error { display: block; }
+.bk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.35rem;
+}
+.bk-status { font-size: 0.88rem; font-weight: 600; color: #065f46; }
+.bk-status a { color: #07131f; font-weight: 700; text-decoration: underline; }
+"""
+
+    booking_js = """(async () => {
+  "use strict";
+  let typesData = {};
+  try {
+    const resp = await fetch("booking-data.json", { cache: "no-store" });
+    if (resp.ok) {
+      const payload = await resp.json();
+      typesData = payload.types || {};
+    }
+  } catch (_e) {}
+
+  const tabs = [...document.querySelectorAll('.bk-tablist [role="tab"]')];
+  const panels = [...document.querySelectorAll('.bk-tabs [role="tabpanel"]')];
+
+  function selectTab(target) {
+    tabs.forEach((t, i) => {
+      const active = t === target;
+      t.setAttribute("aria-selected", String(active));
+      t.toggleAttribute("focusgroupstart", active);
+      const panel = panels[i];
+      if (!panel) return;
+      if (active) {
+        panel.removeAttribute("hidden");
+        panel.setAttribute("tabindex", "0");
+        t.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else {
+        panel.setAttribute("hidden", "onbeforematch" in HTMLElement.prototype ? "until-found" : "");
+        panel.removeAttribute("tabindex");
+      }
+    });
+  }
+
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => selectTab(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const n = tabs[(i + 1) % tabs.length];
+        n.focus();
+        selectTab(n);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const p = tabs[(i - 1 + tabs.length) % tabs.length];
+        p.focus();
+        selectTab(p);
+      }
+    });
+  });
+  panels.forEach((p, i) => p.addEventListener("beforematch", () => selectTab(tabs[i])));
+
+  const urlType = new URLSearchParams(location.search).get("type");
+  if (urlType) {
+    const matchTab = tabs.find((t) => t.dataset.st === urlType);
+    if (matchTab) selectTab(matchTab);
+  }
+
+  const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  document.querySelectorAll(".bk-slot-local[data-utc]").forEach((el) => {
+    try {
+      const d = new Date(el.dataset.utc);
+      el.textContent = "Your time (" + viewerTz + "): " + new Intl.DateTimeFormat("en-GB", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: viewerTz,
+      }).format(d);
+    } catch (_e) {
+      el.textContent = "UTC: " + el.dataset.utc;
+    }
+  });
+
+  let selectedSlot = null;
+  function chooseSlotBtn(btn) {
+    document.querySelectorAll(".bk-slot-btn.selected").forEach((b) => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    selectedSlot = {
+      slot_type: btn.dataset.slotType,
+      start_utc: btn.dataset.start,
+      end_utc: btn.dataset.end,
+      organizer_mailbox: btn.dataset.orgMail,
+      human: btn.dataset.human,
+    };
+    const banner = document.getElementById("chosen-slot-banner");
+    if (banner) {
+      banner.textContent = "Selected slot: " + selectedSlot.human + " · Desk: " + selectedSlot.organizer_mailbox;
+    }
+  }
+
+  document.querySelectorAll(".bk-slot-btn").forEach((btn) => {
+    btn.addEventListener("click", () => chooseSlotBtn(btn));
+  });
+  const activePanel = panels.find((p) => !p.hasAttribute("hidden")) || document;
+  const firstBtn = activePanel.querySelector(".bk-slot-btn") || document.querySelector(".bk-slot-btn");
+  if (firstBtn) chooseSlotBtn(firstBtn);
+
+  const form = document.getElementById("slot-booking-form");
+  form?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!form.checkValidity()) {
+      const firstBad = form.querySelector(":invalid");
+      firstBad?.focus();
+      return;
+    }
+    if (!selectedSlot) return;
+    const name = document.getElementById("att-name").value.trim();
+    const email = document.getElementById("att-email").value.trim();
+    const org = document.getElementById("att-org").value.trim();
+    const notes = document.getElementById("att-notes").value.trim();
+    const spec = typesData[selectedSlot.slot_type] || { title: "Aureon Walkthrough", default_agenda: "Scoped briefing" };
+    const statusEl = document.getElementById("booking-result");
+
+    const fmtIcs = (iso) => iso.replace(/[-:]/g, "").replace(".000", "");
+    const uid = "aureon-web-" + Date.now() + "@aureonzorzatechnologies.pl";
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Aureon-OS Unified Calendar//NI696693//EN",
+      "METHOD:REQUEST",
+      "BEGIN:VEVENT",
+      "UID:" + uid,
+      "DTSTAMP:" + fmtIcs(new Date().toISOString().slice(0, 19) + "Z"),
+      "DTSTART:" + fmtIcs(selectedSlot.start_utc),
+      "DTEND:" + fmtIcs(selectedSlot.end_utc),
+      "SUMMARY:" + spec.title + " - " + org,
+      "ORGANIZER:mailto:" + selectedSlot.organizer_mailbox,
+      "ATTENDEE;RSVP=TRUE;CN=" + name + ":mailto:" + email,
+      "DESCRIPTION:Booked via aureonzorzatechnologies.pl/booking/ | Notes: " + (notes || "Walkthrough"),
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\\r\\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const dl = document.createElement("a");
+    dl.href = URL.createObjectURL(blob);
+    dl.download = "aureon_slot_invite.ics";
+    dl.click();
+
+    const subj = encodeURIComponent("Book Slot: " + spec.title + " — " + org + " (" + selectedSlot.start_utc + ")");
+    const body = encodeURIComponent(
+      "Please confirm Automated Calendar Slot:\\nSlot: " + selectedSlot.human +
+      " (" + selectedSlot.start_utc + ")\\nAttendee: " + name + " (" + email + ")\\nOrganisation: " + org +
+      "\\nAgenda: " + (notes || spec.default_agenda)
+    );
+    if (statusEl) {
+      statusEl.textContent = "Calendar invite (.ics) downloaded. ";
+      const mailLink = document.createElement("a");
+      mailLink.href = "mailto:" + selectedSlot.organizer_mailbox + "?subject=" + subj + "&body=" + body;
+      mailLink.textContent = "Send confirmation email to " + selectedSlot.organizer_mailbox;
+      statusEl.appendChild(mailLink);
+    }
+  });
+})();
+"""
+
+    page_html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automated Calendar &amp; Slot Booking | Aureon Zorza</title>
+  <meta name="description" content="Book a conflict-free investor, design-partner, public procurement, grant or SRC Engineering CAD review slot directly with Aureon Zorza Technologies.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#07131f">
+  <link rel="canonical" href="https://aureonzorzatechnologies.pl/booking/">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="../site.webmanifest">
+  <link rel="stylesheet" href="../styles.css?v=aureon-v45-20260820">
+  <link rel="stylesheet" href="../tokens.css?v=aureon-v45-20260820">
+  <link rel="stylesheet" href="booking.css?v=aureon-v47-20270102">
+  <meta name="author" content="R&amp;A Consulting and Brokerage Services Ltd (Aureon Zorza Technologies)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aureon Zorza Technologies">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:title" content="Automated Calendar &amp; Slot Booking | Aureon Zorza">
+  <meta property="og:description" content="Book a conflict-free investor, design-partner, procurement, grant or SRC Engineering CAD review slot across our 5 unified calendars.">
+  <meta property="og:url" content="https://aureonzorzatechnologies.pl/booking/">
+  <meta property="og:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Automated Calendar &amp; Slot Booking | Aureon Zorza">
+  <meta name="twitter:description" content="Book a conflict-free briefing slot with instant RFC 5545 .ics invite generation.">
+  <meta name="twitter:image" content="https://aureonzorzatechnologies.pl/assets/images/projects/aureon-investor-evidence-platform-social.jpg">
+  <script type="application/ld+json">
+  {{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Automated Calendar & Slot Booking | Aureon Zorza Technologies",
+    "url": "https://aureonzorzatechnologies.pl/booking/",
+    "inLanguage": "en-GB",
+    "publisher": {{
+      "@type": "Organization",
+      "name": "R&A Consulting and Brokerage Services Ltd",
+      "identifier": "NI696693"
+    }}
+  }}
+  </script>
+</head>
+<body data-page="contact" class="platform-record-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="header">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand brand-lockup" href="../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Evidence systems &amp; deep-tech</small></span></a>
+      <div class="links"><a data-nav="projects" href="../projects/#core">Core</a><a data-nav="applications" href="../projects/#blades">Applications</a><a data-nav="software" href="../software/">Software</a><a data-nav="research" href="../research/">Research</a><a data-nav="publications" href="../publications/">Evidence</a><a data-nav="about" href="../about/">Company</a><a class="nav-cta" data-nav="investor" href="../funding/investor-deck/">Investor brief</a></div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <section class="platform-record-hero">
+      <div class="wrap platform-record-hero-grid">
+        <div class="platform-record-copy">
+          <a class="breadcrumbs" href="../contact/">Back to Contact</a>
+          <div class="eyebrow eyebrow-gold">Unified 5-Calendar Engine &middot; Europe/London (Belfast)</div>
+          <h1>Book a conflict-free technical or investor briefing.</h1>
+          <p class="lead">Every available window below is solved across all five R&amp;A Consulting corporate calendars with automatic local-timezone conversion, 15-minute transition buffers, UK GDPR Art. 25 free/busy redaction and instant RFC 5545 <code>.ics</code> invite generation.</p>
+          <div class="actions">
+            <a class="btn primary" href="#desk-selector">Choose desk &amp; time slot</a>
+            <a class="btn" href="../software/">Explore 14-day software trials</a>
+            <a class="btn" href="aureon_freebusy.ics">Public free/busy (.ics)</a>
+          </div>
+          <p class="platform-record-boundary"><strong>Privacy boundary:</strong> public free/busy feeds expose busy intervals only and never disclose attendee names, email addresses or meeting subjects (UK GDPR Art. 25).</p>
+        </div>
+
+        <div class="platform-console" aria-label="Unified 5-Calendar availability engine summary">
+          <div class="platform-console-bar"><span>UNIFIED CALENDAR / iMIP GATE</span><span>5 DESKS LIVE</span></div>
+          <div class="platform-console-question"><span>Scheduling standard</span><strong>One conflict-free ledger across five company desks.</strong></div>
+          <div class="platform-console-route" aria-hidden="true">
+            <span class="is-complete"><i>01</i>5 Desks</span>
+            <span class="is-complete"><i>02</i>15m Buffer</span>
+            <span class="is-current"><i>03</i>Select Slot</span>
+            <span><i>04</i>RFC 5545 .ics</span>
+          </div>
+          <dl class="platform-console-ledger">
+            <div><dt>Base timezone</dt><dd>Europe/London</dd></div>
+            <div><dt>Invite format</dt><dd>RFC 5545 / 6047</dd></div>
+            <div><dt>GDPR posture</dt><dd>Art. 25 Redacted</dd></div>
+          </dl>
+          <div class="platform-console-status"><span></span>R&amp;A Consulting and Brokerage Services Ltd &middot; NI696693</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="desk-selector" aria-labelledby="desk-selector-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow eyebrow-gold">Step 01 &middot; Choose desk and open window</div>
+            <h2 id="desk-selector-title">Select the conversation desk that matches your agenda.</h2>
+          </div>
+          <p>Times are shown in Belfast time (<code>Europe/London</code>) alongside your browser&rsquo;s local timezone.</p>
+        </div>
+
+        <div class="bk-tabs">
+          <div class="bk-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Choose Booking Desk and Meeting Type">
+{chr(10).join(tab_buttons)}
+          </div>
+{chr(10).join(tab_panels)}
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="confirm-booking" aria-labelledby="confirm-slot-heading">
+      <div class="wrap">
+        <div class="bk-form-card">
+          <div class="eyebrow">Step 02 &middot; Attendee details &amp; instant RFC 5545 invite</div>
+          <h2 id="confirm-slot-heading">Confirm your selected calendar slot.</h2>
+          <p class="bk-chosen-banner" id="chosen-slot-banner">Select any open time slot above to pre-fill your RFC 5545 .ics calendar invite.</p>
+
+          <form id="slot-booking-form" action="./" method="post">
+            <div class="bk-form-grid">
+              <div class="bk-field">
+                <label for="att-name">Full name <span aria-hidden="true">*</span></label>
+                <span id="name-hint" class="bk-hint">Used on the calendar invite attendee record</span>
+                <input type="text" id="att-name" name="attendee_name" required minlength="2" autocomplete="name" aria-describedby="name-hint">
+                <div class="bk-error">Please enter your full name (at least 2 characters).</div>
+              </div>
+              <div class="bk-field">
+                <label for="att-email">Work email address <span aria-hidden="true">*</span></label>
+                <span id="email-hint" class="bk-hint">Format: name@organisation.com</span>
+                <input type="email" id="att-email" name="attendee_email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="email-hint">
+                <div class="bk-error">Please enter a valid work email address.</div>
+              </div>
+              <div class="bk-field">
+                <label for="att-org">Organisation, fund or buyer authority <span aria-hidden="true">*</span></label>
+                <span id="org-hint" class="bk-hint">Company, fund or contracting authority name</span>
+                <input type="text" id="att-org" name="attendee_org" required minlength="2" autocomplete="organization" aria-describedby="org-hint">
+                <div class="bk-error">Please enter your organisation name.</div>
+              </div>
+            </div>
+            <div class="bk-field bk-field-full">
+              <label for="att-notes">Focused question or agenda note (optional)</label>
+              <span id="notes-hint" class="bk-hint">One specific thesis, software appliance, public tender, grant or CAD workflow to cover</span>
+              <textarea id="att-notes" name="agenda_notes" rows="2" aria-describedby="notes-hint"></textarea>
+            </div>
+            <div class="bk-actions">
+              <button type="submit" class="btn primary">Confirm slot &amp; download .ics invite</button>
+              <a class="btn" href="aureon_freebusy.ics">Subscribe public free/busy (.ics)</a>
+              <span id="booking-result" role="status" aria-live="polite" class="bk-status"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer brand-footer institutional-footer">
+    <div class="wrap institutional-footer-grid">
+      <div class="footer-identity">
+        <a class="brand brand-lockup" href="../" aria-label="Aureon Zorza Technologies home"><span class="brand-symbol" aria-hidden="true">A</span><span><strong>Aureon Zorza</strong><small>Evidence systems &amp; deep-tech</small></span></a>
+        <p>Technology and R&amp;D programme of R&amp;A Consulting and Brokerage Services Ltd.</p>
+      </div>
+      <nav aria-label="Platform links"><strong>Review</strong><a href="../projects/">Platform</a><a href="../software/">Software</a><a href="../research/">Research</a><a href="../publications/">Evidence</a><a href="../diligence/">Diligence</a></nav>
+      <nav aria-label="Public record links"><strong>Public records</strong><a href="https://orcid.org/0009-0004-2792-4649" target="_blank" rel="noopener noreferrer">ORCID</a><a href="https://zenodo.org/search?q=metadata.creators.person_or_org.name%3A%22Leckey%2C%20Gary%22" target="_blank" rel="noopener noreferrer">Zenodo</a><a href="https://github.com/RA-CONSULTING/Aureon-OS" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://find-and-update.company-information.service.gov.uk/company/NI696693" target="_blank" rel="noopener noreferrer">Companies House</a></nav>
+      <nav aria-label="Company links"><strong>Company</strong><a href="../about/">About</a><a href="./">Book a slot</a><a href="../contact/">Contact</a><a href="../privacy.html">Privacy</a><a href="../accessibility.html">Accessibility</a></nav>
+    </div>
+    <div class="wrap institutional-footer-legal">
+      <p>&copy; 2026&ndash;2027 R&amp;A Consulting and Brokerage Services Ltd &middot; NI696693 &middot; 1 Quadrant Place, Belfast, Northern Ireland, BT12 4HX.</p>
+      <p>UK GDPR Art. 25 Privacy-by-Design (DPA 2018 / DUAA 2025) &middot; DSAR enquiries: admin@aureonzorzatechnologies.pl.</p>
+    </div>
+  </footer>
+  <script src="../script.js?v=aureon-v45-20260820"></script>
+  <script src="booking.js?v=aureon-v47-20270102" defer></script>
+</body>
+</html>
+"""
+    data_json = json.dumps({"slots": slots_by_type, "types": BOOKING_SLOT_TYPES}, ensure_ascii=False, indent=2)
+    from aureon.cli.unified_toolbox import get_unified_toolbox
+
+    tb = get_unified_toolbox()
+    for rel_p, content in (
+        ("website/booking/booking.css", booking_css),
+        ("website/booking/booking.js", booking_js),
+        ("website/booking/booking-data.json", data_json),
+        ("website/booking/index.html", page_html),
+    ):
+        tb.execute("write_repo_file", {"path": rel_p, "content": content}, goal_context=f"Publish v45 institutional {rel_p}")
+
+    return {
+        "ok": True,
+        "booking_html_path": str(bdir / "index.html"),
+        "booking_css_path": str(bdir / "booking.css"),
+        "booking_js_path": str(bdir / "booking.js"),
+    }
+
+
 def _render_calendar_showcase_png(
     out_png: Path,
     *,
@@ -1929,22 +2480,9 @@ def run_sovereign_unified_calendar_and_booking_cycle(
     )
     web_booking_synced = False
     if sync_website_booking_page and out_dir is None:
-        tmp_web_html = render_public_slot_booking_portal_html(
-            out_html_path=tdir / "_staged_website_booking_index.html",
-            db_path=use_db,
-            is_public_website_page=True,
-        )
         try:
-            from aureon.cli.unified_toolbox import get_unified_toolbox
-
-            w_res = get_unified_toolbox().execute(
-                "write_repo_file",
-                {
-                    "path": "website/booking/index.html",
-                    "content": tmp_web_html.read_text(encoding="utf-8"),
-                },
-            )
-            web_booking_synced = bool(w_res.get("ok"))
+            bk_pub = publish_booking_portal_to_website(db_path=use_db)
+            web_booking_synced = bool(bk_pub.get("ok"))
         except Exception:
             web_booking_synced = False
 
@@ -2064,6 +2602,7 @@ __all__ = [
     "monitor_mailboxes_and_sync_calendar_updates",
     "process_inbound_calendar_message",
     "propose_slots_for_outbound_email",
+    "publish_booking_portal_to_website",
     "render_public_slot_booking_portal_html",
     "reschedule_or_cancel_booking",
     "route_intent_to_slot_type",

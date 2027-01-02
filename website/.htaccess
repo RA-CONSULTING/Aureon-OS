@@ -15,7 +15,7 @@ ErrorDocument 404 /404.html
   # Server-side recovery material and release archives are never public.
   RewriteRule ^(?:styleguide\.html(?:/|$)|archive(?:/|$)) - [R=404,L,NC]
   RewriteRule ^(?:backup|public_html)(?:/|$) - [R=404,L,NC]
-  RewriteRule \.(?:zip|bak|log|sql|env|ini|md|ps1|sh)$ - [R=404,L,NC]
+  RewriteRule ^(?!software/downloads/[a-z0-9._-]+-free-trial-v[0-9.]+\.zip$).*\.(?:zip|bak|log|sql|env|ini|md|ps1|sh)$ - [R=404,L,NC]
 
   # Directory request without trailing slash -> https + trailing slash in one hop.
   RewriteCond %{REQUEST_FILENAME} -d
