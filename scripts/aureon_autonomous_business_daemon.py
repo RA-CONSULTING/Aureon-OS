@@ -39,6 +39,7 @@ def main() -> int:
     ap.add_argument("--produce-content-pack", action="store_true", help="Generate & stage a fresh YouTube 1080p MP4 + LinkedIn post pack each cycle (uploads only when OAuth2 vault tokens are configured)")
     ap.add_argument("--docker-vm-unity", action="store_true", help="Run unified Docker Chrome VM Browser QA, CUA & procurement recon each cycle (preserving primary LinkedIn tab)")
     ap.add_argument("--grants-and-vc", action="store_true", help="Run autonomous Grant & Venture Capital discovery, Data-Room pack generation, portal staging & role-inbox submission")
+    ap.add_argument("--global-web-outreach", action="store_true", help="Run 4-Team Global Web Outreach & Universal Autonomous Web-Application Program inside Docker Chrome VM")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -139,6 +140,23 @@ def main() -> int:
                 "ok": gv.get("ok"),
                 "verdict": gv.get("verdict"),
                 "pipeline": gv.get("pipeline_summary"),
+            }
+        if args.global_web_outreach:
+            from aureon.intelligence.sovereign_global_web_outreach_and_application_program import (
+                run_sovereign_global_web_outreach_and_application_program,
+            )
+
+            gp = run_sovereign_global_web_outreach_and_application_program(
+                allow_network=not args.offline,
+                run_docker_vm_browser_proofs=not args.offline,
+                allow_live_global_email_send=not args.offline,
+                upload_to_gdrive=not args.offline,
+                sync_to_obsidian=bool(args.sync_obsidian),
+            )
+            summary["global_web_outreach"] = {
+                "ok": gp.get("ok"),
+                "verdict": gp.get("verdict"),
+                "pipeline": gp.get("pipeline_summary"),
             }
         last_ok = bool(rep.get("ok"))
         print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

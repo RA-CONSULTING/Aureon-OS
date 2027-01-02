@@ -5100,6 +5100,73 @@ class UnifiedToolbox:
                 ["vm", "docker", "browser", "linkedin", "publish"],
             ),
             (
+                "global_outreach_discover_worldwide",
+                "Fan out Aureon's 4 Global Autonomous Agent Teams (UK/NI, Continental Europe, Americas/Global VC, World Bank 189-Nation Multilateral) to discover worldwide opportunities.",
+                {"type": "object", "properties": {"allow_network": {"type": "boolean"}}, "required": []},
+                lambda a: (
+                    lambda mod, cmod: mod.discover_global_multi_team_opportunities(
+                        db=mod.GlobalWebOutreachDB(),
+                        dossier=cmod.CompanyMetadataAndEvidenceConnector().build_company_dossier(allow_live_probes=False).records[0],
+                        allow_network=bool(a.get("allow_network", True)),
+                    )
+                )(
+                    __import__("aureon.intelligence.sovereign_global_web_outreach_and_application_program", fromlist=["GlobalWebOutreachDB", "discover_global_multi_team_opportunities"]),
+                    __import__("aureon.connectors.grant_and_vc_live_connectors", fromlist=["CompanyMetadataAndEvidenceConnector"]),
+                ),
+                ["global", "outreach", "worldwide", "agents", "discovery"],
+            ),
+            (
+                "global_outreach_classify_form_control",
+                "Classify any HTML web-form control (`<input>`, `<textarea>`, `<select>`) across Aureon's 26 universal semantic application intents.",
+                {"type": "object", "properties": {"tag": {"type": "string"}, "type": {"type": "string"}, "name": {"type": "string"}, "label": {"type": "string"}}, "required": ["tag"]},
+                lambda a: {
+                    "ok": True,
+                    "intent": __import__(
+                        "aureon.intelligence.sovereign_global_web_outreach_and_application_program",
+                        fromlist=["UniversalWebFormSemanticMapper"],
+                    ).UniversalWebFormSemanticMapper.classify_control_intent(dict(a)),
+                },
+                ["global", "web_form", "mapper", "semantic", "apply"],
+            ),
+            (
+                "global_outreach_pipeline_status",
+                "Read current SQLite metrics for Aureon's 4-Team Global Web Outreach & Autonomous Application Program.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_global_web_outreach_and_application_program",
+                    fromlist=["GlobalWebOutreachDB"],
+                ).GlobalWebOutreachDB().summary(),
+                ["global", "outreach", "status", "pipeline"],
+            ),
+            (
+                "global_outreach_run_full_program",
+                "Run and verify Aureon's complete 4-Team Global Web Outreach & Universal Autonomous Application Program: worldwide discovery, live Docker Chrome VM form mapping & pre-fill (NLnet, YC, Sovereign Tech, Contracts Finder), closed-loop E2E multipart + signed-PDF upload SHA-256 verification, compliant global role-inbox dispatch (+BCC Director), and Google Drive archiving.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "allow_network": {"type": "boolean"},
+                        "run_docker_vm_browser_proofs": {"type": "boolean"},
+                        "allow_live_global_email_send": {"type": "boolean"},
+                        "max_live_global_sends": {"type": "integer"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_global_web_outreach_and_application_program",
+                    fromlist=["run_sovereign_global_web_outreach_and_application_program"],
+                ).run_sovereign_global_web_outreach_and_application_program(
+                    allow_network=bool(a.get("allow_network", True)),
+                    run_docker_vm_browser_proofs=bool(a.get("run_docker_vm_browser_proofs", True)),
+                    allow_live_global_email_send=bool(a.get("allow_live_global_email_send", True)),
+                    max_live_global_sends=int(a.get("max_live_global_sends") or 2),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                ),
+                ["global", "outreach", "web_applicant", "docker_vm", "apply", "flagship"],
+            ),
+            (
                 "grants_vc_company_dossier",
                 "Aggregate R&A Consulting (`NI696693`, Belfast, Innovate NI Silver Level) statutory metadata, submitted grant ledger protection, and live multi-connector traction into a SHA-256 verified Company Dossier.",
                 {"type": "object", "properties": {"allow_live_probes": {"type": "boolean"}}, "required": []},

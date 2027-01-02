@@ -292,6 +292,13 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_GLOBAL_WEB_OUTREACH_PROGRAM_RE = re.compile(
+    r"\b(?:global\s+(?:web\s+)?outreach\s+(?:program\w*|prom\w*|engine|fleet|agents?)|"
+    r"(?:agents?|gets?)\s+can\s+go\s+(?:in|on(?:to)?)\s+the\s+web\b.*\bapply\s+for\s+what\s*ever|"
+    r"universal\s+web[- ]?(?:form\s+)?application\s+program)\b",
+    re.I,
+)
+
 _AUTONOMOUS_GRANTS_VC_SERVICE_RE = re.compile(
     r"\b(?:grant\s+(?:applications?|aplaictaions?|building|submitting)\b.*\b(?:service|venture\s+capital|vc|autonom\w*)|"
     r"apply\s+for\s+grants?\s+(?:and|&)\s+venture\s+capital|"
@@ -1667,6 +1674,37 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_sovereign_agent_ecosystem_benchmark", "vm_run_16_squad_full_arsenal_missions"],
             "sources": [str((ec.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"agent_ecosystem": ec},
+        }
+
+    # 8T-000. Sovereign 4-Team Global Web Outreach & Universal Autonomous Application Program
+    if _GLOBAL_WEB_OUTREACH_PROGRAM_RE.search(norm):
+        from aureon.intelligence.sovereign_global_web_outreach_and_application_program import (
+            run_sovereign_global_web_outreach_and_application_program,
+        )
+
+        gp = run_sovereign_global_web_outreach_and_application_program(
+            allow_network=allow_network,
+            run_docker_vm_browser_proofs=True,
+            allow_live_global_email_send=True,
+            upload_to_gdrive=True,
+            sync_to_obsidian=True,
+        )
+        ps = gp['pipeline_summary']
+        e2 = gp['e2e_multipart_submission_proof']
+        reply = (
+            f"## Aureon Global Multi-Agent Web Outreach & Universal Application Program — **{gp['verdict']}**\n"
+            f"- **4 Global Agent Teams:** `{ps['total_global_opportunities']}` worldwide opportunities (`£{ps['total_global_value_gbp']:,.0f}`) across 4 global regions\n"
+            f"- **Universal Web-Form Auto-Mapping:** `{ps['fields_mapped_and_filled_total']}` live DOM fields mapped & filled across `{ps['controls_discovered_total']}` analyzed controls inside Docker Chrome VM\n"
+            f"- **Closed-Loop E2E Multipart + Signed PDF Upload:** `{e2.get('server_fields_received', 0)}` fields + Ed25519 PDF submitted -> Server SHA-256 verified=`{e2.get('uploaded_sha256_verified')}`\n"
+            f"- **Global Compliant Outreach & Drive:** `{ps['dispatches_by_status']}` (+BCC `gaxlec@gmail.com`) · Drive uploaded `{gp['google_drive_archive'].get('uploaded_count', 0)}` new proof(s)"
+        )
+        return {
+            "ok": bool(gp.get("ok")),
+            "mode": "sovereign_global_web_outreach_program",
+            "reply": reply,
+            "tools": ["global_outreach_run_full_program", "global_outreach_discover_worldwide", "global_outreach_classify_form_control"],
+            "sources": [str((gp.get("studio_ui") or {}).get("html_path") or ""), str(gp.get("showcase_png") or "")],
+            "extra": {"global_web_outreach": gp},
         }
 
     # 8T-00. Sovereign Autonomous Grant Application, Venture Capital & Submission Service
