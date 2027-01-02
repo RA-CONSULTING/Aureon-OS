@@ -417,6 +417,39 @@ def finalize_workspace_swarm_and_scale(
             })
         except Exception:
             pass
+        try:
+            from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+                inject_workspace_step_by_step_tutorial_and_builds_standard,
+            )
+
+            tc_tut = time.perf_counter()
+            tut_pack = inject_workspace_step_by_step_tutorial_and_builds_standard(
+                root,
+                title=title,
+                system_kind=system_kind,
+                prompt=prompt,
+            )
+            extra_drones.append({
+                "drone_id": "drone_builds_md_tutorial_and_antislop_gate",
+                "layer": "L2/L6",
+                "wave": 3,
+                "piece": (
+                    "BUILDS.md Step-by-Step Install Guide, Control Dictionary, Buyer Use Cases & "
+                    f"Zero-Slop / Zero-Backlash Legal Gate ({tut_pack.get('backlash_risk', 'ZERO_CLEAR')})"
+                ),
+                "status": "PASS" if tut_pack.get("ok") else "FAIL",
+                "files": [str(tut_pack.get("guide_path") or "INSTALL_AND_USER_TUTORIAL_GUIDE.md")],
+                "files_count": 1,
+                "lines": 0,
+                "detail": (
+                    f"8/8 stages={tut_pack.get('stages_completed')}/8, "
+                    f"anti_slop={tut_pack.get('anti_slop_score')}/100, "
+                    f"sellable={tut_pack.get('sellable_certified')}"
+                ),
+                "elapsed_ms": int((time.perf_counter() - tc_tut) * 1000),
+            })
+        except Exception:
+            pass
 
     scale_report = analyze_project_scale(root, system_kind=system_kind, title=title)
 
@@ -465,6 +498,7 @@ def finalize_workspace_swarm_and_scale(
                 "detail": f"{ly['files_count']} file(s), {ly.get('human_size', '0 B')}, {ly['total_lines']} lines",
                 "elapsed_ms": 0,
             })
+        drones_clean.extend(extra_drones)
 
     swarm_report: Dict[str, Any] = {
         "schema": "aureon.swarm_assembly.v1",

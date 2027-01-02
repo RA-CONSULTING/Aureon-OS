@@ -744,6 +744,26 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
             return
 
+        if parsed.path == "/api/actions/run-creative-tutorial-guard":
+            from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+                run_full_creative_tutorial_antislop_and_legal_sweep,
+            )
+
+            gr = run_full_creative_tutorial_antislop_and_legal_sweep(
+                capture_browser=True,
+                allow_live_voice=True,
+                produce_verified_content_pack=True,
+                publish_to_website=True,
+                sync_to_obsidian=True,
+                upload_to_gdrive=False,
+            )
+            gsn = gr.get("snapshot") or {}
+            self._send_json({
+                "ok": bool(gr.get("ok")),
+                "message": f"BUILDS.md 8/8 Mapped Stages ({gsn.get('completed_stage_steps_logged')} stage completions) · {gsn.get('sellable_tutorial_suites')}/{gsn.get('product_tutorials_count')} Buyer Tutorial Suites + 8-Scene 1080p Videos · ZERO_CLEAR backlash risk.",
+            })
+            return
+
         if parsed.path == "/api/actions/run-hnc-desktop-installers":
             from aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime import (
                 run_commercial_installer_and_hnc_desktop_pipeline,

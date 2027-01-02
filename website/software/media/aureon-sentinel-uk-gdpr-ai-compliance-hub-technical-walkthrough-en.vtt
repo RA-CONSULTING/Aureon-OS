@@ -1,13 +1,22 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:16.000
-Welcome to the technical setup and architecture walkthrough for Aureon Sentinel — Enterprise UK GDPR, AI Governance & ROPA/DPIA Audit Hub, built in Belfast by R and A Consulting and Brokerage Services Limited.
+00:00:00.000 --> 00:00:20.968
+Welcome to the complete step-by-step installation and buyer tutorial for Aureon Sentinel — Enterprise UK GDPR, AI Governance & ROPA/DPIA Audit Hub, supplied by R and A Consulting and Brokerage Services Limited. Step one: run the native Windows, macOS, or Linux setup wizard to provision your isolated local sandbox and place a double-click application icon directly on your desktop.
 
-00:00:16.050 --> 00:00:32.051
-Step one: download the fourteen-day free trial archive from aureonzorzatechnologies.pl slash software, run the bundled unit test suite, and launch the server on port 8091 with zero external Python packages.
+00:00:21.018 --> 00:00:41.986
+Step two: open Tab four, Legal, EULA, and Privacy. Here you can inspect the complete End-User Licence Agreement, UK GDPR zero-telemetry Data Processing Addendum. CycloneDX Software Bill of Materials, and record your organisation's hash-chained acceptance receipt locally.
 
-00:00:32.101 --> 00:00:48.101
-Step two: inside the web workspace, create and filter operational records backed by SQLite write-ahead logging, tamper-chained SHA-256 audit digests, and a compiled RUST compute kernel.
+00:00:42.036 --> 00:01:03.005
+Step three, Use Case one: daily operational register management in Tab one. Click New Record to enter validated records, filter across departments in real time using the search bar. Watch the compiled RUST analytics kernel update your KPI strip immediately.
 
-00:00:48.151 --> 00:01:04.151
-Step three and four: inspect the built-in EULA, UK GDPR zero-telemetry privacy policy, and CycloneDX SBOM in Tab four, then paste your offline Ed25519 enterprise key to unlock unlimited capacity without cloud callbacks.
+00:01:03.055 --> 00:01:24.023
+Step four, Use Case three: open Tab five, Connectors, Hooks, and HNC Virtual Machine. Save your SIEM or ERP webhook secret into the OS-encrypted DPAPI vault, test-fire a signed HMAC SHA-256 payload, and execute the sealed HNC-Lang bytecode kernel.
+
+00:01:24.073 --> 00:01:45.041
+Step five, Use Case two: four-eyes governance in Tab six, Access Rights and Approvals. Toggle sandbox confinement switches and set your high-value threshold. Any submission above that threshold queues safely for Stage-one review and Stage-two final approval before committing.
+
+00:01:45.091 --> 00:02:06.059
+Step six, Use Case four: open Tab two to verify the unbroken SHA-256 tamper-chained audit ledger across every action, export clean CSV registers for external auditors, or connect local scripts via the loopback REST API documented in Tab three.
+
+00:02:06.109 --> 00:02:27.077
+Step seven and eight: Tab seven keeps every step-by-step tutorial and control definition searchable right inside your desktop window. Evaluate free for fourteen days at aureonzorzatechnologies.pl slash software, and paste your offline Ed25519 key whenever you are ready to unlock unlimited enterprise capacity.

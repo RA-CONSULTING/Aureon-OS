@@ -261,7 +261,7 @@ def test_unified_413_tools_zero_orphans_and_dispatcher_intent() -> None:
     )
 
     tb = UnifiedToolbox()
-    assert tb.summary()["total_tools_and_skills"] == 413
+    assert tb.summary()["total_tools_and_skills"] == 419
     cov = audit_full_arsenal_coverage(toolbox=tb)
     assert cov["unassigned_tools_count"] == 0
     assert cov["arsenal_coverage_pct"] == 100.0

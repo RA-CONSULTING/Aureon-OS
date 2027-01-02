@@ -50,6 +50,7 @@ def main() -> int:
     ap.add_argument("--software-factory-sync", action="store_true", help="Verify 7-Layer Enterprise Software Production Factory catalog, Free-Trial ZIPs, offline Ed25519 licensing & website/software/ storefront")
     ap.add_argument("--cots-gtm-sync", action="store_true", help="Verify 10-Stage Commercial COTS Legal, In-App Click-Wrap, 1080p Walkthrough/Promo Videos, ASA/CAP Ads, Buyer CRM Outreach & /software/legal/ hub")
     ap.add_argument("--hnc-desktop-installer-sync", action="store_true", help="Verify HNC-Lang 1.0 (.hncbc) cross-platform VM & Win64/macOS/Linux Sandboxed Commercial Desktop Installers")
+    ap.add_argument("--creative-tutorial-legal-guard", action="store_true", help="Enforce BUILDS.md 8-Stage Creative Pipeline, Step-by-Step Buyer Tutorial Manuals/1080p Videos, Anti-AI-Slop & Zero-Backlash Legal Guard")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -331,6 +332,32 @@ def main() -> int:
                 "ok": hi_snap["all_sandbox_installers_verified"] >= 3,
                 "verified_suites": hi_snap["all_sandbox_installers_verified"],
                 "packaged_suites": hi_snap["products_packaged_count"],
+            }
+        if getattr(args, "creative_tutorial_legal_guard", False) or cycle == 1 or cycle % 6 == 0:
+            from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+                SovereignCreativeAndTutorialPipelineDB,
+                run_full_creative_tutorial_antislop_and_legal_sweep,
+                verify_builds_md_and_skill_md_hardcoded,
+            )
+
+            cg_snap = SovereignCreativeAndTutorialPipelineDB().snapshot()
+            b_chk = verify_builds_md_and_skill_md_hardcoded()
+            if cg_snap["sellable_tutorial_suites"] < 3 or not b_chk.get("ok"):
+                cg_rep = run_full_creative_tutorial_antislop_and_legal_sweep(
+                    capture_browser=not args.offline,
+                    allow_live_voice=not args.offline,
+                    produce_verified_content_pack=not args.offline,
+                    publish_to_website=True,
+                    sync_to_obsidian=bool(args.sync_obsidian),
+                    upload_to_gdrive=False,
+                )
+                cg_snap = cg_rep["snapshot"]
+            summary["creative_tutorial_and_legal_guard"] = {
+                "ok": cg_snap["sellable_tutorial_suites"] >= 3 and bool(b_chk.get("ok")),
+                "builds_md_ok": b_chk.get("ok"),
+                "runs_8of8": cg_snap["all_8_stages_completed_runs"],
+                "stage_steps_logged": cg_snap["completed_stage_steps_logged"],
+                "sellable_tutorial_suites": cg_snap["sellable_tutorial_suites"],
             }
         if args.hnc_snr_agi_monitor or not args.offline:
             from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

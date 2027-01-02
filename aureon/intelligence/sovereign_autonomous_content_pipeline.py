@@ -590,12 +590,29 @@ def produce_youtube_and_linkedin_content_pack(
     qc_t = inspect_any_asset_qc(thumb_p, run_chrome=False)
     qc_v = inspect_any_asset_qc(vid["mp4_path"], run_chrome=False) if vid.get("ok") else {"ok": False, "score": 0.0}
 
+    from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+        execute_8stage_mapped_creative_pipeline,
+    )
+
+    art_list = [thumb_p, srt_p]
+    if vid.get("ok") and vid.get("mp4_path"):
+        art_list.insert(1, Path(vid["mp4_path"]))
+    guard_8stage = execute_8stage_mapped_creative_pipeline(
+        asset_id=pack_id,
+        asset_kind="youtube_1080p_and_linkedin_marketing_pack",
+        title=topic["title"],
+        copy_or_script_text=f"{topic['narration']}\n\n{pol['polished_text']}",
+        market_icp_hook=f"Channel {target_channel} · {topic['title']} · UK & Global B2B Self-Hosted AI Buyers",
+        artifact_paths=art_list,
+        has_step_by_step_tutorial=True,
+    )
+
     yt_ready = youtube_vault_readiness()["configured"]
     li_ready = bool(SovereignCredentialVault.service_status("linkedin_api", required_keys=("LINKEDIN_ACCESS_TOKEN",)).get("configured"))
 
     manifest = {
         "schema": "aureon.autonomous_content_pack.v1",
-        "ok": bool(img.get("ok") and vid.get("ok") and qc_t.get("ok") and qc_v.get("ok")),
+        "ok": bool(img.get("ok") and vid.get("ok") and qc_t.get("ok") and qc_v.get("ok") and guard_8stage.get("ok")),
         "pack_id": pack_id,
         "channel": target_channel,
         "topic_slug": topic["slug"],
@@ -608,6 +625,7 @@ def produce_youtube_and_linkedin_content_pack(
         "youtube_metadata_json": str(yt_meta_p),
         "linkedin_post_json": str(li_p),
         "qc": {"thumbnail_ok": bool(qc_t.get("ok")), "thumbnail_score": float(qc_t.get("score") or 0.0), "video_ok": bool(qc_v.get("ok")), "video_score": float(qc_v.get("score") or 0.0)},
+        "creative_8stage_guard": {"ok": guard_8stage.get("ok"), "run_id": guard_8stage.get("run_id"), "stages_completed": guard_8stage.get("stages_completed"), "stages_total": guard_8stage.get("stages_total"), "impact_score": guard_8stage.get("impact_score"), "backlash_risk": (guard_8stage.get("anti_slop_and_legal_guard") or {}).get("backlash_risk"), "sellable_certified": (guard_8stage.get("anti_slop_and_legal_guard") or {}).get("sellable_certified")},
         "youtube_status": "READY_TO_UPLOAD" if yt_ready else "STAGED_AWAITING_OAUTH_TOKEN",
         "linkedin_status": "READY_TO_POST" if li_ready else "STAGED_AWAITING_OAUTH_TOKEN",
         "sha256_mp4": hashlib.sha256(Path(vid["mp4_path"]).read_bytes()).hexdigest() if vid.get("ok") else "",

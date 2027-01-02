@@ -3201,6 +3201,19 @@ def manufacture_and_verify_enterprise_software_product(
         native_info=native_res,
     )
     pdf_qc = inspect_any_asset_qc(ds_pdf, run_chrome=False)
+    try:
+        from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+            inject_workspace_step_by_step_tutorial_and_builds_standard,
+        )
+
+        inject_workspace_step_by_step_tutorial_and_builds_standard(
+            ws_dir,
+            title=spec["title"],
+            system_kind="enterprise_software",
+            prompt=spec["tagline"],
+        )
+    except Exception:
+        pass
     walk_md = ws_dir / "WALKTHROUGH_AND_SETUP_GUIDE.md"
     walk_ok = walk_md.is_file() and walk_md.stat().st_size > 2500 and (ws_dir / "Dockerfile").is_file()
     s6_ok = bool(pdf_info.get("ok") and pdf_qc.get("ok") and walk_ok)

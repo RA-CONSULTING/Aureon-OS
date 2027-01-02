@@ -6485,6 +6485,143 @@ class UnifiedToolbox:
                 ["commercial_installer", "desktop", "hnc_lang", "pipeline", "flagship"],
             ),
             (
+                "creative_guard_audit_antislop_and_legal_safety",
+                "Audit & remediate any video script, marketing copy, tutorial guide, ad, or email against Aureon's 60-pattern Anti-AI-Slop Scrubber, 3-layer en-GB grammar polish, and UK ASA/CAP + CMA DMCC 2024 + Defamation + Clean-Room IP + UK GDPR Zero-Backlash Legal Verifier.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "asset_kind": {"type": "string"},
+                        "auto_remediate": {"type": "boolean"},
+                    },
+                    "required": ["text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                    fromlist=["audit_and_sanitize_anti_slop_and_commercial_legal_safety"],
+                ).audit_and_sanitize_anti_slop_and_commercial_legal_safety(
+                    str(a.get("text") or ""),
+                    asset_kind=str(a.get("asset_kind") or "marketing_or_tutorial"),
+                    auto_remediate=bool(a.get("auto_remediate", True)),
+                ),
+                ["builds_md", "anti_slop", "legal_safety", "asa_cap", "dmcc_2024", "zero_backlash"],
+            ),
+            (
+                "creative_guard_run_8stage_mapped_pipeline",
+                "Run any video, marketing campaign, tutorial manual, or creative pack through all 8 mapped Aureon capability stages (S1 Market/ICP .. S8 Universal Asset QC & High-Impact SQLite WAL Ledger) with SHA-256 tamper-chained stage completion receipts.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "asset_id": {"type": "string"},
+                        "asset_kind": {"type": "string"},
+                        "title": {"type": "string"},
+                        "copy_or_script_text": {"type": "string"},
+                        "market_icp_hook": {"type": "string"},
+                        "artifact_paths": {"type": "array"},
+                        "has_step_by_step_tutorial": {"type": "boolean"},
+                    },
+                    "required": ["asset_id", "title", "copy_or_script_text"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                    fromlist=["execute_8stage_mapped_creative_pipeline"],
+                ).execute_8stage_mapped_creative_pipeline(
+                    asset_id=str(a["asset_id"]),
+                    asset_kind=str(a.get("asset_kind") or "creative_marketing_asset"),
+                    title=str(a["title"]),
+                    copy_or_script_text=str(a["copy_or_script_text"]),
+                    market_icp_hook=str(a.get("market_icp_hook") or "Self-hosted UK & European B2B buyers replacing recurring cloud SaaS"),
+                    artifact_paths=[str(x) for x in (a.get("artifact_paths") or [])],
+                    has_step_by_step_tutorial=bool(a.get("has_step_by_step_tutorial", True)),
+                ),
+                ["builds_md", "8stage_pipeline", "video", "marketing", "high_impact_ledger"],
+            ),
+            (
+                "creative_guard_generate_product_tutorials_and_video",
+                "Boot a sandboxed Aureon software appliance live, execute all 7 buyer setup & use-case steps over HTTP, capture 6 real 1920x1080 running-UI screenshots, write INSTALL_AND_BUYER_TUTORIAL_GUIDE.md (6 setup steps + 9 control explanations + 4 buyer use cases), In-App Tab 7, a 4-page Ed25519-signed Buyer Manual PDF, and an 8-scene narrated 1080p tutorial MP4 video.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string"},
+                        "capture_browser": {"type": "boolean"},
+                        "allow_live_voice": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda sf, cg: cg.generate_live_step_by_step_buyer_tutorial_suite_and_1080p_video(
+                        next(
+                            (
+                                p
+                                for p in sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"]
+                                if not a.get("slug") or p["slug"] == str(a.get("slug"))
+                            ),
+                            sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"][0],
+                        ),
+                        capture_browser=bool(a.get("capture_browser", True)),
+                        allow_live_voice=bool(a.get("allow_live_voice", True)),
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB"],
+                    ),
+                    __import__(
+                        "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                        fromlist=["generate_live_step_by_step_buyer_tutorial_suite_and_1080p_video"],
+                    ),
+                ),
+                ["builds_md", "buyer_tutorials", "install_guide", "use_cases", "1080p_video", "tab7"],
+            ),
+            (
+                "creative_guard_verify_builds_md_standard",
+                "Verify that Aureon's root BUILDS.md charter and skills/aureon-commercial-build-and-tutorial-standard/SKILL.md package are hard-coded, complete across all 8 mapped capability stages, and actively discovered by Aureon's SKILL.md orchestrator.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                    fromlist=["verify_builds_md_and_skill_md_hardcoded"],
+                ).verify_builds_md_and_skill_md_hardcoded(),
+                ["builds_md", "skill_md", "charter", "verification"],
+            ),
+            (
+                "creative_guard_pipeline_ledger_status",
+                "Return the live SQLite WAL ledger of Aureon's 8-stage mapped creative/video/marketing runs, SHA-256 tamper-chained stage completions, certified step-by-step buyer tutorial manuals, and ZERO_CLEAR commercial legal scores.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                    fromlist=["SovereignCreativeAndTutorialPipelineDB"],
+                ).SovereignCreativeAndTutorialPipelineDB().snapshot(),
+                ["builds_md", "ledger", "status", "tutorials", "anti_slop"],
+            ),
+            (
+                "creative_guard_run_full_company_sweep",
+                "Execute Aureon's full BUILDS.md 8-Stage Creative, Step-by-Step Buyer Tutorial, 8-Scene 1080p Video, Anti-AI-Slop & Zero-Backlash Legal Sweep across all flagship software suites and YouTube/LinkedIn packs, publish /software/tutorials/, mint 2-Page Ed25519 Report PDF + 5-Sheet XLSX + 4-Panel PNG, and sync Dual Obsidian Note 59.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "capture_browser": {"type": "boolean"},
+                        "allow_live_voice": {"type": "boolean"},
+                        "produce_verified_content_pack": {"type": "boolean"},
+                        "publish_to_website": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard",
+                    fromlist=["run_full_creative_tutorial_antislop_and_legal_sweep"],
+                ).run_full_creative_tutorial_antislop_and_legal_sweep(
+                    capture_browser=bool(a.get("capture_browser", True)),
+                    allow_live_voice=bool(a.get("allow_live_voice", True)),
+                    produce_verified_content_pack=bool(a.get("produce_verified_content_pack", True)),
+                    publish_to_website=bool(a.get("publish_to_website", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["builds_md", "buyer_tutorials", "anti_slop", "zero_backlash", "company_sweep"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},
@@ -6753,6 +6890,30 @@ class UnifiedToolbox:
                 payload["omnilayer_qc_and_compliance"] = oqc_rcpt
             except Exception:
                 pass
+            if not entry.name.startswith("creative_guard_") and any(
+                kw in entry.name
+                for kw in ("script", "sizzle", "marketing", "campaign", "promo", "cinema", "video", "content", "social", "cots_gtm_")
+            ):
+                try:
+                    from aureon.intelligence.sovereign_creative_tutorial_antislop_and_legal_guard import (
+                        audit_and_sanitize_anti_slop_and_commercial_legal_safety,
+                    )
+
+                    _sample_txt = json.dumps(payload["result"], ensure_ascii=False, default=str)[:1800]
+                    _cg = audit_and_sanitize_anti_slop_and_commercial_legal_safety(
+                        _sample_txt,
+                        asset_kind=f"tool_output:{entry.name}",
+                        auto_remediate=True,
+                    )
+                    payload["builds_md_antislop_and_legal_guard"] = {
+                        "builds_md_enforced": True,
+                        "anti_slop_score": _cg["anti_slop_score"],
+                        "legal_saleability_score": _cg["legal_saleability_score"],
+                        "backlash_risk": _cg["backlash_risk"],
+                        "sellable_certified": _cg["sellable_certified"],
+                    }
+                except Exception:
+                    pass
             if not entry.name.startswith("hnc_agi_"):
                 try:
                     from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

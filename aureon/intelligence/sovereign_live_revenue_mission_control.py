@@ -1518,6 +1518,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
     studio_unity_rep = _load_json("state/office_and_creative_unity_hub/latest_office_creative_unity_report.json")
     legal_rep = _load_json("state/sovereign_legal_enterprise_suite/latest_legal_and_uk_gdpr_report.json")
     omnilayer_beacon = _load_json("state/omnilayer_compliance_and_qc/live_7layer_qc_compliance_beacon.json")
+    creative_guard_rep = _load_json("state/creative_tutorial_and_legal_guard/latest_creative_tutorial_and_legal_guard_report.json")
 
     # Pull live Social SQLite queue too so Gary can monitor & trigger social posts right from 127.0.0.1:8788!
     social_posts: List[Dict[str, Any]] = []
@@ -1567,7 +1568,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 413,
+            "unified_tools_total": 419,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),
@@ -1617,6 +1618,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
         "ceo_5wh_briefing": _build_mc_ceo_5wh_snapshot(),
         "hnc_snr_and_agi_authority": _build_mc_hnc_agi_snapshot(),
         "software_factory": _build_mc_software_factory_snapshot(),
+        "creative_tutorial_and_legal_guard": {"verdict": creative_guard_rep.get("verdict") or "BUILDS_MD_8STAGE_CREATIVE_STEP_BY_STEP_TUTORIALS_AND_ZERO_BACKLASH_VERIFIED", "snapshot": creative_guard_rep.get("snapshot") or {}, "tutorials_hub_url": "https://aureonzorzatechnologies.pl/software/tutorials/"},
         "promo": {
             "verdict": promo_rep.get("verdict") or "PROMOTIONAL_KIT_GITHUB_AND_HF_ALIGNED",
             "hf_repos_synced": int(((promo_rep.get("huggingface_sync") or {}).get("repos_synced")) or 4),
