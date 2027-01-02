@@ -178,6 +178,12 @@ _CAD_BIM_STUDIO_RE = re.compile(
     re.I,
 )
 
+_TOTAL_CLI_UNIFY_BENCH_RE = re.compile(
+    r"\b(?:unify\s+(?:the\s+)?cli|retest\s+everything\s+(?:in\s+)?(?:the\s+)?cli|"
+    r"probe\s+all\s+62\s+(?:organs|packages)|run\s+(?:the\s+)?16[- ]?squad\s+cli\s+benchmark)\b",
+    re.I,
+)
+
 _WHOLE_REPO_ATLAS_RE = re.compile(
     r"\b(?:map\s+everything\s+(?:in\s+)?(?:the\s+)?(?:aureon|repo|system)|"
     r"(?:scan|build|show|display)\s+(?:the\s+)?(?:whole[- ]?repo|system|repository)\s+(?:capability\s+)?(?:atlas|map)|"
@@ -2441,6 +2447,28 @@ def try_autonomous_cli_dispatch(
             "tools": ["run_business_accounts_full_7layer_integration"],
             "sources": [str((bh.get("studio_ui") or {}).get("html_path") or "")],
             "extra": {"business_accounts_hub": bh},
+        }
+
+    # 8Z-0. Total CLI Unification, 62-Package Probe & 16-Squad CLI Benchmark
+    if _TOTAL_CLI_UNIFY_BENCH_RE.search(norm):
+        from aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark import (
+            probe_all_62_cli_organs,
+            run_16squad_cli_and_agent_benchmark,
+        )
+
+        pr = probe_all_62_cli_organs(run_import_check=True)
+        bm = run_16squad_cli_and_agent_benchmark()
+        return {
+            "ok": bool(pr.get("ok") and bm.get("ok")),
+            "mode": "total_cli_unification_and_benchmark",
+            "reply": (
+                f"## Aureon Total CLI Unification & 16-Squad Benchmark\n"
+                f"- **62-Package Organ Probe:** `{pr['packages_passed']}/{pr['packages_probed']}` PASS (`{pr['python_files_ast_verified']:,}` `.py` files AST-verified)\n"
+                f"- **16-Squad Benchmark:** `{bm['axes_passed']}/{bm['axes_total']}` axes PASS · `£{bm['annual_cloud_cli_rent_avoided_gbp']:,}/yr` cloud CLI stack avoided"
+            ),
+            "tools": ["cli_organs_probe_all_62", "cli_unify_run_16squad_benchmark"],
+            "sources": ["SYSTEM_CAPABILITY_ATLAS.md"],
+            "extra": {"organs_probe": pr, "benchmark": bm},
         }
 
     # 8Z-1. Whole-Repository System & Capability Atlas

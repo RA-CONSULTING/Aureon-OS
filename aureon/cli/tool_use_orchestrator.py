@@ -414,6 +414,23 @@ class AutonomousToolUseOrchestrator:
                 )
                 continue
 
+            # 14a. Universal 62-Package CLI Organ Bridge & 16-Squad CLI Unification / Benchmark
+            if any(k in low for k in ("unify cli", "total cli", "retest everything", "probe all 62", "62 organs", "62 packages")):
+                _add(
+                    "cli_organs_probe_all_62",
+                    {"run_import_check": True},
+                    "Probe all 62+ Aureon-OS packages (100% .py AST + live imports) through the CLI Organ Bridge",
+                )
+                continue
+
+            if any(k in low for k in ("cli benchmark", "agent benchmark", "16-squad benchmark", "benchmark cli")):
+                _add(
+                    "cli_unify_run_16squad_benchmark",
+                    {},
+                    "Run 8-Axis Quantitative CLI & 16-Squad Autonomous Agent Benchmark",
+                )
+                continue
+
             # 14b. Whole-Repo Capability Atlas & Unified 12-Organ Game Studio
             if any(k in low for k in ("repo atlas", "capability atlas", "map everything", "whole repo", "system capability map")):
                 _add(

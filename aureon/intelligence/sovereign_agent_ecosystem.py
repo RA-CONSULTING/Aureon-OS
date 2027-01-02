@@ -214,6 +214,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("hnc_lang_verify_toolchain", {}),
             ("commercial_installer_status", {}),
             ("repo_atlas_search_capabilities", {"query": "game_studio", "top_k": 5}),
+            ("cli_organs_list_all_62", {}),
         ],
     },
     {
@@ -390,6 +391,7 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("sense_organism", {}),
             ("skill:skill_organism_coherence_gate", {}),
             ("hnc_agi_evaluate_authority_and_plan", {"goal": "Verify HNC SNR world-model planning & Tier-5 AGI authority"}),
+            ("cli_organs_inspect_package_or_module", {"target": "harmonic"}),
         ],
     },
 ]
@@ -420,8 +422,10 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S04_websites_devops"
     if n.startswith("game_studio_"):
         return "S10_cinema_8k_10d_render"
-    if n.startswith("repo_atlas_"):
+    if n.startswith(("repo_atlas_", "cli_organs_")):
         return "S02_autonomous_swe"
+    if n.startswith("cli_unify_"):
+        return "S16_qc_organism_kaizen"
     if any(k in n for k in ("cinema8k", "render_1_10d", "render_1d", "render_3d", "render_4d", "render_7d", "render_10d", "4k_", "feature_film", "photo_editor", "video_editor", "photo_video", "brand_cinema", "motion_graphics")):
         return "S10_cinema_8k_10d_render"
     if any(k in n for k in ("asset3d", "3d_", "cad_", "bim_", "dxf", "mechanical_cad")):

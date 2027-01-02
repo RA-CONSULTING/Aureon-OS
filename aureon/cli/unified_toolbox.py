@@ -6863,6 +6863,106 @@ class UnifiedToolbox:
                 ["game_studio", "playtest", "chrome_qa", "sqlite"],
             ),
             (
+                "cli_organs_list_all_62",
+                "List all 62+ `aureon/*` packages wired into Aureon's Universal CLI Organ Bridge with owning Autonomous Agent Squad (S01..S16), Canonical Domain (D01..D12), module counts, and CLI commands.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["list_all_cli_organs"],
+                ).list_all_cli_organs(),
+                ["cli_organs", "packages", "62_organs", "cli_unification"],
+            ),
+            (
+                "cli_organs_inspect_package_or_module",
+                "AST-inspect any of the 62+ `aureon/*` packages or 3,225+ Python modules via the CLI Organ Bridge, returning public classes, function signatures, and ready-to-run `aureon.cmd organs call` commands.",
+                {
+                    "type": "object",
+                    "properties": {"target": {"type": "string"}},
+                    "required": ["target"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["inspect_cli_organ"],
+                ).inspect_cli_organ(str(a.get("target") or "harmonic")),
+                ["cli_organs", "inspect", "ast", "signatures"],
+            ),
+            (
+                "cli_organs_probe_all_62",
+                "Probe 100% of `.py` AST syntax, live package importability, and CLI symbol resolution across all 62+ `aureon/*` packages partitioned across the 16 Autonomous Agent Squads.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "package_filter": {"type": "string"},
+                        "run_import_check": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["probe_all_62_cli_organs"],
+                ).probe_all_62_cli_organs(
+                    package_filter=str(a.get("package_filter") or ""),
+                    run_import_check=bool(a.get("run_import_check", True)),
+                ),
+                ["cli_organs", "probe", "audit", "62_organs"],
+            ),
+            (
+                "cli_organs_invoke_symbol",
+                "Stage-0 self-governed universal CLI symbol caller for ANY mapped `aureon.<pkg>.<mod>:<symbol>` across all 62+ packages (`orders=0`, `observation_only=True`).",
+                {
+                    "type": "object",
+                    "properties": {
+                        "target_spec": {"type": "string"},
+                        "kwargs": {"type": "object"},
+                        "dry_run": {"type": "boolean"},
+                    },
+                    "required": ["target_spec"],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["invoke_cli_organ_symbol"],
+                ).invoke_cli_organ_symbol(
+                    str(a.get("target_spec") or ""),
+                    kwargs=a.get("kwargs") if isinstance(a.get("kwargs"), dict) else {},
+                    dry_run=bool(a.get("dry_run", False)),
+                ),
+                ["cli_organs", "invoke", "call", "universal_cli"],
+            ),
+            (
+                "cli_unify_run_16squad_benchmark",
+                "Execute Aureon's 8-Axis Quantitative CLI & 16-Squad Autonomous Agent Benchmark (p50/p95 latencies, ops/sec throughput, parallel squad speedup, HNC-Lang VM parity, 8/8 safety wall, and 8-competitor parity).",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["run_16squad_cli_and_agent_benchmark"],
+                ).run_16squad_cli_and_agent_benchmark(),
+                ["cli_unify", "benchmark", "16_squads", "latency"],
+            ),
+            (
+                "cli_unify_run_full_audit_retest_and_benchmark",
+                "Run Aureon's closed-loop 16-Squad Total CLI Unification: Pass-1 Validation across all 62 packages & 51 CLI subcommands -> 5-stage Deep Audit & Autonomous Self-Repair -> Pass-2 Full Retest -> 8-Axis Benchmark + Signed 2-Page PDF Report + Dual Obsidian Note 62.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "run_subprocess_cli_probes": {"type": "boolean"},
+                        "run_16_squad_missions": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark",
+                    fromlist=["run_total_cli_unification_audit_retest_and_benchmark"],
+                ).run_total_cli_unification_audit_retest_and_benchmark(
+                    run_subprocess_cli_probes=bool(a.get("run_subprocess_cli_probes", True)),
+                    run_16_squad_missions=bool(a.get("run_16_squad_missions", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["cli_unify", "audit", "retest", "benchmark", "62_organs"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

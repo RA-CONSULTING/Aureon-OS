@@ -254,7 +254,9 @@ COMMAND_GROUPS: List[Tuple[str, str, List[Tuple[str, str, str]]]] = [
         "4 · Whole-Repo Atlas, 12-Organ Game Studio & Polyglot Forge",
         "bright_green",
         [
-            ("/atlas [search <q>|plan <goal>] | /map", "/atlas", "Map 100% of Aureon-OS (62+ packages, 431+ tools, 47 CLI commands, 74 langs) & instant search"),
+            ("/organs [list|inspect|probe|call]", "/organs", "Universal 62-Package CLI Organ Bridge: inspect, probe, or invoke any mapped Aureon organ/symbol"),
+            ("/unify | /cli-bench", "/unify", "16-Squad closed-loop Pass-1 Audit -> Self-Repair -> Pass-2 Retest & 8-Axis CLI Agent Benchmark"),
+            ("/atlas [search <q>|plan <goal>] | /map", "/atlas", "Map 100% of Aureon-OS (62+ packages, 437+ tools, 51 CLI commands, 74 langs) & instant search"),
             ("/game <prompt> | /game catalog", "/game", "12-Organ Game Studio: GDD + 60-120 FPS ECS + C++20/Rust/HNC-Lang + RTX 5060 Art + Kokoro Voice + Manual PDF"),
             ("/design <idea> | /interview", "/design", "Guided plain-English back-and-forth build interview -> full 7-layer schematic -> compiled system"),
             ("/build <spec> [--scale mb]", "/build", "Synthesize & natively compile multi-language software systems (KB -> MB -> GB, 7 layers)"),
@@ -325,7 +327,7 @@ def render_command_palette(console: Console, *, theme: UITheme | None = None) ->
             tbl.add_row(syntax_s, desc_s)
         console.print(Panel(tbl, border_style=grp_color, padding=(0, 1)))
     console.print(
-        f"  [{th.muted}]Tip: Press [bold white]Tab[/bold white] to autocomplete `/commands`, `@repo/files.py`, `skill_*`, and `431+` tools · "
+        f"  [{th.muted}]Tip: Press [bold white]Tab[/bold white] to autocomplete `/commands`, `@repo/files.py`, `skill_*`, and `437+` tools · "
         f"[bold white]Up/Down[/bold white] for persistent command history.[/{th.muted}]\n"
     )
 
@@ -472,6 +474,8 @@ def render_studio_cockpit_banner(
     quick_bar = Text(justify="center")
     for idx, (cmd_k, label_k) in enumerate(
         [
+            ("/organs", "62x Organs"),
+            ("/unify", "Audit+Bench"),
             ("/atlas", "Repo Map"),
             ("/game", "12-Organ Game"),
             ("/studio", "Web UI"),

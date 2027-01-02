@@ -183,6 +183,9 @@ KNOWN_SUBCOMMANDS = frozenset(
         "atlas",
         "map",
         "game",
+        "organs",
+        "unify",
+        "cli-bench",
     }
 )
 
@@ -1297,6 +1300,22 @@ def run_operational_repl(
                 console.print("[yellow]Working tree diff is clean (no unstaged tracked edits).[/yellow]")
                 continue
             line = f"{review_q}\n\n```diff\n{d_obj['diff']}\n```"
+
+        if low == "/organs" or low.startswith("/organs "):
+            rest_o = line[7:].strip()
+            toks_o = rest_o.split()
+            if not toks_o:
+                _handle_organs_cli_command(console, action="list", target="", as_json=False)
+            elif toks_o[0].lower() in ("list", "inspect", "probe", "call"):
+                _handle_organs_cli_command(console, action=toks_o[0].lower(), target=" ".join(toks_o[1:]), as_json=False)
+            else:
+                _handle_organs_cli_command(console, action="inspect", target=rest_o, as_json=False)
+            continue
+
+        if low in ("/unify", "/cli-bench") or low.startswith(("/unify ", "/cli-bench ")):
+            bench_only = low.startswith("/cli-bench")
+            _handle_unify_cli_command(console, bench_only=bench_only, fast_mode=False, as_json=False)
+            continue
 
         if low == "/atlas" or low.startswith("/atlas ") or low == "/map" or low.startswith("/map "):
             rest_a = line.split(None, 1)[1].strip() if len(line.split(None, 1)) > 1 else ""
@@ -2954,6 +2973,164 @@ def _build_common_parent() -> argparse.ArgumentParser:
     return p
 
 
+def _handle_organs_cli_command(
+    console: Console,
+    *,
+    action: str = "list",
+    target: str = "",
+    raw_args: str = "",
+    dry_run: bool = False,
+    as_json: bool = False,
+) -> int:
+    from aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark import (
+        inspect_cli_organ,
+        invoke_cli_organ_symbol,
+        list_all_cli_organs,
+        probe_all_62_cli_organs,
+    )
+
+    if action == "list":
+        data = list_all_cli_organs()
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            return 0
+        tbl = Table(
+            title=f"◆ Aureon Universal CLI Organ Bridge ({data['organs_total']} Packages · {data['unowned_organs']} Unowned)",
+            box=box.ROUNDED,
+            header_style="bold bright_cyan",
+        )
+        tbl.add_column("Package", style="bold yellow", no_wrap=True)
+        tbl.add_column("Owning Agent Squad", style="bright_green")
+        tbl.add_column("Domain", style="cyan")
+        tbl.add_column(".py Files", justify="right")
+        tbl.add_column("CLI Inspect Command", style="white")
+        for row in data["organs"]:
+            tbl.add_row(row["package"], row["owning_squad"], row["domain_id"], str(row["python_files_count"]), row["cli_inspect"])
+        console.print(tbl)
+        return 0
+
+    if action == "inspect":
+        data = inspect_cli_organ(target or "harmonic")
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            return 0 if data.get("ok") else 1
+        if not data.get("ok"):
+            console.print(f"[red]{data.get('error')}[/red]")
+            return 1
+        tbl = Table(
+            title=f"◆ CLI Organ Inspection · `{target or 'harmonic'}` (Squad: `{data['owning_squad']}` · {data['files_total']} files)",
+            box=box.ROUNDED,
+            header_style="bold bright_cyan",
+        )
+        tbl.add_column("Module", style="bold yellow")
+        tbl.add_column("LOC", justify="right", style="cyan")
+        tbl.add_column("Public Callables / Classes", style="bright_green")
+        for m in data["modules"][:25]:
+            syms = ", ".join(s["symbol"] for s in m["public_symbols"][:6]) or "(package init)"
+            tbl.add_row(m["module"], str(m["loc"]), syms)
+        console.print(tbl)
+        return 0
+
+    if action == "probe":
+        data = probe_all_62_cli_organs(package_filter=target, run_import_check=True)
+        if as_json:
+            print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+            return 0 if data.get("ok") else 1
+        tbl = Table(
+            title=f"◆ 62-Package CLI Organ Health Probe ({data['packages_passed']}/{data['packages_probed']} PASS · {data['python_files_ast_verified']:,} .py AST-verified)",
+            box=box.ROUNDED,
+            header_style="bold bright_green",
+        )
+        tbl.add_column("Package", style="bold yellow")
+        tbl.add_column("Squad", style="cyan")
+        tbl.add_column("Files", justify="right")
+        tbl.add_column("Symbols", justify="right")
+        tbl.add_column("Status", no_wrap=True)
+        for r in data["results"]:
+            badge = "[bold green]PASS[/bold green]" if r["ok"] else f"[bold red]FAIL ({r['import_error']})[/bold red]"
+            tbl.add_row(r["package"], r["owning_squad"], str(r["python_files_checked"]), str(r["public_symbols_found"]), badge)
+        console.print(tbl)
+        return 0 if data.get("ok") else 1
+
+    p_obj = _parse_optional_json_args(raw_args)
+    data = invoke_cli_organ_symbol(target, kwargs=p_obj, dry_run=dry_run)
+    if as_json:
+        print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+    else:
+        console.print_json(data=json.loads(json.dumps(data, default=str)))
+    return 0 if data.get("ok") else 1
+
+
+def _handle_unify_cli_command(
+    console: Console,
+    *,
+    bench_only: bool = False,
+    fast_mode: bool = False,
+    upload_gdrive: bool = False,
+    as_json: bool = False,
+) -> int:
+    from aureon.intelligence.sovereign_cli_total_unification_and_agent_benchmark import (
+        run_16squad_cli_and_agent_benchmark,
+        run_total_cli_unification_audit_retest_and_benchmark,
+    )
+
+    if bench_only:
+        bm = run_16squad_cli_and_agent_benchmark()
+        if as_json:
+            print(json.dumps(bm, indent=2, ensure_ascii=False, default=str))
+            return 0 if bm.get("ok") else 1
+        tbl = Table(
+            title=f"◆ Aureon 16-Squad CLI & Agent Benchmark ({bm['axes_passed']}/{bm['axes_total']} Axes PASS · £{bm['annual_cloud_cli_rent_avoided_gbp']:,}/yr Cloud CLI Stack Avoided)",
+            box=box.ROUNDED,
+            header_style="bold bright_green",
+        )
+        tbl.add_column("Axis", style="bold yellow")
+        tbl.add_column("Benchmark Capability", style="white")
+        tbl.add_column("Measured Telemetry", style="bright_cyan")
+        for a in bm["axes"]:
+            if "p50_ms" in a:
+                m_s = f"p50={a['p50_ms']}ms · p95={a['p95_ms']}ms · {a['ops_per_sec']} ops/s"
+            elif "speedup_x" in a:
+                m_s = f"{a['sequential_ms']}ms -> {a['parallel_ms']}ms ({a['speedup_x']}x)"
+            else:
+                m_s = f"elapsed={a.get('elapsed_ms')}ms"
+            tbl.add_row(a["axis_id"], a["name"], m_s)
+        console.print(tbl)
+        return 0 if bm.get("ok") else 1
+
+    if not as_json:
+        with console.status("[bold bright_green]◆ 16 Agent Squads running Pass-1 62-Organ & 51-CLI Audit -> Self-Repair -> Pass-2 Retest & 8-Axis Benchmark...[/bold bright_green]"):
+            rep = run_total_cli_unification_audit_retest_and_benchmark(
+                run_subprocess_cli_probes=not fast_mode,
+                run_16_squad_missions=True,
+                upload_to_gdrive=upload_gdrive,
+            )
+    else:
+        rep = run_total_cli_unification_audit_retest_and_benchmark(
+            run_subprocess_cli_probes=not fast_mode,
+            run_16_squad_missions=True,
+            upload_to_gdrive=upload_gdrive,
+        )
+
+    if as_json:
+        print(json.dumps(rep, indent=2, ensure_ascii=False, default=str))
+        return 0 if rep.get("ok") else 1
+
+    p1 = rep["retest_pipeline"]["pass1_validation"]
+    p2 = rep["retest_pipeline"]["pass2_retest"]
+    bm = rep["agent_benchmark"]
+    dl = rep["deliverables"]
+    md = (
+        f"### Verdict: `{rep['verdict']}` (`{rep['elapsed_ms']}ms`)\n"
+        f"- **62/62 Repo Packages Wired & Retested:** `{p2['organs_retested']}` (`{p1['python_files_ast_verified']:,}` `.py` files AST-clean)\n"
+        f"- **CLI Subcommands & Live Probes:** `{p1['cli_subcommands_verified']}` parser-verified · `{p1['live_cli_probes_passed']}` live JSON CLI subprocesses PASS\n"
+        f"- **7-Layer Arsenal & 16-Squad Retest:** `{p2['arsenal_tools_total']}` tools (`{p2['arsenal_orphans']}` orphans) · `{p2['squads_passed']}` squads (`{p2['squad_mission_calls']}` live calls PASS)\n"
+        f"- **8-Axis Agent Benchmark:** `{bm['axes_passed']}/{bm['axes_total']}` PASS · Signed Report PDF: `{dl['report_pdf']}`"
+    )
+    console.print(Panel(Markdown(md), title="◆ Aureon Total CLI Unification, Retest & 16-Squad Benchmark", border_style="bright_green"))
+    return 0 if rep.get("ok") else 1
+
+
 def _handle_atlas_cli_command(
     console: Console,
     *,
@@ -3541,6 +3718,32 @@ def build_cli_parser() -> argparse.ArgumentParser:
     p_gm.add_argument("--fast", action="store_true", help="Fast deterministic build (procedural cover art, skip browser screenshot capture)")
     p_gm.add_argument("--out", default="", help="Optional custom output directory root")
 
+    # 23. organs (Universal 62-Package CLI Organ Bridge: list, inspect, probe, or call any mapped Aureon organ/symbol)
+    p_org_b = sub.add_parser(
+        "organs",
+        parents=[common],
+        help="Universal 62-Package CLI Organ Bridge: list, AST-inspect, health-probe, or invoke any mapped Aureon package/module/symbol",
+    )
+    p_org_b.add_argument("action", nargs="?", default="list", choices=("list", "inspect", "probe", "call"))
+    p_org_b.add_argument("target", nargs="*", help="Package name (e.g. `harmonic`), module path, or `<aureon.pkg.mod>:<symbol>`")
+    p_org_b.add_argument("--args", default="", help="JSON object kwargs when action=call")
+    p_org_b.add_argument("--dry-run", action="store_true", help="Verify callable signature without executing when action=call")
+
+    # 24. unify / cli-bench (Closed-Loop 16-Squad Pass-1 Audit -> Self-Repair -> Pass-2 Retest & 8-Axis CLI Benchmark)
+    p_unf = sub.add_parser(
+        "unify",
+        parents=[common],
+        help="16-Squad Total CLI Unification: Pass-1 Audit across all 62 packages & 51 CLI commands -> Self-Repair -> Pass-2 Retest & Benchmark",
+    )
+    p_unf.add_argument("--fast", action="store_true", help="Skip external CLI subprocess fan-out for rapid in-process retest")
+    p_unf.add_argument("--upload-gdrive", action="store_true", help="Upload signed report PDF, XLSX & PNG to Google Drive")
+
+    sub.add_parser(
+        "cli-bench",
+        parents=[common],
+        help="Run the 8-Axis Quantitative CLI & 16-Squad Autonomous Agent Benchmark against 8 industry CLI platforms",
+    )
+
     return ap
 
 
@@ -3609,6 +3812,63 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(norm_argv)
 
     console = _make_console(no_color=bool(getattr(args, "no_color", False)))
+
+    # Fast-path deterministic CLI organs that do not require booting the 7B LLM engine
+    if not getattr(args, "serve", False) and not getattr(args, "repl", False):
+        fast_cmd = getattr(args, "subcommand", None)
+        if fast_cmd in ("atlas", "map"):
+            toks_a = list(getattr(args, "target", []) or [])
+            if not toks_a:
+                act_a, q_a = "scan", ""
+            elif toks_a[0].lower() in ("scan", "search", "plan", "domains", "pipelines"):
+                act_a, q_a = toks_a[0].lower(), " ".join(toks_a[1:]).strip()
+            else:
+                act_a, q_a = "search", " ".join(toks_a).strip()
+            return _handle_atlas_cli_command(
+                console,
+                action=act_a,
+                query=q_a,
+                kind_filter=str(getattr(args, "kind", "") or ""),
+                top_k=int(getattr(args, "top_k", 15)),
+                as_json=bool(args.json),
+            )
+        if fast_cmd == "game":
+            toks_g = list(getattr(args, "target", []) or [])
+            if not toks_g:
+                act_g, pr_g = "catalog", ""
+            elif toks_g[0].lower() in ("build", "design", "gdd", "catalog", "list", "playtest", "play"):
+                act_g = "build" if toks_g[0].lower() == "design" else ("catalog" if toks_g[0].lower() == "list" else toks_g[0].lower())
+                pr_g = " ".join(toks_g[1:]).strip()
+            else:
+                act_g, pr_g = "build", " ".join(toks_g).strip()
+            return _handle_game_cli_command(
+                console,
+                action=act_g,
+                prompt=pr_g,
+                genre_override=str(getattr(args, "genre", "") or ""),
+                launch_window=bool(getattr(args, "launch", False)),
+                fast_mode=bool(getattr(args, "fast", False)),
+                out_root=str(getattr(args, "out", "") or ""),
+                as_json=bool(args.json),
+            )
+        if fast_cmd == "organs":
+            return _handle_organs_cli_command(
+                console,
+                action=str(getattr(args, "action", "list") or "list"),
+                target=" ".join(getattr(args, "target", []) or []).strip(),
+                raw_args=str(getattr(args, "args", "") or ""),
+                dry_run=bool(getattr(args, "dry_run", False)),
+                as_json=bool(args.json),
+            )
+        if fast_cmd in ("unify", "cli-bench"):
+            return _handle_unify_cli_command(
+                console,
+                bench_only=(fast_cmd == "cli-bench"),
+                fast_mode=bool(getattr(args, "fast", False)),
+                upload_gdrive=bool(getattr(args, "upload_gdrive", False)),
+                as_json=bool(args.json),
+            )
+
     engine = FlagshipAureonLLM(
         backend=args.backend,
         ollama_model=args.ollama_model,
@@ -4510,6 +4770,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             launch_window=bool(getattr(args, "launch", False)),
             fast_mode=bool(getattr(args, "fast", False)),
             out_root=str(getattr(args, "out", "") or ""),
+            as_json=bool(args.json),
+        )
+
+    if cmd == "organs":
+        return _handle_organs_cli_command(
+            console,
+            action=str(getattr(args, "action", "list") or "list"),
+            target=" ".join(getattr(args, "target", []) or []).strip(),
+            raw_args=str(getattr(args, "args", "") or ""),
+            dry_run=bool(getattr(args, "dry_run", False)),
+            as_json=bool(args.json),
+        )
+
+    if cmd in ("unify", "cli-bench"):
+        return _handle_unify_cli_command(
+            console,
+            bench_only=(cmd == "cli-bench"),
+            fast_mode=bool(getattr(args, "fast", False)),
+            upload_gdrive=bool(getattr(args, "upload_gdrive", False)),
             as_json=bool(args.json),
         )
 

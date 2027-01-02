@@ -43,7 +43,6 @@ except Exception:
     pass
 
 import hashlib
-import html as html_lib
 import json
 import re
 import subprocess
@@ -973,12 +972,12 @@ def _harmonize_all_website_html_pages(wdir: Path, manifest: Dict[str, Any]) -> D
             lang_upgraded += 1
 
         # 2. Site-wide Primary Header Navigation: ensure `Software` is reachable from every page!
-        def _inject_software_nav(m: re.Match[str]) -> str:
+        def _inject_software_nav(m: re.Match[str], _rel: str = rel, _sw_href: str = sw_href) -> str:
             nonlocal nav_upgraded
             inner = m.group(1)
-            if "software/" in inner or rel.startswith("software/"):
+            if "software/" in inner or _rel.startswith("software/"):
                 return m.group(0)
-            sw_link = f'<a data-nav="software" href="{sw_href}">Software</a>'
+            sw_link = f'<a data-nav="software" href="{_sw_href}">Software</a>'
             # Insert right after the first link (Core / Platform) inside <div class="links">
             first_a_end = inner.find("</a>")
             if first_a_end != -1:
@@ -990,21 +989,26 @@ def _harmonize_all_website_html_pages(wdir: Path, manifest: Dict[str, Any]) -> D
         txt = re.sub(r'<div class="links">(.*?)</div>', _inject_software_nav, txt, count=1, flags=re.S)
 
         # 3. Site-wide Institutional Footer Navigation: ensure `Software`, `Tutorials` & `Book walkthrough` are in footer
-        def _inject_footer_links(m: re.Match[str]) -> str:
+        def _inject_footer_links(
+            m: re.Match[str],
+            _sw_href: str = sw_href,
+            _tut_href: str = tut_href,
+            _bk_href: str = bk_href,
+        ) -> str:
             nonlocal footer_upgraded
             block = m.group(0)
             changed = False
             if "software/" not in block:
                 block = block.replace(
                     "<strong>Review</strong>",
-                    f'<strong>Review</strong><a href="{sw_href}">Software</a><a href="{tut_href}">Tutorials</a>',
+                    f'<strong>Review</strong><a href="{_sw_href}">Software</a><a href="{_tut_href}">Tutorials</a>',
                     1,
                 )
                 changed = True
             if "booking/" not in block:
                 block = block.replace(
                     "<strong>Company</strong>",
-                    f'<strong>Company</strong><a href="{bk_href}">Book walkthrough</a>',
+                    f'<strong>Company</strong><a href="{_bk_href}">Book walkthrough</a>',
                     1,
                 )
                 changed = True
