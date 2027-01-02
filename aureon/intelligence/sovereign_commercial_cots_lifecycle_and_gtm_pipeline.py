@@ -2100,7 +2100,7 @@ def run_potential_buyer_discovery_and_outreach_pipeline(
                 include_documents=False,
                 allow_live_send=True,
             )
-            if disp.get("live_sent"):
+            if disp.get("ok") and not disp.get("dry_run") and disp.get("status") != "BLOCKED":
                 sent_live = 1
                 live_sent_n += 1
                 transport = "homepl_smtp_starttls_bcc_director"
