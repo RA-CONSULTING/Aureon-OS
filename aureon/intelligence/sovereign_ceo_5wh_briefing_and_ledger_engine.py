@@ -810,7 +810,7 @@ def synchronize_ceo_5wh_database_from_live_systems(
 
     # G. Concise 6-Division / 16-Squad Agent Activity Rollup (Signal-Grouped — Zero Raw Log Overload!)
     division_rollups = [
-        ("DIV01_EXEC", "DIV-01 · Executive, HNC & Research (S01, S13, S14)", "Orchestrating 24-cycle autopilot, Company-Wide HNC SNR & Tier-5 AGI Authority, Dual Obsidian Vaults (56 notes) & CEO 5W+H packs", "L6 · L7 (402 tools)", "60m heartbeat + HNC Kalman SNR"),
+        ("DIV01_EXEC", "DIV-01 · Executive, HNC & Research (S01, S13, S14)", "Orchestrating 24-cycle autopilot, Company-Wide HNC SNR & Tier-5 AGI Authority, Dual Obsidian Vaults (56 notes) & CEO 5W+H packs", "L6 · L7 (413 tools · 74-Lang Atlas incl. HNC-Lang)", "60m heartbeat + HNC Kalman SNR"),
         ("DIV02_SWE_VM", "DIV-02 · Autonomous SWE, Docker VM & Websites (S02, S03, S04)", "Operating 7-Layer Enterprise Software Factory, /software/ Storefront (0 audit errors), Docker VM :7900 & 28 compilers", "L4 · L5", "7/7 Factory Gate + Backup-first FTPS"),
         ("DIV03_CAD_MEDIA", "DIV-03 · SRC Engineering CAD/BIM & Cinema Studios (S10, S11)", "Generating STEP AP214/IFC4/DXF packs, RTX 5060 thumbnails & 1080p YouTube/executive explainers", "L5 · L6", "Best-of-N Tournament + Video QC"),
         ("DIV04_REVENUE", "DIV-04 · Commercial SDR, Grants/VC & Global Outreach (S06, S07, S09)", "Crawling UK/EU/World Bank tenders, sending en-GB corporate outreach (+BCC CEO) & LinkedIn/HF content", "L1 · L4 · L6", "PECR Reg. 22 + 3-Layer Grammar"),

@@ -131,7 +131,7 @@ DASHBOARD_HTML = r"""<!doctype html>
           <span class="mono-badge" id="auto-badge">AUTOPILOT --</span>
         </div>
         <h1>Aureon-OS Unified 7-Layer Real-Time Revenue Mission Control</h1>
-        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 407 Unified Tools · 16 Tier-5 AGI Squads · 10-Stage COTS Software Legal, Video & Buyer Factory · HNC Kalman SNR · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
+        <p class="subhead">R&amp;A Consulting and Brokerage Services Ltd (NI696693 · Aureon Zorza Technologies) · 413 Unified Tools · 16 Tier-5 AGI Squads · HNC-Lang (.hncbc) VM & Sandboxed Desktop Installers · 10-Stage COTS Factory · HNC Kalman SNR · Mandatory Invisible BCC: <code>gaxlec@gmail.com</code></p>
       </div>
       <div class="controls">
         <button type="button" class="btn primary" id="btn-browse">Crawl Live Web Leads</button>
@@ -742,6 +742,24 @@ class _MissionHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/api/actions/check-followups":
             res = check_replies_and_fire_due_followups(allow_live=True, db_path=self.db_path)
             self._send_json({"ok": bool(res.get("ok")), "message": f"Checked {res.get('dispatched_monitored', 0)} sent threads · {res.get('replies_detected', 0)} replies · {res.get('followups_fired_count', 0)} follow-ups fired.", **res})
+            return
+
+        if parsed.path == "/api/actions/run-hnc-desktop-installers":
+            from aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime import (
+                run_commercial_installer_and_hnc_desktop_pipeline,
+            )
+
+            ir = run_commercial_installer_and_hnc_desktop_pipeline(
+                publish_to_website=True,
+                sync_to_obsidian=True,
+                upload_to_gdrive=False,
+            )
+            isn = ir.get("snapshot") or {}
+            ht = ir.get("hnc_lang_toolchain") or {}
+            self._send_json({
+                "ok": bool(ir.get("ok")),
+                "message": f"HNC-Lang 1.0 ({ht.get('polymorphic_uniqueness_hamming_pct')}% unique) + {isn.get('all_sandbox_installers_verified')}/{isn.get('products_packaged_count')} Sandboxed Win/Mac/Linux Desktop Installers verified.",
+            })
             return
 
         if parsed.path == "/api/actions/run-cots-gtm-pipeline":

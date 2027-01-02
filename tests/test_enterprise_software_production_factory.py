@@ -190,7 +190,7 @@ def test_full_3_suite_pipeline_rust_and_cpp20_ed25519_pdfs_xlsx_and_402_tools(tm
 
     tb = UnifiedToolbox()
     sm = tb.summary()
-    assert sm["total_tools_and_skills"] == 407
+    assert sm["total_tools_and_skills"] == 413
     cov = audit_full_arsenal_coverage(toolbox=tb)
     assert cov["unassigned_tools_count"] == 0
     assert cov["arsenal_coverage_pct"] == 100.0
@@ -229,7 +229,7 @@ def test_full_3_suite_pipeline_rust_and_cpp20_ed25519_pdfs_xlsx_and_402_tools(tm
         assert zf.read("xl/workbook.xml").decode("utf-8").count("<sheet ") == 5
 
     mc = get_unified_live_dashboard_state()
-    assert mc["kpis"]["unified_tools_total"] == 407
+    assert mc["kpis"]["unified_tools_total"] == 413
     assert "software_factory" in mc
 
     assert _SOFTWARE_PRODUCTION_FACTORY_RE.search(

@@ -49,6 +49,7 @@ def main() -> int:
     ap.add_argument("--hnc-snr-agi-monitor", action="store_true", help="Continuously monitor Company-Wide HNC Signal-to-Noise Ratio, run Kaizen SNR self-healing, and govern 16-Squad Tier-5 AGI Level-of-Authority")
     ap.add_argument("--software-factory-sync", action="store_true", help="Verify 7-Layer Enterprise Software Production Factory catalog, Free-Trial ZIPs, offline Ed25519 licensing & website/software/ storefront")
     ap.add_argument("--cots-gtm-sync", action="store_true", help="Verify 10-Stage Commercial COTS Legal, In-App Click-Wrap, 1080p Walkthrough/Promo Videos, ASA/CAP Ads, Buyer CRM Outreach & /software/legal/ hub")
+    ap.add_argument("--hnc-desktop-installer-sync", action="store_true", help="Verify HNC-Lang 1.0 (.hncbc) cross-platform VM & Win64/macOS/Linux Sandboxed Commercial Desktop Installers")
     args = ap.parse_args()
 
     max_cycles = 1 if args.once else int(args.max_cycles)
@@ -311,6 +312,25 @@ def main() -> int:
                 "videos_1080p": cg_snap["videos_1080p_mastered_count"],
                 "campaigns_asa_cap": cg_snap["campaigns_count"],
                 "buyers_pipeline": cg_snap["buyers_in_pipeline_count"],
+            }
+        if getattr(args, "hnc_desktop_installer_sync", False) or cycle == 1 or cycle % 6 == 0:
+            from aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime import (
+                SovereignCommercialInstallerDB,
+                run_commercial_installer_and_hnc_desktop_pipeline,
+            )
+
+            hi_snap = SovereignCommercialInstallerDB().snapshot()
+            if hi_snap["all_sandbox_installers_verified"] < 3:
+                hi_rep = run_commercial_installer_and_hnc_desktop_pipeline(
+                    publish_to_website=True,
+                    sync_to_obsidian=bool(args.sync_obsidian),
+                    upload_to_gdrive=False,
+                )
+                hi_snap = hi_rep["snapshot"]
+            summary["hnc_desktop_installers"] = {
+                "ok": hi_snap["all_sandbox_installers_verified"] >= 3,
+                "verified_suites": hi_snap["all_sandbox_installers_verified"],
+                "packaged_suites": hi_snap["products_packaged_count"],
             }
         if args.hnc_snr_agi_monitor or not args.offline:
             from aureon.intelligence.sovereign_hnc_company_snr_and_agi_authority_engine import (

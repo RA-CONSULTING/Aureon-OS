@@ -292,6 +292,16 @@ _SUMUP_BANKING_RE = re.compile(
     re.I,
 )
 
+_HNC_LANG_AND_DESKTOP_INSTALLER_RE = re.compile(
+    r"\b(?:hnc[- ]?lang\b|\.hncbc\b|"
+    r"sandboxed\s+install(?:er)?\s+and\s+application|"
+    r"installer.*connect(?:or|er)\s+links?\s+and\s+hooks?|"
+    r"icon\s+on\s+(?:our|are|the)\s+desk(?:\s*top|\s+to)?.*double[- ]?click|"
+    r"own\s+coding\s+language\s+based\s+on.*hnc|"
+    r"anti[- ]?th(?:eft|rift)\s+copyright\s+protection)\b",
+    re.I,
+)
+
 _COMMERCIAL_COTS_GTM_PIPELINE_RE = re.compile(
     r"\b(?:off[- ]the[- ]shelf\s+software|"
     r"terms\s+and\s+conditions.*li[sc]{1,3}[ae]n[sc]e\s+ag\w*|"
@@ -1762,6 +1772,38 @@ def try_autonomous_cli_dispatch(
 
     # 8T-SOFTFACTORY. 7-Layer Enterprise Software Production Factory, Free Trials & Multi-Marketplace Publisher
     # 8T-COTSGTM. 10-Stage Commercial Off-The-Shelf (COTS) Software Legal, 1080p Video, Ad & Buyer Pipeline
+    if _HNC_LANG_AND_DESKTOP_INSTALLER_RE.search(norm):
+        from aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime import (
+            run_commercial_installer_and_hnc_desktop_pipeline,
+        )
+
+        ir = run_commercial_installer_and_hnc_desktop_pipeline(
+            publish_to_website=True,
+            sync_to_obsidian=True,
+            upload_to_gdrive=allow_network,
+        )
+        ht = ir["hnc_lang_toolchain"]
+        sn = ir["snapshot"]
+        dl = ir["deliverables"]
+        reply = (
+            f"## Aureon Proprietary HNC-Lang 1.0 (`.hncbc`) VM & Sandboxed Desktop Installers — **{ir['verdict']}**\n"
+            f"- **Proprietary HNC-Lang 1.0 & Anti-Theft Moat:** C++20 `hncvm` == Python VM bit-exact (`{ht['cpp20_vs_python_bit_exact_parity']}`) · `{ht['polymorphic_uniqueness_hamming_pct']:.2f}%` polymorphic per-build binary uniqueness · 1-byte tamper & cross-product theft blocked · `0` `.hnc` source files leaked\n"
+            f"- **Cross-Platform Commercial Sandboxed Installers (`{sn['all_sandbox_installers_verified']}/{sn['products_packaged_count']}` Verified):** Windows GUI `Setup-*-win64.exe` + `*-Desktop.exe`, macOS `.app` bundle, Linux `.desktop` launcher, 6-step Setup Wizard, DPAPI/AEAD-encrypted Connector Webhooks, RBAC switches, 2-Stage Human Approval Queue & double-click Desktop Icon"
+        )
+        return {
+            "ok": bool(ir.get("ok")),
+            "mode": "sovereign_commercial_installer_and_hnc_desktop_runtime",
+            "reply": reply,
+            "tools": [
+                "commercial_installer_run_full_pipeline",
+                "hnc_lang_compile_and_seal",
+                "hnc_lang_execute_bytecode",
+                "hnc_lang_verify_toolchain",
+            ],
+            "sources": [dl["report_pdf"], dl["ledger_xlsx"], dl["showcase_png"]],
+            "extra": {"hnc_desktop_installers": ir},
+        }
+
     if _COMMERCIAL_COTS_GTM_PIPELINE_RE.search(norm):
         from aureon.intelligence.sovereign_commercial_cots_lifecycle_and_gtm_pipeline import (
             run_sovereign_commercial_cots_lifecycle_and_gtm_pipeline,

@@ -1461,6 +1461,12 @@ def _build_mc_software_factory_snapshot() -> Dict[str, Any]:
                     fromlist=["get_commercial_cots_gtm_status"],
                 ).get_commercial_cots_gtm_status()
             ),
+            "hnc_desktop_installers": (
+                __import__(
+                    "aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime",
+                    fromlist=["SovereignCommercialInstallerDB"],
+                ).SovereignCommercialInstallerDB().snapshot()
+            ),
         }
     except Exception as exc:
         return {"ok": False, "error": str(exc)[:160], "products": [], "marketplace_bundles": []}
@@ -1561,7 +1567,7 @@ def get_unified_live_dashboard_state(*, db_path: Path | str | None = None) -> Di
             "replies_captured": mc["summary"]["replies_captured"],
             "hf_downloads_total": int(hf_info.get("downloads_total") or 4790),
             "hf_repos_live": int(hf_info.get("repos_total") or 15),
-            "unified_tools_total": 407,
+            "unified_tools_total": 413,
             "layers_active": 7,
             "squads_active": 16,
             "website_audit_errors": int(((web_rep.get("static_audit") or {}).get("errors")) or 0),

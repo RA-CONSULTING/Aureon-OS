@@ -211,6 +211,8 @@ AGENT_SQUADS_SPEC: List[Dict[str, Any]] = [
             ("ruff_check_file", {"path": "aureon/intelligence/sovereign_agent_ecosystem.py"}),
             ("skill:skill_python_ruff_quality_gate", {}),
             ("software_factory_catalog_status", {}),
+            ("hnc_lang_verify_toolchain", {}),
+            ("commercial_installer_status", {}),
         ],
     },
     {
@@ -437,6 +439,8 @@ def _classify_tool_to_squad(name: str, layer: str, tags: List[str]) -> str:
         return "S14_p2p_swarm_mcp_borg"
     if any(k in n for k in ("rag", "research", "mycelia", "obsidian", "world_", "oss_", "github_", "hf_", "physics", "web_fetch", "web_search")):
         return "S13_deep_research_rag"
+    if n.startswith(("hnc_lang_", "commercial_installer_")):
+        return "S02_autonomous_swe"
     if any(k in n for k in ("hnc_agi_", "omnilayer_", "qc_", "quality", "observability", "organism", "hnc_", "live_stack", "coherence", "gpnc", "proof_of_claims")):
         return "S16_qc_organism_kaizen"
     if any(k in n for k in ("software_factory_", "coding", "code_", "repo_", "patch_repo", "write_repo", "read_repo", "list_repo", "execute_shell", "ruff", "ast", "palindrome", "levenshtein", "semver", "semantic_versions", "encode_", "checksum", "latency_profiler", "rolling_mean", "sliding_window", "chief_architect")):

@@ -6355,6 +6355,136 @@ class UnifiedToolbox:
                 ["cots_gtm", "legal", "video", "advertising", "buyers", "flagship"],
             ),
             (
+                "hnc_lang_compile_and_seal",
+                "Compile proprietary HNC-Lang (`.hnc`) source code (grounded in Gary Leckey's HNC Master Equation, Kalman SNR, Shannon capacity, Kuramoto synchrony & approval gates) into a source-stripped, polymorphic per-build ISA-permuted, RFC 8032 Ed25519-signed `.hncbc` binary.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "source_code": {"type": "string"},
+                        "product_slug": {"type": "string"},
+                        "licensee_scope": {"type": "string"},
+                        "out_hncbc_path": {"type": "string"},
+                    },
+                    "required": [],
+                },
+                lambda a: (
+                    lambda mod: mod.compile_hnc_source_to_sealed_bytecode(
+                        str(a.get("source_code") or mod.build_flagship_product_hnc_source(str(a.get("product_slug") or "aureon-aegis-agentic-snr-ops-monitor"))),
+                        product_slug=str(a.get("product_slug") or "aureon-aegis-agentic-snr-ops-monitor"),
+                        licensee_scope=str(a.get("licensee_scope") or "COMMERCIAL_SANDBOX"),
+                        out_hncbc_path=a.get("out_hncbc_path") or None,
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_hnc_lang_compiler_and_vm",
+                        fromlist=["build_flagship_product_hnc_source", "compile_hnc_source_to_sealed_bytecode"],
+                    )
+                ),
+                ["hnc_lang", "compiler", "bytecode", "anti_theft", "ed25519", "copyright"],
+            ),
+            (
+                "hnc_lang_execute_bytecode",
+                "Verify publisher Ed25519 signature, statutory NI696693 copyright watermark & product slug binding, then execute a sealed HNC-Lang (`.hncbc`) function on Aureon's cross-platform Virtual Machine.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "hncbc_path": {"type": "string"},
+                        "expected_product_slug": {"type": "string"},
+                        "function_name": {"type": "string"},
+                        "args": {"type": "array"},
+                    },
+                    "required": ["hncbc_path"],
+                },
+                lambda a: (
+                    lambda mod: mod.HNCVirtualMachine(
+                        str(a["hncbc_path"]),
+                        expected_product_slug=str(a.get("expected_product_slug") or ""),
+                    ).call(
+                        str(a.get("function_name") or "compute_domain_index"),
+                        [float(x) for x in (a.get("args") or [4.0, 96.5, 1.0])],
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_hnc_lang_compiler_and_vm",
+                        fromlist=["HNCVirtualMachine"],
+                    )
+                ),
+                ["hnc_lang", "vm", "execute", "cross_platform"],
+            ),
+            (
+                "hnc_lang_verify_toolchain",
+                "Verify Aureon's proprietary HNC-Lang 1.0 compiler & cross-platform VM end-to-end: native ISO C++20 `hncvm` vs Python VM bit-exact parity, >45% polymorphic per-build binary uniqueness, 1-byte tamper blocking & cross-product theft blocking.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_hnc_lang_compiler_and_vm",
+                    fromlist=["verify_hnc_lang_toolchain_end_to_end"],
+                ).verify_hnc_lang_toolchain_end_to_end(),
+                ["hnc_lang", "toolchain", "cpp20", "anti_theft", "parity"],
+            ),
+            (
+                "commercial_installer_upgrade_product",
+                "Package a manufactured Aureon software appliance as a commercial sandboxed desktop & server application across Windows (`Setup-*-win64.exe` + `*-Desktop.exe`), macOS (`.app` bundle), and Linux (`.desktop` launcher) with 6-step Setup Wizard, DPAPI/AEAD-encrypted Connector Webhooks, RBAC switches, 2-Stage Human Approval Queue, HNC-Lang `.hncbc` VM & Desktop Shortcut Icon.",
+                {
+                    "type": "object",
+                    "properties": {"slug": {"type": "string"}},
+                    "required": [],
+                },
+                lambda a: (
+                    lambda sf, ci: ci.upgrade_product_to_hnc_sandboxed_commercial_application(
+                        next(
+                            (
+                                p
+                                for p in sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"]
+                                if not a.get("slug") or p["slug"] == str(a.get("slug"))
+                            ),
+                            sf.SovereignSoftwareProductionFactoryDB().snapshot()["products"][0],
+                        )
+                    )
+                )(
+                    __import__(
+                        "aureon.intelligence.sovereign_enterprise_software_production_factory",
+                        fromlist=["SovereignSoftwareProductionFactoryDB"],
+                    ),
+                    __import__(
+                        "aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime",
+                        fromlist=["upgrade_product_to_hnc_sandboxed_commercial_application"],
+                    ),
+                ),
+                ["commercial_installer", "desktop", "sandbox", "connectors", "approvals", "hnc_lang"],
+            ),
+            (
+                "commercial_installer_status",
+                "Return the live SQLite WAL ledger of Aureon's cross-platform commercial sandboxed desktop installers, HNC-Lang `.hncbc` artifact DNA IDs, and 5-gate sandbox verification receipts.",
+                {"type": "object", "properties": {}, "required": []},
+                lambda _a: __import__(
+                    "aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime",
+                    fromlist=["SovereignCommercialInstallerDB"],
+                ).SovereignCommercialInstallerDB().snapshot(),
+                ["commercial_installer", "status", "desktop", "hnc_lang"],
+            ),
+            (
+                "commercial_installer_run_full_pipeline",
+                "Execute Aureon's full HNC-Lang 1.0 Toolchain Verification + Cross-Platform Sandboxed Commercial Desktop Setup Installer pipeline across all flagship suites, stage `/software/` downloads, mint 2-Page Ed25519 Report PDF + 5-Sheet XLSX + 4-Panel PNG, and sync Dual Obsidian Note 58.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "publish_to_website": {"type": "boolean"},
+                        "sync_to_obsidian": {"type": "boolean"},
+                        "upload_to_gdrive": {"type": "boolean"},
+                    },
+                    "required": [],
+                },
+                lambda a: __import__(
+                    "aureon.intelligence.sovereign_commercial_installer_and_desktop_runtime",
+                    fromlist=["run_commercial_installer_and_hnc_desktop_pipeline"],
+                ).run_commercial_installer_and_hnc_desktop_pipeline(
+                    publish_to_website=bool(a.get("publish_to_website", True)),
+                    sync_to_obsidian=bool(a.get("sync_to_obsidian", True)),
+                    upload_to_gdrive=bool(a.get("upload_to_gdrive", False)),
+                ),
+                ["commercial_installer", "desktop", "hnc_lang", "pipeline", "flagship"],
+            ),
+            (
                 "live_stack_status",
                 "Inspect all 9 live Aureon-OS loopback service ports, HNC live field (Lambda, Gamma, Psi, SLS), GPU, and armed exchange venues.",
                 {"type": "object", "properties": {}, "required": []},

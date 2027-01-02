@@ -80,6 +80,7 @@ UNIVERSAL_LANGUAGE_ATLAS: Dict[str, Dict[str, Any]] = {
         _spec("carbon", "Carbon", "systems", ".carbon", "BUILD.bazel", "carbon", "//", "cpp_successor_systems", "https://github.com/carbon-language/carbon-lang", "L3"),
         _spec("assembly", "Assembly (x86-64 NASM)", "systems", ".asm", "Makefile", "nasm", ";", "low_level_assembly", "winget install NASM.NASM", "L3", ("asm", "nasm", "x86")),
         _spec("wat", "WebAssembly Text (WAT)", "systems", ".wat", "wasm_module.json", "wat2wasm", ";;", "stack_vm_wasm", "winget install WebAssembly.WABT", "L3", ("wasm", "webassembly")),
+        _spec("hnc", "HNC-Lang (Harmonic Nexus Core VM)", "systems", ".hnc", "hnc.toml", "hncvm", "//", "harmonic_coherence_vm", "Built-in Aureon HNC-Lang Compiler & C++20/Python VM (Win/Mac/Linux)", "L3", ("hnclang", "hnc-lang", "hncbc")),
         # 2. Web & Dynamic Scripting (10)
         _spec("python", "Python", "web_scripting", ".py", "pyproject.toml", "python", "#", "dynamic_oop_systems", "winget install Python.Python.3.12", "L2", ("py", "python3")),
         _spec("javascript", "JavaScript (ES2022)", "web_scripting", ".js", "package.json", "node", "//", "event_driven_es_module", "winget install OpenJS.NodeJS.LTS", "L3", ("js", "ecmascript", "nodejs")),
@@ -263,6 +264,23 @@ def emit_idiomatic_language_files(
                 f"section .text\n    global aureon_accumulate_score\n\n"
                 f"; rdi = base_score, rsi = multiplier, rdx = bonus -> rax = base_score * multiplier + bonus\n"
                 f"aureon_accumulate_score:\n    mov rax, rdi\n    imul rax, rsi\n    add rax, rdx\n    ret\n"
+            ),
+        }
+
+    if key == "hnc":
+        return {
+            "hnc_core/hnc.toml": f'[package]\nname = "{snk}"\nversion = "1.0.0"\nvm_target = "hncbc_v2_polymorphic"\ncopyright = "R&A Consulting and Brokerage Services Ltd (NI696693)"\n',
+            f"hnc_core/{snk}.hnc": (
+                f'// Aureon HNC-Lang Sovereign Kernel — {title} ({slug})\n'
+                f'module aureon.{snk}.kernel;\n'
+                f'@copyright("Copyright (c) 2026-2027 Gary Anthony Leckey & R&A Consulting Ltd (NI696693)");\n\n'
+                f'fn compute_coherence(signal: f64, noise: f64) -> f64 {{\n'
+                f'    let g = gain_profile(30.0);\n'
+                f'    let lam = lambda_step(0.45, 0.38, 0.25, 0.35, g, 1.0);\n'
+                f'    let snr = kalman_snr_db(signal, noise, 18.0, 0.65);\n'
+                f'    let r = kuramoto_synchrony(0.1, 0.12, 0.11, 0.09);\n'
+                f'    return round2(coherence_gate(snr, r, 12.0) + lam);\n'
+                f'}}\n'
             ),
         }
 
